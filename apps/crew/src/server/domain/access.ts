@@ -15,7 +15,14 @@ import type { DomainContext } from './_shared';
 export type { CrewAccess };
 
 /** Device, integration and system actors act as the workspace owner (Pulse rule). */
-export const SYSTEM_ACCESS: CrewAccess = { role: 'owner', siteIds: null, canSeePay: true, canSeePrivate: true, source: 'explicit', linkedPersonId: null };
+export const SYSTEM_ACCESS: CrewAccess = {
+  role: 'owner',
+  siteIds: null,
+  canSeePay: true,
+  canSeePrivate: true,
+  source: 'explicit',
+  linkedPersonId: null,
+};
 
 const resolve = cache((orgId: string, userId: string) => resolveCrewAccess(db, { orgId, userId }));
 
@@ -25,7 +32,9 @@ export const crewAccessFor = scoped(async function crewAccessFor(ctx: DomainCont
 });
 
 /** Same as `crewAccessFor` with no per request memo (right after a claim or a role change). */
-export const freshCrewAccess = scoped(async function freshCrewAccess(ctx: DomainContext): Promise<CrewAccess> {
+export const freshCrewAccess = scoped(async function freshCrewAccess(
+  ctx: DomainContext,
+): Promise<CrewAccess> {
   if (ctx.actorKind !== 'user') return SYSTEM_ACCESS;
   return resolveCrewAccess(db, { orgId: ctx.orgId, userId: ctx.userId });
 });
@@ -39,7 +48,10 @@ export function accessDenied(role: CrewRole): Error {
 }
 
 /** Throws FORBIDDEN unless the actor may perform `action`. Returns the resolved access. */
-export const requireCrew = scoped(async function requireCrew(ctx: DomainContext, action: CrewAction): Promise<CrewAccess> {
+export const requireCrew = scoped(async function requireCrew(
+  ctx: DomainContext,
+  action: CrewAction,
+): Promise<CrewAccess> {
   const access = await crewAccessFor(ctx);
   if (!canCrew(access.role, action)) throw accessDenied(access.role);
   return access;
@@ -47,8 +59,11 @@ export const requireCrew = scoped(async function requireCrew(ctx: DomainContext,
 
 /** Self rights: any role, including none, when the user is linked to a live person (SPEC 3.3). */
 /** Every self action (clock, read, request) needs the same thing, so there is one check. */
-export const requireSelf = scoped(async function requireSelf(ctx: DomainContext): Promise<CrewAccess & { readonly linkedPersonId: string }> {
+export const requireSelf = scoped(async function requireSelf(
+  ctx: DomainContext,
+): Promise<CrewAccess & { readonly linkedPersonId: string }> {
   const access = await crewAccessFor(ctx);
-  if (!canSelf(access.linkedPersonId) || !access.linkedPersonId) throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
+  if (!canSelf(access.linkedPersonId) || !access.linkedPersonId)
+    throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
   return { ...access, linkedPersonId: access.linkedPersonId };
 });

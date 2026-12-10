@@ -46,7 +46,10 @@ async function everyReader() {
     pulseSetup: await readers.readPulseSetup(ORG),
     paces: await readers.readPulsePaces(ORG, [SITE]),
     floorJobs: await readers.readFloorJobs(ORG, SITE),
-    loadedRate: await readers.readLoadedRate({ orgId: ORG, userId: USER }, { laborClassId: null, pulseSiteId: SITE, date: '2026-12-02' }),
+    loadedRate: await readers.readLoadedRate(
+      { orgId: ORG, userId: USER },
+      { laborClassId: null, pulseSiteId: SITE, date: '2026-12-02' },
+    ),
     indirect: await readers.readIndirectShare(ORG, { ...RANGE, pulseSiteId: null }),
     builds: await readers.readPlannedBuilds(ORG, RANGE),
     wmsSetup: await readers.readWmsSetup(ORG),
@@ -61,22 +64,41 @@ describe('Crew sibling readers fail soft', () => {
     mocks.executes = 0;
   });
 
-  it.each<State>(['not_on_plan', 'not_set_up'])('answer not connected and read nothing when the app is %s', async (state) => {
-    mocks.state = state;
-    const out = await everyReader();
-    for (const key of ['pulseSetup', 'loadedRate', 'indirect', 'builds', 'wmsSetup', 'wmsWork', 'deals'] as const) {
-      expect(out[key]).toEqual({ available: false, reason: 'not_connected' });
-    }
-    expect(out.paces.size).toBe(0);
-    expect(out.floorJobs).toEqual([]);
-    expect(mocks.executes).toBe(0);
-  });
+  it.each<State>(['not_on_plan', 'not_set_up'])(
+    'answer not connected and read nothing when the app is %s',
+    async (state) => {
+      mocks.state = state;
+      const out = await everyReader();
+      for (const key of [
+        'pulseSetup',
+        'loadedRate',
+        'indirect',
+        'builds',
+        'wmsSetup',
+        'wmsWork',
+        'deals',
+      ] as const) {
+        expect(out[key]).toEqual({ available: false, reason: 'not_connected' });
+      }
+      expect(out.paces.size).toBe(0);
+      expect(out.floorJobs).toEqual([]);
+      expect(mocks.executes).toBe(0);
+    },
+  );
 
   it('never throws when a connected app fails mid read', async () => {
     mocks.state = 'connected';
     mocks.fail = true;
     const out = await everyReader();
-    for (const key of ['pulseSetup', 'loadedRate', 'indirect', 'builds', 'wmsSetup', 'wmsWork', 'deals'] as const) {
+    for (const key of [
+      'pulseSetup',
+      'loadedRate',
+      'indirect',
+      'builds',
+      'wmsSetup',
+      'wmsWork',
+      'deals',
+    ] as const) {
       expect(out[key].available).toBe(false);
     }
     expect(out.paces.size).toBe(0);

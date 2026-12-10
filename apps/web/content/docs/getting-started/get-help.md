@@ -9,14 +9,14 @@ Most questions are answered in these docs. When you need a person, KitStak gives
 
 ## Find an answer in the docs
 
-| Your question is about | Start here |
-| --- | --- |
+| Your question is about                          | Start here                               |
+| ----------------------------------------------- | ---------------------------------------- |
 | Signing up, signing in, people, apps or billing | [Getting started](/docs/getting-started) |
-| Deals, boards and contacts | [CRM docs](/docs/crm) |
-| Receiving, inventory, picking and shipping | [WMS docs](/docs/wms) |
-| Projects, programs and tasks | [Projects docs](/docs/projects) |
-| Jobs, labor and profit | [Pulse docs](/docs/pulse) |
-| Prices and discounts | [Pricing](/pricing) |
+| Deals, boards and contacts                      | [CRM docs](/docs/crm)                    |
+| Receiving, inventory, picking and shipping      | [WMS docs](/docs/wms)                    |
+| Projects, programs and tasks                    | [Projects docs](/docs/projects)          |
+| Jobs, labor and profit                          | [Pulse docs](/docs/pulse)                |
+| Prices and discounts                            | [Pricing](/pricing)                      |
 
 ## Talk to us
 
@@ -41,12 +41,12 @@ Before you write, check [Invoices and billing activity](/docs/getting-started/in
 
 Some answers belong to your own team. The screens name the person to ask.
 
-| You see | Who can help |
-| --- | --- |
-| **Only owners and admins can invite members or change roles.** | An owner or admin, named on the same line. |
-| **Only an owner or a billing manager can change the plan** | The owner named on the screen. |
+| You see                                                          | Who can help                                              |
+| ---------------------------------------------------------------- | --------------------------------------------------------- |
+| **Only owners and admins can invite members or change roles.**   | An owner or admin, named on the same line.                |
+| **Only an owner or a billing manager can change the plan**       | The owner named on the screen.                            |
 | A button like **Ask Jordan to add Projects** on the Billing page | The owner named on the button gets your request by email. |
-| **This invite is no longer active** | The person who invited you can send a new one. |
+| **This invite is no longer active**                              | The person who invited you can send a new one.            |
 
 ## Security questions
 

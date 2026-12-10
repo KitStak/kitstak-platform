@@ -29,7 +29,9 @@ export type SaveProductionActionInput = z.input<typeof productionInput>;
  * is CONFLICT. Does not revalidate the page: the caller keeps its own state.
  */
 export async function saveProductionEntryAction(input: SaveProductionActionInput) {
-  return runAction(saveProductionEntryOperation.schema, input, saveProductionEntryOperation.run, { revalidate: false });
+  return runAction(saveProductionEntryOperation.schema, input, saveProductionEntryOperation.run, {
+    revalidate: false,
+  });
 }
 
 /**
@@ -80,7 +82,12 @@ export async function markDayCompleteAction(input: z.input<typeof completeSchema
   return runAction(completeSchema, input, (data, ctx) => markDayComplete(ctx, data));
 }
 
-const reviewSchema = z.object({ siteId: uuid, date: isoDate, decision: z.enum(['approve', 'send_back', 'reopen']), note: text(1000).nullable().optional() });
+const reviewSchema = z.object({
+  siteId: uuid,
+  date: isoDate,
+  decision: z.enum(['approve', 'send_back', 'reopen']),
+  note: text(1000).nullable().optional(),
+});
 /** Approve a completed day, send it back with a note, or reopen it. */
 export async function reviewDayAction(input: z.input<typeof reviewSchema>) {
   return runAction(reviewSchema, input, (data, ctx) => reviewDay(ctx, data));

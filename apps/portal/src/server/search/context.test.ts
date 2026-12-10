@@ -18,7 +18,7 @@ describe('matchesQuery', () => {
     const { sql: text, params } = render(matchesQuery(`50%_off'; drop table x`, [sql`c.name`]));
 
     expect(text).not.toContain('drop');
-    expect(params[0]).toBe('%50\\%\\_off\';%');
+    expect(params[0]).toBe("%50\\%\\_off';%");
   });
 
   test('reads at most six words, however many are typed', () => {
@@ -39,7 +39,9 @@ describe('bestFirst', () => {
 
 describe('errorTag', () => {
   test('names the error and the database code, and nothing a person typed', () => {
-    const error = Object.assign(new Error('Failed query: select 1\nparams: %mahco foods%'), { cause: { code: '57014' } });
+    const error = Object.assign(new Error('Failed query: select 1\nparams: %mahco foods%'), {
+      cause: { code: '57014' },
+    });
 
     const tag = errorTag(error);
 

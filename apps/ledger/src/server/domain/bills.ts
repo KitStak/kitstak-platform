@@ -122,27 +122,43 @@ interface Prepared {
 const LINE_ACCOUNT_SUBTYPES_REFUSED = ['bank', 'card', 'undeposited', 'receivable', 'payable'];
 
 async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): Promise<Prepared> {
-  if (!isUuid(input.vendorId)) throw invalid('Pick the vendor who sent the bill.', { vendorId: 'Pick a vendor.' });
+  if (!isUuid(input.vendorId))
+    throw invalid('Pick the vendor who sent the bill.', { vendorId: 'Pick a vendor.' });
   if (!isIsoDate(input.billDate)) throw invalid('Pick the date on the bill.', { billDate: 'Pick a date.' });
-  if (input.dueDate !== null && !isIsoDate(input.dueDate)) throw invalid('Pick the due date again.', { dueDate: 'Pick a date.' });
-  if (input.dueDate !== null && input.dueDate < input.billDate) throw invalid('The due date is before the bill date.', { dueDate: 'On or after the bill date.' });
+  if (input.dueDate !== null && !isIsoDate(input.dueDate))
+    throw invalid('Pick the due date again.', { dueDate: 'Pick a date.' });
+  if (input.dueDate !== null && input.dueDate < input.billDate)
+    throw invalid('The due date is before the bill date.', { dueDate: 'On or after the bill date.' });
   assertSingleLines({ vendorRef: input.vendorRef });
-  if (input.lines.length === 0) throw invalid('Add at least one line: what the bill is for and how much.', { lines: 'Add a line.' });
+  if (input.lines.length === 0)
+    throw invalid('Add at least one line: what the bill is for and how much.', { lines: 'Add a line.' });
   if (input.lines.length > MAX_BILL_LINES) throw invalid(`A bill has ${MAX_BILL_LINES} lines at most.`);
-  const vendor = await tx.execute<{ name: string; archived: boolean; terms_id: string | null; auto: boolean | null; approver: string | null }>(
+  const vendor = await tx.execute<{
+    name: string;
+    archived: boolean;
+    terms_id: string | null;
+    auto: boolean | null;
+    approver: string | null;
+  }>(
     sql`select v.name, v.archived_at is not null as archived, p.terms_id, p.auto_approve as auto, p.default_approver_id as approver
           from core.vendors v left join ledger.vendor_profiles p on p.org_id = v.org_id and p.vendor_id = v.id
          where v.org_id = ${ctx.orgId}::uuid and v.id = ${input.vendorId}::uuid and v.deleted_at is null`,
   );
   const vendorRow = vendor.rows[0];
   if (!vendorRow) throw invalid('That vendor is not in this workspace.', { vendorId: 'Pick a vendor.' });
-  if (vendorRow.archived) throw invalid(`${vendorRow.name} is archived. Bring the vendor back first.`, { vendorId: 'Archived.' });
+  if (vendorRow.archived)
+    throw invalid(`${vendorRow.name} is archived. Bring the vendor back first.`, { vendorId: 'Archived.' });
 
   const termsId = input.termsId ?? vendorRow.terms_id;
   let terms: (TermsRule & { id: string }) | null = null;
   if (termsId) {
     if (!isUuid(termsId)) throw invalid('Pick the terms again.', { termsId: 'Pick the terms again.' });
-    const found = await tx.execute<{ id: string; kind: TermsKind; days: number | null; day_of_month: number | null }>(
+    const found = await tx.execute<{
+      id: string;
+      kind: TermsKind;
+      days: number | null;
+      day_of_month: number | null;
+    }>(
       sql`select id, kind, days, day_of_month from ledger.terms where org_id = ${ctx.orgId}::uuid and id = ${termsId}::uuid`,
     );
     const row = found.rows[0];
@@ -151,28 +167,64 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
   }
 
   const accountIds = [...new Set(input.lines.map((line) => line.accountId))];
-  if (accountIds.some((id) => !isUuid(id))) throw invalid('Pick an account for every line.', { lines: 'Pick an account for every line.' });
+  if (accountIds.some((id) => !isUuid(id)))
+    throw invalid('Pick an account for every line.', { lines: 'Pick an account for every line.' });
   const accountRows = await tx.execute<{ id: string; subtype: string; type: string; archived: boolean }>(
-    sql`select id, subtype, type, archived_at is not null as archived from ledger.accounts where org_id = ${ctx.orgId}::uuid and id in (${sql.join(accountIds.map((id) => sql`${id}::uuid`), sql`, `)})`,
+    sql`select id, subtype, type, archived_at is not null as archived from ledger.accounts where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
+      accountIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})`,
   );
   const accounts = new Map(accountRows.rows.map((row) => [row.id, row]));
-  const customerIds = [...new Set(input.lines.map((line) => line.customerId).filter((id): id is string => Boolean(id)))];
-  if (customerIds.some((id) => !isUuid(id))) throw invalid('Pick the client again.', { lines: 'Pick the client again.' });
+  const customerIds = [
+    ...new Set(input.lines.map((line) => line.customerId).filter((id): id is string => Boolean(id))),
+  ];
+  if (customerIds.some((id) => !isUuid(id)))
+    throw invalid('Pick the client again.', { lines: 'Pick the client again.' });
   const customers = customerIds.length
-    ? new Set((await tx.execute<{ id: string }>(sql`select id from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null and id in (${sql.join(customerIds.map((id) => sql`${id}::uuid`), sql`, `)})`)).rows.map((row) => row.id))
+    ? new Set(
+        (
+          await tx.execute<{ id: string }>(
+            sql`select id from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null and id in (${sql.join(
+              customerIds.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`,
+          )
+        ).rows.map((row) => row.id),
+      )
     : new Set<string>();
 
   const lines = input.lines.map((line, index): PreparedLine => {
     const field = `lines.${index}`;
     const account = accounts.get(line.accountId);
-    if (!account || account.archived) throw invalid('Pick an account for this line.', { [`${field}.accountId`]: 'Pick an account.' });
-    if (LINE_ACCOUNT_SUBTYPES_REFUSED.includes(account.subtype) || account.type === 'revenue' || account.type === 'equity')
-      throw invalid('A bill line goes to an expense, a cost or something you own, like equipment. Pick another account.', { [`${field}.accountId`]: 'Pick an expense account.' });
-    const amount = billLineAmount({ quantity: line.quantity, unitPrice: line.unitPrice, amountCents: line.amountCents });
-    if (amount === null || !inCentsBounds(amount)) throw invalid('Type an amount for this line, or a quantity and a price.', { [`${field}.amount`]: 'Type an amount.' });
-    if (line.customerId && !customers.has(line.customerId)) throw invalid('That client is not in this workspace.', { [`${field}.customerId`]: 'Pick the client again.' });
-    if (line.pulseJobId && !isUuid(line.pulseJobId)) throw invalid('Pick the job again.', { [`${field}.pulseJobId`]: 'Pick the job again.' });
-    if (line.wmsPoLineId && !isUuid(line.wmsPoLineId)) throw invalid('Pick the purchase order line again.', { [`${field}.wmsPoLineId`]: 'Pick it again.' });
+    if (!account || account.archived)
+      throw invalid('Pick an account for this line.', { [`${field}.accountId`]: 'Pick an account.' });
+    if (
+      LINE_ACCOUNT_SUBTYPES_REFUSED.includes(account.subtype) ||
+      account.type === 'revenue' ||
+      account.type === 'equity'
+    )
+      throw invalid(
+        'A bill line goes to an expense, a cost or something you own, like equipment. Pick another account.',
+        { [`${field}.accountId`]: 'Pick an expense account.' },
+      );
+    const amount = billLineAmount({
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      amountCents: line.amountCents,
+    });
+    if (amount === null || !inCentsBounds(amount))
+      throw invalid('Type an amount for this line, or a quantity and a price.', {
+        [`${field}.amount`]: 'Type an amount.',
+      });
+    if (line.customerId && !customers.has(line.customerId))
+      throw invalid('That client is not in this workspace.', {
+        [`${field}.customerId`]: 'Pick the client again.',
+      });
+    if (line.pulseJobId && !isUuid(line.pulseJobId))
+      throw invalid('Pick the job again.', { [`${field}.pulseJobId`]: 'Pick the job again.' });
+    if (line.wmsPoLineId && !isUuid(line.wmsPoLineId))
+      throw invalid('Pick the purchase order line again.', { [`${field}.wmsPoLineId`]: 'Pick it again.' });
     const description = line.description.trim().slice(0, 500);
     const qty = line.quantity?.trim() ? line.quantity.trim() : null;
     const price = line.unitPrice?.trim() ? line.unitPrice.trim() : null;
@@ -190,11 +242,17 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
     };
   });
   const total = lines.reduce((sum, line) => sum + line.amountCents, ZERO);
-  if (total < ZERO || !inCentsBounds(total)) throw invalid('The lines add up to less than zero. A bill is money you owe; for money a vendor owes you, make a vendor credit.', { lines: 'Below zero.' });
+  if (total < ZERO || !inCentsBounds(total))
+    throw invalid(
+      'The lines add up to less than zero. A bill is money you owe; for money a vendor owes you, make a vendor credit.',
+      { lines: 'Below zero.' },
+    );
   const hours = textOrNull(input.billedHours ?? null);
-  if (hours !== null && !/^\d{1,8}(\.\d{1,2})?$/.test(hours)) throw invalid('Type the billed hours, like 412.00.', { billedHours: 'Like 412.00.' });
+  if (hours !== null && !/^\d{1,8}(\.\d{1,2})?$/.test(hours))
+    throw invalid('Type the billed hours, like 412.00.', { billedHours: 'Like 412.00.' });
   const week = input.agencyWeekStart ?? null;
-  if (week !== null && !isIsoDate(week)) throw invalid('Pick the week again.', { agencyWeekStart: 'Pick a date.' });
+  if (week !== null && !isIsoDate(week))
+    throw invalid('Pick the week again.', { agencyWeekStart: 'Pick a date.' });
   return {
     vendorId: input.vendorId,
     vendorName: vendorRow.name,
@@ -213,7 +271,14 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
 }
 
 /** Refuses a second bill with the same vendor reference, and asks about a look alike without one. */
-async function checkDuplicates(tx: Transaction, ctx: DomainContext, kind: BillKind, doc: Prepared, selfId: string | null, allowDuplicate: boolean): Promise<void> {
+async function checkDuplicates(
+  tx: Transaction,
+  ctx: DomainContext,
+  kind: BillKind,
+  doc: Prepared,
+  selfId: string | null,
+  allowDuplicate: boolean,
+): Promise<void> {
   const self = selfId ? sql`and b.id <> ${selfId}::uuid` : sql``;
   if (doc.vendorRef) {
     const same = await tx.execute<{ number: string | null; bill_date: string }>(
@@ -221,7 +286,10 @@ async function checkDuplicates(tx: Transaction, ctx: DomainContext, kind: BillKi
             and lower(b.vendor_ref) = lower(${doc.vendorRef}) and b.deleted_at is null and b.status <> 'void' ${self} limit 1`,
     );
     const row = same.rows[0];
-    if (row) throw conflict(`${doc.vendorName} already has a bill numbered ${doc.vendorRef} (${row.number ?? 'a draft'} from ${formatIsoDate(row.bill_date)}). It may be the same bill entered twice.`);
+    if (row)
+      throw conflict(
+        `${doc.vendorName} already has a bill numbered ${doc.vendorRef} (${row.number ?? 'a draft'} from ${formatIsoDate(row.bill_date)}). It may be the same bill entered twice.`,
+      );
     return;
   }
   if (allowDuplicate) return;
@@ -233,20 +301,44 @@ async function checkDuplicates(tx: Transaction, ctx: DomainContext, kind: BillKi
   const row = alike.rows[0];
   if (row) {
     const label = row.number ?? 'a draft';
-    throw new DomainError('CONFLICT', `This looks like ${label} from ${formatIsoDate(row.bill_date)}. Add it anyway?`, { duplicate: label });
+    throw new DomainError(
+      'CONFLICT',
+      `This looks like ${label} from ${formatIsoDate(row.bill_date)}. Add it anyway?`,
+      { duplicate: label },
+    );
   }
 }
 
 /** The receipt match for the lines that point at a purchase order (4.7.2). Null when there is no WMS or no such line. */
-async function receiptChecks(ctx: DomainContext, lines: readonly { readonly id: string; readonly quantity: string | null; readonly unitPrice: string | null; readonly wmsPoLineId: string | null; readonly wmsPoCode: string | null }[], toleranceBp: number) {
+async function receiptChecks(
+  ctx: DomainContext,
+  lines: readonly {
+    readonly id: string;
+    readonly quantity: string | null;
+    readonly unitPrice: string | null;
+    readonly wmsPoLineId: string | null;
+    readonly wmsPoCode: string | null;
+  }[],
+  toleranceBp: number,
+) {
   const matched = lines.filter((line) => line.wmsPoLineId);
   if (matched.length === 0) return null;
-  const facts = await poLineFacts(ctx, matched.map((line) => line.wmsPoLineId!));
+  const facts = await poLineFacts(
+    ctx,
+    matched.map((line) => line.wmsPoLineId!),
+  );
   if (facts === null) return null;
   const check = receiptCheck(
     matched.map((line) => {
       const fact = facts.get(line.wmsPoLineId!);
-      return { lineId: line.id, poCode: fact?.poCode ?? line.wmsPoCode, billedQty: line.quantity, billedUnitPrice: line.unitPrice, receivedQty: fact ? fact.receivedQty : null, poUnitCostCents: fact?.unitCostCents ?? null };
+      return {
+        lineId: line.id,
+        poCode: fact?.poCode ?? line.wmsPoCode,
+        billedQty: line.quantity,
+        billedUnitPrice: line.unitPrice,
+        receivedQty: fact ? fact.receivedQty : null,
+        poUnitCostCents: fact?.unitCostCents ?? null,
+      };
     }),
     toleranceBp,
   );
@@ -255,8 +347,16 @@ async function receiptChecks(ctx: DomainContext, lines: readonly { readonly id: 
 
 /** Writes the lines of a draft (replacing any) and stores the checks. Returns the stored lines. */
 async function writeLines(tx: Transaction, ctx: DomainContext, billId: string, doc: Prepared): Promise<void> {
-  await tx.execute(sql`delete from ledger.bill_lines where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid`);
-  const inserted: { id: string; quantity: string | null; unitPrice: string | null; wmsPoLineId: string | null; wmsPoCode: string | null }[] = [];
+  await tx.execute(
+    sql`delete from ledger.bill_lines where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid`,
+  );
+  const inserted: {
+    id: string;
+    quantity: string | null;
+    unitPrice: string | null;
+    wmsPoLineId: string | null;
+    wmsPoCode: string | null;
+  }[] = [];
   for (const [position, line] of doc.lines.entries()) {
     const result = await tx.execute<{ id: string }>(
       sql`insert into ledger.bill_lines (org_id, bill_id, position, description, account_id, quantity, unit_price, unit_label, amount_cents, customer_id, pulse_job_id, wms_po_code, wms_po_line_id)
@@ -264,7 +364,13 @@ async function writeLines(tx: Transaction, ctx: DomainContext, billId: string, d
                   ${line.amountCents.toString()}::bigint, ${line.customerId}::uuid, ${line.pulseJobId}::uuid, ${line.wmsPoCode}, ${line.wmsPoLineId}::uuid)
           returning id`,
     );
-    inserted.push({ id: result.rows[0]!.id, quantity: line.quantity, unitPrice: line.unitPrice, wmsPoLineId: line.wmsPoLineId, wmsPoCode: line.wmsPoCode });
+    inserted.push({
+      id: result.rows[0]!.id,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      wmsPoLineId: line.wmsPoLineId,
+      wmsPoCode: line.wmsPoCode,
+    });
   }
   const settings = await billSettings(tx, ctx);
   const receipt = await receiptChecks(ctx, inserted, settings.priceToleranceBp);
@@ -275,14 +381,22 @@ async function writeLines(tx: Transaction, ctx: DomainContext, billId: string, d
 }
 
 /** Links files uploaded on the new bill screen to the bill: only the uploader's, only unlinked ones. */
-async function linkAttachments(tx: Transaction, ctx: DomainContext, billId: string, ids: readonly string[]): Promise<void> {
+async function linkAttachments(
+  tx: Transaction,
+  ctx: DomainContext,
+  billId: string,
+  ids: readonly string[],
+): Promise<void> {
   const wanted = ids.filter(isUuid);
   const by = actorUserId(ctx);
   if (wanted.length === 0 || !by) return;
   await tx.execute(
     sql`update ledger.attachments set entity_id = ${billId}::uuid, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and entity_type = 'bill' and entity_id is null and uploaded_by = ${by}::uuid
-           and id in (${sql.join(wanted.map((id) => sql`${id}::uuid`), sql`, `)})`,
+           and id in (${sql.join(
+             wanted.map((id) => sql`${id}::uuid`),
+             sql`, `,
+           )})`,
   );
 }
 
@@ -292,13 +406,30 @@ const snapshot = (doc: Prepared) => ({
   billDate: doc.billDate,
   dueDate: doc.dueDate,
   totalCents: doc.totalCents.toString(),
-  lines: doc.lines.map((line) => ({ description: line.description, amountCents: line.amountCents.toString() })),
+  lines: doc.lines.map((line) => ({
+    description: line.description,
+    amountCents: line.amountCents.toString(),
+  })),
 });
 
 /** After a save: approve on entry under the auto approve rule, else send for approval when asked. */
-async function afterSave(tx: Transaction, ctx: DomainContext, id: string, kind: BillKind, doc: Prepared, options: SaveOptions): Promise<{ status: string; autoApproved: boolean }> {
+async function afterSave(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+  kind: BillKind,
+  doc: Prepared,
+  options: SaveOptions,
+): Promise<{ status: string; autoApproved: boolean }> {
   const settings = await billSettings(tx, ctx);
-  if (autoApproves({ kind, totalCents: doc.totalCents, limitCents: settings.autoApproveBelowCents, vendorAutoApprove: doc.vendorAutoApprove })) {
+  if (
+    autoApproves({
+      kind,
+      totalCents: doc.totalCents,
+      limitCents: settings.autoApproveBelowCents,
+      vendorAutoApprove: doc.vendorAutoApprove,
+    })
+  ) {
     await approveInTx(tx, ctx, id, { auto: true, isSample: options.isSample });
     return { status: 'approved', autoApproved: true };
   }
@@ -310,7 +441,11 @@ async function afterSave(tx: Transaction, ctx: DomainContext, id: string, kind: 
 }
 
 /** Enters a bill or a vendor credit (a draft, or approved on entry by the auto approve rule). */
-export const createBill = scoped(async function createBill(ctx: DomainContext, input: BillInput, options: SaveOptions = {}): Promise<SavedBill> {
+export const createBill = scoped(async function createBill(
+  ctx: DomainContext,
+  input: BillInput,
+  options: SaveOptions = {},
+): Promise<SavedBill> {
   await requireRight(ctx, 'bill:enter');
   try {
     return await db.transaction((tx) => createBillInTx(tx, ctx, input, options));
@@ -320,7 +455,12 @@ export const createBill = scoped(async function createBill(ctx: DomainContext, i
 });
 
 /** The entry inside the caller's transaction (an import brings many bills in one). Rights are the caller's job. */
-export const createBillInTx = scoped(async function createBillInTx(tx: Transaction, ctx: DomainContext, input: BillInput, options: SaveOptions = {}): Promise<SavedBill> {
+export const createBillInTx = scoped(async function createBillInTx(
+  tx: Transaction,
+  ctx: DomainContext,
+  input: BillInput,
+  options: SaveOptions = {},
+): Promise<SavedBill> {
   const kind: BillKind = input.kind === 'vendor_credit' ? 'vendor_credit' : 'bill';
   const doc = await prepare(tx, ctx, input);
   await checkDuplicates(tx, ctx, kind, doc, null, options.allowDuplicate ?? false);
@@ -338,18 +478,34 @@ export const createBillInTx = scoped(async function createBillInTx(tx: Transacti
   const id = result.rows[0]!.id;
   await writeLines(tx, ctx, id, doc);
   await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
-  await logActivity(tx, ctx, { verb: `${kind}.created`, entityType: 'bill', entityId: id, after: { number, ...snapshot(doc) } });
-  const after = options.draftOnly ? { status: 'draft', autoApproved: false } : await afterSave(tx, ctx, id, kind, doc, options);
+  await logActivity(tx, ctx, {
+    verb: `${kind}.created`,
+    entityType: 'bill',
+    entityId: id,
+    after: { number, ...snapshot(doc) },
+  });
+  const after = options.draftOnly
+    ? { status: 'draft', autoApproved: false }
+    : await afterSave(tx, ctx, id, kind, doc, options);
   return { id, number, ...after };
 }, 1);
 
 /** Saves a draft bill. `version` is the version the person saw. */
-export const updateBill = scoped(async function updateBill(ctx: DomainContext, id: string, input: BillInput, version: number, options: SaveOptions = {}): Promise<SavedBill> {
+export const updateBill = scoped(async function updateBill(
+  ctx: DomainContext,
+  id: string,
+  input: BillInput,
+  version: number,
+  options: SaveOptions = {},
+): Promise<SavedBill> {
   await requireRight(ctx, 'bill:enter');
   try {
     return await db.transaction(async (tx) => {
       const head = await lockBill(tx, ctx, id);
-      if (head.status !== 'draft') throw conflict(`${head.number ?? 'This bill'} is ${head.status === 'void' ? 'void' : 'approved'}, so it cannot be changed. Void it and enter it again if it is wrong.`);
+      if (head.status !== 'draft')
+        throw conflict(
+          `${head.number ?? 'This bill'} is ${head.status === 'void' ? 'void' : 'approved'}, so it cannot be changed. Void it and enter it again if it is wrong.`,
+        );
       if (head.version !== version) throw conflict('Someone else changed this. Here is the new one.');
       const doc = await prepare(tx, ctx, { ...input, kind: head.kind });
       await checkDuplicates(tx, ctx, head.kind, doc, id, options.allowDuplicate ?? false);
@@ -363,7 +519,13 @@ export const updateBill = scoped(async function updateBill(ctx: DomainContext, i
       );
       await writeLines(tx, ctx, id, doc);
       await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
-      await logActivity(tx, ctx, { verb: 'bill.edited', entityType: 'bill', entityId: id, before: { totalCents: head.totalCents.toString(), vendorRef: head.vendorRef }, after: snapshot(doc) });
+      await logActivity(tx, ctx, {
+        verb: 'bill.edited',
+        entityType: 'bill',
+        entityId: id,
+        before: { totalCents: head.totalCents.toString(), vendorRef: head.vendorRef },
+        after: snapshot(doc),
+      });
       const after = await afterSave(tx, ctx, id, head.kind, doc, options);
       return { id, number: head.number ?? '', ...after };
     });
@@ -373,13 +535,23 @@ export const updateBill = scoped(async function updateBill(ctx: DomainContext, i
 });
 
 /** Deletes a draft bill (softly: the history stays). An approved bill is voided instead. */
-export const deleteBillDraft = scoped(async function deleteBillDraft(ctx: DomainContext, id: string): Promise<void> {
+export const deleteBillDraft = scoped(async function deleteBillDraft(
+  ctx: DomainContext,
+  id: string,
+): Promise<void> {
   await requireRight(ctx, 'bill:enter');
   await db.transaction(async (tx) => {
     const head = await lockBill(tx, ctx, id);
     if (head.status !== 'draft') throw conflict(`${head.number ?? 'This bill'} is posted. Void it instead.`);
-    await tx.execute(sql`update ledger.bills set deleted_at = now(), version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
-    await logActivity(tx, ctx, { verb: 'bill.deleted', entityType: 'bill', entityId: id, before: { number: head.number, totalCents: head.totalCents.toString() } });
+    await tx.execute(
+      sql`update ledger.bills set deleted_at = now(), version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'bill.deleted',
+      entityType: 'bill',
+      entityId: id,
+      before: { number: head.number, totalCents: head.totalCents.toString() },
+    });
   });
 });
 
@@ -388,21 +560,40 @@ export const recheckBill = scoped(async function recheckBill(ctx: DomainContext,
   await requireRight(ctx, 'bill:enter', 'bill:approve');
   await db.transaction(async (tx) => {
     await lockBill(tx, ctx, id);
-    const lines = await tx.execute<{ id: string; quantity: string | null; unit_price: string | null; wms_po_line_id: string | null; wms_po_code: string | null }>(
+    const lines = await tx.execute<{
+      id: string;
+      quantity: string | null;
+      unit_price: string | null;
+      wms_po_line_id: string | null;
+      wms_po_code: string | null;
+    }>(
       sql`select id, quantity::text, unit_price::text, wms_po_line_id, wms_po_code from ledger.bill_lines where org_id = ${ctx.orgId}::uuid and bill_id = ${id}::uuid order by position`,
     );
     const settings = await billSettings(tx, ctx);
-    const receipt = await receiptChecks(ctx, lines.rows.map((row) => ({ id: row.id, quantity: row.quantity, unitPrice: row.unit_price, wmsPoLineId: row.wms_po_line_id, wmsPoCode: row.wms_po_code })), settings.priceToleranceBp);
+    const receipt = await receiptChecks(
+      ctx,
+      lines.rows.map((row) => ({
+        id: row.id,
+        quantity: row.quantity,
+        unitPrice: row.unit_price,
+        wmsPoLineId: row.wms_po_line_id,
+        wmsPoCode: row.wms_po_code,
+      })),
+      settings.priceToleranceBp,
+    );
     if (receipt === null) return;
-    await tx.execute(sql`update ledger.bills set checks = jsonb_set(checks, '{receipt}', ${JSON.stringify(receipt)}::jsonb), updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await tx.execute(
+      sql`update ledger.bills set checks = jsonb_set(checks, '{receipt}', ${JSON.stringify(receipt)}::jsonb), updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
+    );
   });
 });
 
 function friendly(error: unknown): unknown {
   const { code, constraint } = pgError(error);
-  if (code === '23505' && constraint === 'bills_vendor_ref_key') return conflict('This vendor already has a bill with that reference. It may be the same bill entered twice.');
+  if (code === '23505' && constraint === 'bills_vendor_ref_key')
+    return conflict(
+      'This vendor already has a bill with that reference. It may be the same bill entered twice.',
+    );
   if (error instanceof DomainError) return error;
   return asDomainError(error);
 }
-
-

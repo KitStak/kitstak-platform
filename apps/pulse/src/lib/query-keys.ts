@@ -52,15 +52,20 @@ export const qk = {
   programList: (month: string) => ['programs', 'list', month] as const,
   programCount: () => ['programs', 'count'] as const,
   program: (key: string, month: string) => ['programs', 'one', key.toUpperCase(), month, 'overview'] as const,
-  programVariants: (key: string, month: string) => ['programs', 'one', key.toUpperCase(), month, 'variants'] as const,
-  programMonths: (key: string, from: string, to: string) => ['programs', 'one', key.toUpperCase(), 'months', from, to] as const,
+  programVariants: (key: string, month: string) =>
+    ['programs', 'one', key.toUpperCase(), month, 'variants'] as const,
+  programMonths: (key: string, from: string, to: string) =>
+    ['programs', 'one', key.toUpperCase(), 'months', from, to] as const,
   programDays: (key: string, month: string) => ['programs', 'one', key.toUpperCase(), month, 'days'] as const,
-  programLabor: (key: string, month: string) => ['programs', 'one', key.toUpperCase(), month, 'labor'] as const,
+  programLabor: (key: string, month: string) =>
+    ['programs', 'one', key.toUpperCase(), month, 'labor'] as const,
   jobProgramRef: (ref: string) => ['jobs', 'one', ref, 'program-ref'] as const,
 
   streams: () => ['streams'] as const,
-  logGrid: (date?: string | null, siteId?: string | null) => ['streams', 'log', date ?? 'today', siteId ?? 'default'] as const,
-  previousCrew: (date: string, siteId?: string | null) => ['streams', 'previous-crew', date, siteId ?? 'default'] as const,
+  logGrid: (date?: string | null, siteId?: string | null) =>
+    ['streams', 'log', date ?? 'today', siteId ?? 'default'] as const,
+  previousCrew: (date: string, siteId?: string | null) =>
+    ['streams', 'previous-crew', date, siteId ?? 'default'] as const,
   production: (params?: Params) => ['streams', 'production', params ?? {}] as const,
   indirect: (params?: Params) => ['streams', 'indirect', params ?? {}] as const,
   paidHours: (params?: Params) => ['streams', 'paid-hours', params ?? {}] as const,
@@ -97,7 +102,8 @@ export const qk = {
 
   // Profit team: explain, pivot, drill down rows, reports and schedules.
   explain: (metric: string, params?: Params) => ['profit', 'explain', metric, params ?? {}] as const,
-  profitPivot: (rows: string, cols: string, params?: Params) => ['profit', 'pivot', rows, cols, params ?? {}] as const,
+  profitPivot: (rows: string, cols: string, params?: Params) =>
+    ['profit', 'pivot', rows, cols, params ?? {}] as const,
   profitEntries: (params?: Params) => ['profit', 'entries', params ?? {}] as const,
   reportsRoot: () => ['reports'] as const,
   report: (slug: string, params?: Params) => ['reports', 'one', slug, params ?? {}] as const,

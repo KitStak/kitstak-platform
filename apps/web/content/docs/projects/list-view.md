@@ -43,12 +43,12 @@ Deleting a section never deletes its tasks. They stay in the project, under **No
 
 Open **Display** in the filter bar.
 
-| Option | Choices |
-| --- | --- |
-| **Group by** | **Section**, **Status**, **Priority**, **Assignee**, **Label**, **No grouping** |
-| **Order tasks by** | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
-| **Done tasks** | Show or hide done tasks |
-| **Subtasks opened** | Show every task's subtasks under it |
+| Option              | Choices                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| **Group by**        | **Section**, **Status**, **Priority**, **Assignee**, **Label**, **No grouping**               |
+| **Order tasks by**  | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
+| **Done tasks**      | Show or hide done tasks                                                                       |
+| **Subtasks opened** | Show every task's subtasks under it                                                           |
 
 ## Select and edit many tasks
 

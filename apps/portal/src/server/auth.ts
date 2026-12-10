@@ -120,7 +120,11 @@ async function knownFromHeaders(requestHeaders: Headers | null | undefined, emai
   try {
     const ids = knownDeviceUserIds(requestHeaders?.get('cookie'), env.BETTER_AUTH_SECRET);
     if (ids.length === 0) return false;
-    const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email)).limit(1);
+    const [row] = await db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(eq(schema.user.email, email))
+      .limit(1);
     return row !== undefined && ids.includes(row.id);
   } catch (error: unknown) {
     console.error('[portal] could not tell whether this browser is known', error);
@@ -155,17 +159,26 @@ export async function reserveEmailCode(
   requestHeaders: Headers,
 ): Promise<{ allowed: boolean; retryAfterSeconds: number; message: string }> {
   const address = email.trim().toLowerCase();
-  const slot = await reserveCodeSend(db, { email: address, kind, known: await knownFromHeaders(requestHeaders, address) });
+  const slot = await reserveCodeSend(db, {
+    email: address,
+    kind,
+    known: await knownFromHeaders(requestHeaders, address),
+  });
   return { ...slot, message: slot.allowed ? '' : codeSentRecentlyMessage(slot.retryAfterSeconds) };
 }
 
 function tooMany(code: string, message: string, retryAfterSeconds?: number): APIError {
-  return new APIError('TOO_MANY_REQUESTS', { code, message, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) });
+  return new APIError('TOO_MANY_REQUESTS', {
+    code,
+    message,
+    ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+  });
 }
 
 /** The kind of code a send path mails. null when the path sends none. */
 function sendKind(path: string, body: unknown): CodeKind | null {
-  if (path === '/email-otp/request-password-reset' || path === '/forget-password/email-otp') return 'forget-password';
+  if (path === '/email-otp/request-password-reset' || path === '/forget-password/email-otp')
+    return 'forget-password';
   if (path !== '/email-otp/send-verification-otp') return null;
   const type = bodyText(body, 'type');
   return type === 'sign-in' || type === 'email-verification' || type === 'forget-password' ? type : null;
@@ -217,7 +230,12 @@ async function guardEmailCodes(ctx: HookContext): Promise<void> {
     const kind = sendKind(path, body);
     if (email && kind) {
       const slot = await reserveCodeSend(db, { email, kind, known: await isKnownCaller(ctx, email) });
-      if (!slot.allowed) throw tooMany(CODE_SENT_RECENTLY, codeSentRecentlyMessage(slot.retryAfterSeconds), slot.retryAfterSeconds);
+      if (!slot.allowed)
+        throw tooMany(
+          CODE_SENT_RECENTLY,
+          codeSentRecentlyMessage(slot.retryAfterSeconds),
+          slot.retryAfterSeconds,
+        );
     }
   }
 
@@ -289,7 +307,11 @@ export function withSignInCode<T>(run: () => Promise<T>): Promise<T> {
  */
 export async function maySignInWithCode(email: string): Promise<boolean> {
   const address = email.trim().toLowerCase();
-  const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, address)).limit(1);
+  const [row] = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.email, address))
+    .limit(1);
   if (!row) return false;
   return !(await isSignInBlocked(db, row.id));
 }
@@ -300,7 +322,13 @@ export async function hasPassword(email: string): Promise<boolean> {
     .select({ id: schema.account.id })
     .from(schema.account)
     .innerJoin(schema.user, eq(schema.account.userId, schema.user.id))
-    .where(and(eq(schema.user.email, email.trim().toLowerCase()), eq(schema.account.providerId, 'credential'), isNotNull(schema.account.password)))
+    .where(
+      and(
+        eq(schema.user.email, email.trim().toLowerCase()),
+        eq(schema.account.providerId, 'credential'),
+        isNotNull(schema.account.password),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }
@@ -330,9 +358,14 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
   // A sign in code is the same 6 digit code email, with one sentence that says what it is for.
   const signIn = data.type === 'sign-in';
   const template =
-    data.type === 'email-verification' || signIn ? 'verify_email' : data.type === 'forget-password' ? 'reset_password' : null;
+    data.type === 'email-verification' || signIn
+      ? 'verify_email'
+      : data.type === 'forget-password'
+        ? 'reset_password'
+        : null;
   if (template === null) return;
-  if (template === 'verify_email' && signupCodeOff.getStore()?.email === data.email.trim().toLowerCase()) return;
+  if (template === 'verify_email' && signupCodeOff.getStore()?.email === data.email.trim().toLowerCase())
+    return;
   const send = async (): Promise<void> => {
     try {
       // A code a person is waiting for goes out at once (CONTRACTS 13.2), not with the one minute
@@ -343,7 +376,11 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
           orgId: null,
           to: data.email,
           template,
-          payload: { code: data.otp, minutes: EMAIL_CODE_MINUTES, ...(signIn ? { purpose: 'sign_in' as const } : {}) },
+          payload: {
+            code: data.otp,
+            minutes: EMAIL_CODE_MINUTES,
+            ...(signIn ? { purpose: 'sign_in' as const } : {}),
+          },
           // Every code is its own email. The key never holds the code itself.
           dedupeKey: `code:${template}:${data.email.toLowerCase()}:${Date.now()}`,
         },
@@ -352,7 +389,8 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
           env: mailEnv(),
         },
       );
-      if (!sent.ok) console.error(`[portal] the ${template} email is not out yet: ${sent.error ?? 'no detail'}`);
+      if (!sent.ok)
+        console.error(`[portal] the ${template} email is not out yet: ${sent.error ?? 'no detail'}`);
     } catch (error: unknown) {
       console.error(`[portal] could not send the ${template} email`, error);
     }
@@ -444,7 +482,10 @@ function buildAuth(): KitstakAuth {
       emailEnv: mailEnv(),
     }),
     // The known device cookie is written at every new session (see `known-device.ts`).
-    extraPlugins: [emailCodePlugin(), knownDevicePlugin({ secret: env.BETTER_AUTH_SECRET, secure: isProduction() })],
+    extraPlugins: [
+      emailCodePlugin(),
+      knownDevicePlugin({ secret: env.BETTER_AUTH_SECRET, secure: isProduction() }),
+    ],
     ...(socialProviders ? { socialProviders } : {}),
   });
 }
@@ -518,7 +559,11 @@ export async function mailInviteJoinCode(email: string): Promise<void> {
  * They sign in with an emailed code from then on, and can set a password on their account page.
  * Only call it after the mailbox is proven (the invite link's proof, or the emailed code).
  */
-export async function createCodeOnlyUser(input: { name: string; email: string; timezone?: string }): Promise<string> {
+export async function createCodeOnlyUser(input: {
+  name: string;
+  email: string;
+  timezone?: string;
+}): Promise<string> {
   const context = await getAuth().$context;
   const created = await context.internalAdapter.createUser(
     {
@@ -538,11 +583,17 @@ export async function createCodeOnlyUser(input: { name: string; email: string; t
  * (they carry the new session cookie). With `code`, the emailed code they typed is used up here.
  * Without, the server makes a code and uses it at once: nothing is mailed and nothing is guessed.
  */
-export async function signInProvenMailbox(input: { email: string; code?: string; headers: Headers }): Promise<Headers> {
+export async function signInProvenMailbox(input: {
+  email: string;
+  code?: string;
+  headers: Headers;
+}): Promise<Headers> {
   const email = input.email.trim().toLowerCase();
   const otp = input.code ?? (await newSignInCode(email));
   const signedIn = await mailboxProvenDoor.run(true, () =>
-    withSignInCode(() => emailCodeApi().signInEmailOTP({ body: { email, otp }, headers: input.headers, returnHeaders: true })),
+    withSignInCode(() =>
+      emailCodeApi().signInEmailOTP({ body: { email, otp }, headers: input.headers, returnHeaders: true }),
+    ),
   );
   return signedIn.headers;
 }

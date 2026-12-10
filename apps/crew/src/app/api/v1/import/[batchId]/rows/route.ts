@@ -8,14 +8,21 @@ export const dynamic = 'force-dynamic';
 
 const bodySchema = z.object({
   rows: z
-    .array(z.object({ rowNumber: z.number().int().min(2).max(1_000_000), cells: z.array(z.string().max(2000)).max(200) }))
+    .array(
+      z.object({
+        rowNumber: z.number().int().min(2).max(1_000_000),
+        cells: z.array(z.string().max(2000)).max(200),
+      }),
+    )
     .min(1)
     .max(MAX_CHUNK_ROWS),
 });
 
 export const POST = apiRoute<{ batchId: string }>(async ({ ctx, request, params }) => {
-  if (!z.string().uuid().safeParse(params.batchId).success) throw new DomainError('NOT_FOUND', 'That import does not exist.');
+  if (!z.string().uuid().safeParse(params.batchId).success)
+    throw new DomainError('NOT_FOUND', 'That import does not exist.');
   const parsed = bodySchema.safeParse(await readJson(request));
-  if (!parsed.success) throw new DomainError('VALIDATION', 'The rows of this chunk are not in the right shape.');
+  if (!parsed.success)
+    throw new DomainError('VALIDATION', 'The rows of this chunk are not in the right shape.');
   return addImportRows(ctx, params.batchId, parsed.data.rows);
 });

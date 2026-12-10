@@ -45,27 +45,41 @@ const BOM = String.fromCharCode(0xfeff);
 const TAB = String.fromCharCode(9);
 const CRLF = '\r\n';
 const b = (n: number | string): bigint => BigInt(n);
-const value = <T>(result: { ok: true; value: T } | { ok: false; message: string }): T | string => (result.ok ? result.value : `ERROR ${result.message}`);
-const message = (result: { ok: true } | { ok: false; message: string }): string => (result.ok ? 'OK' : result.message);
+const value = <T>(result: { ok: true; value: T } | { ok: false; message: string }): T | string =>
+  result.ok ? result.value : `ERROR ${result.message}`;
+const message = (result: { ok: true } | { ok: false; message: string }): string =>
+  result.ok ? 'OK' : result.message;
 
 describe('parseCsv', () => {
   it('reads a simple file', () => {
     const parsed = parseCsv('a,b,c\n1,2,3\n4,5,6\n');
     expect(parsed.delimiter).toBe(',');
     expect(parsed.headers).toEqual(['a', 'b', 'c']);
-    expect(parsed.rows).toEqual([['1', '2', '3'], ['4', '5', '6']]);
+    expect(parsed.rows).toEqual([
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+    ]);
     expect(parsed.rowNumbers).toEqual([2, 3]);
     expect(parsed.problems).toEqual([]);
     expect(parsed.hadBom).toBe(false);
   });
   it('handles a byte order mark, CRLF, lone CR and no final line end', () => {
-    expect(parseCsv(`${BOM}a,b${CRLF}1,2${CRLF}`)).toMatchObject({ hadBom: true, headers: ['a', 'b'], rows: [['1', '2']] });
-    expect(parseCsv('a,b\r1,2\r3,4').rows).toEqual([['1', '2'], ['3', '4']]);
+    expect(parseCsv(`${BOM}a,b${CRLF}1,2${CRLF}`)).toMatchObject({
+      hadBom: true,
+      headers: ['a', 'b'],
+      rows: [['1', '2']],
+    });
+    expect(parseCsv('a,b\r1,2\r3,4').rows).toEqual([
+      ['1', '2'],
+      ['3', '4'],
+    ]);
     expect(parseCsv('a,b\n1,2').rows).toEqual([['1', '2']]);
     expect(stripBom(`${BOM}x`)).toBe('x');
   });
   it('reads quoted cells with separators, quotes and line breaks inside', () => {
-    const parsed = parseCsv('name,note\n"Acme, Inc.","He said ""rush"" it"\n"Line one\nLine two",ok\n"multi\r\nline",x\n');
+    const parsed = parseCsv(
+      'name,note\n"Acme, Inc.","He said ""rush"" it"\n"Line one\nLine two",ok\n"multi\r\nline",x\n',
+    );
     expect(parsed.rows).toEqual([
       ['Acme, Inc.', 'He said "rush" it'],
       ['Line one\nLine two', 'ok'],
@@ -82,7 +96,10 @@ describe('parseCsv', () => {
   it('skips blank lines but numbers rows the way a spreadsheet does', () => {
     const parsed = parseCsv('\n\na,b\n\n1,2\n,\n   \n3,4\n\n');
     expect(parsed.headers).toEqual(['a', 'b']);
-    expect(parsed.rows).toEqual([['1', '2'], ['3', '4']]);
+    expect(parsed.rows).toEqual([
+      ['1', '2'],
+      ['3', '4'],
+    ]);
     expect(parsed.rowNumbers).toEqual([5, 8]);
   });
   it('keeps a row whose only cell is a quoted empty text', () => {
@@ -102,27 +119,53 @@ describe('parseCsv', () => {
   });
   it('pads short rows and reports extra cells', () => {
     const parsed = parseCsv('a,b,c\n1\n1,2,3,4\n1,2,3,,\n');
-    expect(parsed.rows).toEqual([['1', '', ''], ['1', '2', '3'], ['1', '2', '3']]);
-    expect(parsed.problems).toEqual([{ level: 'warning', code: 'extra_cells', row: 3, message: 'Row 3 has more cells than the header row. The extra cells are ignored.' }]);
+    expect(parsed.rows).toEqual([
+      ['1', '', ''],
+      ['1', '2', '3'],
+      ['1', '2', '3'],
+    ]);
+    expect(parsed.problems).toEqual([
+      {
+        level: 'warning',
+        code: 'extra_cells',
+        row: 3,
+        message: 'Row 3 has more cells than the header row. The extra cells are ignored.',
+      },
+    ]);
   });
   it('trims headers, drops trailing empty ones and flags duplicates and blanks', () => {
     const parsed = parseCsv(' Job Number , Units ,,Units,,\nJ-1,5,x,6\n');
     expect(parsed.headers).toEqual(['Job Number', 'Units', '', 'Units']);
     expect(parsed.problems.map((problem) => problem.code)).toEqual(['blank_header', 'duplicate_header']);
-    expect(parsed.problems[1]?.message).toBe('The header "Units" is there twice. Only the first one is used.');
+    expect(parsed.problems[1]?.message).toBe(
+      'The header "Units" is there twice. Only the first one is used.',
+    );
     expect(rowsToObjects(parsed)).toEqual([{ 'Job Number': 'J-1', Units: '5' }]);
   });
   it('reports an empty file and a quote that never closes', () => {
     expect(parseCsv('').problems[0]).toMatchObject({ level: 'error', code: 'empty_file' });
     expect(parseCsv('\n\n  \n').problems[0]?.code).toBe('empty_file');
     const open = parseCsv('a,b\n1,"never closed\n2,3\n');
-    expect(open.problems[0]).toEqual({ level: 'error', code: 'unclosed_quote', row: 2, message: 'Row 2 opens a quote that is never closed. Check for a missing " mark.' });
+    expect(open.problems[0]).toEqual({
+      level: 'error',
+      code: 'unclosed_quote',
+      row: 2,
+      message: 'Row 2 opens a quote that is never closed. Check for a missing " mark.',
+    });
   });
   it('enforces the limits in plain words', () => {
-    expect(CSV_LIMITS).toEqual({ maxBytes: 10 * 1024 * 1024, maxRows: 50000, maxColumns: 200, maxCellLength: 2000 });
+    expect(CSV_LIMITS).toEqual({
+      maxBytes: 10 * 1024 * 1024,
+      maxRows: 50000,
+      maxColumns: 200,
+      maxCellLength: 2000,
+    });
     const rows = parseCsv('a\n1\n2\n3\n', { maxRows: 2 });
     expect(rows.rows).toHaveLength(2);
-    expect(rows.problems[0]).toMatchObject({ code: 'too_many_rows', message: 'This file has 3 rows. The limit is 2. Split it into smaller files.' });
+    expect(rows.problems[0]).toMatchObject({
+      code: 'too_many_rows',
+      message: 'This file has 3 rows. The limit is 2. Split it into smaller files.',
+    });
     const columns = parseCsv('a,b,c\n1,2,3\n', { maxColumns: 2 });
     expect(columns.headers).toEqual(['a', 'b']);
     expect(columns.problems[0]?.code).toBe('too_many_columns');
@@ -160,23 +203,46 @@ describe('toCsv', () => {
     expect(escapeCell('a;b')).toBe('a;b');
   });
   it('writes numbers, bigints, booleans and blanks', () => {
-    expect(toCsv(['a', 'b', 'c', 'd', 'e', 'f'], [[1.5, b(-4500), true, false, null, undefined]], { bom: false })).toBe(`a,b,c,d,e,f${CRLF}1.5,-4500,yes,no,,${CRLF}`);
+    expect(
+      toCsv(['a', 'b', 'c', 'd', 'e', 'f'], [[1.5, b(-4500), true, false, null, undefined]], { bom: false }),
+    ).toBe(`a,b,c,d,e,f${CRLF}1.5,-4500,yes,no,,${CRLF}`);
     expect(escapeCell(Number.NaN)).toBe('');
   });
   it('guards text cells against formulas, and leaves numbers alone', () => {
-    for (const text of ['=SUM(A1:A9)', '+1 555 0100', '- call client', '@handle', `${TAB}tabbed`, '\rreturn']) {
+    for (const text of [
+      '=SUM(A1:A9)',
+      '+1 555 0100',
+      '- call client',
+      '@handle',
+      `${TAB}tabbed`,
+      '\rreturn',
+    ]) {
       expect(isFormulaLike(text)).toBe(true);
       expect(guardFormula(text)).toBe(`'${text}`);
     }
     expect(guardFormula('plain')).toBe('plain');
     expect(guardFormula('')).toBe('');
     expect(guardFormula("it's fine")).toBe("it's fine");
-    expect(toCsv(['note', 'amount'], [['=1+1', rawCell('-45.00')]], { bom: false })).toBe(`note,amount${CRLF}'=1+1,-45.00${CRLF}`);
+    expect(toCsv(['note', 'amount'], [['=1+1', rawCell('-45.00')]], { bom: false })).toBe(
+      `note,amount${CRLF}'=1+1,-45.00${CRLF}`,
+    );
     expect(toCsv(['note'], [['=1+1']], { bom: false, guard: false })).toBe(`note${CRLF}=1+1${CRLF}`);
     expect(escapeCell('=HYPERLINK("http://x","y")')).toBe(`"'=HYPERLINK(""http://x"",""y"")"`);
   });
   it('round trips every guarded text exactly', () => {
-    const texts = ['- call client', '+1 555 0100', '=A1', '@x', "'=already guarded", "''+two", "'plain apostrophe", 'plain', '', "'", "'-"];
+    const texts = [
+      '- call client',
+      '+1 555 0100',
+      '=A1',
+      '@x',
+      "'=already guarded",
+      "''+two",
+      "'plain apostrophe",
+      'plain',
+      '',
+      "'",
+      "'-",
+    ];
     for (const text of texts) expect(unguardFormula(guardFormula(text))).toBe(text);
     expect(unguardFormula("'plain apostrophe")).toBe("'plain apostrophe");
     expect(unguardFormula("'=1+1")).toBe('=1+1');
@@ -194,10 +260,14 @@ describe('toCsv', () => {
     }
   });
   it('names export files', () => {
-    expect(exportFileName('production', 'Northwind Robotics', '2026-11-01', '2026-11-30')).toBe('crew-production-northwind-robotics-2026-11-01-to-2026-11-30.csv');
+    expect(exportFileName('production', 'Northwind Robotics', '2026-11-01', '2026-11-30')).toBe(
+      'crew-production-northwind-robotics-2026-11-01-to-2026-11-30.csv',
+    );
     expect(exportFileName('job_plans', 'kitstak')).toBe('crew-job-plans-kitstak.csv');
     expect(exportFileName('costs', 'kitstak', '2026-11-01')).toBe('crew-costs-kitstak-from-2026-11-01.csv');
-    expect(exportFileName('costs', 'kitstak', null, '2026-11-30')).toBe('crew-costs-kitstak-to-2026-11-30.csv');
+    expect(exportFileName('costs', 'kitstak', null, '2026-11-30')).toBe(
+      'crew-costs-kitstak-to-2026-11-30.csv',
+    );
   });
 });
 
@@ -230,7 +300,8 @@ describe('cell readers', () => {
     expect(normalizeNumber('1,234', ',')).toBe('1.234');
     expect(normalizeNumber('1.234', ',')).toBe('1234');
     expect(normalizeNumber('1,23', '.')).toBeNull();
-    for (const bad of ['', 'abc', '9x', '1,2,3', '1.2.3,4.5', '12,34,567', '.', ',', '1e5', '--1']) expect(normalizeNumber(bad)).toBeNull();
+    for (const bad of ['', 'abc', '9x', '1,2,3', '1.2.3,4.5', '12,34,567', '.', ',', '1e5', '--1'])
+      expect(normalizeNumber(bad)).toBeNull();
   });
   it('works out the decimal mark of a file', () => {
     expect(sniffDecimalMark(['7,5', '1.250', '12'])).toBe(',');
@@ -250,9 +321,13 @@ describe('cell readers', () => {
     expect(message(parseNumber('-5', { scale: 2 }))).toBe('-5 cannot be below zero.');
     expect(value(parseNumber('-5', { scale: 2, min: null }))).toBe('-5.00');
     expect(message(parseNumber('0', { scale: 3, positive: true }))).toBe('0 must be more than zero.');
-    expect(message(parseNumber('100000000', { scale: 3 }))).toBe('100000000 is too big. It must be under 100,000,000.');
+    expect(message(parseNumber('100000000', { scale: 3 }))).toBe(
+      '100000000 is too big. It must be under 100,000,000.',
+    );
     expect(value(parseNumber('99999999.999', { scale: 3 }))).toBe('99999999.999');
-    expect(message(parseNumber('0.5', { scale: 2, min: '1' }))).toBe('0.5 is too low. The lowest allowed is 1.');
+    expect(message(parseNumber('0.5', { scale: 2, min: '1' }))).toBe(
+      '0.5 is too low. The lowest allowed is 1.',
+    );
   });
   it('reads whole numbers', () => {
     expect(value(parseInteger('30'))).toBe(30);
@@ -362,10 +437,18 @@ describe('cell readers', () => {
   });
   it('explains dates it cannot read', () => {
     expect(message(parseDate('soon'))).toBe('soon is not a date. Use a date like 2026-11-03.');
-    expect(message(parseDate('2026-02-30'))).toBe('2026-02-30 is not a real date. Check the month and the day.');
-    expect(message(parseDate('2/30/2026'))).toBe('2/30/2026 is not a real date. Check the month and the day.');
-    expect(message(parseDate('13/11/2026'))).toBe('13/11/2026 is not a real date when read as month/day/year. If your file has the day first, change the date order.');
-    expect(message(parseDate('11/13/2026', { dateOrder: 'DMY' }))).toBe('11/13/2026 is not a real date when read as day/month/year. If your file has the month first, change the date order.');
+    expect(message(parseDate('2026-02-30'))).toBe(
+      '2026-02-30 is not a real date. Check the month and the day.',
+    );
+    expect(message(parseDate('2/30/2026'))).toBe(
+      '2/30/2026 is not a real date. Check the month and the day.',
+    );
+    expect(message(parseDate('13/11/2026'))).toBe(
+      '13/11/2026 is not a real date when read as month/day/year. If your file has the day first, change the date order.',
+    );
+    expect(message(parseDate('11/13/2026', { dateOrder: 'DMY' }))).toBe(
+      '11/13/2026 is not a real date when read as day/month/year. If your file has the month first, change the date order.',
+    );
     expect(message(parseDate('0206-11-03'))).toBe('0206-11-03 has the year 206. Check the year.');
     expect(message(parseDate('Foo 3 2026'))).toBe('Foo 3 2026 is not a date. Use a date like 2026-11-03.');
     expect(value(parseDate('2028-02-29'))).toBe('2028-02-29');
@@ -419,7 +502,12 @@ describe('header mapping', () => {
   const columns = [
     { key: 'work_date', label: 'Work date', aliases: ['date', 'day'], required: true },
     { key: 'job_number', label: 'Job number', aliases: ['job', 'job no', 'work order'], required: true },
-    { key: 'units_good', label: 'Good units', aliases: ['good units', 'qty finished', 'units finished'], required: true },
+    {
+      key: 'units_good',
+      label: 'Good units',
+      aliases: ['good units', 'qty finished', 'units finished'],
+      required: true,
+    },
     { key: 'units_scrap', label: 'Scrap units', aliases: ['scrap'] },
     { key: 'labor_hours', label: 'Labor hours', aliases: ['hours', 'man hours'] },
     { key: 'overtime_hours', label: 'Overtime hours', aliases: ['ot hours'] },
@@ -435,11 +523,18 @@ describe('header mapping', () => {
   });
   it('maps the four spellings from the spec to units_good', () => {
     for (const header of ['Units Good', 'units_good', 'Good units', 'qty finished']) {
-      expect(mapHeaders(['Date', 'Job', header], columns).columns).toEqual(['work_date', 'job_number', 'units_good']);
+      expect(mapHeaders(['Date', 'Job', header], columns).columns).toEqual([
+        'work_date',
+        'job_number',
+        'units_good',
+      ]);
     }
   });
   it('says how each header matched', () => {
-    const mapping = mapHeaders(['WORK DATE', 'Job No.', 'Units Finished', 'Labour Hours', 'Scrapped units', 'Machine'], columns);
+    const mapping = mapHeaders(
+      ['WORK DATE', 'Job No.', 'Units Finished', 'Labour Hours', 'Scrapped units', 'Machine'],
+      columns,
+    );
     expect(mapping.columns).toEqual(['work_date', 'job_number', 'units_good', 'labor_hours', null, null]);
     expect(mapping.matches.map((match) => match.how)).toEqual(['exact', 'alias', 'alias', 'fuzzy']);
     expect(mapping.matches[3]?.score).toBeGreaterThanOrEqual(0.84);
@@ -457,7 +552,10 @@ describe('header mapping', () => {
   it('does not guess when two columns are about as close', () => {
     const mapping = mapHeaders(['Units'], columns);
     expect(mapping.columns).toEqual([null]);
-    expect(mapping.unmatched[0]?.suggestions.map((suggestion) => suggestion.column).sort()).toEqual(['units_good', 'units_scrap']);
+    expect(mapping.unmatched[0]?.suggestions.map((suggestion) => suggestion.column).sort()).toEqual([
+      'units_good',
+      'units_scrap',
+    ]);
   });
   it('feeds each column from one header, the first one', () => {
     const mapping = mapHeaders(['Date', 'work_date', 'Day'], columns);
@@ -470,9 +568,14 @@ describe('header mapping', () => {
   });
   it('lets a saved mapping win, including "ignore this header"', () => {
     const preset = { finished: 'units_good', date: null, machine: null };
-    const mapping = mapHeaders(['Date', 'Posting Day', 'Finished', 'Machine', 'Job'], columns, { preset: { ...preset, postingday: 'work_date' } });
+    const mapping = mapHeaders(['Date', 'Posting Day', 'Finished', 'Machine', 'Job'], columns, {
+      preset: { ...preset, postingday: 'work_date' },
+    });
     expect(mapping.columns).toEqual([null, 'work_date', 'units_good', null, 'job_number']);
-    expect(mapping.matches.filter((match) => match.how === 'preset').map((match) => match.header)).toEqual(['Posting Day', 'Finished']);
+    expect(mapping.matches.filter((match) => match.how === 'preset').map((match) => match.header)).toEqual([
+      'Posting Day',
+      'Finished',
+    ]);
     expect(mapping.unmatched).toEqual([]);
     // a preset that names an unknown column is ignored
     expect(mapHeaders(['Finished'], columns, { preset: { finished: 'nope' } }).columns).toEqual([null]);

@@ -1,6 +1,7 @@
 # M14 admin-settings — shared change requests
 
 ## REQ-1 Register the Screen Configuration grid export
+
 - **File:** `src/server/exports/grid-keys.ts` (M14 block, after the `printouts` row)
 - **Change:** add
   `["screen-configs", "Screen Configurations", "/api/screen-configs", "settings.screen_configuration.view", "M14", "screen-configs"],`
@@ -9,6 +10,7 @@
 - **Status:** applied (F-patch 2026-11-06): `screen-configs` row registered in `grid-keys.ts` (M14 block, after `printouts`). The export registry test requires one provider file per key, so a `null` stub `providers/screen-configs.ts` is wired in `providers.ts`; the generic provider exports what `GET /api/screen-configs` returns.
 
 ## REQ-2 Route registry entries for the new M14 sub-routes
+
 - **File:** `src/config/route-registry.ts` (`EXTRA_ROUTES`)
 - **Change:** add
   - `{ pattern: "/settings/printouts/[type]", label: "Printout List", owner: "M14", parent: "/settings/printouts", permission: "settings.printouts_labels.view" }`
@@ -22,7 +24,9 @@
 - **Foundation pass 1 (2026-11-09):** verified all REQs above are DONE (pass 1); no further shared change pending.
 
 ## Round 2 requests (from foundation pass 1)
+
 ### REQ-F1 — Refresh `/api/me` after app activation changes
+
 - **File:** `src/components/admin/apps/apps-page.tsx` (`useAction([["apps"]])`) and `app-settings-drawer.tsx`.
 - **Change:** invalidate `["me"]` (`ME_QUERY_KEY` from `@/lib/permissions-client`) together with `["apps"]` after activate / deactivate.
 - **Reason:** the top nav now hides items of inactive add-on apps (`NavItem.app`, reports-analytics REQ-2) using `GET /api/me` → `activeApps`; without the invalidation the Analytics menu only updates after `/api/me` goes stale or the page reloads.
@@ -30,9 +34,11 @@
 - **Foundation pass 2 (2026-11-09):** all REQs DONE; nothing pending.
 
 ## Round 2 requests
+
 Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiwa type-specific fields in `lookup_values.meta` (helpers: `lookupFormValues` / `lookupMeta` in `src/lib/grid-defs/admin/lookups.ts`). The keys other modules already read are unchanged: `levels`, `columns`, `operation`, `criteria`, `calculationType`, `countsAsDamaged`. The items below ask owners to consume the new keys.
 
 ### REQ-R2-1 — Honour Shipment Order Type behaviours (owners: orders-outbound, fulfillment-jobs, shipping)
+
 - **Data:** `meta.flags` on `so_type` is a full boolean map. Keys are in `SO_TYPE_FLAGS`:
   - `allowMultiLocation`, `createBackOrder`, `allowPartialAllocation`, `validateAllocationCancel`, `autoCodeOnImport`
   - `allowLpSwap`, `allowLotSwap`, `allowExpirySwap`, `allowProductionDateSwap`
@@ -42,14 +48,17 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
 - **Why:** Logiwa's SO Type drawer has these as the type's behaviour switches. KitStaks now captures them, but nothing reads them yet.
 
 ### REQ-R2-2 — Order merge: data inheritance and new conditions (owner: fulfillment-jobs, `src/server/repositories/waves-run.ts` `runOrderMerge`)
+
 - **New conditions:** `meta.criteria` can now also hold `channel`, `carrier`, `shippingService`, `priority`, `expectedDeliveryDate`, `expectedShipDate`, `orderDate` and `retailerId`. These are all `shipment_orders` property names, so the existing `c.order[k]` lookup already works.
 - **Data inheritance:** `meta.inheritFrom` is `"oldest" | "newest" | "clean"`. Today the master is always the oldest order. Please pick the newest when the value is `"newest"`. For `"clean"`, create the master with empty optional metadata.
 
 ### REQ-R2-3 — Return reasons: usage and linked damage reason (owner: stations-returns)
+
 - **Usage:** `meta.customerReason` / `meta.actualReason` (boolean; a missing key means true). In `return-receive-flow.tsx` and `rma-create-page.tsx`, offer only matching reasons: customer-reason pickers show `customerReason !== false` and actual-reason pickers show `actualReason !== false`.
 - **Linked damage reason:** when `meta.linkedDamageReasonId` is set, receiving with that actual reason should default the damage reason to the linked one, so the stock goes to the damaged bucket.
 
 ### REQ-R2-4 — Packing warnings content (owner: stations-returns packing station)
+
 - **Data:** `packing_warning_type` meta now has:
   - `warningText` (required)
   - `showWhen`: `order_displayed` | `close_pack` | `product_scanned`
@@ -58,6 +67,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
 - **Change:** show the text and media at the trigger point. Require acknowledgement unless `skipConfirmation` is on.
 
 ### REQ-R2-5 — Custom carrier services and packages (owner: shipping / orders-outbound)
+
 - **Data:** `custom_carrier` meta now has:
   - `services: {code,name}[]` and `packages: {code,name}[]`
   - `confirmationTypes`, `insuranceTypes`, `billingTypes` (string[])
@@ -66,6 +76,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
 - **Change:** when the order carrier is a custom carrier, its services should feed the order's Shipping Service dropdown.
 
 ### REQ-R2-6 — Location zone priority / max locations per SKU; cart type dimensions (owner: facility-config / inventory putaway)
+
 - **Location zone:** `location_zone` rows now have a zone `code` (`lookup_values.code`, required in the drawer) and meta `priority` and `maxLocationsPerSku`. Put-away suggestions (`putaway.suggestLocations`) could order zones by `priority` and cap the distinct locations per SKU.
 - **Mobile cart type:** `mobile_cart_type` is now warehouse-scoped in Data Setup. The scope is optional; an empty value means all warehouses, and `mobile-carts.assertCartType` already accepts both. New meta keys:
   - `allowMultipleJobs`, `dimensionUnit`, `volumeUnit`
@@ -73,6 +84,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
   - The Mobile Cart wizard's read-only type summary can show these, as Logiwa does.
 
 ### REQ-R2-7 — Shell Help panel (owner: foundation, `src/components/layout/**`)
+
 - **Change:** Logiwa's "?" now opens an in-app Help panel instead of a new tab (`references/logiwa-live/settings-shell.md` §Help Center panel). The panel has:
   - a hero link to the help center
   - "Main Articles (8)", each with a title and a one-line description: Process Manuals, Reports, Integrations, Workflow Rules, Client Management, Setup, Release Notes, Account Management
@@ -108,27 +120,29 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
 - M11 and the owners of work-orders, counts, rate-shopping-presets, listings, shipment-plans and workflows: route every mutating fetch through `apiRequest` so the `x-csrf-token` header is sent (58 CSRF rejects in 24 h).
 
 ## Round 2 requests (added round 4, 2026-11-09)
+
 - M03 fulfillment-jobs (`src/app/(app)/settings/job-types/page.tsx`, `src/components/job-types/job-types-page.tsx`): the route has no server guard, so the viewer can open it. Wrap it in `requirePagePermission("settings.job_types.view", "/settings/job-types")` like the other /settings/* routes. Gate "Create new job type" and the empty-state create card with `permissions.can(JOB_TYPE_PERMS.create)` (pessimistic), not `has` (optimistic while /api/me loads). Hide the edit and delete kebab items when the user lacks both.
 - Foundation (`src/components/grid/*`): after about 5s pending, replace the skeleton rows with a "Still loading… / Retry" row and keep the footer total hidden ("Total: 0" currently reads as "no data"). Measured `/api/users`: 11-37s under dev-server contention, but the SQL runs in about 1ms on 13 users, so the latency comes from dev compile/CPU load and not from the queries.
 - M11 organization-billing (`src/components/billing/billing-edit-page.tsx`) and M04 stations-returns (`src/components/returns/rma-create-page.tsx`): a compile error in either file 500s every route, Settings included ("_clientMiddlewareManifest.js" MIME error). On 2026-11-09 rma-create-page.tsx failed to parse at line 1. Foundation: confirm `src/app/(app)/error.tsx` covers runtime errors. Build errors cannot be caught by a boundary, so owners must keep their files compiling.
 - Global shell: show the company logo from `/api/company` in the header brand slot (live logo preview requested by the critic).
 
 ### Round 5 additions (2026-11-09)
+
 - **R5-1 `src/config/nav-access.ts` `activeMenuKey`**: /settings/company and /settings/apps (USER_MENU_ITEMS, not in any mega-menu column) resolve to no menu, so the Settings trigger has no underline. Fallback request: if no menu matched and `pathname` starts with `/settings` or `/account`, return the key of the menu labelled "Settings".
 - **R5-2 `src/components/grid` DataGrid error state**: when the rows fetch fails (5xx, network), show an inline "Couldn't load, Retry" panel instead of an empty grid. Today a 500 from another module's compile error makes the Audit Log look empty. Same for the shell's /api/me and /api/notifications consumers in `src/components/layout`: render a retry state, not silent blanks.
 - **R5-3 Performance**: run a `next build && next start` pass before the demo. First dev loads of /settings/* are 17–42s under contention.
 
 ### Round 6 additions (2026-11-09)
+
 - **Grid / UI (src/components/grid/bulk-actions.tsx, owner: foundation)**: a disabled bulk action with `destructive: true` renders `variant="danger"` (filled salmon at 45% opacity), which reads as live. Request: `variant={action.destructive && !reason ? "danger" : "secondary"}` so disabled destructive actions (Users Deactivate, Roles Delete) use the neutral disabled style.
 - **Jobs (src/components/jobs/list-shell.tsx, owner: fulfillment-jobs)**: CSS string contains a legacy octal escape (e.g. `"\2014"` in `content:`); use `"\2014"` or a String.raw template. It logs a compile error on global pages.
 - **Wave / jobs (src/server/repositories/waves-run.ts:25, owner: fulfillment-jobs)**: imports `plannedWindow` from `./jobs-planning`, which does not export it (tsc TS2724). At 23:35 this broke every route, /api/users included (500), so round-6 live checks were blocked.
 - **Role matrix (src/server/auth, DEFAULT_ROLE_PERMISSIONS, owner: foundation)**: viewer/operator hold no `settings.*.view` keys, so every /settings route correctly sends them to /forbidden. If read-only config access is intended (Logiwa parity), add `settings.warehouse.view`, `settings.printouts_labels.view`, `settings.lp_types.view` and the related keys to the viewer defaults. The pages already render read-only when edit permissions are missing.
 
-
 ### Round 2 parity loop additions (2026-11-10)
 
 - **RP-1 Foundation (`next.config.ts` CSP): allow blob: frames.** `default-src 'self'` with no `frame-src` blocks every `<iframe src="blob:…">`, so embedded PDF previews never render. This affects the printout designer and any other module that previews a PDF in an iframe; the browser logs "Framing 'blob:…' violates … default-src 'self'".
-  - Add `"frame-src 'self' blob:"`. Keep `frame-ancestors 'none'` and `X-Frame-Options: DENY`; they control who may frame *us*, not what we frame.
+  - Add `"frame-src 'self' blob:"`. Keep `frame-ancestors 'none'` and `X-Frame-Options: DENY`; they control who may frame _us_, not what we frame.
   - M14 detects the policy and falls back to its Canvas preview plus Open PDF in a new tab. Once the directive is present, the embedded PDF tab works automatically.
 - **RP-2 M05 inbound-receiving (`src/server/repositories/purchase-orders.ts` `receivingRequirements`, `purchase-orders-receive.ts:138`): use screen-configuration conditions.**
   - Resolve the configuration with `configForPurchaseOrder(db, po.warehouseId, { clientId: po.clientId, poType: po.poType, vendorId: po.vendorId })` from `src/server/repositories/screen-configs.ts`. It returns the condition-matched active config, or the warehouse's unconditioned config, or null.
@@ -249,7 +263,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
   - Start with `useState<Date | null>(null)` and set it in the mount effect.
   - Until then, render the static start/end labels and a 0 % bar.
   - Or wrap the now label in `<time suppressHydrationWarning>`.
-  
+
   The "Updated hh:mm" stamp in `dashboard-view.tsx` is already mount-gated and is not the cause.
 
 ## Round 2 requests (added parity loop round 6, 2026-11-10)
@@ -259,7 +273,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
   - when `TRUST_PROXY=1`, use the first `x-forwarded-for` hop;
   - otherwise use the address Next's own server forwards (`x-forwarded-for`, set by the Next router server in dev and `next start`), falling back to `127.0.0.1`;
   - never use `"direct"`.
-  Pass it as `ip` to `writeAudit` and `issueSession`. The M14 audit grid now renders a legacy `"direct"` as "Not captured".
+    Pass it as `ip` to `writeAudit` and `issueSession`. The M14 audit grid now renders a legacy `"direct"` as "Not captured".
 - **REQ-R6-3 (foundation, `src/server/auth/password-reset.ts`)** — route forgot-password emails through the company transport. Call `setMailAdapter({ send: (m) => sendCompanyMail(db, m).then(() => undefined) })` once at server start, using `server/repositories/company-mail.ts`. Add/user invites already use it (`users-invite.ts`): SMTP from Company Settings › Email delivery, a 72 h invite template, audit attributed to the admin. Today the forgot-password email still goes only to the dev log adapter.
 - **REQ-R6-4 (foundation, `src/components/ui/wizard/wizard.tsx`)** — add a `stepper?: "pills" | "steps"` prop. The default stays tied to the variant; `"steps"` renders `WizardStepper` inside a drawer. Add user (drawer) can then use the same STEP 1..n stepper as Printouts and Screen Configuration (critic R5: two wizard patterns in one module).
 - **REQ-R6-5 (foundation, `src/components/ui/toaster.tsx`)** — toasts sit bottom-right over grid footers (Export As Excel, pager) for several seconds. Stack them top-right below the header (Logiwa), or add a bottom offset of the grid footer height (about 56 px) on pages with a sticky footer.
@@ -267,6 +281,7 @@ Filed 2026-11-09 by the M14 round-1 parity loop. Data Setup now stores the Logiw
 - **REQ-R6-7 (M03/M04/M06/M08, unchanged from REQ-R5-7 / REQ-R2-2 / REQ-R2-6)** — the Shipment Order Type behaviour switches, merge-rule "Newest original order" / "Clean state" / "Order tag", and zone priority / max locations per SKU / product-group matching stay "Coming soon" in M14 until their consumers read them. M14 activates each one as soon as its key is added to `SO_TYPE_FLAGS_ENFORCED` / `ZONE_PUTAWAY_SETTINGS_ENFORCED`; no other M14 change is needed.
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** REQ-R2-7 drawer part (Drawer body drops its bottom padding when it holds a sticky footer: `has-[[data-sticky-footer]]:pb-0`; wizard footer and `SubmitBar sticky` carry `data-sticky-footer`, so local `bodyClassName="pb-0"` is no longer needed). #3 Company Settings + Apps now sit in a "Company" column of the Settings mega-menu. R5-1 (activeMenuKey: /settings/* and /account/* fall back to Settings). Round 6 grid item (BulkActions: a disabled destructive action renders `secondary`). Round 6 role matrix (viewer/operator read keys: warehouse, LP types/numbers, mobile carts, shipment packages, locations, products, customers, retailers). RP-4 (already done), RP-5 (filled `primary`/`danger` buttons use a neutral fill when disabled), RP-8 (already done), RP-9 (`POST /api/auth/login` returns `user.roleKeys` / `user.roleNames`; `role` kept as the legacy base role). Parity r3: DropdownMenuItem disabled icon `text-faint`, no destructive colours, `disabledReason` as sub-line; danger disabled style. R4-1/R4-2 → R6-1 (defineRoute redacts every authenticated JSON payload with `deepRedactFor`; the export runner drops `restrictedExportColumns` and redacts rows; `RESTRICTION_COVERAGE` copy and the roles dialog callout updated). R4-4 / R5-6 (footer "Total: —" while loading or in error; page-size Select renders its label in the server HTML). R4-5 (header (i) tip sits right after the label; right-aligned headers use `justify-end` in DOM order). R4-6 template options `["Operation", "Client"]` (registry titles unchanged). R5-2 (seed `passwordChangedAt` 14 days before the seed run). R6-2 (`auditIp(request)` for audit/session rows, never "direct"; rate-limit bucket unchanged). R6-3 (forgot-password emails use the company transport when no adapter is set). R6-4 (`Wizard stepper="steps"|"pills"`). R6-5 (toasts stack top centre below the header; `--toast-offset-top`). R6-6 (`DataGrid highlightRowId`: scroll into view + 2 s flash).
 - **Not done (needs a product decision or a larger feature):** #5 global search grouping, #6 / RP-6 notification filters/preferences/severity, #7 / RP-10 screen recording, round 3 `purpose: "welcome"`, skeleton shimmer contrast, company logo in the header, RP-7 one Forbidden pattern, RP-11 moving `prettyLogMessage` (the shared drawer now localises ISO values, renders "—" for an empty side and pill-cased statuses instead), R5-1 `usePermissionSet` shell-seed fallback, R5-3 MFA, R5-4 server idle enforcement, R5-5 API-level PASSWORD_CHANGE_REQUIRED, R5-9 notification preferences, `settings.printouts_labels.view` for viewers.
 - **Module-owned, not touched:** REQ-R2-1..6 / R4-7 / R5-7 / R6-7 (SO-type behaviour flags, merge inheritance, zone priority consumers), RP-2 / R4-3 (M05), RP-3 (M04), round 4 job-types guard (M03), R5-8 producer severity (M03), R5-10 dashboard hydration (M13).

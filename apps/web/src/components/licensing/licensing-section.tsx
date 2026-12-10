@@ -35,7 +35,8 @@ export function LicensingSection() {
             Run all six. Or one.
           </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 120 } as React.CSSProperties}>
-            Each app is licensed on its own and built to work with the others. Turn them on to see what you get.
+            Each app is licensed on its own and built to work with the others. Turn them on to see what you
+            get.
           </p>
 
           <div className={styles.switches} data-reveal>

@@ -1,10 +1,12 @@
 # M07 counts — progress
 
 ## Status (round 1, resumed 2026-11-06, second pass)
+
 - Backend, API, pages, wizard, dialogs and detail page are built; 31 unit tests pass (`tests/unit/counts/*`); typecheck of owned paths clean.
 - Verified in the running app with headless Playwright (shared browser pane had no free tab) — scripts in the session scratchpad `m07/`.
 
 ## Verified end to end (UI + DB)
+
 - Create New Count wizard: CNT auto-suggested name, required-field validation, warehouse combobox, Lock Locations, Add Location picker, mode-switch confirm ("Keep them" / "Switch and clear"), Save disabled while empty → plan Pending (KS-TEST-CNT-LOCK).
 - Bulk Cancel with ConfirmDialog → Cancelled; the count lock query for its locations returns nothing afterwards (unlocks).
 - KS-E2E-COUNT-1 (SKU mode, lock Yes): Create Job modal → Ready To Count (2 lines/2 jobs); count sheet scan + entry → B-02-02-1 no difference auto-updated (job type Auto-Update No-Difference), D-01-02-2 261 vs 290 → −10.00%; Create Recount from SKU Details → new Ready To Count line (Recount Line = Yes), original "Recount Created"; recount 261 → Update Inv. dialog (variance summary) → inventory 261, `inventory_transactions` Count −29 with count_plan_id + note "Count plan KS-E2E-COUNT-1", plan Inventory Updated with user/time; timeline shows change_log + ledger.
@@ -13,6 +15,7 @@
 - Location Details More Details → async detailed export completed (24 rows).
 
 ## Fixed this pass
+
 - Hydration mismatch on /counts and /counts/locations (permission-gated header buttons): `useCountCan` in counts-client (REQ-4 asks for the shared fix).
 - Lock icon showed on released lines (Inventory Updated / Recount Created): `lineHoldsLock` in count-math.
 - Detail KPIs double-counted variance of Recount Created lines; locked-location callout count now counts only lines that still hold the lock.
@@ -20,13 +23,16 @@
 - Tests: count-math.test.ts (pure rules) + mandatory-reason tests in counts-lifecycle.test.ts.
 
 ## Remaining (blocked on shared changes)
+
 - REQ-1: ledger enforcement of count locks ("transfer out of a locked location is blocked with a message naming the plan"). M07 ships `countLockFor` / `countLockMessage` in `src/server/repositories/counts-lock.ts`; the ledger (src/server/domain/**) must call it. Not landed yet, so that acceptance step cannot pass.
 - REQ-2 (ops jobs delegation), REQ-3 (domain job helper), REQ-4 (useCan hydration) pending; M07 is unblocked locally for those.
 
 ## Decisions
+
 - Location lock derived from count_plans.lock_locations + plan/line status (no write to locations.is_locked, M10's table).
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - Logiwa parity (references/logiwa-live/inbound-inventory.md §7): plan-level **Update Inv.** now posts Count Completed lines and **cancels every remaining open line** (their pending tasks too, and jobs settle). Before this, open lines stayed open.
 - The variance summary now returns `linesToCancel` (plan code and open-line count). The Update Inv. dialog shows a matching attention callout: "Count Completed lines only" in green, "will be cancelled" in red, the list of affected plans, a Copy codes button, and a pointer to Location / SKU Details.
 - New unit test: "plan Update Inv. posts Count Completed lines and cancels the uncounted rest". 32/32 counts tests pass; tsc is clean for counts paths.
@@ -34,7 +40,9 @@
 - Still open: REQ-1 to REQ-4 (shared changes), unchanged.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Source: `references/logiwa-live/inbound-inventory.md` §7–8 and the Count delta (item 15).
+
 - **Update Inv. Attention path**: plan-level Update Inv. now posts the Count Completed lines and cancels every line that is not Count Completed. Their pending tasks are cancelled and empty jobs are settled. The variance dialog shows a "Some lines are not counted yet" callout with plan codes, line counts and a copy-codes button (`varianceSummary.linesToCancel`).
 - **Create Recount** is blocked for Instant Count lines, in the client guard (`lineRecountReason(status, operationType)`) and on the server (`createRecounts`). This matches Logiwa's "Cycle Count plans only" rule.
 - **Job Code links on Count Plan**: a new `jobRefs` column ("id|code;…", parsed by `parseJobRefs`). Each job code links to `/jobs/{id}`, with a "+N" tooltip when there are more than 2. Location and SKU Details already linked their jobs.
@@ -50,10 +58,13 @@ Source: `references/logiwa-live/inbound-inventory.md` §7–8 and the Count delt
   - No console errors and no 4xx/5xx responses.
 
 ### Remaining
+
 - Count jobs open on the job page's empty Orders tab. Filed as a Round 2 request to the jobs module.
 
 ## Round 2 (parity loop) — 2026-11-09
+
 Fixes for the round 1 critic verdict (6.8):
+
 - **Detail tabs work on click.** The tab is now local state, mirrored to `?tab=` with `window.history.replaceState`. A direct `?tab=sheet` link still works. Verified headless: Count sheet, Jobs, Timeline and Lines each show `aria-selected=true` and update the URL. New e2e test: `tests/e2e/counts/counts.spec.ts`.
 - **Count SKU Details is the per-SKU result view.**
   - Rows come from `SKU_LINES_SOURCE` in `counts-grids.ts`: SKU-type lines, plus one row per SKU counted inside a location line (aggregated from `count_line_entries`).
@@ -82,12 +93,15 @@ Fixes for the round 1 critic verdict (6.8):
 - **Tests:** 40 unit tests pass (new: `countedValueError`, SKU Details per-SKU rows for location plans, SKU-only lines off Location Details). tsc reports 0 errors.
 
 ### Still open / not done
+
 - Count Type "LP" and the AI Count Plan workflow are not built. This needs schema enum and LP-picker work. Deferred.
 - The Count Code link still opens the detail page, not the Logiwa Edit drawer. Edit stays disabled once a plan has started, which is intentional because lines are locked.
 - The dark-mode Pending pill colour is in shared `status-colors.ts`. Filed as REQ-6.
 
 ## Round 3 (parity loop) — 2026-11-09
+
 Fixes for the round 2 critic verdict (7.2):
+
 - **Grid speed.** Profiled the grid SQL directly against `.data/kitstak.db` through `runGrid`:
   - Count Plan: 17 ms. Location Details: 2.4 ms. SKU Details: 2.8 ms, at 50 rows.
   - `count_plan_lines(plan_id)`, `(location_id)` and `count_line_entries(line_id)` are already indexed.
@@ -116,12 +130,15 @@ Fixes for the round 2 critic verdict (7.2):
 - **Tests:** 41 unit tests pass. tsc reports 0 errors in counts paths.
 
 ### Still open
+
 - Dark-mode pill tones are shared; REQ-6 is re-raised with exact tokens.
 - Count Type LP and the AI Count Plan workflow need schema and enum work and are deferred again.
 - The Count Code link opens the full detail page, not Logiwa's Edit drawer. This is intentional: the page carries the sheet, jobs and timeline.
 
 ## Round 4 (parity loop) — 2026-11-09
+
 Fixes for the round 3 critic verdict (6.5):
+
 - **Root cause of the slow grids and the 500.**
   - Timed the actual SQL against `.data/kitstak.db`: the plan grid runs in 17 ms, the SKU source summary (full union) in 7 ms.
   - Over HTTP, the first call after a code change takes 27–33 s. That is Next route compile time, not the query. Warm calls take 0.4–5 s, and `/api/me` is just as slow at the same moment, so the remaining latency is dev-server contention from concurrent agents.
@@ -155,13 +172,16 @@ Fixes for the round 3 critic verdict (6.5):
 - **Tests:** 48 unit tests pass. tsc reports 0 errors in counts paths. No console errors on /counts, the detail page or the LP detail page at 1440 px.
 
 ### Still open
+
 - Lines-tab Export CSV vs list Export As Excel needs a shared DataGrid prop (REQ-10).
 - The footer "Total: 0" while loading is shared (REQ-9). The dark-mode pill tokens are shared (REQ-6).
 - The AI Count Plan workflow (suggested locations by velocity or accuracy) is not built.
 - The Count Code link opens the full detail page, not Logiwa's Edit drawer. This is intentional: the page carries the sheet, jobs and timeline, and Edit opens the drawer in place from the row kebab or the header.
 
 ## Round 2 (parity loop) — 2026-11-09 (critic verdict 7.4)
+
 Fixes for every round 1 defect, plus parity work:
+
 - **Product picker speed.**
   - On hand now comes from one grouped `LEFT JOIN (SELECT product_id, SUM(on_hand) … GROUP BY product_id)` for the warehouse. Lookups are joins.
   - The location and LP pickers got the same change, so there is no per-row subquery left.
@@ -233,10 +253,12 @@ Fixes for every round 1 defect, plus parity work:
   - Headless checks (`kitstak-critic/counts/r2v.mjs`, `r2j.mjs`, `r2k.mjs`, `r2m.mjs`) showed no console errors and no 4xx/5xx responses from counts.
 
 ### Notes
+
 - The dev server's HMR is degraded ("module factory is not available" for other modules' routes). At one point `/api/counts/variance` kept serving a stale bundle. The dialog therefore also derives "nothing counted" on the client from rows plus no-difference lines, so it behaves correctly before and after the server picks up `countedLines`.
 - Still open: the blind-count settings toggle (REQ-9), count task SKU columns (REQ-10), the job page Wave label and the rollup started_at (REQ-11), and shared picker / change-log polish (REQ-12). The mobile scanner cycle-count screen belongs to the mobile module and is not built here.
 
 ## Round 5 (parity loop) — 2026-11-09
+
 - Isolation: count repositories and pages no longer import the `@/server/domain`, `@/components/shared` or `@/components/grid` barrels; they import the exact files (change-log, sequences, tasks, jobs, ledger, bulk; change-log-drawer, detail-header; data-grid, grid-toolbar, use-grid, grid-types). A broken file in another module can no longer take the count routes down through a barrel.
 - Create New Count: the new plan is put at the top of page 1 of the Count Plan grid as soon as Save succeeds (setQueriesData), then the refetch confirms it.
 - Warehouse default: working-context warehouse, else the only warehouse, else the in-scope warehouse holding the most stock (`defaultWarehouseId` on `GET /api/counts/next-code`).
@@ -246,9 +268,10 @@ Fixes for every round 1 defect, plus parity work:
 - Console: Playwright run on /counts (admin) showed no errors, warnings or 5xx after these changes.
 - Checks: tsc clean on count paths; vitest tests/unit/counts 61/61.
 
-
 ## Round 6 (parity loop) - 2026-11-10
+
 Critic r5 (score 8) items:
+
 - **Header at tablet width (major):** below `xl` (1280px), the secondary /counts actions (Quick count, Accuracy, Import x2, Recurring counts, Handheld count) move into a **More** menu. The header then shows only More and Create New Count, so the title and helper keep their full width. Verified at 768px: the title fits on one line and the helper on 2 lines (`r6-768b.png`). /counts/locations and /counts/skus have only one header action and were not affected.
 - **Operator segregation of duties (major):** this needs a foundation change, filed as REQ-13 in docs/requests/counts.md with the exact keys to deny. M07 routes and UI already gate on those keys.
 - **Mobile / RF execution (major):** new handheld page at **`/counts/scan`** (`src/app/(app)/counts/scan/page.tsx`, `src/components/counts/count-scan-page.tsx`), laid out for 360-560px screens. Step 1: scan a count plan code, or tap one from the list of Ready to Count / Count Started plans (each shows warehouse, type and counted/total). Step 2: the Count Sheet (scan location, enter qty per SKU/lot/LP, add found stock, note, submit; the next line is then ready). It posts to the same `POST /api/counts/[id]/sheet` endpoint as the desktop sheet, so permissions, scope, audit, blind-count hiding and ledger rules match. An **Instant** button opens Instant Count. A "View only" callout appears when the user has no execute permission. Entry points on /counts: the Handheld button (xl) and the More menu item. Verified at 400px as admin (`r6-scan.png`, `r6-scan2.png`).
@@ -260,6 +283,7 @@ Critic r5 (score 8) items:
 - **Initial load:** on warm dev, `/api/counts` arrives at about 1.1 s and network idle at about 1.6 s. The rest depends on how the shared `useGrid` orders its requests, filed as REQ-15.
 
 Missing-vs-Logiwa items:
+
 - **Update Inv. confirm:** new "N count plans: A, B, C" strip with a **Copy codes** (clipboard) button and the hint "Paste the codes into the search on Location Details or SKU Details", with links (`count-dialogs.tsx` `AffectedPlans`).
 - **Edit Count on any status:** new `PATCH /api/counts/[id]/header` (`updateCountPlanHeader` in `counts-plans.ts`) changes only the name and description, at any status. It returns 409 on a version conflict and 409 DUPLICATE with a field error when the name is already used in the warehouse. It writes the change log and requires `inventory.count_plans.edit` (viewer gets 403). For a non-Pending plan opened by an editor, the drawer shows a "Name and description only" callout: only Name and Description are editable, the footer offers View lines and Save (Save stays disabled until something changes), and Tasks is read-only. On non-Pending plans the row kebab Edit is labelled "Edit name & description", and a row click opens Edit Count for editors. Verified through the API: 200 on an Inventory Updated plan, 409 when stale, 409 on a duplicate name, 403 for viewer. The test data was restored afterwards.
 - **Still open, owned by others:** blind-count setting (REQ-9), task grid SKU columns (REQ-10), job page Wave label / started_at (REQ-11), role templates (REQ-13).
@@ -267,9 +291,11 @@ Missing-vs-Logiwa items:
 Checks: tsc is clean on count paths. vitest tests/unit/counts passes 65/65, including the new `counts-round6.test.ts` (header edit on a cancelled plan, full edit still refused, stale and duplicate rejected, a no-op keeps the version, name validation). The dev-server console showed parse errors only from other modules' in-progress files (purchase-orders-receive.ts, client-detail-page.tsx). The count pages logged no errors of their own.
 
 ## Round 3 (parity loop) - 2026-11-10
+
 Critic r2 verdict (7.7). Every defect addressed:
 
 **Major**
+
 - **One open count per location / SKU / LP** (`src/server/repositories/counts-conflicts.ts`).
   - `openCountConflicts` / `assertNoOpenCountConflicts` run on create, edit (own lines excluded), import rows and the Cycle Count wave command (which skips taken ids instead of failing).
   - The error names each plan: `400 VALIDATION "This location is already in an open count plan: A-01-01-1 (CNT000146)…"`, with per-field messages.
@@ -291,6 +317,7 @@ Critic r2 verdict (7.7). Every defect addressed:
 - **Location chips = grid.** The grid and the chips share one predicate, `LOCATION_LINES_ONLY`. Verified: All 113 = Total 113, and every status chip equals its filtered total (the earlier gap was a stale summary bundle).
 
 **Minor**
+
 - **STATUS frozen at the right edge** of Location / SKU Details and the detail Lines grid (`sticky: "right"`, always visible). "Inventory Updated" is no longer clipped.
 - **Dark mode pills.** New `count-status-pill.tsx` gives each tone a tinted fill at about 16% alpha with a light foreground under `[data-theme=dark]`. It is used for every count pill, including the detail header. REQ-6 stays open for other modules.
 - **Count Sheet / Quick Count qty input.**
@@ -312,6 +339,7 @@ Critic r2 verdict (7.7). Every defect addressed:
   - Default-role denial of create, cancel and import for the operator is still REQ-13 (foundation).
 
 **Checks:**
+
 - vitest `tests/unit/counts`: 76 pass. The new `counts-round3.test.ts` has 11 tests (overlap create, SKU and edit; wave skip; lock posting; Quick Count lock; orphan re-issue; four-eyes; pure rules).
 - tsc reports 0 errors in counts paths. eslint on counts paths: 0 errors; the warnings left were already there.
 - Headless scripts: `kitstak-critic/counts/r3e2e.mjs`, `recount-net.mjs`, `r3tour.mjs`, `r3job.mjs`. No console errors and no 5xx responses after the stale-module fix.
@@ -319,7 +347,9 @@ Critic r2 verdict (7.7). Every defect addressed:
 **Still open (owned by others):** REQ-10 (count task SKU columns, M03), REQ-11 (count job page: Wave label and Orders tab, M03), REQ-13 (operator role defaults), REQ-16 (recount cancel restores the original line, state machine).
 
 ## Blind-judge repair round 1 - 2026-11-10
+
 Every gap the judge listed, checked against the code:
+
 - **LP count plan type:** already shipped. `COUNT_TYPES` = Location / LP / SKU, with an LP picker (`/api/counts/pickers/lps`) and the Count Plan Type filter on plans and Location Details.
 - **AI / suggested plans:** already shipped. `count-suggest-dialog.tsx` + `/api/counts/suggest` produce ABC/velocity suggestions and save the plan with `isAi`. New this round: an **AI Plan** boolean filter on the Count Plans grid (`COUNT_PLAN_FIELDS.isAi`). Verified: `GET /api/counts?f.isAi=bool:true` returns 200; no AI plans exist in the dev data yet.
 - **Update Inv. attention modal:** already shipped (`count-dialogs.tsx`). It lists the affected plan codes with Copy codes and says "inventory is updated for Count Completed lines only … will be cancelled".
@@ -331,15 +361,18 @@ Every gap the judge listed, checked against the code:
 - **Difference Min/Max, Recount Line, Recounted Location/SKU filters:** already present. Difference is a number filter with a Min/Max range editor.
 
 Checks:
+
 - tsc: 0 errors in the touched paths.
 - vitest `tests/unit/counts`: 78/78 pass. `tests/unit/fulfillment-jobs`: 52/52 pass.
 - Failures that don't come from these changes: nav-access, the orders grid grammar and orders updateOrder.
 
 Blocked:
+
 - The running dev server returns 500 "Jest worker encountered 2 child process exceptions" on every dynamic `[id]` route: `/api/counts/CNT000146`, `/api/jobs/<id>`, `/jobs/<id>`. List routes are fine. This is the dev-server environment, not M07 code.
 - Because of that, the job-page UI check and the fresh blind judgment were not run. Both need `next dev` restarted first (see REQ-17).
 
 ## Blind-judge repair round 2 - 2026-11-10
+
 - **Show Details + Inventory Updated lock.**
   - New `planLockedReason` (count-math): only Inventory Updated plans are locked. `updateCountPlanHeader` refuses them ("Locked: inventory was updated…"). Cancelled plans can still be renamed, as before.
   - Count Plans row menu: new **Show Details (read-only)** opens the drawer in view mode (title "Show Details"). On a locked plan, Edit is disabled with the reason, and Quick view opens read-only.
@@ -356,6 +389,7 @@ Blocked:
 - **Blocked: REQ-17 (dev server).** `next dev` on :3000 (pid 47592, about 6.4 GB) does not answer: `/login` and `/api/me` time out after 60–120 s with about 25 concurrent agent scripts attached. I did not restart it, because the run brief says not to kill the shared server. Because of that, the headless re-verification and the blind walkthrough into `kitstak-blind/counts/A/` were not run. Next step: restart `next dev`, then run `kitstak-critic/counts/r3tour.mjs` and the walkthrough.
 
 ## Blind-judge repair round 3 - 2026-11-10
+
 - **Add Location / Add Product pickers: select-all across pages.** `count-picker-modal.tsx` now turns on the grid's "Select all N matching" banner. On Add, it pages through the same filtered query, 1000 rows per request, up to `PICKER_ALL_MAX` = 20,000 rows. Rows already in the plan or blocked by another open count are skipped, the footer says so, and Add shows a spinner while it loads. The filter sets were already deep:
   - Locations: 40 fields, including aisle, area type, ABC, dedicated client, custom fields and the Only-One flags.
   - Products: client and the product flags.
@@ -374,7 +408,9 @@ Blocked:
   The ready script is `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\counts\b3\tour.mjs`.
 
 ## Round 4 (parity loop) - 2026-11-10
+
 Fixes for the round 3 critic (7.9):
+
 - **SKU Details shows Cancelled lines.** In `SKU_LINES_SOURCE`, a Cancelled location line that was never counted now expands to its on-hand SKUs, the same way Pending / Ready lines do. Previously only Inventory Updated and Recount Created lines without entries were skipped. API check: the `/api/counts/summary?kind=skus` chip now reads Cancelled 16 (was 0); Location Details shows Cancelled 13.
 - **Data repair for KS-R3-E2E-55265.** New `src/server/repositories/counts-integrity.ts`:
   - `findCountPlanStatusDrift` lists plans that read Inventory Updated with no Inventory Updated line and no Count transaction.
@@ -392,11 +428,13 @@ Fixes for the round 3 critic (7.9):
     - A duplicate bucket (the same damaged bucket entered twice) is caught client-side before submit.
 
 Checks:
+
 - vitest `tests/unit/counts`: 92/92 pass. New `counts-round4.test.ts` (6 tests).
 - tsc: 0 errors in counts paths (the remaining error is in carrier-errors, another module).
 - eslint on the touched files: 0 errors.
 
 Shared asks filed in `docs/requests/counts.md` (round 4):
+
 - REQ-17: the dev server is still very slow. `/api/health` timed out at 30 s and 60 s, and once took 67 s. Count API calls take 35–43 s.
 - REQ-18: the 12h/24h date-time drift is in the shared formatter.
 - REQ-19: restore the grid's sticky scrim.
@@ -404,12 +442,15 @@ Shared asks filed in `docs/requests/counts.md` (round 4):
 - REQ-21: wire the drift check into `db:verify`.
 
 Still open (owned by others): REQ-10 / REQ-11 follow-ups on the jobs module and REQ-14 (picker display format).
+
 - UI check not run: `kitstak-critic/counts/r4/check.mjs` timed out after 420 s waiting for `/counts/skus` rows. The cause is the shared dev server (REQ-17). Once it is restarted, re-run that script with `all`. It covers the grids at 1440 px (scrim), then on `/counts/scan` the Mark damaged, Reset and Skip actions.
 
 ## Round 5 (parity loop) - 2026-11-10
+
 Fixes for the round 4 critic (8.3):
 
 **Major**
+
 - **Handheld `/counts/scan` at phone width.**
   - `CountEntryTable` measures its own width with a ResizeObserver. Below 600 px it renders one card per bucket (`data-layout="cards"`):
     - SKU, product, lot and LP on top, with the actions as 44 px touch targets.
@@ -421,6 +462,7 @@ Fixes for the round 4 critic (8.3):
   - The remaining sideways scroll (409 px) comes from the shared top bar's right icon group. Filed as REQ-22 (foundation).
 
 **Minor**
+
 - **Frozen Status really pins.**
   - Status is now the last data column on Location Details, SKU Details and the detail Lines grid (`statusCol`, appended after the tail columns).
   - A sticky-right cell followed by other columns covered them, which was the clipped "INITIAL STOC", and never pinned.
@@ -429,7 +471,7 @@ Fixes for the round 4 critic (8.3):
   - adds no duplicate row;
   - scrolls to the existing row's counted-qty input, focuses it and selects it;
   - shows "SKU-1 is already listed here. Enter what you found on its row."
-  New found rows also get focus.
+    New found rows also get focus.
 - **Location codes truncate** with an ellipsis and the full code in `title` (Location column 168 px). Location Details and the plan Lines grid use the same cell.
 - **Expanded row pinned to the viewport.**
   - `StickyExpansion` finds the grid's scroll box and sets the panel to `sticky left-4` with the visible width, which a ResizeObserver keeps current.
@@ -464,6 +506,7 @@ Fixes for the round 4 critic (8.3):
 - **Logiwa parity: Update Inv. info box links.** Location Details / SKU Details now open in a new tab pre-filtered with `?f.planCode=in:<codes>` (commas escaped), in both the "not counted yet" callout and the affected-plans box. The "paste the codes" instruction is gone.
 
 **Checks**
+
 - vitest `tests/unit/counts`: 105/105 pass. New `counts-round5.test.ts` has 13 tests:
   - magnitude bands;
   - Status last on all grids;
@@ -477,15 +520,18 @@ Fixes for the round 4 critic (8.3):
 - Visual checks: see the note below on the shared dev server.
 
 ## Round 6 (parity loop) - 2026-11-10
+
 Fixes for the round 5 critic (7.8).
 
 **Blocker: a count that finds less than is allocated could never be closed**
+
 - **Unpicked allocations are shorted first (Option A).** Before a shortage posts, `postCountLine` plans each entry against its bucket. This uses `planLineEntries` and the pure rule `allocationShortfall` in `count-math.ts`. An allocation can be shorted when it belongs to a shipment order, has status Allocated, has no live pick task, and its order is not in a job. Those allocations are:
   1. released with `jobs.releaseForLine`, which also lowers the order line's allocated qty;
   2. re-allocated from other locations with `reallocateLine`, inside a savepoint;
   3. if stock is still short, recorded as an allocation exception on the order: wave "Cycle Count", "Count shortage: count plan X found less stock at LOC; N units unallocated".
 
   The ledger then posts the counted quantity, and the line timeline reads "Count shortage shorted allocations · SO… −1".
+
 - **Committed stock (picked, in a pick job, work orders) can't post, so it is closed explicitly instead of hidden (Option B).**
   - `POST /api/counts/variance` now returns:
     - `allocationBlocked`: line, units, holders ("SO010927 (Picked, 2)") and message;
@@ -493,6 +539,7 @@ Fixes for the round 5 critic (7.8).
     - `unitsUnallocated`.
 
     Blocked rows are left out of the units-removed KPI.
+
   - The Update Inv. dialog shows an attention box that lists the blocked lines and a required "Close these lines without posting" checkbox.
     - Proceed stays disabled, with a tooltip, until the box is ticked.
     - When every counted line is blocked, the button reads "Close without posting".
@@ -520,6 +567,7 @@ Fixes for the round 5 critic (7.8).
   - The live plan was left unchanged so the critic can reproduce the fix in the UI.
 
 **Minor**
+
 - **Quick count.**
   - Adjustment reason* becomes required as soon as a bucket differs while Update inventory now = Yes. An inline field error says how many buckets differ. Submit is disabled and its tooltip gives the reason.
   - Submit errors now show as an inline error callout inside the modal, not as a toast over the footer. The shared toaster fix is REQ-31.
@@ -552,6 +600,7 @@ Fixes for the round 5 critic (7.8).
 - **375 px handheld.** The counts content fits. Any remaining overflow comes from the shared top bar (REQ-22, re-raised).
 
 **Checks**
+
 - vitest `tests/unit/counts`: 115/115 pass. The new `counts-round6-alloc.test.ts` covers:
   - shortfall math and plurals;
   - an unpicked allocation shorted, with the exception, ledger and lock checks;
@@ -562,6 +611,7 @@ Fixes for the round 5 critic (7.8).
   - `countIntegrityIssues`.
 
   The count-math and round 5 tests are updated for the new cancel rule and the new plan grid order.
+
 - `npx tsc --noEmit`: 0 errors. eslint on the counts paths: 0 errors, plus the existing warnings in `count-plan-drawer.tsx`.
 - Headless visual checks were blocked by the shared dev server. `/api/health` took 74 to 107 s, and `/counts/[id]` did not load within 420 s (REQ-17). `kitstak-critic/counts/r6/check.mjs` is ready to run once the server responds. It covers:
   - the detail tabpanel;
@@ -572,7 +622,9 @@ Fixes for the round 5 critic (7.8).
   - the handheld tabs at 375 px.
 
 ## Blind-judge repair round 1 (judge pass) - 2026-11-10
+
 Every judge gap, with the fix and how it was checked:
+
 - **Inventory Update User was "—" on seeded plans (CNT000141, IC20261031191000000).** The old seed stored the actor's email in `inventory_updated_by`, and the grid resolves user ids. Fixes:
   - The seed now writes `ctx.userId` (plan and lines).
   - The grid name resolver also matches an email, so legacy rows render.
@@ -599,6 +651,7 @@ Every judge gap, with the fix and how it was checked:
   - Show Details / Edit on Inventory Updated plans: the description is now editable (Logiwa parity, change-logged). The name stays locked because ledger postings reference it (`planNameLockedReason`). The row menu reads "Edit description", the drawer shows a "Description only" callout with Name disabled, and the server refuses a rename with the reason.
 
 Checks:
+
 - vitest `tests/unit/counts`: 15 files / 123 tests pass, including the new `counts-judge-r1.test.ts` (8 tests); the round6 header test is updated for the description rule. `foundation-f3/password-login` and `foundation/f-patch-requests` pass.
 - tsc: 0 errors in counts and auth paths. eslint on the touched files: 0 errors; the warnings left were already there.
 - Headless scripts are in `kitstak-critic/counts/jr1/` (g1, g4, g5, g6, g7). No console errors and no 5xx in those runs. One run hit a dev-server restart (connection refused) and passed when retried.

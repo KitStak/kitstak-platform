@@ -8,28 +8,75 @@ import { pulseUrls } from './urls';
 
 describe('resolveAccess', () => {
   it('an explicit Pulse role wins over the warehouse and the workspace role', () => {
-    const access = resolveAccess({ explicit: { role: 'viewer', seesMoney: false }, wmsRole: 'admin', orgRole: 'owner', defaultMemberRole: 'manager' });
-    expect(access).toMatchObject({ role: 'viewer', source: 'explicit', seesMoney: false, canLog: false, canManageJobs: false });
+    const access = resolveAccess({
+      explicit: { role: 'viewer', seesMoney: false },
+      wmsRole: 'admin',
+      orgRole: 'owner',
+      defaultMemberRole: 'manager',
+    });
+    expect(access).toMatchObject({
+      role: 'viewer',
+      source: 'explicit',
+      seesMoney: false,
+      canLog: false,
+      canManageJobs: false,
+    });
   });
 
   it('the per person switch shows money to a supervisor', () => {
-    expect(resolveAccess({ explicit: { role: 'supervisor', seesMoney: true }, wmsRole: null, orgRole: 'member', defaultMemberRole: 'none' }).seesMoney).toBe(true);
-    expect(resolveAccess({ explicit: { role: 'supervisor', seesMoney: false }, wmsRole: null, orgRole: 'member', defaultMemberRole: 'none' }).seesMoney).toBe(false);
+    expect(
+      resolveAccess({
+        explicit: { role: 'supervisor', seesMoney: true },
+        wmsRole: null,
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).seesMoney,
+    ).toBe(true);
+    expect(
+      resolveAccess({
+        explicit: { role: 'supervisor', seesMoney: false },
+        wmsRole: null,
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).seesMoney,
+    ).toBe(false);
   });
 
   it('the switch never gives money to a person with no role', () => {
-    expect(resolveAccess({ explicit: { role: 'none', seesMoney: true }, wmsRole: null, orgRole: 'owner', defaultMemberRole: 'none' }).seesMoney).toBe(false);
+    expect(
+      resolveAccess({
+        explicit: { role: 'none', seesMoney: true },
+        wmsRole: null,
+        orgRole: 'owner',
+        defaultMemberRole: 'none',
+      }).seesMoney,
+    ).toBe(false);
   });
 
   it('falls to the warehouse role, then to the workspace role', () => {
-    expect(resolveAccess({ explicit: null, wmsRole: 'supervisor', orgRole: 'owner', defaultMemberRole: 'none' })).toMatchObject({ role: 'supervisor', source: 'wms', canLog: true });
-    expect(resolveAccess({ explicit: null, wmsRole: null, orgRole: 'owner', defaultMemberRole: 'none' })).toMatchObject({ role: 'owner', source: 'org', seesWages: true });
-    expect(resolveAccess({ explicit: null, wmsRole: null, orgRole: 'member', defaultMemberRole: 'viewer' }).role).toBe('viewer');
-    expect(resolveAccess({ explicit: null, wmsRole: null, orgRole: 'guest', defaultMemberRole: 'manager' }).role).toBe('none');
+    expect(
+      resolveAccess({ explicit: null, wmsRole: 'supervisor', orgRole: 'owner', defaultMemberRole: 'none' }),
+    ).toMatchObject({ role: 'supervisor', source: 'wms', canLog: true });
+    expect(
+      resolveAccess({ explicit: null, wmsRole: null, orgRole: 'owner', defaultMemberRole: 'none' }),
+    ).toMatchObject({ role: 'owner', source: 'org', seesWages: true });
+    expect(
+      resolveAccess({ explicit: null, wmsRole: null, orgRole: 'member', defaultMemberRole: 'viewer' }).role,
+    ).toBe('viewer');
+    expect(
+      resolveAccess({ explicit: null, wmsRole: null, orgRole: 'guest', defaultMemberRole: 'manager' }).role,
+    ).toBe('none');
   });
 
   it('an unknown explicit role is ignored', () => {
-    expect(resolveAccess({ explicit: { role: 'boss', seesMoney: true }, wmsRole: null, orgRole: 'admin', defaultMemberRole: 'none' })).toMatchObject({ role: 'admin', source: 'org' });
+    expect(
+      resolveAccess({
+        explicit: { role: 'boss', seesMoney: true },
+        wmsRole: null,
+        orgRole: 'admin',
+        defaultMemberRole: 'none',
+      }),
+    ).toMatchObject({ role: 'admin', source: 'org' });
   });
 });
 
@@ -42,7 +89,9 @@ describe('role helpers', () => {
 
   it('maps warehouse users', () => {
     expect(pulseRoleFromWmsUser({ userType: 'Owner', role: 'Viewer', isApiUser: false })).toBe('admin');
-    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'Operator', isApiUser: false })).toBe('supervisor');
+    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'Operator', isApiUser: false })).toBe(
+      'supervisor',
+    );
     expect(pulseRoleFromWmsUser({ userType: 'Client', role: 'Admin', isApiUser: false })).toBe('none');
     expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'Admin', isApiUser: true })).toBe('none');
     expect(pulseRoleFromWmsUser({ userType: null, role: null, isApiUser: false })).toBeNull();
@@ -59,22 +108,34 @@ describe('pulseUrls', () => {
   });
 
   it('prefills a new job from a deal and leaves empty fields out', () => {
-    expect(urls.newJobFromDeal({ dealId: 'd1', name: 'Spring kits & co', value: 240000, accountItemId: 'a1', coreCustomerId: null })).toBe(
+    expect(
+      urls.newJobFromDeal({
+        dealId: 'd1',
+        name: 'Spring kits & co',
+        value: 240000,
+        accountItemId: 'a1',
+        coreCustomerId: null,
+      }),
+    ).toBe(
       'http://localhost:3500/jobs/new?crmDeal=d1&name=Spring+kits+%26+co&value=240000&crmAccountItemId=a1',
     );
   });
 
   it('prefills a new ongoing job from a program (docs/programs/SPEC.md 6.1)', () => {
-    expect(urls.newJobFromProgram({ programId: 'p1', name: 'Glove kits', clientHint: 'c1', unitLabel: 'kits' })).toBe(
-      'http://localhost:3500/jobs/new?program=p1&name=Glove+kits&clientHint=c1&unitLabel=kits',
-    );
+    expect(
+      urls.newJobFromProgram({ programId: 'p1', name: 'Glove kits', clientHint: 'c1', unitLabel: 'kits' }),
+    ).toBe('http://localhost:3500/jobs/new?program=p1&name=Glove+kits&clientHint=c1&unitLabel=kits');
     expect(urls.newJobFromProgram({ programId: 'p1' })).toBe('http://localhost:3500/jobs/new?program=p1');
   });
 
   it('links a client by whichever id is known', () => {
     expect(urls.client({ pulseClientId: 'p1' })).toBe('http://localhost:3500/clients/p1');
-    expect(urls.client({ coreCustomerId: 'c1' })).toBe('http://localhost:3500/clients/by-link?coreCustomerId=c1');
-    expect(urls.byLink('wms_work_order', 'w1')).toBe('http://localhost:3500/jobs/by-link?type=wms_work_order&id=w1');
+    expect(urls.client({ coreCustomerId: 'c1' })).toBe(
+      'http://localhost:3500/clients/by-link?coreCustomerId=c1',
+    );
+    expect(urls.byLink('wms_work_order', 'w1')).toBe(
+      'http://localhost:3500/jobs/by-link?type=wms_work_order&id=w1',
+    );
   });
 });
 
@@ -109,15 +170,27 @@ describe('date ranges', () => {
 });
 
 describe('getOverheadSummary', () => {
-  const who = { orgId: '0f8fad5b-d9cb-469f-a165-70867728950e', userId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' };
+  const who = {
+    orgId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+    userId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  };
 
   it('fails soft when the database errors', async () => {
     const broken = { execute: () => Promise.reject(new Error('down')) } as unknown as BridgeExecutor;
-    expect(await getOverheadSummary(broken, who, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'not_installed' });
+    expect(await getOverheadSummary(broken, who, { from: '2026-01-01', to: '2026-01-31' })).toEqual({
+      available: false,
+      reason: 'not_installed',
+    });
   });
 
   it('refuses ids that are not ids', async () => {
     const unused = { execute: () => Promise.reject(new Error('not called')) } as unknown as BridgeExecutor;
-    expect(await getOverheadSummary(unused, { orgId: 'x', userId: who.userId }, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'no_access' });
+    expect(
+      await getOverheadSummary(
+        unused,
+        { orgId: 'x', userId: who.userId },
+        { from: '2026-01-01', to: '2026-01-31' },
+      ),
+    ).toEqual({ available: false, reason: 'no_access' });
   });
 });

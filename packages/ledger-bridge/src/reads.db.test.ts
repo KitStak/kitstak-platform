@@ -41,7 +41,9 @@ interface Seed {
 
 async function findSeed(): Promise<Seed | null> {
   try {
-    const { rows } = await pool.query<{ ok: boolean }>("select to_regclass('ledger.invoices') is not null as ok");
+    const { rows } = await pool.query<{ ok: boolean }>(
+      "select to_regclass('ledger.invoices') is not null as ok",
+    );
     if (rows[0]?.ok !== true) return null;
     const people = await pool.query<{ org_id: string; owner: string | null; submitter: string | null }>(
       `select o.id as org_id,
@@ -63,7 +65,14 @@ async function findSeed(): Promise<Seed | null> {
     );
     const row = customer.rows[0];
     if (!row) return null;
-    return { orgId: person.org_id, owner: person.owner, submitter: person.submitter, customerId: row.customer_id, expectedBalance: row.expected, openCount: row.open_count };
+    return {
+      orgId: person.org_id,
+      owner: person.owner,
+      submitter: person.submitter,
+      customerId: row.customer_id,
+      expectedBalance: row.expected,
+      openCount: row.open_count,
+    };
   } catch {
     return null;
   }
@@ -77,7 +86,11 @@ afterAll(async () => {
 
 describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () => {
   it('a balance is open invoices less open credits less unapplied money', async () => {
-    const balance = await getCustomerBalance(db, { orgId: seed!.orgId, userId: seed!.owner }, { coreCustomerId: seed!.customerId });
+    const balance = await getCustomerBalance(
+      db,
+      { orgId: seed!.orgId, userId: seed!.owner },
+      { coreCustomerId: seed!.customerId },
+    );
     expect(balance.available).toBe(true);
     if (!balance.available) return;
     expect(balance.moneyHidden).toBe(false);
@@ -87,37 +100,73 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
   });
 
   it('a person without money:read sees counts and no amounts', async () => {
-    const balance = await getCustomerBalance(db, { orgId: seed!.orgId, userId: seed!.submitter }, { coreCustomerId: seed!.customerId });
+    const balance = await getCustomerBalance(
+      db,
+      { orgId: seed!.orgId, userId: seed!.submitter },
+      { coreCustomerId: seed!.customerId },
+    );
     expect(balance.available).toBe(true);
     if (!balance.available) return;
     expect(balance.moneyHidden).toBe(true);
     expect(balance.balanceCents).toBeNull();
     expect(balance.pastDueCents).toBeNull();
     expect(balance.openCount).toBe(seed!.openCount);
-    const list = await listOpenInvoices(db, { orgId: seed!.orgId, userId: seed!.submitter }, { coreCustomerId: seed!.customerId });
-    expect(list.available && list.invoices.every((invoice) => invoice.totalCents === null && invoice.balanceCents === null)).toBe(true);
+    const list = await listOpenInvoices(
+      db,
+      { orgId: seed!.orgId, userId: seed!.submitter },
+      { coreCustomerId: seed!.customerId },
+    );
+    expect(
+      list.available &&
+        list.invoices.every((invoice) => invoice.totalCents === null && invoice.balanceCents === null),
+    ).toBe(true);
   });
 
   it('the batch read agrees with the single read', async () => {
-    const one = await getCustomerBalance(db, { orgId: seed!.orgId, userId: seed!.owner }, { coreCustomerId: seed!.customerId });
-    const many = await getCustomerBalances(db, { orgId: seed!.orgId, userId: seed!.owner }, { coreCustomerIds: [seed!.customerId, 'not-a-uuid'] });
+    const one = await getCustomerBalance(
+      db,
+      { orgId: seed!.orgId, userId: seed!.owner },
+      { coreCustomerId: seed!.customerId },
+    );
+    const many = await getCustomerBalances(
+      db,
+      { orgId: seed!.orgId, userId: seed!.owner },
+      { coreCustomerIds: [seed!.customerId, 'not-a-uuid'] },
+    );
     expect(many.available && many.byCustomer[seed!.customerId]).toEqual(one);
   });
 
   it('a stranger and a bad id get no answer, never an error', async () => {
     const stranger = { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' };
-    await expect(getCustomerBalance(db, stranger, { coreCustomerId: seed!.customerId })).resolves.toEqual({ available: false, reason: 'no_access' });
-    await expect(getMoneyTiles(db, { orgId: 'nope', userId: seed!.owner })).resolves.toEqual({ available: false, reason: 'error' });
-    await expect(getCustomerBalance(db, { orgId: seed!.orgId, userId: seed!.owner }, {})).resolves.toEqual({ available: false, reason: 'not_linked' });
+    await expect(getCustomerBalance(db, stranger, { coreCustomerId: seed!.customerId })).resolves.toEqual({
+      available: false,
+      reason: 'no_access',
+    });
+    await expect(getMoneyTiles(db, { orgId: 'nope', userId: seed!.owner })).resolves.toEqual({
+      available: false,
+      reason: 'error',
+    });
+    await expect(getCustomerBalance(db, { orgId: seed!.orgId, userId: seed!.owner }, {})).resolves.toEqual({
+      available: false,
+      reason: 'not_linked',
+    });
   });
 
   it('tiles hide AP from a person without ap:read', async () => {
     const owner = await getMoneyTiles(db, { orgId: seed!.orgId, userId: seed!.owner });
     const submitter = await getMoneyTiles(db, { orgId: seed!.orgId, userId: seed!.submitter });
     expect(owner.available && owner.seesAp && owner.billsDueSoonCents !== null).toBe(true);
-    expect(submitter.available && !submitter.seesAp && submitter.billsDueSoonCents === null && submitter.owedToYouCents === null).toBe(true);
+    expect(
+      submitter.available &&
+        !submitter.seesAp &&
+        submitter.billsDueSoonCents === null &&
+        submitter.owedToYouCents === null,
+    ).toBe(true);
     const attention = await getAttentionCount(db, { orgId: seed!.orgId, userId: seed!.owner });
-    expect(attention.available && attention.total === attention.approvals + attention.promisesMissed + attention.syncProblems).toBe(true);
+    expect(
+      attention.available &&
+        attention.total === attention.approvals + attention.promisesMissed + attention.syncProblems,
+    ).toBe(true);
     const signals = await getSetupSignals(db, seed!.orgId);
     expect(signals && signals.sentInvoices > 0).toBe(true);
   });
@@ -148,8 +197,11 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
       [seed!.orgId],
     );
     const payroll = feed!.filter((row) => row.ref.startsWith('ledger:journal-line:'));
-    expect(payroll.map((row) => row.ref).sort()).toEqual(rows.map((row) => `ledger:journal-line:${row.id}`).sort());
-    for (const row of payroll) expect(row).toMatchObject({ kind: 'cost', scope: 'company', jobId: null, clientCustomerId: null });
+    expect(payroll.map((row) => row.ref).sort()).toEqual(
+      rows.map((row) => `ledger:journal-line:${row.id}`).sort(),
+    );
+    for (const row of payroll)
+      expect(row).toMatchObject({ kind: 'cost', scope: 'company', jobId: null, clientCustomerId: null });
   });
 
   it('the overhead summary adds up company category expense lines, and hides amounts without money:read', async () => {
@@ -167,25 +219,72 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
     );
     const expected = new Map(rows.map((row) => [row.category, Number(row.cents)]));
     const owner = await getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, range);
-    expect(owner).toMatchObject({ available: true, moneyHidden: false, path: '/reports/overhead', from: range.from, to: range.to });
+    expect(owner).toMatchObject({
+      available: true,
+      moneyHidden: false,
+      path: '/reports/overhead',
+      from: range.from,
+      to: range.to,
+    });
     if (!owner.available) return;
-    expect(owner.byCategory.map((row) => row.category)).toEqual(['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other']);
+    expect(owner.byCategory.map((row) => row.category)).toEqual([
+      'rent',
+      'utilities',
+      'equipment',
+      'salaried_staff',
+      'insurance',
+      'other',
+    ]);
     for (const row of owner.byCategory) expect(row.cents).toBe(expected.get(row.category) ?? 0);
     expect(owner.totalCents).toBe([...expected.values()].reduce((sum, cents) => sum + cents, 0));
     const submitter = await getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.submitter }, range);
     expect(submitter).toMatchObject({ available: true, moneyHidden: true, totalCents: null });
     expect(submitter.available && submitter.byCategory.every((row) => row.cents === null)).toBe(true);
-    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: '2026-12-31', to: '2026-01-01' })).resolves.toEqual({ available: false, reason: 'error' });
-    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: 'last month', to: '2026-01-01' })).resolves.toEqual({ available: false, reason: 'error' });
-    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: '2000-01-01', to: '2100-12-31' })).resolves.toEqual({ available: false, reason: 'error' });
-    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' }, range)).resolves.toEqual({ available: false, reason: 'no_access' });
+    await expect(
+      getOverheadSummary(
+        db,
+        { orgId: seed!.orgId, userId: seed!.owner },
+        { from: '2026-12-31', to: '2026-01-01' },
+      ),
+    ).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(
+      getOverheadSummary(
+        db,
+        { orgId: seed!.orgId, userId: seed!.owner },
+        { from: 'last month', to: '2026-01-01' },
+      ),
+    ).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(
+      getOverheadSummary(
+        db,
+        { orgId: seed!.orgId, userId: seed!.owner },
+        { from: '2000-01-01', to: '2100-12-31' },
+      ),
+    ).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(
+      getOverheadSummary(db, { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' }, range),
+    ).resolves.toEqual({ available: false, reason: 'no_access' });
   });
 
   it('events fold into one pending row and roll back with the caller', async () => {
     await expect(
       db.transaction(async (tx) => {
-        expect(await emitLedgerEvent(tx, { orgId: seed!.orgId, kind: 'wms_bill_sent', targetId: 'bridge-test-bill', payload: { n: 1 } })).toBe(true);
-        expect(await emitLedgerEvent(tx, { orgId: seed!.orgId, kind: 'wms_bill_sent', targetId: 'bridge-test-bill', payload: { n: 2 } })).toBe(true);
+        expect(
+          await emitLedgerEvent(tx, {
+            orgId: seed!.orgId,
+            kind: 'wms_bill_sent',
+            targetId: 'bridge-test-bill',
+            payload: { n: 1 },
+          }),
+        ).toBe(true);
+        expect(
+          await emitLedgerEvent(tx, {
+            orgId: seed!.orgId,
+            kind: 'wms_bill_sent',
+            targetId: 'bridge-test-bill',
+            payload: { n: 2 },
+          }),
+        ).toBe(true);
         const result = await tx.execute(
           sql`select count(*)::int as n, max(payload ->> 'n') as last from ledger.bridge_events where org_id = ${seed!.orgId}::uuid and target_id = 'bridge-test-bill' and processed_at is null`,
         );
@@ -194,23 +293,41 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
-    expect(await emitLedgerEvent(db, { orgId: seed!.orgId, kind: 'not_a_kind' as never, targetId: 'x' })).toBe(false);
+    expect(
+      await emitLedgerEvent(db, { orgId: seed!.orgId, kind: 'not_a_kind' as never, targetId: 'x' }),
+    ).toBe(false);
   });
 });
 
 describe('a database without Ledger', () => {
   it('answers not installed and never throws', async () => {
-    const bare = new pg.Pool({ connectionString: url.replace(/\/[^/?]+(\?|$)/, '/postgres$1'), max: 1, connectionTimeoutMillis: 1500 });
+    const bare = new pg.Pool({
+      connectionString: url.replace(/\/[^/?]+(\?|$)/, '/postgres$1'),
+      max: 1,
+      connectionTimeoutMillis: 1500,
+    });
     const bareDb = drizzle(bare) as unknown as BridgeExecutor;
     try {
-      const probe = await bare.query<{ ok: boolean }>("select to_regclass('ledger.invoices') is null as ok").catch(() => null);
+      const probe = await bare
+        .query<{ ok: boolean }>("select to_regclass('ledger.invoices') is null as ok")
+        .catch(() => null);
       if (!probe?.rows[0]?.ok) return;
       resetLedgerAvailability(bareDb);
-      const who = { orgId: '00000000-0000-4000-8000-000000000001', userId: '00000000-0000-4000-8000-000000000002' };
-      await expect(getMoneyTiles(bareDb, who)).resolves.toEqual({ available: false, reason: 'not_installed' });
+      const who = {
+        orgId: '00000000-0000-4000-8000-000000000001',
+        userId: '00000000-0000-4000-8000-000000000002',
+      };
+      await expect(getMoneyTiles(bareDb, who)).resolves.toEqual({
+        available: false,
+        reason: 'not_installed',
+      });
       await expect(getSetupSignals(bareDb, who.orgId)).resolves.toBeNull();
-      await expect(feedForPulse(bareDb, who.orgId, { from: '2026-01-01', to: '2026-12-31' })).resolves.toBeNull();
-      await expect(emitLedgerEvent(bareDb, { orgId: who.orgId, kind: 'wms_bill_sent', targetId: 'b' })).resolves.toBe(false);
+      await expect(
+        feedForPulse(bareDb, who.orgId, { from: '2026-01-01', to: '2026-12-31' }),
+      ).resolves.toBeNull();
+      await expect(
+        emitLedgerEvent(bareDb, { orgId: who.orgId, kind: 'wms_bill_sent', targetId: 'b' }),
+      ).resolves.toBe(false);
     } finally {
       resetLedgerAvailability(bareDb);
       await bare.end();

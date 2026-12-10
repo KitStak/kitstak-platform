@@ -14,13 +14,13 @@ Analytics turns your task scans into charts. Labor analytics measures how long t
 
 ## Filters on every dashboard
 
-| Filter | What it does |
-| --- | --- |
-| **Last 7 days**, **Last 30 days**, **Last 90 days** | Quick date ranges. |
-| From and to dates | A custom range. |
-| **Warehouse** | One warehouse. Day boundaries and daily buckets use the warehouse time zone. |
-| **Client** | One client. |
-| Refresh | Loads the latest data. |
+| Filter                                              | What it does                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Last 7 days**, **Last 30 days**, **Last 90 days** | Quick date ranges.                                                           |
+| From and to dates                                   | A custom range.                                                              |
+| **Warehouse**                                       | One warehouse. Day boundaries and daily buckets use the warehouse time zone. |
+| **Client**                                          | One client.                                                                  |
+| Refresh                                             | Loads the latest data.                                                       |
 
 The filters are kept in the page address, so you can share a link to the same view.
 
@@ -34,24 +34,24 @@ The filters are kept in the page address, so you can share a link to the same vi
 
 Go to **Analytics > Labor analytics**.
 
-| Dashboard | What it shows |
-| --- | --- |
-| **Average task analysis** | Tiles: **Tasks completed**, **Average task time**, **Measured hours**, **Task types**. Charts: **Average task time by day** and **Average by task type**. |
-| **Associate task analysis** | Tiles: **Associates**, **Tasks completed**, **Tasks per associate**, **Top associate**. Chart: **Tasks per associate by type**. |
-| **Performance quadrant analysis** | Tiles: **Median volume**, **Median speed**, **Top performers**, **Needs coaching**, **Best speed**. Chart: **Speed vs volume**. |
-| **Associate analysis** | Tiles: **Associates**, **Units handled**, **Team speed**. Table: **Associate scorecards** with rank, tasks, units, tasks per hour, average task minutes, hours and active days. |
-| **Receiving performance analysis** | Tiles: **Units received**, **Receipt lines**, **Units per dock hour**, **Receivers**. Charts: **Units and lines per hour by associate** and **Units received per day**. |
+| Dashboard                          | What it shows                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Average task analysis**          | Tiles: **Tasks completed**, **Average task time**, **Measured hours**, **Task types**. Charts: **Average task time by day** and **Average by task type**.                       |
+| **Associate task analysis**        | Tiles: **Associates**, **Tasks completed**, **Tasks per associate**, **Top associate**. Chart: **Tasks per associate by type**.                                                 |
+| **Performance quadrant analysis**  | Tiles: **Median volume**, **Median speed**, **Top performers**, **Needs coaching**, **Best speed**. Chart: **Speed vs volume**.                                                 |
+| **Associate analysis**             | Tiles: **Associates**, **Units handled**, **Team speed**. Table: **Associate scorecards** with rank, tasks, units, tasks per hour, average task minutes, hours and active days. |
+| **Receiving performance analysis** | Tiles: **Units received**, **Receipt lines**, **Units per dock hour**, **Receivers**. Charts: **Units and lines per hour by associate** and **Units received per day**.         |
 
 ### The performance quadrant
 
 Each associate is placed by volume (tasks completed) and speed (tasks per hour) against the team medians.
 
-| Quadrant | Volume | Speed |
-| --- | --- | --- |
-| **Top performers** | At or above median | At or above median |
-| **Fast, low volume** | Below median | At or above median |
-| **High volume, slower** | At or above median | Below median |
-| **Needs coaching** | Below median | Below median |
+| Quadrant                | Volume             | Speed              |
+| ----------------------- | ------------------ | ------------------ |
+| **Top performers**      | At or above median | At or above median |
+| **Fast, low volume**    | Below median       | At or above median |
+| **High volume, slower** | At or above median | Below median       |
+| **Needs coaching**      | Below median       | Below median       |
 
 **Best speed** needs an associate with at least 20 tasks.
 
@@ -59,11 +59,11 @@ Each associate is placed by volume (tasks completed) and speed (tasks per hour) 
 
 A bar on each labor page shows the timing basis of the tasks behind it:
 
-| Basis | Meaning |
-| --- | --- |
-| **Timed (start → finish scan)** | The task has a start and a finish scan. |
+| Basis                                             | Meaning                                                                          |
+| ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Timed (start → finish scan)**                   | The task has a start and a finish scan.                                          |
 | **Inferred from the gap since the previous task** | Only a finish time; the duration is the gap since the associate's previous task. |
-| **No duration evidence (left out of speeds)** | Not used in speed figures. |
+| **No duration evidence (left out of speeds)**     | Not used in speed figures.                                                       |
 
 In the **Labor analytics** app settings you can set **Target units per hour** and **Exclude idle gaps longer than** a number of minutes.
 
@@ -73,12 +73,12 @@ In the **Labor analytics** app settings you can set **Target units per hour** an
 
 Go to **Analytics > Operational analytics**.
 
-| Dashboard | What it shows |
-| --- | --- |
-| **Inbound & inventory dashboard** | Tiles: **Units received**, **Avg dock-to-stock**, **Inventory value**, **Units on hand**. Charts: **Receipts trend** (purchase orders and returns), **Inventory aging** and **Top SKUs by inventory value**. |
-| **Fulfillment dashboard** | Tiles: **Orders created**, **Orders shipped**, **On-time shipping**, **Open backlog**. Charts: **Orders created vs shipped**, **Backlog by status** and **Open shortages by SKU**. |
-| **Management dashboard** | Tiles: **Active clients**, **Orders shipped**, **Units shipped**, **Units received**. Charts: **Order share by client** and **Units by client**. With billing access, **Merchandise shipped**, **Billed** and **Shipped value by client**. |
-| **Productivity dashboard** | Tiles: **Units per hour**, **Units handled**, **Measured hours**, **Busiest hour**. Charts: **Units per hour by area and shift** and **Tasks completed by hour**. |
+| Dashboard                         | What it shows                                                                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Inbound & inventory dashboard** | Tiles: **Units received**, **Avg dock-to-stock**, **Inventory value**, **Units on hand**. Charts: **Receipts trend** (purchase orders and returns), **Inventory aging** and **Top SKUs by inventory value**.                               |
+| **Fulfillment dashboard**         | Tiles: **Orders created**, **Orders shipped**, **On-time shipping**, **Open backlog**. Charts: **Orders created vs shipped**, **Backlog by status** and **Open shortages by SKU**.                                                         |
+| **Management dashboard**          | Tiles: **Active clients**, **Orders shipped**, **Units shipped**, **Units received**. Charts: **Order share by client** and **Units by client**. With billing access, **Merchandise shipped**, **Billed** and **Shipped value by client**. |
+| **Productivity dashboard**        | Tiles: **Units per hour**, **Units handled**, **Measured hours**, **Busiest hour**. Charts: **Units per hour by area and shift** and **Tasks completed by hour**.                                                                          |
 
 The **Management Dashboard** shows revenue and billing figures only to users with **View** on **3PL Billing** or **Billing Report**. Others see **Revenue and billing figures are hidden** and volumes instead.
 

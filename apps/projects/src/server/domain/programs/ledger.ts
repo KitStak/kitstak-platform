@@ -6,7 +6,14 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { loadProgramMonthInputs } from '@kitstak/db/programs';
-import { addDays, endOfMonth, firstDayOfMonth, lastDayOfMonth, monthOf, shiftMonth } from '@kitstak/programs-engine/calendar';
+import {
+  addDays,
+  endOfMonth,
+  firstDayOfMonth,
+  lastDayOfMonth,
+  monthOf,
+  shiftMonth,
+} from '@kitstak/programs-engine/calendar';
 import { ledgerRows, monthCharges, type MonthResult } from '@kitstak/programs-engine/month';
 import type { IsoDate, IsoMonth, LedgerRow } from '@kitstak/programs-engine/types';
 import type { Executor } from '@/server/db';
@@ -35,7 +42,10 @@ interface ProgramRow {
 
 async function programRows(tx: Executor, ctx: DomainContext, ids: readonly string[]): Promise<ProgramRow[]> {
   if (ids.length === 0) return [];
-  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const result = await tx.execute(
     sql`select p.id::text as id, p.key, ps.timezone from pm.projects p
           join pm.program_settings ps on ps.program_id = p.id
@@ -45,7 +55,14 @@ async function programRows(tx: Executor, ctx: DomainContext, ids: readonly strin
 }
 
 /** Writes one month of posted fees for one program. */
-async function writeMonth(tx: Executor, ctx: DomainContext, program: ProgramRow, month: IsoMonth, locks: ProgramLocks, fee: { posting: 'program' | 'program_job'; jobId: string | null }): Promise<RefreshResult> {
+async function writeMonth(
+  tx: Executor,
+  ctx: DomainContext,
+  program: ProgramRow,
+  month: IsoMonth,
+  locks: ProgramLocks,
+  fee: { posting: 'program' | 'program_job'; jobId: string | null },
+): Promise<RefreshResult> {
   const goesToJob = fee.posting === 'program_job';
   const monthStart = firstDayOfMonth(month);
   if (isLocked(locks, monthStart, { goesToJob })) return { written: 0, removed: 0, skippedLocked: 1 };
@@ -56,8 +73,12 @@ async function writeMonth(tx: Executor, ctx: DomainContext, program: ProgramRow,
     sql`select ref, charge_date::text as charge_date, posting from pm.program_ledger
          where org_id = ${ctx.orgId}::uuid and program_id = ${program.id}::uuid and month = ${monthStart}::date and deleted_at is null`,
   );
-  const storedRows = (stored as unknown as { rows: { ref: string; charge_date: string; posting: string }[] }).rows;
-  if (storedRows.some((row) => row.posting === 'program_job') && isLocked(locks, monthStart, { goesToJob: true })) {
+  const storedRows = (stored as unknown as { rows: { ref: string; charge_date: string; posting: string }[] })
+    .rows;
+  if (
+    storedRows.some((row) => row.posting === 'program_job') &&
+    isLocked(locks, monthStart, { goesToJob: true })
+  ) {
     return { written: 0, removed: 0, skippedLocked: 1 };
   }
   const inputs = await loadProgramMonthInputs(shared(tx), ctx.orgId, program.id, month);
@@ -67,7 +88,11 @@ async function writeMonth(tx: Executor, ctx: DomainContext, program: ProgramRow,
   // under the posting it would get now.
   const lockedRefs = new Set(
     storedRows
-      .filter((row) => isLocked(locks, row.charge_date, { goesToJob: row.posting === 'program_job' }) || isLocked(locks, row.charge_date, { goesToJob }))
+      .filter(
+        (row) =>
+          isLocked(locks, row.charge_date, { goesToJob: row.posting === 'program_job' }) ||
+          isLocked(locks, row.charge_date, { goesToJob }),
+      )
       .map((row) => row.ref),
   );
   let written = 0;
@@ -81,7 +106,13 @@ async function writeMonth(tx: Executor, ctx: DomainContext, program: ProgramRow,
     written += 1;
   }
   const untouchable = [...new Set([...rows.map((row) => row.ref), ...lockedRefs])];
-  const keep = untouchable.length > 0 ? sql` and ref not in (${sql.join(untouchable.map((ref) => sql`${ref}`), sql`, `)})` : sql``;
+  const keep =
+    untouchable.length > 0
+      ? sql` and ref not in (${sql.join(
+          untouchable.map((ref) => sql`${ref}`),
+          sql`, `,
+        )})`
+      : sql``;
   const removed = await tx.execute(
     sql`update pm.program_ledger set deleted_at = now(), updated_at = now()
          where org_id = ${ctx.orgId}::uuid and program_id = ${program.id}::uuid and month = ${monthStart}::date
@@ -91,7 +122,13 @@ async function writeMonth(tx: Executor, ctx: DomainContext, program: ProgramRow,
   return { written, removed: (removed as unknown as { rows: unknown[] }).rows.length, skippedLocked };
 }
 
-async function upsertRow(tx: Executor, ctx: DomainContext, programId: string, row: LedgerRow, fee: { posting: 'program' | 'program_job'; jobId: string | null }): Promise<void> {
+async function upsertRow(
+  tx: Executor,
+  ctx: DomainContext,
+  programId: string,
+  row: LedgerRow,
+  fee: { posting: 'program' | 'program_job'; jobId: string | null },
+): Promise<void> {
   const month = firstDayOfMonth(monthOf(row.chargeDate));
   await tx.execute(
     sql`insert into pm.program_ledger
@@ -119,7 +156,11 @@ async function upsertRow(tx: Executor, ctx: DomainContext, programId: string, ro
  * an open day), in the caller's transaction (4.3.2). Settings rows are locked `FOR UPDATE` in
  * program id order first, the one lock order of every money writer.
  */
-export async function refreshLedgerFor(tx: Executor, ctx: DomainContext, input: RefreshInput): Promise<RefreshResult> {
+export async function refreshLedgerFor(
+  tx: Executor,
+  ctx: DomainContext,
+  input: RefreshInput,
+): Promise<RefreshResult> {
   const ids = [...new Set(input.programIds.filter((id): id is string => Boolean(id)))].sort();
   if (ids.length === 0) return { written: 0, removed: 0, skippedLocked: 0 };
   await lockSettings(tx, ids, 'update');
@@ -158,14 +199,27 @@ export function monthsFrom(from: IsoDate, today: IsoDate): IsoMonth[] {
  * (the minimum top up), then moves `settled_through` to the last ended month. Locked months are
  * skipped and still count as settled.
  */
-export async function settleDue(tx: Executor, ctx: DomainContext, programId: string): Promise<{ settledThrough: IsoDate | null; months: IsoMonth[] }> {
+export async function settleDue(
+  tx: Executor,
+  ctx: DomainContext,
+  programId: string,
+): Promise<{ settledThrough: IsoDate | null; months: IsoMonth[] }> {
   await lockSettings(tx, [programId], 'update');
   const facts = await tx.execute(
     sql`select ps.timezone, ps.settled_through::text as settled_through, p.start_date::text as start_date, p.due_date::text as due_date
           from pm.program_settings ps join pm.projects p on p.id = ps.program_id
          where ps.program_id = ${programId}::uuid and p.org_id = ${ctx.orgId}::uuid and p.deleted_at is null`,
   );
-  const row = (facts as unknown as { rows: { timezone: string; settled_through: string | null; start_date: string | null; due_date: string | null }[] }).rows[0];
+  const row = (
+    facts as unknown as {
+      rows: {
+        timezone: string;
+        settled_through: string | null;
+        start_date: string | null;
+        due_date: string | null;
+      }[];
+    }
+  ).rows[0];
   if (!row) return { settledThrough: null, months: [] };
   const today = todayInZone(row.timezone);
   const current = monthOf(today);
@@ -174,19 +228,28 @@ export async function settleDue(tx: Executor, ctx: DomainContext, programId: str
     ? monthOf(addDays(row.settled_through, 1))
     : monthOf(row.start_date && row.start_date < today ? row.start_date : today);
   const months: IsoMonth[] = [];
-  for (let month = firstMonth; month <= current && months.length < 36; month = shiftMonth(month, 1)) months.push(month);
+  for (let month = firstMonth; month <= current && months.length < 36; month = shiftMonth(month, 1))
+    months.push(month);
   if (!months.includes(current)) months.push(current);
   await refreshLedgerFor(tx, ctx, { programIds: [programId], months });
   const startMonth = row.start_date ? monthOf(row.start_date) : null;
   const settled = startMonth && startMonth > monthOf(lastEnded) ? row.settled_through : lastEnded;
   if (settled && settled !== row.settled_through) {
-    await tx.execute(sql`update pm.program_settings set settled_through = ${settled}::date, updated_at = now() where program_id = ${programId}::uuid`);
+    await tx.execute(
+      sql`update pm.program_settings set settled_through = ${settled}::date, updated_at = now() where program_id = ${programId}::uuid`,
+    );
   }
   return { settledThrough: settled ?? null, months };
 }
 
 /** The engine's view of one program month, on the program clock (summaries and previews). */
-export async function computeMonth(executor: Executor, ctx: DomainContext, programId: string, month: IsoMonth, timezone: string): Promise<MonthResult> {
+export async function computeMonth(
+  executor: Executor,
+  ctx: DomainContext,
+  programId: string,
+  month: IsoMonth,
+  timezone: string,
+): Promise<MonthResult> {
   const inputs = await loadProgramMonthInputs(shared(executor), ctx.orgId, programId, month);
   return monthCharges({ ...inputs, asOf: todayInZone(timezone) });
 }

@@ -20,7 +20,13 @@ export const metadata: Metadata = {
  * app switcher), the plan banner (for example "Free trial. 14 days left."), a way back to the
  * Portal, then one card. The full app shell needs a warehouse, and there is none yet.
  */
-function Frame({ state, children }: { readonly state: SetupOffers | null; readonly children: React.ReactNode }) {
+function Frame({
+  state,
+  children,
+}: {
+  readonly state: SetupOffers | null;
+  readonly children: React.ReactNode;
+}) {
   const frame = state?.frame ?? null;
   return (
     <PlanLockFrame
@@ -40,7 +46,9 @@ function Frame({ state, children }: { readonly state: SetupOffers | null; readon
             Back to Portal
           </a>
         ) : null}
-        <div className="mt-2 rounded-2xl border border-border-subtle bg-panel p-5 shadow-sm sm:p-8">{children}</div>
+        <div className="mt-2 rounded-2xl border border-border-subtle bg-panel p-5 shadow-sm sm:p-8">
+          {children}
+        </div>
       </div>
     </PlanLockFrame>
   );
@@ -73,10 +81,16 @@ async function SetupContent() {
             <p className={LEAD} data-testid="setup-needs-plan-text">
               {text ?? `The plan for ${orgName} is view only right now.`}
             </p>
-            <p className="mt-2 text-sm text-fg-muted">Setting up a warehouse is a change, so it waits until then. Nothing is deleted.</p>
+            <p className="mt-2 text-sm text-fg-muted">
+              Setting up a warehouse is a change, so it waits until then. Nothing is deleted.
+            </p>
             {action ? (
               <div className="mt-6">
-                <a href={action.href} className={`${buttonVariants({ variant: 'primary', size: 'lg' })} pointer-coarse:h-11 max-sm:w-full`} data-testid="setup-plan-action">
+                <a
+                  href={action.href}
+                  className={`${buttonVariants({ variant: 'primary', size: 'lg' })} pointer-coarse:h-11 max-sm:w-full`}
+                  data-testid="setup-plan-action"
+                >
                   {action.label}
                 </a>
               </div>

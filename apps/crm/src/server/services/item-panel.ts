@@ -14,10 +14,14 @@ import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { requireBoard, requireItem } from './access';
 import type { ServiceContext } from './context';
 import type { UserSummaryDto } from './contracts/dto';
-import { applySubscriberChange, type ExplicitSubscribers, type ItemSubscribersDto, type UpdateReaderDto } from './contracts/item-panel';
+import {
+  applySubscriberChange,
+  type ExplicitSubscribers,
+  type ItemSubscribersDto,
+  type UpdateReaderDto,
+} from './contracts/item-panel';
 
 export type { ItemSubscribersDto, UpdateReaderDto };
-
 
 export const changeSubscribersSchema = z
   .object({
@@ -27,11 +31,10 @@ export const changeSubscribersSchema = z
   .refine((value) => value.add.length + value.remove.length > 0, { message: 'Nothing to change' });
 export type ChangeSubscribersInput = z.infer<typeof changeSubscribersSchema>;
 
-
-
 function readExplicit(settings: Record<string, unknown>, itemId: string): ExplicitSubscribers {
   const map = settings.itemSubscribers;
-  const entry = typeof map === 'object' && map !== null ? (map as Record<string, unknown>)[itemId] : undefined;
+  const entry =
+    typeof map === 'object' && map !== null ? (map as Record<string, unknown>)[itemId] : undefined;
   const list = (value: unknown) =>
     Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
   if (typeof entry !== 'object' || entry === null) return { added: [], removed: [] };
@@ -61,7 +64,14 @@ export async function getItemSubscribers(ctx: ServiceContext, itemId: string): P
     ctx.db
       .select({ key: columns.key })
       .from(columns)
-      .where(and(eq(columns.boardId, board.id), eq(columns.orgId, ctx.orgId), eq(columns.type, 'people'), isNull(columns.deletedAt))),
+      .where(
+        and(
+          eq(columns.boardId, board.id),
+          eq(columns.orgId, ctx.orgId),
+          eq(columns.type, 'people'),
+          isNull(columns.deletedAt),
+        ),
+      ),
     ctx.db
       .selectDistinct({ authorId: updates.authorId })
       .from(updates)
@@ -106,7 +116,10 @@ export async function changeItemSubscribers(
       .where(and(eq(boards.id, board.id), eq(boards.orgId, ctx.orgId)))
       .for('update');
     if (!locked) throw new NotFoundError('Board');
-    const next = applySubscriberChange(readExplicit((locked.settings ?? {}) as Record<string, unknown>, itemId), input);
+    const next = applySubscriberChange(
+      readExplicit((locked.settings ?? {}) as Record<string, unknown>, itemId),
+      input,
+    );
     await tx
       .update(boards)
       .set({

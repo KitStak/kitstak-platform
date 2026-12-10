@@ -16,9 +16,10 @@ async function Hub() {
   // The "Plan" card (docs/billing/SPEC.md section 9.5): the plan badge, the next charge line and
   // warehouses in use, with one link to the Portal. In the WMS "billing" means 3PL client billing,
   // so this area is called "Plan". A read failure hides the card, it never breaks Settings.
-  const plan = await getPlanSummary(await getPlatformDb(), { orgId: auth.user.orgId, userId: auth.user.id }).catch(
-    () => null,
-  );
+  const plan = await getPlanSummary(await getPlatformDb(), {
+    orgId: auth.user.orgId,
+    userId: auth.user.id,
+  }).catch(() => null);
   return (
     <SettingsHub
       sections={settingsHubSections(auth.permissions as ReadonlySet<string>)}

@@ -21,8 +21,7 @@ export const buttonVariants = cva(
           'bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-active data-[pressed=true]:bg-primary-active',
         secondary:
           'bg-panel text-fg border-border-input hover:bg-muted hover:border-border-input-hover active:bg-pressed data-[pressed=true]:bg-selected data-[pressed=true]:border-border-strong',
-        tertiary:
-          'bg-transparent text-fg hover:bg-hover active:bg-pressed data-[pressed=true]:bg-selected',
+        tertiary: 'bg-transparent text-fg hover:bg-hover active:bg-pressed data-[pressed=true]:bg-selected',
         ghost:
           'bg-transparent text-fg-secondary hover:bg-hover hover:text-fg active:bg-pressed data-[pressed=true]:bg-selected data-[pressed=true]:text-fg',
         danger:
@@ -53,7 +52,8 @@ export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>['var
 export type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>['size']>;
 
 export interface ButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>,
+  extends
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>,
     Omit<VariantProps<typeof buttonVariants>, 'iconOnly'> {
   readonly children?: ReactNode;
   /** Icon rendered before the label. */

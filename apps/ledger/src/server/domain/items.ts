@@ -51,7 +51,7 @@ type ItemDbRow = {
   tax_rate_name: string | null;
   archived_at: Date | string | null;
   version: number;
-}
+};
 
 const SELECT = sql`select i.id, i.code, i.name, i.description, i.unit_label, i.default_price::text as default_price, i.account_id,
        a.number || ' ' || a.name as account_label, i.tax_rate_id, r.name as tax_rate_name, i.archived_at, i.version
@@ -74,7 +74,10 @@ const toRow = (row: ItemDbRow): ItemRow => ({
   version: row.version,
 });
 
-export const listItems = scoped(async function listItems(ctx: DomainContext, options: { readonly archived?: boolean } = {}): Promise<readonly ItemRow[]> {
+export const listItems = scoped(async function listItems(
+  ctx: DomainContext,
+  options: { readonly archived?: boolean } = {},
+): Promise<readonly ItemRow[]> {
   await requireRight(ctx, 'money:read');
   const result = await db.execute<ItemDbRow>(
     sql`${SELECT} where i.org_id = ${ctx.orgId}::uuid and ${options.archived ? sql`i.archived_at is not null` : sql`i.archived_at is null`} order by lower(i.code)`,
@@ -88,29 +91,61 @@ function normalize(input: ItemInput): ItemInput {
   const name = input.name.trim();
   if (code === '') throw new DomainError('VALIDATION', 'Give the item a code.', { code: 'Needed.' });
   if (name === '') throw new DomainError('VALIDATION', 'Give the item a name.', { name: 'Needed.' });
-  if (!isUuid(input.accountId)) throw new DomainError('VALIDATION', 'Pick the revenue account for this item.', { accountId: 'Needed.' });
-  return { ...input, code, name, description: textOrNull(input.description), unitLabel: textOrNull(input.unitLabel), defaultPrice: textOrNull(input.defaultPrice) };
+  if (!isUuid(input.accountId))
+    throw new DomainError('VALIDATION', 'Pick the revenue account for this item.', { accountId: 'Needed.' });
+  return {
+    ...input,
+    code,
+    name,
+    description: textOrNull(input.description),
+    unitLabel: textOrNull(input.unitLabel),
+    defaultPrice: textOrNull(input.defaultPrice),
+  };
 }
 
-async function check(tx: Transaction, orgId: string, input: ItemInput, exceptId: string | null): Promise<void> {
+async function check(
+  tx: Transaction,
+  orgId: string,
+  input: ItemInput,
+  exceptId: string | null,
+): Promise<void> {
   const clash = await tx.execute<{ code: string }>(
     sql`select code from ledger.items where org_id = ${orgId}::uuid and archived_at is null and lower(code) = lower(${input.code})
            and ${exceptId ? sql`id <> ${exceptId}::uuid` : sql`true`} limit 1`,
   );
-  if (clash.rows[0]) throw new DomainError('CONFLICT', `The item code ${clash.rows[0].code} is already used.`, { code: 'Already used.' });
+  if (clash.rows[0])
+    throw new DomainError('CONFLICT', `The item code ${clash.rows[0].code} is already used.`, {
+      code: 'Already used.',
+    });
   const account = await tx.execute<{ type: string; archived: boolean }>(
     sql`select type, archived_at is not null as archived from ledger.accounts where org_id = ${orgId}::uuid and id = ${input.accountId}::uuid`,
   );
   const found = account.rows[0];
-  if (!found || found.archived) throw new DomainError('VALIDATION', 'Pick an account from your chart of accounts.', { accountId: 'Not found.' });
-  if (found.type !== 'revenue') throw new DomainError('VALIDATION', 'An item needs a revenue account.', { accountId: 'Pick a revenue account.' });
+  if (!found || found.archived)
+    throw new DomainError('VALIDATION', 'Pick an account from your chart of accounts.', {
+      accountId: 'Not found.',
+    });
+  if (found.type !== 'revenue')
+    throw new DomainError('VALIDATION', 'An item needs a revenue account.', {
+      accountId: 'Pick a revenue account.',
+    });
   if (input.taxRateId) {
-    const rate = await tx.execute<{ id: string }>(sql`select id from ledger.tax_rates where org_id = ${orgId}::uuid and id = ${input.taxRateId}::uuid and archived_at is null`);
-    if (!rate.rows[0]) throw new DomainError('VALIDATION', 'Pick a tax rate that is not archived.', { taxRateId: 'Not found.' });
+    const rate = await tx.execute<{ id: string }>(
+      sql`select id from ledger.tax_rates where org_id = ${orgId}::uuid and id = ${input.taxRateId}::uuid and archived_at is null`,
+    );
+    if (!rate.rows[0])
+      throw new DomainError('VALIDATION', 'Pick a tax rate that is not archived.', {
+        taxRateId: 'Not found.',
+      });
   }
 }
 
-export const insertItem = scoped(async function insertItem(tx: Transaction, ctx: DomainContext, raw: ItemInput, meta: Record<string, unknown> = {}): Promise<string> {
+export const insertItem = scoped(async function insertItem(
+  tx: Transaction,
+  ctx: DomainContext,
+  raw: ItemInput,
+  meta: Record<string, unknown> = {},
+): Promise<string> {
   const input = normalize(raw);
   await check(tx, ctx.orgId, input, null);
   const result = await tx.execute<{ id: string }>(
@@ -120,37 +155,72 @@ export const insertItem = scoped(async function insertItem(tx: Transaction, ctx:
         returning id`,
   );
   const id = result.rows[0]!.id;
-  await logActivity(tx, ctx, { verb: 'item.created', entityType: 'item', entityId: id, after: { ...input }, meta });
+  await logActivity(tx, ctx, {
+    verb: 'item.created',
+    entityType: 'item',
+    entityId: id,
+    after: { ...input },
+    meta,
+  });
   return id;
 }, 1);
 
-export const saveItem = scoped(async function saveItem(tx: Transaction, ctx: DomainContext, id: string, raw: ItemInput, version: number | null, meta: Record<string, unknown> = {}): Promise<void> {
+export const saveItem = scoped(async function saveItem(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+  raw: ItemInput,
+  version: number | null,
+  meta: Record<string, unknown> = {},
+): Promise<void> {
   const input = normalize(raw);
-  const found = await tx.execute<ItemDbRow>(sql`${SELECT} where i.org_id = ${ctx.orgId}::uuid and i.id = ${id}::uuid for update of i`);
+  const found = await tx.execute<ItemDbRow>(
+    sql`${SELECT} where i.org_id = ${ctx.orgId}::uuid and i.id = ${id}::uuid for update of i`,
+  );
   const current = found.rows[0];
   if (!current) throw notFound('That item');
-  if (version !== null && current.version !== version) throw conflict('Someone else changed this item. Here is the new one.');
+  if (version !== null && current.version !== version)
+    throw conflict('Someone else changed this item. Here is the new one.');
   await check(tx, ctx.orgId, input, id);
   await tx.execute(sql`update ledger.items set code = ${input.code}, name = ${input.name}, description = ${input.description}, unit_label = ${input.unitLabel},
                               default_price = ${input.defaultPrice}::numeric, account_id = ${input.accountId}::uuid, tax_rate_id = ${input.taxRateId}::uuid,
                               version = version + 1, updated_at = now()
                         where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
-  await logActivity(tx, ctx, { verb: 'item.updated', entityType: 'item', entityId: id, before: toRow(current), after: { ...input }, meta });
+  await logActivity(tx, ctx, {
+    verb: 'item.updated',
+    entityType: 'item',
+    entityId: id,
+    before: toRow(current),
+    after: { ...input },
+    meta,
+  });
 }, 1);
 
-export const createItem = scoped(async function createItem(ctx: DomainContext, input: ItemInput): Promise<string> {
+export const createItem = scoped(async function createItem(
+  ctx: DomainContext,
+  input: ItemInput,
+): Promise<string> {
   await requireRight(ctx, 'settings:manage');
   return db.transaction((tx) => insertItem(tx, ctx, input));
 });
 
-export const updateItem = scoped(async function updateItem(ctx: DomainContext, id: string, input: ItemInput, version: number): Promise<void> {
+export const updateItem = scoped(async function updateItem(
+  ctx: DomainContext,
+  id: string,
+  input: ItemInput,
+  version: number,
+): Promise<void> {
   await requireRight(ctx, 'settings:manage');
   if (!isUuid(id)) throw notFound('That item');
   await db.transaction((tx) => saveItem(tx, ctx, id, input, version));
 });
 
 /** Archives or brings back an item. A code freed by an archived item can be used again. */
-export const setItemArchived = scoped(async function setItemArchived(ctx: DomainContext, id: string, archived: boolean): Promise<void> {
+export const setItemArchived = scoped(async function setItemArchived(
+  ctx: DomainContext,
+  id: string,
+  archived: boolean,
+): Promise<void> {
   await requireRight(ctx, 'settings:manage');
   if (!isUuid(id)) throw notFound('That item');
   await db.transaction(async (tx) => {
@@ -161,11 +231,22 @@ export const setItemArchived = scoped(async function setItemArchived(ctx: Domain
     if (!row) throw notFound('That item');
     if (Boolean(row.archived_at) === archived) return;
     if (!archived) {
-      const clash = await tx.execute(sql`select 1 from ledger.items where org_id = ${ctx.orgId}::uuid and archived_at is null and lower(code) = lower(${row.code})`);
-      if (clash.rows[0]) throw new DomainError('CONFLICT', `Another live item uses the code ${row.code}. Change that one first.`);
+      const clash = await tx.execute(
+        sql`select 1 from ledger.items where org_id = ${ctx.orgId}::uuid and archived_at is null and lower(code) = lower(${row.code})`,
+      );
+      if (clash.rows[0])
+        throw new DomainError(
+          'CONFLICT',
+          `Another live item uses the code ${row.code}. Change that one first.`,
+        );
     }
     await tx.execute(sql`update ledger.items set archived_at = ${archived ? sql`now()` : sql`null`}, active = ${!archived}, version = version + 1, updated_at = now()
                           where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
-    await logActivity(tx, ctx, { verb: archived ? 'item.archived' : 'item.restored', entityType: 'item', entityId: id, after: { archived } });
+    await logActivity(tx, ctx, {
+      verb: archived ? 'item.archived' : 'item.restored',
+      entityType: 'item',
+      entityId: id,
+      after: { archived },
+    });
   });
 });

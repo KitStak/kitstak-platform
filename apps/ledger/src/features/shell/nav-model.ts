@@ -10,7 +10,8 @@ import { useShell, type ShellBadges } from './shell-context';
 const BADGE_WORDS: Readonly<Record<BadgeKey, (count: number) => string>> = {
   overdue: (count) => (count === 1 ? '1 invoice overdue' : `${count} invoices overdue`),
   billsWaiting: (count) => (count === 1 ? '1 bill waiting for you' : `${count} bills waiting for you`),
-  expensesWaiting: (count) => (count === 1 ? '1 expense waiting for you' : `${count} expenses waiting for you`),
+  expensesWaiting: (count) =>
+    count === 1 ? '1 expense waiting for you' : `${count} expenses waiting for you`,
   unmatched: (count) => (count === 1 ? '1 bank line to match' : `${count} bank lines to match`),
 };
 
@@ -27,10 +28,18 @@ export function badgeWords(entry: NavEntry, badge: number): string | undefined {
 }
 
 /** The signed in person's entries, split the way every surface shows them: main links and the More group. */
-export function useNavGroups(): { readonly main: readonly NavEntry[]; readonly more: readonly NavEntry[]; readonly badges: ShellBadges | undefined } {
+export function useNavGroups(): {
+  readonly main: readonly NavEntry[];
+  readonly more: readonly NavEntry[];
+  readonly badges: ShellBadges | undefined;
+} {
   const { rights, badges } = useShell();
   return useMemo(() => {
     const entries = navFor(rights);
-    return { main: entries.filter((entry) => entry.group === 'main'), more: entries.filter((entry) => entry.group === 'more'), badges };
+    return {
+      main: entries.filter((entry) => entry.group === 'main'),
+      more: entries.filter((entry) => entry.group === 'more'),
+      badges,
+    };
   }, [rights, badges]);
 }

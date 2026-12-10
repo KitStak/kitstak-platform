@@ -10,16 +10,28 @@ import { db, type Executor } from '@/server/db';
 import type { DomainContext } from '../_shared';
 import { bridge } from './_program';
 
-export async function emitProgramChanged(executor: Executor, ctx: DomainContext, programId: string | null | undefined): Promise<void> {
+export async function emitProgramChanged(
+  executor: Executor,
+  ctx: DomainContext,
+  programId: string | null | undefined,
+): Promise<void> {
   if (!programId) return;
   try {
-    await emitBridgeEvent(bridge(executor), { orgId: ctx.orgId }, { kind: 'pm_program_changed', targetId: programId });
+    await emitBridgeEvent(
+      bridge(executor),
+      { orgId: ctx.orgId },
+      { kind: 'pm_program_changed', targetId: programId },
+    );
   } catch {
     // Pulse is away: nothing to tell.
   }
 }
 
 /** After commit form for many programs. */
-export async function emitProgramsChanged(ctx: DomainContext, programIds: Iterable<string | null | undefined>): Promise<void> {
-  for (const id of new Set([...programIds].filter((value): value is string => Boolean(value)))) await emitProgramChanged(db, ctx, id);
+export async function emitProgramsChanged(
+  ctx: DomainContext,
+  programIds: Iterable<string | null | undefined>,
+): Promise<void> {
+  for (const id of new Set([...programIds].filter((value): value is string => Boolean(value))))
+    await emitProgramChanged(db, ctx, id);
 }

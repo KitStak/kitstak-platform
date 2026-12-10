@@ -26,7 +26,9 @@ export async function VendorPage({ id }: { readonly id: string }) {
   });
   if (!vendor) notFound();
   const canWrite = page.can('bill:enter');
-  const [terms, accounts] = canWrite ? await Promise.all([listPaymentTerms(page.ctx), billAccountOptions(page)]) : [[], []];
+  const [terms, accounts] = canWrite
+    ? await Promise.all([listPaymentTerms(page.ctx), billAccountOptions(page)])
+    : [[], []];
   const foreignKinds = vendor.kinds.filter((kind) => !vendor.ledgerKinds.includes(kind));
   return (
     <Page
@@ -39,8 +41,17 @@ export async function VendorPage({ id }: { readonly id: string }) {
           </ButtonLink>
           {canWrite ? (
             <>
-              <VendorArchiveButton id={vendor.id} name={vendor.name} archived={Boolean(vendor.archivedAt)} isTempAgency={vendor.kinds.includes('temp_agency')} />
-              <VendorForm vendor={vendor} terms={terms.map((row) => ({ value: row.id, label: row.name }))} accounts={accounts} />
+              <VendorArchiveButton
+                id={vendor.id}
+                name={vendor.name}
+                archived={Boolean(vendor.archivedAt)}
+                isTempAgency={vendor.kinds.includes('temp_agency')}
+              />
+              <VendorForm
+                vendor={vendor}
+                terms={terms.map((row) => ({ value: row.id, label: row.name }))}
+                accounts={accounts}
+              />
             </>
           ) : null}
         </div>
@@ -57,10 +68,21 @@ export async function VendorPage({ id }: { readonly id: string }) {
         </Panel>
         <Panel title="How Ledger handles their bills">
           <div className="mb-3 flex flex-wrap gap-1" data-testid="vendor-kinds">
-            {vendor.kinds.length > 0 ? vendor.kinds.map((kind) => <Badge key={kind} tone="outline">{VENDOR_KIND_LABELS[kind]}</Badge>) : <span className="text-sm text-fg-muted">No kinds yet</span>}
+            {vendor.kinds.length > 0 ? (
+              vendor.kinds.map((kind) => (
+                <Badge key={kind} tone="outline">
+                  {VENDOR_KIND_LABELS[kind]}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-sm text-fg-muted">No kinds yet</span>
+            )}
           </div>
           {foreignKinds.length > 0 ? (
-            <p className="mb-3 text-sm text-fg-secondary">{foreignKinds.map((kind) => VENDOR_KIND_LABELS[kind]).join(' and ')} came from another KitStak app.</p>
+            <p className="mb-3 text-sm text-fg-secondary">
+              {foreignKinds.map((kind) => VENDOR_KIND_LABELS[kind]).join(' and ')} came from another KitStak
+              app.
+            </p>
           ) : null}
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Terms" value={vendor.termsName ?? 'Workspace default'} />

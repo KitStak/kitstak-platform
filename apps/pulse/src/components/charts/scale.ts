@@ -29,9 +29,14 @@ function tidy(value: number, step: number): number {
  * A scale with clean ticks that always holds zero (bars and money lines grow from zero) unless
  * `includeZero` is false. A flat or empty domain still gives a usable scale.
  */
-export function niceScale(values: readonly (number | null | undefined)[], options: { tickCount?: number; includeZero?: boolean; integer?: boolean } = {}): NiceScale {
+export function niceScale(
+  values: readonly (number | null | undefined)[],
+  options: { tickCount?: number; includeZero?: boolean; integer?: boolean } = {},
+): NiceScale {
   const tickCount = Math.max(2, options.tickCount ?? 5);
-  const finite = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const finite = values.filter(
+    (value): value is number => typeof value === 'number' && Number.isFinite(value),
+  );
   let min = finite.length ? Math.min(...finite) : 0;
   let max = finite.length ? Math.max(...finite) : 0;
   if (options.includeZero ?? true) {
@@ -53,7 +58,12 @@ export function niceScale(values: readonly (number | null | undefined)[], option
 }
 
 /** Maps a value from a domain to pixels. A zero width domain maps to the middle of the range. */
-export function linearScale(domainMin: number, domainMax: number, rangeMin: number, rangeMax: number): (value: number) => number {
+export function linearScale(
+  domainMin: number,
+  domainMax: number,
+  rangeMin: number,
+  rangeMax: number,
+): (value: number) => number {
   const span = domainMax - domainMin;
   if (span === 0) return () => (rangeMin + rangeMax) / 2;
   return (value) => rangeMin + ((value - domainMin) / span) * (rangeMax - rangeMin);
@@ -69,7 +79,12 @@ export interface BandLayout {
 }
 
 /** Slots for categories across `[start, end]`. Marks never fill the slot: the leftover is air. */
-export function bandLayout(count: number, start: number, end: number, options: { maxBand?: number; fill?: number } = {}): BandLayout {
+export function bandLayout(
+  count: number,
+  start: number,
+  end: number,
+  options: { maxBand?: number; fill?: number } = {},
+): BandLayout {
   const safeCount = Math.max(1, count);
   const step = Math.max(0, end - start) / safeCount;
   const band = Math.max(1, Math.min(options.maxBand ?? 24, step * (options.fill ?? 0.62)));
@@ -127,7 +142,14 @@ export function areaPath(xs: readonly number[], ys: readonly (number | null)[], 
  * A bar from `from` to `to` along the value axis with the data end rounded and the base square.
  * `vertical` bars use x as the cross axis; horizontal bars swap the roles.
  */
-export function barPath(cross: number, thickness: number, from: number, to: number, radius: number, vertical = true): string {
+export function barPath(
+  cross: number,
+  thickness: number,
+  from: number,
+  to: number,
+  radius: number,
+  vertical = true,
+): string {
   const length = Math.abs(to - from);
   const rad = Math.max(0, Math.min(radius, thickness / 2, length));
   const dir = to >= from ? 1 : -1;
@@ -145,7 +167,14 @@ function polar(cx: number, cy: number, radius: number, angle: number): [number, 
 }
 
 /** A ring segment between two angles (radians, 0 at 3 o'clock, clockwise). */
-export function arcPath(cx: number, cy: number, outer: number, inner: number, startAngle: number, endAngle: number): string {
+export function arcPath(
+  cx: number,
+  cy: number,
+  outer: number,
+  inner: number,
+  startAngle: number,
+  endAngle: number,
+): string {
   const sweep = Math.min(Math.abs(endAngle - startAngle), Math.PI * 2 - 1e-4);
   const end = startAngle + sweep;
   const large = sweep > Math.PI ? 1 : 0;
@@ -157,7 +186,13 @@ export function arcPath(cx: number, cy: number, outer: number, inner: number, st
 }
 
 /** An open arc stroke (for rings and gauges). */
-export function arcStroke(cx: number, cy: number, radius: number, startAngle: number, endAngle: number): string {
+export function arcStroke(
+  cx: number,
+  cy: number,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+): string {
   const sweep = Math.min(Math.abs(endAngle - startAngle), Math.PI * 2 - 1e-4);
   const end = startAngle + sweep;
   const [x0, y0] = polar(cx, cy, radius, startAngle);
@@ -216,14 +251,21 @@ export function wrapLabel(text: string, maxWidth: number, fontSize = 11, maxLine
     current = word;
   }
   if (current) lines.push(current);
-  return lines.slice(0, maxLines).map((line) => fitLabel(line, maxWidth, fontSize)).filter(Boolean);
+  return lines
+    .slice(0, maxLines)
+    .map((line) => fitLabel(line, maxWidth, fontSize))
+    .filter(Boolean);
 }
 
 /**
  * Which x labels to draw so no two touch: every `stride`th one, anchored so the last label
  * (the newest date) always shows.
  */
-export function labelStride(labels: readonly string[], slotWidth: number, options: { fontSize?: number; gap?: number; maxLabelWidth?: number } = {}): number {
+export function labelStride(
+  labels: readonly string[],
+  slotWidth: number,
+  options: { fontSize?: number; gap?: number; maxLabelWidth?: number } = {},
+): number {
   if (labels.length <= 1) return 1;
   const fontSize = options.fontSize ?? 11;
   const cap = options.maxLabelWidth ?? Number.POSITIVE_INFINITY;
@@ -241,7 +283,20 @@ export function visibleLabelIndexes(count: number, stride: number): Set<number> 
 export type TimeBucket = 'day' | 'week' | 'month';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function parts(date: string): { year: number; month: number; day: number } | null {
@@ -257,7 +312,9 @@ export function formatDateTick(date: string, bucket: TimeBucket = 'day', previou
   if (bucket === 'month') {
     const before = previous ? parts(previous) : null;
     const yearChanged = before !== null && before.year !== p.year;
-    return yearChanged || (p.month === 1 && before !== null) ? `${MONTHS[p.month - 1]} ${p.year}` : MONTHS[p.month - 1]!;
+    return yearChanged || (p.month === 1 && before !== null)
+      ? `${MONTHS[p.month - 1]} ${p.year}`
+      : MONTHS[p.month - 1]!;
   }
   return `${MONTHS[p.month - 1]} ${p.day}`;
 }

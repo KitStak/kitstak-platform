@@ -40,9 +40,17 @@ interface Seed {
 
 async function findSeed(): Promise<Seed | null> {
   try {
-    const { rows } = await pool.query<{ ok: boolean }>("select to_regclass('pulse.job_stats') is not null and to_regclass('pulse.bridge_events') is not null as ok");
+    const { rows } = await pool.query<{ ok: boolean }>(
+      "select to_regclass('pulse.job_stats') is not null and to_regclass('pulse.bridge_events') is not null as ok",
+    );
     if (rows[0]?.ok !== true) return null;
-    const found = await pool.query<{ org_id: string; user_id: string; target_type: string; target_id: string; client_id: string }>(
+    const found = await pool.query<{
+      org_id: string;
+      user_id: string;
+      target_type: string;
+      target_id: string;
+      client_id: string;
+    }>(
       `select l.org_id, mr.user_id, l.target_type, l.target_id, j.client_id
          from pulse.job_links l
          join pulse.jobs j on j.id = l.job_id and j.deleted_at is null and j.client_id is not null
@@ -59,7 +67,15 @@ async function findSeed(): Promise<Seed | null> {
         limit 1`,
     );
     const row = found.rows[0];
-    return row ? { orgId: row.org_id, ownerId: row.user_id, linkType: row.target_type, linkId: row.target_id, clientId: row.client_id } : null;
+    return row
+      ? {
+          orgId: row.org_id,
+          ownerId: row.user_id,
+          linkType: row.target_type,
+          linkId: row.target_id,
+          clientId: row.client_id,
+        }
+      : null;
   } catch {
     return null;
   }
@@ -80,21 +96,31 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
     const stranger = { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' };
     expect((await resolvePulseAccess(db, stranger)).role).toBe('none');
     expect(await getOrgSummary(db, stranger)).toEqual({ available: false, reason: 'no_access' });
-    expect(await getJobsForRecord(db, stranger, { type: 'crm_deal', id: seed!.linkId })).toEqual({ available: false, reason: 'no_access' });
+    expect(await getJobsForRecord(db, stranger, { type: 'crm_deal', id: seed!.linkId })).toEqual({
+      available: false,
+      reason: 'no_access',
+    });
     expect(await getAttentionCount(db, stranger)).toBe(0);
   });
 
   it('job totals equal the sum of the jobs, and margin is profit over revenue', async () => {
-    const result = await getJobsForRecord(db, who(), { type: seed!.linkType as 'crm_deal', id: seed!.linkId }, { limit: 100 });
+    const result = await getJobsForRecord(
+      db,
+      who(),
+      { type: seed!.linkType as 'crm_deal', id: seed!.linkId },
+      { limit: 100 },
+    );
     if (!result.available) throw new Error('bridge not available');
     expect(result.jobs.length).toBeGreaterThan(0);
-    const sum = (pick: (job: PulseJobSummary) => number | null): number => result.jobs.reduce((total, job) => total + (pick(job) ?? 0), 0);
+    const sum = (pick: (job: PulseJobSummary) => number | null): number =>
+      result.jobs.reduce((total, job) => total + (pick(job) ?? 0), 0);
     expect(result.totals.jobs).toBe(result.jobs.length);
     expect(result.totals.revenueCents).toBe(sum((job) => job.revenueCents));
     expect(result.totals.costCents).toBe(sum((job) => job.costCents));
     expect(result.totals.profitCents).toBe(sum((job) => job.profitCents));
     for (const job of result.jobs) {
-      if (job.revenueCents !== null && job.costCents !== null) expect(job.profitCents).toBe(job.revenueCents - job.costCents);
+      if (job.revenueCents !== null && job.costCents !== null)
+        expect(job.profitCents).toBe(job.revenueCents - job.costCents);
       expect(job.path).toBe(`/jobs/${encodeURIComponent(job.number)}`);
     }
     const revenue = BigInt(result.totals.revenueCents ?? 0);
@@ -108,15 +134,26 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
   });
 
   it('the batched read returns the same job as the single read', async () => {
-    const single = await getJobsForRecord(db, who(), { type: seed!.linkType as 'crm_deal', id: seed!.linkId });
-    const batch = await getJobSummaries(db, who(), { type: seed!.linkType as 'crm_deal', ids: [seed!.linkId, 'nothing-here'] });
+    const single = await getJobsForRecord(db, who(), {
+      type: seed!.linkType as 'crm_deal',
+      id: seed!.linkId,
+    });
+    const batch = await getJobSummaries(db, who(), {
+      type: seed!.linkType as 'crm_deal',
+      ids: [seed!.linkId, 'nothing-here'],
+    });
     if (!single.available || !batch.available) throw new Error('bridge not available');
     expect(batch.byRecord[seed!.linkId]).toEqual(single.jobs[0]);
     expect(batch.byRecord['nothing-here']).toBeUndefined();
   });
 
   it('client profit matches the rows of pulse.fact_days', async () => {
-    const result = await getClientProfit(db, who(), { pulseClientId: seed!.clientId }, { from: '2026-01-01', to: '2026-12-31', trendMonths: 3, longDays: 365 });
+    const result = await getClientProfit(
+      db,
+      who(),
+      { pulseClientId: seed!.clientId },
+      { from: '2026-01-01', to: '2026-12-31', trendMonths: 3, longDays: 365 },
+    );
     if (!result.available) throw new Error('bridge not available');
     const { rows } = await pool.query<{ revenue: string; cost: string }>(
       `select coalesce(sum(amount_cents) filter (where kind like 'revenue_%'), 0)::text as revenue,
@@ -133,7 +170,9 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
   });
 
   it('an unknown client is an empty answer, not an error', async () => {
-    const result = await getClientProfit(db, who(), { coreCustomerId: '00000000-0000-4000-8000-000000000001' });
+    const result = await getClientProfit(db, who(), {
+      coreCustomerId: '00000000-0000-4000-8000-000000000001',
+    });
     expect(result).toMatchObject({ available: true, client: null, openJobs: 0 });
   });
 
@@ -141,12 +180,24 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
     await drizzle(pool)
       .transaction(async (tx) => {
         const executor = tx as unknown as BridgeExecutor;
-        await tx.execute(sql`update pulse.member_roles set role = 'supervisor', sees_money = false where org_id = ${seed!.orgId}::uuid and user_id = ${seed!.ownerId}::uuid`);
+        await tx.execute(
+          sql`update pulse.member_roles set role = 'supervisor', sees_money = false where org_id = ${seed!.orgId}::uuid and user_id = ${seed!.ownerId}::uuid`,
+        );
         const access = await resolvePulseAccess(executor, who());
-        expect(access).toMatchObject({ role: 'supervisor', seesMoney: false, canLog: true, canManageJobs: false });
+        expect(access).toMatchObject({
+          role: 'supervisor',
+          seesMoney: false,
+          canLog: true,
+          canManageJobs: false,
+        });
         const results = [
           await getJobsForRecord(executor, who(), { type: seed!.linkType as 'crm_deal', id: seed!.linkId }),
-          await getClientProfit(executor, who(), { pulseClientId: seed!.clientId }, { trendMonths: 6, longDays: 365 }),
+          await getClientProfit(
+            executor,
+            who(),
+            { pulseClientId: seed!.clientId },
+            { trendMonths: 6, longDays: 365 },
+          ),
           await getOrgSummary(executor, who()),
           await getOverheadSummary(executor, who(), { from: '2026-01-01', to: '2026-12-31' }),
           await listJobsNeedingAttention(executor, who(), { limit: 10 }),
@@ -183,7 +234,14 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
         const range = { from: '2001-03-01', to: '2001-03-31' };
         const before = await getOverheadSummary(executor, who(), range);
         if (!before.available) throw new Error('bridge not available');
-        expect(before.byCategory.map((row) => row.category)).toEqual(['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other']);
+        expect(before.byCategory.map((row) => row.category)).toEqual([
+          'rent',
+          'utilities',
+          'equipment',
+          'salaried_staff',
+          'insurance',
+          'other',
+        ]);
         expect(before.path).toBe('/overhead');
         const add = (category: string, cents: number, date: string, scope = 'company', source = 'manual') =>
           tx.execute(sql`insert into pulse.cost_entries (org_id, scope, client_id, site_id, cost_date, category, amount_cents, source, source_ref)
@@ -196,7 +254,9 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
         await add('freight', 5000, '2001-03-10', 'client');
         const after = await getOverheadSummary(executor, who(), range);
         if (!after.available) throw new Error('bridge not available');
-        const delta = (category: string) => (after.byCategory.find((row) => row.category === category)?.cents ?? 0) - (before.byCategory.find((row) => row.category === category)?.cents ?? 0);
+        const delta = (category: string) =>
+          (after.byCategory.find((row) => row.category === category)?.cents ?? 0) -
+          (before.byCategory.find((row) => row.category === category)?.cents ?? 0);
         expect(delta('rent')).toBe(251000);
         expect(delta('other')).toBe(700);
         expect(delta('insurance')).toBe(0);
@@ -210,7 +270,13 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
       .catch((error: unknown) => {
         if (!(error instanceof Rollback)) throw error;
       });
-    expect(await getOverheadSummary(db, { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' }, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'no_access' });
+    expect(
+      await getOverheadSummary(
+        db,
+        { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' },
+        { from: '2026-01-01', to: '2026-01-31' },
+      ),
+    ).toEqual({ available: false, reason: 'no_access' });
   });
 
   it('a burst of events for one record collapses into one waiting row', async () => {
@@ -218,14 +284,34 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
       .transaction(async (tx) => {
         const executor = tx as unknown as BridgeExecutor;
         const target = 'bridge-test-record';
-        expect(await emitBridgeEvent(executor, { orgId: seed!.orgId }, { kind: 'wms_work_order_changed', targetId: target, payload: { status: 'Open' } })).toEqual({ queued: true });
-        expect(await emitBridgeEvent(executor, { orgId: seed!.orgId }, { kind: 'wms_work_order_changed', targetId: target, payload: { status: 'Completed' } })).toEqual({ queued: true });
+        expect(
+          await emitBridgeEvent(
+            executor,
+            { orgId: seed!.orgId },
+            { kind: 'wms_work_order_changed', targetId: target, payload: { status: 'Open' } },
+          ),
+        ).toEqual({ queued: true });
+        expect(
+          await emitBridgeEvent(
+            executor,
+            { orgId: seed!.orgId },
+            { kind: 'wms_work_order_changed', targetId: target, payload: { status: 'Completed' } },
+          ),
+        ).toEqual({ queued: true });
         const waiting = rowsOf<{ payload: { status: string } }>(
-          await tx.execute(sql`select payload from pulse.bridge_events where org_id = ${seed!.orgId}::uuid and target_id = ${target}`),
+          await tx.execute(
+            sql`select payload from pulse.bridge_events where org_id = ${seed!.orgId}::uuid and target_id = ${target}`,
+          ),
         );
         expect(waiting).toHaveLength(1);
         expect(waiting[0]!.payload.status).toBe('Completed');
-        expect(await emitBridgeEvent(executor, { orgId: 'not-an-org' }, { kind: 'wms_work_order_changed', targetId: target })).toEqual({ queued: false });
+        expect(
+          await emitBridgeEvent(
+            executor,
+            { orgId: 'not-an-org' },
+            { kind: 'wms_work_order_changed', targetId: target },
+          ),
+        ).toEqual({ queued: false });
         throw new Rollback();
       })
       .catch((error: unknown) => {

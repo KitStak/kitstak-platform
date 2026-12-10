@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { walkthroughHref } from '../site-links';
-import { MAX_MAILTO_LENGTH, TOPICS, buildMailto, parseProduct, parseTopic, starterMessage } from './contact-model';
+import {
+  MAX_MAILTO_LENGTH,
+  TOPICS,
+  buildMailto,
+  parseProduct,
+  parseTopic,
+  starterMessage,
+} from './contact-model';
 import type { ContactDraft } from './contact-model';
 
 const draft = (patch: Partial<ContactDraft> = {}): ContactDraft => ({
@@ -92,7 +99,9 @@ describe('buildMailto', () => {
   });
 
   test('cannot be broken out of by header-like input', () => {
-    const href = buildMailto(draft({ company: 'Acme&cc=evil@example.com', message: 'hi\r\nBcc: evil@example.com' }));
+    const href = buildMailto(
+      draft({ company: 'Acme&cc=evil@example.com', message: 'hi\r\nBcc: evil@example.com' }),
+    );
     const url = new URL(href);
 
     expect([...url.searchParams.keys()].sort()).toEqual(['body', 'subject']);

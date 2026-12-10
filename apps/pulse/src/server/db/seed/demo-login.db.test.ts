@@ -23,7 +23,12 @@ describe.skipIf(!ready)('seed demo sign ins', () => {
   });
 
   it('adds a missing person who can sign in, and never resets an existing password', async () => {
-    const id = await ensureDemoLogin(org.orgId, { email, name: 'Demo Viewer', orgRole: 'viewer', password: 'Demo-Pass-2026!' });
+    const id = await ensureDemoLogin(org.orgId, {
+      email,
+      name: 'Demo Viewer',
+      orgRole: 'viewer',
+      password: 'Demo-Pass-2026!',
+    });
     const [row] = await org.query<{ password: string; role: string; provider_id: string }>(
       'select a.password, a.provider_id, m.role from core.account a join core.member m on m.user_id = a.user_id where a.user_id = $1 and m.organization_id = $2',
       [id, org.orgId],
@@ -31,9 +36,17 @@ describe.skipIf(!ready)('seed demo sign ins', () => {
     expect(row).toMatchObject({ provider_id: 'credential', role: 'viewer' });
     expect(await verifyPassword({ hash: row!.password, password: 'Demo-Pass-2026!' })).toBe(true);
 
-    const again = await ensureDemoLogin(org.orgId, { email, name: 'Demo Viewer', orgRole: 'member', password: 'Something-Else-1!' });
+    const again = await ensureDemoLogin(org.orgId, {
+      email,
+      name: 'Demo Viewer',
+      orgRole: 'member',
+      password: 'Something-Else-1!',
+    });
     expect(again).toBe(id);
-    const rows = await org.query<{ password: string; role: string }>('select a.password, m.role from core.account a join core.member m on m.user_id = a.user_id where a.user_id = $1', [id]);
+    const rows = await org.query<{ password: string; role: string }>(
+      'select a.password, m.role from core.account a join core.member m on m.user_id = a.user_id where a.user_id = $1',
+      [id],
+    );
     expect(rows).toHaveLength(1);
     expect(await verifyPassword({ hash: rows[0]!.password, password: 'Demo-Pass-2026!' })).toBe(true);
     expect(rows[0]!.role).toBe('viewer');

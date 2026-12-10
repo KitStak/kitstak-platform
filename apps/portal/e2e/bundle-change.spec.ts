@@ -7,15 +7,27 @@ import { cents, paidAccount, textOf } from './support';
  * Removing an app ends the discount on the apps that stay. The confirm panel says so before anyone
  * confirms, and every sentence names the real cause.
  */
-const CRM_PULSE: PlanSelection = { products: ['crm', 'pulse'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' };
+const CRM_PULSE: PlanSelection = {
+  products: ['crm', 'pulse'],
+  seats: 7,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
 
 test.describe('a plan change that starts or ends the bundle discount', () => {
-  test('removing Pulse from CRM and Pulse: a plain warning, the new price, and a credit', async ({ page }) => {
+  test('removing Pulse from CRM and Pulse: a plain warning, the new price, and a credit', async ({
+    page,
+  }) => {
     await paidAccount(page, 'bundleend', CRM_PULSE);
     // CRM 7 x $49 = $343 is the largest app and pays full price. Pulse gets 20% off: $135.20. $478.20.
     await expect(page.getByTestId('billing-cost')).toContainText('$478.20 per month');
     // A few days into the month, so there is something to prorate.
-    for (let day = 0; day < 8; day += 1) await page.getByTestId('test-tool-shift-1').click().then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
+    for (let day = 0; day < 8; day += 1)
+      await page
+        .getByTestId('test-tool-shift-1')
+        .click()
+        .then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
 
     await page.goto('/billing/plan');
     await expect(page.getByTestId('plan-picker')).toHaveAttribute('data-mode', 'change');
@@ -43,9 +55,21 @@ test.describe('a plan change that starts or ends the bundle discount', () => {
     await expect(page.getByTestId('plan-product-pulse')).toHaveAttribute('aria-checked', 'false');
   });
 
-  test('removing WMS from CRM and WMS leaves a credit, and the reason names the app and the CRM price', async ({ page }) => {
-    await paidAccount(page, 'bundlecredit', { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
-    for (let day = 0; day < 8; day += 1) await page.getByTestId('test-tool-shift-1').click().then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
+  test('removing WMS from CRM and WMS leaves a credit, and the reason names the app and the CRM price', async ({
+    page,
+  }) => {
+    await paidAccount(page, 'bundlecredit', {
+      products: ['crm', 'wms'],
+      seats: 5,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
+    for (let day = 0; day < 8; day += 1)
+      await page
+        .getByTestId('test-tool-shift-1')
+        .click()
+        .then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
     await page.goto('/billing/plan');
     await page.getByTestId('plan-product-wms').click();
     await page.getByTestId('plan-submit').click();
@@ -59,7 +83,9 @@ test.describe('a plan change that starts or ends the bundle discount', () => {
       /^That is \$[\d,]+\.\d\d back for WMS, for the \d+ full days left\. Your CRM goes from \$39\.20 to \$49 per user, because the bundle discount needs 2 apps\. That takes \$[\d,]+\.\d\d off the credit\. A day that has started counts as used\.$/,
     );
     // The WMS time back can pass $1,000, so the amounts may have a comma.
-    const [back, , less] = [...note.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) => Math.round(Number(match[1]!.replace(/,/g, '')) * 100));
+    const [back, , less] = [...note.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) =>
+      Math.round(Number(match[1]!.replace(/,/g, '')) * 100),
+    );
     expect(back! - less!).toBe(cents(await textOf(page.getByTestId('change-credit'))));
     expect(note).not.toContain('what you add');
   });

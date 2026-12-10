@@ -17,7 +17,10 @@ interface HighlightRegistry {
   delete(name: string): void;
 }
 
-function registry(): { readonly map: HighlightRegistry; readonly Highlight: new (...ranges: Range[]) => unknown } | null {
+function registry(): {
+  readonly map: HighlightRegistry;
+  readonly Highlight: new (...ranges: Range[]) => unknown;
+} | null {
   const css = (globalThis as { CSS?: { highlights?: HighlightRegistry } }).CSS;
   const Ctor = (globalThis as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
   return css?.highlights && Ctor ? { map: css.highlights, Highlight: Ctor } : null;
@@ -30,7 +33,8 @@ export function collectRanges(root: Node, needle: string, limit = MAX_RANGES): R
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => {
       const parent = node.parentElement;
-      if (!parent || SKIP.has(parent.tagName.toUpperCase()) || parent.closest('[data-no-highlight]')) return NodeFilter.FILTER_REJECT;
+      if (!parent || SKIP.has(parent.tagName.toUpperCase()) || parent.closest('[data-no-highlight]'))
+        return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     },
   });

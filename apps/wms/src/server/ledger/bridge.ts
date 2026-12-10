@@ -11,7 +11,14 @@
  * Ledger role all read as `available: false` and the bill shows no Ledger line. Notes never throw.
  */
 import { eq, inArray } from 'drizzle-orm';
-import { emitLedgerEvent, getInvoiceForSource, ledgerAvailability, ledgerUrls, type BridgeExecutor, type InvoiceForSource } from '@kitstak/ledger-bridge';
+import {
+  emitLedgerEvent,
+  getInvoiceForSource,
+  ledgerAvailability,
+  ledgerUrls,
+  type BridgeExecutor,
+  type InvoiceForSource,
+} from '@kitstak/ledger-bridge';
 import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { validationError } from '@/server/api/errors';
@@ -53,9 +60,18 @@ export async function billLedgerStatus(db: AppDb, auth: AuthContext, billId: str
   const urls = ledgerUrls(ledgerUrl());
   const orgId = await ledgerOrg(db);
   if (!orgId) return { available: false, invoice: null, ledgerUrl: urls.home() };
-  const found = await getInvoiceForSource(bridgeDb(db), { orgId, userId: auth.user.id }, { type: 'wms_bill', id: billId });
-  if (found !== null && 'available' in found) return { available: false, invoice: null, ledgerUrl: urls.home() };
-  return { available: true, invoice: found ? { ...found, url: `${ledgerUrl()}${found.path}` } : null, ledgerUrl: urls.home() };
+  const found = await getInvoiceForSource(
+    bridgeDb(db),
+    { orgId, userId: auth.user.id },
+    { type: 'wms_bill', id: billId },
+  );
+  if (found !== null && 'available' in found)
+    return { available: false, invoice: null, ledgerUrl: urls.home() };
+  return {
+    available: true,
+    invoice: found ? { ...found, url: `${ledgerUrl()}${found.path}` } : null,
+    ledgerUrl: urls.home(),
+  };
 }
 
 export interface SendToLedgerResult {
@@ -64,14 +80,27 @@ export interface SendToLedgerResult {
 }
 
 /** "Send to Ledger": an approved bill only. Ledger makes the draft from the bill's own lines. */
-export async function sendBillToLedger(db: AppDb, auth: AuthContext, billId: string): Promise<SendToLedgerResult> {
+export async function sendBillToLedger(
+  db: AppDb,
+  auth: AuthContext,
+  billId: string,
+): Promise<SendToLedgerResult> {
   const bill = await loadReport(db, auth, billId);
-  if (bill.billStatus !== 'Approved') throw validationError('Approve the bill first. Only an approved bill goes to Ledger.');
+  if (bill.billStatus !== 'Approved')
+    throw validationError('Approve the bill first. Only an approved bill goes to Ledger.');
   const orgId = await ledgerOrg(db);
   if (!orgId) return { sent: false, message: 'KitStak Ledger is not set up for this organization yet.' };
-  const sent = await emitLedgerEvent(bridgeDb(db), { orgId, kind: 'wms_bill_sent', targetId: bill.id, payload: { billNumber: bill.billNumber } });
+  const sent = await emitLedgerEvent(bridgeDb(db), {
+    orgId,
+    kind: 'wms_bill_sent',
+    targetId: bill.id,
+    payload: { billNumber: bill.billNumber },
+  });
   return sent
-    ? { sent: true, message: `Bill ${bill.billNumber} is on its way to Ledger. A draft invoice with the same amounts appears there in a minute.` }
+    ? {
+        sent: true,
+        message: `Bill ${bill.billNumber} is on its way to Ledger. A draft invoice with the same amounts appears there in a minute.`,
+      }
     : { sent: false, message: 'Ledger did not take the bill. Try again in a minute.' };
 }
 
@@ -81,8 +110,12 @@ export async function noteBillsChanged(db: AppDb, ids: readonly string[]): Promi
   const orgId = await ledgerOrg(db);
   if (!orgId) return;
   try {
-    const rows = await db.select({ id: billingReports.id }).from(billingReports).where(ids.length === 1 ? eq(billingReports.id, ids[0]!) : inArray(billingReports.id, [...ids]));
-    for (const row of rows) await emitLedgerEvent(bridgeDb(db), { orgId, kind: 'wms_bill_changed', targetId: row.id });
+    const rows = await db
+      .select({ id: billingReports.id })
+      .from(billingReports)
+      .where(ids.length === 1 ? eq(billingReports.id, ids[0]!) : inArray(billingReports.id, [...ids]));
+    for (const row of rows)
+      await emitLedgerEvent(bridgeDb(db), { orgId, kind: 'wms_bill_changed', targetId: row.id });
   } catch (error) {
     console.error('[wms] ledger change note failed', error instanceof Error ? error.message : error);
   }

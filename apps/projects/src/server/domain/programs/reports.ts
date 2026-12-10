@@ -6,7 +6,13 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
-import { firstDayOfMonth, lastDayOfMonth, monthsBetween, addDays, startOfWeek } from '@kitstak/programs-engine/calendar';
+import {
+  firstDayOfMonth,
+  lastDayOfMonth,
+  monthsBetween,
+  addDays,
+  startOfWeek,
+} from '@kitstak/programs-engine/calendar';
 import { fromScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
 import { formatCents } from '@kitstak/programs-engine/format';
 import { parseRunId } from '@kitstak/programs-engine/runs';
@@ -20,14 +26,29 @@ import { listPrograms } from './programs';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export async function programTrends(ctx: DomainContext, input: { readonly from: IsoMonth; readonly to: IsoMonth; readonly groupBy: 'program' | 'customer' }): Promise<TrendsDTO> {
-  if (!MONTH.test(input.from) || !MONTH.test(input.to) || input.from > input.to) throw invalid('Pick a valid range of months.');
+export async function programTrends(
+  ctx: DomainContext,
+  input: { readonly from: IsoMonth; readonly to: IsoMonth; readonly groupBy: 'program' | 'customer' },
+): Promise<TrendsDTO> {
+  if (!MONTH.test(input.from) || !MONTH.test(input.to) || input.from > input.to)
+    throw invalid('Pick a valid range of months.');
   const months = monthsBetween(input.from, input.to).slice(-24);
   const programs = await listPrograms(ctx, { includeArchived: true });
   const ids = programs.map((p) => p.id);
   const money = await seesMoneyFor(ctx, ids);
-  if (ids.length === 0) return { from: input.from, to: input.to, groupBy: input.groupBy, months, rows: [], totals: months.map((month) => ({ month, revenueCents: '0', moneyHidden: false })) };
-  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  if (ids.length === 0)
+    return {
+      from: input.from,
+      to: input.to,
+      groupBy: input.groupBy,
+      months,
+      rows: [],
+      totals: months.map((month) => ({ month, revenueCents: '0', moneyHidden: false })),
+    };
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const from = firstDayOfMonth(months[0]!);
   const to = lastDayOfMonth(months.at(-1)!);
   const [output, ledger] = await Promise.all([
@@ -38,17 +59,33 @@ export async function programTrends(ctx: DomainContext, input: { readonly from: 
                     where program_id in (${list}) and deleted_at is null and month between ${from}::date and ${to}::date group by 1, 2`),
   ]);
   const cell = new Map<string, { units: bigint; cents: bigint }>();
-  for (const row of (output as unknown as { rows: { program_id: string; month: string; units: string; cents: string }[] }).rows) cell.set(`${row.program_id}|${row.month}`, { units: quantityToScaled(row.units), cents: BigInt(row.cents) });
-  for (const row of (ledger as unknown as { rows: { program_id: string; month: string; cents: string }[] }).rows) {
+  for (const row of (
+    output as unknown as { rows: { program_id: string; month: string; units: string; cents: string }[] }
+  ).rows)
+    cell.set(`${row.program_id}|${row.month}`, {
+      units: quantityToScaled(row.units),
+      cents: BigInt(row.cents),
+    });
+  for (const row of (ledger as unknown as { rows: { program_id: string; month: string; cents: string }[] })
+    .rows) {
     const entry = cell.get(`${row.program_id}|${row.month}`) ?? { units: ZERO, cents: ZERO };
     entry.cents += BigInt(row.cents);
     cell.set(`${row.program_id}|${row.month}`, entry);
   }
-  const groups = new Map<string, { id: string; key: string | null; name: string; unit: string; programIds: string[] }>();
+  const groups = new Map<
+    string,
+    { id: string; key: string | null; name: string; unit: string; programIds: string[] }
+  >();
   for (const program of programs) {
     const groupId = input.groupBy === 'customer' ? (program.customer?.id ?? 'none') : program.id;
     const name = input.groupBy === 'customer' ? (program.customer?.name ?? 'No client') : program.name;
-    const group = groups.get(groupId) ?? { id: groupId, key: input.groupBy === 'program' ? program.key : null, name, unit: program.unit.plural, programIds: [] };
+    const group = groups.get(groupId) ?? {
+      id: groupId,
+      key: input.groupBy === 'program' ? program.key : null,
+      name,
+      unit: program.unit.plural,
+      programIds: [],
+    };
     group.programIds.push(program.id);
     groups.set(groupId, group);
   }
@@ -71,7 +108,16 @@ export async function programTrends(ctx: DomainContext, input: { readonly from: 
       if (!hidden) totals.set(month, (totals.get(month) ?? ZERO) + c);
       return { month, units: fromScaled(u, 3), revenueCents: centsOut(c, hidden) };
     });
-    return { id: group.id, key: group.key, name: group.name, unit: group.unit, cells, totalUnits: fromScaled(units, 3), totalCents: centsOut(cents, hidden), moneyHidden: hidden };
+    return {
+      id: group.id,
+      key: group.key,
+      name: group.name,
+      unit: group.unit,
+      cells,
+      totalUnits: fromScaled(units, 3),
+      totalCents: centsOut(cents, hidden),
+      moneyHidden: hidden,
+    };
   });
   // Totals add only the rows this viewer may see. With every row hidden there is no total to show
   // (null, never a $0.00 footer); with some hidden the total says so.
@@ -83,7 +129,11 @@ export async function programTrends(ctx: DomainContext, input: { readonly from: 
     groupBy: input.groupBy,
     months,
     rows: rows.sort((a, b) => a.name.localeCompare(b.name)),
-    totals: months.map((month) => ({ month, revenueCents: allHidden ? null : (totals.get(month) ?? ZERO).toString(), moneyHidden: someHidden })),
+    totals: months.map((month) => ({
+      month,
+      revenueCents: allHidden ? null : (totals.get(month) ?? ZERO).toString(),
+      moneyHidden: someHidden,
+    })),
   };
 }
 
@@ -92,18 +142,49 @@ function cell(value: string | null): string {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export async function trendsCsv(ctx: DomainContext, input: { readonly from: IsoMonth; readonly to: IsoMonth; readonly groupBy: 'program' | 'customer' }): Promise<{ filename: string; body: string }> {
+export async function trendsCsv(
+  ctx: DomainContext,
+  input: { readonly from: IsoMonth; readonly to: IsoMonth; readonly groupBy: 'program' | 'customer' },
+): Promise<{ filename: string; body: string }> {
   const trends = await programTrends(ctx, input);
-  const header = ['Name', 'Unit', ...trends.months.flatMap((m) => [`${m} units`, `${m} revenue`]), 'Total units', 'Total revenue'];
+  const header = [
+    'Name',
+    'Unit',
+    ...trends.months.flatMap((m) => [`${m} units`, `${m} revenue`]),
+    'Total units',
+    'Total revenue',
+  ];
   const lines = [header.map(cell).join(',')];
   for (const row of trends.rows) {
-    lines.push([row.name, row.unit, ...row.cells.flatMap((c) => [c.units, c.revenueCents === null ? '' : fromScaled(BigInt(c.revenueCents), 2)]), row.totalUnits, row.totalCents === null ? '' : fromScaled(BigInt(row.totalCents), 2)].map((v) => cell(v)).join(','));
+    lines.push(
+      [
+        row.name,
+        row.unit,
+        ...row.cells.flatMap((c) => [
+          c.units,
+          c.revenueCents === null ? '' : fromScaled(BigInt(c.revenueCents), 2),
+        ]),
+        row.totalUnits,
+        row.totalCents === null ? '' : fromScaled(BigInt(row.totalCents), 2),
+      ]
+        .map((v) => cell(v))
+        .join(','),
+    );
   }
   return { filename: `programs-trends-${input.from}-to-${input.to}.csv`, body: `${lines.join('\n')}\n` };
 }
 
 /** Units by variant for a run or a week; charges only when asked and allowed (5.20). */
-export async function shareReport(ctx: DomainContext, input: { readonly key: string; readonly runId?: string | null; readonly week?: string | null; readonly includeCharges: boolean; readonly format: 'csv' | 'pdf' }): Promise<{ filename: string; body: string | Uint8Array; contentType: string }> {
+export async function shareReport(
+  ctx: DomainContext,
+  input: {
+    readonly key: string;
+    readonly runId?: string | null;
+    readonly week?: string | null;
+    readonly includeCharges: boolean;
+    readonly format: 'csv' | 'pdf';
+  },
+): Promise<{ filename: string; body: string | Uint8Array; contentType: string }> {
   const access = await requireProgram(ctx, input.key);
   if (input.includeCharges && !access.caps.seesMoney) throw forbidden('Money is hidden for your role.');
   const today = todayInZone(access.settings.timezone);
@@ -116,7 +197,9 @@ export async function shareReport(ctx: DomainContext, input: { readonly key: str
     if (!run) throw invalid('That run is not valid.');
     from = run.date;
     to = run.date;
-    schedule = run.scheduleId ? sql` and b.schedule_id = ${run.scheduleId}::uuid` : sql` and b.schedule_id is null`;
+    schedule = run.scheduleId
+      ? sql` and b.schedule_id = ${run.scheduleId}::uuid`
+      : sql` and b.schedule_id is null`;
     title = `Run of ${run.date}`;
   } else if (input.week && /^\d{4}-\d{2}-\d{2}$/.test(input.week)) {
     from = startOfWeek(input.week);
@@ -131,18 +214,42 @@ export async function shareReport(ctx: DomainContext, input: { readonly key: str
          where b.program_id = ${access.program.id}::uuid and b.build_date between ${from}::date and ${to}::date${schedule}
          group by v.name, v.position order by v.position nulls last`,
   );
-  const rows = (result as unknown as { rows: { name: string; planned: string; built: string; scrap: string; cents: string }[] }).rows;
+  const rows = (
+    result as unknown as {
+      rows: { name: string; planned: string; built: string; scrap: string; cents: string }[];
+    }
+  ).rows;
   const header = ['Variant', 'Planned', 'Built', 'Scrap', ...(input.includeCharges ? ['Revenue'] : [])];
-  const body = [header, ...rows.map((r) => [r.name, r.planned, r.built, r.scrap, ...(input.includeCharges ? [fromScaled(BigInt(r.cents), 2)] : [])])];
+  const body = [
+    header,
+    ...rows.map((r) => [
+      r.name,
+      r.planned,
+      r.built,
+      r.scrap,
+      ...(input.includeCharges ? [fromScaled(BigInt(r.cents), 2)] : []),
+    ]),
+  ];
   const name = `${access.program.key}-${input.runId ? from : `week-${from}`}-report`;
-  if (input.format === 'csv') return { filename: `${name}.csv`, body: `${body.map((r) => r.map((v) => cell(v)).join(',')).join('\n')}\n`, contentType: 'text/csv; charset=utf-8' };
+  if (input.format === 'csv')
+    return {
+      filename: `${name}.csv`,
+      body: `${body.map((r) => r.map((v) => cell(v)).join(',')).join('\n')}\n`,
+      contentType: 'text/csv; charset=utf-8',
+    };
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const page = pdf.addPage([612, 792]);
   let y = 740;
-  page.drawText(`${access.program.name} (${access.program.key})`, { x: 48, y, size: 16, font: bold, color: rgb(0.1, 0.1, 0.12) });
+  page.drawText(`${access.program.name} (${access.program.key})`, {
+    x: 48,
+    y,
+    size: 16,
+    font: bold,
+    color: rgb(0.1, 0.1, 0.12),
+  });
   y -= 20;
   page.drawText(title, { x: 48, y, size: 10, font, color: rgb(0.42, 0.42, 0.46) });
   y -= 28;
@@ -150,7 +257,14 @@ export async function shareReport(ctx: DomainContext, input: { readonly key: str
   header.forEach((h, i) => page.drawText(h, { x: cols[i]!, y, size: 10, font: bold }));
   y -= 18;
   for (const row of body.slice(1)) {
-    row.forEach((v, i) => page.drawText(i === 4 ? formatCents(BigInt(rows[body.indexOf(row) - 1]!.cents)) : String(v), { x: cols[i]!, y, size: 10, font }));
+    row.forEach((v, i) =>
+      page.drawText(i === 4 ? formatCents(BigInt(rows[body.indexOf(row) - 1]!.cents)) : String(v), {
+        x: cols[i]!,
+        y,
+        size: 10,
+        font,
+      }),
+    );
     y -= 16;
     if (y < 72) break;
   }
@@ -170,11 +284,33 @@ export async function dashboardPrograms(ctx: DomainContext): Promise<DashboardPr
     target += BigInt(p.month.targetCents ?? '0');
   }
   return {
-    today: { builds: programs.reduce((s, p) => s + p.today.builds, 0), done: programs.reduce((s, p) => s + p.today.done, 0), programs: programs.filter((p) => p.today.builds > 0).length },
-    month: { revenueCents: centsOut(revenue, hidden), forecastCents: centsOut(forecast, hidden), targetCents: centsOut(target, hidden) },
+    today: {
+      builds: programs.reduce((s, p) => s + p.today.builds, 0),
+      done: programs.reduce((s, p) => s + p.today.done, 0),
+      programs: programs.filter((p) => p.today.builds > 0).length,
+    },
+    month: {
+      revenueCents: centsOut(revenue, hidden),
+      forecastCents: centsOut(forecast, hidden),
+      targetCents: centsOut(target, hidden),
+    },
     atRisk: programs
-      .filter((p) => p.health === 'at_risk' || p.health === 'off_track' || (p.month.projectedGapCents !== null && BigInt(p.month.projectedGapCents) > ZERO))
-      .map((p) => ({ key: p.key, name: p.name, reason: p.month.projectedGapCents && BigInt(p.month.projectedGapCents) > ZERO && !p.moneyHidden ? `May miss its minimum by ${formatCents(p.month.projectedGapCents)}` : p.health === 'off_track' ? 'Off track' : 'At risk' })),
+      .filter(
+        (p) =>
+          p.health === 'at_risk' ||
+          p.health === 'off_track' ||
+          (p.month.projectedGapCents !== null && BigInt(p.month.projectedGapCents) > ZERO),
+      )
+      .map((p) => ({
+        key: p.key,
+        name: p.name,
+        reason:
+          p.month.projectedGapCents && BigInt(p.month.projectedGapCents) > ZERO && !p.moneyHidden
+            ? `May miss its minimum by ${formatCents(p.month.projectedGapCents)}`
+            : p.health === 'off_track'
+              ? 'Off track'
+              : 'At risk',
+      })),
     moneyHidden: hidden,
   };
 }

@@ -11,7 +11,12 @@ export async function createSpaceAction(input: z.input<typeof createSchema>) {
 
 const updateSchema = z.object({
   spaceId: uuid,
-  patch: z.object({ ...fields, name: name(80).optional(), position: rank.optional(), archived: z.boolean().optional() }),
+  patch: z.object({
+    ...fields,
+    name: name(80).optional(),
+    position: rank.optional(),
+    archived: z.boolean().optional(),
+  }),
 });
 export async function updateSpaceAction(input: z.input<typeof updateSchema>) {
   return runAction(updateSchema, input, (data, ctx) => updateSpace(ctx, data.spaceId, data.patch));

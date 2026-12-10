@@ -1,4 +1,4 @@
-# Typecheck and unit tests on every pull request and on every push to main (fix list F-32).
+# Typecheck, lint and unit tests on every pull request and on every push to main (fix list F-32).
 #
 # One job per app (and one for the shared packages), so a failure names the app and the apps run
 # side by side. No deploy step and no secrets. Each job that has DB tests gets its own Postgres
@@ -95,7 +95,29 @@ jobs:
       - name: Typecheck
         run: pnpm exec turbo run typecheck --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
 
-      # Runs even when the typecheck fails, so both results show on the pull request.
+      # Runs even when the typecheck fails, so every result shows on the pull request.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm exec turbo run lint --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
+
       - name: Unit tests
         if: ${{ !cancelled() }}
         run: pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
+
+  # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Only the root workspace: Prettier is a root dev dependency.
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter=kitstak
+      - name: Prettier
+        run: pnpm format:check

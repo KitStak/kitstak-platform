@@ -14,15 +14,15 @@ Every KitStak app works on its own. When your plan has more than one, their reco
 
 ## What can link to what
 
-| From | To | What you get |
-| --- | --- | --- |
-| CRM deal | Projects | Start a project from a deal, link tasks and projects to deals and accounts, and see the deal's stage on the task. |
-| CRM deal | Projects program | A won deal can start a program for recurring work for one customer. |
-| CRM deal | Pulse job | A won deal can become a job. Its name, account and value fill in the job, and the value becomes the quote. |
-| WMS order and work order | Projects | Link tasks to orders, work orders, receipts and counts, and see order status on the task. |
-| WMS work order | Pulse job | Kits built on a linked work order come in as units for that day. Parts it used come in as materials. |
-| Projects project | Pulse job | Time logged on a linked project comes in as labor hours for that day. |
-| Projects program | Pulse job | A program can bill to one Pulse job, so its output and fees show up in Pulse. |
+| From                     | To               | What you get                                                                                                      |
+| ------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| CRM deal                 | Projects         | Start a project from a deal, link tasks and projects to deals and accounts, and see the deal's stage on the task. |
+| CRM deal                 | Projects program | A won deal can start a program for recurring work for one customer.                                               |
+| CRM deal                 | Pulse job        | A won deal can become a job. Its name, account and value fill in the job, and the value becomes the quote.        |
+| WMS order and work order | Projects         | Link tasks to orders, work orders, receipts and counts, and see order status on the task.                         |
+| WMS work order           | Pulse job        | Kits built on a linked work order come in as units for that day. Parts it used come in as materials.              |
+| Projects project         | Pulse job        | Time logged on a linked project comes in as labor hours for that day.                                             |
+| Projects program         | Pulse job        | A program can bill to one Pulse job, so its output and fees show up in Pulse.                                     |
 
 ## Projects and the CRM
 
@@ -70,9 +70,9 @@ A program is ongoing work for one customer under one price card, kept in Project
 
 The Portal setup guide has steps that lead to the right screen:
 
-| Step | What it asks |
-| --- | --- |
-| **Connect work to a deal or order** | Link a project or task to a CRM deal or WMS order. |
+| Step                                   | What it asks                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Connect work to a deal or order**    | Link a project or task to a CRM deal or WMS order.                                              |
 | **Link a job to a deal or work order** | Link a Pulse job to a CRM deal or WMS work order. Offered when CRM or WMS is also on your plan. |
 
 See [Welcome screen and setup guide](/docs/getting-started/welcome-and-setup-guide).

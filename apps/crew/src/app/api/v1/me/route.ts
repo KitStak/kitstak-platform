@@ -8,7 +8,12 @@ import { apiRoute } from '@/server/http/api';
 export const dynamic = 'force-dynamic';
 
 export const GET = apiRoute(async ({ ctx, context }) => {
-  const [access, siblings, crew, ledger] = await Promise.all([crewAccessFor(ctx), siblingStates(ctx.orgId), crewAvailability(db), siblingTableExists('ledger.accounts')]);
+  const [access, siblings, crew, ledger] = await Promise.all([
+    crewAccessFor(ctx),
+    siblingStates(ctx.orgId),
+    crewAvailability(db),
+    siblingTableExists('ledger.accounts'),
+  ]);
   const on = (app: keyof typeof siblings): boolean => siblings[app].state === 'connected';
   return {
     user: context.user,
@@ -19,6 +24,13 @@ export const GET = apiRoute(async ({ ctx, context }) => {
     canSeePrivate: access.canSeePrivate,
     linkedPersonId: access.linkedPersonId,
     // Pulse, Projects, WMS, CRM: on this workspace's plan and their schema is here. Ledger: its schema is here. False on any error.
-    integrations: { crew: crew.installed, pulse: on('pulse'), projects: on('projects'), wms: on('wms'), crm: on('crm'), ledger },
+    integrations: {
+      crew: crew.installed,
+      pulse: on('pulse'),
+      projects: on('projects'),
+      wms: on('wms'),
+      crm: on('crm'),
+      ledger,
+    },
   };
 });

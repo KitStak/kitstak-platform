@@ -21,7 +21,8 @@ interface Fixture {
 async function fixture(page: Page): Promise<Fixture> {
   const response = await getOk(page, '/api/v1/me', {});
   const me = (await response.json()) as { data: { organizations: { slug: string }[] } };
-  const org = me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
+  const org =
+    me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
   if (!org) throw new Error('No organization for the demo admin');
   return { slug: org.slug, headers: { 'x-org-id': org.slug, origin: new URL(page.url()).origin } };
 }
@@ -62,7 +63,10 @@ test.describe('dashboards', () => {
   test.describe.configure({ timeout: 480_000 });
 
   test.afterAll(async ({ browser }) => {
-    const context = await browser.newContext({ storageState: 'e2e/.auth/admin.json', baseURL: test.info().project.use.baseURL });
+    const context = await browser.newContext({
+      storageState: 'e2e/.auth/admin.json',
+      baseURL: test.info().project.use.baseURL,
+    });
     const page = await context.newPage();
     try {
       await page.goto('/', { waitUntil: 'commit', timeout: 120_000 });
@@ -70,7 +74,9 @@ test.describe('dashboards', () => {
       const list = await getOk(page, '/api/v1/dashboards', env.headers);
       if (!list.ok()) return;
       const dashboards = ((await list.json()) as { data: { id: string; name: string }[] }).data;
-      for (const dashboard of dashboards.filter((entry) => E2E_PREFIXES.some((prefix) => entry.name.startsWith(prefix)))) {
+      for (const dashboard of dashboards.filter((entry) =>
+        E2E_PREFIXES.some((prefix) => entry.name.startsWith(prefix)),
+      )) {
         await deleteDashboard(page, env, dashboard.id);
       }
     } finally {
@@ -78,7 +84,10 @@ test.describe('dashboards', () => {
     }
   });
 
-  test('sales cockpit: batched data, URL filters, settings panel, keyboard layout + undo', async ({ page, diagnostics }) => {
+  test('sales cockpit: batched data, URL filters, settings panel, keyboard layout + undo', async ({
+    page,
+    diagnostics,
+  }) => {
     await page.goto('/', { waitUntil: 'commit', timeout: 120_000 });
     const env = await fixture(page);
     const id = await createSalesDashboard(page, env);
@@ -98,7 +107,15 @@ test.describe('dashboards', () => {
       const before = await page.getByTestId('dashboard-widget').count();
       const added = await page.request.post(`/api/v1/dashboards/${id}/widgets`, {
         headers: env.headers,
-        data: { type: 'text', title: 'Live note', config: { kind: 'text', text: 'Added from another session' }, x: 0, y: 200, w: 4, h: 2 },
+        data: {
+          type: 'text',
+          title: 'Live note',
+          config: { kind: 'text', text: 'Added from another session' },
+          x: 0,
+          y: 200,
+          w: 4,
+          h: 2,
+        },
         timeout: 120_000,
       });
       expect(added.status()).toBe(201);
@@ -134,15 +151,25 @@ test.describe('dashboards', () => {
       // Keyboard move (Arrow) saves the layout; Ctrl+Z restores it.
       const header = kpi.locator('header');
       const firstTitle = (await kpi.getByRole('heading', { level: 3 }).textContent()) ?? '';
-      const slotOf = () => page.locator('[data-grid-x]').filter({ has: page.getByRole('heading', { level: 3, name: firstTitle, exact: true }) }).first();
+      const slotOf = () =>
+        page
+          .locator('[data-grid-x]')
+          .filter({ has: page.getByRole('heading', { level: 3, name: firstTitle, exact: true }) })
+          .first();
       const x = await slotOf().getAttribute('data-grid-x');
       await header.focus();
-      const saved = page.waitForResponse((response) => response.url().includes('/layout') && response.request().method() === 'PUT', { timeout: 120_000 });
+      const saved = page.waitForResponse(
+        (response) => response.url().includes('/layout') && response.request().method() === 'PUT',
+        { timeout: 120_000 },
+      );
       await page.keyboard.press('ArrowRight');
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
       expect((await saved).ok()).toBe(true);
       await expect(slotOf()).not.toHaveAttribute('data-grid-x', x ?? '0');
-      const restored = page.waitForResponse((response) => response.url().includes('/layout') && response.request().method() === 'PUT', { timeout: 120_000 });
+      const restored = page.waitForResponse(
+        (response) => response.url().includes('/layout') && response.request().method() === 'PUT',
+        { timeout: 120_000 },
+      );
       await page.keyboard.press('Control+z');
       expect((await restored).ok()).toBe(true);
       await ui(slotOf()).toHaveAttribute('data-grid-x', x ?? '0');
@@ -178,7 +205,9 @@ test.describe('dashboards', () => {
       await page.getByRole('button', { name: 'Add widget' }).click({ timeout: 90_000 });
       const wizard = page.getByTestId('add-widget-dialog');
       await wizard.getByTestId('widget-tile-numbers').click();
-      await ui(wizard.getByRole('region', { name: 'Live preview' }).getByTestId('numbers-value')).toHaveText(/\d/);
+      await ui(wizard.getByRole('region', { name: 'Live preview' }).getByTestId('numbers-value')).toHaveText(
+        /\d/,
+      );
       await wizard.getByTestId('widget-size').getByRole('radio', { name: 'Large' }).click();
       await wizard.getByTestId('add-widget-confirm').click();
       await ui(wizard).toBeHidden();

@@ -98,11 +98,22 @@ export function isWeekend(iso: IsoDate): boolean {
 
 const FORMATTERS = {
   short: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
-  full: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+  full: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
   month: new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
   monthShort: new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }),
   weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }),
-  weekdayLong: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+  weekdayLong: new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
 };
 
 export type DateFormat = keyof typeof FORMATTERS;
@@ -119,7 +130,10 @@ export function formatSpan(from: IsoDate, to: IsoDate): string {
 }
 
 /** ISO week-number-free bucket key for chart date grouping. */
-export function dateBucket(iso: IsoDate, bucket: 'day' | 'week' | 'month' | 'quarter' | 'year'): { key: string; label: string } {
+export function dateBucket(
+  iso: IsoDate,
+  bucket: 'day' | 'week' | 'month' | 'quarter' | 'year',
+): { key: string; label: string } {
   switch (bucket) {
     case 'day':
       return { key: iso, label: formatIso(iso) };

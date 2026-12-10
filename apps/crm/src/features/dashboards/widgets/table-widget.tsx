@@ -24,7 +24,12 @@ interface NumberStyle {
 /** A number column's unit / percent settings (the board's own formatting). */
 export function numberStyleOf(column: ColumnDto | undefined): NumberStyle | null {
   if (!column || (column.type !== 'number' && column.type !== 'formula')) return null;
-  const settings = (column.settings ?? {}) as { unit?: unknown; unitPosition?: unknown; format?: unknown; decimals?: unknown };
+  const settings = (column.settings ?? {}) as {
+    unit?: unknown;
+    unitPosition?: unknown;
+    format?: unknown;
+    decimals?: unknown;
+  };
   const unit = typeof settings.unit === 'string' && settings.unit.trim() ? settings.unit.trim() : undefined;
   const percent = settings.format === 'percent' || unit === '%';
   return {
@@ -36,14 +41,25 @@ export function numberStyleOf(column: ColumnDto | undefined): NumberStyle | null
 }
 
 export function formatWithUnit(value: number, style: NumberStyle): string {
-  const text = value.toLocaleString('en-US', { maximumFractionDigits: style.decimals, minimumFractionDigits: style.decimals });
+  const text = value.toLocaleString('en-US', {
+    maximumFractionDigits: style.decimals,
+    minimumFractionDigits: style.decimals,
+  });
   if (!style.unit) return text;
   if (style.percent) return `${text}%`;
   return style.prefix ? `${style.unit}${text}` : `${text} ${style.unit}`;
 }
 
 /** Number with the column's unit; percentages get a small progress bar like the board column. */
-function NumberCell({ value, style, compact }: { readonly value: number; readonly style: NumberStyle; readonly compact?: boolean }) {
+function NumberCell({
+  value,
+  style,
+  compact,
+}: {
+  readonly value: number;
+  readonly style: NumberStyle;
+  readonly compact?: boolean;
+}) {
   const label = formatWithUnit(value, style);
   if (!style.percent || compact) return <span className="block text-right tabular-nums">{label}</span>;
   const clamped = Math.max(0, Math.min(100, value));
@@ -64,7 +80,11 @@ function Cell({ display }: { readonly display: CellDisplay }) {
     case 'empty':
       return <span className="text-fg-muted">None</span>;
     case 'text':
-      return <span className={display.align === 'end' ? 'block text-right tabular-nums' : 'block truncate'}>{display.text}</span>;
+      return (
+        <span className={display.align === 'end' ? 'block text-right tabular-nums' : 'block truncate'}>
+          {display.text}
+        </span>
+      );
     case 'label':
       return <StatusPill label={display.label} color={toLabelColor(display.color)} />;
     case 'labels':
@@ -80,10 +100,18 @@ function Cell({ display }: { readonly display: CellDisplay }) {
           </span>
         );
       }
-      return <AvatarGroup people={display.people.map((person) => ({ id: person.id, name: person.name, src: person.image }))} max={3} size="sm" />;
+      return (
+        <AvatarGroup
+          people={display.people.map((person) => ({ id: person.id, name: person.name, src: person.image }))}
+          max={3}
+          size="sm"
+        />
+      );
     }
     case 'check':
-      return <span aria-label={display.checked ? 'Checked' : 'Not checked'}>{display.checked ? '✓' : ''}</span>;
+      return (
+        <span aria-label={display.checked ? 'Checked' : 'Not checked'}>{display.checked ? '✓' : ''}</span>
+      );
   }
 }
 
@@ -105,20 +133,29 @@ function ValueCell({
 }
 
 export function TableWidget({ insight, orgSlug, filtered, onConfigure, expanded }: WidgetRenderProps) {
-  const users = useMemo(() => new Map<string, UserSummaryDto>(insight.users.map((user) => [user.id, user])), [insight.users]);
+  const users = useMemo(
+    () => new Map<string, UserSummaryDto>(insight.users.map((user) => [user.id, user])),
+    [insight.users],
+  );
   const headers = useMemo(
-    () => insight.tableKeys.map((key) => insight.columns.find((column) => column.key === key)).filter((column): column is ColumnDto => Boolean(column)),
+    () =>
+      insight.tableKeys
+        .map((key) => insight.columns.find((column) => column.key === key))
+        .filter((column): column is ColumnDto => Boolean(column)),
     [insight.tableKeys, insight.columns],
   );
   const [ref, size] = useElementSize<HTMLDivElement>();
   if (insight.rows.length === 0) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
-  const columnOf = (item: ItemDto, key: string) => insight.columns.find((column) => column.boardId === item.boardId && column.key === key);
+  const columnOf = (item: ItemDto, key: string) =>
+    insight.columns.find((column) => column.boardId === item.boardId && column.key === key);
   const multiBoard = insight.boards.length > 1;
   const singleBoard = insight.boards.length === 1 ? insight.boards[0] : undefined;
   const footer = (
     <div className="mt-1.5 flex shrink-0 items-center justify-between gap-3 text-xs text-fg-muted">
       <p>
-        {insight.rowsTruncated ? `Showing ${insight.rows.length} of ${insight.itemCount.toLocaleString('en-US')} items` : `${insight.rows.length} items`}
+        {insight.rowsTruncated
+          ? `Showing ${insight.rows.length} of ${insight.itemCount.toLocaleString('en-US')} items`
+          : `${insight.rows.length} items`}
       </p>
       {singleBoard && (insight.rowsTruncated || expanded) ? (
         <Link
@@ -143,8 +180,15 @@ export function TableWidget({ insight, orgSlug, filtered, onConfigure, expanded 
             const pillColumn = pillHeader ? columnOf(item, pillHeader.key) : undefined;
             const valueColumn = valueHeader ? columnOf(item, valueHeader.key) : undefined;
             return (
-              <li key={item.id} className="relative flex items-center gap-2 py-2 pr-2.5 pl-3.5 hover:bg-hover">
-                <span aria-hidden className="absolute top-0 bottom-0 left-0 w-1" style={{ background: cssColor(toLabelColor(group?.color, 'blue')) }} />
+              <li
+                key={item.id}
+                className="relative flex items-center gap-2 py-2 pr-2.5 pl-3.5 hover:bg-hover"
+              >
+                <span
+                  aria-hidden
+                  className="absolute top-0 bottom-0 left-0 w-1"
+                  style={{ background: cssColor(toLabelColor(group?.color, 'blue')) }}
+                />
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/${orgSlug}/boards/${item.boardId}?item=${item.id}`}
@@ -179,11 +223,18 @@ export function TableWidget({ insight, orgSlug, filtered, onConfigure, expanded 
         <table className="w-full min-w-[520px] border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-[1] bg-muted">
             <tr>
-              <th scope="col" className="h-8 border-b border-border-subtle px-3 text-left text-xs font-medium text-fg-muted">
+              <th
+                scope="col"
+                className="h-8 border-b border-border-subtle px-3 text-left text-xs font-medium text-fg-muted"
+              >
                 Name
               </th>
               {headers.map((column) => (
-                <th key={column.key} scope="col" className="h-8 min-w-[110px] border-b border-l border-border-subtle px-2 text-center text-xs font-medium text-fg-muted">
+                <th
+                  key={column.key}
+                  scope="col"
+                  className="h-8 min-w-[110px] border-b border-l border-border-subtle px-2 text-center text-xs font-medium text-fg-muted"
+                >
                   {column.title}
                 </th>
               ))}
@@ -195,8 +246,15 @@ export function TableWidget({ insight, orgSlug, filtered, onConfigure, expanded 
               const board = insight.boards.find((entry) => entry.id === item.boardId);
               return (
                 <tr key={item.id} className="group h-9 hover:bg-hover">
-                  <th scope="row" className="relative max-w-[260px] border-b border-border-subtle pr-3 pl-3 text-left font-normal">
-                    <span aria-hidden className="absolute top-0 bottom-0 left-0 w-1" style={{ background: cssColor(toLabelColor(group?.color, 'blue')) }} />
+                  <th
+                    scope="row"
+                    className="relative max-w-[260px] border-b border-border-subtle pr-3 pl-3 text-left font-normal"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute top-0 bottom-0 left-0 w-1"
+                      style={{ background: cssColor(toLabelColor(group?.color, 'blue')) }}
+                    />
                     <Link
                       href={`/${orgSlug}/boards/${item.boardId}?item=${item.id}`}
                       className="block truncate text-fg outline-none hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
@@ -213,8 +271,15 @@ export function TableWidget({ insight, orgSlug, filtered, onConfigure, expanded 
                   {headers.map((header) => {
                     const column = columnOf(item, header.key);
                     return (
-                      <td key={header.key} className="max-w-[200px] border-b border-l border-border-subtle px-2 text-fg">
-                        {column ? <ValueCell column={column} item={item} users={users} /> : <span className="text-fg-muted">None</span>}
+                      <td
+                        key={header.key}
+                        className="max-w-[200px] border-b border-l border-border-subtle px-2 text-fg"
+                      >
+                        {column ? (
+                          <ValueCell column={column} item={item} users={users} />
+                        ) : (
+                          <span className="text-fg-muted">None</span>
+                        )}
                       </td>
                     );
                   })}

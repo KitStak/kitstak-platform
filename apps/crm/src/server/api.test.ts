@@ -98,7 +98,10 @@ describe('withApi', () => {
   it('blocks a session that still has an administrator-set password, before the handler runs', async () => {
     passwordChangeMock.mustChangePassword.mockResolvedValue(true);
     const handler = vi.fn(async () => 'x');
-    const response = await withApi({ permission: 'board:read', rateLimit: false }, handler)(request('GET'), noParams);
+    const response = await withApi({ permission: 'board:read', rateLimit: false }, handler)(
+      request('GET'),
+      noParams,
+    );
 
     expect(response.status).toBe(403);
     expect(handler).not.toHaveBeenCalled();

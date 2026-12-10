@@ -28,7 +28,13 @@ const OVERLAP = 2;
 const RING = { boxShadow: '0 0 0 2px var(--surface-raised)' } as const;
 
 /** Overflow chip: "+N" with every hidden name in its tooltip. */
-function MoreChip({ people, className }: { readonly people: readonly UserSummaryDto[]; readonly className?: string }) {
+function MoreChip({
+  people,
+  className,
+}: {
+  readonly people: readonly UserSummaryDto[];
+  readonly className?: string;
+}) {
   const names = people.map((person) => person.name).join(', ');
   return (
     <Tooltip content={names} side="bottom">
@@ -58,17 +64,26 @@ function SubscriberStack({ people }: { readonly people: readonly UserSummaryDto[
   const hidden = people.slice(MAX_VISIBLE);
   const narrowHidden = people.slice(1);
   return (
-    <div role="group" aria-label={`${people.length} subscribers`} className="isolate hidden shrink-0 items-center pl-0.5 @min-[480px]:flex">
+    <div
+      role="group"
+      aria-label={`${people.length} subscribers`}
+      className="isolate hidden shrink-0 items-center pl-0.5 @min-[480px]:flex"
+    >
       {visible.map((person, index) => (
         <span
           key={person.id}
-          className={cn('relative rounded-full', index === 0 ? 'inline-flex' : 'hidden @min-[760px]:inline-flex')}
+          className={cn(
+            'relative rounded-full',
+            index === 0 ? 'inline-flex' : 'hidden @min-[760px]:inline-flex',
+          )}
           style={{ ...RING, zIndex: index + 1, marginLeft: index === 0 ? 0 : -OVERLAP }}
         >
           <Avatar name={person.name} src={person.image} colorKey={person.id} size="sm" showTooltip />
         </span>
       ))}
-      {narrowHidden.length > 0 ? <MoreChip people={narrowHidden} className="inline-flex @min-[760px]:hidden" /> : null}
+      {narrowHidden.length > 0 ? (
+        <MoreChip people={narrowHidden} className="inline-flex @min-[760px]:hidden" />
+      ) : null}
       {hidden.length > 0 ? <MoreChip people={hidden} className="hidden @min-[760px]:inline-flex" /> : null}
     </div>
   );
@@ -113,7 +128,12 @@ export function Subscribers({
       {people.length > 0 ? <SubscriberStack people={people} /> : null}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="secondary" size="sm" leadingIcon={<UserPlus aria-hidden />} aria-label={`Subscribers: ${people.length}. Invite`}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<UserPlus aria-hidden />}
+            aria-label={`Subscribers: ${people.length}. Invite`}
+          >
             <span className="hidden @min-[760px]:inline">Invite</span>
           </Button>
         </PopoverTrigger>
@@ -131,16 +151,32 @@ export function Subscribers({
               fullWidth
               loading={change.isPending && change.variables?.add?.[0] === me.id}
               leadingIcon={subscribed ? <BellOff aria-hidden /> : <Bell aria-hidden />}
-              onClick={() => (subscribed ? change.mutate({ remove: [me.id] }) : change.mutate({ add: [me.id] }))}
+              onClick={() =>
+                subscribed ? change.mutate({ remove: [me.id] }) : change.mutate({ add: [me.id] })
+              }
             >
               {subscribed ? 'Unsubscribe me' : 'Subscribe me'}
             </Button>
           ) : null}
           {canEdit ? (
             <>
-              <SearchInput value={search} onValueChange={setSearch} placeholder="Add teammates" size="sm" autoFocus aria-label="Search teammates" />
-              <ul role="listbox" aria-label="Teammates" aria-multiselectable="true" className="max-h-64 overflow-y-auto">
-                {candidates.length === 0 ? <li className="px-2 py-3 text-sm text-fg-muted">No teammates match</li> : null}
+              <SearchInput
+                value={search}
+                onValueChange={setSearch}
+                placeholder="Add teammates"
+                size="sm"
+                autoFocus
+                aria-label="Search teammates"
+              />
+              <ul
+                role="listbox"
+                aria-label="Teammates"
+                aria-multiselectable="true"
+                className="max-h-64 overflow-y-auto"
+              >
+                {candidates.length === 0 ? (
+                  <li className="px-2 py-3 text-sm text-fg-muted">No teammates match</li>
+                ) : null}
                 {candidates.map((user) => {
                   const on = ids.has(user.id);
                   return (
@@ -150,12 +186,18 @@ export function Subscribers({
                         role="option"
                         aria-selected={on}
                         onClick={() => toggle(user)}
-                        className={cn('ks-menu-item w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus')}
+                        className={cn(
+                          'ks-menu-item w-full text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus',
+                        )}
                       >
                         <Avatar name={user.name} src={user.image} colorKey={user.id} size="sm" />
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate">{user.id === me?.id ? `${user.name} (you)` : user.name}</span>
-                          {user.title ? <span className="truncate text-xs text-fg-muted">{user.title}</span> : null}
+                          <span className="truncate">
+                            {user.id === me?.id ? `${user.name} (you)` : user.name}
+                          </span>
+                          {user.title ? (
+                            <span className="truncate text-xs text-fg-muted">{user.title}</span>
+                          ) : null}
                         </span>
                         {on ? <Check aria-hidden className="size-4 text-primary-text" /> : null}
                       </button>

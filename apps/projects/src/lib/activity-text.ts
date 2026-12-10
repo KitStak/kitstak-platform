@@ -33,7 +33,8 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
 };
 
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? undash(value) : undefined);
-const record = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {});
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
 export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = {}): string {
   const meta = event.meta ?? {};
@@ -45,7 +46,8 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
       return 'created this task';
     case 'task.updated': {
       if (event.field === 'status') {
-        const to = str(meta.toName) ?? (str(event.after) ? lookups.statusName?.(event.after as string) : undefined);
+        const to =
+          str(meta.toName) ?? (str(event.after) ? lookups.statusName?.(event.after as string) : undefined);
         return to ? `moved this to ${to}` : 'changed the status';
       }
       if (event.field === 'assignee') {
@@ -60,7 +62,8 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
         return to ? `set the priority to ${PRIORITY_LABELS[to].toLowerCase()}` : 'changed the priority';
       }
       if (event.field === 'title' && str(event.after)) return `renamed this to “${event.after as string}”`;
-      if (event.field === 'due_date') return str(event.after) ? `set the due date to ${event.after as string}` : 'removed the due date';
+      if (event.field === 'due_date')
+        return str(event.after) ? `set the due date to ${event.after as string}` : 'removed the due date';
       if (event.field?.startsWith('custom:')) return 'updated a custom field';
       return FIELD_WORDS[event.field ?? ''] ?? 'updated this task';
     }
@@ -70,7 +73,13 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
       if ((before.parentTaskId ?? null) !== (after.parentTaskId ?? null)) {
         return after.parentTaskId ? 'made this a subtask' : 'made this a top-level task';
       }
-      const direction = str(after.direction) ?? (str(after.position) && str(before.position) ? ((after.position as string) < (before.position as string) ? 'up' : 'down') : undefined);
+      const direction =
+        str(after.direction) ??
+        (str(after.position) && str(before.position)
+          ? (after.position as string) < (before.position as string)
+            ? 'up'
+            : 'down'
+          : undefined);
       const where = str(after.statusName);
       if (!direction) return 'changed the order';
       return where ? `moved this ${direction} in ${where}` : `moved this ${direction} in the order`;
@@ -86,7 +95,9 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
     case 'task.label_removed':
       return `removed the label ${lookups.labelName?.(String(event.before)) ?? ''}`.trim();
     case 'task.dependency_added':
-      return record(event.after).blockedBy ? `said this waits on ${str(record(event.after).key) ?? 'another task'}` : `said this blocks ${str(record(event.after).key) ?? 'another task'}`;
+      return record(event.after).blockedBy
+        ? `said this waits on ${str(record(event.after).key) ?? 'another task'}`
+        : `said this blocks ${str(record(event.after).key) ?? 'another task'}`;
     case 'task.dependency_removed':
       return 'removed a dependency';
     case 'task.link_added':
@@ -115,7 +126,9 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
     case 'project.created':
       return 'created this project';
     case 'template.used': {
-      const name = str(meta.template)?.replace(/\s+template$/i, '').trim();
+      const name = str(meta.template)
+        ?.replace(/\s+template$/i, '')
+        .trim();
       return name ? `created this project from the ${name} template` : 'created this project from a template';
     }
     case 'project.updated':
@@ -188,7 +201,9 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
     case 'cycle.deleted':
       return `removed ${str(record(event.before).name) ?? 'a cycle'}`;
     case 'task.cycle_changed':
-      return str(record(event.after).name) ? `added this to ${str(record(event.after).name)}` : `took this out of ${str(record(event.before).name) ?? 'its cycle'}`;
+      return str(record(event.after).name)
+        ? `added this to ${str(record(event.after).name)}`
+        : `took this out of ${str(record(event.before).name) ?? 'its cycle'}`;
     case 'triage.added':
       return `sent in the request “${str(record(event.after).title) ?? ''}”`;
     case 'triage.accepted':
@@ -202,7 +217,20 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
   }
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 function shortDay(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined;
@@ -252,12 +280,16 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
       return 'created this program';
     case 'program.updated':
       if (event.field === 'setup') return 'set up variants, prices and the schedule';
-      if (event.field === 'template') return `saved this program as the template “${str(after.name) ?? 'Untitled'}”`;
+      if (event.field === 'template')
+        return `saved this program as the template “${str(after.name) ?? 'Untitled'}”`;
       return 'updated the program';
     case 'program.status_changed': {
       const status = str(after.status);
       if (status === 'on_hold') return 'paused this program';
-      if (status === 'completed') return shortDay(after.endsOn) ? `ended this program on ${shortDay(after.endsOn)}` : 'ended this program';
+      if (status === 'completed')
+        return shortDay(after.endsOn)
+          ? `ended this program on ${shortDay(after.endsOn)}`
+          : 'ended this program';
       return 'resumed this program';
     }
     case 'program.archived':
@@ -271,11 +303,15 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'program.settings_changed':
       return 'changed the program settings';
     case 'program.month_closed':
-      return centsWords(money.totalCents) ? `closed ${monthWord(after.month) ?? 'the month'} at ${centsWords(money.totalCents)}` : `closed ${monthWord(after.month) ?? 'the month'}`;
+      return centsWords(money.totalCents)
+        ? `closed ${monthWord(after.month) ?? 'the month'} at ${centsWords(money.totalCents)}`
+        : `closed ${monthWord(after.month) ?? 'the month'}`;
     case 'program.month_reopened':
       return `reopened ${monthWord(after.month) ?? 'the month'}${str(after.reason) ? `: ${str(after.reason)}` : ''}`;
     case 'variant.created':
-      return typeof after.count === 'number' && after.count > 1 ? `added ${after.count} variants` : 'added a variant';
+      return typeof after.count === 'number' && after.count > 1
+        ? `added ${after.count} variants`
+        : 'added a variant';
     case 'variant.updated':
       return str(after.name) ? `updated the variant ${str(after.name)}` : 'updated a variant';
     case 'variant.retired':
@@ -289,7 +325,9 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'attributes.changed':
       return 'changed the variant attributes';
     case 'price_card.draft_created':
-      return shortDay(after.effectiveFrom) ? `started a price card draft for ${shortDay(after.effectiveFrom)}` : 'started a price card draft';
+      return shortDay(after.effectiveFrom)
+        ? `started a price card draft for ${shortDay(after.effectiveFrom)}`
+        : 'started a price card draft';
     case 'price_card.version_published': {
       const start = shortDay(after.effectiveFrom);
       const words = `published price card v${typeof after.number === 'number' ? after.number : ''}${start ? ` starting ${start}` : ''}`;
@@ -301,21 +339,29 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
       return `moved price card v${typeof after.number === 'number' ? after.number : ''} back to a draft`;
     case 'price_card.version_deleted': {
       const from = typeof before.effectiveFrom === 'string' ? before.effectiveFrom : null;
-      if (before.status === 'draft') return from ? `discarded the price card draft for ${shortDay(from)}` : 'discarded a price card draft';
+      if (before.status === 'draft')
+        return from ? `discarded the price card draft for ${shortDay(from)}` : 'discarded a price card draft';
       return 'deleted a price card version';
     }
     case 'price_card.variant_rate_changed': {
-      const rates = Array.isArray(money.rates) ? (money.rates as { variantId?: string; unitPrice?: string | null }[]) : [];
+      const rates = Array.isArray(money.rates)
+        ? (money.rates as { variantId?: string; unitPrice?: string | null }[])
+        : [];
       const one = rates.length === 1 ? rates[0] : undefined;
       const name = one ? variant(one.variantId) : undefined;
-      if (one && name && priceWords(one.unitPrice)) return `changed the ${name} rate to ${priceWords(one.unitPrice)}`;
+      if (one && name && priceWords(one.unitPrice))
+        return `changed the ${name} rate to ${priceWords(one.unitPrice)}`;
       if (name) return `changed the ${name} rate`;
-      return typeof after.variants === 'number' && after.variants > 1 ? `changed ${after.variants} variant rates` : 'changed a variant rate';
+      return typeof after.variants === 'number' && after.variants > 1
+        ? `changed ${after.variants} variant rates`
+        : 'changed a variant rate';
     }
     case 'price_card.review_requested':
       return 'asked for a price card review';
     case 'price_card.sent_back':
-      return str(after.note) ? `sent back the price card draft: ${str(after.note)}` : 'sent back the price card draft';
+      return str(after.note)
+        ? `sent back the price card draft: ${str(after.note)}`
+        : 'sent back the price card draft';
     case 'one_time.added': {
       const amount = centsWords(money.amountCents);
       const label = str(after.label) ?? (after.kind === 'setup' ? 'a setup fee' : 'an adjustment');
@@ -328,9 +374,14 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'build.planned':
       return typeof after.count === 'number' ? `planned ${after.count} builds` : 'planned builds';
     case 'build.updated':
-      if (event.field === 'planned_qty') return `changed the planned qty to ${qtyWords(event.after, lookups.unit)}`;
-      if (event.field === 'build_date') return shortDay(event.after) ? `moved this build to ${shortDay(event.after)}` : 'moved this build';
-      if (event.field === 'variant') return variant(event.after) ? `changed the variant to ${variant(event.after)}` : 'changed the variant';
+      if (event.field === 'planned_qty')
+        return `changed the planned qty to ${qtyWords(event.after, lookups.unit)}`;
+      if (event.field === 'build_date')
+        return shortDay(event.after) ? `moved this build to ${shortDay(event.after)}` : 'moved this build';
+      if (event.field === 'variant')
+        return variant(event.after)
+          ? `changed the variant to ${variant(event.after)}`
+          : 'changed the variant';
       if (typeof after.undone === 'number') return `undid ${after.undone} new builds`;
       return 'updated this build';
     case 'build.moved':
@@ -353,7 +404,9 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'build.output_deleted':
       return `removed the output for ${shortDay(before.date) ?? 'a day'}`;
     case 'build.repriced':
-      return typeof after.rows === 'number' ? `updated prices on ${after.rows} open ${after.rows === 1 ? 'day' : 'days'}` : 'updated prices on open days';
+      return typeof after.rows === 'number'
+        ? `updated prices on ${after.rows} open ${after.rows === 1 ? 'day' : 'days'}`
+        : 'updated prices on open days';
     case 'run.moved':
       return shortDay(after.toDate) ? `moved a run to ${shortDay(after.toDate)}` : 'moved a run';
     case 'run.cancelled':
@@ -365,7 +418,9 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'schedule.created':
       return `added the schedule ${str(after.name) ?? ''}`.trim();
     case 'schedule.updated':
-      return shortDay(after.skipped) ? `skipped ${shortDay(after.skipped)} on a schedule` : `updated the schedule ${str(after.name) ?? ''}`.trim();
+      return shortDay(after.skipped)
+        ? `skipped ${shortDay(after.skipped)} on a schedule`
+        : `updated the schedule ${str(after.name) ?? ''}`.trim();
     case 'schedule.paused':
       return `paused the schedule ${str(after.name) ?? ''}`.trim();
     case 'schedule.resumed':
@@ -375,7 +430,9 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
     case 'schedule.deleted':
       return `deleted the schedule ${str(before.name) ?? ''}`.trim();
     case 'schedule.generated':
-      return typeof after.count === 'number' ? `planned ${after.count} ${after.count === 1 ? 'build' : 'builds'} from ${str(after.name) ?? 'a schedule'}` : 'planned builds from a schedule';
+      return typeof after.count === 'number'
+        ? `planned ${after.count} ${after.count === 1 ? 'build' : 'builds'} from ${str(after.name) ?? 'a schedule'}`
+        : 'planned builds from a schedule';
     case 'link.added':
       return 'added a link';
     case 'link.removed':
@@ -416,7 +473,10 @@ export function describeActivityParts(event: ActivityDTO, lookups: ActivityLooku
   const text = describeActivity(event, lookups);
   const match = /\bthis( task)?\b/.exec(text);
   if (match) {
-    return { before: text.slice(0, match.index).trimEnd(), after: text.slice(match.index + match[0].length).trimStart() };
+    return {
+      before: text.slice(0, match.index).trimEnd(),
+      after: text.slice(match.index + match[0].length).trimStart(),
+    };
   }
   return { before: `${text} on`, after: '' };
 }

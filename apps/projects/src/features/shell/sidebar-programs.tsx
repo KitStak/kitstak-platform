@@ -9,8 +9,29 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarRange, Check, ChevronDown, ChevronRight, ClipboardPen, Link2, MoreHorizontal, Plus, Star, StarOff, ArrowUpRight } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tooltip, cn, toast } from '@/components/ui';
+import {
+  CalendarRange,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ClipboardPen,
+  Link2,
+  MoreHorizontal,
+  Plus,
+  Star,
+  StarOff,
+  ArrowUpRight,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Tooltip,
+  cn,
+  toast,
+} from '@/components/ui';
 import { useRecents } from '@/lib/hooks/use-data';
 import { usePrograms } from '@/lib/hooks/use-programs';
 import { qk } from '@/lib/query-keys';
@@ -18,13 +39,22 @@ import { routes } from '@/lib/routes';
 import type { ProgramListItemDTO } from '@/lib/program-types';
 import { starProjectAction } from '@/server/actions/projects';
 import { ProgramIcon } from '@/features/programs/kit/chips';
-import { logOutputHref, newProgramHref, planBuildsHref, programHref, programsHref } from '@/features/programs/kit/live-pages';
+import {
+  logOutputHref,
+  newProgramHref,
+  planBuildsHref,
+  programHref,
+  programsHref,
+} from '@/features/programs/kit/live-pages';
 import { useShellStore } from './store';
 
 export const SIDEBAR_PROGRAM_LIMIT = 8;
 
 /** Running or paused programs, the ones visited most recently first, then by name. */
-export function sidebarPrograms(programs: readonly ProgramListItemDTO[], recentIds: readonly string[]): ProgramListItemDTO[] {
+export function sidebarPrograms(
+  programs: readonly ProgramListItemDTO[],
+  recentIds: readonly string[],
+): ProgramListItemDTO[] {
   const rank = new Map(recentIds.map((id, index) => [id, index]));
   return programs
     .filter((program) => (program.status === 'active' || program.status === 'on_hold') && !program.archivedAt)
@@ -47,7 +77,8 @@ const rowClass = [
   'aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-primary-text aria-[current=page]:hover:bg-selected-hover',
 ].join(' ');
 
-const hoverButton = 'inline-flex size-6 items-center justify-center rounded-sm text-icon hover:bg-hover hover:text-icon-strong focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:opacity-100';
+const hoverButton =
+  'inline-flex size-6 items-center justify-center rounded-sm text-icon hover:bg-hover hover:text-icon-strong focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:opacity-100';
 
 /** "5 of 8" in muted tabular text; a check and "8 of 8" in success tone when all are done. */
 function TodayProgress({ program }: { readonly program: ProgramListItemDTO }) {
@@ -57,7 +88,14 @@ function TodayProgress({ program }: { readonly program: ProgramListItemDTO }) {
   const label = `${done} of ${builds} builds done today`;
   return (
     <Tooltip content={label} side="right">
-      <span aria-label={label} className={cn('inline-flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums group-hover/row:hidden group-focus-within/row:hidden', all ? 'font-medium text-success-text' : 'text-fg-muted')} data-testid={`sidebar-program-progress-${program.key}`}>
+      <span
+        aria-label={label}
+        className={cn(
+          'inline-flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums group-hover/row:hidden group-focus-within/row:hidden',
+          all ? 'font-medium text-success-text' : 'text-fg-muted',
+        )}
+        data-testid={`sidebar-program-progress-${program.key}`}
+      >
         {all ? <Check aria-hidden className="size-3" strokeWidth={3} /> : null}
         {done} of {builds}
       </span>
@@ -91,7 +129,14 @@ function ProgramRowMenu({ program }: { readonly program: ProgramListItemDTO }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`More for ${program.name}`} className={cn(hoverButton, 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100')}>
+        <button
+          type="button"
+          aria-label={`More for ${program.name}`}
+          className={cn(
+            hoverButton,
+            'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100',
+          )}
+        >
           <MoreHorizontal aria-hidden className="size-3.5" />
         </button>
       </DropdownMenuTrigger>
@@ -112,7 +157,10 @@ function ProgramRowMenu({ program }: { readonly program: ProgramListItemDTO }) {
           </DropdownMenuItem>
         ) : null}
         {open || log || plan ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem icon={program.starred ? <StarOff aria-hidden /> : <Star aria-hidden />} onSelect={() => void toggleStar()}>
+        <DropdownMenuItem
+          icon={program.starred ? <StarOff aria-hidden /> : <Star aria-hidden />}
+          onSelect={() => void toggleStar()}
+        >
           {program.starred ? 'Unstar' : 'Star'}
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Link2 aria-hidden />} onSelect={() => void copyLink()}>
@@ -132,7 +180,12 @@ export function ProgramRow({ program }: { readonly program: ProgramListItemDTO }
   const active = pathname === href || pathname.startsWith(`${href}/`);
   return (
     <div className="group/row relative" data-testid={`sidebar-program-${program.key}`}>
-      <Link href={href} aria-current={active ? 'page' : undefined} className={cn(rowClass, 'pr-14')} title={program.name}>
+      <Link
+        href={href}
+        aria-current={active ? 'page' : undefined}
+        className={cn(rowClass, 'pr-14')}
+        title={program.name}
+      >
         <ProgramIcon icon={program.icon} color={program.color} size={18} />
         <span className="min-w-0 flex-1 truncate">{program.name}</span>
       </Link>
@@ -140,7 +193,14 @@ export function ProgramRow({ program }: { readonly program: ProgramListItemDTO }
         <TodayProgress program={program} />
         {plan ? (
           <Tooltip content="Plan builds" side="right">
-            <Link href={plan} aria-label={`Plan builds for ${program.name}`} className={cn(hoverButton, 'hidden group-hover/row:inline-flex group-focus-within/row:inline-flex')}>
+            <Link
+              href={plan}
+              aria-label={`Plan builds for ${program.name}`}
+              className={cn(
+                hoverButton,
+                'hidden group-hover/row:inline-flex group-focus-within/row:inline-flex',
+              )}
+            >
               <Plus aria-hidden className="size-3.5" />
             </Link>
           </Tooltip>
@@ -153,12 +213,31 @@ export function ProgramRow({ program }: { readonly program: ProgramListItemDTO }
   );
 }
 
-function SectionHeading({ children, action, open, onToggle }: { readonly children: React.ReactNode; readonly action?: React.ReactNode; readonly open: boolean; readonly onToggle: () => void }) {
+function SectionHeading({
+  children,
+  action,
+  open,
+  onToggle,
+}: {
+  readonly children: React.ReactNode;
+  readonly action?: React.ReactNode;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
   return (
     <div className="group/heading flex h-7 items-center justify-between pr-1 pl-2">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="inline-flex items-center gap-1 rounded-xs text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1 rounded-xs text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+      >
         {children}
-        {open ? <ChevronDown aria-hidden className="size-3 opacity-0 group-hover/heading:opacity-100" /> : <ChevronRight aria-hidden className="size-3" />}
+        {open ? (
+          <ChevronDown aria-hidden className="size-3 opacity-0 group-hover/heading:opacity-100" />
+        ) : (
+          <ChevronRight aria-hidden className="size-3" />
+        )}
       </button>
       {action}
     </div>
@@ -171,7 +250,10 @@ export function SidebarProgramsSection({ canCreate }: { readonly canCreate: bool
   const recents = useRecents({ staleTime: 60_000 });
   const open = useShellStore((state) => state.programsOpen);
   const toggle = useShellStore((state) => state.toggleProgramsOpen);
-  const recentIds = useMemo(() => (recents.data ?? []).filter((r) => r.entityType === 'project').map((r) => r.entityId), [recents.data]);
+  const recentIds = useMemo(
+    () => (recents.data ?? []).filter((r) => r.entityType === 'project').map((r) => r.entityId),
+    [recents.data],
+  );
   const list = useMemo(() => sidebarPrograms(programs.data ?? [], recentIds), [programs.data, recentIds]);
   const newHref = newProgramHref();
   const allHref = programsHref();
@@ -185,7 +267,11 @@ export function SidebarProgramsSection({ canCreate }: { readonly canCreate: bool
         action={
           canCreate && newHref ? (
             <Tooltip content="New program">
-              <Link href={newHref} aria-label="New program" className="inline-flex size-6 items-center justify-center rounded-sm text-icon opacity-70 hover:bg-hover hover:opacity-100 focus-visible:outline-2 focus-visible:outline-focus">
+              <Link
+                href={newHref}
+                aria-label="New program"
+                className="inline-flex size-6 items-center justify-center rounded-sm text-icon opacity-70 hover:bg-hover hover:opacity-100 focus-visible:outline-2 focus-visible:outline-focus"
+              >
                 <Plus aria-hidden className="size-3.5" />
               </Link>
             </Tooltip>
@@ -203,7 +289,10 @@ export function SidebarProgramsSection({ canCreate }: { readonly canCreate: bool
           ))}
           {list.length > shown.length && allHref ? (
             <li>
-              <Link href={allHref} className="flex h-7 items-center rounded-sm px-2 text-xs font-medium text-fg-link hover:bg-hover hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+              <Link
+                href={allHref}
+                className="flex h-7 items-center rounded-sm px-2 text-xs font-medium text-fg-link hover:bg-hover hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              >
                 Show all programs
               </Link>
             </li>
@@ -217,12 +306,20 @@ export function SidebarProgramsSection({ canCreate }: { readonly canCreate: bool
 /** Starred programs for the Starred section (none until the program page exists). */
 export function useStarredPrograms(): ProgramListItemDTO[] {
   const programs = useSidebarPrograms();
-  return useMemo(() => (programs.data ?? []).filter((program) => program.starred && !program.archivedAt && programHref(program.key) !== null), [programs.data]);
+  return useMemo(
+    () =>
+      (programs.data ?? []).filter(
+        (program) => program.starred && !program.archivedAt && programHref(program.key) !== null,
+      ),
+    [programs.data],
+  );
 }
 
 /** Program counts for the primary nav: running programs (badge) and whether Floor today shows. */
 export function useProgramNavCounts(): { readonly running: number } {
   const programs = useSidebarPrograms();
-  const running = (programs.data ?? []).filter((program) => program.status === 'active' && !program.archivedAt).length;
+  const running = (programs.data ?? []).filter(
+    (program) => program.status === 'active' && !program.archivedAt,
+  ).length;
   return { running };
 }

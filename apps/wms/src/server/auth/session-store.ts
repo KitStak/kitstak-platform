@@ -132,7 +132,8 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
   }
   if (!resolved) return { ok: false, reason: 'unauthenticated' };
 
-  const activeOrgId = (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const activeOrgId =
+    (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
   const choices = scopeToActiveOrg(await listWmsOrgs(db, resolved.user.id), activeOrgId);
   const ranked = rankWmsOrgs(choices, { cookieOrgId: cookieFrom(headers, WMS_ORG_COOKIE), activeOrgId });
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
@@ -266,7 +267,11 @@ export async function revokeUserSessions(
  * deactivation): with Better Auth there is no session_version — ending every session of
  * the user IS the semantics. Returns the number of sessions revoked.
  */
-export async function bumpSessionVersion(db: AppDb, userId: string, _now: Date = new Date()): Promise<number> {
+export async function bumpSessionVersion(
+  db: AppDb,
+  userId: string,
+  _now: Date = new Date(),
+): Promise<number> {
   return await revokeUserSessions(db, userId);
 }
 

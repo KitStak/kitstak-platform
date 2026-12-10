@@ -26,19 +26,36 @@ export async function GET(request: Request): Promise<NextResponse> {
     response.cookies.set(OAUTH_COOKIE, '', { path: '/api/v1/oauth/qbo', maxAge: 0 });
     return response;
   };
-  if (url.searchParams.get('error')) return finish({ error: url.searchParams.get('error') === 'access_denied' ? 'QuickBooks was not connected: the sign in was cancelled.' : 'QuickBooks did not finish the sign in. Try again.' });
+  if (url.searchParams.get('error'))
+    return finish({
+      error:
+        url.searchParams.get('error') === 'access_denied'
+          ? 'QuickBooks was not connected: the sign in was cancelled.'
+          : 'QuickBooks did not finish the sign in. Try again.',
+    });
   const context = await getApiContext(request);
-  if (!context) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent('/settings/accounting')}`, request.url));
+  if (!context)
+    return NextResponse.redirect(
+      new URL(`/login?next=${encodeURIComponent('/settings/accounting')}`, request.url),
+    );
   try {
     // Connecting QuickBooks changes the workspace, so view only refuses it like any other write.
     await assertPlanAllows(context.org, { write: true });
     const outcome = await withOrg(context.org.id, () =>
-      finishConnect(toDomainContext(context), { code: url.searchParams.get('code') ?? '', realmId: url.searchParams.get('realmId') ?? '', state: url.searchParams.get('state') ?? '', nonce }),
+      finishConnect(toDomainContext(context), {
+        code: url.searchParams.get('code') ?? '',
+        realmId: url.searchParams.get('realmId') ?? '',
+        state: url.searchParams.get('state') ?? '',
+        nonce,
+      }),
     );
     if (outcome.kind === 'different_company') return finish({ different: outcome.companyName });
     return finish({ connected: outcome.resumed ? 'resumed' : 'new' });
   } catch (error) {
-    const message = isDomainError(error) || isSyncError(error) ? error.message : 'Ledger could not finish connecting QuickBooks. Try again.';
+    const message =
+      isDomainError(error) || isSyncError(error)
+        ? error.message
+        : 'Ledger could not finish connecting QuickBooks. Try again.';
     if (!isDomainError(error) && !isSyncError(error)) console.error('[ledger] qbo callback failed', error);
     return finish({ error: message });
   }

@@ -119,7 +119,10 @@ export function InviteMembersDialog({
           {valid.length + invalid.length > 0 ? (
             <ul aria-label="Recipients" className="flex flex-wrap gap-1.5" data-testid="invite-chips">
               {valid.map((email) => (
-                <li key={email} className="inline-flex h-6 items-center gap-1 rounded-full bg-muted pr-1 pl-2.5 text-sm text-fg">
+                <li
+                  key={email}
+                  className="inline-flex h-6 items-center gap-1 rounded-full bg-muted pr-1 pl-2.5 text-sm text-fg"
+                >
                   {email}
                   <RemoveChip email={email} onRemove={() => removeAddress(email)} />
                 </li>

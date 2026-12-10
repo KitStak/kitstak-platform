@@ -33,7 +33,11 @@ export type SeedCardLine =
   | { readonly kind: 'per_unit'; readonly variantKey?: string; readonly unitPrice: string }
   | { readonly kind: 'per_order'; readonly amountCents: string; readonly label?: string }
   | { readonly kind: 'per_hour'; readonly rateCents: number; readonly label?: string }
-  | { readonly kind: 'flat_monthly' | 'monthly_minimum'; readonly amountCents: string; readonly prorate: boolean };
+  | {
+      readonly kind: 'flat_monthly' | 'monthly_minimum';
+      readonly amountCents: string;
+      readonly prorate: boolean;
+    };
 
 export interface SeedRule {
   readonly axis: string;
@@ -57,7 +61,11 @@ export interface SeedPrepTask {
   readonly comments?: readonly (readonly [Handle, string])[];
   readonly watchers?: readonly Handle[];
   /** Billable minutes on these weekdays (0 Sunday to 6 Saturday), every week of the program. */
-  readonly billableTime?: { readonly who: Handle; readonly weekdays: readonly number[]; readonly minutes: readonly number[] };
+  readonly billableTime?: {
+    readonly who: Handle;
+    readonly weekdays: readonly number[];
+    readonly minutes: readonly number[];
+  };
 }
 
 /** What the builder hands a day hook. */
@@ -72,10 +80,18 @@ export interface DayApi {
   /** Builds of this program dated `date` (or `on`), oldest first. */
   builds(on?: IsoDate): Promise<readonly SeedBuildRow[]>;
   /** Logs output for `date` (or `on`). Rows with `done` are marked done. */
-  log(rows: readonly SeedLogRow[], options?: { readonly on?: IsoDate; readonly closeShort?: readonly { readonly buildId: string; readonly reason: string }[] }): Promise<void>;
+  log(
+    rows: readonly SeedLogRow[],
+    options?: {
+      readonly on?: IsoDate;
+      readonly closeShort?: readonly { readonly buildId: string; readonly reason: string }[];
+    },
+  ): Promise<void>;
   comment(taskId: string, who: Handle, text: string): Promise<void>;
   rateOverride(buildId: string, unitPrice: string, reason: string): Promise<void>;
-  newBuilds(rows: readonly { readonly variantKey: string; readonly date: IsoDate; readonly qty: string }[]): Promise<void>;
+  newBuilds(
+    rows: readonly { readonly variantKey: string; readonly date: IsoDate; readonly qty: string }[],
+  ): Promise<void>;
   time(taskId: string, who: Handle, minutes: number, billable: boolean): Promise<void>;
   /**
    * Stretches a build over several work days, the way a person drags it on the timeline: the task
@@ -147,7 +163,11 @@ export interface OrgProgramsSeed {
   readonly slug: string;
   readonly me: Handle;
   readonly people: Readonly<Record<Handle, string>>;
-  readonly calendar: { readonly timezone: string; readonly workingDays: readonly number[]; readonly dailyCapacityHours: string };
+  readonly calendar: {
+    readonly timezone: string;
+    readonly workingDays: readonly number[];
+    readonly dailyCapacityHours: string;
+  };
   readonly programs: readonly ProgramSeed[];
   /** Runs once per calendar day for the whole org, after every program's day hook. */
   readonly orgDay?: (api: OrgDayApi) => Promise<void>;
@@ -163,12 +183,50 @@ export interface OrgDayApi {
   monthStart(months: number): IsoDate;
   /** The n-th work day (1 based) of the month that starts on `monthStart`, workspace calendar. */
   nthWorkDay(monthStart: IsoDate, n: number): IsoDate;
-  publishVersion(key: string, input: { readonly effectiveFrom: IsoDate; readonly lines: readonly SeedCardLine[]; readonly rules: readonly SeedRule[]; readonly by: Handle }): Promise<void>;
-  draftVersion(key: string, input: { readonly effectiveFrom: IsoDate; readonly lines: readonly SeedCardLine[]; readonly rules: readonly SeedRule[]; readonly by: Handle; readonly askReview: boolean; readonly note?: string }): Promise<void>;
+  publishVersion(
+    key: string,
+    input: {
+      readonly effectiveFrom: IsoDate;
+      readonly lines: readonly SeedCardLine[];
+      readonly rules: readonly SeedRule[];
+      readonly by: Handle;
+    },
+  ): Promise<void>;
+  draftVersion(
+    key: string,
+    input: {
+      readonly effectiveFrom: IsoDate;
+      readonly lines: readonly SeedCardLine[];
+      readonly rules: readonly SeedRule[];
+      readonly by: Handle;
+      readonly askReview: boolean;
+      readonly note?: string;
+    },
+  ): Promise<void>;
   closeMonth(key: string, month: string, by: Handle): Promise<void>;
-  adjustment(key: string, input: { readonly label: string; readonly amountCents: string; readonly reason: string; readonly countsTowardMinimum: boolean; readonly by: Handle }): Promise<void>;
-  projectBuild(projectKey: string, input: { readonly title: string; readonly qty: string; readonly offset: number; readonly by: Handle }): Promise<void>;
-  wizardDraft(input: { readonly title: string; readonly step: number; readonly deal: string | null; readonly by: Handle }): Promise<void>;
-  template(key: string, input: { readonly name: string; readonly description: string; readonly by: Handle }): Promise<void>;
+  adjustment(
+    key: string,
+    input: {
+      readonly label: string;
+      readonly amountCents: string;
+      readonly reason: string;
+      readonly countsTowardMinimum: boolean;
+      readonly by: Handle;
+    },
+  ): Promise<void>;
+  projectBuild(
+    projectKey: string,
+    input: { readonly title: string; readonly qty: string; readonly offset: number; readonly by: Handle },
+  ): Promise<void>;
+  wizardDraft(input: {
+    readonly title: string;
+    readonly step: number;
+    readonly deal: string | null;
+    readonly by: Handle;
+  }): Promise<void>;
+  template(
+    key: string,
+    input: { readonly name: string; readonly description: string; readonly by: Handle },
+  ): Promise<void>;
   linkKit(key: string, variantKey: string, wmsSku: string): Promise<void>;
 }

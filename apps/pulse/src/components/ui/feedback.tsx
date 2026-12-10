@@ -29,7 +29,13 @@ export function Skeleton({ className, width, height, rounded = 'sm', style }: Sk
 }
 
 /** Pre-built skeleton for list rows (sidebar tree, menus, tables). */
-export function SkeletonRows({ rows = 4, className }: { readonly rows?: number; readonly className?: string }) {
+export function SkeletonRows({
+  rows = 4,
+  className,
+}: {
+  readonly rows?: number;
+  readonly className?: string;
+}) {
   const widths = ['72%', '58%', '84%', '64%', '50%', '76%'];
   return (
     <div role="status" aria-busy="true" className={cn('flex flex-col gap-1', className)}>
@@ -54,7 +60,14 @@ export interface ProgressBarProps {
   readonly className?: string;
 }
 
-export function ProgressBar({ value, label, showValue, tone = 'primary', size = 'md', className }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  label,
+  showValue,
+  tone = 'primary',
+  size = 'md',
+  className,
+}: ProgressBarProps) {
   const clamped = value === undefined ? undefined : Math.min(100, Math.max(0, value));
   // 'primary' is neutral ink (navy on light, cream on dark): progress is not an error, so never brand red.
   const fill = {
@@ -71,19 +84,32 @@ export function ProgressBar({ value, label, showValue, tone = 'primary', size = 
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={clamped}
-        className={cn('relative flex-1 overflow-hidden rounded-full bg-sunken', size === 'sm' ? 'h-1' : 'h-1.5')}
+        className={cn(
+          'relative flex-1 overflow-hidden rounded-full bg-sunken',
+          size === 'sm' ? 'h-1' : 'h-1.5',
+        )}
       >
         {clamped === undefined ? (
-          <span className={cn('absolute inset-y-0 w-1/3 animate-[ks-indeterminate_1.2s_var(--ease-standard)_infinite] rounded-full', fill)} />
+          <span
+            className={cn(
+              'absolute inset-y-0 w-1/3 animate-[ks-indeterminate_1.2s_var(--ease-standard)_infinite] rounded-full',
+              fill,
+            )}
+          />
         ) : (
           <span
-            className={cn('block h-full rounded-full transition-[width] duration-[var(--duration-slow)] ease-out', fill)}
+            className={cn(
+              'block h-full rounded-full transition-[width] duration-[var(--duration-slow)] ease-out',
+              fill,
+            )}
             style={{ width: `${clamped}%` }}
           />
         )}
       </div>
       {showValue && clamped !== undefined ? (
-        <span className="w-9 text-right text-xs font-semibold text-fg-secondary tabular-nums">{Math.round(clamped)}%</span>
+        <span className="w-9 text-right text-xs font-semibold text-fg-secondary tabular-nums">
+          {Math.round(clamped)}%
+        </span>
       ) : null}
     </div>
   );
@@ -100,7 +126,11 @@ export function Separator({ orientation = 'horizontal', className, decorative = 
     <SeparatorPrimitive.Root
       orientation={orientation}
       decorative={decorative}
-      className={cn('shrink-0 bg-border-subtle', orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px', className)}
+      className={cn(
+        'shrink-0 bg-border-subtle',
+        orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px',
+        className,
+      )}
     />
   );
 }

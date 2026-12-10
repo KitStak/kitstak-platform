@@ -95,17 +95,35 @@ export function GettingStartedCard({
   };
 
   const actions: Record<GettingStartedStepId, { label: string; run: () => void } | null> = {
-    project: can('project:create') ? { label: 'Start a project', run: () => router.push(routes.newProject()) } : null,
-    task: { label: 'Add a task', run: () => openQuickAdd({ assigneeId: user.id, text: 'Order shipping labels tomorrow !high' }) },
-    due: { label: 'Add a dated task', run: () => openQuickAdd({ assigneeId: user.id, dueDate: addDaysIso(todayIso(), 1) }) },
+    project: can('project:create')
+      ? { label: 'Start a project', run: () => router.push(routes.newProject()) }
+      : null,
+    task: {
+      label: 'Add a task',
+      run: () => openQuickAdd({ assigneeId: user.id, text: 'Order shipping labels tomorrow !high' }),
+    },
+    due: {
+      label: 'Add a dated task',
+      run: () => openQuickAdd({ assigneeId: user.id, dueDate: addDaysIso(todayIso(), 1) }),
+    },
     done: { label: 'Open My work', run: () => router.push(routes.myWork()) },
     search: { label: 'Try search', run: () => openPalette() },
-    program: can('project:create') && newProgram ? { label: 'New program', run: () => router.push(newProgram) } : null,
-    team: { label: 'Invite people', run: () => window.open(withThemeParam(`${appUrls.portal}/settings/organization`), '_blank', 'noopener') },
+    program:
+      can('project:create') && newProgram
+        ? { label: 'New program', run: () => router.push(newProgram) }
+        : null,
+    team: {
+      label: 'Invite people',
+      run: () => window.open(withThemeParam(`${appUrls.portal}/settings/organization`), '_blank', 'noopener'),
+    },
   };
 
   return (
-    <section className="rounded-xl border border-border-subtle bg-panel shadow-xs" aria-labelledby="getting-started-title" data-testid="getting-started">
+    <section
+      className="rounded-xl border border-border-subtle bg-panel shadow-xs"
+      aria-labelledby="getting-started-title"
+      data-testid="getting-started"
+    >
       <header className="flex items-center gap-4 px-5 pt-4 pb-3">
         <span className="relative flex items-center justify-center">
           <ProgressRing done={doneCount} total={required.length} />
@@ -117,9 +135,16 @@ export function GettingStartedCard({
           <h2 id="getting-started-title" className="text-base font-semibold text-fg">
             {doneCount === required.length ? 'You’re all set!' : 'Get started with KitStak Projects'}
           </h2>
-          {doneCount === required.length ? null : <p className="text-sm text-fg-muted">Each step takes under a minute.</p>}
+          {doneCount === required.length ? null : (
+            <p className="text-sm text-fg-muted">Each step takes under a minute.</p>
+          )}
         </div>
-        <IconButton label="Hide checklist" icon={<X aria-hidden />} onClick={() => void hide()} data-testid="getting-started-hide" />
+        <IconButton
+          label="Hide checklist"
+          icon={<X aria-hidden />}
+          onClick={() => void hide()}
+          data-testid="getting-started-hide"
+        />
       </header>
       <ol className="grid gap-2 px-3 pb-3 sm:grid-cols-2 xl:grid-cols-3">
         {required.map((step) => {
@@ -128,25 +153,41 @@ export function GettingStartedCard({
             <li
               key={step.id}
               data-done={step.done || undefined}
-              className={cn('flex items-start gap-3 rounded-lg border px-3 py-3', step.done ? 'border-transparent bg-sunken/60 max-sm:hidden' : 'border-border-subtle bg-panel')}
+              className={cn(
+                'flex items-start gap-3 rounded-lg border px-3 py-3',
+                step.done ? 'border-transparent bg-sunken/60 max-sm:hidden' : 'border-border-subtle bg-panel',
+              )}
             >
               <span
                 aria-hidden
                 className={cn(
                   'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
-                  step.done ? 'border-success bg-success text-primary-fg' : 'border-border-strong text-transparent',
+                  step.done
+                    ? 'border-success bg-success text-primary-fg'
+                    : 'border-border-strong text-transparent',
                 )}
               >
                 <Check className="size-3" strokeWidth={3} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={cn('text-sm font-medium', step.done ? 'text-fg-muted line-through decoration-1' : 'text-fg')}>
+                <span
+                  className={cn(
+                    'text-sm font-medium',
+                    step.done ? 'text-fg-muted line-through decoration-1' : 'text-fg',
+                  )}
+                >
                   {step.title}
                   <span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
                 </span>
                 <span className="text-xs text-fg-muted">{step.description}</span>
                 {!step.done && action ? (
-                  <Button variant="ghost" size="sm" className="mt-1 -ml-2 w-fit text-fg-link" trailingIcon={<ArrowRight aria-hidden />} onClick={action.run}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1 -ml-2 w-fit text-fg-link"
+                    trailingIcon={<ArrowRight aria-hidden />}
+                    onClick={action.run}
+                  >
                     {action.label}
                   </Button>
                 ) : null}
@@ -158,9 +199,19 @@ export function GettingStartedCard({
       {extras.map((step) => {
         const action = actions[step.id];
         return action ? (
-          <p key={step.id} className="flex flex-wrap items-center gap-x-2 border-t border-border-subtle px-5 py-2 text-xs text-fg-muted" data-testid={`getting-started-extra-${step.id}`}>
+          <p
+            key={step.id}
+            className="flex flex-wrap items-center gap-x-2 border-t border-border-subtle px-5 py-2 text-xs text-fg-muted"
+            data-testid={`getting-started-extra-${step.id}`}
+          >
             <span>Optional. {step.description}</span>
-            <Button variant="ghost" size="sm" className="text-fg-link" trailingIcon={<ArrowRight aria-hidden />} onClick={action.run}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-fg-link"
+              trailingIcon={<ArrowRight aria-hidden />}
+              onClick={action.run}
+            >
               {action.label}
             </Button>
           </p>

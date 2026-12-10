@@ -67,7 +67,10 @@ export const revenueSchema = z
     note: text(1000).nullable().optional(),
     version,
   })
-  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), { message: 'Pick a job or a client.', path: ['jobId'] });
+  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), {
+    message: 'Pick a job or a client.',
+    path: ['jobId'],
+  });
 export const vasSchema = z
   .object({
     id: uuid.nullable().optional(),
@@ -87,7 +90,10 @@ export const vasSchema = z
     note: text(1000).nullable().optional(),
     version,
   })
-  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), { message: 'Pick a job or a client.', path: ['jobId'] });
+  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), {
+    message: 'Pick a job or a client.',
+    path: ['jobId'],
+  });
 
 export const saveMaterialUsageOperation = operation(usageSchema, (data, ctx) => saveMaterialUsage(ctx, data));
 

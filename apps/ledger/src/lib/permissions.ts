@@ -4,9 +4,25 @@
  * safe in client components; the server re-checks every read and write.
  */
 import { rightsFor, roleHas, usesSeat, LEDGER_SEATS } from '@kitstak/ledger-bridge/rights';
-import { LEDGER_RIGHTS, LEDGER_ROLES, LEDGER_ROLE_LABELS, isLedgerRole, type LedgerRight, type LedgerRole } from '@kitstak/ledger-bridge/types';
+import {
+  LEDGER_RIGHTS,
+  LEDGER_ROLES,
+  LEDGER_ROLE_LABELS,
+  isLedgerRole,
+  type LedgerRight,
+  type LedgerRole,
+} from '@kitstak/ledger-bridge/types';
 
-export { rightsFor, roleHas, usesSeat, LEDGER_SEATS, LEDGER_RIGHTS, LEDGER_ROLES, LEDGER_ROLE_LABELS, isLedgerRole };
+export {
+  rightsFor,
+  roleHas,
+  usesSeat,
+  LEDGER_SEATS,
+  LEDGER_RIGHTS,
+  LEDGER_ROLES,
+  LEDGER_ROLE_LABELS,
+  isLedgerRole,
+};
 export type { LedgerRight, LedgerRole };
 
 export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer' | 'guest';

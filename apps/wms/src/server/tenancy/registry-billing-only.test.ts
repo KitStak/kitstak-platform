@@ -5,7 +5,15 @@ vi.mock('@/server/auth/entitlements', () => ({ wmsAccessForOrg: vi.fn() }));
 
 import { billingOnlyOrg, isBillingOnlyMemberRole, type WmsOrgChoice } from './registry';
 
-const choice = (orgId: string, memberRole: string, more: Partial<WmsOrgChoice> = {}): WmsOrgChoice => ({ orgId, name: `Org ${orgId}`, slug: `org-${orgId}`, memberRole, schemaName: 'wms_x', entitled: true, ...more });
+const choice = (orgId: string, memberRole: string, more: Partial<WmsOrgChoice> = {}): WmsOrgChoice => ({
+  orgId,
+  name: `Org ${orgId}`,
+  slug: `org-${orgId}`,
+  memberRole,
+  schemaName: 'wms_x',
+  entitled: true,
+  ...more,
+});
 
 describe('the billing only role in the WMS', () => {
   it('knows the role that only manages billing', () => {

@@ -9,11 +9,11 @@ After you start your free trial, KitStak emails you a 6 digit code. Entering it 
 
 ## What needs a verified email
 
-| Task | What you see until you verify |
-| --- | --- |
-| Invite people | **Verify your email first. It takes one minute. Then you can invite people.** with **Enter code** |
-| Pay for a plan or change a paid plan | **Verify your email first. It takes one minute.** under the pay button |
-| Everything else | Works as usual. The Portal shows **Enter the 6 digit code we emailed you.** with **Enter code** at the top. |
+| Task                                 | What you see until you verify                                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Invite people                        | **Verify your email first. It takes one minute. Then you can invite people.** with **Enter code**           |
+| Pay for a plan or change a paid plan | **Verify your email first. It takes one minute.** under the pay button                                      |
+| Everything else                      | Works as usual. The Portal shows **Enter the 6 digit code we emailed you.** with **Enter code** at the top. |
 
 ## Enter the code
 
@@ -46,12 +46,12 @@ If this is not your account, select **Sign out and start again** next to **Not y
 
 ## Messages you may see
 
-| Message | What to do |
-| --- | --- |
-| Enter the 6 digit code from your email. | Type all 6 digits. |
+| Message                                         | What to do                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| Enter the 6 digit code from your email.         | Type all 6 digits.                                                 |
 | That code is not right. Check it and try again. | Check the code in the newest email from KitStak and type it again. |
-| We could not send the code. Try again. | Wait a moment and select **Send a new code** again. |
-| We could not change your email. Try again. | Check the new address and try again. |
+| We could not send the code. Try again.          | Wait a moment and select **Send a new code** again.                |
+| We could not change your email. Try again.      | Check the new address and try again.                               |
 
 ## Related pages
 

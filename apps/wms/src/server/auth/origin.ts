@@ -8,7 +8,8 @@
  */
 export type OriginFailureReason = 'cross_origin';
 
-export type OriginCheck = { readonly ok: true } | { readonly ok: false; readonly reason: OriginFailureReason };
+export type OriginCheck =
+  { readonly ok: true } | { readonly ok: false; readonly reason: OriginFailureReason };
 
 /** Safe methods never change state and skip the origin requirement. */
 export function isSafeMethod(method: string): boolean {

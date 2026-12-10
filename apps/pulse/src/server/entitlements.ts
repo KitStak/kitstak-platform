@@ -40,15 +40,20 @@ export async function orgHasPulseModule(orgId: string): Promise<boolean> {
  */
 export async function orgPulseAccess(orgId: string): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
-  return asSystem('entitlement check (core.entitlements)', () => getModuleAccess(entitlementsDb(), orgId, 'pulse'));
+  return asSystem('entitlement check (core.entitlements)', () =>
+    getModuleAccess(entitlementsDb(), orgId, 'pulse'),
+  );
 }
 
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  const snapshot = await asSystem('entitlement check (core.entitlements)', () => getEntitlements(entitlementsDb(), orgId));
+  if (entitlementsAllowAll())
+    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+  const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+    getEntitlements(entitlementsDb(), orgId),
+  );
   return {
     crm: isEntitled(snapshot.crm),
     wms: isEntitled(snapshot.wms),

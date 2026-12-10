@@ -96,7 +96,8 @@ export const ORG_NAME_MAX = 80;
 export function validateStep(step: OnboardingStepId, draft: OnboardingDraft): Record<string, string> {
   if (step === 'about') {
     const name = draft.organizationName.trim();
-    if (name.length < ORG_NAME_MIN) return { organizationName: 'Enter your company or team name (2+ characters).' };
+    if (name.length < ORG_NAME_MIN)
+      return { organizationName: 'Enter your company or team name (2+ characters).' };
     if (name.length > ORG_NAME_MAX) return { organizationName: `Use ${ORG_NAME_MAX} characters or fewer.` };
   }
   return {};
@@ -105,7 +106,10 @@ export function validateStep(step: OnboardingStepId, draft: OnboardingDraft): Re
 /** Starter that fits what the user told us (role + what they manage). */
 export function recommendStarter(draft: Pick<OnboardingDraft, 'role' | 'manages'>): StarterId {
   const manages = new Set(draft.manages);
-  if (draft.role === 'cs' || ((manages.has('onboarding') || manages.has('renewals')) && !manages.has('deals')))
+  if (
+    draft.role === 'cs' ||
+    ((manages.has('onboarding') || manages.has('renewals')) && !manages.has('deals'))
+  )
     return 'success';
   if (draft.role === 'sdr' || (manages.has('leads') && !manages.has('deals') && !manages.has('accounts')))
     return 'prospecting';
@@ -134,7 +138,12 @@ export function starterTemplateIds(starter: StarterId, manages: readonly ManageI
 
 /** Every board a starter (plus "what you manage" extras) can install: previews for /welcome. */
 export const STARTER_PREVIEW_IDS: readonly string[] = [
-  ...new Set([...STARTERS.flatMap((starter) => starter.templateIds), 'cs-onboarding', 'cs-renewals', 'sales-quotes']),
+  ...new Set([
+    ...STARTERS.flatMap((starter) => starter.templateIds),
+    'cs-onboarding',
+    'cs-renewals',
+    'sales-quotes',
+  ]),
 ];
 
 export function workspaceNameFor(starter: StarterId): string {
@@ -177,7 +186,11 @@ export function buildOnboardingPayload(draft: OnboardingDraft, firstName: string
 const DRAFT_KEY = 'kitstak.welcome.draft.v1';
 
 const draftSchema = z.object({
-  step: z.number().int().min(0).max(ONBOARDING_STEPS.length - 1),
+  step: z
+    .number()
+    .int()
+    .min(0)
+    .max(ONBOARDING_STEPS.length - 1),
   draft: z.object({
     organizationName: z.string().max(200),
     role: z.enum(ROLE_OPTIONS.map((option) => option.id) as [RoleId, ...RoleId[]]).nullable(),

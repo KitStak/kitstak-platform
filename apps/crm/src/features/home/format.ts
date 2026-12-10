@@ -21,7 +21,10 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
 }
 
 /** Due label for a YYYY-MM-DD date relative to `today` (also YYYY-MM-DD, local). */
-export function formatDueLabel(due: string, today: string): { readonly text: string; readonly tone: 'overdue' | 'today' | 'soon' } {
+export function formatDueLabel(
+  due: string,
+  today: string,
+): { readonly text: string; readonly tone: 'overdue' | 'today' | 'soon' } {
   const parse = (value: string) => {
     const [y, m, d] = value.split('-').map(Number);
     return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
@@ -66,7 +69,9 @@ export function unusedTemplates<T extends TemplateOffer>(
   const kinds = new Set(boards.map((board) => board.kind).filter((kind) => kind !== 'custom'));
   return templates.filter(
     (template) =>
-      template.category !== 'blank' && !kinds.has(template.kind) && !names.has(template.name.trim().toLowerCase()),
+      template.category !== 'blank' &&
+      !kinds.has(template.kind) &&
+      !names.has(template.name.trim().toLowerCase()),
   );
 }
 
@@ -112,7 +117,10 @@ const CELEBRATED_KEY = 'kitstak.crm.setup-celebrated';
  * Returns true only that first time, and remembers it. Blocked storage shows it, as the WMS
  * guide does (it cannot be remembered).
  */
-export function claimCelebration(storage: Pick<Storage, 'getItem' | 'setItem'> | null, viewerId: string): boolean {
+export function claimCelebration(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
+  viewerId: string,
+): boolean {
   if (!storage) return true;
   const key = `${CELEBRATED_KEY}.${viewerId}`;
   try {

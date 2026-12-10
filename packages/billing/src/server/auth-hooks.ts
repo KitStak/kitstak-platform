@@ -8,7 +8,14 @@ import type { OrganizationPluginExtras } from '@kitstak/auth/options';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
-import { billingEmails, billingManagers, billingSubscriptions, invitation as invitationTable, member, user } from '@kitstak/db/schema';
+import {
+  billingEmails,
+  billingManagers,
+  billingSubscriptions,
+  invitation as invitationTable,
+  member,
+  user,
+} from '@kitstak/db/schema';
 import { isLiveSubscriptionStatus } from '../plan-state';
 import type { BillingDb } from './db';
 import { sendEmailNow } from '../emails/send';
@@ -41,7 +48,8 @@ export const INVITES_PER_DAY = { withoutPlan: 50, withPlan: 500 } as const;
 /** Refused: an invite can only be accepted by the person who owns the invited mailbox (review round 4). */
 export const INVITE_NEEDS_PROVEN_MAILBOX_CODE = 'INVITE_NEEDS_PROVEN_MAILBOX';
 /** The one sentence a refused person reads, at every door. */
-export const INVITE_NEEDS_PROVEN_MAILBOX_MESSAGE = 'Open the link in your invite email to join. That shows the email is yours.';
+export const INVITE_NEEDS_PROVEN_MAILBOX_MESSAGE =
+  'Open the link in your invite email to join. That shows the email is yours.';
 
 /* ===== only an owner can add or remove a billing manager (SPEC P15, review round 3) ===== */
 
@@ -49,7 +57,10 @@ export const INVITE_NEEDS_PROVEN_MAILBOX_MESSAGE = 'Open the link in your invite
 export const BILLING_ROLE_OWNER_ONLY_MESSAGE = 'Only an owner can add or remove a billing manager.';
 
 function ownerOnlyError(): APIError {
-  return new APIError('FORBIDDEN', { code: 'BILLING_ROLE_OWNER_ONLY', message: BILLING_ROLE_OWNER_ONLY_MESSAGE });
+  return new APIError('FORBIDDEN', {
+    code: 'BILLING_ROLE_OWNER_ONLY',
+    message: BILLING_ROLE_OWNER_ONLY_MESSAGE,
+  });
 }
 
 /** A role as the endpoints take it: 'admin', 'admin,billing' or ['admin', 'billing']. */
@@ -73,7 +84,13 @@ export async function requireOwnerForBillingRole(
   db: Pick<BillingDb, 'select'>,
   input: { orgId: string | null | undefined; actorUserId: string | null | undefined },
 ): Promise<void> {
-  if (!input.orgId || !input.actorUserId || !UUID_SHAPE.test(input.orgId) || !UUID_SHAPE.test(input.actorUserId)) throw ownerOnlyError();
+  if (
+    !input.orgId ||
+    !input.actorUserId ||
+    !UUID_SHAPE.test(input.orgId) ||
+    !UUID_SHAPE.test(input.actorUserId)
+  )
+    throw ownerOnlyError();
   const [row] = await db
     .select({ role: member.role })
     .from(member)
@@ -152,7 +169,11 @@ export async function guardBillingRoleChange(
     case 'cancel_invite': {
       if (typeof request.invitationId !== 'string' || !UUID_SHAPE.test(request.invitationId)) return;
       const [invite] = await db
-        .select({ orgId: invitationTable.organizationId, role: invitationTable.role, status: invitationTable.status })
+        .select({
+          orgId: invitationTable.organizationId,
+          role: invitationTable.role,
+          status: invitationTable.status,
+        })
         .from(invitationTable)
         .where(eq(invitationTable.id, request.invitationId));
       if (!invite || invite.status !== 'pending' || !namesBillingRole(invite.role)) return;
@@ -186,21 +207,36 @@ export function billingRoleGuardPlugin(db: Pick<BillingDb, 'select'>): BetterAut
             const body = (ctx.body ?? {}) as Record<string, unknown>;
             const session = await getSessionFromCtx(ctx).catch(() => null);
             if (!session) return;
-            const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
-            const orgId = typeof body.organizationId === 'string' && body.organizationId !== '' ? body.organizationId : activeOrgId;
+            const activeOrgId =
+              (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+            const orgId =
+              typeof body.organizationId === 'string' && body.organizationId !== ''
+                ? body.organizationId
+                : activeOrgId;
             const actor = session.user.id;
             switch (ctx.path) {
               case '/organization/invite-member':
                 await guardBillingRoleChange(db, actor, { door: 'invite', orgId, role: body.role });
                 return;
               case '/organization/update-member-role':
-                await guardBillingRoleChange(db, actor, { door: 'update_role', memberId: body.memberId, role: body.role });
+                await guardBillingRoleChange(db, actor, {
+                  door: 'update_role',
+                  memberId: body.memberId,
+                  role: body.role,
+                });
                 return;
               case '/organization/remove-member':
-                await guardBillingRoleChange(db, actor, { door: 'remove_member', orgId, memberIdOrEmail: body.memberIdOrEmail });
+                await guardBillingRoleChange(db, actor, {
+                  door: 'remove_member',
+                  orgId,
+                  memberIdOrEmail: body.memberIdOrEmail,
+                });
                 return;
               case '/organization/cancel-invitation':
-                await guardBillingRoleChange(db, actor, { door: 'cancel_invite', invitationId: body.invitationId });
+                await guardBillingRoleChange(db, actor, {
+                  door: 'cancel_invite',
+                  invitationId: body.invitationId,
+                });
                 return;
             }
           }),
@@ -220,7 +256,10 @@ export function inviteEmailKey(invitationId: string): string {
  * the job (the provider was down or this app has no mail key), 'failed' when it could not be sent.
  * The page that says "Invite sent" asks this first, so the word is true (review round 4).
  */
-export async function inviteEmailStatus(db: Pick<BillingDb, 'select'>, invitationId: string): Promise<'sent' | 'queued' | 'failed' | 'none'> {
+export async function inviteEmailStatus(
+  db: Pick<BillingDb, 'select'>,
+  invitationId: string,
+): Promise<'sent' | 'queued' | 'failed' | 'none'> {
   const [row] = await db
     .select({ status: billingEmails.status })
     .from(billingEmails)
@@ -258,12 +297,17 @@ export function billingOrganizationOptions(input: {
       .select({ emailVerified: user.emailVerified, createdAt: user.createdAt })
       .from(user)
       .where(eq(user.id, inviterId));
-    if (!person) throw new APIError('FORBIDDEN', { code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email first. Then you can invite people.' });
+    if (!person)
+      throw new APIError('FORBIDDEN', {
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Verify your email first. Then you can invite people.',
+      });
     if (person.emailVerified) return;
     if (person.createdAt.getTime() < verifiedSince.getTime()) return;
     throw new APIError('FORBIDDEN', {
       code: 'EMAIL_NOT_VERIFIED',
-      message: 'Verify your email first. Then you can invite people. Open the KitStak Portal to enter your code.',
+      message:
+        'Verify your email first. Then you can invite people. Open the KitStak Portal to enter your code.',
     });
   }
 
@@ -281,15 +325,25 @@ export function billingOrganizationOptions(input: {
    * rule holds for every role, at every app, because every app mounts these hooks.
    */
   async function requireProvenMailbox(userId: string): Promise<void> {
-    const [person] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId));
+    const [person] = await db
+      .select({ emailVerified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, userId));
     if (person?.emailVerified === true) return;
-    throw new APIError('FORBIDDEN', { code: INVITE_NEEDS_PROVEN_MAILBOX_CODE, message: INVITE_NEEDS_PROVEN_MAILBOX_MESSAGE });
+    throw new APIError('FORBIDDEN', {
+      code: INVITE_NEEDS_PROVEN_MAILBOX_CODE,
+      message: INVITE_NEEDS_PROVEN_MAILBOX_MESSAGE,
+    });
   }
 
   /** Throws INVITE_LIMIT_REACHED when the organization sent too many invites today. */
   async function countInvite(orgId: string): Promise<void> {
     const max = (await hasPaidPlan(orgId)) ? INVITES_PER_DAY.withPlan : INVITES_PER_DAY.withoutPlan;
-    const allowed = await enforceRateLimit(db, { key: `billing:invite-day:${orgId}`, windowSeconds: 86_400, max });
+    const allowed = await enforceRateLimit(db, {
+      key: `billing:invite-day:${orgId}`,
+      windowSeconds: 86_400,
+      max,
+    });
     if (!allowed) {
       throw new APIError('TOO_MANY_REQUESTS', {
         code: 'INVITE_LIMIT_REACHED',
@@ -327,7 +381,11 @@ export function billingOrganizationOptions(input: {
   const organizationHooks: Hooks = {
     beforeCreateInvitation: async ({ invitation, inviter, organization }) => {
       // First, so a refused person learns nothing else about the organization.
-      await guardBillingRoleChange(db, inviter.id, { door: 'invite', orgId: organization.id, role: invitation.role });
+      await guardBillingRoleChange(db, inviter.id, {
+        door: 'invite',
+        orgId: organization.id,
+        role: invitation.role,
+      });
       await requireVerifiedInviter(inviter.id);
       // Inviting the same address again replaces the open invite, so that one is not counted twice.
       await requireSeat(organization.id, invitation.role, { inviteEmail: invitation.email });
@@ -371,7 +429,10 @@ export function billingOrganizationOptions(input: {
     organizationHooks,
     guardPlugins: [billingRoleGuardPlugin(db)],
     sendInvitationEmail: async (data) => {
-      const expiresAt = data.invitation.expiresAt instanceof Date ? data.invitation.expiresAt : new Date(data.invitation.expiresAt);
+      const expiresAt =
+        data.invitation.expiresAt instanceof Date
+          ? data.invitation.expiresAt
+          : new Date(data.invitation.expiresAt);
       // An invite is mail a person is waiting for, like a code (review round 4): it goes out at
       // once, not with the one minute job. `sendEmailNow` writes the outbox row first, so when the
       // mail provider is down, or this app has no mail key of its own, the row stays queued and
@@ -396,7 +457,10 @@ export function billingOrganizationOptions(input: {
           },
           input.emailEnv ? { env: input.emailEnv } : undefined,
         );
-        if (!sent.ok) console.error(`[billing] the invite email is not out yet and stays queued: ${sent.error ?? 'no detail'}`);
+        if (!sent.ok)
+          console.error(
+            `[billing] the invite email is not out yet and stays queued: ${sent.error ?? 'no detail'}`,
+          );
       } catch (error: unknown) {
         // The invitation exists. A mail problem must not turn the invite into an error.
         console.error('[billing] could not send the invite email right now', error);
@@ -418,7 +482,14 @@ export function billingOrganizationOptions(input: {
  */
 export interface InviteDoor {
   check(input: { orgId: string; inviterId: string; email: string; role: string }): Promise<void>;
-  send(input: { invitationId: string; orgId: string; orgName: string; email: string; inviterName: string; expiresAt: Date }): Promise<void>;
+  send(input: {
+    invitationId: string;
+    orgId: string;
+    orgName: string;
+    email: string;
+    inviterName: string;
+    expiresAt: Date;
+  }): Promise<void>;
 }
 
 export function inviteDoor(input: Parameters<typeof billingOrganizationOptions>[0]): InviteDoor {

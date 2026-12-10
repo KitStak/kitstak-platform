@@ -81,7 +81,11 @@ const STORY_GAP_HUNDREDTHS = 1600;
  * The hours on last week's agency bill: 16.00 more than Crew approved for the Crew week that holds
  * last Monday when Crew has approved hours for this agency, else 176.00.
  */
-async function agencyHoursForLastWeek(owner: DomainContext, vendorId: string, monday: string | undefined): Promise<string> {
+async function agencyHoursForLastWeek(
+  owner: DomainContext,
+  vendorId: string,
+  monday: string | undefined,
+): Promise<string> {
   if (!monday) return STORY_HOURS;
   const crew = await readAgencyHours(owner, { vendorId, weekStart: monday });
   if (!crew.available) return STORY_HOURS;
@@ -93,14 +97,22 @@ async function agencyHoursForLastWeek(owner: DomainContext, vendorId: string, mo
 }
 
 /** The hours Crew approved for this agency in the Crew week that holds `monday`, when Crew has any; else null. */
-async function crewApprovedHours(owner: DomainContext, vendorId: string, monday: string): Promise<string | null> {
+async function crewApprovedHours(
+  owner: DomainContext,
+  vendorId: string,
+  monday: string,
+): Promise<string | null> {
   const crew = await readAgencyHours(owner, { vendorId, weekStart: monday });
   if (!crew.available) return null;
   const value = Number(crew.hours);
   return Number.isFinite(value) && value > 0 ? value.toFixed(2) : null;
 }
 
-export async function seedBills(owner: DomainContext, bookkeeper: DomainContext, approver: DomainContext): Promise<BillsSeedResult> {
+export async function seedBills(
+  owner: DomainContext,
+  bookkeeper: DomainContext,
+  approver: DomainContext,
+): Promise<BillsSeedResult> {
   return withOrg(owner.orgId, async () => {
     const orgId = owner.orgId;
     const today = await orgToday(owner);
@@ -113,16 +125,42 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     const id = new Map(rows.rows.map((row) => [row.key, row.id]));
     const vendor = (name: string) => id.get(name.toLowerCase())!;
     const account = (number: string) => id.get(number)!;
-    const [agency, maple, power, bluewater, ridgeway, clearline] = ['Brightway Staffing', 'Maple Industrial Properties', 'City Power and Light', 'Bluewater Freight', 'Ridgeway Packaging', 'Clearline Waste'].map(vendor);
-    if (!agency || !maple || !power || !bluewater || !ridgeway || !clearline) throw new Error('Seed vendors are missing. Run the setup step first.');
+    const [agency, maple, power, bluewater, ridgeway, clearline] = [
+      'Brightway Staffing',
+      'Maple Industrial Properties',
+      'City Power and Light',
+      'Bluewater Freight',
+      'Ridgeway Packaging',
+      'Clearline Waste',
+    ].map(vendor);
+    if (!agency || !maple || !power || !bluewater || !ridgeway || !clearline)
+      throw new Error('Seed vendors are missing. Run the setup step first.');
 
     // Who approves what, and the auto approve rule for one trusted vendor.
-    await db.execute(sql`update ledger.vendor_profiles set default_approver_id = ${approver.userId}::uuid where org_id = ${orgId}::uuid`);
-    await db.execute(sql`update ledger.vendor_profiles set auto_approve = true where org_id = ${orgId}::uuid and vendor_id = ${clearline}::uuid`);
-    await db.execute(sql`update ledger.settings set auto_approve_below_cents = 50000 where org_id = ${orgId}::uuid`);
+    await db.execute(
+      sql`update ledger.vendor_profiles set default_approver_id = ${approver.userId}::uuid where org_id = ${orgId}::uuid`,
+    );
+    await db.execute(
+      sql`update ledger.vendor_profiles set auto_approve = true where org_id = ${orgId}::uuid and vendor_id = ${clearline}::uuid`,
+    );
+    await db.execute(
+      sql`update ledger.settings set auto_approve_below_cents = 50000 where org_id = ${orgId}::uuid`,
+    );
 
     const made: { id: string; number: string; vendorId: string; billDate: string; totalCents: bigint }[] = [];
-    const enter = async (vendorId: string, billDate: string, lines: readonly BillLineInput[], extra: { vendorRef?: string; memo?: string; approve?: boolean; agencyWeekStart?: string; billedHours?: string; kind?: 'bill' | 'vendor_credit' } = {}) => {
+    const enter = async (
+      vendorId: string,
+      billDate: string,
+      lines: readonly BillLineInput[],
+      extra: {
+        vendorRef?: string;
+        memo?: string;
+        approve?: boolean;
+        agencyWeekStart?: string;
+        billedHours?: string;
+        kind?: 'bill' | 'vendor_credit';
+      } = {},
+    ) => {
       const saved = await createBill(
         bookkeeper,
         {
@@ -140,7 +178,14 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
         { submit: { approverId: approver.userId } },
       );
       if (extra.approve !== false && saved.status === 'draft') await approveBill(approver, saved.id);
-      const total = lines.reduce((sum, line) => sum + (line.quantity && line.unitPrice ? mulQuantityPrice(line.quantity, line.unitPrice) : (line.amountCents ?? BigInt(0))), BigInt(0));
+      const total = lines.reduce(
+        (sum, line) =>
+          sum +
+          (line.quantity && line.unitPrice
+            ? mulQuantityPrice(line.quantity, line.unitPrice)
+            : (line.amountCents ?? BigInt(0))),
+        BigInt(0),
+      );
       const row = { id: saved.id, number: saved.number, vendorId, billDate, totalCents: total };
       made.push(row);
       return row;
@@ -169,15 +214,42 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
       const drawn = `${between(150, 172)}.${random() < 0.5 ? '00' : '50'}`;
       const hours = last ? lastWeekHours : ((await crewApprovedHours(owner, agency, monday)) ?? drawn);
       const billDate = addDays(monday, 7);
-      await enter(agency, billDate, [{ description: `Temp labor, week of ${formatIsoDate(monday)}`, accountId: account('5100'), quantity: hours, unitPrice: '19.75', amountCents: null, unitLabel: 'hour' }], {
-        vendorRef: `BS-${monday.replace(/-/g, '')}`,
-        agencyWeekStart: monday,
-        billedHours: hours,
-        approve: !last,
-      });
+      await enter(
+        agency,
+        billDate,
+        [
+          {
+            description: `Temp labor, week of ${formatIsoDate(monday)}`,
+            accountId: account('5100'),
+            quantity: hours,
+            unitPrice: '19.75',
+            amountCents: null,
+            unitLabel: 'hour',
+          },
+        ],
+        {
+          vendorRef: `BS-${monday.replace(/-/g, '')}`,
+          agencyWeekStart: monday,
+          billedHours: hours,
+          approve: !last,
+        },
+      );
       if (!last) {
         const freight = between(52000, 141000);
-        await enter(bluewater, addDays(monday, 5), [{ description: 'Outbound freight, LTL', accountId: account('5300'), quantity: null, unitPrice: null, amountCents: BigInt(freight) }], { vendorRef: `BW-${index + 4410}` });
+        await enter(
+          bluewater,
+          addDays(monday, 5),
+          [
+            {
+              description: 'Outbound freight, LTL',
+              accountId: account('5300'),
+              quantity: null,
+              unitPrice: null,
+              amountCents: BigInt(freight),
+            },
+          ],
+          { vendorRef: `BW-${index + 4410}` },
+        );
       }
     }
 
@@ -188,37 +260,162 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
       const month = Number(thisMonth.slice(5, 7)) - back;
       const first = month >= 1 ? isoOf(year, month, 1) : isoOf(year - 1, month + 12, 1);
       if (first > today) continue;
-      await enter(maple, first, [{ description: 'Warehouse rent, 1200 Industrial Blvd', accountId: account('6000'), quantity: null, unitPrice: null, amountCents: BigInt(850000) }], { vendorRef: `MIP-${first.slice(0, 7)}` });
-      await enter(power, addDays(first, 4), [{ description: 'Electric service', accountId: account('6100'), quantity: null, unitPrice: null, amountCents: BigInt(between(118000, 164000)) }], { vendorRef: `CPL-${first.slice(0, 7)}` });
+      await enter(
+        maple,
+        first,
+        [
+          {
+            description: 'Warehouse rent, 1200 Industrial Blvd',
+            accountId: account('6000'),
+            quantity: null,
+            unitPrice: null,
+            amountCents: BigInt(850000),
+          },
+        ],
+        { vendorRef: `MIP-${first.slice(0, 7)}` },
+      );
+      await enter(
+        power,
+        addDays(first, 4),
+        [
+          {
+            description: 'Electric service',
+            accountId: account('6100'),
+            quantity: null,
+            unitPrice: null,
+            amountCents: BigInt(between(118000, 164000)),
+          },
+        ],
+        { vendorRef: `CPL-${first.slice(0, 7)}` },
+      );
     }
 
     // Packaging each month; the latest one is matched to a warehouse purchase order and over by 40 units.
     for (let back = 3; back >= 1; back -= 1) {
-      await enter(ridgeway, addDays(today, -back * 30), [
-        { description: 'Shipping boxes, 12 by 12 by 8', accountId: account('5200'), quantity: String(between(1500, 2600)), unitPrice: '0.6400', amountCents: null, unitLabel: 'each' },
-        { description: 'Stretch film, 18 in', accountId: account('5200'), quantity: String(between(20, 36)), unitPrice: '24.5000', amountCents: null, unitLabel: 'roll' },
-      ], { vendorRef: `RP-${5500 + back}` });
+      await enter(
+        ridgeway,
+        addDays(today, -back * 30),
+        [
+          {
+            description: 'Shipping boxes, 12 by 12 by 8',
+            accountId: account('5200'),
+            quantity: String(between(1500, 2600)),
+            unitPrice: '0.6400',
+            amountCents: null,
+            unitLabel: 'each',
+          },
+          {
+            description: 'Stretch film, 18 in',
+            accountId: account('5200'),
+            quantity: String(between(20, 36)),
+            unitPrice: '24.5000',
+            amountCents: null,
+            unitLabel: 'roll',
+          },
+        ],
+        { vendorRef: `RP-${5500 + back}` },
+      );
     }
     const [poLine] = await searchPoLines(owner, 'HRB-FLTR-100', 1);
-    const packagingLines: BillLineInput[] = [{ description: 'Shipping boxes, 12 by 12 by 8', accountId: account('5200'), quantity: '1800', unitPrice: '0.6400', amountCents: null, unitLabel: 'each' }];
+    const packagingLines: BillLineInput[] = [
+      {
+        description: 'Shipping boxes, 12 by 12 by 8',
+        accountId: account('5200'),
+        quantity: '1800',
+        unitPrice: '0.6400',
+        amountCents: null,
+        unitLabel: 'each',
+      },
+    ];
     if (poLine) {
       const billed = String(poLine.receivedQty + 40);
       const price = poLine.unitCostCents ? centsToInput(poLine.unitCostCents) : '3.78';
-      packagingLines.push({ description: `${poLine.productName ?? 'Paper filters'} for Harbor Roast`, accountId: account('5200'), quantity: billed, unitPrice: price, amountCents: null, unitLabel: 'case', wmsPoLineId: poLine.id, wmsPoCode: poLine.poCode });
+      packagingLines.push({
+        description: `${poLine.productName ?? 'Paper filters'} for Harbor Roast`,
+        accountId: account('5200'),
+        quantity: billed,
+        unitPrice: price,
+        amountCents: null,
+        unitLabel: 'case',
+        wmsPoLineId: poLine.id,
+        wmsPoCode: poLine.poCode,
+      });
     }
-    const packaging = await enter(ridgeway, addDays(today, -3), packagingLines, { vendorRef: 'RP-5521', memo: 'Filters came in on the Harbor Roast purchase order.', approve: false });
-    const pdf = await billPdf('Ridgeway Packaging  Invoice RP-5521', ['Bill to: KitStak Fulfillment', `Date: ${addDays(today, -3)}`, 'Shipping boxes 12x12x8, 1800 at 0.64', poLine ? `${poLine.productName ?? 'Filters'}, ${poLine.receivedQty + 40}` : '', 'Terms: Net 30']);
-    await uploadBillFile(bookkeeper, { billId: packaging.id, name: 'ridgeway-rp-5521.pdf', contentType: 'application/pdf', bytes: pdf });
+    const packaging = await enter(ridgeway, addDays(today, -3), packagingLines, {
+      vendorRef: 'RP-5521',
+      memo: 'Filters came in on the Harbor Roast purchase order.',
+      approve: false,
+    });
+    const pdf = await billPdf('Ridgeway Packaging  Invoice RP-5521', [
+      'Bill to: KitStak Fulfillment',
+      `Date: ${addDays(today, -3)}`,
+      'Shipping boxes 12x12x8, 1800 at 0.64',
+      poLine ? `${poLine.productName ?? 'Filters'}, ${poLine.receivedQty + 40}` : '',
+      'Terms: Net 30',
+    ]);
+    await uploadBillFile(bookkeeper, {
+      billId: packaging.id,
+      name: 'ridgeway-rp-5521.pdf',
+      contentType: 'application/pdf',
+      bytes: pdf,
+    });
 
     // A third bill waiting for approval, and a small waste bill the auto approve rule approves.
-    await enter(clearline, addDays(today, -2), [{ description: 'Dumpster swap and haul, two pulls', accountId: account('6950'), quantity: null, unitPrice: null, amountCents: BigInt(68500) }], { vendorRef: 'CW-8812', approve: false });
-    await enter(clearline, addDays(today, -9), [{ description: 'Cardboard recycling pickup', accountId: account('6950'), quantity: null, unitPrice: null, amountCents: BigInt(18500) }], { vendorRef: 'CW-8790' });
+    await enter(
+      clearline,
+      addDays(today, -2),
+      [
+        {
+          description: 'Dumpster swap and haul, two pulls',
+          accountId: account('6950'),
+          quantity: null,
+          unitPrice: null,
+          amountCents: BigInt(68500),
+        },
+      ],
+      { vendorRef: 'CW-8812', approve: false },
+    );
+    await enter(
+      clearline,
+      addDays(today, -9),
+      [
+        {
+          description: 'Cardboard recycling pickup',
+          accountId: account('6950'),
+          quantity: null,
+          unitPrice: null,
+          amountCents: BigInt(18500),
+        },
+      ],
+      { vendorRef: 'CW-8790' },
+    );
 
     // A vendor credit for returned film, applied in part to an open Ridgeway bill.
-    const credit = await enter(ridgeway, addDays(today, -20), [{ description: 'Returned stretch film, 4 rolls damaged', accountId: account('5200'), quantity: '4', unitPrice: '24.5000', amountCents: null, unitLabel: 'roll' }], { vendorRef: 'RP-CM-118', kind: 'vendor_credit' });
+    const credit = await enter(
+      ridgeway,
+      addDays(today, -20),
+      [
+        {
+          description: 'Returned stretch film, 4 rolls damaged',
+          accountId: account('5200'),
+          quantity: '4',
+          unitPrice: '24.5000',
+          amountCents: null,
+          unitLabel: 'roll',
+        },
+      ],
+      { vendorRef: 'RP-CM-118', kind: 'vendor_credit' },
+    );
 
     // Pay what is old enough: one by one for rent and power, then a pay run for labor and freight.
-    const open = await db.execute<{ id: string; vendor_id: string; balance: string; due: string; kind: string; pay_on: string | null }>(
+    const open = await db.execute<{
+      id: string;
+      vendor_id: string;
+      balance: string;
+      due: string;
+      kind: string;
+      pay_on: string | null;
+    }>(
       sql`select id, vendor_id, balance_cents::text as balance, coalesce(due_date, bill_date)::text as due, kind, pay_on::text from ledger.bills
            where org_id = ${orgId}::uuid and status in ('approved', 'scheduled') and deleted_at is null order by coalesce(due_date, bill_date), number`,
     );
@@ -230,10 +427,20 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     const old = open.rows.filter((row) => row.kind === 'bill' && row.due < addDays(today, -6));
     for (const row of old.filter((bill) => bill.vendor_id === maple || bill.vendor_id === power)) {
       const due = row.due;
-      await recordBillPayment(bookkeeper, { vendorId: row.vendor_id, paidOn: due, accountId: row.vendor_id === power ? card : checking, method: row.vendor_id === power ? 'card' : 'ach', reference: null, memo: null, applications: [{ billId: row.id, amountCents: BigInt(row.balance) }] });
+      await recordBillPayment(bookkeeper, {
+        vendorId: row.vendor_id,
+        paidOn: due,
+        accountId: row.vendor_id === power ? card : checking,
+        method: row.vendor_id === power ? 'card' : 'ach',
+        reference: null,
+        memo: null,
+        applications: [{ billId: row.id, amountCents: BigInt(row.balance) }],
+      });
       payments += 1;
     }
-    const runItems = old.filter((bill) => bill.vendor_id === agency || bill.vendor_id === bluewater || bill.vendor_id === clearline);
+    const runItems = old.filter(
+      (bill) => bill.vendor_id === agency || bill.vendor_id === bluewater || bill.vendor_id === clearline,
+    );
     const byWeek = new Map<string, typeof runItems>();
     for (const row of runItems) {
       const week = mondayOf(row.due);
@@ -242,7 +449,13 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     for (const items of byWeek.values()) {
       // Paid on the latest due date of the week's bills: on or after every bill date, never after today.
       const latest = items.reduce((max, row) => (row.due > max ? row.due : max), items[0]!.due);
-      const run = await runPayRun(bookkeeper, { paidOn: latest > today ? today : latest, accountId: checking, method: 'check', memo: null, items: items.map((row) => ({ billId: row.id, amountCents: BigInt(row.balance) })) });
+      const run = await runPayRun(bookkeeper, {
+        paidOn: latest > today ? today : latest,
+        accountId: checking,
+        method: 'check',
+        memo: null,
+        items: items.map((row) => ({ billId: row.id, amountCents: BigInt(row.balance) })),
+      });
       payments += run.payments.length;
     }
 
@@ -250,7 +463,8 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     const left = await db.execute<{ id: string; due: string }>(
       sql`select id, coalesce(due_date, bill_date)::text as due from ledger.bills where org_id = ${orgId}::uuid and kind = 'bill' and status = 'approved' and deleted_at is null order by coalesce(due_date, bill_date) desc, number limit 2`,
     );
-    for (const row of left.rows) await scheduleBill(bookkeeper, row.id, row.due > today ? row.due : addDays(today, 3));
+    for (const row of left.rows)
+      await scheduleBill(bookkeeper, row.id, row.due > today ? row.due : addDays(today, 3));
 
     // Checks: AP aging equals AP for several dates, the receipt match flags the over billed line, the queue is as planned.
     const dates = [today, addDays(today, -15), addDays(today, -45), addDays(today, -90)];
@@ -261,7 +475,9 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
       if (aged.totalCents !== (await apBalanceAsOf(owner, date))) agingTies = false;
     }
     const report = await apAgingReport(owner, today);
-    const flagged = await db.execute<{ flagged: boolean | null }>(sql`select (checks -> 'receipt' ->> 'flagged')::boolean as flagged from ledger.bills where org_id = ${orgId}::uuid and id = ${packaging.id}::uuid`);
+    const flagged = await db.execute<{ flagged: boolean | null }>(
+      sql`select (checks -> 'receipt' ->> 'flagged')::boolean as flagged from ledger.bills where org_id = ${orgId}::uuid and id = ${packaging.id}::uuid`,
+    );
     const counts = await db.execute<{ waiting: number; scheduled: number; credits: number; auto: number }>(
       sql`select count(*) filter (where status = 'draft' and approval_requested_at is not null)::int as waiting, count(*) filter (where status = 'scheduled')::int as scheduled,
                  count(*) filter (where kind = 'vendor_credit' and status <> 'void')::int as credits, count(*) filter (where auto_approved)::int as auto

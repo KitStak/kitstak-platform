@@ -17,14 +17,14 @@ The bell in the header shows how many notifications you haven't read. Open it fo
 
 The **Notifications** page lists them all.
 
-| Control | What it does |
-| --- | --- |
-| **All**, **Unread** | Show everything or only unread ones, with the unread count. |
+| Control                      | What it does                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| **All**, **Unread**          | Show everything or only unread ones, with the unread count.                                       |
 | **All types** and type chips | Filter by kind, such as waves, imports, exports, jobs, orders, receiving, counts or integrations. |
-| Severity | **Any severity**, **Needs attention**, **Success** or **Info**. |
-| Date | **Any time**, **Today**, **Last 7 days** or **Last 30 days**. |
-| **Mark all read** | Marks every notification as read. |
-| **Clear read** | Deletes every read notification. Unread ones are kept. This can't be undone. |
+| Severity                     | **Any severity**, **Needs attention**, **Success** or **Info**.                                   |
+| Date                         | **Any time**, **Today**, **Last 7 days** or **Last 30 days**.                                     |
+| **Mark all read**            | Marks every notification as read.                                                                 |
+| **Clear read**               | Deletes every read notification. Unread ones are kept. This can't be undone.                      |
 
 Select a notification to open the screen it is about; it is marked read. Each one also has buttons to mark it read or delete it. A notification that reports shortages, skipped items or failures always shows as needing attention, even when the work itself finished.
 
@@ -32,12 +32,12 @@ Select a notification to open the screen it is about; it is marked read. Each on
 
 Open the user menu in the header and select **My profile**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Display name** | Shown in the header, on tasks and in change logs. Up to 80 characters. | Yes |
-| **First name**, **Last name** | Up to 60 characters each. | Yes |
-| **Email** | Used to sign in. | Yes |
-| **Current password** | Shown when you change the email: confirm it's you. | When the email changes |
+| Field                         | What it does                                                           | Required               |
+| ----------------------------- | ---------------------------------------------------------------------- | ---------------------- |
+| **Display name**              | Shown in the header, on tasks and in change logs. Up to 80 characters. | Yes                    |
+| **First name**, **Last name** | Up to 60 characters each.                                              | Yes                    |
+| **Email**                     | Used to sign in.                                                       | Yes                    |
+| **Current password**          | Shown when you change the email: confirm it's you.                     | When the email changes |
 
 Select **Update my profile**. The page also shows your roles, user type, client access and when your password last changed.
 
@@ -55,10 +55,10 @@ Every other device is signed out. The browser you are using stays signed in. Aft
 
 Select **My settings** in the user menu.
 
-| Field | Options |
-| --- | --- |
-| **Date format** | Pick a format from the list. New users start on the company default. |
-| **Time format** | **12 hour**, such as 4:05 PM, or **24 hour**, such as 16:05. |
+| Field             | Options                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| **Date format**   | Pick a format from the list. New users start on the company default.   |
+| **Time format**   | **12 hour**, such as 4:05 PM, or **24 hour**, such as 16:05.           |
 | **Number format** | **Thousand separator** (1,025.00) or **Decimal separator** (1.025,00). |
 
 A preview shows a sample date and number in your formats. Select **Save and apply changes**: every grid and summary uses the new formats. The time zone is shown too; it is set by your warehouse, and only an administrator can change it.

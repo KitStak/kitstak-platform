@@ -1,7 +1,15 @@
 import { COMPANY_COST_CATEGORIES as LEDGER_CATEGORIES } from '@kitstak/ledger-bridge';
 import { describe, expect, it } from 'vitest';
 import { COMPANY_COST_CATEGORIES, isCompanyCostCategory } from './constants';
-import { averageMonths, dueRuns, nextRunDate, overheadMonths, repeatRef, repeatRefMonth, runDateFor } from './overhead';
+import {
+  averageMonths,
+  dueRuns,
+  nextRunDate,
+  overheadMonths,
+  repeatRef,
+  repeatRefMonth,
+  runDateFor,
+} from './overhead';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const none = new Set<string>();
@@ -73,7 +81,13 @@ describe('due runs', () => {
   });
 
   it('catches up at most the limit, oldest first', () => {
-    const { runs } = dueRuns({ startsOn: '2024-01-01', endsOn: null, dayOfMonth: null }, '2026-06-30', none, none, 12);
+    const { runs } = dueRuns(
+      { startsOn: '2024-01-01', endsOn: null, dayOfMonth: null },
+      '2026-06-30',
+      none,
+      none,
+      12,
+    );
     expect(runs).toHaveLength(12);
     expect(runs[0]?.month).toBe('2024-01-01');
   });
@@ -81,20 +95,50 @@ describe('due runs', () => {
 
 describe('next run date', () => {
   it('is the oldest run still due', () => {
-    expect(nextRunDate({ startsOn: '2026-01-01', endsOn: null, dayOfMonth: 3 }, '2026-02-10', new Set(['2026-01-01']), none)).toBe('2026-02-03');
+    expect(
+      nextRunDate(
+        { startsOn: '2026-01-01', endsOn: null, dayOfMonth: 3 },
+        '2026-02-10',
+        new Set(['2026-01-01']),
+        none,
+      ),
+    ).toBe('2026-02-03');
   });
 
   it('is the next run after today when nothing is due', () => {
-    expect(nextRunDate({ startsOn: '2026-01-01', endsOn: null, dayOfMonth: 20 }, '2026-02-10', new Set(['2026-01-01']), none)).toBe('2026-02-20');
-    expect(nextRunDate({ startsOn: '2026-01-01', endsOn: null, dayOfMonth: 3 }, '2026-02-10', new Set(['2026-01-01', '2026-02-01']), none)).toBe('2026-03-03');
+    expect(
+      nextRunDate(
+        { startsOn: '2026-01-01', endsOn: null, dayOfMonth: 20 },
+        '2026-02-10',
+        new Set(['2026-01-01']),
+        none,
+      ),
+    ).toBe('2026-02-20');
+    expect(
+      nextRunDate(
+        { startsOn: '2026-01-01', endsOn: null, dayOfMonth: 3 },
+        '2026-02-10',
+        new Set(['2026-01-01', '2026-02-01']),
+        none,
+      ),
+    ).toBe('2026-03-03');
   });
 
   it('waits for a start date in the future', () => {
-    expect(nextRunDate({ startsOn: '2026-05-15', endsOn: null, dayOfMonth: 1 }, '2026-02-10', none, none)).toBe('2026-06-01');
+    expect(
+      nextRunDate({ startsOn: '2026-05-15', endsOn: null, dayOfMonth: 1 }, '2026-02-10', none, none),
+    ).toBe('2026-06-01');
   });
 
   it('is null once it has ended', () => {
-    expect(nextRunDate({ startsOn: '2026-01-01', endsOn: '2026-02-05', dayOfMonth: 3 }, '2026-02-10', new Set(['2026-01-01', '2026-02-01']), none)).toBeNull();
+    expect(
+      nextRunDate(
+        { startsOn: '2026-01-01', endsOn: '2026-02-05', dayOfMonth: 3 },
+        '2026-02-10',
+        new Set(['2026-01-01', '2026-02-01']),
+        none,
+      ),
+    ).toBeNull();
   });
 });
 

@@ -8,7 +8,15 @@ import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { overheadReport, type OverheadLine } from '@/server/domain/overhead-report';
 import type { LedgerPage } from '@/server/page';
 import { formatIsoDate } from '@/lib/dates';
@@ -18,11 +26,40 @@ import { PrintButton } from './period-picker';
 import { ReportFilters } from './report-filters';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const shortMonth = (month: string) => `${SHORT[Number(month.slice(5, 7)) - 1]} ${month.slice(2, 4)}`;
 const longMonth = (month: string) => `${LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
-function Grid({ label, testId, lines, total, months, currentMonth, nameHeader }: { readonly label: string; readonly testId: string; readonly lines: readonly (OverheadLine & { readonly sub?: string })[]; readonly total?: OverheadLine; readonly months: readonly string[]; readonly currentMonth: string; readonly nameHeader: string }) {
+function Grid({
+  label,
+  testId,
+  lines,
+  total,
+  months,
+  currentMonth,
+  nameHeader,
+}: {
+  readonly label: string;
+  readonly testId: string;
+  readonly lines: readonly (OverheadLine & { readonly sub?: string })[];
+  readonly total?: OverheadLine;
+  readonly months: readonly string[];
+  readonly currentMonth: string;
+  readonly nameHeader: string;
+}) {
   return (
     <Table aria-label={label} data-testid={testId}>
       <TableHead>
@@ -79,7 +116,13 @@ function Grid({ label, testId, lines, total, months, currentMonth, nameHeader }:
   );
 }
 
-export async function OverheadReportPage({ page, query }: { readonly page: LedgerPage; readonly query: Readonly<Record<string, string | undefined>> }) {
+export async function OverheadReportPage({
+  page,
+  query,
+}: {
+  readonly page: LedgerPage;
+  readonly query: Readonly<Record<string, string | undefined>>;
+}) {
   const report = await overheadReport(page.ctx, { through: query.through });
   const csv = `/api/v1/reports/overhead.csv?through=${encodeURIComponent(report.through)}`;
   const oldest = report.months[report.months.length - 1]!;
@@ -98,17 +141,40 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
           </ButtonLink>
           <PrintButton />
           {page.can('export:run') ? (
-            <DownloadLink href={csv} icon={<Download aria-hidden className="size-4" />} testId="export-overhead">
+            <DownloadLink
+              href={csv}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="export-overhead"
+            >
               CSV
             </DownloadLink>
           ) : null}
         </div>
       }
     >
-      <ReportFilters path="/reports/overhead" filters={[{ kind: 'select', key: 'through', label: 'Through', value: report.through, options: report.throughChoices.map((month) => ({ value: month, label: longMonth(month) })) }]} />
+      <ReportFilters
+        path="/reports/overhead"
+        filters={[
+          {
+            kind: 'select',
+            key: 'through',
+            label: 'Through',
+            value: report.through,
+            options: report.throughChoices.map((month) => ({ value: month, label: longMonth(month) })),
+          },
+        ]}
+      />
       <div className="flex flex-col gap-4">
         <Panel title="By category" bodyClassName="p-0">
-          <Grid label="Overhead by category and month" testId="overhead-categories" lines={report.categories} total={report.total} months={report.months} currentMonth={report.currentMonth} nameHeader="Category" />
+          <Grid
+            label="Overhead by category and month"
+            testId="overhead-categories"
+            lines={report.categories}
+            total={report.total}
+            months={report.months}
+            currentMonth={report.currentMonth}
+            nameHeader="Category"
+          />
           <p className="border-t border-border-subtle px-4 py-3 text-sm text-fg-secondary">{averageWords}</p>
         </Panel>
         <Panel title="By account" bodyClassName="p-0">
@@ -125,7 +191,11 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
             <Grid
               label="Overhead by account and month"
               testId="overhead-accounts"
-              lines={report.accounts.map((line) => ({ ...line, label: `${line.number} ${line.label}`, sub: line.archived ? `${line.category}, archived` : line.category }))}
+              lines={report.accounts.map((line) => ({
+                ...line,
+                label: `${line.number} ${line.label}`,
+                sub: line.archived ? `${line.category}, archived` : line.category,
+              }))}
               months={report.months}
               currentMonth={report.currentMonth}
               nameHeader="Account"
@@ -135,7 +205,11 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
         <Panel title="Recurring bills still to come" bodyClassName="p-0">
           {report.recurring.length === 0 ? (
             <p className="p-4 text-sm text-fg-secondary">
-              No recurring bills. Add the rent or insurance on <Link href={routes.recurringBills()} className="underline">Recurring bills</Link> and each run makes a draft bill for someone to check and approve.
+              No recurring bills. Add the rent or insurance on{' '}
+              <Link href={routes.recurringBills()} className="underline">
+                Recurring bills
+              </Link>{' '}
+              and each run makes a draft bill for someone to check and approve.
             </p>
           ) : (
             <>
@@ -153,7 +227,10 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
                   {report.recurring.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell>
-                        <Link href={routes.recurringBill(row.id)} className="font-medium text-fg hover:underline">
+                        <Link
+                          href={routes.recurringBill(row.id)}
+                          className="font-medium text-fg hover:underline"
+                        >
                           {row.name}
                         </Link>
                         <span className="block text-xs text-fg-muted">
@@ -169,16 +246,20 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
                   ))}
                 </TableBody>
               </Table>
-              <p className="border-t border-border-subtle px-4 py-3 text-sm font-medium text-fg tabular-nums">About {formatCents(report.recurringMonthlyCents)} a month. A weekly bill counts 52 runs a year, a quarterly one a third of a run.</p>
+              <p className="border-t border-border-subtle px-4 py-3 text-sm font-medium text-fg tabular-nums">
+                About {formatCents(report.recurringMonthlyCents)} a month. A weekly bill counts 52 runs a
+                year, a quarterly one a third of a run.
+              </p>
             </>
           )}
         </Panel>
         <Panel title="How we got this">
           <div className="flex flex-col gap-2 text-sm text-fg-secondary" data-testid="overhead-how">
             <p>
-              Overhead is every posted line on an expense account that is in a company cost category: rent, utilities, equipment, salaried staff,
-              insurance or other. Bills, expenses, journal entries and payroll runs all count, net of any credit, by the month they are booked in, the
-              same way the profit and loss counts them. Sample entries are left out.
+              Overhead is every posted line on an expense account that is in a company cost category: rent,
+              utilities, equipment, salaried staff, insurance or other. Bills, expenses, journal entries and
+              payroll runs all count, net of any credit, by the month they are booked in, the same way the
+              profit and loss counts them. Sample entries are left out.
             </p>
             <p>
               {report.accounts.length === 0
@@ -186,7 +267,12 @@ export async function OverheadReportPage({ page, query }: { readonly page: Ledge
                 : `The accounts that count: ${report.accounts.map((line) => `${line.number} ${line.label} (${line.category})`).join('; ')}.`}
             </p>
             <p>
-              To put an account in a category, open <Link href="/settings/accounts" className="underline">Settings, Chart of accounts</Link>, edit the account and pick its Pulse cost category. Accounts in a job category like freight or supplies stay out: Pulse counts them against the job.
+              To put an account in a category, open{' '}
+              <Link href="/settings/accounts" className="underline">
+                Settings, Chart of accounts
+              </Link>
+              , edit the account and pick its Pulse cost category. Accounts in a job category like freight or
+              supplies stay out: Pulse counts them against the job.
             </p>
           </div>
         </Panel>

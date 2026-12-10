@@ -32,7 +32,22 @@ export interface OutputCellProps {
 }
 
 export const OutputCell = forwardRef<HTMLInputElement, OutputCellProps>(function OutputCell(
-  { value, onChange, label, planned, builtBefore = '0', onEnter, onShiftEnter, onCommit, lockedReason, disabled, what = 'qty', size = 'md', className, 'data-testid': testId },
+  {
+    value,
+    onChange,
+    label,
+    planned,
+    builtBefore = '0',
+    onEnter,
+    onShiftEnter,
+    onCommit,
+    lockedReason,
+    disabled,
+    what = 'qty',
+    size = 'md',
+    className,
+    'data-testid': testId,
+  },
   ref,
 ) {
   const [touched, setTouched] = useState(false);
@@ -41,7 +56,13 @@ export const OutputCell = forwardRef<HTMLInputElement, OutputCellProps>(function
 
   if (lockedReason) {
     return (
-      <span className={cn('inline-flex h-8 items-center justify-end gap-1.5 rounded-md bg-[repeating-linear-gradient(135deg,var(--surface-sunken)_0_4px,transparent_4px_8px)] px-2 text-sm text-fg-muted tabular-nums', className)} data-testid={testId}>
+      <span
+        className={cn(
+          'inline-flex h-8 items-center justify-end gap-1.5 rounded-md bg-[repeating-linear-gradient(135deg,var(--surface-sunken)_0_4px,transparent_4px_8px)] px-2 text-sm text-fg-muted tabular-nums',
+          className,
+        )}
+        data-testid={testId}
+      >
         <LockIcon reason={lockedReason} />
         {value || '0'}
       </span>

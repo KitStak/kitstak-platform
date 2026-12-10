@@ -16,7 +16,17 @@ export function monthBeforeStart(month: IsoMonth, startDate: IsoDate | null): bo
   return Boolean(startDate && lastDayOfMonth(month) < startDate);
 }
 
-export function BeforeStartNotice({ programKey, month, startDate, what }: { readonly programKey: string; readonly month: IsoMonth; readonly startDate: IsoDate; readonly what: 'close' | 'bill' }) {
+export function BeforeStartNotice({
+  programKey,
+  month,
+  startDate,
+  what,
+}: {
+  readonly programKey: string;
+  readonly month: IsoMonth;
+  readonly startDate: IsoDate;
+  readonly what: 'close' | 'bill';
+}) {
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const params = useSearchParams();
@@ -28,15 +38,27 @@ export function BeforeStartNotice({ programKey, month, startDate, what }: { read
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border-subtle bg-sunken px-4 py-4" data-testid="before-start">
+    <div
+      className="flex items-start gap-3 rounded-xl border border-border-subtle bg-sunken px-4 py-4"
+      data-testid="before-start"
+    >
       <CalendarX2 aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
       <div className="flex flex-col items-start gap-1">
         <p className="text-sm font-medium text-fg">
-          {programKey} started {shortDate(startDate)}, so there is nothing to {what} for {monthShortName(month)}.
+          {programKey} started {shortDate(startDate)}, so there is nothing to {what} for{' '}
+          {monthShortName(month)}.
         </p>
         <p className="text-xs text-fg-muted">The first month is {monthShortName(first)}.</p>
-        <Button size="sm" variant="secondary" className="mt-2" onClick={openFirst} data-testid="before-start-open-first">
-          {what === 'close' ? `Open ${monthShortName(first)} close` : `View ${monthShortName(first)} statement`}
+        <Button
+          size="sm"
+          variant="secondary"
+          className="mt-2"
+          onClick={openFirst}
+          data-testid="before-start-open-first"
+        >
+          {what === 'close'
+            ? `Open ${monthShortName(first)} close`
+            : `View ${monthShortName(first)} statement`}
           <ArrowRight aria-hidden />
         </Button>
       </div>

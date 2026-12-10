@@ -9,9 +9,17 @@ import { todayInZone } from '@/server/domain/_shared';
 import { HoursExport, PeopleExport, SkillsExport } from './export-view';
 
 const READY_ELSEWHERE = [
-  { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import, set and adjust them on Time off, Balances.' },
+  {
+    name: 'Time off balances',
+    href: '/time-off?tab=balances',
+    detail: 'Import, set and adjust them on Time off, Balances.',
+  },
   { name: 'Attendance', href: '/attendance', detail: 'Download the CSV on Attendance, with your filters.' },
-  { name: 'Labor plan', href: '/plan', detail: 'Plan inputs download with certifications and skills above. The plan itself is on Plan.' },
+  {
+    name: 'Labor plan',
+    href: '/plan',
+    detail: 'Plan inputs download with certifications and skills above. The plan itself is on Plan.',
+  },
 ];
 
 /** `/export` (docs/crew/SPEC.md 6.1): every stream in its template columns. People, hours, punches, certifications, skills and plan inputs. */
@@ -21,9 +29,17 @@ export async function ExportPage() {
   if (!can('export:run')) return <BlockedPage title="Export" role={access.role} />;
   const options = await personFormOptions(ctx);
   return (
-    <Page title="Export" icon={<Download aria-hidden className="size-6 text-icon" />} subtitle="Download your Crew data as CSV files that open in Excel.">
+    <Page
+      title="Export"
+      icon={<Download aria-hidden className="size-6 text-icon" />}
+      subtitle="Download your Crew data as CSV files that open in Excel."
+    >
       <div className="flex flex-col gap-4">
-        <PeopleExport sites={options.sites} canSeePay={access.canSeePay} canSeePrivate={access.canSeePrivate} />
+        <PeopleExport
+          sites={options.sites}
+          canSeePay={access.canSeePay}
+          canSeePrivate={access.canSeePrivate}
+        />
         <HoursExport sites={options.sites} canSeePay={access.canSeePay} today={todayInZone('UTC')} />
         <SkillsExport sites={options.sites} />
         <Panel title="More files">

@@ -9,14 +9,24 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { expect, newFlowContext, request, test, type Browser, type BrowserContext, type Page, type TestInfo } from './support/test';
+import {
+  expect,
+  newFlowContext,
+  request,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type TestInfo,
+} from './support/test';
 import { one, resetToSeed } from './support/db';
 import { AUTH_STATE, BASE_URL, credentials } from './support/env';
 import { resetShots, shot } from './support/flow';
 
-
 async function expectNoPageScroll(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }
 
@@ -31,14 +41,25 @@ async function signedIn(browser: Browser, info: TestInfo, email: string): Promis
   if (!fresh) {
     const { password } = credentials();
     const api = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { origin: BASE_URL } });
-    const response = await api.post('/api/auth/sign-in/email', { data: { email, password, rememberMe: true }, timeout: 120_000 });
+    const response = await api.post('/api/auth/sign-in/email', {
+      data: { email, password, rememberMe: true },
+      timeout: 120_000,
+    });
     expect(response.ok(), `sign in as ${email} (HTTP ${response.status()})`).toBe(true);
     await mkdir(path.dirname(file), { recursive: true });
     await api.storageState({ path: file });
     await api.dispose();
   }
   const use = info.project.use;
-  return newFlowContext(browser, { storageState: file, baseURL: BASE_URL, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
+  return newFlowContext(browser, {
+    storageState: file,
+    baseURL: BASE_URL,
+    viewport: use.viewport ?? undefined,
+    colorScheme: use.colorScheme ?? undefined,
+    isMobile: use.isMobile,
+    hasTouch: use.hasTouch,
+    userAgent: use.userAgent,
+  });
 }
 
 /** A small real PNG (a gray square), the "photo of the bill". */
@@ -69,7 +90,12 @@ function photo(): Buffer {
   ihdr[9] = 0;
   const rows = Buffer.alloc((size + 1) * size, 0xb0);
   for (let y = 0; y < size; y += 1) rows[y * (size + 1)] = 0;
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 test.beforeEach(async () => {
@@ -77,7 +103,9 @@ test.beforeEach(async () => {
   await resetToSeed();
 });
 
-test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it, it is paid in a pay run', async ({ browser }, info) => {
+test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it, it is paid in a pay run', async ({
+  browser,
+}, info) => {
   const bookkeeper = await signedIn(browser, info, 'finance@kitstak.io');
   const approver = await signedIn(browser, info, 'ops.manager@kitstak.io');
   const books = await bookkeeper.newPage();
@@ -86,7 +114,9 @@ test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it,
     // 1. The bookkeeper enters the bill with a photo of it.
     await books.goto('/bills/new');
     await expect(books.getByTestId('bill-editor')).toBeVisible();
-    await books.getByTestId('bill-file-input').setInputFiles({ name: 'ridgeway-bill.png', mimeType: 'image/png', buffer: photo() });
+    await books
+      .getByTestId('bill-file-input')
+      .setInputFiles({ name: 'ridgeway-bill.png', mimeType: 'image/png', buffer: photo() });
     await expect(books.getByTestId('bill-files').getByRole('img')).toBeVisible();
     await books.getByRole('combobox', { name: 'Vendor' }).click();
     await books.keyboard.type('Ridgeway');
@@ -158,7 +188,9 @@ test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it,
   }
 });
 
-test('the approver sees the receipt match flag the seed bill that bills more than the warehouse received', async ({ browser }, info) => {
+test('the approver sees the receipt match flag the seed bill that bills more than the warehouse received', async ({
+  browser,
+}, info) => {
   const approver = await signedIn(browser, info, 'ops.manager@kitstak.io');
   const page = await approver.newPage();
   try {

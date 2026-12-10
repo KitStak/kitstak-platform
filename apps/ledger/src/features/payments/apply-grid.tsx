@@ -10,7 +10,17 @@ export interface ApplyRow {
   readonly amount: string;
 }
 
-export function ApplyGrid({ rows, errors, onChange, today }: { readonly rows: readonly ApplyRow[]; readonly errors: Readonly<Record<string, string>>; readonly onChange: (index: number, value: string) => void; readonly today?: string }) {
+export function ApplyGrid({
+  rows,
+  errors,
+  onChange,
+  today,
+}: {
+  readonly rows: readonly ApplyRow[];
+  readonly errors: Readonly<Record<string, string>>;
+  readonly onChange: (index: number, value: string) => void;
+  readonly today?: string;
+}) {
   return (
     <Table aria-label="Open invoices" data-testid="apply-grid">
       <TableHead>
@@ -32,15 +42,30 @@ export function ApplyGrid({ rows, errors, onChange, today }: { readonly rows: re
             <TableRow key={row.invoice.id} data-testid="apply-row">
               <TableCell>
                 <span className="font-medium whitespace-nowrap tabular-nums">{row.invoice.number}</span>
-                <span className="block text-xs text-fg-muted">Sent {formatIsoDate(row.invoice.issueDate)}</span>
+                <span className="block text-xs text-fg-muted">
+                  Sent {formatIsoDate(row.invoice.issueDate)}
+                </span>
                 {/* On a phone the Due and In dispute columns fold in here, so the row fits without scrolling sideways. */}
-                <span className={`block text-xs sm:hidden ${late ? 'text-warning-text' : 'text-fg-muted'}`}>Due {formatIsoDate(row.invoice.dueDate ?? row.invoice.issueDate)}</span>
-                {BigInt(row.invoice.disputedCents) > BigInt(0) ? <span className="block text-xs text-warning-text sm:hidden">{formatCents(row.invoice.disputedCents)} in dispute</span> : null}
+                <span className={`block text-xs sm:hidden ${late ? 'text-warning-text' : 'text-fg-muted'}`}>
+                  Due {formatIsoDate(row.invoice.dueDate ?? row.invoice.issueDate)}
+                </span>
+                {BigInt(row.invoice.disputedCents) > BigInt(0) ? (
+                  <span className="block text-xs text-warning-text sm:hidden">
+                    {formatCents(row.invoice.disputedCents)} in dispute
+                  </span>
+                ) : null}
               </TableCell>
-              <TableCell className={`hidden tabular-nums sm:table-cell ${late ? 'text-warning-text' : ''}`}>{formatIsoDate(row.invoice.dueDate ?? row.invoice.issueDate)}</TableCell>
+              <TableCell className={`hidden tabular-nums sm:table-cell ${late ? 'text-warning-text' : ''}`}>
+                {formatIsoDate(row.invoice.dueDate ?? row.invoice.issueDate)}
+              </TableCell>
               <TableCell numeric>{formatCents(row.invoice.balanceCents)}</TableCell>
               <TableCell numeric className="hidden sm:table-cell">
-                {BigInt(row.invoice.disputedCents) > BigInt(0) ? formatCents(row.invoice.disputedCents) : <span className="text-fg-muted">None</span>}</TableCell>
+                {BigInt(row.invoice.disputedCents) > BigInt(0) ? (
+                  formatCents(row.invoice.disputedCents)
+                ) : (
+                  <span className="text-fg-muted">None</span>
+                )}
+              </TableCell>
               <TableCell numeric>
                 <div className="ml-auto flex flex-col items-end gap-1 sm:w-40">
                   <div className="flex items-center gap-1">

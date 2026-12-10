@@ -20,7 +20,10 @@ const loadProgram = cache(async (key: string) => {
 });
 
 /** The project view of the program (statuses, members for shared views), its variants, builds of today minus 14 to plus 14 days, and the org people. */
-async function loadTabData(ctx: Awaited<ReturnType<typeof loadProgram>>['ctx'], program: { readonly id: string; readonly key: string }) {
+async function loadTabData(
+  ctx: Awaited<ReturnType<typeof loadProgram>>['ctx'],
+  program: { readonly id: string; readonly key: string },
+) {
   const [project, variants, builds, people] = await Promise.all([
     getProjectDetail(ctx, { id: program.id }),
     listVariants(ctx, program.key, { includeRetired: true }),
@@ -30,11 +33,17 @@ async function loadTabData(ctx: Awaited<ReturnType<typeof loadProgram>>['ctx'], 
   return { project, variants, builds, people, loadedAt: Date.now() };
 }
 
-export async function generateMetadata({ params }: { readonly params: Promise<{ key: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  readonly params: Promise<{ key: string }>;
+}): Promise<Metadata> {
   const { key } = await params;
   const { program } = await loadProgram(decodeURIComponent(key));
   // Tabs read "Builds · Glove kits · KitStak Projects"; the overview reads "Glove kits · Overview".
-  return { title: { default: `${program.name} · Overview`, template: `%s · ${program.name} · KitStak Projects` } };
+  return {
+    title: { default: `${program.name} · Overview`, template: `%s · ${program.name} · KitStak Projects` },
+  };
 }
 
 /**
@@ -42,14 +51,28 @@ export async function generateMetadata({ params }: { readonly params: Promise<{ 
  * plus 14 days (never every build). Seeds ProgramProvider and ProjectProvider so shared views and
  * the task drawer work, records the visit and kicks the lazy program sweep (4.9).
  */
-export default async function ProgramLayout({ children, params }: { readonly children: React.ReactNode; readonly params: Promise<{ key: string }> }) {
+export default async function ProgramLayout({
+  children,
+  params,
+}: {
+  readonly children: React.ReactNode;
+  readonly params: Promise<{ key: string }>;
+}) {
   const { key } = await params;
   const { ctx, program } = await loadProgram(decodeURIComponent(key));
-  const [{ project, variants, builds, people, loadedAt }] = await Promise.all([loadTabData(ctx, program), recordVisit(ctx, 'project', program.id)]);
+  const [{ project, variants, builds, people, loadedAt }] = await Promise.all([
+    loadTabData(ctx, program),
+    recordVisit(ctx, 'project', program.id),
+  ]);
   scheduleProgramSweep(ctx);
   return (
     <ProgramProvider initial={program} initialVariants={variants} loadedAt={loadedAt}>
-      <ProjectProvider initial={project} initialTasks={builds.items} initialPeople={people} loadedAt={loadedAt}>
+      <ProjectProvider
+        initial={project}
+        initialTasks={builds.items}
+        initialPeople={people}
+        loadedAt={loadedAt}
+      >
         <ProgramFrame>{children}</ProgramFrame>
       </ProjectProvider>
     </ProgramProvider>

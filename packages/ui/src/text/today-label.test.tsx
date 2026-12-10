@@ -18,7 +18,9 @@ describe('todayLabel (F-69)', () => {
   });
 
   it('falls back to the runtime zone for a missing or unknown zone', () => {
-    const local = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(evening);
+    const local = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
+      evening,
+    );
     expect(todayLabel(evening, null)).toBe(local);
     expect(todayLabel(evening, 'Not/AZone')).toBe(local);
   });

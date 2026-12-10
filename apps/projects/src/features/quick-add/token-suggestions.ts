@@ -74,28 +74,43 @@ function isSubsequence(q: string, word: string): boolean {
  * Exact word, then prefix of any word (first name, last name, initials), then substring, then
  * fuzzy (one typo, or letters in order) so near misses still show up.
  */
-function rank<T>(items: readonly T[], partial: string, keys: (item: T) => readonly string[], limit: number): T[] {
+function rank<T>(
+  items: readonly T[],
+  partial: string,
+  keys: (item: T) => readonly string[],
+  limit: number,
+): T[] {
   const q = squash(partial);
   if (!q) return items.slice(0, limit);
   const scored: { item: T; score: number }[] = [];
   for (const item of items) {
-    const words = keys(item).flatMap((key) => [key, ...key.split(/[\s._-]+/)]).map(squash).filter(Boolean);
+    const words = keys(item)
+      .flatMap((key) => [key, ...key.split(/[\s._-]+/)])
+      .map(squash)
+      .filter(Boolean);
     // Fuzzy tiers look at single words only, so "maya" never matches across "Marcus Oyelaran".
-    const parts = keys(item).flatMap((key) => key.split(/[\s._-]+/)).map(squash).filter(Boolean);
+    const parts = keys(item)
+      .flatMap((key) => key.split(/[\s._-]+/))
+      .map(squash)
+      .filter(Boolean);
     const score = words.some((w) => w === q)
       ? 0
       : words.some((w) => w.startsWith(q))
         ? 1
         : words.some((w) => w.includes(q))
           ? 2
-          : q.length >= 3 && parts.some((w) => withinOneEdit(q, w.slice(0, q.length + 1)) || withinOneEdit(q, w))
+          : q.length >= 3 &&
+              parts.some((w) => withinOneEdit(q, w.slice(0, q.length + 1)) || withinOneEdit(q, w))
             ? 3
             : q.length >= 3 && parts.some((w) => w[0] === q[0] && isSubsequence(q, w))
               ? 4
               : -1;
     if (score >= 0) scored.push({ item, score });
   }
-  return scored.sort((a, b) => a.score - b.score).map((entry) => entry.item).slice(0, limit);
+  return scored
+    .sort((a, b) => a.score - b.score)
+    .map((entry) => entry.item)
+    .slice(0, limit);
 }
 
 /** "Jonah Okafor" → "JO". */
@@ -118,8 +133,18 @@ export function suggestFor(
   limit = 6,
 ): Suggestion[] {
   if (token.sigil === '@') {
-    const people = rank(data.people, token.partial, (p) => [p.name, initials(p.name), p.email?.split('@')[0] ?? ''], limit);
-    const out: Suggestion[] = people.map((p) => ({ id: p.id, label: p.name, detail: p.email ?? undefined, insert: `@${p.name.trim().replace(/\s+/g, '.')}` }));
+    const people = rank(
+      data.people,
+      token.partial,
+      (p) => [p.name, initials(p.name), p.email?.split('@')[0] ?? ''],
+      limit,
+    );
+    const out: Suggestion[] = people.map((p) => ({
+      id: p.id,
+      label: p.name,
+      detail: p.email ?? undefined,
+      insert: `@${p.name.trim().replace(/\s+/g, '.')}`,
+    }));
     if (data.meId && 'me'.startsWith(squash(token.partial)) && !out.some((s) => s.id === data.meId)) {
       out.unshift({ id: data.meId, label: 'Me', detail: 'Assign to yourself', insert: '@me' });
     }
@@ -127,18 +152,36 @@ export function suggestFor(
   }
   if (token.sigil === '#') {
     const labels = rank(data.labels, token.partial, (l) => [l.name], limit);
-    const out: Suggestion[] = labels.map((l) => ({ id: l.id, label: l.name, insert: `#${l.name.trim().replace(/\s+/g, '-')}` }));
+    const out: Suggestion[] = labels.map((l) => ({
+      id: l.id,
+      label: l.name,
+      insert: `#${l.name.trim().replace(/\s+/g, '-')}`,
+    }));
     const typed = token.partial.trim();
     if (typed && !data.labels.some((l) => squash(l.name) === squash(typed))) {
-      out.push({ id: `new:${typed}`, label: `Create label “${typed.replace(/[-_]+/g, ' ')}”`, detail: 'New', insert: `#${typed}` });
+      out.push({
+        id: `new:${typed}`,
+        label: `Create label “${typed.replace(/[-_]+/g, ' ')}”`,
+        detail: 'New',
+        insert: `#${typed}`,
+      });
     }
     return out.slice(0, limit);
   }
-  return rank(data.projects, token.partial, (p) => [p.key, p.name], limit).map((p) => ({ id: p.id, label: p.name, detail: p.key, insert: `+${p.key}` }));
+  return rank(data.projects, token.partial, (p) => [p.key, p.name], limit).map((p) => ({
+    id: p.id,
+    label: p.name,
+    detail: p.key,
+    insert: `+${p.key}`,
+  }));
 }
 
 /** Replace the active word with the suggestion (plus a trailing space). Returns the new text and caret. */
-export function applySuggestion(text: string, token: ActiveToken, suggestion: Suggestion): { text: string; caret: number } {
+export function applySuggestion(
+  text: string,
+  token: ActiveToken,
+  suggestion: Suggestion,
+): { text: string; caret: number } {
   const after = text.slice(token.end);
   const spacer = after.startsWith(' ') ? '' : ' ';
   const next = `${text.slice(0, token.start)}${suggestion.insert}${spacer}${after}`;

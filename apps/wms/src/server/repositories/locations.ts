@@ -678,16 +678,14 @@ async function writeCapacities(
         fieldErrors: { [`productCapacities.${i}.productId`]: ['Pick a product of this client'] },
       });
     }
-    await tx
-      .insert(s.locationProductCapacity)
-      .values({
-        locationId,
-        clientId: c.clientId,
-        productId: c.productId,
-        packType: c.packType,
-        minQty: c.minQty,
-        maxQty: c.maxQty,
-      });
+    await tx.insert(s.locationProductCapacity).values({
+      locationId,
+      clientId: c.clientId,
+      productId: c.productId,
+      packType: c.packType,
+      minQty: c.minQty,
+      maxQty: c.maxQty,
+    });
   });
   await forEachSeq(input.lpCapacities, async (c, i) => {
     const type = (
@@ -702,16 +700,14 @@ async function writeCapacities(
         fieldErrors: { [`lpCapacities.${i}.lpTypeId`]: ['Pick an LP type of this warehouse'] },
       });
     }
-    await tx
-      .insert(s.locationLpCapacity)
-      .values({
-        locationId,
-        lpTypeId: c.lpTypeId,
-        minQty: c.minQty,
-        maxQty: c.maxQty,
-        clientId: c.assignProduct ? c.clientId : null,
-        productId: c.assignProduct ? c.productId : null,
-      });
+    await tx.insert(s.locationLpCapacity).values({
+      locationId,
+      lpTypeId: c.lpTypeId,
+      minQty: c.minQty,
+      maxQty: c.maxQty,
+      clientId: c.assignProduct ? c.clientId : null,
+      productId: c.assignProduct ? c.productId : null,
+    });
   });
   void auth;
 }

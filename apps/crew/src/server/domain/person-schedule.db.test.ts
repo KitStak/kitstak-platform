@@ -46,28 +46,74 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
     const otherSite = (await createSite(owner, { code: 'KS9', name: 'KS9', timezone: TZ, weekStart: 0 })).id;
     await setMemberRole(owner, { userId: viewer.userId, role: 'viewer' });
     await setMemberRole(owner, { userId: otherSupervisor.userId, role: 'supervisor', siteIds: [otherSite] });
-    personId = (await createPerson(owner, { number: '7701', firstName: 'Paloma', lastName: 'Quintero', homeSiteId: site })).id;
+    personId = (
+      await createPerson(owner, {
+        number: '7701',
+        firstName: 'Paloma',
+        lastName: 'Quintero',
+        homeSiteId: site,
+      })
+    ).id;
     await createPerson(owner, { number: '7702', firstName: 'Quinn', lastName: 'Parker', homeSiteId: site });
-    const template = (await createTemplate(owner, { siteId: site, code: 'DAY', name: 'Day', startTime: '07:00', endTime: '15:30', unpaidBreakMinutes: 30, weekdays: [1, 2, 3, 4, 5], defaultHeadcount: 1, isDefault: true })).id;
+    const template = (
+      await createTemplate(owner, {
+        siteId: site,
+        code: 'DAY',
+        name: 'Day',
+        startTime: '07:00',
+        endTime: '15:30',
+        unpaidBreakMinutes: 30,
+        weekdays: [1, 2, 3, 4, 5],
+        defaultHeadcount: 1,
+        isDefault: true,
+      })
+    ).id;
     const today = new Date().toISOString().slice(0, 10);
     thisWeek = weekStartOf(today, 0);
     nextWeek = addDays(thisWeek, 7);
     // Next week: two shifts, then sent. The week after: one shift, left as a draft.
     await addShiftsFromTemplates(owner, { siteId: site, weekStart: nextWeek, templateIds: [template] });
-    await addShiftsFromTemplates(owner, { siteId: site, weekStart: addDays(nextWeek, 7), templateIds: [template] });
-    const next = (await getScheduleWeek(owner, { siteId: site, week: nextWeek })).shifts.filter((shift) => shift.templateId === template);
-    const after = (await getScheduleWeek(owner, { siteId: site, week: addDays(nextWeek, 7) })).shifts.filter((shift) => shift.templateId === template);
+    await addShiftsFromTemplates(owner, {
+      siteId: site,
+      weekStart: addDays(nextWeek, 7),
+      templateIds: [template],
+    });
+    const next = (await getScheduleWeek(owner, { siteId: site, week: nextWeek })).shifts.filter(
+      (shift) => shift.templateId === template,
+    );
+    const after = (await getScheduleWeek(owner, { siteId: site, week: addDays(nextWeek, 7) })).shifts.filter(
+      (shift) => shift.templateId === template,
+    );
     await assignPerson(owner, { shiftId: next[0]!.id, personId });
     await assignPerson(owner, { shiftId: next[1]!.id, personId });
     await assignPerson(owner, { shiftId: after[0]!.id, personId });
     await publishWeek(owner, { siteId: site, weekStart: nextWeek, email: false });
     const types = await listTimeOffTypes(owner);
-    const typeId = types.find((type) => type.code === 'PTO')?.id ?? (await saveTimeOffType(owner, { code: 'PTO', name: 'Paid time off', paid: true, usesBalance: false })).id;
+    const typeId =
+      types.find((type) => type.code === 'PTO')?.id ??
+      (await saveTimeOffType(owner, { code: 'PTO', name: 'Paid time off', paid: true, usesBalance: false }))
+        .id;
     outDay = addDays(nextWeek, 4);
-    await requestTimeOff(owner, { personId, typeId, startDate: outDay, endDate: outDay, reason: 'Family visit', approveNow: true, clearShifts: false });
+    await requestTimeOff(owner, {
+      personId,
+      typeId,
+      startDate: outDay,
+      endDate: outDay,
+      reason: 'Family visit',
+      approveNow: true,
+      clearShifts: false,
+    });
     // Out on a day with a shift too: that shift stays on the schedule but no longer counts.
     shiftOutDay = next[1]!.workDate;
-    await requestTimeOff(owner, { personId, typeId, startDate: shiftOutDay, endDate: shiftOutDay, reason: 'Family visit', approveNow: true, clearShifts: false });
+    await requestTimeOff(owner, {
+      personId,
+      typeId,
+      startDate: shiftOutDay,
+      endDate: shiftOutDay,
+      reason: 'Family visit',
+      approveNow: true,
+      clearShifts: false,
+    });
   }, 180_000);
 
   afterAll(async () => {
@@ -102,6 +148,6 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
   it('finds people by part of a name or by number, inside the site scope', async () => {
     expect((await findPeople(owner, 'palo')).map((hit) => hit.name)).toEqual(['Paloma Quintero']);
     expect((await findPeople(owner, '7702')).map((hit) => hit.number)).toEqual(['7702']);
-    expect((await findPeople(otherSupervisor, 'palo'))).toEqual([]);
+    expect(await findPeople(otherSupervisor, 'palo')).toEqual([]);
   });
 });

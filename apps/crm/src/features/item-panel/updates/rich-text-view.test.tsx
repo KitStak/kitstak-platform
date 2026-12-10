@@ -19,16 +19,39 @@ describe('RichTextView', () => {
             { type: 'text', text: 'Hi ' },
             { type: 'mention', attrs: { id: 'u1', label: 'Maya' } },
             { type: 'text', text: ' bold', marks: [{ type: 'bold' }] },
-            { type: 'text', text: ' safe', marks: [{ type: 'link', attrs: { href: 'https://kitstak.example' } }] },
-            { type: 'text', text: ' evil', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+            {
+              type: 'text',
+              text: ' safe',
+              marks: [{ type: 'link', attrs: { href: 'https://kitstak.example' } }],
+            },
+            {
+              type: 'text',
+              text: ' evil',
+              marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+            },
           ],
         },
         {
           type: 'taskList',
-          content: [{ type: 'taskItem', attrs: { checked: true }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Done thing' }] }] }],
+          content: [
+            {
+              type: 'taskItem',
+              attrs: { checked: true },
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Done thing' }] }],
+            },
+          ],
         },
         { type: 'script', content: [{ type: 'text', text: 'nope' }] },
-        { type: 'orderedList', attrs: { start: 3 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'third' }] }] }] },
+        {
+          type: 'orderedList',
+          attrs: { start: 3 },
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'third' }] }],
+            },
+          ],
+        },
       ],
     });
     const mention = host.querySelector('.ks-mention');

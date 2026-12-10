@@ -51,39 +51,65 @@ export async function loadSetupOffers(): Promise<SetupOffers> {
     .getSession({ headers: requestHeaders, query: { disableCookieCache: true } })
     .catch(() => null);
   const portalHref = portalUrl();
-  if (!session) return { signedIn: false, offers: [], hasWarehouse: false, waitingOn: [], needsPlan: null, portalHref, frame: null };
+  if (!session)
+    return {
+      signedIn: false,
+      offers: [],
+      hasWarehouse: false,
+      waitingOn: [],
+      needsPlan: null,
+      portalHref,
+      frame: null,
+    };
   const platformDb = await getPlatformDb();
   // Only the org the person is in right now (see scopeToActiveOrg): never another org's setup.
-  const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const activeOrgId =
+    (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
   const choices = scopeToActiveOrg(await listWmsOrgs(platformDb, session.user.id), activeOrgId);
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
   const offered = new Set(offers.map((o) => o.orgId));
   // An owner or admin of a view only organization with no warehouse yet: setting one up is a
   // change, so it waits for a plan. The reader IS the owner, so the page must not say "ask an owner".
-  const held = choices.find((c) => c.entitled && c.viewOnly === true && !c.schemaName && isSetupRole(c.memberRole));
+  const held = choices.find(
+    (c) => c.entitled && c.viewOnly === true && !c.schemaName && isSetupRole(c.memberRole),
+  );
   let needsPlan: SetupOffers['needsPlan'] = null;
   let frame: SetupOffers['frame'] = null;
   if (held) {
-    const view = await getPlanView(platformDb, { orgId: held.orgId, userId: session.user.id, role: held.memberRole }).catch(() => null);
+    const view = await getPlanView(platformDb, {
+      orgId: held.orgId,
+      userId: session.user.id,
+      role: held.memberRole,
+    }).catch(() => null);
     needsPlan = {
       orgName: held.name,
       text: view?.notice?.text ?? null,
-      action: view?.notice?.action ? { label: view.notice.action.label, href: view.notice.action.href } : null,
+      action: view?.notice?.action
+        ? { label: view.notice.action.label, href: view.notice.action.href }
+        : null,
     };
     // The page already says the plan words in its card, so the frame does not repeat them in a banner.
     if (view) frame = { orgName: held.name, notice: null, badges: view.badges };
   }
   // The organization the setup form is for (the first one offered), or the one a member waits on.
-  const about = setupCandidates(choices)[0] ?? choices.find((c) => c.entitled && !c.schemaName && c.orgId !== held?.orgId);
+  const about =
+    setupCandidates(choices)[0] ??
+    choices.find((c) => c.entitled && !c.schemaName && c.orgId !== held?.orgId);
   if (!frame && about) {
-    const view = await getPlanView(platformDb, { orgId: about.orgId, userId: session.user.id, role: about.memberRole }).catch(() => null);
+    const view = await getPlanView(platformDb, {
+      orgId: about.orgId,
+      userId: session.user.id,
+      role: about.memberRole,
+    }).catch(() => null);
     if (view) frame = { orgName: about.name, notice: view.notice, badges: view.badges };
   }
   return {
     signedIn: true,
     offers,
     hasWarehouse: openableOrgs(choices).length > 0,
-    waitingOn: choices.filter((c) => c.entitled && !c.schemaName && !offered.has(c.orgId) && c.orgId !== held?.orgId).map((c) => c.name),
+    waitingOn: choices
+      .filter((c) => c.entitled && !c.schemaName && !offered.has(c.orgId) && c.orgId !== held?.orgId)
+      .map((c) => c.name),
     needsPlan,
     portalHref,
     frame,

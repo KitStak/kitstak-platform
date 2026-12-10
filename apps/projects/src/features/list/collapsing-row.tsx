@@ -28,7 +28,8 @@ export function CollapsingRow({ children, names, className }: CollapsingRowProps
     const measure = () => {
       const items = (Array.from(element.children) as HTMLElement[]).filter((item) => !item.dataset.badge);
       const width = element.clientWidth;
-      const fits = (item: HTMLElement, room: number) => item.offsetLeft + item.offsetWidth + room <= width + 0.5;
+      const fits = (item: HTMLElement, room: number) =>
+        item.offsetLeft + item.offsetWidth + room <= width + 0.5;
       const allFit = items.every((item) => fits(item, 0));
       let visible = items.length;
       if (!allFit) {
@@ -53,7 +54,9 @@ export function CollapsingRow({ children, names, className }: CollapsingRowProps
       });
       const hidden = items.length - visible;
       if (hidden > 0) left = visible === 0 ? 0 : Math.min(left, Math.max(0, width - BADGE_ROOM + 2));
-      setState((previous) => (previous.hidden === hidden && previous.left === left ? previous : { hidden, left }));
+      setState((previous) =>
+        previous.hidden === hidden && previous.left === left ? previous : { hidden, left },
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -65,10 +68,18 @@ export function CollapsingRow({ children, names, className }: CollapsingRowProps
   const hiddenNames = names.slice(names.length - state.hidden);
   return (
     <span className={cn('relative flex min-w-0', className)}>
-      <span ref={ref} className="relative flex h-5 min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:shrink-0 [&>*:first-child]:max-w-full">
+      <span
+        ref={ref}
+        className="relative flex h-5 min-w-0 flex-1 items-center gap-1 overflow-hidden [&>*]:shrink-0 [&>*:first-child]:max-w-full"
+      >
         {children}
         {state.hidden > 0 ? (
-          <span data-badge="1" title={hiddenNames.join(', ')} style={{ position: 'absolute', left: state.left }} className="top-0 rounded-full bg-muted px-1.5 text-2xs leading-5 whitespace-nowrap text-fg-secondary tabular-nums">
+          <span
+            data-badge="1"
+            title={hiddenNames.join(', ')}
+            style={{ position: 'absolute', left: state.left }}
+            className="top-0 rounded-full bg-muted px-1.5 text-2xs leading-5 whitespace-nowrap text-fg-secondary tabular-nums"
+          >
             +{state.hidden}
           </span>
         ) : null}

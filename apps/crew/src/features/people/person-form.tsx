@@ -63,7 +63,9 @@ function initialState(person: PersonDto | null, options: PersonFormOptions): For
     homeSiteId: person?.homeSiteId ?? defaultSite,
     usualAreaId: person?.usualAreaId ?? null,
     // Only a new person starts on the default class; an existing person shows what is saved, even none.
-    laborClassId: person ? person.laborClassId : (options.laborClasses.find((row) => row.isDefault)?.value ?? null),
+    laborClassId: person
+      ? person.laborClassId
+      : (options.laborClasses.find((row) => row.isDefault)?.value ?? null),
     leadPersonId: person?.leadPersonId ?? null,
     agencyVendorId: person?.agencyVendorId ?? null,
     agencyRef: person?.agencyRef ?? '',
@@ -85,16 +87,32 @@ function initialState(person: PersonDto | null, options: PersonFormOptions): For
   };
 }
 
-export function PersonForm({ person, options, canSeePrivate, canManagePay }: { readonly person: PersonDto | null; readonly options: PersonFormOptions; readonly canSeePrivate: boolean; readonly canManagePay: boolean }) {
+export function PersonForm({
+  person,
+  options,
+  canSeePrivate,
+  canManagePay,
+}: {
+  readonly person: PersonDto | null;
+  readonly options: PersonFormOptions;
+  readonly canSeePrivate: boolean;
+  readonly canManagePay: boolean;
+}) {
   const [form, setForm] = useState<FormState>(() => initialState(person, options));
   const [made, setMade] = useState<{ id: string; number: string } | null>(null);
   const { run, pending, fields } = useRun();
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const areaOptions = useMemo(() => options.areas.filter((area) => area.siteId === form.homeSiteId), [options.areas, form.homeSiteId]);
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+  const areaOptions = useMemo(
+    () => options.areas.filter((area) => area.siteId === form.homeSiteId),
+    [options.areas, form.homeSiteId],
+  );
   // The list holds only people this reader may see; a lead from another site stays picked.
   const leadOptions = useMemo(() => {
     const listed = options.leads.filter((lead) => lead.value !== person?.id);
-    return person?.leadPersonId && !listed.some((lead) => lead.value === person.leadPersonId) ? [...listed, { value: person.leadPersonId, label: person.leadName ?? 'Their lead now' }] : listed;
+    return person?.leadPersonId && !listed.some((lead) => lead.value === person.leadPersonId)
+      ? [...listed, { value: person.leadPersonId, label: person.leadName ?? 'Their lead now' }]
+      : listed;
   }, [options.leads, person]);
   const isNew = person === null;
 
@@ -121,18 +139,46 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
       userId: form.userId,
       notifyEmail: form.notifyEmail,
     };
-    const privatePart = canSeePrivate ? { emergencyName: form.emergencyName || null, emergencyPhone: form.emergencyPhone || null, emergencyRelation: form.emergencyRelation || null } : undefined;
+    const privatePart = canSeePrivate
+      ? {
+          emergencyName: form.emergencyName || null,
+          emergencyPhone: form.emergencyPhone || null,
+          emergencyRelation: form.emergencyRelation || null,
+        }
+      : undefined;
     if (isNew) {
       const amountCents = payAmountCents(form);
       if (form.wage.trim() && amountCents === null) {
         set('wage', form.wage);
         return;
       }
-      const amount = form.payType === 'salary' ? { annualSalaryCents: amountCents } : { wageCents: amountCents };
-      const result = await run('save', () => createPersonAction({ person: { ...base, badge: form.badge || null }, private: privatePart, pay: canManagePay ? { payType: form.payType, overtimeExempt: form.overtimeExempt, ...amount } : undefined }), { success: 'Person added', failure: 'Could not add this person' });
+      const amount =
+        form.payType === 'salary' ? { annualSalaryCents: amountCents } : { wageCents: amountCents };
+      const result = await run(
+        'save',
+        () =>
+          createPersonAction({
+            person: { ...base, badge: form.badge || null },
+            private: privatePart,
+            pay: canManagePay
+              ? { payType: form.payType, overtimeExempt: form.overtimeExempt, ...amount }
+              : undefined,
+          }),
+        { success: 'Person added', failure: 'Could not add this person' },
+      );
       if (result) setMade({ id: result.id, number: result.number });
     } else {
-      await run('save', () => updatePersonAction({ personId: person.id, version: person.version, person: base, private: privatePart }), { success: 'Saved', failure: 'Could not save' });
+      await run(
+        'save',
+        () =>
+          updatePersonAction({
+            personId: person.id,
+            version: person.version,
+            person: base,
+            private: privatePart,
+          }),
+        { success: 'Saved', failure: 'Could not save' },
+      );
     }
   };
 
@@ -144,10 +190,15 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
             <CheckCircle2 aria-hidden className="size-5 text-success" />
             {form.firstName} {form.lastName} is in Crew as number {made.number}.
           </p>
-          <p className="text-sm text-fg-secondary">Print a PIN slip so they can use the time clock. The PIN shows only once.</p>
+          <p className="text-sm text-fg-secondary">
+            Print a PIN slip so they can use the time clock. The PIN shows only once.
+          </p>
           <div className="flex flex-wrap gap-2">
             <PinSlipsButton personIds={[made.id]} label="Print PIN slip" variant="primary" />
-            <Link href={routes.person(made.id)} className="inline-flex h-8 items-center rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted">
+            <Link
+              href={routes.person(made.id)}
+              className="inline-flex h-8 items-center rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted"
+            >
               Open the person
             </Link>
             <Button
@@ -165,10 +216,28 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
     );
   }
 
-  const text = (key: keyof FormState, label: string, extra: { hint?: string; required?: boolean; type?: string; placeholder?: string } = {}) => (
-    <Field label={label} hint={extra.hint} required={extra.required} error={fields[key] ?? fields[`person.${key}`] ?? null}>
+  const text = (
+    key: keyof FormState,
+    label: string,
+    extra: { hint?: string; required?: boolean; type?: string; placeholder?: string } = {},
+  ) => (
+    <Field
+      label={label}
+      hint={extra.hint}
+      required={extra.required}
+      error={fields[key] ?? fields[`person.${key}`] ?? null}
+    >
       {({ inputId, describedBy, invalid }) => (
-        <Input id={inputId} aria-describedby={describedBy} invalid={invalid} type={extra.type ?? 'text'} placeholder={extra.placeholder} value={String(form[key] ?? '')} onChange={(event) => set(key, event.target.value as never)} data-testid={`person-${key}`} />
+        <Input
+          id={inputId}
+          aria-describedby={describedBy}
+          invalid={invalid}
+          type={extra.type ?? 'text'}
+          placeholder={extra.placeholder}
+          value={String(form[key] ?? '')}
+          onChange={(event) => set(key, event.target.value as never)}
+          data-testid={`person-${key}`}
+        />
       )}
     </Field>
   );
@@ -185,13 +254,35 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
         <div className="grid gap-3 sm:grid-cols-2">
           {text('firstName', 'First name', { required: true })}
           {text('lastName', 'Last name', { required: true })}
-          {text('preferredName', 'Preferred name', { hint: 'The name they go by, when it is not the first name.' })}
-          {text('number', 'Employee number', { hint: isNew ? `Leave it empty and Crew makes one, like ${options.numberPrefix}1001.` : 'The number on the time clock.', placeholder: isNew ? 'Make one for me' : undefined })}
+          {text('preferredName', 'Preferred name', {
+            hint: 'The name they go by, when it is not the first name.',
+          })}
+          {text('number', 'Employee number', {
+            hint: isNew
+              ? `Leave it empty and Crew makes one, like ${options.numberPrefix}1001.`
+              : 'The number on the time clock.',
+            placeholder: isNew ? 'Make one for me' : undefined,
+          })}
           <Field label="Kind">
-            {({ inputId }) => <Select id={inputId} value={form.kind} onValueChange={(value) => set('kind', value as Kind)} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} data-testid="person-kind" />}
+            {({ inputId }) => (
+              <Select
+                id={inputId}
+                value={form.kind}
+                onValueChange={(value) => set('kind', value as Kind)}
+                options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))}
+                data-testid="person-kind"
+              />
+            )}
           </Field>
           <Field label="Status" error={fields.endDate ? null : null}>
-            {({ inputId }) => <Select id={inputId} value={form.status} onValueChange={(value) => set('status', value as Status)} options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))} />}
+            {({ inputId }) => (
+              <Select
+                id={inputId}
+                value={form.status}
+                onValueChange={(value) => set('status', value as Status)}
+                options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+              />
+            )}
           </Field>
         </div>
       </Panel>
@@ -202,42 +293,122 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
               <Select
                 id={inputId}
                 value={form.homeSiteId ?? undefined}
-                onValueChange={(value) => setForm((current) => ({ ...current, homeSiteId: value, usualAreaId: null }))}
+                onValueChange={(value) =>
+                  setForm((current) => ({ ...current, homeSiteId: value, usualAreaId: null }))
+                }
                 options={options.sites}
                 placeholder="Pick a site"
               />
             )}
           </Field>
           <Field label="Usual area" error={fields.usualAreaId ?? null}>
-            {({ inputId }) => <OptionalSelect id={inputId} value={form.usualAreaId} onChange={(value) => set('usualAreaId', value)} options={areaOptions} />}
+            {({ inputId }) => (
+              <OptionalSelect
+                id={inputId}
+                value={form.usualAreaId}
+                onChange={(value) => set('usualAreaId', value)}
+                options={areaOptions}
+              />
+            )}
           </Field>
           <Field label="Labor class" error={fields.laborClassId ?? null}>
-            {({ inputId }) => <OptionalSelect id={inputId} value={form.laborClassId} onChange={(value) => set('laborClassId', value)} options={options.laborClasses} />}
+            {({ inputId }) => (
+              <OptionalSelect
+                id={inputId}
+                value={form.laborClassId}
+                onChange={(value) => set('laborClassId', value)}
+                options={options.laborClasses}
+              />
+            )}
           </Field>
-          <Field label="Lead" hint="Who leads them on the floor. That lead sees them." error={fields.leadPersonId ?? null}>
-            {({ inputId }) => <OptionalSelect id={inputId} value={form.leadPersonId} onChange={(value) => set('leadPersonId', value)} options={leadOptions} />}
+          <Field
+            label="Lead"
+            hint="Who leads them on the floor. That lead sees them."
+            error={fields.leadPersonId ?? null}
+          >
+            {({ inputId }) => (
+              <OptionalSelect
+                id={inputId}
+                value={form.leadPersonId}
+                onChange={(value) => set('leadPersonId', value)}
+                options={leadOptions}
+              />
+            )}
           </Field>
           {form.kind === 'temp' ? (
             <>
-              <Field label="Agency" hint={options.agencies.length === 0 ? 'Add an agency under People, Agencies first.' : undefined} error={fields.agencyVendorId ?? null}>
-                {({ inputId }) => <OptionalSelect id={inputId} value={form.agencyVendorId} onChange={(value) => set('agencyVendorId', value)} options={options.agencies} testId="person-agency" />}
+              <Field
+                label="Agency"
+                hint={
+                  options.agencies.length === 0 ? 'Add an agency under People, Agencies first.' : undefined
+                }
+                error={fields.agencyVendorId ?? null}
+              >
+                {({ inputId }) => (
+                  <OptionalSelect
+                    id={inputId}
+                    value={form.agencyVendorId}
+                    onChange={(value) => set('agencyVendorId', value)}
+                    options={options.agencies}
+                    testId="person-agency"
+                  />
+                )}
               </Field>
               {text('agencyRef', 'Agency person id', { hint: 'The id the agency uses for them.' })}
             </>
           ) : null}
           <Field label="Start date" error={fields.startDate ?? null}>
-            {({ inputId }) => <IsoDatePicker id={inputId} value={form.startDate} onChange={(value) => set('startDate', value)} clearable />}
+            {({ inputId }) => (
+              <IsoDatePicker
+                id={inputId}
+                value={form.startDate}
+                onChange={(value) => set('startDate', value)}
+                clearable
+              />
+            )}
           </Field>
-          <Field label="End date" hint={form.status === 'ended' ? 'Needed for an ended person.' : undefined} error={fields.endDate ?? null}>
-            {({ inputId }) => <IsoDatePicker id={inputId} value={form.endDate} onChange={(value) => set('endDate', value)} clearable />}
+          <Field
+            label="End date"
+            hint={form.status === 'ended' ? 'Needed for an ended person.' : undefined}
+            error={fields.endDate ?? null}
+          >
+            {({ inputId }) => (
+              <IsoDatePicker
+                id={inputId}
+                value={form.endDate}
+                onChange={(value) => set('endDate', value)}
+                clearable
+              />
+            )}
           </Field>
           <Field label="Time clock language">
-            {({ inputId }) => <Select id={inputId} value={form.language} onValueChange={(value) => set('language', value as 'en' | 'es')} options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))} />}
+            {({ inputId }) => (
+              <Select
+                id={inputId}
+                value={form.language}
+                onValueChange={(value) => set('language', value as 'en' | 'es')}
+                options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))}
+              />
+            )}
           </Field>
-          <Field label="Login" hint="Link a sign in so they get the phone clock and My work. Most people never need one." error={fields.userId ?? null}>
-            {({ inputId }) => <OptionalSelect id={inputId} value={form.userId} onChange={(value) => set('userId', value)} options={options.members.map((m) => ({ value: m.value, label: `${m.label} (${m.email})` }))} noneLabel="No login" />}
+          <Field
+            label="Login"
+            hint="Link a sign in so they get the phone clock and My work. Most people never need one."
+            error={fields.userId ?? null}
+          >
+            {({ inputId }) => (
+              <OptionalSelect
+                id={inputId}
+                value={form.userId}
+                onChange={(value) => set('userId', value)}
+                options={options.members.map((m) => ({ value: m.value, label: `${m.label} (${m.email})` }))}
+                noneLabel="No login"
+              />
+            )}
           </Field>
-          {isNew ? text('badge', 'Badge', { hint: 'What the badge scanner reads. Crew keeps only a hash of it.' }) : null}
+          {isNew
+            ? text('badge', 'Badge', { hint: 'What the badge scanner reads. Crew keeps only a hash of it.' })
+            : null}
         </div>
       </Panel>
       {canSeePrivate ? (
@@ -249,30 +420,68 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
             {text('emergencyPhone', 'Emergency phone', { type: 'tel' })}
             {text('emergencyRelation', 'Relation')}
             <div className="flex items-end pb-1.5">
-              <Checkbox label="Send schedule notices by email" checked={form.notifyEmail} onCheckedChange={(on) => set('notifyEmail', on === true)} />
+              <Checkbox
+                label="Send schedule notices by email"
+                checked={form.notifyEmail}
+                onCheckedChange={(on) => set('notifyEmail', on === true)}
+              />
             </div>
             <Field label="Notes" className="sm:col-span-2">
-              {({ inputId }) => <Textarea id={inputId} value={form.notes} onChange={(event) => set('notes', event.target.value)} rows={2} />}
+              {({ inputId }) => (
+                <Textarea
+                  id={inputId}
+                  value={form.notes}
+                  onChange={(event) => set('notes', event.target.value)}
+                  rows={2}
+                />
+              )}
             </Field>
           </div>
-          <p className="mt-3 text-xs text-fg-muted">Leads and viewers never see this section. The server leaves it out for them.</p>
+          <p className="mt-3 text-xs text-fg-muted">
+            Leads and viewers never see this section. The server leaves it out for them.
+          </p>
         </Panel>
       ) : null}
       {isNew && canManagePay ? (
         <Panel title="Pay">
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Pay type">
-              {({ inputId }) => <Select id={inputId} value={form.payType} onValueChange={(value) => setForm((current) => ({ ...current, payType: value as 'hourly' | 'salary', wage: '' }))} options={[{ value: 'hourly', label: 'Hourly' }, { value: 'salary', label: 'Salary' }]} />}
+              {({ inputId }) => (
+                <Select
+                  id={inputId}
+                  value={form.payType}
+                  onValueChange={(value) =>
+                    setForm((current) => ({ ...current, payType: value as 'hourly' | 'salary', wage: '' }))
+                  }
+                  options={[
+                    { value: 'hourly', label: 'Hourly' },
+                    { value: 'salary', label: 'Salary' },
+                  ]}
+                />
+              )}
             </Field>
-            <PayAmountField form={form} error={fields.annualSalaryCents ?? fields.wageCents ?? null} onChange={(value) => set('wage', value)} />
+            <PayAmountField
+              form={form}
+              error={fields.annualSalaryCents ?? fields.wageCents ?? null}
+              onChange={(value) => set('wage', value)}
+            />
             <div className="flex items-end pb-1.5">
-              <Checkbox label="Overtime exempt" checked={form.overtimeExempt} onCheckedChange={(on) => set('overtimeExempt', on === true)} />
+              <Checkbox
+                label="Overtime exempt"
+                checked={form.overtimeExempt}
+                onCheckedChange={(on) => set('overtimeExempt', on === true)}
+              />
             </div>
           </div>
         </Panel>
       ) : null}
       <div className="flex justify-end gap-2">
-        <Button type="submit" loading={pending === 'save'} leadingIcon={<Save aria-hidden />} data-testid="person-save">
+        <Button
+          type="submit"
+          loading={pending === 'save'}
+          leadingIcon={<Save aria-hidden />}
+          data-testid="person-save"
+        >
           {isNew ? 'Add person' : 'Save changes'}
         </Button>
       </div>
@@ -289,7 +498,15 @@ function payAmountCents(form: Pick<FormState, 'payType' | 'wage'>): number | nul
 }
 
 /** "Wage per hour" for hourly people, "Salary per year" (with its hourly equivalent) for salaried ones. */
-function PayAmountField({ form, error, onChange }: { readonly form: Pick<FormState, 'payType' | 'wage'>; readonly error: string | null; readonly onChange: (value: string) => void }) {
+function PayAmountField({
+  form,
+  error,
+  onChange,
+}: {
+  readonly form: Pick<FormState, 'payType' | 'wage'>;
+  readonly error: string | null;
+  readonly onChange: (value: string) => void;
+}) {
   const salaried = form.payType === 'salary';
   const cents = payAmountCents(form);
   const bad = form.wage.trim() !== '' && cents === null;
@@ -299,8 +516,22 @@ function PayAmountField({ form, error, onChange }: { readonly form: Pick<FormSta
       : 'Crew turns it into a wage per hour over 2,080 hours.'
     : 'Used for Crew estimates when Pulse is not set up.';
   return (
-    <Field label={salaried ? 'Salary per year' : 'Wage per hour'} hint={hint} error={bad ? (salaried ? 'Use dollars a year, like 52,000.' : 'Use dollars, like 19.50.') : error}>
-      {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} inputMode="decimal" placeholder={salaried ? '52,000' : '19.50'} value={form.wage} onChange={(event) => onChange(event.target.value)} data-testid="person-wage" />}
+    <Field
+      label={salaried ? 'Salary per year' : 'Wage per hour'}
+      hint={hint}
+      error={bad ? (salaried ? 'Use dollars a year, like 52,000.' : 'Use dollars, like 19.50.') : error}
+    >
+      {({ inputId, invalid }) => (
+        <Input
+          id={inputId}
+          invalid={invalid}
+          inputMode="decimal"
+          placeholder={salaried ? '52,000' : '19.50'}
+          value={form.wage}
+          onChange={(event) => onChange(event.target.value)}
+          data-testid="person-wage"
+        />
+      )}
     </Field>
   );
 }

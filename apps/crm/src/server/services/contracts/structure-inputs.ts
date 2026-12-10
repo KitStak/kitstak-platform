@@ -235,7 +235,14 @@ const nestedFilterGroupSchema = (depth: number): z.ZodType<FilterGroupInput> =>
   z.object({
     conjunction: z.enum(['and', 'or']).default('and'),
     rules: z.array(filterRuleSchema).max(50).default([]),
-    ...(depth > 0 ? { groups: z.array(nestedFilterGroupSchema(depth - 1)).max(20).optional() } : {}),
+    ...(depth > 0
+      ? {
+          groups: z
+            .array(nestedFilterGroupSchema(depth - 1))
+            .max(20)
+            .optional(),
+        }
+      : {}),
   }) as unknown as z.ZodType<FilterGroupInput>;
 
 export const viewConfigSchema = z

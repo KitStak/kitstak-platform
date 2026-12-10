@@ -1,6 +1,7 @@
 # M06 inventory — progress
 
 ## Done
+
 - Grid defs: `src/lib/grid-defs/inventory/{total-inventory,by-location,atp,fields,permissions}.ts`
 - Repos: `inventory-{grid,total,by-location,atp,lookups,commands,export,open-orders}.ts`;
   `inventory.ts` restored as a LEGACY shim for `reports.ts` / `scripts/verify-data.ts` (deleting it broke them).
@@ -22,6 +23,7 @@
 - e2e spec `tests/e2e/inventory/inventory.spec.ts`.
 
 ## Session 3 (resume)
+
 - tsc clean on own paths; unit tests 29/29 passing.
 - e2e 16/16 passing after raising the spec's actionTimeout to 45s (the shared dev server compiles routes on first hit;
   10s API timeouts were flaking under multi-agent load, not a product bug).
@@ -32,16 +34,19 @@
   shared server; retried from a warm start.
 
 ## Blocked / pending elsewhere
+
 - docs/requests/inventory.md REQ-1 (seed acceptance fixtures MLT-WIDGET-01 / MLT1-A-01 only-1-SKU / "Import" reason),
   REQ-2 (Orders line-wise SKU filter). `/api/orders` currently 500s (M01 in progress), so the Open SO redirect target
   can't be verified end-to-end yet.
 - Built-in browser pane: tab cap reached (other agents), so UI verification runs through headless Playwright.
 
 ## Decisions
+
 - Quantities in drawers are in the row's pack type; ledger works in UOM.
 - Allocated (non-Stock) rows show a lock icon with a tooltip instead of the ⋯ menu.
 
 ## Session 4 (resume, 2026-11-06)
+
 - tc-queue: 0 errors in all M06 paths. Unit tests 29/29. e2e `tests/e2e/inventory/inventory.spec.ts` 16/16 (2.3 min).
 - Dead-click audit (`AUDIT_ROUTES=/inventory`, run from PowerShell; Git Bash mangles the leading `/`): every M06 control
   works except three reported hits, all checked by hand:
@@ -53,10 +58,12 @@
 - Built-in browser pane is still at its tab cap (other agents' tabs), so UI checks stay on headless Playwright.
 
 ## Still pending outside M06
+
 - REQ-1 (seed MLT-WIDGET-01/02, MLT1-A-01 only-1-SKU, "Import"/"Damaged" reasons), REQ-2 (Orders line-wise SKU filter),
   REQ-3 (shared shell/grid contrast). The acceptance flows were verified on live equivalent data and in unit tests.
 
 ## Round 1 (parity loop), 2026-11-09
+
 - Read references/logiwa-live/inbound-inventory.md §5 (Adjust / Transfer drawers).
 - Adjust drawer: "New Quantity" now carries Logiwa's (i) tip ("Replaces current inventory with this new total. Setting the quantity to 0 will delete this inventory record.").
 - Transfer Product: server-side over-quantity guard with Logiwa's copy "The entered transfer quantity exceeds the existing inventory amount." (INSUFFICIENT_STOCK + field error on qty; drawer stays open). Hint text changed to "N <pack> available" (no hard client max, as in Logiwa).
@@ -65,6 +72,7 @@
 - Not done this round: headless Playwright re-run of the drawers, adjustment-reason seed values (still REQ-1).
 
 ## Round 1 (parity loop), 2026-11-09, pass 2
+
 - Success toasts now carry Logiwa's titles: "Inventory updated successfully" (Add/Adjust/Remove), "Transfer completed successfully"
   (Transfer Product, Transfer LP, Transfer Location), "Inventory added successfully" (Add Inventory). The body still names
   SKU @ location and from → to (more detail than Logiwa).
@@ -81,7 +89,9 @@
 - Filed Round 2 REQ-4: move toasts to the top centre, because the bottom-right toast covers drawer Save/Cancel buttons.
 
 ## Round 2 (parity loop), 2026-11-09
+
 Fixes for the round-1 critic verdict (7.4):
+
 - **Count-plan locks on every write path (major #1).** `inventory-commands.ts` now calls `assertNotCountLocked` in `changeQuantity`
   (row Add / Adjust / Remove), `addInventory` (header Add Inventory) and `changeAttributes` (per row, reported as a bulk failure), so
   these return the same 422 RULE_VIOLATION as transfers. `bucketSql` exposes `countLockPlan` on every by-location row; the row ⋯ menu,
@@ -108,6 +118,7 @@ Fixes for the round-1 critic verdict (7.4):
 ## Round 3 (parity loop) — 2026-11-09
 
 Fixed (critic round 2, score 7.3):
+
 - **Impossible dates rejected server-side.** `isValidIsoDate()` in `src/server/repositories/inventory-commands.ts` parses and round-trips the date (UTC), so `2026-13-45` and `2026-02-31` now fail. It is used by the Add Inventory `expiryDate`/`productionDate` schema and by `changeAttributesSchema`. Verified: POST `/api/inventory/change-attributes` with `2026-13-45` returns 400 VALIDATION "Enter a real date (YYYY-MM-DD)". Unit test added.
 - **Data repair.** Bucket `02261307…` (MLT-WIDGET-02 @ MLT1-B-01, on hand 1) moved from `2026-02-31` to `2026-02-28` through the change-attributes API, which wrote a ledger row. Three empty buckets (on_hand 0) still hold bad strings (`2026-02-31`, `2026-13-45`, an ISO timestamp). They are harmless, and a verify check is requested (REQ-R2-1).
 - **Count-locked rows are no longer dead menus.** By Location now uses its own ⋯ menu (`BucketRowMenu`). A banner at the top reads "Locked by count plan CNTxxxx". Disabled items are muted (text and icon at 60%) and show the reason as an inline subtitle. The Location cell shows a "Count" lock badge with a tooltip.
@@ -119,7 +130,9 @@ Fixed (critic round 2, score 7.3):
 Open / filed (owned elsewhere): DataGrid ARIA grid roles, covered right-most header, horizontal-scroll cue; kits pages nav/breadcrumb, warehouse label and column order (M08); tab strip at 768px; counts `countedValueError` export; verify check for invalid dates. See docs/requests/inventory.md "Round 2 requests".
 
 ## Round 2 (parity loop) — critic verdict 6.4, 2026-11-09
+
 Fixed in M06 paths:
+
 - **Blocker: Remove all / Adjust to 0.** `POST /api/inventory/buckets/[id]/quantity` no longer re-reads the emptied row through `getBucketRow`
   (which 404'd and rolled the transaction back). It returns `{ …, deleted: true, bucket: null }` when the row reaches 0, using the new
   `findBucketRow` (null instead of throwing). The drawer toast says "The empty record was removed"; Adjust to 0 and Remove-every-unit show an
@@ -163,6 +176,7 @@ Fixed in M06 paths:
 Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests" REQ-R2-7..R2-11.
 
 ## Round 4 (parity loop) — 2026-11-09
+
 - Total Inventory: new per-row "By Location" drilldown column. It opens /inventory/by-location filtered to the SKU, plus the warehouse when the row is warehouse-scoped. The helper is `byLocationFilters` in inventory-links.ts and has a unit test. The header "View by location" link is unchanged (plain Link).
 - Kit Inventory: "Recalculate now" is hidden for roles without work-order create (the viewer role). The API gate is filed as a request.
 - Demo data: replaced the markup-like lot `<img ...>` with `LOT-QA-01` in inventory (2 rows) and in inventory_transactions from_lot/to_lot (2 + 3 rows). The lot input already rejects markup (LOT_PATTERN, both client and server).
@@ -180,6 +194,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
   they were re-added immediately (txn seq 3243, note "KS r2: restore…", new bucket id 4f925b32…, receiving date now 2026-11-09).
 
 ## Round 5 (parity loop) — 2026-11-09
+
 - **Drawers close as soon as the save resolves.** The shared `useApiMutation` awaited the grid refetch before running onSuccess, which kept Adjust/Add open for up to 60s under load. All five inventory drawers (quantity, add, change attributes, transfer container, transfer product) now drop the `invalidate` option. They call `useInventoryRefresh()` instead, which invalidates `["grid"]` and `["inventory"]` in the background. Toast and close happen right after the 200. Shared fix filed as REQ-R2-12.
 - **Ledger direction semantics:** `directionOf` (exported as `bucketTxnDirection`) now labels single-sided entries (adjustments, counts, receipts) by sign: + is `in`, − is `out`. Transfers are labeled by side, and same-bucket moves are `neutral`; the `adjust` label is no longer emitted. Verified live on bucket fddd8636: Movement +1 in, Movement 1 out, Adjustment +2 in. New unit test: tests/unit/inventory/inventory-txn-direction.test.ts.
 - **By-location:** Location moved next to SKU in the default column order, so it is visible at 1440px. Default pinning needs a shared change (REQ-R2-13). The row kebab is now labeled "Row actions for {SKU} @ {Location}" (verified in headless Chromium). Header and row controls no longer flash disabled while /api/me loads (`useCanOptimistic`); the server still enforces permissions.
@@ -191,6 +206,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - Checks: tsc shows 0 errors in inventory paths; vitest tests/unit/inventory has 46 passing; headless check had 0 console errors on /inventory and /inventory/by-location.
 
 ## Round 6 (parity loop) — 2026-11-09
+
 - **Adjust drawer:** New Quantity is now pre-filled with the current quantity, as in Logiwa. The Save button shows the signed delta for every mode ("Save (−14)", "Save (+3)"). A decrease of more than 25% of the row, or more than 10 units, opens a confirm step first. For example: "Remove 2,089 Each? APX-PKG-POLY-1013 @ D-02-03-3 goes from 2,089 to 0 Each…", with the buttons "Go back" and "Yes, remove N". Helpers: `signedDelta`, `isLargeDecrease`, `saveLabel` in quantity-drawer.tsx. Verified in headless Chromium. Nothing was saved.
 - **Count locks in context:** the bucket drawer shows a "Locked by count plan CNT…" banner that links to /counts/CNT…. Non-Stock rows get an info banner instead. `BucketCard`, which is used in every drawer header, shows a "Count CNT…" lock pill.
 - **Split rows:** the Location cell on By Location has an inline sub-label that names what separates rows for the same SKU @ location: Lot, LP, a non-Stock status, or PO, falling back to "Rcvd YYYY-MM-DD". The column is 240px. The function is `bucketSubLabel` in by-location-types.ts. Example: the two APX-TEE-BLK-L @ C-01-01-3 rows now read "LP PLT0000003" and "PO KS-CRIT-R3-…".
@@ -202,6 +218,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - Checks: tsc shows 0 errors in inventory paths. vitest tests/unit/inventory: 51 passed (new file: inventory-round6.test.ts). Headless run on /inventory and /inventory/by-location had 0 console errors. Screenshots: %TEMP%/claude/kitstak-critic/inventory/r6-*.png.
 
 ## Round 3 (parity loop, critic 7.8) — 2026-11-10
+
 - **Calendar dates no longer shift a day.** New `src/components/inventory/inventory-dates.tsx`: `parseCalendarDate` reads "YYYY-MM-DD" as a local day (the shared `toDate` parses it as UTC midnight, so 2026-02-28 showed as 2/27 in US time zones). `CalendarDateCell` renders Expiry and Production in the grid as `02/28/2026`. The bucket card (drawer header, Transfer, Change Attributes) uses the same formatter, and the Change Attributes prefill already parsed locally. Export: the xlsx writer stores date-only values as UTC dates, which Excel shows as the correct day.
 - **One timestamp, one date.** The Location sub-label now reads `Rcvd 11/09/2026` (local calendar day, grid pattern), which matches the Receiving Date column (`11/09/2026 10:46 PM`). The drawer's Received field uses the same padded grid form, with the full value in the tooltip. `bucketSubLabel(row, instantDate)` now takes the formatter.
 - **Bulk actions on mixed selections.** `partitionSelection` and `skippedSummary` live in by-location-types.ts. With rows selected, Change Attributes ▾ and Transfer Product open whenever at least one row is eligible. The drawer starts with an attention callout such as "2 of 3 selected rows will be skipped (1 fully allocated, 1 count-locked)" and names each skipped row. Toasts report "· N skipped". The actions are disabled, with the first reason, only when no selected row is eligible.
@@ -234,6 +251,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - Not fixed here (shared code or other modules): REQ-R2-22..R2-26 in docs/requests/inventory.md.
 
 ## Round 4 (parity loop, critic 7.5) — 2026-11-10
+
 - **The bucket drawer no longer shows 0 for reservations.** New `txnQtyDisplay` (by-location-types.ts) formats each row:
   - Same-bucket rows read "3 reserved" (Allocation), "3 released" (Allocation Cancel) or "N changed" (status or attribute change), with link, unlink or refresh icons in neutral tone.
   - Stock in and out show signed values ("+4", "−5").
@@ -259,6 +277,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - **Filed:** REQ-R2-27..R2-32 in docs/requests/inventory.md (export error toast, filter operators, footer Selected, shared destination picker, fixture purge, allocated-unit relabel). Toasts, header gutter, focus ring, kit IA and the search comparator default remain shared or M08 items.
 
 ## Blind-judge repair round 1 — 2026-11-10
+
 - **Image thumbnails** are now visible by default on Total Inventory and By Location (the column existed but was hidden).
 - **Kit breadcrumbs:** `src/config/route-registry.ts` SECTION_OVERRIDES sends /inventory/kits, /inventory/kit-components and /inventory/atp to the Inventory section. The crumb now reads "Home › Inventory › …", the same as the tab strip. This was a minimal shared change. Net Kitting Capacity already has a header tooltip.
 - **Shortage quick filter:** new `ShortageToggle` in inventory-shared.tsx. On ATP it filters `currentAtp ≤ -1`; on Total it filters `availableQty ≤ -1`. It writes an ordinary `rng` filter, so it shows as a chip and works with Clear and saved views. API check: 14 rows on each, all negative. Negative values were already red (`Qty` / emphasis cells).
@@ -268,6 +287,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - **Checks:** tsc shows 0 errors in inventory paths and route-registry. Headless run: the ATP Shortage toggle sets `f.currentAtp=rng:..-1`. Screenshots: %TEMP%/claude/kitstak-critic/inventory/r7-*.png.
 
 ## Blind-judge repair round 2 — 2026-11-10
+
 - **Bulk enablement:** By Location's Transfer Product bulk action now always runs `bulkReason`, so with an empty selection it reads "Select at least one row" (disabled) right after a clear. Before, a null reason left it enabled.
 - **Already present (re-checked in code):**
   - All Warehouses aggregate on Total Inventory: rows read "All Warehouses" when no warehouse split is applied (inventory-total.ts).
@@ -279,6 +299,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - **Checks:** vitest `tests/unit/inventory`: 68/68 pass. `tsc`: 0 errors in inventory/kits paths. The headless Playwright run timed out at 120 s on the overloaded dev server, so nothing was verified visually.
 
 ## Blind-judge repair round 3 — 2026-11-10
+
 - **Grid speed (profiled).** The repository SQL was timed directly against `.data/kitstak.db`, bypassing the dev server:
   - Total: 29 ms cold, 3 ms warm. ATP: 55 / 13 ms. Kit Inventory: 5 ms. Kit Components: 7 / 4 ms.
   - All four are already paginated on the server (`runGrid` LIMIT/OFFSET). No index was needed.
@@ -301,6 +322,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
 - **Checks.** vitest `tests/unit/inventory`: 71/71 pass, including the new `inventory-blind-r3.test.ts`. `tsc`: 0 errors in the touched paths.
 
 ## Round 5 (parity loop, critic 6.6) — 2026-11-10
+
 - **Hygiene is clean (REQ-R2-32 handled in M06).** `repairInventoryHygiene` now relabels allocated units as well. It moves each active allocation together with its units (`ledger.move` with `allocationId`, type "Attributes Change"), then changes the free units. The order keeps its reservation on the corrected bucket, and every step posts a ledger row.
   - Run on the dev DB: bucket 976a3fdd (MLT-WIDGET-02, 1 allocated unit carrying expiry 2026-02-28) was repaired. `scripts/inventory-hygiene.ts` now reports **0 issues**.
   - `verify-ledger` shows no ledger or allocation issues. Its one remaining failure, `shipped_without_label`, belongs to the shipping module.
@@ -322,6 +344,7 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
   - Headless By Location drawer check: rows took 889 s to appear, and then the page reset through a navigation or HMR reload before the row click. The location-scoped history links are covered by unit tests but were not verified visually in this round.
 
 ## Round 6 (parity loop, critic 6.8) — 2026-11-10
+
 - **Endless skeleton: diagnosis and guard.** The critic's "480 s skeleton with zero /api/ requests" is the server-rendered HTML of a page that never hydrated. The skeleton rows, "Total: —", the blank page-size select (Radix renders its value only after hydration) and the disabled Export are all SSR output. No request goes out, so the list's 30 s timeout cannot arm.
   - New `GridStallNotice` (inventory-shared.tsx) sits on Total, By Location, ATP, Kit Inventory and Kit Component.
   - Its markup is server-rendered and revealed by a CSS animation after 12 s: "Still loading inventory. This is taking longer than usual." with a plain `<a href="">` **Reload page** link. It needs no JavaScript.
@@ -359,7 +382,9 @@ Filed (shared / other modules): see docs/requests/inventory.md "Round 2 requests
   - The JS stall alert, the rows, drawers and menus could not be exercised, because the dev server never delivered the client bundle.
 
 ## Blind-judge loop 2, repair round 1 — 2026-11-10
+
 The earlier attempt at this round was interrupted. It had already landed the kit entry points, the kit-type segment, the import drawer, the filter operators, the sticky actions and the trimmed columns. This pass re-checked that work, finished it and verified it on a live server.
+
 - **Sticky row actions (By Location).** The ⋯ column is `meta.sticky: "right"`. At 1600 px it sits at x≈1463, inside the viewport with no scroll. It was also checked at 1440 px.
 - **Default columns trimmed.** By Location shows 18 of 38 columns by default (Image, Client, SKU, Location, Product Name, Total/Allocated/Free Pack Qty, Pack Type, Lot, Expiry, Warehouse, Zone, LPN, Status, Damage Reason, Receiving Date, Actions). The rest are in the column chooser.
 - **Truncated headers.** Headless check: `thead span.truncate` with scrollWidth > clientWidth. The labels that still truncated were By Location "Inventory Status", Total and ATP "Open SO Qty", and ATP "Warehouse". They now size with `headerWidth()`, and all three grids report **0 truncated headers**. The shared header already shows the full label as a `title` tooltip when a user resizes a column narrower.
@@ -390,4 +415,4 @@ The earlier attempt at this round was interrupted. It had already landed the kit
   - vitest `tests/unit/inventory` + `tests/unit/work-orders-kitting`: 227/227.
   - Playwright `tests/e2e/inventory/inventory.spec.ts`: 19/19 (run with `PW_CHROMIUM_PATH` set to the installed headless shell 1254, because the pinned 1187 build is not installed).
   - `verify-ledger`: every invariant reconciles.
-  - Screenshots are in `%TEMP%/claude/kitstak-critic/inventory/`: br1-*, br2-kits/createkit/disassemble, br3-import-*, br4-export-tray, transfer-*-toast, j6-*.
+  - Screenshots are in `%TEMP%/claude/kitstak-critic/inventory/`: br1-_, br2-kits/createkit/disassemble, br3-import-_, br4-export-tray, transfer-_-toast, j6-_.

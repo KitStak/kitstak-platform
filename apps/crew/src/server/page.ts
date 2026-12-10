@@ -37,6 +37,7 @@ export async function pageFor(returnTo: string): Promise<CrewPageContext> {
     context,
     access,
     locked,
-    can: (action) => !locked && (action === 'self' ? canSelf(access.linkedPersonId) : canCrew(access.role, action)),
+    can: (action) =>
+      !locked && (action === 'self' ? canSelf(access.linkedPersonId) : canCrew(access.role, action)),
   };
 }

@@ -14,7 +14,12 @@ export function isTestMode(mode: BillingMode): boolean {
 export function TestModeBadge({ mode, testId }: { readonly mode: BillingMode; readonly testId?: string }) {
   if (!isTestMode(mode)) return null;
   return (
-    <Pill tone="caution" icon={<FlaskConical aria-hidden />} title="No real money moves." data-testid={testId}>
+    <Pill
+      tone="caution"
+      icon={<FlaskConical aria-hidden />}
+      title="No real money moves."
+      data-testid={testId}
+    >
       Test mode
     </Pill>
   );
@@ -43,7 +48,14 @@ export interface BillingHeaderProps {
   readonly className?: string;
 }
 
-export function BillingHeader({ orgName, title, description, badges, actions, className }: BillingHeaderProps) {
+export function BillingHeader({
+  orgName,
+  title,
+  description,
+  badges,
+  actions,
+  className,
+}: BillingHeaderProps) {
   return (
     <header className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
@@ -74,8 +86,15 @@ export function BillingMessage({
   readonly testId?: string;
 }) {
   return (
-    <section data-testid={testId} className="mx-auto flex max-w-[520px] flex-col items-center py-12 text-center">
-      {icon ? <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">{icon}</span> : null}
+    <section
+      data-testid={testId}
+      className="mx-auto flex max-w-[520px] flex-col items-center py-12 text-center"
+    >
+      {icon ? (
+        <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
+          {icon}
+        </span>
+      ) : null}
       <h1 className="mt-5 text-xl font-semibold tracking-[-0.02em] text-fg">{title}</h1>
       {children ? <div className="mt-2 text-md text-fg-secondary">{children}</div> : null}
       {actions ? <div className="mt-6 flex flex-col gap-2 sm:flex-row">{actions}</div> : null}

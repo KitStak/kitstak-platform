@@ -2,7 +2,15 @@ import { labelColorStyle, PILL_TEXT_CLASS, toLabelColor } from '@/components/ui/
 import { cn } from '@/components/ui/cn';
 
 /** Task label chip in its palette color. */
-export function LabelPill({ name, color, className }: { readonly name: string; readonly color: string; readonly className?: string }) {
+export function LabelPill({
+  name,
+  color,
+  className,
+}: {
+  readonly name: string;
+  readonly color: string;
+  readonly className?: string;
+}) {
   return (
     <span
       style={labelColorStyle(toLabelColor(color))}

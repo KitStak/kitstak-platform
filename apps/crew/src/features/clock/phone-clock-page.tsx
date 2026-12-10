@@ -30,7 +30,17 @@ export async function PhoneClockPage() {
   }
   const clock = await readPhoneClock(ctx);
   return (
-    <Page title="Phone clock" icon={<Smartphone aria-hidden className="size-6 text-icon" />} subtitle="Clock in and out, start and end breaks, from your phone." width="narrow" actions={<ButtonLink href={routes.me()} variant="secondary">My time card</ButtonLink>}>
+    <Page
+      title="Phone clock"
+      icon={<Smartphone aria-hidden className="size-6 text-icon" />}
+      subtitle="Clock in and out, start and end breaks, from your phone."
+      width="narrow"
+      actions={
+        <ButtonLink href={routes.me()} variant="secondary">
+          My time card
+        </ButtonLink>
+      }
+    >
       <PhoneClockView initial={clock} />
     </Page>
   );

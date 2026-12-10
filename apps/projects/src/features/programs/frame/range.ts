@@ -9,7 +9,14 @@
  * Missing or bad values fall back to the view default (Today for Board, This week elsewhere).
  * Pure: unit tested in `range.test.ts`.
  */
-import { addDays, daysBetween, endOfMonth, isRealDate, startOfMonth, startOfWeek } from '@kitstak/programs-engine';
+import {
+  addDays,
+  daysBetween,
+  endOfMonth,
+  isRealDate,
+  startOfMonth,
+  startOfWeek,
+} from '@kitstak/programs-engine';
 import type { BuildView, IsoDate } from '@/lib/program-types';
 import { rangeLabel } from '../kit/format';
 
@@ -64,13 +71,18 @@ export function presetRange(preset: RangePreset, today: IsoDate): BuildRange {
 export const MAX_RANGE_DAYS = 92;
 
 /** Reads the `range` param. Bad or reversed values fall back to the view default. */
-export function parseRange(value: string | null | undefined, today: IsoDate, view?: BuildView | null): BuildRange {
+export function parseRange(
+  value: string | null | undefined,
+  today: IsoDate,
+  view?: BuildView | null,
+): BuildRange {
   const fallback = presetRange(defaultPreset(view), today);
   if (!value) return fallback;
   if ((RANGE_PRESETS as readonly string[]).includes(value)) return presetRange(value as RangePreset, today);
   const [from, to = from] = value.split('..');
   if (!from || !isRealDate(from) || !isRealDate(to) || to < from) return fallback;
-  if (dayCount(from, to) > MAX_RANGE_DAYS) return { from, to: addDays(from, MAX_RANGE_DAYS - 1), preset: null };
+  if (dayCount(from, to) > MAX_RANGE_DAYS)
+    return { from, to: addDays(from, MAX_RANGE_DAYS - 1), preset: null };
   return { from, to, preset: null };
 }
 
@@ -93,7 +105,11 @@ export function shiftDay(range: Pick<BuildRange, 'from'>, days: number): BuildRa
 /** Moves a longer range by its own length (keeps the same number of days). */
 export function shiftRange(range: Pick<BuildRange, 'from' | 'to'>, direction: 1 | -1): BuildRange {
   const days = dayCount(range.from, range.to);
-  return { from: addDays(range.from, days * direction), to: addDays(range.to, days * direction), preset: null };
+  return {
+    from: addDays(range.from, days * direction),
+    to: addDays(range.to, days * direction),
+    preset: null,
+  };
 }
 
 /** Days in a range, both ends counted. */

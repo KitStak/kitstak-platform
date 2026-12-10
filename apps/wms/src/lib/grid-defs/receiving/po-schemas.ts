@@ -145,14 +145,12 @@ export type PoCreateInput = z.input<typeof poCreateSchema>;
 export type PoCreateValues = z.output<typeof poCreateSchema>;
 
 /** Edit: the client is locked, so it is not accepted; `version` guards stale edits. */
-export const poUpdateSchema = poCreateSchema
-  .omit({ clientId: true })
-  .extend({
-    version: z
-      .number({ message: 'Version is required. Reload the purchase order and try again.' })
-      .int()
-      .min(1),
-  });
+export const poUpdateSchema = poCreateSchema.omit({ clientId: true }).extend({
+  version: z
+    .number({ message: 'Version is required. Reload the purchase order and try again.' })
+    .int()
+    .min(1),
+});
 export type PoUpdateValues = z.output<typeof poUpdateSchema>;
 
 export const poStatusChangeSchema = z.object({

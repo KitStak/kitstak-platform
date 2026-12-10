@@ -28,18 +28,34 @@ interface Ctx {
   y: number;
 }
 
-function text(c: Ctx, value: string, x: number, y: number, options: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' } = {}): void {
+function text(
+  c: Ctx,
+  value: string,
+  x: number,
+  y: number,
+  options: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' } = {},
+): void {
   const size = options.size ?? 9;
   const font = options.bold ? c.bold : c.regular;
   const clean = pdfText(value).replace(/\s*\n\s*/g, ' ');
   const width = font.widthOfTextAtSize(clean, size);
-  c.page.drawText(clean, { x: options.align === 'right' ? x - width : x, y, size, font, color: options.color ?? INK });
+  c.page.drawText(clean, {
+    x: options.align === 'right' ? x - width : x,
+    y,
+    size,
+    font,
+    color: options.color ?? INK,
+  });
 }
 
 function addressLines(address: StatementDocument['shop']['address']): string[] {
   if (!address) return [];
-  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  return [address.line1, place, address.country].filter((part): part is string => Boolean(part && part.trim()));
+  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(', ');
+  return [address.line1, place, address.country].filter((part): part is string =>
+    Boolean(part && part.trim()),
+  );
 }
 
 const COL = { number: MARGIN + 4, date: 170, due: 250, days: 360, balance: PAGE_W - MARGIN - 4 } as const;
@@ -70,7 +86,13 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
   pdf.setProducer('KitStak Ledger');
   pdf.setCreationDate(day);
   pdf.setModificationDate(day);
-  const c: Ctx = { pdf, regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold), page: pdf.addPage([PAGE_W, PAGE_H]), y: PAGE_H - MARGIN };
+  const c: Ctx = {
+    pdf,
+    regular: await pdf.embedFont(StandardFonts.Helvetica),
+    bold: await pdf.embedFont(StandardFonts.HelveticaBold),
+    page: pdf.addPage([PAGE_W, PAGE_H]),
+    y: PAGE_H - MARGIN,
+  };
   const money = (cents: string) => formatCents(cents, doc.currency);
 
   let left = c.y;
@@ -98,7 +120,9 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
   c.y -= 13;
   text(c, doc.customer.name, MARGIN, c.y, { size: 11, bold: true });
   c.y -= 13;
-  for (const line of [doc.customer.contactName, ...addressLines(doc.customer.address)].filter((part): part is string => Boolean(part))) {
+  for (const line of [doc.customer.contactName, ...addressLines(doc.customer.address)].filter(
+    (part): part is string => Boolean(part),
+  )) {
     text(c, line, MARGIN, c.y);
     c.y -= 12;
   }
@@ -111,14 +135,26 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
     text(c, invoice.number, COL.number, c.y);
     text(c, formatIsoDate(invoice.issueDate), COL.date, c.y);
     text(c, formatIsoDate(invoice.dueDate ?? invoice.issueDate), COL.due, c.y);
-    text(c, invoice.daysPastDue > 0 ? String(invoice.daysPastDue) : 'Not yet due', COL.days, c.y, { color: invoice.daysPastDue > 0 ? WARN : MUTED, bold: invoice.daysPastDue > 30 });
+    text(c, invoice.daysPastDue > 0 ? String(invoice.daysPastDue) : 'Not yet due', COL.days, c.y, {
+      color: invoice.daysPastDue > 0 ? WARN : MUTED,
+      bold: invoice.daysPastDue > 30,
+    });
     text(c, money(invoice.balanceCents), COL.balance, c.y, { align: 'right' });
     if (disputed) {
       c.y -= 11;
-      text(c, `In dispute: ${money(invoice.disputedCents)}`, COL.number, c.y, { size: 7.5, bold: true, color: WARN });
+      text(c, `In dispute: ${money(invoice.disputedCents)}`, COL.number, c.y, {
+        size: 7.5,
+        bold: true,
+        color: WARN,
+      });
     }
     c.y -= 6;
-    c.page.drawLine({ start: { x: MARGIN, y: c.y + 2 }, end: { x: PAGE_W - MARGIN, y: c.y + 2 }, thickness: 0.5, color: RULE });
+    c.page.drawLine({
+      start: { x: MARGIN, y: c.y + 2 },
+      end: { x: PAGE_W - MARGIN, y: c.y + 2 },
+      thickness: 0.5,
+      color: RULE,
+    });
     c.y -= 10;
   }
   if (doc.invoices.length === 0) {
@@ -140,7 +176,10 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
   c.page.drawRectangle({ x: MARGIN, y: c.y - 24, width: PAGE_W - 2 * MARGIN, height: 36, color: BAND });
   AGING_BUCKETS.forEach((bucket, index) => {
     const x = MARGIN + width * index + 6;
-    text(c, bucket === 'current' ? 'Not yet due' : `${AGING_BUCKET_LABELS[bucket]} days`, x, c.y, { size: 7.5, color: MUTED });
+    text(c, bucket === 'current' ? 'Not yet due' : `${AGING_BUCKET_LABELS[bucket]} days`, x, c.y, {
+      size: 7.5,
+      color: MUTED,
+    });
     text(c, money(doc.buckets[bucket]), x, c.y - 14, { bold: true });
   });
   c.y -= 44;
@@ -165,7 +204,12 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
 
   const pages = pdf.getPages();
   pages.forEach((page, index) => {
-    const foot = [doc.shop.footer ? 'Sent with KitStak Ledger' : '', pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : ''].filter(Boolean).join('    ');
+    const foot = [
+      doc.shop.footer ? 'Sent with KitStak Ledger' : '',
+      pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : '',
+    ]
+      .filter(Boolean)
+      .join('    ');
     if (foot) page.drawText(foot, { x: MARGIN, y: 26, size: 7.5, font: c.regular, color: MUTED });
   });
   return pdf.save({ useObjectStreams: false });

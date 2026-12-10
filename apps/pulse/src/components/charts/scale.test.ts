@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { chartNumber, resolveFormat, seriesColor, signed } from './chart-format';
-import { arcPath, areaPath, bandLayout, barPath, estimateTextWidth, fitLabel, formatDateLong, formatDateTick, labelStride, linePath, linearScale, niceScale, pointPositions, shiftDate, visibleLabelIndexes, weekdayOf, wrapLabel } from './scale';
+import {
+  arcPath,
+  areaPath,
+  bandLayout,
+  barPath,
+  estimateTextWidth,
+  fitLabel,
+  formatDateLong,
+  formatDateTick,
+  labelStride,
+  linePath,
+  linearScale,
+  niceScale,
+  pointPositions,
+  shiftDate,
+  visibleLabelIndexes,
+  weekdayOf,
+  wrapLabel,
+} from './scale';
 
 describe('niceScale', () => {
   it('gives round ticks that hold zero', () => {
@@ -54,7 +72,12 @@ describe('geometry', () => {
     expect(areaPath([0, 10], [5, 6], 20)).toBe('M0 5L10 6L10 20L0 20Z');
   });
   it('draws bars both ways without NaN', () => {
-    for (const path of [barPath(10, 20, 100, 40, 4), barPath(10, 20, 100, 140, 4), barPath(10, 20, 0, 1, 4, false), arcPath(50, 50, 40, 20, 0, Math.PI * 2)]) {
+    for (const path of [
+      barPath(10, 20, 100, 40, 4),
+      barPath(10, 20, 100, 140, 4),
+      barPath(10, 20, 0, 1, 4, false),
+      arcPath(50, 50, 40, 20, 0, Math.PI * 2),
+    ]) {
       expect(path).not.toContain('NaN');
       expect(path.startsWith('M')).toBe(true);
     }

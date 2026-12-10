@@ -11,7 +11,11 @@ import type { InboxPage } from '@/lib/hooks/use-data';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { qk } from '@/lib/query-keys';
 import type { NotificationDTO } from '@/lib/types';
-import { archiveNotificationsAction, markAllNotificationsReadAction, markNotificationsReadAction } from '@/server/actions/notifications';
+import {
+  archiveNotificationsAction,
+  markAllNotificationsReadAction,
+  markNotificationsReadAction,
+} from '@/server/actions/notifications';
 import { taskKeyFromUrl } from './notification-utils';
 
 type Snapshot = [readonly unknown[], unknown][];
@@ -32,7 +36,11 @@ function refresh(queryClient: QueryClient) {
 
 type InfinitePages = { readonly pages: readonly InboxPage[]; readonly pageParams: readonly unknown[] };
 
-function patchPage(page: InboxPage, fn: (item: NotificationDTO) => NotificationDTO | null, unreadDelta: number): InboxPage {
+function patchPage(
+  page: InboxPage,
+  fn: (item: NotificationDTO) => NotificationDTO | null,
+  unreadDelta: number,
+): InboxPage {
   const items: NotificationDTO[] = [];
   for (const item of page.items) {
     const next = fn(item);
@@ -45,7 +53,11 @@ function patchPage(page: InboxPage, fn: (item: NotificationDTO) => NotificationD
  * Patch every cached inbox list (plain pages and the Inbox's infinite list); `fn` returns the new
  * item, or null to drop it from that list.
  */
-function patchAll(queryClient: QueryClient, fn: (item: NotificationDTO, filter: string) => NotificationDTO | null, unreadDelta: number) {
+function patchAll(
+  queryClient: QueryClient,
+  fn: (item: NotificationDTO, filter: string) => NotificationDTO | null,
+  unreadDelta: number,
+) {
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ['notifications'] })) {
     const key = query.queryKey;
     if (!isInboxList(key)) continue;
@@ -53,13 +65,19 @@ function patchAll(queryClient: QueryClient, fn: (item: NotificationDTO, filter: 
     queryClient.setQueryData<InboxPage | InfinitePages>(key, (data) => {
       if (!data) return data;
       if ('pages' in data && Array.isArray(data.pages)) {
-        return { ...data, pages: data.pages.map((page) => patchPage(page, (item) => fn(item, filter), unreadDelta)) };
+        return {
+          ...data,
+          pages: data.pages.map((page) => patchPage(page, (item) => fn(item, filter), unreadDelta)),
+        };
       }
-      if ('items' in data && Array.isArray(data.items)) return patchPage(data, (item) => fn(item, filter), unreadDelta);
+      if ('items' in data && Array.isArray(data.items))
+        return patchPage(data, (item) => fn(item, filter), unreadDelta);
       return data;
     });
   }
-  queryClient.setQueryData<{ count: number }>(qk.unread(), (current) => (current ? { count: Math.max(0, current.count + unreadDelta) } : current));
+  queryClient.setQueryData<{ count: number }>(qk.unread(), (current) =>
+    current ? { count: Math.max(0, current.count + unreadDelta) } : current,
+  );
 }
 
 export function useInboxActions() {
@@ -100,7 +118,11 @@ export function useInboxActions() {
       const ids = new Set(items.map((item) => item.id));
       const delta = archived ? -items.filter((item) => !item.readAt && !item.archivedAt).length : 0;
       const saved = snapshot(queryClient);
-      patchAll(queryClient, (item, filter) => (ids.has(item.id) ? ((filter === 'archived') === archived ? item : null) : item), delta);
+      patchAll(
+        queryClient,
+        (item, filter) => (ids.has(item.id) ? ((filter === 'archived') === archived ? item : null) : item),
+        delta,
+      );
       const result = await archiveNotificationsAction({ ids: [...ids], value: archived });
       if (!result.ok) {
         restore(queryClient, saved);
@@ -128,7 +150,11 @@ export function useInboxActions() {
     const saved = snapshot(queryClient);
     const now = new Date().toISOString();
     const current = queryClient.getQueryData<{ count: number }>(qk.unread())?.count ?? 0;
-    patchAll(queryClient, (item, filter) => (filter === 'unread' ? null : { ...item, readAt: item.readAt ?? now }), -current);
+    patchAll(
+      queryClient,
+      (item, filter) => (filter === 'unread' ? null : { ...item, readAt: item.readAt ?? now }),
+      -current,
+    );
     const result = await markAllNotificationsReadAction();
     if (!result.ok) {
       restore(queryClient, saved);

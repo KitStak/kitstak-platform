@@ -4,7 +4,15 @@ import { CheckCircle2, Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { AgingBar, bucketTitle } from '@/features/collections/aging-bar';
 import { AsOfPicker } from '@/features/collections/as-of-picker';
 import { apAgingReport } from '@/server/domain/payables-reads';
@@ -15,7 +23,15 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
 /** `/reports/ap-aging?asOf=&view=detail` (SPEC 4.13): bills to pay by age, by vendor or by bill, tied to the Bills to pay account. */
-export async function ApAgingReport({ page, asOf, view }: { readonly page: LedgerPage; readonly asOf?: string; readonly view?: string }) {
+export async function ApAgingReport({
+  page,
+  asOf,
+  view,
+}: {
+  readonly page: LedgerPage;
+  readonly asOf?: string;
+  readonly view?: string;
+}) {
   const report = await apAgingReport(page.ctx, asOf && isIsoDate(asOf) ? asOf : null);
   const detail = view === 'detail';
   const ties = report.totalCents === report.booksCents;
@@ -44,7 +60,11 @@ export async function ApAgingReport({ page, asOf, view }: { readonly page: Ledge
             All reports
           </ButtonLink>
           {page.can('export:run') ? (
-            <DownloadLink href={`/api/v1/reports/${detail ? 'ap-aging-detail' : 'ap-aging'}.csv?asOf=${report.asOf}`} icon={<Download aria-hidden className="size-4" />} testId="export-ap-aging">
+            <DownloadLink
+              href={`/api/v1/reports/${detail ? 'ap-aging-detail' : 'ap-aging'}.csv?asOf=${report.asOf}`}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="export-ap-aging"
+            >
               CSV
             </DownloadLink>
           ) : null}
@@ -52,14 +72,28 @@ export async function ApAgingReport({ page, asOf, view }: { readonly page: Ledge
       }
     >
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <AsOfPicker path="/reports/ap-aging" asOf={report.asOf} today={report.today} params={{ view: detail ? 'detail' : null }} />
-        <p className={`flex items-center gap-1.5 text-sm ${ties ? 'text-success-text' : 'text-danger-text'}`} data-testid="ap-ties">
+        <AsOfPicker
+          path="/reports/ap-aging"
+          asOf={report.asOf}
+          today={report.today}
+          params={{ view: detail ? 'detail' : null }}
+        />
+        <p
+          className={`flex items-center gap-1.5 text-sm ${ties ? 'text-success-text' : 'text-danger-text'}`}
+          data-testid="ap-ties"
+        >
           <CheckCircle2 aria-hidden className="size-4" />
-          {ties ? `Ties to the books: Bills to pay is ${formatCents(report.booksCents)}.` : `The books show ${formatCents(report.booksCents)} in Bills to pay. Ask your accountant to look at the journal.`}
+          {ties
+            ? `Ties to the books: Bills to pay is ${formatCents(report.booksCents)}.`
+            : `The books show ${formatCents(report.booksCents)} in Bills to pay. Ask your accountant to look at the journal.`}
         </p>
       </div>
       {report.vendors.length === 0 ? (
-        <EmptyState title="Nothing was owed" description="This report fills in once bills are approved on or before the as of date." illustration="board" />
+        <EmptyState
+          title="Nothing was owed"
+          description="This report fills in once bills are approved on or before the as of date."
+          illustration="board"
+        />
       ) : (
         <div className="flex flex-col gap-4">
           <Panel>
@@ -84,11 +118,16 @@ export async function ApAgingReport({ page, asOf, view }: { readonly page: Ledge
                       <TableRow key={bill.id}>
                         <TableCell>{row.name}</TableCell>
                         <TableCell>
-                          <Link href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`} className="tabular-nums hover:underline">
+                          <Link
+                            href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`}
+                            className="tabular-nums hover:underline"
+                          >
                             {bill.number}
                           </Link>
                         </TableCell>
-                        <TableCell className="tabular-nums">{formatIsoDate(bill.dueDate ?? bill.billDate)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatIsoDate(bill.dueDate ?? bill.billDate)}
+                        </TableCell>
                         <TableCell numeric>{bill.daysPastDue > 0 ? bill.daysPastDue : ''}</TableCell>
                         <TableCell>{bucketTitle(bill.bucket)}</TableCell>
                         <TableCell numeric>{formatCents(bill.balanceCents)}</TableCell>
@@ -124,7 +163,9 @@ export async function ApAgingReport({ page, asOf, view }: { readonly page: Ledge
                           {formatCents(row.buckets[bucket])}
                         </TableCell>
                       ))}
-                      <TableCell numeric>{BigInt(row.creditsCents) > BigInt(0) ? `(${formatCents(row.creditsCents)})` : ''}</TableCell>
+                      <TableCell numeric>
+                        {BigInt(row.creditsCents) > BigInt(0) ? `(${formatCents(row.creditsCents)})` : ''}
+                      </TableCell>
                       <TableCell numeric className="font-semibold">
                         {formatCents(row.totalCents)}
                       </TableCell>
@@ -137,7 +178,9 @@ export async function ApAgingReport({ page, asOf, view }: { readonly page: Ledge
                         {formatCents(report.totals[bucket])}
                       </TableCell>
                     ))}
-                    <TableCell numeric>{BigInt(report.creditsCents) > BigInt(0) ? `(${formatCents(report.creditsCents)})` : ''}</TableCell>
+                    <TableCell numeric>
+                      {BigInt(report.creditsCents) > BigInt(0) ? `(${formatCents(report.creditsCents)})` : ''}
+                    </TableCell>
                     <TableCell numeric>{formatCents(report.totalCents)}</TableCell>
                   </TableRow>
                 </TableBody>

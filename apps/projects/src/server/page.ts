@@ -6,7 +6,9 @@ import 'server-only';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { requirePageContext, type ProjectsContext } from '@/server/session';
 
-export async function pageContext(returnTo: string): Promise<{ ctx: DomainContext; context: ProjectsContext }> {
+export async function pageContext(
+  returnTo: string,
+): Promise<{ ctx: DomainContext; context: ProjectsContext }> {
   const context = await requirePageContext(returnTo);
   return { ctx: toDomainContext(context), context };
 }

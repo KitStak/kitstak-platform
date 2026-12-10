@@ -13,11 +13,11 @@ Select **Inbox** in the top bar, or press `G` then `I`. Home also shows your unr
 
 ## Filter the Inbox
 
-| Tab | What it shows |
-| --- | --- |
-| **All updates** | Every update that concerns you |
-| **Mentions** | Updates where someone @mentioned you |
-| **Unread** | Updates you haven’t read yet |
+| Tab             | What it shows                        |
+| --------------- | ------------------------------------ |
+| **All updates** | Every update that concerns you       |
+| **Mentions**    | Updates where someone @mentioned you |
+| **Unread**      | Updates you haven’t read yet         |
 
 The tabs and filters show when there is something to filter. Use the board filter (**All boards** or one board) to narrow the feed. Scroll down to load older updates.
 
@@ -38,11 +38,11 @@ Unread updates and replies are marked on the card. Select **Mark as read** or **
 
 ## Empty states
 
-| Message | Meaning |
-| --- | --- |
-| **No updates yet** | Nothing concerns you yet |
-| **No mentions** | No one has @mentioned you |
-| **No unread updates** | You have read everything |
+| Message                      | Meaning                                        |
+| ---------------------------- | ---------------------------------------------- |
+| **No updates yet**           | Nothing concerns you yet                       |
+| **No mentions**              | No one has @mentioned you                      |
+| **No unread updates**        | You have read everything                       |
 | **No updates on this board** | Try another board, or select **Clear filters** |
 
 ## Related pages

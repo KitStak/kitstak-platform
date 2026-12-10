@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: 'Match accounts' };
 export default async function MatchAccountsPage() {
   const page = await ledgerPage('/settings/accounting/map', 'settings');
   if (page.locked) return null;
-  if (page.blocked || !page.can('sync:manage')) return <PageBlocked title="Match accounts" role={page.access.role} />;
+  if (page.blocked || !page.can('sync:manage'))
+    return <PageBlocked title="Match accounts" role={page.access.role} />;
   let data: WizardData | null = null;
   let problem: string | null = null;
   try {
@@ -37,7 +38,12 @@ export default async function MatchAccountsPage() {
       {data ? (
         <MappingWizard data={data} />
       ) : (
-        <EmptyState title="QuickBooks is not ready" description={problem ?? 'Connect QuickBooks first.'} illustration="workspace" actions={<ButtonLink href="/settings/accounting">Open Accounting tool</ButtonLink>} />
+        <EmptyState
+          title="QuickBooks is not ready"
+          description={problem ?? 'Connect QuickBooks first.'}
+          illustration="workspace"
+          actions={<ButtonLink href="/settings/accounting">Open Accounting tool</ButtonLink>}
+        />
       )}
     </Page>
   );

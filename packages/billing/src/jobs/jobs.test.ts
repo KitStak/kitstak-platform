@@ -14,7 +14,14 @@ import { enqueueEmail } from '../server/outbox';
 import { updateBillingProfile } from '../server/profile';
 import { getPlanState } from '../server/state';
 import { startTrial } from '../server/trial';
-import { addPerson, createTestOrg, openTestDb, removeTestOrg, testRuntime, type TestOrg } from '../testing/db';
+import {
+  addPerson,
+  createTestOrg,
+  openTestDb,
+  removeTestOrg,
+  testRuntime,
+  type TestOrg,
+} from '../testing/db';
 import { reconcileSubscriptions } from './reconcile';
 import { queueGraceReminders, queueTrialReminders } from './reminders';
 import { runBillingTick } from './tick';
@@ -27,7 +34,13 @@ const HOUR = 60 * 60 * 1000;
 const CARD = { expMonth: 12, expYear: 2035, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
 const WORKS = '4242 4242 4242 4242';
 const FAILS_LATER = '4000 0000 0000 0341';
-const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+const CRM_WMS: PlanSelection = {
+  products: ['crm', 'wms'],
+  seats: 5,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
 const PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' };
 
 const orgs: TestOrg[] = [];
@@ -66,7 +79,11 @@ async function pay(s: Scene, selection: PlanSelection, cardNumber = WORKS): Prom
     actorEmail: s.org.owner.email,
   });
   if (!checkout.ok) throw new Error(checkout.error.message);
-  const result = await completeTestCheckout(s.rt, { sessionId: checkout.data.sessionId, cardNumber, ...CARD });
+  const result = await completeTestCheckout(s.rt, {
+    sessionId: checkout.data.sessionId,
+    cardNumber,
+    ...CARD,
+  });
   if (!result.ok) throw new Error(result.error.message);
 }
 
@@ -101,7 +118,11 @@ describe.skipIf(!available)('trial reminders', () => {
     await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
     const week = await emails(s.org.orgId, 'trial_ending');
     expect(week).toHaveLength(1);
-    expect(week[0]).toMatchObject({ to_email: s.org.owner.email, dedupe_key: `trial:${s.org.orgId}:7:${s.org.owner.email}`, status: 'queued' });
+    expect(week[0]).toMatchObject({
+      to_email: s.org.owner.email,
+      dedupe_key: `trial:${s.org.orgId}:7:${s.org.owner.email}`,
+      status: 'queued',
+    });
     expect(week[0]!.payload).toEqual({
       orgName: s.org.name,
       portalUrl: 'http://localhost:3300',
@@ -156,14 +177,22 @@ describe.skipIf(!available)('trial reminders', () => {
     const profile = await updateBillingProfile(s.rt, {
       orgId: s.org.orgId,
       actor: s.actor,
-      profile: { billingEmail: 'Books@Kitstak-Test.example', companyName: null, address: {}, taxIdType: null, taxIdValue: null },
+      profile: {
+        billingEmail: 'Books@Kitstak-Test.example',
+        companyName: null,
+        address: {},
+        taxIdType: null,
+        taxIdValue: null,
+      },
     });
     expect(profile.ok).toBe(true);
 
     s.advance(11 * DAY);
     await expect(queueTrialReminders(s.rt)).resolves.toBe(3);
     const rows = await emails(s.org.orgId, 'trial_ending');
-    expect(rows.map((row) => row.to_email).sort()).toEqual(['books@kitstak-test.example', manager.email, s.org.owner.email].sort());
+    expect(rows.map((row) => row.to_email).sort()).toEqual(
+      ['books@kitstak-test.example', manager.email, s.org.owner.email].sort(),
+    );
     // Pulse alone: a 14 day trial, then $169 a month.
     expect(rows[0]!.payload).toMatchObject({ daysLeft: 3, totalCents: 16900, products: ['pulse'] });
   });
@@ -239,20 +268,34 @@ describe.skipIf(!available)('reconcile', () => {
     );
     const reconciled = await reconcileSubscriptions(s.rt, { limit: 5 });
     expect(reconciled).toBeGreaterThanOrEqual(1);
-    const row = (await pool.query(`select status, past_due_since, gateway_synced_at from core.billing_subscriptions where org_id = $1`, [s.org.orgId])).rows[0];
+    const row = (
+      await pool.query(
+        `select status, past_due_since, gateway_synced_at from core.billing_subscriptions where org_id = $1`,
+        [s.org.orgId],
+      )
+    ).rows[0];
     expect(row.status).toBe('active');
     expect(row.past_due_since).toBeNull();
     expect(Date.now() - new Date(row.gateway_synced_at).getTime()).toBeLessThan(60_000);
 
     // Fresh rows are left alone: nothing of this org is due again.
-    await pool.query(`update core.billing_subscriptions set status = 'past_due' where org_id = $1`, [s.org.orgId]);
+    await pool.query(`update core.billing_subscriptions set status = 'past_due' where org_id = $1`, [
+      s.org.orgId,
+    ]);
     await reconcileSubscriptions(s.rt, { limit: 5 });
-    expect((await pool.query(`select status from core.billing_subscriptions where org_id = $1`, [s.org.orgId])).rows[0].status).toBe('past_due');
-    await pool.query(`update core.billing_subscriptions set status = 'active' where org_id = $1`, [s.org.orgId]);
+    expect(
+      (await pool.query(`select status from core.billing_subscriptions where org_id = $1`, [s.org.orgId]))
+        .rows[0].status,
+    ).toBe('past_due');
+    await pool.query(`update core.billing_subscriptions set status = 'active' where org_id = $1`, [
+      s.org.orgId,
+    ]);
   });
 
   it('does nothing when billing is off', async () => {
-    const off = testRuntime(db, { env: { NODE_ENV: 'production', BETTER_AUTH_SECRET: 'x'.repeat(40) } as NodeJS.ProcessEnv });
+    const off = testRuntime(db, {
+      env: { NODE_ENV: 'production', BETTER_AUTH_SECRET: 'x'.repeat(40) } as NodeJS.ProcessEnv,
+    });
     expect(off.mode).toBe('unavailable');
     await expect(reconcileSubscriptions(off)).resolves.toBe(0);
   });
@@ -264,13 +307,27 @@ describe.skipIf(!available)('runBillingTick', () => {
     await startTrial(s.rt, { orgId: s.org.orgId, selection: PULSE, actor: s.actor });
     s.advance(13 * DAY);
     const report = await runBillingTick(s.rt, { only: ['reminders'] });
-    expect(report).toMatchObject({ emails: { sent: 0, failed: 0, skipped: 0 }, reminders: 1, reconciled: 0, testRenewals: 0, errors: [] });
+    expect(report).toMatchObject({
+      emails: { sent: 0, failed: 0, skipped: 0 },
+      reminders: 1,
+      reconciled: 0,
+      testRenewals: 0,
+      errors: [],
+    });
     expect(report.tookMs).toBeGreaterThanOrEqual(0);
     const again = await runBillingTick(s.rt, { only: ['reminders'] });
     expect(again.reminders).toBe(0);
     // Leave no queued mail behind for the shared local outbox.
-    await deliverQueuedEmails(db, { keyPrefix: `trial:${s.org.orgId}:`, env: { NODE_ENV: 'test' } as NodeJS.ProcessEnv, now: s.clock.at });
-    await deliverQueuedEmails(db, { keyPrefix: `welcome:${s.org.orgId}`, env: { NODE_ENV: 'test' } as NodeJS.ProcessEnv, now: s.clock.at });
+    await deliverQueuedEmails(db, {
+      keyPrefix: `trial:${s.org.orgId}:`,
+      env: { NODE_ENV: 'test' } as NodeJS.ProcessEnv,
+      now: s.clock.at,
+    });
+    await deliverQueuedEmails(db, {
+      keyPrefix: `welcome:${s.org.orgId}`,
+      env: { NODE_ENV: 'test' } as NodeJS.ProcessEnv,
+      now: s.clock.at,
+    });
   });
 
   it('a full tick sends queued mail and never throws', async () => {
@@ -282,15 +339,32 @@ describe.skipIf(!available)('runBillingTick', () => {
       orgId: s.org.orgId,
       to: extra.email,
       template: 'cancel_scheduled',
-      payload: { orgName: s.org.name, portalUrl: 'http://localhost:3300', endsAt: '2031-12-23T00:00:00.000Z' },
+      payload: {
+        orgName: s.org.name,
+        portalUrl: 'http://localhost:3300',
+        endsAt: '2031-12-23T00:00:00.000Z',
+      },
       dedupeKey,
     });
     const report = await runBillingTick(s.rt, { env: { NODE_ENV: 'test' } as NodeJS.ProcessEnv });
     expect(report.errors).toEqual([]);
     expect(report.emails.sent).toBeGreaterThanOrEqual(1);
-    const row = (await pool.query(`select status, provider, subject from core.billing_emails where dedupe_key = $1`, [dedupeKey])).rows[0];
-    expect(row).toEqual({ status: 'sent', provider: 'outbox', subject: 'Your KitStak plan will end on Dec 23' });
-    const audit = (await pool.query(`select summary from core.billing_audit_log where org_id = $1 and action = 'email.sent'`, [s.org.orgId])).rows;
+    const row = (
+      await pool.query(`select status, provider, subject from core.billing_emails where dedupe_key = $1`, [
+        dedupeKey,
+      ])
+    ).rows[0];
+    expect(row).toEqual({
+      status: 'sent',
+      provider: 'outbox',
+      subject: 'Your KitStak plan will end on Dec 23',
+    });
+    const audit = (
+      await pool.query(
+        `select summary from core.billing_audit_log where org_id = $1 and action = 'email.sent'`,
+        [s.org.orgId],
+      )
+    ).rows;
     expect(audit).toEqual([{ summary: `We emailed a cancel confirmation to ${extra.email}.` }]);
   });
 

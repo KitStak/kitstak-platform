@@ -1,8 +1,22 @@
 /** Timeline (Gantt) geometry: visible range, day ↔ px mapping, header ticks and drag math. */
 import type { TimelineZoom } from './config';
-import { addDays, addMonths, diffDays, formatIso, isoToTime, startOfMonth, startOfWeek, type IsoDate } from './dates';
+import {
+  addDays,
+  addMonths,
+  diffDays,
+  formatIso,
+  isoToTime,
+  startOfMonth,
+  startOfWeek,
+  type IsoDate,
+} from './dates';
 
-export const PX_PER_DAY: Readonly<Record<TimelineZoom, number>> = { day: 44, week: 18, month: 6, quarter: 2.4 };
+export const PX_PER_DAY: Readonly<Record<TimelineZoom, number>> = {
+  day: 44,
+  week: 18,
+  month: 6,
+  quarter: 2.4,
+};
 
 export const ZOOM_LABELS: Readonly<Record<TimelineZoom, string>> = {
   day: 'Days',
@@ -18,7 +32,10 @@ export interface TimelineRange {
 }
 
 /** Range covering every bar plus today, padded and snapped to month starts. */
-export function computeRange(dates: readonly { start: IsoDate; end: IsoDate }[], today: IsoDate): TimelineRange {
+export function computeRange(
+  dates: readonly { start: IsoDate; end: IsoDate }[],
+  today: IsoDate,
+): TimelineRange {
   let min = today;
   let max = today;
   for (const entry of dates) {
@@ -67,7 +84,11 @@ export function buildTicks(range: TimelineRange, zoom: TimelineZoom): { major: T
   };
   // Major tier
   if (zoom === 'quarter') {
-    for (let cursor = `${range.start.slice(0, 4)}-01-01`; cursor <= range.end; cursor = addMonths(cursor, 12)) {
+    for (
+      let cursor = `${range.start.slice(0, 4)}-01-01`;
+      cursor <= range.end;
+      cursor = addMonths(cursor, 12)
+    ) {
       push(major, cursor, addDays(addMonths(cursor, 12), -1), cursor.slice(0, 4));
     }
   } else if (zoom === 'month') {
@@ -93,7 +114,12 @@ export function buildTicks(range: TimelineRange, zoom: TimelineZoom): { major: T
     }
   } else {
     for (let cursor = startOfMonth(range.start); cursor <= range.end; cursor = addMonths(cursor, 1)) {
-      push(minor, cursor, addDays(addMonths(cursor, 1), -1), zoom === 'month' ? formatIso(cursor, 'monthShort') : formatIso(cursor, 'monthShort').charAt(0));
+      push(
+        minor,
+        cursor,
+        addDays(addMonths(cursor, 1), -1),
+        zoom === 'month' ? formatIso(cursor, 'monthShort') : formatIso(cursor, 'monthShort').charAt(0),
+      );
     }
   }
   return { major, minor };

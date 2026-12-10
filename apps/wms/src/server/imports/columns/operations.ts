@@ -6,7 +6,8 @@ const PRIORITY = ['Low', 'Medium', 'High'] as const;
 
 /** What the new-order import needs on an order's first row (orders-import.ts shipTo). */
 const NEW_ORDER_SHIP_TO_NOTES: Readonly<Record<string, string>> = {
-  shipToName: "Needed on an order's first row unless Ship To Company is filled; a blank name uses the company.",
+  shipToName:
+    "Needed on an order's first row unless Ship To Company is filled; a blank name uses the company.",
   shipToCompany: "Needed on an order's first row when Ship To Name is blank.",
   shipToAddress1: "Needed on an order's first row.",
   shipToCity: "Needed on an order's first row.",

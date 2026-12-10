@@ -67,7 +67,11 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const nonce = createNonce();
-  const csp = buildContentSecurityPolicy(nonce, process.env.NODE_ENV !== 'production', portalConnectSources());
+  const csp = buildContentSecurityPolicy(
+    nonce,
+    process.env.NODE_ENV !== 'production',
+    portalConnectSources(),
+  );
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);

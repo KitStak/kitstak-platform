@@ -71,7 +71,8 @@ const EMPTY: Record<InboxFilter, { title: string; description?: string }> = {
   },
   programs: {
     title: 'No program news',
-    description: 'Missing output, price cards waiting for review, minimums at risk and months ready to close show here.',
+    description:
+      'Missing output, price cards waiting for review, minimums at risk and months ready to close show here.',
   },
   archived: { title: 'Nothing archived' },
 };
@@ -124,7 +125,10 @@ export function InboxView({
 
   const counts = inbox.data?.pages[0]?.counts ?? initial.counts;
   const tabs = visibleChips(
-    FILTERS.map((entry) => ({ ...entry, count: entry.value === 'unread' ? unreadCount : counts[entry.value] })),
+    FILTERS.map((entry) => ({
+      ...entry,
+      count: entry.value === 'unread' ? unreadCount : counts[entry.value],
+    })),
     filter,
     'all',
   );
@@ -157,7 +161,9 @@ export function InboxView({
     setActiveId(item.id);
     setPinned(item);
     if (focus)
-      listRef.current?.querySelector<HTMLElement>(`[data-row-id="${item.id}"]`)?.focus({ preventScroll: false });
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-row-id="${item.id}"]`)
+        ?.focus({ preventScroll: false });
   };
   /** Click / Enter: in the split view it previews and marks read; on narrow screens it opens. */
   const choose = (item: NotificationDTO) => {
@@ -229,7 +235,11 @@ export function InboxView({
             <div className="-mx-1 overflow-x-auto px-1">
               <TabsList aria-label="Filter notifications" className="min-w-max">
                 {tabs.map((entry) => (
-                  <TabsTrigger key={entry.value} value={entry.value} data-testid={`inbox-filter-${entry.value}`}>
+                  <TabsTrigger
+                    key={entry.value}
+                    value={entry.value}
+                    data-testid={`inbox-filter-${entry.value}`}
+                  >
                     {entry.label}
                   </TabsTrigger>
                 ))}
@@ -240,7 +250,10 @@ export function InboxView({
       }
     >
       <div
-        className={cn(reading && 'grid grid-cols-[minmax(380px,440px)_minmax(0,1fr)] items-start gap-6', split && !reading && 'max-w-[880px]')}
+        className={cn(
+          reading && 'grid grid-cols-[minmax(380px,440px)_minmax(0,1fr)] items-start gap-6',
+          split && !reading && 'max-w-[880px]',
+        )}
         data-testid={reading ? 'inbox-split' : undefined}
       >
         <div className="min-w-0">
@@ -281,7 +294,9 @@ export function InboxView({
                 <Button
                   size="sm"
                   variant="ghost"
-                  leadingIcon={filter === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                  leadingIcon={
+                    filter === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />
+                  }
                   onClick={() => {
                     void archive(selectedItems, filter !== 'archived');
                     setSelected(new Set());
@@ -439,7 +454,10 @@ function InboxRow({
         current && 'bg-selected shadow-[inset_3px_0_0_var(--color-border-strong)] hover:bg-selected-hover',
       )}
     >
-      <span className="hidden pt-1.5 sm:block pointer-coarse:block" onClick={(event) => event.stopPropagation()}>
+      <span
+        className="hidden pt-1.5 sm:block pointer-coarse:block"
+        onClick={(event) => event.stopPropagation()}
+      >
         <Checkbox
           aria-label={selected ? `Unselect “${item.title}”` : `Select “${item.title}”`}
           checked={selected}
@@ -448,7 +466,9 @@ function InboxRow({
           className={cn(
             'transition-opacity',
             // Touch screens have no hover, so the box is always there to start a selection.
-            selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100',
+            selected
+              ? 'opacity-100'
+              : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100',
           )}
         />
       </span>
@@ -533,7 +553,11 @@ function InboxStepper({
 }) {
   if (total < 1) return null;
   return (
-    <div className="flex shrink-0 items-center" role="group" aria-label={index >= 0 ? `Notification ${index + 1} of ${total}` : 'Notifications'}>
+    <div
+      className="flex shrink-0 items-center"
+      role="group"
+      aria-label={index >= 0 ? `Notification ${index + 1} of ${total}` : 'Notifications'}
+    >
       <IconButton
         size="sm"
         label="Previous notification"

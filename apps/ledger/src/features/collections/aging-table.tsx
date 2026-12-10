@@ -16,13 +16,43 @@ import type { AgingCustomer, BucketCents } from '@/server/domain/aging-reads';
 import { BUCKET_SWATCH, bucketTitle } from './aging-bar';
 import { FollowUpActions } from './follow-up-actions';
 
-const SHORT: Readonly<Record<AgingBucket, string>> = { current: 'Current', d1_30: '1 to 30', d31_60: '31 to 60', d61_90: '61 to 90', over90: 'Over 90' };
+const SHORT: Readonly<Record<AgingBucket, string>> = {
+  current: 'Current',
+  d1_30: '1 to 30',
+  d31_60: '31 to 60',
+  d61_90: '61 to 90',
+  over90: 'Over 90',
+};
 
-const money = (cents: string) => (BigInt(cents) === BigInt(0) ? <span className="text-fg-muted">0</span> : formatCents(cents));
+const money = (cents: string) =>
+  BigInt(cents) === BigInt(0) ? <span className="text-fg-muted">0</span> : formatCents(cents);
 
-export function AgingTable({ customers, totals, inDisputeCents, creditsCents, totalCents, today, asOf, canManage }: { readonly customers: readonly AgingCustomer[]; readonly totals: BucketCents; readonly inDisputeCents: string; readonly creditsCents: string; readonly totalCents: string; readonly today: string; readonly asOf: string; readonly canManage: boolean }) {
+export function AgingTable({
+  customers,
+  totals,
+  inDisputeCents,
+  creditsCents,
+  totalCents,
+  today,
+  asOf,
+  canManage,
+}: {
+  readonly customers: readonly AgingCustomer[];
+  readonly totals: BucketCents;
+  readonly inDisputeCents: string;
+  readonly creditsCents: string;
+  readonly totalCents: string;
+  readonly today: string;
+  readonly asOf: string;
+  readonly canManage: boolean;
+}) {
   const [open, setOpen] = useState<{ customerId: string; bucket: AgingBucket | 'all' } | null>(null);
-  const toggle = (customerId: string, bucket: AgingBucket | 'all') => setOpen((current) => (current && current.customerId === customerId && current.bucket === bucket ? null : { customerId, bucket }));
+  const toggle = (customerId: string, bucket: AgingBucket | 'all') =>
+    setOpen((current) =>
+      current && current.customerId === customerId && current.bucket === bucket
+        ? null
+        : { customerId, bucket },
+    );
   return (
     <div className="overflow-x-auto" data-testid="aging-table">
       <table className="w-full min-w-[960px] border-collapse text-sm">
@@ -57,17 +87,38 @@ export function AgingTable({ customers, totals, inDisputeCents, creditsCents, to
         <tbody>
           {customers.map((row) => {
             const expanded = open?.customerId === row.customerId;
-            const shown = expanded ? row.invoices.filter((invoice) => open.bucket === 'all' || invoice.bucket === open.bucket) : [];
+            const shown = expanded
+              ? row.invoices.filter((invoice) => open.bucket === 'all' || invoice.bucket === open.bucket)
+              : [];
             return (
               <Fragment key={row.customerId}>
-                <tr className={cn('border-b border-border-subtle align-top hover:bg-hover/50', expanded && 'bg-hover/40')} data-testid="aging-row">
+                <tr
+                  className={cn(
+                    'border-b border-border-subtle align-top hover:bg-hover/50',
+                    expanded && 'bg-hover/40',
+                  )}
+                  data-testid="aging-row"
+                >
                   <th scope="row" className="px-4 py-2.5 text-left font-normal">
-                    <button type="button" onClick={() => toggle(row.customerId, 'all')} className="group inline-flex items-center gap-1 text-left font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus" aria-expanded={expanded && open.bucket === 'all'}>
-                      <ChevronRight aria-hidden className={cn('size-4 text-fg-muted transition-transform motion-reduce:transition-none', expanded && 'rotate-90')} />
+                    <button
+                      type="button"
+                      onClick={() => toggle(row.customerId, 'all')}
+                      className="group inline-flex items-center gap-1 text-left font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                      aria-expanded={expanded && open.bucket === 'all'}
+                    >
+                      <ChevronRight
+                        aria-hidden
+                        className={cn(
+                          'size-4 text-fg-muted transition-transform motion-reduce:transition-none',
+                          expanded && 'rotate-90',
+                        )}
+                      />
                       {row.name}
                     </button>
                     <span className="block pl-5 text-xs text-fg-muted">
-                      {row.oldestDaysPastDue ? `Oldest ${row.oldestNumber}, ${row.oldestDaysPastDue} days late` : 'Nothing late'}
+                      {row.oldestDaysPastDue
+                        ? `Oldest ${row.oldestNumber}, ${row.oldestDaysPastDue} days late`
+                        : 'Nothing late'}
                       {row.lastReminderOn ? ` · reminded ${formatIsoDate(row.lastReminderOn)}` : ''}
                     </span>
                     {row.promise ? (
@@ -86,7 +137,14 @@ export function AgingTable({ customers, totals, inDisputeCents, creditsCents, to
                           onClick={() => toggle(row.customerId, bucket)}
                           aria-expanded={expanded && open.bucket === bucket}
                           aria-label={`${row.name}, ${bucketTitle(bucket)}: ${formatCents(row.buckets[bucket])}. Show the invoices.`}
-                          className={cn('rounded px-1 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus', bucket === 'over90' || bucket === 'd61_90' ? 'text-danger-text' : bucket === 'current' ? 'text-fg' : 'text-warning-text')}
+                          className={cn(
+                            'rounded px-1 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus',
+                            bucket === 'over90' || bucket === 'd61_90'
+                              ? 'text-danger-text'
+                              : bucket === 'current'
+                                ? 'text-fg'
+                                : 'text-warning-text',
+                          )}
                         >
                           {formatCents(row.buckets[bucket])}
                         </button>
@@ -94,31 +152,54 @@ export function AgingTable({ customers, totals, inDisputeCents, creditsCents, to
                     </td>
                   ))}
                   <td className="px-3 py-2.5 text-right tabular-nums">{money(row.inDisputeCents)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{BigInt(row.creditsCents) > BigInt(0) ? `(${formatCents(row.creditsCents)})` : <span className="text-fg-muted">0</span>}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatCents(row.totalCents)}</td>
-                  <td className="px-3 py-2">{canManage ? <FollowUpActions compact customer={row} today={today} asOf={asOf} /> : null}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {BigInt(row.creditsCents) > BigInt(0) ? (
+                      `(${formatCents(row.creditsCents)})`
+                    ) : (
+                      <span className="text-fg-muted">0</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                    {formatCents(row.totalCents)}
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage ? <FollowUpActions compact customer={row} today={today} asOf={asOf} /> : null}
+                  </td>
                 </tr>
                 {expanded ? (
                   <tr className="border-b border-border-subtle bg-sunken/60">
                     <td colSpan={10} className="px-4 py-3">
                       <div className="flex flex-col gap-2">
-                        <p className="text-xs font-medium text-fg-secondary">{open.bucket === 'all' ? `Everything open for ${row.name}` : `${row.name}, ${bucketTitle(open.bucket).toLowerCase()}`}</p>
+                        <p className="text-xs font-medium text-fg-secondary">
+                          {open.bucket === 'all'
+                            ? `Everything open for ${row.name}`
+                            : `${row.name}, ${bucketTitle(open.bucket).toLowerCase()}`}
+                        </p>
                         {shown.length === 0 ? (
                           <p className="text-sm text-fg-muted">No invoices here.</p>
                         ) : (
                           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                             {shown.map((invoice) => (
                               <li key={invoice.id}>
-                                <Link href={`/invoices/${encodeURIComponent(invoice.number ?? invoice.id)}`} className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-panel px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+                                <Link
+                                  href={`/invoices/${encodeURIComponent(invoice.number ?? invoice.id)}`}
+                                  className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-panel px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
+                                >
                                   <span>
                                     <span className="block font-medium tabular-nums">{invoice.number}</span>
                                     <span className="block text-xs text-fg-muted">
                                       Due {formatIsoDate(invoice.dueDate ?? invoice.issueDate)}
                                       {invoice.daysPastDue > 0 ? `, ${invoice.daysPastDue} days late` : ''}
                                     </span>
-                                    {BigInt(invoice.disputedCents) > BigInt(0) ? <span className="block text-xs font-medium text-warning-text">{formatCents(invoice.disputedCents)} in dispute</span> : null}
+                                    {BigInt(invoice.disputedCents) > BigInt(0) ? (
+                                      <span className="block text-xs font-medium text-warning-text">
+                                        {formatCents(invoice.disputedCents)} in dispute
+                                      </span>
+                                    ) : null}
                                   </span>
-                                  <span className="font-semibold tabular-nums">{formatCents(invoice.balanceCents)}</span>
+                                  <span className="font-semibold tabular-nums">
+                                    {formatCents(invoice.balanceCents)}
+                                  </span>
                                 </Link>
                               </li>
                             ))}
@@ -128,7 +209,15 @@ export function AgingTable({ customers, totals, inDisputeCents, creditsCents, to
                           <p className="text-xs text-fg-secondary">
                             Credits:{' '}
                             {row.credits.map((credit) => (
-                              <Link key={credit.id} href={credit.kind === 'credit_note' ? `/invoices/${encodeURIComponent(credit.number ?? credit.id)}` : `/payments/${encodeURIComponent(credit.number ?? credit.id)}`} className="mr-3 underline">
+                              <Link
+                                key={credit.id}
+                                href={
+                                  credit.kind === 'credit_note'
+                                    ? `/invoices/${encodeURIComponent(credit.number ?? credit.id)}`
+                                    : `/payments/${encodeURIComponent(credit.number ?? credit.id)}`
+                                }
+                                className="mr-3 underline"
+                              >
                                 {credit.number} {formatCents(credit.leftCents)}
                               </Link>
                             ))}
@@ -148,12 +237,18 @@ export function AgingTable({ customers, totals, inDisputeCents, creditsCents, to
               Total
             </th>
             {AGING_BUCKETS.map((bucket) => (
-              <td key={bucket} className="px-3 py-2.5 text-right tabular-nums" data-testid={`total-${bucket}`}>
+              <td
+                key={bucket}
+                className="px-3 py-2.5 text-right tabular-nums"
+                data-testid={`total-${bucket}`}
+              >
                 {formatCents(totals[bucket])}
               </td>
             ))}
             <td className="px-3 py-2.5 text-right tabular-nums">{formatCents(inDisputeCents)}</td>
-            <td className="px-3 py-2.5 text-right tabular-nums">{BigInt(creditsCents) > BigInt(0) ? `(${formatCents(creditsCents)})` : formatCents(0)}</td>
+            <td className="px-3 py-2.5 text-right tabular-nums">
+              {BigInt(creditsCents) > BigInt(0) ? `(${formatCents(creditsCents)})` : formatCents(0)}
+            </td>
             <td className="px-3 py-2.5 text-right tabular-nums" data-testid="aging-total">
               {formatCents(totalCents)}
             </td>

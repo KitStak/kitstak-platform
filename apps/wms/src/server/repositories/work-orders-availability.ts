@@ -12,7 +12,13 @@
  * count-lock predicate, kept identical to the foundation's `notCountLocked`) is shared with Projects
  * through `@kitstak/db/wms-free-stock`; plan codes still come from `countLockFor`.
  */
-import { freeStockSql, mapFreeStockRows, type FreeStockFilter, type FreeStockRow, type FreeStockSqlRow } from '@kitstak/db/wms-free-stock';
+import {
+  freeStockSql,
+  mapFreeStockRows,
+  type FreeStockFilter,
+  type FreeStockRow,
+  type FreeStockSqlRow,
+} from '@kitstak/db/wms-free-stock';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';

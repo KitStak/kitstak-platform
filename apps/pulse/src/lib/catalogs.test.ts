@@ -26,6 +26,11 @@ describe('catalogs', () => {
   });
 
   it('keeps reports with no money open to floor roles', () => {
-    expect(REPORTS.filter((report) => !report.needsMoney).map((report) => report.slug)).toEqual(['pace-vs-target', 'paid-time-not-on-any-job', 'daily-production-log', 'audit-log']);
+    expect(REPORTS.filter((report) => !report.needsMoney).map((report) => report.slug)).toEqual([
+      'pace-vs-target',
+      'paid-time-not-on-any-job',
+      'daily-production-log',
+      'audit-log',
+    ]);
   });
 });

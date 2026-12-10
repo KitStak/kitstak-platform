@@ -26,13 +26,13 @@ Once linked, the card shows the client’s name and status, its **Client code**,
 
 When your plan includes [KitStak Projects](/docs/projects), deals, accounts and other top-level records get a **Projects** tab in the item panel.
 
-| Action | What it does |
-| --- | --- |
-| **New task** | Opens **New task in Projects**: **Task name**, **Project**, **Status**, **Priority**, **Assignee**, **Due date** and **Notes** |
-| **Start a project** | Opens the Projects wizard, filled in from this record |
-| **Link a project** | Connects a project you already have. Its progress shows here |
-| **Open in Projects** | Opens a linked project in KitStak Projects |
-| **Unlink from this record** | Removes the link. The project stays in KitStak Projects |
+| Action                      | What it does                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **New task**                | Opens **New task in Projects**: **Task name**, **Project**, **Status**, **Priority**, **Assignee**, **Due date** and **Notes** |
+| **Start a project**         | Opens the Projects wizard, filled in from this record                                                                          |
+| **Link a project**          | Connects a project you already have. Its progress shows here                                                                   |
+| **Open in Projects**        | Opens a linked project in KitStak Projects                                                                                     |
+| **Unlink from this record** | Removes the link. The project stays in KitStak Projects                                                                        |
 
 Tasks you create here land in KitStak Projects and stay linked to the record. Turn on **Hide done** to show only open tasks.
 

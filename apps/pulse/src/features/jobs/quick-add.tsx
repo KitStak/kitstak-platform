@@ -114,12 +114,7 @@ export function QuickAddJob({
   const clientError = errors.client ?? errors.clientId ?? errors.clientName ?? null;
   // The client box shows its own message, right under the box.
   const firstError =
-    errors.name ??
-    errors.units ??
-    errors.plannedUnits ??
-    errors.price ??
-    errors.unitPrice ??
-    null;
+    errors.name ?? errors.units ?? errors.plannedUnits ?? errors.price ?? errors.unitPrice ?? null;
 
   return (
     <form
@@ -142,7 +137,9 @@ export function QuickAddJob({
               if (errors.client ?? errors.clientId ?? errors.clientName)
                 setErrors((current) =>
                   Object.fromEntries(
-                    Object.entries(current).filter(([key]) => !['client', 'clientId', 'clientName'].includes(key)),
+                    Object.entries(current).filter(
+                      ([key]) => !['client', 'clientId', 'clientName'].includes(key),
+                    ),
                   ),
                 );
             }}

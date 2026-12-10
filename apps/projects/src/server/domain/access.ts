@@ -44,7 +44,11 @@ export function requireOrg(ctx: DomainContext, action: OrgAction): void {
   if (!canOrg(ctx.orgRole, action)) throw forbidden();
 }
 
-async function memberRole(executor: Executor, projectId: string, userId: string): Promise<ProjectRole | null> {
+async function memberRole(
+  executor: Executor,
+  projectId: string,
+  userId: string,
+): Promise<ProjectRole | null> {
   const [row] = await executor
     .select({ role: projectMembers.role })
     .from(projectMembers)
@@ -53,7 +57,11 @@ async function memberRole(executor: Executor, projectId: string, userId: string)
 }
 
 /** Role of the actor on a loaded project row (null = no access). */
-export async function roleForProject(ctx: DomainContext, project: Project, executor: Executor = db): Promise<ProjectRole | null> {
+export async function roleForProject(
+  ctx: DomainContext,
+  project: Project,
+  executor: Executor = db,
+): Promise<ProjectRole | null> {
   if (project.orgId !== ctx.orgId) return null;
   if (ctx.actorKind !== 'user') return 'owner';
   const explicit = await memberRole(executor, project.id, ctx.userId);
@@ -65,11 +73,20 @@ export async function roleForProject(ctx: DomainContext, project: Project, execu
   });
 }
 
-async function loadProject(executor: Executor, ctx: DomainContext, ref: ProjectRefInput, kind: KindFilter = 'any'): Promise<Project | null> {
+async function loadProject(
+  executor: Executor,
+  ctx: DomainContext,
+  ref: ProjectRefInput,
+  kind: KindFilter = 'any',
+): Promise<Project | null> {
   const where =
     'id' in ref
       ? and(eq(projects.id, ref.id), eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt))
-      : and(eq(projects.key, ref.key.toUpperCase()), eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt));
+      : and(
+          eq(projects.key, ref.key.toUpperCase()),
+          eq(projects.orgId, ctx.orgId),
+          isNull(projects.deletedAt),
+        );
   const [row] = await executor.select().from(projects).where(where);
   if (!row) return null;
   if (kind !== 'any' && row.kind !== kind) return null;

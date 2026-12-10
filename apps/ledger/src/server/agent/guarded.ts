@@ -22,7 +22,12 @@ import { ratePctText } from '@/server/csv/cells';
 import { operation } from '@/server/operations/_operation';
 import { createInvoiceDraftOperation, invoiceSchema } from '@/server/operations/invoices';
 import { updateCustomerOperation, updateVendorOperation } from '@/server/operations/parties';
-import { updateAccountOperation, updateItemOperation, updateTaxRateOperation, updateTermsOperation } from '@/server/operations/setup-lists';
+import {
+  updateAccountOperation,
+  updateItemOperation,
+  updateTaxRateOperation,
+  updateTermsOperation,
+} from '@/server/operations/setup-lists';
 
 /** Records one `*_many` call may write: all of them or none. */
 export const MAX_MANY = 50;
@@ -57,7 +62,12 @@ export const vendorsList = operation(archivedOnly, (data, ctx) => listVendors(ct
 export const vendorsGet = operation(z.object({ id }), (data, ctx) => getVendor(ctx, data.id));
 
 export const invoicesList = operation(
-  z.object({ tab: z.enum(INVOICE_TABS).optional(), q: text(80).optional(), customerId: id.optional(), limit: z.number().int().min(1).max(500).optional() }),
+  z.object({
+    tab: z.enum(INVOICE_TABS).optional(),
+    q: text(80).optional(),
+    customerId: id.optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  }),
   (data, ctx) => listInvoices(ctx, { ...data, tab: data.tab ?? 'open' }),
 );
 
@@ -68,21 +78,44 @@ export const invoicesGet = operation(z.object({ ref: text(80).min(1) }), async (
   const { orgId: _org, shop: _shop, ...doc } = found.doc;
   void _org;
   void _shop;
-  return { ...doc, daysPastDue: found.daysPastDue, entries: found.entries, applications: found.applications, creditNotes: found.creditNotes, monthClosed: found.monthClosed };
+  return {
+    ...doc,
+    daysPastDue: found.daysPastDue,
+    entries: found.entries,
+    applications: found.applications,
+    creditNotes: found.creditNotes,
+    monthClosed: found.monthClosed,
+  };
 });
 
-export const journalList = operation(z.object({ from: iso.optional(), to: iso.optional(), source: text(40).optional(), limit: z.number().int().min(1).max(500).optional() }), (data, ctx) => listJournal(ctx, data));
+export const journalList = operation(
+  z.object({
+    from: iso.optional(),
+    to: iso.optional(),
+    source: text(40).optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  }),
+  (data, ctx) => listJournal(ctx, data),
+);
 export const journalGet = operation(z.object({ ref: text(80).min(1) }), async (data, ctx) => {
   const entry = await getJournalEntry(ctx, data.ref);
   if (!entry) throw notFound('That entry');
   return entry;
 });
-export const trialBalanceRead = operation(z.object({ asOf: iso.optional() }), (data, ctx) => trialBalance(ctx, data.asOf ?? null));
+export const trialBalanceRead = operation(z.object({ asOf: iso.optional() }), (data, ctx) =>
+  trialBalance(ctx, data.asOf ?? null),
+);
 
 /* ---------------------------------------------------------------- customers (core.customers, shared with every app) */
 
 const addressPatch = z
-  .object({ line1: text(200).optional(), city: text(120).optional(), region: text(120).optional(), postalCode: text(40).optional(), country: text(80).optional() })
+  .object({
+    line1: text(200).optional(),
+    city: text(120).optional(),
+    region: text(120).optional(),
+    postalCode: text(40).optional(),
+    country: text(80).optional(),
+  })
   .nullable();
 
 /** Ledger's own settings of a customer. Its name and phone belong to every app, so a person changes those. */
@@ -98,53 +131,78 @@ const customerPatch = z.object({
   notes: text(2000).nullable().optional(),
 });
 
-export const NO_NEW_EMAILS = 'This customer already has invoices that were sent. An API token cannot change where their invoices go: do that in Ledger.';
+export const NO_NEW_EMAILS =
+  'This customer already has invoices that were sent. An API token cannot change where their invoices go: do that in Ledger.';
 
-export const updateOneCustomer = operation(z.object({ id, version, patch: customerPatch }), async (data, ctx) => {
-  const now = await getCustomer(ctx, data.id);
-  // A changed address would get the next invoice a person sends, so it is a person's change once one went out.
-  const emails = data.patch.billingEmails;
-  if (emails !== undefined && emails.map((email) => email.trim().toLowerCase()).sort().join() !== [...now.billingEmails].sort().join()) {
-    const sent = (await listInvoices(ctx, { tab: 'all', customerId: data.id, limit: 500 })).rows.some((row) => row.status !== 'draft');
-    if (sent) throw forbidden(NO_NEW_EMAILS);
-  }
-  await updateCustomerOperation.run(
-    {
-      id: data.id,
-      version: data.version,
-      code: now.code,
-      name: now.name,
-      phone: now.phone,
-      billingContactName: now.billingContactName,
-      billingEmails: [...now.billingEmails],
-      billingAddress: now.billingAddress,
-      termsId: now.termsId,
-      defaultTaxRateId: now.defaultTaxRateId,
-      taxExempt: now.taxExempt,
-      exemptionNote: now.exemptionNote,
-      remindersEnabled: now.remindersEnabled,
-      notes: now.notes,
-      ...given(data.patch),
-    },
-    ctx,
-  );
-  return getCustomer(ctx, data.id);
-});
+export const updateOneCustomer = operation(
+  z.object({ id, version, patch: customerPatch }),
+  async (data, ctx) => {
+    const now = await getCustomer(ctx, data.id);
+    // A changed address would get the next invoice a person sends, so it is a person's change once one went out.
+    const emails = data.patch.billingEmails;
+    if (
+      emails !== undefined &&
+      emails
+        .map((email) => email.trim().toLowerCase())
+        .sort()
+        .join() !== [...now.billingEmails].sort().join()
+    ) {
+      const sent = (await listInvoices(ctx, { tab: 'all', customerId: data.id, limit: 500 })).rows.some(
+        (row) => row.status !== 'draft',
+      );
+      if (sent) throw forbidden(NO_NEW_EMAILS);
+    }
+    await updateCustomerOperation.run(
+      {
+        id: data.id,
+        version: data.version,
+        code: now.code,
+        name: now.name,
+        phone: now.phone,
+        billingContactName: now.billingContactName,
+        billingEmails: [...now.billingEmails],
+        billingAddress: now.billingAddress,
+        termsId: now.termsId,
+        defaultTaxRateId: now.defaultTaxRateId,
+        taxExempt: now.taxExempt,
+        exemptionNote: now.exemptionNote,
+        remindersEnabled: now.remindersEnabled,
+        notes: now.notes,
+        ...given(data.patch),
+      },
+      ctx,
+    );
+    return getCustomer(ctx, data.id);
+  },
+);
 
 /** One after another, in the write's one transaction: all of them or none. */
-async function each<D, T>(entries: readonly D[], run: (data: D, ctx: DomainContext) => Promise<T>, ctx: DomainContext): Promise<T[]> {
+async function each<D, T>(
+  entries: readonly D[],
+  run: (data: D, ctx: DomainContext) => Promise<T>,
+  ctx: DomainContext,
+): Promise<T[]> {
   const saved: T[] = [];
   for (const [index, entry] of entries.entries()) {
     try {
       saved.push(await run(entry, ctx));
     } catch (error: unknown) {
-      throw error instanceof DomainError ? new DomainError(error.code, `Entry ${index + 1}: ${error.message}`, error.fields && { ...error.fields }) : error;
+      throw error instanceof DomainError
+        ? new DomainError(
+            error.code,
+            `Entry ${index + 1}: ${error.message}`,
+            error.fields && { ...error.fields },
+          )
+        : error;
     }
   }
   return saved;
 }
 
-export const updateManyCustomers = operation(z.object({ entries: z.array(updateOneCustomer.schema).min(1).max(MAX_MANY) }), (data, ctx) => each(data.entries, updateOneCustomer.run, ctx));
+export const updateManyCustomers = operation(
+  z.object({ entries: z.array(updateOneCustomer.schema).min(1).max(MAX_MANY) }),
+  (data, ctx) => each(data.entries, updateOneCustomer.run, ctx),
+);
 
 /* ---------------------------------------------------------------- vendors (core.vendors, shared with Crew) */
 
@@ -165,7 +223,9 @@ export const updateOneVendor = operation(z.object({ id, version, patch: vendorPa
   const now = await getVendor(ctx, data.id);
   const foreign = now.kinds.some((kind) => !now.ledgerKinds.includes(kind));
   if (foreign && VENDOR_SHARED.some((field) => data.patch[field] !== undefined)) {
-    throw forbidden('Another app uses this vendor too. An API token can change its terms, account and tax settings only: change the rest in Ledger.');
+    throw forbidden(
+      'Another app uses this vendor too. An API token can change its terms, account and tax settings only: change the rest in Ledger.',
+    );
   }
   await updateVendorOperation.run(
     {
@@ -191,7 +251,11 @@ export const updateOneVendor = operation(z.object({ id, version, patch: vendorPa
 /* ---------------------------------------------------------------- items, tax rates, terms, accounts */
 
 /** Live first, then archived: an edit works on either, as on the screen. */
-async function anyOf<T extends { readonly id: string }>(list: (options: { archived: boolean }) => Promise<readonly T[]>, wanted: string, what: string): Promise<T> {
+async function anyOf<T extends { readonly id: string }>(
+  list: (options: { archived: boolean }) => Promise<readonly T[]>,
+  wanted: string,
+  what: string,
+): Promise<T> {
   const live = (await list({ archived: false })).find((row) => row.id === wanted);
   return live ?? one(await list({ archived: true }), wanted, what);
 }
@@ -213,18 +277,44 @@ export const updateOneItem = operation(
   async (data, ctx) => {
     const read = () => anyOf((options) => listItems(ctx, options), data.id, 'That item');
     const { code, name, description, unitLabel, defaultPrice, accountId, taxRateId } = await read();
-    await updateItemOperation.run({ id: data.id, version: data.version, code, name, description, unitLabel, defaultPrice, accountId, taxRateId, ...given(data.patch) }, ctx);
+    await updateItemOperation.run(
+      {
+        id: data.id,
+        version: data.version,
+        code,
+        name,
+        description,
+        unitLabel,
+        defaultPrice,
+        accountId,
+        taxRateId,
+        ...given(data.patch),
+      },
+      ctx,
+    );
     return read();
   },
 );
 
 export const updateOneTaxRate = operation(
-  z.object({ id, version, patch: z.object({ name: text(120).min(1).optional(), ratePct: text(12).min(1).optional(), accountId: id.optional(), agency: text(200).nullable().optional() }) }),
+  z.object({
+    id,
+    version,
+    patch: z.object({
+      name: text(120).min(1).optional(),
+      ratePct: text(12).min(1).optional(),
+      accountId: id.optional(),
+      agency: text(200).nullable().optional(),
+    }),
+  }),
   async (data, ctx) => {
     const read = () => anyOf((options) => listTaxRates(ctx, options), data.id, 'That tax rate');
     const { name, rateMillionths, accountId, agency } = await read();
     const ratePct = ratePctText(rateMillionths);
-    await updateTaxRateOperation.run({ id: data.id, version: data.version, name, ratePct, accountId, agency, ...given(data.patch) }, ctx);
+    await updateTaxRateOperation.run(
+      { id: data.id, version: data.version, name, ratePct, accountId, agency, ...given(data.patch) },
+      ctx,
+    );
     return read();
   },
 );
@@ -233,23 +323,54 @@ export const updateOneTerms = operation(
   z.object({
     id,
     version,
-    patch: z.object({ name: text(80).min(1).optional(), kind: z.enum(TERMS_KINDS).optional(), days: z.number().int().nullable().optional(), dayOfMonth: z.number().int().nullable().optional() }),
+    patch: z.object({
+      name: text(80).min(1).optional(),
+      kind: z.enum(TERMS_KINDS).optional(),
+      days: z.number().int().nullable().optional(),
+      dayOfMonth: z.number().int().nullable().optional(),
+    }),
   }),
   async (data, ctx) => {
     const read = () => anyOf((options) => listPaymentTerms(ctx, options), data.id, 'Those terms');
     const { name, kind, days, dayOfMonth } = await read();
-    await updateTermsOperation.run({ id: data.id, version: data.version, name, kind, days, dayOfMonth, ...given(data.patch) }, ctx);
+    await updateTermsOperation.run(
+      { id: data.id, version: data.version, name, kind, days, dayOfMonth, ...given(data.patch) },
+      ctx,
+    );
     return read();
   },
 );
 
 /** Not its type: that moves what was posted to another part of the reports, so a person changes it. */
 export const updateOneAccount = operation(
-  z.object({ id, version, patch: z.object({ number: text(20).min(1).optional(), name: text(200).min(1).optional(), parentId: id.nullable().optional(), description: text(2000).nullable().optional() }) }),
+  z.object({
+    id,
+    version,
+    patch: z.object({
+      number: text(20).min(1).optional(),
+      name: text(200).min(1).optional(),
+      parentId: id.nullable().optional(),
+      description: text(2000).nullable().optional(),
+    }),
+  }),
   async (data, ctx) => {
     const read = () => anyOf((options) => listChart(ctx, options), data.id, 'That account');
     const { number, name, type, subtype, parentId, description, pulseCostCategory } = await read();
-    await updateAccountOperation.run({ id: data.id, version: data.version, number, name, type, subtype, parentId, description, pulseCostCategory, ...given(data.patch) }, ctx);
+    await updateAccountOperation.run(
+      {
+        id: data.id,
+        version: data.version,
+        number,
+        name,
+        type,
+        subtype,
+        parentId,
+        description,
+        pulseCostCategory,
+        ...given(data.patch),
+      },
+      ctx,
+    );
     return read();
   },
 );

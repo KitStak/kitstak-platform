@@ -68,7 +68,12 @@ export const wasInOrganization = cache(async (userId: string, email: string): Pr
     db
       .select({ id: invitation.id })
       .from(invitation)
-      .where(and(eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()), eq(invitation.status, 'accepted')))
+      .where(
+        and(
+          eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
+          eq(invitation.status, 'accepted'),
+        ),
+      )
       .limit(1),
     db
       .select({ id: signupIntents.id })
@@ -82,7 +87,10 @@ export const wasInOrganization = cache(async (userId: string, email: string): Pr
 /** Where this person should be right now. Used by every signup page to resume or skip ahead. */
 export async function getSignupResume(session: Session | null): Promise<SignupResume> {
   if (!session) return { step: '/signup', intent: null };
-  const [intent, context] = await Promise.all([getOpenSignupIntent(db, session.user.id), getBillingContext()]);
+  const [intent, context] = await Promise.all([
+    getOpenSignupIntent(db, session.user.id),
+    getBillingContext(),
+  ]);
   if (!context) {
     // In no organization. A person who never had one names their workspace (the signup step). A
     // person who had one goes home, where one screen says they are no longer in an organization
@@ -93,7 +101,10 @@ export async function getSignupResume(session: Session | null): Promise<SignupRe
 
   // Only an open signup needs the plan and the setup answers. Everyone else is simply home.
   if (!intent) return { step: '/', intent: null };
-  const [state, saved] = await Promise.all([getPlanState(context.rt, context.org.id), profileSaved(context.org.id)]);
+  const [state, saved] = await Promise.all([
+    getPlanState(context.rt, context.org.id),
+    profileSaved(context.org.id),
+  ]);
   const step = resolveSignupStep({
     signedIn: true,
     hasOrg: true,
@@ -141,9 +152,10 @@ export function devOutboxOn(): boolean {
 }
 
 /** True when this person may still start a free trial for this organization. */
-export async function trialOpenTo(orgId: string, userId: string): Promise<
-  { ok: true } | { ok: false; reason: 'org_had_trial' | 'user_had_trial' | 'has_plan' }
-> {
+export async function trialOpenTo(
+  orgId: string,
+  userId: string,
+): Promise<{ ok: true } | { ok: false; reason: 'org_had_trial' | 'user_had_trial' | 'has_plan' }> {
   return canStartTrial(billingRuntime().db, { orgId, userId });
 }
 
@@ -194,7 +206,10 @@ export function roleLabel(role: string | null): string {
  * mailed, so the page may show the team name and the invited address to whoever holds the link.
  * null when the id is not an invite at all.
  */
-export async function getInviteView(invitationId: string, now: Date = new Date()): Promise<InviteView | null> {
+export async function getInviteView(
+  invitationId: string,
+  now: Date = new Date(),
+): Promise<InviteView | null> {
   if (!UUID_SHAPE.test(invitationId)) return null;
   const [row] = await db
     .select({
@@ -221,7 +236,12 @@ export async function getInviteView(invitationId: string, now: Date = new Date()
   // was made smaller after the invite went out.
   const seat =
     status === 'pending'
-      ? await checkSeatAvailable(db, { orgId: row.orgId, adding: 1, role: row.role ?? 'member', ignoreInvitationId: row.id })
+      ? await checkSeatAvailable(db, {
+          orgId: row.orgId,
+          adding: 1,
+          role: row.role ?? 'member',
+          ignoreInvitationId: row.id,
+        })
       : { ok: true as const };
   return {
     id: row.id,
@@ -239,7 +259,9 @@ export async function getInviteView(invitationId: string, now: Date = new Date()
 }
 
 /** `getInviteView`, read once per request: the invite page and the panel beside it share the answer. */
-export const getInviteViewOnce = cache((invitationId: string): Promise<InviteView | null> => getInviteView(invitationId));
+export const getInviteViewOnce = cache((invitationId: string): Promise<InviteView | null> =>
+  getInviteView(invitationId),
+);
 
 /**
  * True when this browser came from the link in the invite email for this invitation: the proof the

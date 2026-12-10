@@ -11,7 +11,13 @@ import sitemap from '@/app/sitemap';
 import { Footer } from '@/components/footer';
 import { PRIMARY_NAV } from '@/components/nav/nav-data';
 import { BillingRules } from '@/components/pricing/billing-rules';
-import { BILLING_RULES, CALCULATOR, CARDS_NOTE, HERO, PRICING_FAQ } from '@/components/pricing/pricing-content';
+import {
+  BILLING_RULES,
+  CALCULATOR,
+  CARDS_NOTE,
+  HERO,
+  PRICING_FAQ,
+} from '@/components/pricing/pricing-content';
 import { PricingExplorer } from '@/components/pricing/pricing-explorer';
 import { PriceBand } from '@/components/product/price-band';
 import { COMING_SOON, LINKS, PLANNED_PRODUCT_IDS, PRODUCT_IDS, ROUTES } from '@/components/site-links';
@@ -42,7 +48,9 @@ function testIdText(html: string, id: string): string | null {
 }
 
 function calculator(selection: PlanSelection): string {
-  return renderToStaticMarkup(createElement(PriceCalculator, { selection, onChange: noop, source: 'pricing' }));
+  return renderToStaticMarkup(
+    createElement(PriceCalculator, { selection, onChange: noop, source: 'pricing' }),
+  );
 }
 
 const explorer = renderToStaticMarkup(createElement(PricingExplorer));
@@ -57,7 +65,9 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
   });
 
   test('says the trial length and the bundle rule under the heading and the cards', () => {
-    expect(HERO.lead).toBe('Try every app free for 14 days, or 30 days with the WMS. No card needed. Cancel any time.');
+    expect(HERO.lead).toBe(
+      'Try every app free for 14 days, or 30 days with the WMS. No card needed. Cancel any time.',
+    );
     expect(CARDS_NOTE).toBe('Use two or more apps and save 20% on every app but your largest.');
     expect(text(explorer)).toContain(HERO.lead);
     expect(text(explorer)).toContain(CARDS_NOTE);
@@ -102,11 +112,16 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
     expect(text(off)).toContain('For Crew');
     expect(text(crew)).toContain('Everyone Crew schedules, temps included');
     // $7 a person for 40 people, one app, monthly: 40 x $7 = $280.
-    expect(testIdText(crew, 'quote-total')).toBe(formatMoney(quote({ ...CALCULATOR_START, products: ['crew'], people: 40 }).totalCents));
+    expect(testIdText(crew, 'quote-total')).toBe(
+      formatMoney(quote({ ...CALCULATOR_START, products: ['crew'], people: 40 }).totalCents),
+    );
     expect(testIdText(crew, 'quote-total')).toBe('$280.00');
     expect(testIdText(crew, 'quote-line-crew')).toBe('Crew: 40 people x $7 = $280 per month');
     const start = hrefs(crew).find((href) => href.startsWith(`${LINKS.portal}/signup`));
-    expect(parseHandoff(new URL(start ?? '').searchParams).selection).toMatchObject({ products: ['crew'], people: 40 });
+    expect(parseHandoff(new URL(start ?? '').searchParams).selection).toMatchObject({
+      products: ['crew'],
+      people: 40,
+    });
   });
 
   test('Crew pays for at least 5 people, and the math line says so', () => {
@@ -130,7 +145,9 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
       source: 'pricing',
     });
     expect(text(html)).toContain('Help me choose');
-    expect(hrefs(html)).toContain('/get-started?stack=crm%2Cwms&seats=5&warehouses=1&people=1&billing=monthly');
+    expect(hrefs(html)).toContain(
+      '/get-started?stack=crm%2Cwms&seats=5&warehouses=1&people=1&billing=monthly',
+    );
   });
 
   test('explains billing in four parts, with the worked example from the catalog', () => {
@@ -159,7 +176,9 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
     expect(answerTo('Can I cancel?')).toBe(
       'Yes. Two clicks in Billing. You keep access until the end of the period.',
     );
-    expect(answerTo('Do I need a demo to buy the WMS?')).toBe('No. Start the trial and add warehouses yourself.');
+    expect(answerTo('Do I need a demo to buy the WMS?')).toBe(
+      'No. Start the trial and add warehouses yourself.',
+    );
   });
 
   test('answers the card, bundle and Crew questions with the current rules', () => {
@@ -226,7 +245,9 @@ describe('calculator: the same lines as the portal picker', () => {
           people: 1,
           interval,
         };
-        expect(testIdText(calculator(selection), 'quote-total')).toBe(formatMoney(quote(selection).totalCents));
+        expect(testIdText(calculator(selection), 'quote-total')).toBe(
+          formatMoney(quote(selection).totalCents),
+        );
       }
     }
   });
@@ -263,29 +284,34 @@ describe('calculator: the same lines as the portal picker', () => {
   });
 
   test('the calculator on the products page opens with the same cart', () => {
-    expect(testIdText(renderToStaticMarkup(createElement(BundleCalculator)), 'quote-total')).toBe('$1,525.00');
+    expect(testIdText(renderToStaticMarkup(createElement(BundleCalculator)), 'quote-total')).toBe(
+      '$1,525.00',
+    );
   });
 });
 
 describe('product pages', () => {
-  test.each(PRODUCT_IDS)('the %s price band starts a trial with that app and shows the catalog price', (id) => {
-    const html = renderToStaticMarkup(createElement(PriceBand, { product: id, included: [] }));
-    const start = hrefs(html).find((href) => href.startsWith(`${LINKS.portal}/signup`));
+  test.each(PRODUCT_IDS)(
+    'the %s price band starts a trial with that app and shows the catalog price',
+    (id) => {
+      const html = renderToStaticMarkup(createElement(PriceBand, { product: id, included: [] }));
+      const start = hrefs(html).find((href) => href.startsWith(`${LINKS.portal}/signup`));
 
-    expect(text(html)).toContain(listPrice(id));
-    expect(text(html)).toContain('Start free');
-    expect(text(html)).toContain('14 days free, 30 with the WMS. No card needed.');
-    expect(text(html)).toContain('Save 20% on every app but your largest when you have two or more.');
-    expect(parseHandoff(new URL(start ?? '').searchParams)).toEqual({
-      selection: { products: [id], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
-      profile: {},
-      source: 'product',
-    });
-    expect(hrefs(html)).toContain(`/pricing?stack=${id}#calculator`);
-    // Crew pays for at least 5 people, and its band says so under the price. No other app has a minimum.
-    if (id === 'crew') expect(text(html)).toContain('5 people minimum.');
-    else expect(text(html)).not.toContain('minimum');
-  });
+      expect(text(html)).toContain(listPrice(id));
+      expect(text(html)).toContain('Start free');
+      expect(text(html)).toContain('14 days free, 30 with the WMS. No card needed.');
+      expect(text(html)).toContain('Save 20% on every app but your largest when you have two or more.');
+      expect(parseHandoff(new URL(start ?? '').searchParams)).toEqual({
+        selection: { products: [id], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+        profile: {},
+        source: 'product',
+      });
+      expect(hrefs(html)).toContain(`/pricing?stack=${id}#calculator`);
+      // Crew pays for at least 5 people, and its band says so under the price. No other app has a minimum.
+      if (id === 'crew') expect(text(html)).toContain('5 people minimum.');
+      else expect(text(html)).not.toContain('minimum');
+    },
+  );
 });
 
 describe('wizard account step', () => {
@@ -359,7 +385,8 @@ describe('copy rules on the new pricing surfaces', () => {
   });
 
   test('says "Coming soon" only for Crew and Ledger, never on an app you can buy', () => {
-    const card = (id: string) => new RegExp(`data-testid="price-card-${id}"[\\s\\S]*?</article>`).exec(explorer)?.[0] ?? '';
+    const card = (id: string) =>
+      new RegExp(`data-testid="price-card-${id}"[\\s\\S]*?</article>`).exec(explorer)?.[0] ?? '';
     for (const id of [...PRODUCT_IDS, ...PLANNED_PRODUCT_IDS]) expect(card(id), id).not.toBe('');
     for (const id of PRODUCT_IDS) expect(card(id), id).not.toContain(COMING_SOON);
     for (const id of PLANNED_PRODUCT_IDS) expect(card(id), id).toContain(COMING_SOON);

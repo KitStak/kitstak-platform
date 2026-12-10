@@ -44,7 +44,14 @@ describe.skipIf(!ready)('typed units and where units come from', () => {
     owner = await org.member('owner', 'Units Owner');
     const client = await createClient(owner, { name: 'Bright Threads' });
     const make = async (name: string) => {
-      const job = await createJob(owner, { name, clientId: client.id, status: 'active', kind: 'ongoing', unitPrice: '1.0000', startDate: day });
+      const job = await createJob(owner, {
+        name,
+        clientId: client.id,
+        status: 'active',
+        kind: 'ongoing',
+        unitPrice: '1.0000',
+        startDate: day,
+      });
       return { id: job.id, number: job.number };
     };
     plain = await make('Pick and pack');
@@ -60,21 +67,57 @@ describe.skipIf(!ready)('typed units and where units come from', () => {
   });
 
   it('takes typed units on a job Projects does not feed', async () => {
-    const saved = await saveProductionEntry(owner, { jobId: plain.id, workDate: day, unitsGood: '120', headcount: '2', hours: '6' });
+    const saved = await saveProductionEntry(owner, {
+      jobId: plain.id,
+      workDate: day,
+      unitsGood: '120',
+      headcount: '2',
+      hours: '6',
+    });
     expect(Number(saved.entry.unitsGood)).toBe(120);
   });
 
   it('refuses typed units on a fed job and says where they come from', async () => {
-    await expect(saveProductionEntry(owner, { jobId: fed.id, workDate: day, unitsGood: '50', headcount: '1', hours: '2' })).rejects.toThrow(TYPED_UNITS_REFUSED);
-    await expect(saveProductionEntry(owner, { jobId: billFed.id, workDate: day, unitsGood: '50', headcount: '1', hours: '2' })).rejects.toThrow(TYPED_UNITS_FROM_WAREHOUSE);
+    await expect(
+      saveProductionEntry(owner, {
+        jobId: fed.id,
+        workDate: day,
+        unitsGood: '50',
+        headcount: '1',
+        hours: '2',
+      }),
+    ).rejects.toThrow(TYPED_UNITS_REFUSED);
+    await expect(
+      saveProductionEntry(owner, {
+        jobId: billFed.id,
+        workDate: day,
+        unitsGood: '50',
+        headcount: '1',
+        hours: '2',
+      }),
+    ).rejects.toThrow(TYPED_UNITS_FROM_WAREHOUSE);
     // Hours and crew still go on the fed job.
-    const hours = await saveProductionEntry(owner, { jobId: fed.id, workDate: day, unitsGood: '0', headcount: '1', hours: '2' });
+    const hours = await saveProductionEntry(owner, {
+      jobId: fed.id,
+      workDate: day,
+      unitsGood: '0',
+      headcount: '1',
+      hours: '2',
+    });
     expect(Number(hours.entry.hours)).toBe(2);
   });
 
   it('books what the warehouse shipped on a fed job that takes the warehouse bill', async () => {
     const sync: DomainContext = { ...owner, actorKind: 'integration' };
-    const saved = await saveProductionEntry(sync, { jobId: billFed.id, workDate: day, unitsGood: '75', hours: '0', hoursConfirmed: false, source: 'wms', sourceRef: `wms:shipped:${randomUUID()}:${day}` });
+    const saved = await saveProductionEntry(sync, {
+      jobId: billFed.id,
+      workDate: day,
+      unitsGood: '75',
+      hours: '0',
+      hoursConfirmed: false,
+      source: 'wms',
+      sourceRef: `wms:shipped:${randomUUID()}:${day}`,
+    });
     expect(Number(saved.entry.unitsGood)).toBe(75);
   });
 

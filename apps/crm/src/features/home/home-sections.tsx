@@ -60,7 +60,10 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
               <EntityIcon type={isBoard ? 'board' : 'dashboard'} boardKind={recent.boardKind} />
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold text-fg underline-offset-2 group-hover:underline" title={recent.name}>
+              <span
+                className="truncate font-semibold text-fg underline-offset-2 group-hover:underline"
+                title={recent.name}
+              >
                 {recent.name}
               </span>
               <span className="truncate text-xs text-fg-muted">
@@ -78,7 +81,11 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
             ) : null}
             {/* Empty groups are left off the bar (they used to draw as thin dividers). */}
             {segments.length > 0 ? (
-              <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-sunken" aria-hidden data-testid="home-recent-bar">
+              <span
+                className="flex h-1.5 w-full overflow-hidden rounded-full bg-sunken"
+                aria-hidden
+                data-testid="home-recent-bar"
+              >
                 {segments.map(({ group, width }, index) => (
                   <span
                     key={`${group.title}-${index}`}
@@ -105,13 +112,19 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
               'group-focus-visible:visible group-focus-visible:translate-y-0 group-focus-visible:opacity-100',
             )}
           >
-            {recent.groups.filter((group) => group.count > 0).slice(0, 4).map((group, index) => (
-              <span key={`${group.title}-${index}`} className="flex items-center gap-2 text-xs">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--label-${toLabelColor(group.color)})` }} />
-                <span className="min-w-0 flex-1 truncate text-fg-secondary">{group.title}</span>
-                <span className="font-semibold text-fg tabular-nums">{group.count}</span>
-              </span>
-            ))}
+            {recent.groups
+              .filter((group) => group.count > 0)
+              .slice(0, 4)
+              .map((group, index) => (
+                <span key={`${group.title}-${index}`} className="flex items-center gap-2 text-xs">
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: `var(--label-${toLabelColor(group.color)})` }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-fg-secondary">{group.title}</span>
+                  <span className="font-semibold text-fg tabular-nums">{group.count}</span>
+                </span>
+              ))}
           </span>
         ) : null}
       </Link>
@@ -188,7 +201,10 @@ export function RecentSection({
             )}
           >
             {expanded ? 'Show less' : `See all ${recents.length}`}
-            <ArrowRight aria-hidden className={cn('size-3.5 transition-transform', expanded && '-rotate-90')} />
+            <ArrowRight
+              aria-hidden
+              className={cn('size-3.5 transition-transform', expanded && '-rotate-90')}
+            />
           </button>
         ) : null}
       </div>
@@ -210,7 +226,10 @@ export function RecentSection({
       ) : (
         <>
           {/* Mobile rail: every recent, scrolled horizontally. */}
-          <ul className={cn(expanded ? 'flex flex-col gap-3' : RAIL, 'sm:hidden')} data-testid="home-recents-rail">
+          <ul
+            className={cn(expanded ? 'flex flex-col gap-3' : RAIL, 'sm:hidden')}
+            data-testid="home-recents-rail"
+          >
             {recents.map((recent) => (
               <RecentCard key={`${recent.entityType}:${recent.id}`} recent={recent} />
             ))}
@@ -241,25 +260,40 @@ function WorkRow({ item, today }: { readonly item: HomeWorkItemDto; readonly tod
         className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:grid-cols-[minmax(0,1fr)_112px_88px]"
       >
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-fg underline-offset-2 group-hover:underline" title={item.name}>
+          <span
+            className="truncate font-medium text-fg underline-offset-2 group-hover:underline"
+            title={item.name}
+          >
             {item.name}
           </span>
           <span className="flex min-w-0 items-center gap-1 truncate text-xs text-fg-muted">
             <EntityIcon type="board" boardKind={item.boardKind} className="size-3" />
             <span className="truncate">{item.boardName}</span>
             <span aria-hidden>›</span>
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--label-${toLabelColor(item.groupColor)})` }} />
+            <span
+              aria-hidden
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ background: `var(--label-${toLabelColor(item.groupColor)})` }}
+            />
             <span className="truncate">{item.groupTitle}</span>
           </span>
           {item.status ? (
             <span className="mt-1 flex sm:hidden" data-testid="home-work-pill-compact">
-              <StatusPill label={item.status.name} color={toLabelColor(item.status.color)} className="min-w-0" />
+              <StatusPill
+                label={item.status.name}
+                color={toLabelColor(item.status.color)}
+                className="min-w-0"
+              />
             </span>
           ) : null}
         </span>
         <span className="hidden sm:flex">
           {item.status ? (
-            <StatusPill label={item.status.name} color={toLabelColor(item.status.color)} className="min-w-0" />
+            <StatusPill
+              label={item.status.name}
+              color={toLabelColor(item.status.color)}
+              className="min-w-0"
+            />
           ) : (
             <span className="flex h-7 w-full items-center justify-center rounded-sm bg-[var(--label-gray)] text-xs text-[var(--label-gray-fg)]">
               No status
@@ -269,7 +303,11 @@ function WorkRow({ item, today }: { readonly item: HomeWorkItemDto; readonly tod
         <span
           className={cn(
             'inline-flex items-center justify-end gap-1 text-sm font-medium tabular-nums',
-            due.tone === 'overdue' ? 'text-danger-text' : due.tone === 'today' ? 'text-warning-text' : 'text-fg-secondary',
+            due.tone === 'overdue'
+              ? 'text-danger-text'
+              : due.tone === 'today'
+                ? 'text-warning-text'
+                : 'text-fg-secondary',
           )}
         >
           {due.tone === 'overdue' ? <span className="sr-only">Overdue, </span> : null}
@@ -373,14 +411,22 @@ export function UpdatesSection({
                 href={`${routes.item(org.slug, update.boardId, update.itemId)}&update=${update.id}`}
                 className="flex gap-3 px-4 py-3 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
               >
-                <Avatar name={update.author?.name ?? 'Someone'} src={update.author?.image} colorKey={update.author?.id} size="md" />
+                <Avatar
+                  name={update.author?.name ?? 'Someone'}
+                  src={update.author?.image}
+                  colorKey={update.author?.id}
+                  size="md"
+                />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex min-w-0 items-baseline gap-1.5 text-sm">
                     <span className="shrink-0 font-semibold text-fg">{update.author?.name ?? 'Someone'}</span>
                     <span className="truncate text-fg-muted">
-                      on <span className="font-medium text-fg-secondary">{update.itemName}</span> · {update.boardName}
+                      on <span className="font-medium text-fg-secondary">{update.itemName}</span> ·{' '}
+                      {update.boardName}
                     </span>
-                    <span className="ml-auto shrink-0 text-xs text-fg-muted">{formatRelativeTime(update.createdAt)}</span>
+                    <span className="ml-auto shrink-0 text-xs text-fg-muted">
+                      {formatRelativeTime(update.createdAt)}
+                    </span>
                   </span>
                   <span className="line-clamp-2 text-sm text-fg-secondary">{update.excerpt}</span>
                 </span>

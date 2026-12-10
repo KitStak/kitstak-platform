@@ -8,7 +8,9 @@ import { uuid } from './schemas';
 const uploadSchema = z.object({
   taskId: uuid.nullable().optional(),
   projectId: uuid.optional(),
-  file: z.instanceof(File, { message: 'Choose a file to upload.' }).refine((file) => file.size <= MAX_ATTACHMENT_BYTES, 'Files can be up to 25 MB.'),
+  file: z
+    .instanceof(File, { message: 'Choose a file to upload.' })
+    .refine((file) => file.size <= MAX_ATTACHMENT_BYTES, 'Files can be up to 25 MB.'),
 });
 
 /** Upload one file. Call with a FormData containing `file` and `taskId` (or `projectId`). */

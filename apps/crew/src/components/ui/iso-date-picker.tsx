@@ -2,7 +2,10 @@
 import { useMemo } from 'react';
 import { DatePicker, type DatePickerProps, type QuickPick } from './date-picker';
 
-export interface IsoDatePickerProps extends Omit<DatePickerProps, 'value' | 'onChange' | 'maxDate' | 'minDate' | 'quickPicks'> {
+export interface IsoDatePickerProps extends Omit<
+  DatePickerProps,
+  'value' | 'onChange' | 'maxDate' | 'minDate' | 'quickPicks'
+> {
   /** `YYYY-MM-DD` or null. */
   readonly value: string | null;
   readonly onChange: (value: string | null) => void;
@@ -35,7 +38,8 @@ export function IsoDatePicker({ value, onChange, max, min, ...props }: IsoDatePi
   const minDate = useMemo(() => parse(min), [min]);
   const quickPicks = useMemo<readonly QuickPick[] | undefined>(() => {
     if (minDate) {
-      const ahead = (days: number) => () => new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate() + days);
+      const ahead = (days: number) => () =>
+        new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate() + days);
       return [
         { label: 'Tomorrow', date: ahead(0) },
         { label: 'In a week', date: ahead(6) },
@@ -43,11 +47,21 @@ export function IsoDatePicker({ value, onChange, max, min, ...props }: IsoDatePi
       ];
     }
     if (!maxDate) return undefined;
-    const back = (days: number) => () => new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate() - days);
+    const back = (days: number) => () =>
+      new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate() - days);
     return [
       { label: 'Today', date: back(0) },
       { label: 'Yesterday', date: back(1) },
     ];
   }, [maxDate, minDate]);
-  return <DatePicker {...props} maxDate={maxDate ?? undefined} minDate={minDate ?? undefined} quickPicks={quickPicks} value={parse(value)} onChange={(date) => onChange(format(date))} />;
+  return (
+    <DatePicker
+      {...props}
+      maxDate={maxDate ?? undefined}
+      minDate={minDate ?? undefined}
+      quickPicks={quickPicks}
+      value={parse(value)}
+      onChange={(date) => onChange(format(date))}
+    />
+  );
 }

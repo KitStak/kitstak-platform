@@ -12,7 +12,13 @@ import { BOARD_TEMPLATES } from '@/server/services/templates/crm';
 import { instantiateTemplate } from '@/server/services/templates/instantiate';
 import type { BoardTemplate, TemplateColumn } from '@/server/services/templates/types';
 import { recordAudit } from '@/server/audit';
-import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
+import {
+  AppError,
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { hasPermission } from '@/server/rbac';
 import { requireBoard, requireWorkspace } from './access';
@@ -24,7 +30,11 @@ import { createGroup, deleteGroup } from './groups';
 import { loadBoardColumns } from './item-reads';
 import { persistItemChanges } from './item-values';
 import { applyLifecycle, finishItemMutation } from './items';
-import { IMPORT_BATCH_ACTION as BATCH_ACTION, lockImportRun, type ImportBatchMetadata } from './import-export-batch';
+import {
+  IMPORT_BATCH_ACTION as BATCH_ACTION,
+  lockImportRun,
+  type ImportBatchMetadata,
+} from './import-export-batch';
 import { toBoardSummaryDto, toColumnDto } from './mappers';
 import { notify } from './notifications';
 import {
@@ -65,7 +75,10 @@ interface PreparedMetadata {
   readonly addedLabels?: number;
 }
 
-async function findPrepared(ctx: ServiceContext, batchId: string): Promise<{ boardId: string; metadata: PreparedMetadata } | null> {
+async function findPrepared(
+  ctx: ServiceContext,
+  batchId: string,
+): Promise<{ boardId: string; metadata: PreparedMetadata } | null> {
   const [row] = await ctx.db
     .select({ targetId: auditLog.targetId, metadata: auditLog.metadata })
     .from(auditLog)
@@ -78,7 +91,9 @@ async function findPrepared(ctx: ServiceContext, batchId: string): Promise<{ boa
       ),
     )
     .limit(1);
-  return row?.targetId ? { boardId: row.targetId, metadata: row.metadata as unknown as PreparedMetadata } : null;
+  return row?.targetId
+    ? { boardId: row.targetId, metadata: row.metadata as unknown as PreparedMetadata }
+    : null;
 }
 
 function labelIdsOf(settings: unknown): string[] {
@@ -105,7 +120,10 @@ function slugKey(title: string, taken: Set<string>): string {
 // Prepare
 // ---------------------------------------------------------------------------------------------
 
-export async function prepareImport(ctx: ServiceContext, input: PrepareImportInput): Promise<PrepareImportResult> {
+export async function prepareImport(
+  ctx: ServiceContext,
+  input: PrepareImportInput,
+): Promise<PrepareImportResult> {
   return inTransaction(ctx, async (tx) => {
     if (input.batchId) {
       // Idempotent per run: a retry after a lost response must not create a second board.
@@ -134,12 +152,18 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
     const destination = input.destination;
 
     if (destination.type === 'new') {
-      if (!hasPermission(tx.roles, 'board:create')) throw new ForbiddenError("You don't have permission to create boards");
+      if (!hasPermission(tx.roles, 'board:create'))
+        throw new ForbiddenError("You don't have permission to create boards");
       await requireWorkspace(tx, destination.workspaceId);
       const reference = BOARD_TEMPLATES.find((template) => template.kind === destination.kind);
       const taken = new Set<string>();
       const templateColumns: TemplateColumn[] = [
-        { key: 'name', title: destination.nameColumnTitle ?? TERMINOLOGY[destination.kind] ?? 'Item', type: 'name', width: 300 },
+        {
+          key: 'name',
+          title: destination.nameColumnTitle ?? TERMINOLOGY[destination.kind] ?? 'Item',
+          type: 'name',
+          width: 300,
+        },
         ...input.newColumns.map((column) => {
           const key = slugKey(column.title, taken);
           keyByRef[column.ref] = key;
@@ -147,7 +171,9 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
             key,
             title: column.title,
             type: column.type,
-            ...(column.settings !== undefined ? { settings: column.settings as Record<string, unknown> } : {}),
+            ...(column.settings !== undefined
+              ? { settings: column.settings as Record<string, unknown> }
+              : {}),
           } satisfies TemplateColumn;
         }),
       ];
@@ -179,7 +205,12 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
       }
       boardId = created.board.id;
       groupId = created.groupIds.get('imported') as string;
-      await publish(tx.db, { type: 'workspace.changed', orgId: tx.orgId, ids: [destination.workspaceId], actorId: tx.userId });
+      await publish(tx.db, {
+        type: 'workspace.changed',
+        orgId: tx.orgId,
+        ids: [destination.workspaceId],
+        actorId: tx.userId,
+      });
     } else {
       await requireBoard(tx, destination.boardId, 'write');
       boardId = destination.boardId;
@@ -190,7 +221,14 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
         const [group] = await tx.db
           .select({ id: groups.id })
           .from(groups)
-          .where(and(eq(groups.id, destination.groupId), eq(groups.boardId, boardId), eq(groups.orgId, tx.orgId), isNull(groups.deletedAt)))
+          .where(
+            and(
+              eq(groups.id, destination.groupId),
+              eq(groups.boardId, boardId),
+              eq(groups.orgId, tx.orgId),
+              isNull(groups.deletedAt),
+            ),
+          )
           .limit(1);
         if (!group) throw new NotFoundError('Group');
         groupId = group.id;
@@ -198,7 +236,14 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
         const [group] = await tx.db
           .select({ id: groups.id })
           .from(groups)
-          .where(and(eq(groups.boardId, boardId), eq(groups.orgId, tx.orgId), isNull(groups.deletedAt), isNull(groups.archivedAt)))
+          .where(
+            and(
+              eq(groups.boardId, boardId),
+              eq(groups.orgId, tx.orgId),
+              isNull(groups.deletedAt),
+              isNull(groups.archivedAt),
+            ),
+          )
           .orderBy(groups.position)
           .limit(1);
         if (group) groupId = group.id;
@@ -211,7 +256,8 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
       for (const update of input.labelUpdates) {
         const column = current.find((entry) => entry.key === update.columnKey && entry.scope === 'item');
         if (!column) throw new NotFoundError('Column', `Column "${update.columnKey}" was not found`);
-        if (column.type !== 'status' && column.type !== 'dropdown') throw new BadRequestError('Only label columns can gain labels');
+        if (column.type !== 'status' && column.type !== 'dropdown')
+          throw new BadRequestError('Only label columns can gain labels');
         const before = labelIdsOf(column.settings);
         labelChanges.push({ columnId: column.id, key: column.key, type: column.type, before });
         addedLabels += labelIdsOf(update.settings).filter((id) => !before.includes(id)).length;
@@ -284,12 +330,19 @@ export async function prepareImport(ctx: ServiceContext, input: PrepareImportInp
  * Finish a run: counts and file name are rebuilt from this actor's batch audit rows (never taken
  * from the client), and the completion is recorded once. Calling it again is a no-op.
  */
-export async function completeImport(ctx: ServiceContext, input: ImportCompleteInput): Promise<{ notified: boolean }> {
+export async function completeImport(
+  ctx: ServiceContext,
+  input: ImportCompleteInput,
+): Promise<{ notified: boolean }> {
   return inTransaction(ctx, async (tx) => {
     const board = await requireBoard(tx, input.boardId, 'write');
     await lockImportRun(tx, input.batchId);
-    const audit = (await loadRunAudit(tx, input.batchId, board.id)).filter((entry) => entry.actorId === tx.userId);
-    const batches = audit.filter((entry) => entry.action === BATCH_ACTION).map((entry) => entry.metadata as ImportBatchMetadata);
+    const audit = (await loadRunAudit(tx, input.batchId, board.id)).filter(
+      (entry) => entry.actorId === tx.userId,
+    );
+    const batches = audit
+      .filter((entry) => entry.action === BATCH_ACTION)
+      .map((entry) => entry.metadata as ImportBatchMetadata);
     if (batches.length === 0) throw new NotFoundError('Import');
     if (audit.some((entry) => entry.action === COMPLETED_ACTION)) return { notified: false };
     const created = batches.reduce((sum, entry) => sum + (entry.created?.length ?? 0), 0);
@@ -411,7 +464,9 @@ async function removeImportSchema(
     const all = (column.settings as { labels?: { id: string }[] } | null)?.labels ?? [];
     const labels = all.filter((label) => change.before.includes(label.id) || used.has(label.id));
     if (labels.length < all.length) {
-      await updateColumn(tx, boardId, column.id, { settings: { ...(column.settings as object), labels } as never });
+      await updateColumn(tx, boardId, column.id, {
+        settings: { ...(column.settings as object), labels } as never,
+      });
       removedLabels += all.length - labels.length;
     }
   }
@@ -419,7 +474,9 @@ async function removeImportSchema(
     const [anyItem] = await tx.db
       .select({ id: items.id })
       .from(items)
-      .where(and(eq(items.orgId, tx.orgId), eq(items.groupId, prepared.createdGroupId), isNull(items.deletedAt)))
+      .where(
+        and(eq(items.orgId, tx.orgId), eq(items.groupId, prepared.createdGroupId), isNull(items.deletedAt)),
+      )
       .limit(1);
     if (!anyItem) {
       try {
@@ -437,7 +494,8 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
   return inTransaction(ctx, async (tx) => {
     const board = await requireBoard(tx, input.boardId, 'write');
     const audit = await loadRunAudit(tx, input.batchId, board.id);
-    if (audit.some((entry) => entry.action === UNDO_ACTION)) throw new ConflictError('This import was already undone');
+    if (audit.some((entry) => entry.action === UNDO_ACTION))
+      throw new ConflictError('This import was already undone');
     const batches = audit.filter((entry) => entry.action === BATCH_ACTION);
     const preparedRow = audit.find((entry) => entry.action === PREPARED_ACTION);
     if (batches.length === 0 && !preparedRow) throw new NotFoundError('Import');
@@ -446,7 +504,8 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
       throw new ForbiddenError('Only the person who ran this import can undo it');
     }
     const oldest = Math.min(...owned.map((entry) => entry.createdAt.getTime()));
-    if (Date.now() - oldest > UNDO_WINDOW_MS) throw new ConflictError('Imports can only be undone within 24 hours');
+    if (Date.now() - oldest > UNDO_WINDOW_MS)
+      throw new ConflictError('Imports can only be undone within 24 hours');
 
     const metadata = batches.map((batch) => batch.metadata as BatchMetadata);
     const createdIds = [...new Set(metadata.flatMap((entry) => entry.created ?? []))];
@@ -456,7 +515,15 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
       const rows = await tx.db
         .select()
         .from(items)
-        .where(and(eq(items.orgId, tx.orgId), eq(items.boardId, board.id), inArray(items.id, chunk), isNull(items.deletedAt), isNull(items.archivedAt)));
+        .where(
+          and(
+            eq(items.orgId, tx.orgId),
+            eq(items.boardId, board.id),
+            inArray(items.id, chunk),
+            isNull(items.deletedAt),
+            isNull(items.archivedAt),
+          ),
+        );
       archived += (await applyLifecycle(tx, board, rows, 'archive')).length;
     }
     const boardColumns = await loadBoardColumns(tx, board.id);
@@ -469,7 +536,9 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
         .where(and(eq(items.id, entry.id), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
         .limit(1);
       if (!row) continue;
-      const patch = Object.fromEntries(Object.entries(entry.before).filter(([key]) => known.has(key))) as ValuesPatch;
+      const patch = Object.fromEntries(
+        Object.entries(entry.before).filter(([key]) => known.has(key)),
+      ) as ValuesPatch;
       const result = await persistItemChanges(tx, row, board, boardColumns, patch);
       await finishItemMutation(tx, board, [row.id], result.events);
       reverted += 1;
@@ -483,7 +552,14 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
         const [anyActive] = await tx.db
           .select({ id: items.id })
           .from(items)
-          .where(and(eq(items.orgId, tx.orgId), eq(items.boardId, board.id), isNull(items.deletedAt), isNull(items.archivedAt)))
+          .where(
+            and(
+              eq(items.orgId, tx.orgId),
+              eq(items.boardId, board.id),
+              isNull(items.deletedAt),
+              isNull(items.archivedAt),
+            ),
+          )
           .limit(1);
         if (!anyActive) {
           await changeBoardLifecycle(tx, board.id, 'delete');
@@ -527,9 +603,13 @@ export async function getImportRun(ctx: ServiceContext, batchId: string): Promis
     if (!(error instanceof NotFoundError)) throw error;
     boardDeleted = true;
   }
-  const batches = mine.filter((entry) => entry.action === BATCH_ACTION).map((entry) => entry.metadata as BatchMetadata);
-  const prepared = mine.find((entry) => entry.action === PREPARED_ACTION)?.metadata as PreparedMetadata | undefined;
-  const undoneRow = audit.find((entry) => entry.action === UNDO_ACTION)?.metadata as { archived?: number; reverted?: number } | undefined;
+  const batches = mine
+    .filter((entry) => entry.action === BATCH_ACTION)
+    .map((entry) => entry.metadata as BatchMetadata);
+  const prepared = mine.find((entry) => entry.action === PREPARED_ACTION)?.metadata as
+    PreparedMetadata | undefined;
+  const undoneRow = audit.find((entry) => entry.action === UNDO_ACTION)?.metadata as
+    { archived?: number; reverted?: number } | undefined;
   const times = mine.map((entry) => entry.createdAt.getTime());
   return {
     batchId,

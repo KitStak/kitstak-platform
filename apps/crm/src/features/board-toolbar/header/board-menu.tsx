@@ -92,7 +92,11 @@ export function BoardMenu(props: BoardMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="More board actions" icon={<MoreHorizontal aria-hidden />} data-testid="board-menu-trigger" />
+        <IconButton
+          label="More board actions"
+          icon={<MoreHorizontal aria-hidden />}
+          data-testid="board-menu-trigger"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64" data-testid="board-menu">
         <DropdownMenuLabel>View</DropdownMenuLabel>
@@ -145,7 +149,10 @@ export function BoardMenu(props: BoardMenuProps) {
           <DropdownMenuSub>
             <DropdownMenuSubTrigger icon={<Download aria-hidden />}>Export this view</DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-52">
-              <DropdownMenuItem icon={<FileSpreadsheet aria-hidden />} onSelect={() => props.onExport('xlsx')}>
+              <DropdownMenuItem
+                icon={<FileSpreadsheet aria-hidden />}
+                onSelect={() => props.onExport('xlsx')}
+              >
                 Excel (.xlsx)
               </DropdownMenuItem>
               <DropdownMenuItem icon={<Copy aria-hidden />} onSelect={() => props.onExport('csv')}>

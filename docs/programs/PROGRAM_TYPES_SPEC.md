@@ -10,11 +10,11 @@ Conventions are the ones in SPEC.md: UI copy is plain 8th grade English with no 
 
 Every program today is a kitting program. SPEC.md A7 says so directly: ecommerce "counts orders as units" and uses the per unit line with the unit label "orders". The seed shows what that costs (`apps/projects/src/server/db/seed/data/northwind-programs.ts`, ECOMM):
 
-| Today | Problem |
-|---|---|
-| ECOMM has variants "Gift box" and "Standard", and its orders are planned and logged as builds by hand. | WMS already ships those orders. Nothing makes the typed count match the shipped count. |
+| Today                                                                                                                                                                              | Problem                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| ECOMM has variants "Gift box" and "Standard", and its orders are planned and logged as builds by hand.                                                                             | WMS already ships those orders. Nothing makes the typed count match the shipped count.                              |
 | WMS has its own 3PL billing engine: Shipment, Recurring, VAS, Pick & Pack, Receiving, Storage, Return and Work Order fees (`apps/wms/src/lib/enums.ts` `BILLING_OPERATION_TYPES`). | A client with WMS shipment fees and an ecommerce program with a per order line is charged twice, and nothing warns. |
-| The New program wizard always asks for a variant matrix and a build schedule. | That fits gloves, not a stream of orders. |
+| The New program wizard always asks for a variant matrix and a build schedule.                                                                                                      | That fits gloves, not a stream of orders.                                                                           |
 
 Goal: a program has a type. The type picks where output comes from, the defaults of its workflow and which wizard steps show. The money engine does not change. Every type works when the team bought only Projects, and connects to WMS, Pulse and CRM when they bought those too.
 
@@ -22,28 +22,28 @@ Goal: a program has a type. The type picks where output comes from, the defaults
 
 ## 1. Decisions
 
-| # | Decision | Why |
-|---|---|---|
-| T1 | The type is a setting, `pm.program_settings.program_type`, not a new `pm.projects.kind`. | Dozens of filters check `kind = 'program'` (SPEC.md 4.1, pm-bridge, the Pulse sync, Portal counts). A new kind value would drop these programs from all of them. |
-| T2 | Four types: `kitting`, `ecommerce`, `production`, `other`. A type earns its place only when it changes the output source, the billing check or the workflow defaults. A type that would only change a label is not added; "other" plus a unit label covers it. | Keeps the list short and honest. |
-| T3 | Types are defined once, as data, in `@kitstak/programs-engine` (`program-types.ts`, section 3). Code asks the registry what a type allows. No `type === 'ecommerce'` checks outside the registry and the wizard step map. | One place to read, one place to test. |
-| T4 | The engine math does not change. Types choose inputs and defaults only. E1 to E47, E26 and the Pulse parity check stay as they are. | The engine is the part that is already right. |
-| T5 | Every type works with Projects alone. Another app only adds an optional output source or an optional check. | Any one app can be bought on its own (`packages/billing` catalog). |
-| T6 | Where output comes from is stored as dated periods (`pm.program_sources`, 4.2). It is never worked out from what the org is licensed for today. A license that ends, a trial that ends or a failed payment never changes a past day. | A live rule would let a lapsed license change who bills a closed month. |
-| T7 | A team with WMS and no Projects gets no program screens in WMS. The WMS client page shows the upsell "Add Projects to track this client as a program." (section 8). | Agreed with the user 2026-11-27. A second copy of program screens in WMS is not built. |
-| T8 | WMS stays read only (SPEC.md D11 holds). The ecommerce order sync reads shipped orders from the org's WMS schema and writes only `pm` rows. | No WMS write path, route or migration for this feature, except the upsell card and the fee filter fix in 9. |
-| T9 | Output from WMS is stored as ordinary builds and output rows (`planned_from = 'wms'`, `source = 'wms'`). | The ledger, `pmb:` refs, the Pulse sync, rollups, forecasts and month close all keep working with no change. |
-| T10 | The type can be changed at any time while it keeps the program's current output source. Changing the output source is a new dated period (4.2), never an edit of the old one. | The type alone moves no money; the source does. |
+| #   | Decision                                                                                                                                                                                                                                                       | Why                                                                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | The type is a setting, `pm.program_settings.program_type`, not a new `pm.projects.kind`.                                                                                                                                                                       | Dozens of filters check `kind = 'program'` (SPEC.md 4.1, pm-bridge, the Pulse sync, Portal counts). A new kind value would drop these programs from all of them. |
+| T2  | Four types: `kitting`, `ecommerce`, `production`, `other`. A type earns its place only when it changes the output source, the billing check or the workflow defaults. A type that would only change a label is not added; "other" plus a unit label covers it. | Keeps the list short and honest.                                                                                                                                 |
+| T3  | Types are defined once, as data, in `@kitstak/programs-engine` (`program-types.ts`, section 3). Code asks the registry what a type allows. No `type === 'ecommerce'` checks outside the registry and the wizard step map.                                      | One place to read, one place to test.                                                                                                                            |
+| T4  | The engine math does not change. Types choose inputs and defaults only. E1 to E47, E26 and the Pulse parity check stay as they are.                                                                                                                            | The engine is the part that is already right.                                                                                                                    |
+| T5  | Every type works with Projects alone. Another app only adds an optional output source or an optional check.                                                                                                                                                    | Any one app can be bought on its own (`packages/billing` catalog).                                                                                               |
+| T6  | Where output comes from is stored as dated periods (`pm.program_sources`, 4.2). It is never worked out from what the org is licensed for today. A license that ends, a trial that ends or a failed payment never changes a past day.                           | A live rule would let a lapsed license change who bills a closed month.                                                                                          |
+| T7  | A team with WMS and no Projects gets no program screens in WMS. The WMS client page shows the upsell "Add Projects to track this client as a program." (section 8).                                                                                            | Agreed with the user 2026-11-27. A second copy of program screens in WMS is not built.                                                                           |
+| T8  | WMS stays read only (SPEC.md D11 holds). The ecommerce order sync reads shipped orders from the org's WMS schema and writes only `pm` rows.                                                                                                                    | No WMS write path, route or migration for this feature, except the upsell card and the fee filter fix in 9.                                                      |
+| T9  | Output from WMS is stored as ordinary builds and output rows (`planned_from = 'wms'`, `source = 'wms'`).                                                                                                                                                       | The ledger, `pmb:` refs, the Pulse sync, rollups, forecasts and month close all keep working with no change.                                                     |
+| T10 | The type can be changed at any time while it keeps the program's current output source. Changing the output source is a new dated period (4.2), never an edit of the old one.                                                                                  | The type alone moves no money; the source does.                                                                                                                  |
 
 ---
 
 ## 2. Settled questions (agreed with the user 2026-11-27, binding)
 
-| # | Question | Decision | Declined option, and why |
-|---|---|---|---|
-| O1 | When WMS also bills the client, who bills ecommerce order fees? | The program price card bills order fees (per order, monthly fee, minimum, setup). WMS keeps storage, receiving and returns. When the client's approved WMS contract has Shipment, Pick & Pack or Recurring fees, publishing a card with a per unit or monthly fee line shows the overlap and needs a confirm (5.4). | WMS bills everything and the program tracks orders, target and minimum gap with no money of its own. Declined: it needs a reader for WMS billing reports and breaks "one engine for program money", so it is a much larger build. |
-| O2 | What makes production different from kitting? | v1 production is kitting math with production defaults: statuses with a required Quality check, scrap logged with every run, schedule on. | Billing scrap, or passing material cost through to the customer. Declined for v1: both are engine changes (Pulse stamps `units_good * unit_price`, so billed scrap breaks parity) and need their own spec. |
-| O3 | What is a variant for an ecommerce program? | One variant "Orders" by default. The person can pick "One per store" or "One per order type (D2C, B2B)" so rates can differ by store. | One variant per WMS channel. Declined as the default: store or order type is what rates usually differ by. |
+| #   | Question                                                        | Decision                                                                                                                                                                                                                                                                                                            | Declined option, and why                                                                                                                                                                                                          |
+| --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | When WMS also bills the client, who bills ecommerce order fees? | The program price card bills order fees (per order, monthly fee, minimum, setup). WMS keeps storage, receiving and returns. When the client's approved WMS contract has Shipment, Pick & Pack or Recurring fees, publishing a card with a per unit or monthly fee line shows the overlap and needs a confirm (5.4). | WMS bills everything and the program tracks orders, target and minimum gap with no money of its own. Declined: it needs a reader for WMS billing reports and breaks "one engine for program money", so it is a much larger build. |
+| O2  | What makes production different from kitting?                   | v1 production is kitting math with production defaults: statuses with a required Quality check, scrap logged with every run, schedule on.                                                                                                                                                                           | Billing scrap, or passing material cost through to the customer. Declined for v1: both are engine changes (Pulse stamps `units_good * unit_price`, so billed scrap breaks parity) and need their own spec.                        |
+| O3  | What is a variant for an ecommerce program?                     | One variant "Orders" by default. The person can pick "One per store" or "One per order type (D2C, B2B)" so rates can differ by store.                                                                                                                                                                               | One variant per WMS channel. Declined as the default: store or order type is what rates usually differ by.                                                                                                                        |
 
 ---
 
@@ -60,45 +60,54 @@ export type OutputSourceKind = (typeof OUTPUT_SOURCE_KINDS)[number];
 
 /** What an output source needs from the org. Checked by the caller with its own availability reads. */
 export interface SourceNeeds {
-  readonly module: 'wms' | null;     // entitlement needed, null = Projects alone
-  readonly wmsTenant: boolean;        // an org WMS schema must exist
-  readonly wmsClient: boolean;        // the program must name a WMS client
+  readonly module: 'wms' | null; // entitlement needed, null = Projects alone
+  readonly wmsTenant: boolean; // an org WMS schema must exist
+  readonly wmsClient: boolean; // the program must name a WMS client
 }
 
 export interface ProgramTypeDef {
   readonly id: ProgramType;
-  readonly label: string;                       // UI copy
-  readonly blurb: string;                       // UI copy, one line
+  readonly label: string; // UI copy
+  readonly blurb: string; // UI copy, one line
   readonly defaultUnit: { readonly singular: string; readonly plural: string };
   readonly sources: readonly OutputSourceKind[]; // first one is the default
   readonly variantsStep: 'matrix' | 'orders' | 'optional';
-  readonly scheduleDefault: boolean;            // default of "Make builds on a schedule"
-  readonly defaultLines: readonly ('per_unit' | 'per_order' | 'per_hour' | 'flat_monthly' | 'monthly_minimum')[];
-  readonly statuses: 'program' | 'production';  // which default status set (3.2)
-  readonly scrapPrompt: boolean;                // "Log scrap with every run" default
+  readonly scheduleDefault: boolean; // default of "Make builds on a schedule"
+  readonly defaultLines: readonly (
+    'per_unit' | 'per_order' | 'per_hour' | 'flat_monthly' | 'monthly_minimum'
+  )[];
+  readonly statuses: 'program' | 'production'; // which default status set (3.2)
+  readonly scrapPrompt: boolean; // "Log scrap with every run" default
 }
 
 export const SOURCE_NEEDS: Record<OutputSourceKind, SourceNeeds>;
 export const PROGRAM_TYPE_DEFS: Record<ProgramType, ProgramTypeDef>;
 
 /** The sources this org can pick now, with the reason for each one it cannot. */
-export function offeredSources(type: ProgramType, org: { readonly wms: boolean; readonly wmsTenant: boolean }): readonly { readonly source: OutputSourceKind; readonly available: boolean; readonly reason: 'not_entitled' | 'no_tenant' | null }[];
+export function offeredSources(
+  type: ProgramType,
+  org: { readonly wms: boolean; readonly wmsTenant: boolean },
+): readonly {
+  readonly source: OutputSourceKind;
+  readonly available: boolean;
+  readonly reason: 'not_entitled' | 'no_tenant' | null;
+}[];
 export function isProgramType(value: unknown): value is ProgramType;
 ```
 
 ### 3.1 Values
 
-| Field | kitting | ecommerce | production | other |
-|---|---|---|---|---|
-| label | Kitting | Ecommerce orders | Production | Other |
-| blurb | Build kits from parts on a schedule. | Count the orders you ship for a client. | Make runs of a product with scrap and quality checks. | Charge by the unit, the hour or the month for anything else. |
-| defaultUnit | kit / kits | order / orders | unit / units | unit / units |
-| sources | manual | wms_orders, manual | manual | manual |
-| variantsStep | matrix | orders | matrix | optional |
-| scheduleDefault | true | false | true | false |
-| defaultLines | per_unit | per_unit | per_unit | per_unit |
-| statuses | program | program | production | program |
-| scrapPrompt | false | false | true | false |
+| Field           | kitting                              | ecommerce                               | production                                            | other                                                        |
+| --------------- | ------------------------------------ | --------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| label           | Kitting                              | Ecommerce orders                        | Production                                            | Other                                                        |
+| blurb           | Build kits from parts on a schedule. | Count the orders you ship for a client. | Make runs of a product with scrap and quality checks. | Charge by the unit, the hour or the month for anything else. |
+| defaultUnit     | kit / kits                           | order / orders                          | unit / units                                          | unit / units                                                 |
+| sources         | manual                               | wms_orders, manual                      | manual                                                | manual                                                       |
+| variantsStep    | matrix                               | orders                                  | matrix                                                | optional                                                     |
+| scheduleDefault | true                                 | false                                   | true                                                  | false                                                        |
+| defaultLines    | per_unit                             | per_unit                                | per_unit                                              | per_unit                                                     |
+| statuses        | program                              | program                                 | production                                            | program                                                      |
+| scrapPrompt     | false                                | false                                   | true                                                  | false                                                        |
 
 `sources` lists `wms_orders` first for ecommerce, but `offeredSources` marks it unavailable without WMS or a tenant, and the wizard then preselects `manual` (T5).
 
@@ -115,31 +124,31 @@ Status sets are written once at create, like today. Changing the type later neve
 
 ### 4.1 `pm.program_settings` (new columns, `apps/projects/drizzle/0008_program_types.sql`)
 
-| Column | Type | Rule |
-|---|---|---|
-| `program_type` | text NOT NULL DEFAULT 'kitting' | CHECK IN ('kitting','ecommerce','production','other'). Mirrors `PROGRAM_TYPES`. |
-| `require_quality_check` | boolean NOT NULL DEFAULT false | True at create for production. |
-| `scrap_prompt` | boolean NOT NULL DEFAULT false | Shows the scrap field open in Log output. |
+| Column                  | Type                            | Rule                                                                            |
+| ----------------------- | ------------------------------- | ------------------------------------------------------------------------------- |
+| `program_type`          | text NOT NULL DEFAULT 'kitting' | CHECK IN ('kitting','ecommerce','production','other'). Mirrors `PROGRAM_TYPES`. |
+| `require_quality_check` | boolean NOT NULL DEFAULT false  | True at create for production.                                                  |
+| `scrap_prompt`          | boolean NOT NULL DEFAULT false  | Shows the scrap field open in Log output.                                       |
 
 Backfill: every existing program gets `kitting`, so nothing changes for anyone. The ECOMM seed program is set to `ecommerce` with its manual source (7).
 
 ### 4.2 `pm.program_sources` (dated output source periods)
 
-| Column | Type | Rule |
-|---|---|---|
-| `id` | uuid PK | |
-| `org_id` | uuid NOT NULL | |
-| `program_id` | uuid NOT NULL FK `pm.projects(id)` ON DELETE CASCADE | A `kind='program'` row (domain check). |
-| `source` | text NOT NULL | CHECK IN ('manual','wms_orders'). Mirrors `OUTPUT_SOURCE_KINDS`. |
-| `starts_on` | date NOT NULL | First day this source owns. |
-| `ends_on` | date NULL | Last day it owns. Null is open ended. CHECK `ends_on IS NULL OR ends_on >= starts_on`. |
-| `wms_client_id` | text NULL | CHECK `(source = 'wms_orders') = (wms_client_id IS NOT NULL)`. WMS client ids equal `core.customers` ids (WMS 0009 backfill keeps the value), so the program's customer usually maps straight to it. |
-| `config` | jsonb NOT NULL DEFAULT '{}' | For `wms_orders`: `{ "count": "orders" | "units", "splitBy": "none" | "store" | "order_type", "variants": { "<store or order type>": "<variantId>" } }`. |
-| `state` | text NOT NULL DEFAULT 'active' | CHECK IN ('active','waiting'). `waiting` means the source cannot be read now (4.4). Never set by a license read alone. |
-| `synced_through` | date NULL | Last day the order sync wrote, program time zone. |
-| `last_synced_at`, `last_error`, `last_error_at` | timestamptz, text, timestamptz | Sync health for Settings. |
-| `created_by` | uuid NOT NULL | |
-| `created_at`, `updated_at` | timestamptz | |
+| Column                                          | Type                                                 | Rule                                                                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                            | uuid PK                                              |                                                                                                                                                                                                      |
+| `org_id`                                        | uuid NOT NULL                                        |                                                                                                                                                                                                      |
+| `program_id`                                    | uuid NOT NULL FK `pm.projects(id)` ON DELETE CASCADE | A `kind='program'` row (domain check).                                                                                                                                                               |
+| `source`                                        | text NOT NULL                                        | CHECK IN ('manual','wms_orders'). Mirrors `OUTPUT_SOURCE_KINDS`.                                                                                                                                     |
+| `starts_on`                                     | date NOT NULL                                        | First day this source owns.                                                                                                                                                                          |
+| `ends_on`                                       | date NULL                                            | Last day it owns. Null is open ended. CHECK `ends_on IS NULL OR ends_on >= starts_on`.                                                                                                               |
+| `wms_client_id`                                 | text NULL                                            | CHECK `(source = 'wms_orders') = (wms_client_id IS NOT NULL)`. WMS client ids equal `core.customers` ids (WMS 0009 backfill keeps the value), so the program's customer usually maps straight to it. |
+| `config`                                        | jsonb NOT NULL DEFAULT '{}'                          | For `wms_orders`: `{ "count": "orders"                                                                                                                                                               | "units", "splitBy": "none" | "store" | "order_type", "variants": { "<store or order type>": "<variantId>" } }`. |
+| `state`                                         | text NOT NULL DEFAULT 'active'                       | CHECK IN ('active','waiting'). `waiting` means the source cannot be read now (4.4). Never set by a license read alone.                                                                               |
+| `synced_through`                                | date NULL                                            | Last day the order sync wrote, program time zone.                                                                                                                                                    |
+| `last_synced_at`, `last_error`, `last_error_at` | timestamptz, text, timestamptz                       | Sync health for Settings.                                                                                                                                                                            |
+| `created_by`                                    | uuid NOT NULL                                        |                                                                                                                                                                                                      |
+| `created_at`, `updated_at`                      | timestamptz                                          |                                                                                                                                                                                                      |
 
 Rules (domain, with a db test for each):
 
@@ -192,16 +201,16 @@ Performance: one grouped query per program per sweep, on the existing WMS indexe
 
 ### 5.1 What each mix gets
 
-| Bought | Programs | Ecommerce program |
-|---|---|---|
-| WMS only | None. The WMS client page shows the upsell (8). | WMS billing and workflows cover the client alone. |
-| Projects only | All four types. | Orders are typed or imported. The WMS source shows as unavailable with the reason. |
-| Pulse only | None. Pulse jobs work alone, as today. | None. |
-| CRM only | None. | None. |
-| Projects + WMS | All four types. | Orders can come from WMS. The overlap check (5.4) runs. |
-| Projects + Pulse | All four types, with cost and margin. | As Projects only, plus margin. |
-| Projects + CRM | All four types; start from a won deal. | As Projects only. |
-| All four | Everything. | Orders from WMS, margin in Pulse, start from a deal, overlap check. |
+| Bought           | Programs                                        | Ecommerce program                                                                  |
+| ---------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| WMS only         | None. The WMS client page shows the upsell (8). | WMS billing and workflows cover the client alone.                                  |
+| Projects only    | All four types.                                 | Orders are typed or imported. The WMS source shows as unavailable with the reason. |
+| Pulse only       | None. Pulse jobs work alone, as today.          | None.                                                                              |
+| CRM only         | None.                                           | None.                                                                              |
+| Projects + WMS   | All four types.                                 | Orders can come from WMS. The overlap check (5.4) runs.                            |
+| Projects + Pulse | All four types, with cost and margin.           | As Projects only, plus margin.                                                     |
+| Projects + CRM   | All four types; start from a won deal.          | As Projects only.                                                                  |
+| All four         | Everything.                                     | Orders from WMS, margin in Pulse, start from a deal, overlap check.                |
 
 A test walks all 15 mixes through `offeredSources` and the wizard step map and checks the table above (9).
 

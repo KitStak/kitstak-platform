@@ -4,7 +4,10 @@ import { useShell } from './shell-context';
 import { useShellStore } from './store';
 
 /** Every keyboard shortcut, registered by the shell and by pages. Keep in step with use-shell-hotkeys and the log grid. */
-export const SHORTCUT_GROUPS: readonly { title: string; items: readonly { keys: readonly string[]; label: string }[] }[] = [
+export const SHORTCUT_GROUPS: readonly {
+  title: string;
+  items: readonly { keys: readonly string[]; label: string }[];
+}[] = [
   {
     title: 'Anywhere',
     items: [
@@ -52,7 +55,12 @@ export function ShortcutsDialog() {
   const mod = useModKey();
   const { programs } = useShell();
   // Programs has a shortcut only where the program tracker is on.
-  const groups = programs ? SHORTCUT_GROUPS : SHORTCUT_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.label !== 'Programs') }));
+  const groups = programs
+    ? SHORTCUT_GROUPS
+    : SHORTCUT_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.label !== 'Programs'),
+      }));
   return (
     <Dialog open={open} onOpenChange={(value) => (value ? undefined : close())}>
       <DialogContent size="lg" data-testid="shortcuts-dialog">
@@ -61,7 +69,9 @@ export function ShortcutsDialog() {
           <div className="columns-1 gap-8 sm:columns-2 lg:columns-3">
             {groups.map((group) => (
               <section key={group.title} className="mb-6 break-inside-avoid">
-                <h3 className="mb-2 text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">{group.title}</h3>
+                <h3 className="mb-2 text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+                  {group.title}
+                </h3>
                 <ul className="flex flex-col gap-1.5">
                   {group.items.map((item) => (
                     <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
@@ -78,7 +88,10 @@ export function ShortcutsDialog() {
             ))}
           </div>
           {/* Scroll cue: fades the last visible row while there is more below; at the end it only covers the padding. */}
-          <div aria-hidden className="pointer-events-none sticky bottom-0 -mx-6 h-6 bg-gradient-to-t from-raised to-transparent" />
+          <div
+            aria-hidden
+            className="pointer-events-none sticky bottom-0 -mx-6 h-6 bg-gradient-to-t from-raised to-transparent"
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

@@ -8,4 +8,6 @@ import { operation } from './_operation';
 
 export const logSchema = z.object({ key: containerKey }).and(logOutputInputSchema);
 
-export const logOutputOperation = operation(logSchema, (data, ctx) => logOutput(ctx, data.key, { date: data.date, entries: data.entries, endOfDay: data.endOfDay }));
+export const logOutputOperation = operation(logSchema, (data, ctx) =>
+  logOutput(ctx, data.key, { date: data.date, entries: data.entries, endOfDay: data.endOfDay }),
+);

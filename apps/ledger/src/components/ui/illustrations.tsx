@@ -4,7 +4,8 @@
  */
 import type { ReactElement } from 'react';
 
-export type IllustrationName = 'board' | 'search' | 'inbox' | 'favorites' | 'error' | 'workspace' | 'notifications';
+export type IllustrationName =
+  'board' | 'search' | 'inbox' | 'favorites' | 'error' | 'workspace' | 'notifications';
 
 const P = 'var(--primary)';
 const PS = 'var(--primary-selected)';
@@ -46,9 +47,21 @@ function SearchArt() {
 function InboxArt() {
   return (
     <>
-      <path d="M30 70l16-36h68l16 36v28a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill={PANEL} stroke={LINE} strokeWidth="1.5" />
+      <path
+        d="M30 70l16-36h68l16 36v28a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z"
+        fill={PANEL}
+        stroke={LINE}
+        strokeWidth="1.5"
+      />
       <path d="M30 70h30l6 10h28l6-10h30" fill="none" stroke={LINE} strokeWidth="1.5" />
-      <path d="M62 52l12 10 24-24" stroke="var(--label-green)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path
+        d="M62 52l12 10 24-24"
+        stroke="var(--label-green)"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
       <circle cx="122" cy="30" r="5" fill="var(--label-yellow-light)" />
       <circle cx="40" cy="26" r="3.5" fill="var(--label-pink-light)" />
     </>
@@ -80,7 +93,13 @@ function ErrorArt() {
       <circle cx="40" cy="38" r="3" fill="var(--label-red-light)" />
       <circle cx="50" cy="38" r="3" fill="var(--label-yellow-light)" />
       <circle cx="60" cy="38" r="3" fill="var(--label-green-light)" />
-      <path d="M80 58l18 32H62z" fill="var(--danger-subtle)" stroke="var(--danger)" strokeWidth="3" strokeLinejoin="round" />
+      <path
+        d="M80 58l18 32H62z"
+        fill="var(--danger-subtle)"
+        stroke="var(--danger)"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
       <path d="M80 68v10" stroke="var(--danger)" strokeWidth="3.5" strokeLinecap="round" />
       <circle cx="80" cy="84" r="2" fill="var(--danger)" />
     </>
@@ -93,7 +112,14 @@ function WorkspaceArt() {
       <rect x="22" y="34" width="52" height="52" rx="12" fill="var(--label-purple)" />
       <rect x="86" y="34" width="52" height="24" rx="8" fill="var(--label-teal-light)" />
       <rect x="86" y="64" width="52" height="22" rx="8" fill="var(--label-orange-light)" />
-      <path d="M38 64l10-14 10 14" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path
+        d="M38 64l10-14 10 14"
+        stroke="#fff"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
       <rect x="22" y="94" width="116" height="8" rx="4" fill={MUTED} />
     </>
   );
@@ -102,9 +128,21 @@ function WorkspaceArt() {
 function NotificationsArt() {
   return (
     <>
-      <path d="M80 26a26 26 0 0 0-26 26v18l-8 14h68l-8-14V52a26 26 0 0 0-26-26z" fill={PS} stroke={P} strokeWidth="3" strokeLinejoin="round" />
+      <path
+        d="M80 26a26 26 0 0 0-26 26v18l-8 14h68l-8-14V52a26 26 0 0 0-26-26z"
+        fill={PS}
+        stroke={P}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
       <path d="M70 90a10 10 0 0 0 20 0" stroke={P} strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M36 44c-4 6-5 14-3 21M124 44c4 6 5 14 3 21" stroke={LINE} strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path
+        d="M36 44c-4 6-5 14-3 21M124 44c4 6 5 14 3 21"
+        stroke={LINE}
+        strokeWidth="3"
+        strokeLinecap="round"
+        fill="none"
+      />
     </>
   );
 }

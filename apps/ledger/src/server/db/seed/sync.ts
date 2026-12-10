@@ -30,7 +30,11 @@ export async function seedSync(owner: DomainContext): Promise<SyncSeedResult> {
       connected: row.connected,
       queued: row.queued,
       remoteIds: row.remote_ids,
-      checks: { notConnected: !row.connected, outboxEmpty: row.queued === 0, noRemoteIds: row.remote_ids === 0 && row.refs === 0 },
+      checks: {
+        notConnected: !row.connected,
+        outboxEmpty: row.queued === 0,
+        noRemoteIds: row.remote_ids === 0 && row.refs === 0,
+      },
     };
   });
 }

@@ -23,7 +23,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query-client';
 import { useFormat } from '@/lib/format';
 import { capacityRulesSummary, positionTriple, splitCamel } from '@/lib/grid-defs/facility/common';
-import { LOCATION_RULES, locationCapacityLabel, rareLocationAttributes } from '@/lib/grid-defs/facility/locations';
+import {
+  LOCATION_RULES,
+  locationCapacityLabel,
+  rareLocationAttributes,
+} from '@/lib/grid-defs/facility/locations';
 import { formatPackQty } from '@/lib/pack-qty';
 import { cn } from '@/lib/utils';
 import type { LocationDetail } from '@/server/repositories/locations';
@@ -738,7 +742,11 @@ function MoreAttributes({ items }: { readonly items: ReturnType<typeof rareLocat
         </span>{' '}
         More attributes ({items.length})
       </summary>
-      <KvList className="mt-3" columns={3} items={items.map((item) => ({ key: item.key, label: item.label, value: item.value }))} />
+      <KvList
+        className="mt-3"
+        columns={3}
+        items={items.map((item) => ({ key: item.key, label: item.label, value: item.value }))}
+      />
     </details>
   );
 }

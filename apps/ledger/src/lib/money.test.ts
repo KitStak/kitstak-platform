@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { centsToWire, divRound, formatCents, inCentsBounds, lineTax, mulHoursRate, mulQuantityPrice, parseMoney, sumCents, toCents, toScaled } from './money';
+import {
+  centsToWire,
+  divRound,
+  formatCents,
+  inCentsBounds,
+  lineTax,
+  mulHoursRate,
+  mulQuantityPrice,
+  parseMoney,
+  sumCents,
+  toCents,
+  toScaled,
+} from './money';
 
 const B = (value: number | string): bigint => BigInt(value);
 

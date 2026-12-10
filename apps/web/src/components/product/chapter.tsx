@@ -49,7 +49,11 @@ export function Chapter({
             <h2 id={headingId} className={`h2 ${styles.title}`} data-reveal>
               {title}
             </h2>
-            <p className={`lead ${styles.lead}`} data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
+            <p
+              className={`lead ${styles.lead}`}
+              data-reveal
+              style={{ '--reveal-delay': 100 } as React.CSSProperties}
+            >
               {lead}
             </p>
             {features ? <FeatureList features={features} /> : null}
@@ -89,7 +93,11 @@ export function TileGrid({ tiles, columns = 3 }: TileGridProps) {
   return (
     <ul className={styles.tiles} data-columns={columns}>
       {tiles.map((tile, i) => (
-        <li key={tile.name} data-reveal style={{ '--reveal-delay': 40 * (i % columns) } as React.CSSProperties}>
+        <li
+          key={tile.name}
+          data-reveal
+          style={{ '--reveal-delay': 40 * (i % columns) } as React.CSSProperties}
+        >
           <span className={styles.name}>{tile.name}</span>
           <span className={styles.note}>{tile.note}</span>
         </li>

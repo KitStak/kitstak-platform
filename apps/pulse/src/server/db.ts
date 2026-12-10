@@ -37,7 +37,14 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
 import * as pulseSchema from '@/server/db/schema';
-import { currentDbScope, DB_GUARD_ROLE, DbGuardError, dbGuardOn, guardSetup, notePermissionDenied } from '@/server/db/scope';
+import {
+  currentDbScope,
+  DB_GUARD_ROLE,
+  DbGuardError,
+  dbGuardOn,
+  guardSetup,
+  notePermissionDenied,
+} from '@/server/db/scope';
 import { currentUnitOfWork, nestedTransaction, type AppUnitOfWork } from '@/server/db/unit-of-work';
 import { env } from '@/server/env';
 
@@ -88,16 +95,35 @@ const NO_ORG = '00000000-0000-0000-0000-000000000000';
  * `core.member` and a look at the write grants. Never throws. `role` is for tests with probe roles.
  */
 export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE): Promise<GuardRoleCheck> {
-  if (!ROLE_NAME_RE.test(role)) return { ready: false, definite: true, reason: 'The role name is not valid.', login: null, loginCanStepOut: null };
+  if (!ROLE_NAME_RE.test(role))
+    return {
+      ready: false,
+      definite: true,
+      reason: 'The role name is not valid.',
+      login: null,
+      loginCanStepOut: null,
+    };
   let client: pg.PoolClient;
   try {
     client = await pool.connect();
   } catch (error) {
-    return { ready: false, definite: false, reason: `The database did not answer (${error instanceof Error ? error.message : String(error)}).`, login: null, loginCanStepOut: null };
+    return {
+      ready: false,
+      definite: false,
+      reason: `The database did not answer (${error instanceof Error ? error.message : String(error)}).`,
+      login: null,
+      loginCanStepOut: null,
+    };
   }
   let login: string | null = null;
   let loginCanStepOut: boolean | null = null;
-  const no = (reason: string): GuardRoleCheck => ({ ready: false, definite: true, reason, login, loginCanStepOut });
+  const no = (reason: string): GuardRoleCheck => ({
+    ready: false,
+    definite: true,
+    reason,
+    login,
+    loginCanStepOut,
+  });
   let broken: Error | undefined;
   try {
     const me = await client.query<{ login: string; step_out: boolean }>(
@@ -109,17 +135,28 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
     );
     login = me.rows[0]?.login ?? null;
     loginCanStepOut = me.rows[0]?.step_out ?? null;
-    const found = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>('select rolsuper, rolbypassrls from pg_roles where rolname = $1', [role]);
+    const found = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+      'select rolsuper, rolbypassrls from pg_roles where rolname = $1',
+      [role],
+    );
     const target = found.rows[0];
-    if (!target) return no(`The role ${role} is not in the database. Run the Pulse migrations, or make it by hand (CONTRACTS section 12, rule 13).`);
-    if (target.rolsuper || target.rolbypassrls) return no(`The role ${role} can skip row level security, so it would not keep workspaces apart. Run: ALTER ROLE ${role} NOSUPERUSER NOBYPASSRLS;`);
+    if (!target)
+      return no(
+        `The role ${role} is not in the database. Run the Pulse migrations, or make it by hand (CONTRACTS section 12, rule 13).`,
+      );
+    if (target.rolsuper || target.rolbypassrls)
+      return no(
+        `The role ${role} can skip row level security, so it would not keep workspaces apart. Run: ALTER ROLE ${role} NOSUPERUSER NOBYPASSRLS;`,
+      );
     await client.query('BEGIN');
     try {
       try {
         await client.query(`SET LOCAL ROLE "${role}"`);
       } catch (error) {
         if ((error as { code?: string }).code === '42501') {
-          return no(`The login ${login ?? 'of the app'} may not switch to ${role}. Run as a database admin: GRANT ${role} TO ${login ?? '<app login>'} WITH SET TRUE; (on PostgreSQL 15 and older: GRANT ${role} TO ${login ?? '<app login>'};)`);
+          return no(
+            `The login ${login ?? 'of the app'} may not switch to ${role}. Run as a database admin: GRANT ${role} TO ${login ?? '<app login>'} WITH SET TRUE; (on PostgreSQL 15 and older: GRANT ${role} TO ${login ?? '<app login>'};)`,
+          );
         }
         throw error;
       }
@@ -128,11 +165,19 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
         await client.query('select 1 from pulse.jobs limit 0');
         await client.query('select 1 from core.member limit 0');
       } catch (error) {
-        if ((error as { code?: string }).code === '42501') return no(`The role ${role} has no read grant on the pulse tables or on core.member. Apply drizzle/0009_db_guard_role.sql again as the owner of the tables.`);
+        if ((error as { code?: string }).code === '42501')
+          return no(
+            `The role ${role} has no read grant on the pulse tables or on core.member. Apply drizzle/0009_db_guard_role.sql again as the owner of the tables.`,
+          );
         throw error;
       }
-      const writes = await client.query<{ ok: boolean }>(`select has_table_privilege('pulse.jobs', 'INSERT, UPDATE, DELETE') and has_schema_privilege('pulse', 'USAGE') as ok`);
-      if (!writes.rows[0]?.ok) return no(`The role ${role} cannot add, change or remove rows in the pulse tables. Apply drizzle/0009_db_guard_role.sql again as the owner of the tables.`);
+      const writes = await client.query<{ ok: boolean }>(
+        `select has_table_privilege('pulse.jobs', 'INSERT, UPDATE, DELETE') and has_schema_privilege('pulse', 'USAGE') as ok`,
+      );
+      if (!writes.rows[0]?.ok)
+        return no(
+          `The role ${role} cannot add, change or remove rows in the pulse tables. Apply drizzle/0009_db_guard_role.sql again as the owner of the tables.`,
+        );
       return { ready: true, definite: true, reason: null, login, loginCanStepOut };
     } finally {
       await client.query('ROLLBACK').catch((error: unknown) => {
@@ -140,7 +185,13 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
       });
     }
   } catch (error) {
-    return { ready: false, definite: false, reason: `The check could not finish (${error instanceof Error ? error.message : String(error)}).`, login, loginCanStepOut };
+    return {
+      ready: false,
+      definite: false,
+      reason: `The check could not finish (${error instanceof Error ? error.message : String(error)}).`,
+      login,
+      loginCanStepOut,
+    };
   } finally {
     client.release(broken);
   }
@@ -214,11 +265,16 @@ async function guardRoleUsable(pool: pg.Pool): Promise<boolean> {
 /** A guarded statement was refused the plain role itself: check again before the next one. */
 function noteGuardFailure(pool: pg.Pool, error: unknown): void {
   const found = error as { code?: unknown; message?: unknown } | null;
-  if (found?.code === '42501' && typeof found.message === 'string' && /set role/i.test(found.message)) guardRoleState(pool).check = null;
+  if (found?.code === '42501' && typeof found.message === 'string' && /set role/i.test(found.message))
+    guardRoleState(pool).check = null;
 }
 
 /** Is the guard in force right now? `requested`: the flag. `active`: the last check passed. */
-export function dbGuardInForce(pool: pg.Pool = getPool()): { requested: boolean; active: boolean; check: GuardRoleCheck | null } {
+export function dbGuardInForce(pool: pg.Pool = getPool()): {
+  requested: boolean;
+  active: boolean;
+  check: GuardRoleCheck | null;
+} {
   const requested = dbGuardOn();
   const check = guardRoleState(pool).check;
   return { requested, active: requested && Boolean(check?.ready), check };
@@ -320,8 +376,16 @@ class GuardedPool extends pg.Pool {
   }
 }
 // The two methods Drizzle calls. Set on the prototype so the pg.Pool overload types stay as they are.
-Object.defineProperty(GuardedPool.prototype, 'query', { value: GuardedPool.prototype.guardedQuery, writable: true, configurable: true });
-Object.defineProperty(GuardedPool.prototype, 'connect', { value: GuardedPool.prototype.guardedConnect, writable: true, configurable: true });
+Object.defineProperty(GuardedPool.prototype, 'query', {
+  value: GuardedPool.prototype.guardedQuery,
+  writable: true,
+  configurable: true,
+});
+Object.defineProperty(GuardedPool.prototype, 'connect', {
+  value: GuardedPool.prototype.guardedConnect,
+  writable: true,
+  configurable: true,
+});
 // Drizzle tells a pool from a single client by `instanceof Pool` or by the class name. Keep the name through minifying.
 Object.defineProperty(GuardedPool, 'name', { value: 'GuardedPool' });
 

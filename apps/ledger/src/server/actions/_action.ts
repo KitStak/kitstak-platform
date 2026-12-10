@@ -27,7 +27,8 @@ export interface ActionError {
   readonly fields?: Readonly<Record<string, string>>;
 }
 
-export type ActionResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
+export type ActionResult<T> =
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
 
 export interface RunActionOptions {
   /** Revalidate the whole app layout after success (default true). */
@@ -51,7 +52,8 @@ function zodFields(error: z.ZodError): Record<string, string> {
 export function toActionError(error: unknown): ActionError {
   const mapped = asDomainError(error);
   if (isDomainError(mapped)) return { code: mapped.code, message: mapped.message, fields: mapped.fields };
-  if (mapped instanceof z.ZodError) return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
+  if (mapped instanceof z.ZodError)
+    return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
   console.error('[ledger] action failed', error);
   return { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' };
 }
@@ -65,7 +67,14 @@ export async function runAction<S extends z.ZodType, T>(
   try {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(parsed.error) } };
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Some fields need another look.',
+          fields: zodFields(parsed.error),
+        },
+      };
     }
     const context = await requireActionContext();
     await assertPlanAllows(context.org, { write: options.read !== true });

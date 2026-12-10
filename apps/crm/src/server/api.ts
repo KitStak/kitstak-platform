@@ -209,7 +209,8 @@ export function withApi<const O extends ApiOptions, T>(
     let platformWrite: TokenPrincipal | null = null;
     let dryRun = false;
     const logRefusal = async (token: TokenPrincipal | null, errorCode: string): Promise<void> => {
-      if (token) await logPlatformWrite({ token, method, url: request.url, params: rawParams, dryRun, errorCode });
+      if (token)
+        await logPlatformWrite({ token, method, url: request.url, params: rawParams, dryRun, errorCode });
     };
 
     try {
@@ -221,7 +222,9 @@ export function withApi<const O extends ApiOptions, T>(
       const isPlatform = authMode !== 'none' && isPlatformBearer(request.headers);
       const platformRoute = isPlatform ? options.platformToken : undefined;
       if (isPlatform && !platformRoute) {
-        throw new ForbiddenError('This endpoint does not accept platform API tokens', { reason: 'token_not_allowed' });
+        throw new ForbiddenError('This endpoint does not accept platform API tokens', {
+          reason: 'token_not_allowed',
+        });
       }
       // A dry run must never turn into a real write because the caller is not a platform token.
       dryRun = isMutatingMethod(method) && wantsDryRun(request.headers);
@@ -264,14 +267,13 @@ export function withApi<const O extends ApiOptions, T>(
           membership = await findOrgMembership(session.user.id, orgKey);
           if (!membership) throw new NotFoundError('Organization');
           // A token only works inside the org it was issued for.
-          if (tokenAuth && membership.organization.id !== tokenAuth.orgId) throw new NotFoundError('Organization');
+          if (tokenAuth && membership.organization.id !== tokenAuth.orgId)
+            throw new NotFoundError('Organization');
           auditOrgId = membership.organization.id;
         }
       }
       if (orgMode === 'required' && !membership) {
-        throw session
-          ? new OrgRequiredError()
-          : new UnauthenticatedError();
+        throw session ? new OrgRequiredError() : new UnauthenticatedError();
       }
       // Org IP allow-list (admin center → Security). Cached per org; no-op when disabled.
       if (membership) await enforceNetworkPolicy(membership.organization.id, ip);
@@ -287,7 +289,10 @@ export function withApi<const O extends ApiOptions, T>(
         if (access === 'locked') {
           await logRefusal(platformWrite, 'entitlement.missing');
           return NextResponse.json(
-            { ok: false, error: { code: 'entitlement.missing', module: 'crm', message: PLAN_LOCKED_MESSAGE } },
+            {
+              ok: false,
+              error: { code: 'entitlement.missing', module: 'crm', message: PLAN_LOCKED_MESSAGE },
+            },
             { status: 402, headers: { ...BASE_HEADERS, [REQUEST_ID_HEADER]: requestId } },
           );
         }
@@ -301,8 +306,14 @@ export function withApi<const O extends ApiOptions, T>(
       }
 
       const tokenDenied =
-        tokenAuth !== null && options.permission !== undefined && !tokenAuth.permissions.has(options.permission);
-      if (options.permission && membership && (tokenDenied || !hasPermission(membership.roles, options.permission))) {
+        tokenAuth !== null &&
+        options.permission !== undefined &&
+        !tokenAuth.permissions.has(options.permission);
+      if (
+        options.permission &&
+        membership &&
+        (tokenDenied || !hasPermission(membership.roles, options.permission))
+      ) {
         // AWAITED: fire-and-forget left the audit INSERT in flight when the 403 ended the
         // response; a serverless suspend then freezes it mid-query and wedges the pooled
         // connection (`recordAudit` never throws).
@@ -329,7 +340,10 @@ export function withApi<const O extends ApiOptions, T>(
       }
       if (tokenAuth && membership) {
         const covered = tokenAuth.permissions;
-        membership = { ...membership, permissions: membership.permissions.filter((permission) => covered.has(permission)) };
+        membership = {
+          ...membership,
+          permissions: membership.permissions.filter((permission) => covered.has(permission)),
+        };
       }
 
       // Platform token writes have their own limit (above, and by records below).
@@ -418,11 +432,15 @@ export function withApi<const O extends ApiOptions, T>(
 
       if (platformWrite) {
         const token = platformWrite;
-        const result = await runPlatformWrite({ token, method, url: request.url, params: rawParams, dryRun }, async (tx) => {
-          const out = await handler({ ...ctx, db: tx });
-          if (out instanceof Response) throw new Error('A platform token route must not return a raw Response');
-          return isApiResult(out) ? out : apiResult(out as unknown);
-        });
+        const result = await runPlatformWrite(
+          { token, method, url: request.url, params: rawParams, dryRun },
+          async (tx) => {
+            const out = await handler({ ...ctx, db: tx });
+            if (out instanceof Response)
+              throw new Error('A platform token route must not return a raw Response');
+            return isApiResult(out) ? out : apiResult(out as unknown);
+          },
+        );
         platformWrite = null;
         if (!dryRun) return await respond(result);
         return NextResponse.json(

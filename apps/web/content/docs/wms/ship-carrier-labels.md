@@ -18,17 +18,17 @@ order: 60
 2. Search by order code, tracking or master tracking number, or customer.
 3. Select **Carrier errors** to show only labels with a carrier error.
 
-| Column | What it shows |
-| --- | --- |
-| **Order code** and **Package** | The order and package number. |
-| **Tracking number** and **Master tracking number** | Carrier tracking. Multi-package shipments share a master number. |
-| **Label status** | **Active** or **Voided**. |
-| **Carrier** and **Shipment method** | The carrier and service. |
-| **Rate** and **Shipping cost** | What the label cost. |
-| **Label type** | Shipping label or return label. |
-| **Rate shopping** and **Rate shopping name** | Whether a preset chose the service. |
-| **Label create date**, **Actual shipment date**, **Delivery date** | Key dates. |
-| **Tracking status** | The latest carrier status. |
+| Column                                                             | What it shows                                                    |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **Order code** and **Package**                                     | The order and package number.                                    |
+| **Tracking number** and **Master tracking number**                 | Carrier tracking. Multi-package shipments share a master number. |
+| **Label status**                                                   | **Active** or **Voided**.                                        |
+| **Carrier** and **Shipment method**                                | The carrier and service.                                         |
+| **Rate** and **Shipping cost**                                     | What the label cost.                                             |
+| **Label type**                                                     | Shipping label or return label.                                  |
+| **Rate shopping** and **Rate shopping name**                       | Whether a preset chose the service.                              |
+| **Label create date**, **Actual shipment date**, **Delivery date** | Key dates.                                                       |
+| **Tracking status**                                                | The latest carrier status.                                       |
 
 Select a row and choose **Package details** to see the package, ship to, insurance and dimensions.
 
@@ -65,11 +65,11 @@ The carrier cancels the label and the package leaves today's end of the day mani
 
 ## Return, retailer and short labels
 
-| Action | Rule |
-| --- | --- |
-| **Create return label** | Select one shipped package with a shipping label. The return label reuses its carrier service. |
-| **Create retailer (UCC) label** and **Reprint retailer (UCC) label** | For retailer orders. |
-| **Pick / pack short label** | For orders with a pick or pack short. |
+| Action                                                               | Rule                                                                                           |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Create return label**                                              | Select one shipped package with a shipping label. The return label reuses its carrier service. |
+| **Create retailer (UCC) label** and **Reprint retailer (UCC) label** | For retailer orders.                                                                           |
+| **Pick / pack short label**                                          | For orders with a pick or pack short.                                                          |
 
 ## Related pages
 

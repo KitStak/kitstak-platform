@@ -55,7 +55,15 @@ export function DashboardHeader({ eyebrow, title, subtitle, controls, actions }:
 }
 
 /** Work on the left (two thirds), a rail of small cards on the right. Stacks below 1024 px. */
-export function DashColumns({ main, rail, className }: { readonly main: React.ReactNode; readonly rail?: React.ReactNode; readonly className?: string }) {
+export function DashColumns({
+  main,
+  rail,
+  className,
+}: {
+  readonly main: React.ReactNode;
+  readonly rail?: React.ReactNode;
+  readonly className?: string;
+}) {
   if (!rail) return <div className={cx('ks-dash-stack', className)}>{main}</div>;
   return (
     <div className={cx('ks-dash-columns', className)}>

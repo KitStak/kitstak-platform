@@ -89,21 +89,54 @@ function parseArgs(argv) {
       return argv[i];
     };
     switch (arg) {
-      case '--app': options.app = next(); break;
-      case '--base': options.base = next(); break;
-      case '--out': options.out = path.resolve(next()); break;
-      case '--user': options.user = next(); break;
-      case '--password': options.password = next(); break;
-      case '--anon': options.anon = true; break;
-      case '--theme': options.themes = [next()]; break;
-      case '--size': options.sizes.push(parseSize(next())); break;
-      case '--full': options.full = true; break;
-      case '--wait': options.wait = Number(next()); break;
-      case '--prefix': options.prefix = next(); break;
-      case '--click': options.click = next(); break;
-      case '--reduced-motion': options.reducedMotion = true; break;
-      case '--help': case '-h':
-        process.stdout.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*\n?/, '').replace(/^ \* ?/gm, ''));
+      case '--app':
+        options.app = next();
+        break;
+      case '--base':
+        options.base = next();
+        break;
+      case '--out':
+        options.out = path.resolve(next());
+        break;
+      case '--user':
+        options.user = next();
+        break;
+      case '--password':
+        options.password = next();
+        break;
+      case '--anon':
+        options.anon = true;
+        break;
+      case '--theme':
+        options.themes = [next()];
+        break;
+      case '--size':
+        options.sizes.push(parseSize(next()));
+        break;
+      case '--full':
+        options.full = true;
+        break;
+      case '--wait':
+        options.wait = Number(next());
+        break;
+      case '--prefix':
+        options.prefix = next();
+        break;
+      case '--click':
+        options.click = next();
+        break;
+      case '--reduced-motion':
+        options.reducedMotion = true;
+        break;
+      case '--help':
+      case '-h':
+        process.stdout.write(
+          fs
+            .readFileSync(fileURLToPath(import.meta.url), 'utf8')
+            .split('*/')[0]
+            .replace(/^#!.*\n\/\*\*\n?/, '')
+            .replace(/^ \* ?/gm, ''),
+        );
         process.exit(0);
         break;
       default:
@@ -112,7 +145,8 @@ function parseArgs(argv) {
     }
   }
   if (!options.base) {
-    if (!PORTS[options.app]) throw new Error(`Unknown --app "${options.app}". Use one of: ${Object.keys(PORTS).join(', ')}.`);
+    if (!PORTS[options.app])
+      throw new Error(`Unknown --app "${options.app}". Use one of: ${Object.keys(PORTS).join(', ')}.`);
     options.base = `http://localhost:${PORTS[options.app]}`;
   }
   options.base = options.base.replace(/\/+$/, '');
@@ -123,7 +157,12 @@ function parseArgs(argv) {
 }
 
 function fileName(options, route, size, theme) {
-  const slug = route.replace(/[?#].*$/, '').replace(/^\/+/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home';
+  const slug =
+    route
+      .replace(/[?#].*$/, '')
+      .replace(/^\/+/, '')
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'home';
   return `${options.prefix ? `${options.prefix}-` : ''}${slug}-${size.name}-${theme}.png`;
 }
 
@@ -152,8 +191,13 @@ async function signIn(context, options) {
     headers: { origin: options.base, 'content-type': 'application/json' },
   });
   if (!response.ok()) {
-    const hint = response.status() === 429 ? ' Too many sign in tries. Wait a minute or run deploy/dev/rate-limit-reset.sh.' : '';
-    throw new Error(`Sign in failed for ${options.user} (${response.status()}): ${await response.text()}${hint}`);
+    const hint =
+      response.status() === 429
+        ? ' Too many sign in tries. Wait a minute or run deploy/dev/rate-limit-reset.sh.'
+        : '';
+    throw new Error(
+      `Sign in failed for ${options.user} (${response.status()}): ${await response.text()}${hint}`,
+    );
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(await context.cookies()), { mode: 0o600 });
@@ -177,7 +221,9 @@ async function main() {
           reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
         });
         if (!options.anon) await signIn(context, options);
-        await context.addCookies([{ name: 'kitstak-theme', value: theme, domain: new URL(options.base).hostname, path: '/' }]);
+        await context.addCookies([
+          { name: 'kitstak-theme', value: theme, domain: new URL(options.base).hostname, path: '/' },
+        ]);
         const page = await context.newPage();
         const problems = [];
         page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
@@ -202,7 +248,10 @@ async function main() {
           const moved = landed === new URL(url).pathname ? '' : `  (ended on ${landed})`;
           process.stdout.write(`${status || '???'} ${route} ${size.name} ${theme}${moved}\n    ${file}\n`);
         }
-        if (problems.length) process.stdout.write(`  browser problems (${size.name}, ${theme}):\n    ${[...new Set(problems)].join('\n    ')}\n`);
+        if (problems.length)
+          process.stdout.write(
+            `  browser problems (${size.name}, ${theme}):\n    ${[...new Set(problems)].join('\n    ')}\n`,
+          );
         await context.close();
       }
     }

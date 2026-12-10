@@ -46,41 +46,100 @@ async function livePunches(ctx: DomainContext, personId: string, workDate: strin
   return db
     .select()
     .from(punches)
-    .where(and(eq(punches.orgId, ctx.orgId), eq(punches.personId, personId), eq(punches.workDate, workDate), isNull(punches.supersededAt)))
+    .where(
+      and(
+        eq(punches.orgId, ctx.orgId),
+        eq(punches.personId, personId),
+        eq(punches.workDate, workDate),
+        isNull(punches.supersededAt),
+      ),
+    )
     .orderBy(asc(punches.punchedAt));
 }
 
 async function wasFixed(ctx: DomainContext, personId: string, workDate: string): Promise<boolean> {
-  const [row] = await db.select({ id: punchEdits.id }).from(punchEdits).where(and(eq(punchEdits.orgId, ctx.orgId), eq(punchEdits.personId, personId), eq(punchEdits.workDate, workDate))).limit(1);
+  const [row] = await db
+    .select({ id: punchEdits.id })
+    .from(punchEdits)
+    .where(
+      and(
+        eq(punchEdits.orgId, ctx.orgId),
+        eq(punchEdits.personId, personId),
+        eq(punchEdits.workDate, workDate),
+      ),
+    )
+    .limit(1);
   return Boolean(row);
 }
 
 /** Adds the missing break end 30 minutes after the open meal of a day, with a reason. */
-async function addBreakEnd(ctx: DomainContext, personId: string, workDate: string, timezone: string): Promise<boolean> {
+async function addBreakEnd(
+  ctx: DomainContext,
+  personId: string,
+  workDate: string,
+  timezone: string,
+): Promise<boolean> {
   const rows = await livePunches(ctx, personId, workDate);
   const openBreak = [...rows].reverse().find((row) => row.kind === 'break_start');
   if (!openBreak) return false;
   const end = new Date(openBreak.punchedAt.getTime() + 30 * 60_000);
-  await editPunch(ctx, { personId, workDate, action: 'add', kind: 'break_end', time: hhmm(end, timezone), reasonCode: 'missed_break', reason: 'Forgot to end the meal break. The lead confirmed a 30 minute meal.' });
+  await editPunch(ctx, {
+    personId,
+    workDate,
+    action: 'add',
+    kind: 'break_end',
+    time: hhmm(end, timezone),
+    reasonCode: 'missed_break',
+    reason: 'Forgot to end the meal break. The lead confirmed a 30 minute meal.',
+  });
   return true;
 }
 
 /** Checks the punch that came in out of order from the offline tablet: same time, saved with a reason. */
-async function checkOutOfOrder(ctx: DomainContext, personId: string, workDate: string, timezone: string): Promise<boolean> {
+async function checkOutOfOrder(
+  ctx: DomainContext,
+  personId: string,
+  workDate: string,
+  timezone: string,
+): Promise<boolean> {
   const rows = await livePunches(ctx, personId, workDate);
   const late = rows.find((row) => row.flags.includes('sequence'));
   if (!late) return false;
-  await editPunch(ctx, { personId, workDate, action: 'change', punchId: late.id, time: hhmm(late.punchedAt, timezone), reasonCode: 'other', reason: 'Checked with the lead. The tablet was offline and sent this punch late. The time is right.' });
+  await editPunch(ctx, {
+    personId,
+    workDate,
+    action: 'change',
+    punchId: late.id,
+    time: hhmm(late.punchedAt, timezone),
+    reasonCode: 'other',
+    reason: 'Checked with the lead. The tablet was offline and sent this punch late. The time is right.',
+  });
   return true;
 }
 
 /** The people of a site with a clock in on a day and no fix yet, by number (never a supervisor's own card). */
 async function clockInsOn(ctx: DomainContext, site: SiteRow, workDate: string) {
   const rows = await db
-    .select({ personId: punches.personId, punchId: punches.id, punchedAt: punches.punchedAt, areaId: punches.areaId, number: people.number })
+    .select({
+      personId: punches.personId,
+      punchId: punches.id,
+      punchedAt: punches.punchedAt,
+      areaId: punches.areaId,
+      number: people.number,
+    })
     .from(punches)
     .innerJoin(people, and(eq(people.orgId, punches.orgId), eq(people.id, punches.personId)))
-    .where(and(eq(punches.orgId, ctx.orgId), eq(punches.siteId, site.id), eq(punches.workDate, workDate), eq(punches.kind, 'in'), isNull(punches.supersededAt), isNull(people.userId), isNull(people.deletedAt)))
+    .where(
+      and(
+        eq(punches.orgId, ctx.orgId),
+        eq(punches.siteId, site.id),
+        eq(punches.workDate, workDate),
+        eq(punches.kind, 'in'),
+        isNull(punches.supersededAt),
+        isNull(people.userId),
+        isNull(people.deletedAt),
+      ),
+    )
     .orderBy(asc(people.number));
   const open: typeof rows = [];
   for (const row of rows) if (!(await wasFixed(ctx, row.personId, workDate))) open.push(row);
@@ -109,7 +168,17 @@ async function fixSlowTablet(ctx: DomainContext, site: SiteRow, workDate: string
 
 /** The early truck: a clock in on the line moves to Receiving, where the person really started. */
 async function fixWrongArea(ctx: DomainContext, site: SiteRow, workDate: string): Promise<boolean> {
-  const [receiving] = await db.select({ id: areas.id }).from(areas).where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, site.id), eq(areas.name, 'Receiving'), isNull(areas.deletedAt)));
+  const [receiving] = await db
+    .select({ id: areas.id })
+    .from(areas)
+    .where(
+      and(
+        eq(areas.orgId, ctx.orgId),
+        eq(areas.siteId, site.id),
+        eq(areas.name, 'Receiving'),
+        isNull(areas.deletedAt),
+      ),
+    );
   if (!receiving) return false;
   const candidate = (await clockInsOn(ctx, site, workDate)).find((row) => row.areaId !== receiving.id);
   if (!candidate) return false;
@@ -127,7 +196,16 @@ async function fixWrongArea(ctx: DomainContext, site: SiteRow, workDate: string)
 
 /** Every fix made on a site's week so far. */
 async function editsInWeek(ctx: DomainContext, siteId: string, weekStart: string): Promise<number> {
-  const rows = await db.select({ id: punchEdits.id }).from(punchEdits).where(and(eq(punchEdits.orgId, ctx.orgId), eq(punchEdits.siteId, siteId), eq(punchEdits.weekStart, weekStart)));
+  const rows = await db
+    .select({ id: punchEdits.id })
+    .from(punchEdits)
+    .where(
+      and(
+        eq(punchEdits.orgId, ctx.orgId),
+        eq(punchEdits.siteId, siteId),
+        eq(punchEdits.weekStart, weekStart),
+      ),
+    );
   return rows.length;
 }
 
@@ -136,8 +214,10 @@ async function fixBlockers(ctx: DomainContext, site: SiteRow, weekStart: string)
   const days = await siteWeekDays(db, ctx.orgId, site.id, weekStart);
   for (const day of days) {
     if (day.exceptions.includes('missing_out') || (await wasFixed(ctx, day.personId, day.workDate))) continue;
-    if (day.exceptions.includes('missing_break_end')) await addBreakEnd(ctx, day.personId, day.workDate, site.timezone);
-    else if (day.exceptions.includes('sequence')) await checkOutOfOrder(ctx, day.personId, day.workDate, site.timezone);
+    if (day.exceptions.includes('missing_break_end'))
+      await addBreakEnd(ctx, day.personId, day.workDate, site.timezone);
+    else if (day.exceptions.includes('sequence'))
+      await checkOutOfOrder(ctx, day.personId, day.workDate, site.timezone);
   }
 }
 
@@ -146,12 +226,17 @@ const STORY_EDITS = 4;
 
 export const seedPhase4 = scoped(async function seedPhase4(ctx: DomainContext): Promise<Phase4Summary> {
   if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
-  const siteRows = await db.select().from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), eq(sites.isSample, false))).orderBy(asc(sites.code));
+  const siteRows = await db
+    .select()
+    .from(sites)
+    .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), eq(sites.isSample, false)))
+    .orderBy(asc(sites.code));
   const ks2 = siteRows.find((site) => site.code.toUpperCase() === 'KS2');
   const mlt1 = siteRows.find((site) => site.code.toUpperCase() === 'MLT1');
   const story = [ks2, mlt1].filter((site): site is SiteRow => Boolean(site));
   const weekOf = (site: SiteRow) => addDays(weekStartOf(todayInZone(site.timezone), site.weekStart), -7);
-  const openWeek = async (site: SiteRow) => (await approvalRow(db, ctx.orgId, site.id, weekOf(site)))?.status !== 'approved';
+  const openWeek = async (site: SiteRow) =>
+    (await approvalRow(db, ctx.orgId, site.id, weekOf(site)))?.status !== 'approved';
   const countEdits = async () => {
     let total = 0;
     for (const site of story) total += await editsInWeek(ctx, site.id, weekOf(site));
@@ -192,12 +277,26 @@ export const seedPhase4 = scoped(async function seedPhase4(ctx: DomainContext): 
         waiting.push(`${code} ${lastWeek}`);
         continue;
       }
-      await approveWeek(ctx, { siteId: site.id, weekStart: lastWeek, accepted: after.filter((entry) => entry.exceptions.length > 0).map((entry) => ({ personId: entry.personId, workDate: entry.workDate })) });
+      await approveWeek(ctx, {
+        siteId: site.id,
+        weekStart: lastWeek,
+        accepted: after
+          .filter((entry) => entry.exceptions.length > 0)
+          .map((entry) => ({ personId: entry.personId, workDate: entry.workDate })),
+      });
     }
     approved.push(`${code} ${lastWeek}`);
-    const sent = await db.select({ id: payrollExports.id, weeks: payrollExports.weeks }).from(payrollExports).where(eq(payrollExports.orgId, ctx.orgId));
-    if (!sent.some((row) => row.weeks.some((week) => week.siteId === site.id && week.weekStart === lastWeek))) {
-      await createPayrollExport(ctx, { weeks: [{ siteId: site.id, weekStart: lastWeek }], layout: 'generic_week' });
+    const sent = await db
+      .select({ id: payrollExports.id, weeks: payrollExports.weeks })
+      .from(payrollExports)
+      .where(eq(payrollExports.orgId, ctx.orgId));
+    if (
+      !sent.some((row) => row.weeks.some((week) => week.siteId === site.id && week.weekStart === lastWeek))
+    ) {
+      await createPayrollExport(ctx, {
+        weeks: [{ siteId: site.id, weekStart: lastWeek }],
+        layout: 'generic_week',
+      });
       exports += 1;
     }
   }

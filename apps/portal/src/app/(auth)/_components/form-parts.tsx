@@ -69,9 +69,24 @@ export const AuthInput = forwardRef<HTMLInputElement, InputProps>(function AuthI
  * 44 px tall and sits a full form gap away from its neighbours, so the button's focus ring touches
  * no other text.
  */
-export function QuietRow({ lead, children, className, ...props }: { readonly lead?: string; readonly children: ReactNode; readonly className?: string } & HTMLAttributes<HTMLParagraphElement>) {
+export function QuietRow({
+  lead,
+  children,
+  className,
+  ...props
+}: {
+  readonly lead?: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+} & HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn('flex min-h-11 flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-fg-secondary', className)} {...props}>
+    <p
+      className={cn(
+        'flex min-h-11 flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-fg-secondary',
+        className,
+      )}
+      {...props}
+    >
       {lead ? <span>{lead}</span> : null}
       {children}
     </p>
@@ -85,12 +100,19 @@ export function QuietRow({ lead, children, className, ...props }: { readonly lea
  */
 export function OutboxHint({ testId }: { readonly testId?: string }) {
   return (
-    <div data-testid={testId} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-default bg-sunken/60 px-3.5 py-3 text-sm text-fg-secondary">
+    <div
+      data-testid={testId}
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-border-default bg-sunken/60 px-3.5 py-3 text-sm text-fg-secondary"
+    >
       <Badge tone="info">
         <span data-testid="test-mode-label">Test mode</span>
       </Badge>
       <span>
-        <Link href="/dev/outbox" target="_blank" className={`${TAP_LINK} font-semibold text-fg-link underline underline-offset-2`}>
+        <Link
+          href="/dev/outbox"
+          target="_blank"
+          className={`${TAP_LINK} font-semibold text-fg-link underline underline-offset-2`}
+        >
           Open the email outbox
         </Link>{' '}
         to see your code.
@@ -132,7 +154,13 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type
  * password the server would refuse: one built on the email name or the company name, a repeated
  * word, a run of keys, a common password.
  */
-export function StrengthMeter({ password, context }: { readonly password: string; readonly context?: PasswordContext }) {
+export function StrengthMeter({
+  password,
+  context,
+}: {
+  readonly password: string;
+  readonly context?: PasswordContext;
+}) {
   const { score, label } = meterStrength(password, context);
   if (!password) return null;
   const colors = ['bg-danger', 'bg-danger', 'bg-warning-accent', 'bg-success', 'bg-success'];
@@ -220,8 +248,15 @@ export function PasswordRules({
       ) : null}
       {enough ? (
         // The long rule is met: the short rules are not needed, so they are not listed as "done".
-        <p data-testid="password-passphrase-hint" data-state="met" className="flex items-center gap-1.5 text-xs font-medium text-success-text">
-          <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center rounded-full border border-success bg-success text-fg-inverse">
+        <p
+          data-testid="password-passphrase-hint"
+          data-state="met"
+          className="flex items-center gap-1.5 text-xs font-medium text-success-text"
+        >
+          <span
+            aria-hidden
+            className="flex size-3.5 shrink-0 items-center justify-center rounded-full border border-success bg-success text-fg-inverse"
+          >
             <Check className="size-2.5" strokeWidth={3.5} />
           </span>
           {PASSWORD_PASSPHRASE_LENGTH} or more characters. That is enough.
@@ -259,10 +294,18 @@ export function PasswordRules({
                 aria-hidden
                 className={cn(
                   'flex size-3.5 shrink-0 items-center justify-center rounded-full border',
-                  rule.met ? 'border-success bg-success text-fg-inverse' : missing ? 'border-danger text-danger-text' : 'border-border-strong',
+                  rule.met
+                    ? 'border-success bg-success text-fg-inverse'
+                    : missing
+                      ? 'border-danger text-danger-text'
+                      : 'border-border-strong',
                 )}
               >
-                {rule.met ? <Check className="size-2.5" strokeWidth={3.5} /> : missing ? <X className="size-2.5" strokeWidth={3.5} /> : null}
+                {rule.met ? (
+                  <Check className="size-2.5" strokeWidth={3.5} />
+                ) : missing ? (
+                  <X className="size-2.5" strokeWidth={3.5} />
+                ) : null}
               </span>
               {rule.label}
               <span className="sr-only">{rule.met ? ', done' : ', still needed'}</span>
@@ -290,7 +333,13 @@ export function passwordFieldError(password: string, error: string | null | unde
  * (`dana@gmial.com`). Pressing the name puts the fixed address in the field. Nothing changes by
  * itself, and a company domain the hint does not know is left alone. Renders nothing otherwise.
  */
-export function EmailHintLine({ email, onUse }: { readonly email: string; readonly onUse: (fixed: string) => void }) {
+export function EmailHintLine({
+  email,
+  onUse,
+}: {
+  readonly email: string;
+  readonly onUse: (fixed: string) => void;
+}) {
   const hint = emailHint(email);
   if (!hint) return null;
   return (

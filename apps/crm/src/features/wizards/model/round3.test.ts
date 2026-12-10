@@ -89,7 +89,9 @@ describe('previewDate / quarterRange', () => {
 describe('blank board preview', () => {
   it('numbers generic rows top to bottom and gives Status real labels', () => {
     const blank = board('blank');
-    const names = buildPreviewGroups(blank, { now: NOW }).flatMap((group) => group.rows.map((row) => row.name));
+    const names = buildPreviewGroups(blank, { now: NOW }).flatMap((group) =>
+      group.rows.map((row) => row.name),
+    );
     expect(names).toEqual(names.map((_, index) => `Item ${index + 1}`));
     const status = blank.columns.find((column) => column.type === 'status');
     expect(status?.labels?.map((label) => label.name)).toEqual(['Working on it', 'Done', 'Stuck']);
@@ -138,7 +140,14 @@ describe('copy helpers', () => {
 
 describe('invite validation', () => {
   it('flags your own address instead of adding it', () => {
-    const parsed = parseInvitees('Maya@Northwind.example, bo@y.io', [], 'member', new Set(), new Set(), 'maya@northwind.example');
+    const parsed = parseInvitees(
+      'Maya@Northwind.example, bo@y.io',
+      [],
+      'member',
+      new Set(),
+      new Set(),
+      'maya@northwind.example',
+    );
     expect(parsed.added.map((invitee) => invitee.email)).toEqual(['bo@y.io']);
     expect(parsed.self).toBe(true);
     expect(describeParseProblems(parsed)).toMatch(/That’s you/);

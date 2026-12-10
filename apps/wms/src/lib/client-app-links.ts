@@ -21,14 +21,21 @@ export interface ClientAppLink {
 
 export interface ClientAppLinksInput {
   readonly client: { readonly id: string; readonly name: string };
-  readonly crm?: { readonly available: boolean; readonly accounts: readonly { readonly name: string; readonly url: string }[] } | null;
+  readonly crm?: {
+    readonly available: boolean;
+    readonly accounts: readonly { readonly name: string; readonly url: string }[];
+  } | null;
   readonly projects?: {
     readonly available: boolean;
     readonly projectsUrl: string;
     readonly filteredUrl: string;
     readonly projects: readonly { readonly archived?: boolean; readonly status?: string }[];
   } | null;
-  readonly pulse?: { readonly available: boolean; readonly pulseUrl: string; readonly client: { readonly name: string; readonly url: string } | null } | null;
+  readonly pulse?: {
+    readonly available: boolean;
+    readonly pulseUrl: string;
+    readonly client: { readonly name: string; readonly url: string } | null;
+  } | null;
 }
 
 export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLink[] {
@@ -36,7 +43,8 @@ export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLi
   const { client, crm, projects, pulse } = input;
   if (crm?.available) {
     if (crm.accounts.length > 0) {
-      for (const account of crm.accounts) out.push({ app: 'crm', state: 'linked', appLabel: 'CRM', label: account.name, href: account.url });
+      for (const account of crm.accounts)
+        out.push({ app: 'crm', state: 'linked', appLabel: 'CRM', label: account.name, href: account.url });
     } else {
       out.push({ app: 'crm', state: 'prompt', appLabel: 'CRM', label: 'Link to CRM', href: null });
     }
@@ -55,14 +63,32 @@ export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLi
       });
     } else {
       const params = new URLSearchParams({ customer: client.id, name: client.name });
-      out.push({ app: 'projects', state: 'prompt', appLabel: 'Projects', label: 'Start a project', href: `${projects.projectsUrl}/projects/new?${params.toString()}` });
+      out.push({
+        app: 'projects',
+        state: 'prompt',
+        appLabel: 'Projects',
+        label: 'Start a project',
+        href: `${projects.projectsUrl}/projects/new?${params.toString()}`,
+      });
     }
   }
   if (pulse?.available) {
     out.push(
       pulse.client
-        ? { app: 'pulse', state: 'linked', appLabel: 'Pulse', label: pulse.client.name, href: pulse.client.url }
-        : { app: 'pulse', state: 'prompt', appLabel: 'Pulse', label: 'Link to Pulse', href: pulseUrls(pulse.pulseUrl).byLink('wms_client', client.id) },
+        ? {
+            app: 'pulse',
+            state: 'linked',
+            appLabel: 'Pulse',
+            label: pulse.client.name,
+            href: pulse.client.url,
+          }
+        : {
+            app: 'pulse',
+            state: 'prompt',
+            appLabel: 'Pulse',
+            label: 'Link to Pulse',
+            href: pulseUrls(pulse.pulseUrl).byLink('wms_client', client.id),
+          },
     );
   }
   return out;

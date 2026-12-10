@@ -15,15 +15,15 @@ The **Profit** page answers one question for every job, client and service: are 
 
 Go to **Profit** and pick a tab:
 
-| Tab | One row per |
-| --- | --- |
-| **Jobs** | Job. |
-| **Clients** | Client. Select a client to open its page. See [Set up and review clients](/docs/pulse/clients). |
-| **Job types** | Kind of work. Shown when you have more than one job type. |
+| Tab                | One row per                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Jobs**           | Job.                                                                                                                                               |
+| **Clients**        | Client. Select a client to open its page. See [Set up and review clients](/docs/pulse/clients).                                                    |
+| **Job types**      | Kind of work. Shown when you have more than one job type.                                                                                          |
 | **Extra services** | Extra service. Work with no service rolls up under **Core job work**, so the total equals the company total. Shown when you have an extra service. |
-| **Sites** | Site, side by side: margin, pace and time not on a job. Shown when you have more than one site. |
-| **Programs** | KitStak Projects program. Shown when Projects is connected. |
-| **Time** | Month, week or day. Pick one with **Month**, **Week** or **Day** next to the view picker. Closed months are locked so the numbers stay put. |
+| **Sites**          | Site, side by side: margin, pace and time not on a job. Shown when you have more than one site.                                                    |
+| **Programs**       | KitStak Projects program. Shown when Projects is connected.                                                                                        |
+| **Time**           | Month, week or day. Pick one with **Month**, **Week** or **Day** next to the view picker. Closed months are locked so the numbers stay put.        |
 
 ## Pick the period and filters
 
@@ -35,35 +35,35 @@ The period and filters live in the page address, so you can bookmark or share an
 
 ## Pick how to show the numbers
 
-| Mode | What it shows |
-| --- | --- |
-| **Table** | The rows and columns below. |
-| **Chart** | A ranking bar chart of profit or margin, **Best first** or **Worst first**. Time tabs show revenue and cost bars with the job margin line next to your target margin. |
-| **Contribution** | Each row's share of profit. |
-| **Pareto** | Rows ranked with a running share, so you see which few make most of the profit. |
-| **Pivot** | One cut down the side and another across the top. |
-| **Cost to serve** | What each row costs, per unit and per job. |
+| Mode              | What it shows                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Table**         | The rows and columns below.                                                                                                                                           |
+| **Chart**         | A ranking bar chart of profit or margin, **Best first** or **Worst first**. Time tabs show revenue and cost bars with the job margin line next to your target margin. |
+| **Contribution**  | Each row's share of profit.                                                                                                                                           |
+| **Pareto**        | Rows ranked with a running share, so you see which few make most of the profit.                                                                                       |
+| **Pivot**         | One cut down the side and another across the top.                                                                                                                     |
+| **Cost to serve** | What each row costs, per unit and per job.                                                                                                                            |
 
 ## The columns
 
 Open **Columns to show** to add or hide columns. **Back to the usual columns** resets them.
 
-| Column | What it means |
-| --- | --- |
-| **Revenue** | What the work earned. Work done, not invoices sent. |
-| **Labor** | Labor hours times the real cost of an hour. |
-| **Material** | Parts you paid for, scrap included. |
-| **Other** | Other costs typed in against a job or a client. |
-| **Time not on a job** | Paid time for meetings, cleanup and waiting, spread over the jobs. |
-| **Cost** | Labor, material, other and time not on a job, added up. |
-| **Profit** | Revenue less cost. |
-| **Job margin** | Profit as a share of revenue, after every cost. |
-| **Contribution %** | What the work itself made as a share of revenue, with time not on a job left out. |
-| **Labor % of revenue** | Labor cost as a share of revenue. Lower is better. |
-| **Units** | Good units logged. Scrap is left out. |
-| **Labor hours** | People times hours each. |
-| **Units per hour** | All good units over all labor hours. It can differ a little from a job's pace, which leaves out setup hours and days waiting for hours. |
-| **Cost per unit** | All cost over good units. |
+| Column                 | What it means                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Revenue**            | What the work earned. Work done, not invoices sent.                                                                                     |
+| **Labor**              | Labor hours times the real cost of an hour.                                                                                             |
+| **Material**           | Parts you paid for, scrap included.                                                                                                     |
+| **Other**              | Other costs typed in against a job or a client.                                                                                         |
+| **Time not on a job**  | Paid time for meetings, cleanup and waiting, spread over the jobs.                                                                      |
+| **Cost**               | Labor, material, other and time not on a job, added up.                                                                                 |
+| **Profit**             | Revenue less cost.                                                                                                                      |
+| **Job margin**         | Profit as a share of revenue, after every cost.                                                                                         |
+| **Contribution %**     | What the work itself made as a share of revenue, with time not on a job left out.                                                       |
+| **Labor % of revenue** | Labor cost as a share of revenue. Lower is better.                                                                                      |
+| **Units**              | Good units logged. Scrap is left out.                                                                                                   |
+| **Labor hours**        | People times hours each.                                                                                                                |
+| **Units per hour**     | All good units over all labor hours. It can differ a little from a job's pace, which leaves out setup hours and days waiting for hours. |
+| **Cost per unit**      | All cost over good units.                                                                                                               |
 
 ## Drill down
 

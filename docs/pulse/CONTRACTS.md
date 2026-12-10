@@ -18,19 +18,18 @@ backwards compatible way and say so in your report.
 > under `apps/web`, and skip any step in your brief that says to (for example "apps/web marketing site lists Pulse").
 > Do not report its absence as a defect.**
 
-
 All paths are inside `apps/pulse` unless they start with `apps/` or `packages/`.
 
-| Team | Owns | Routes |
-| --- | --- | --- |
-| **foundation** | `src/server/{auth,db,env,session,entitlements,errors,page}.ts`, `src/server/db/schema`, `src/server/http`, `src/server/domain/*` and `src/server/actions/*` that exist today, `src/app/api/v1/*` that exist today, `src/components/{ui,pulse,layout}`, `src/features/{shell,command,search,access}`, `src/lib/*`, `drizzle/*`, `scripts/*`, `e2e/smoke.spec.ts` | `/search`, `/login`, `/forgot-password`, `/no-workspace` |
-| **jobs** | `src/features/jobs` (jobs list with the at risk and losing money board, new job, job detail frame and every tab: overview, plan vs actual with the quote vs actual view, work log, materials, money in, activity), `src/app/(app)/jobs/**` | `/jobs`, `/jobs/new`, `/jobs/[ref]`, `/jobs/[ref]/{plan,work,materials,money-in,activity}`, `/jobs/by-link` |
-| **production** | `src/features/log` (daily entry grid, review the day, all entries, bulk grid), `src/features/kiosk`, `src/features/target-pace` (standards), `src/features/labor` (labor classes, labor rates, time not on a job, paid hours), `src/app/kiosk/**`, new domain files `src/server/domain/{punches,devices}.ts` | `/log`, `/log/review`, `/log/entries`, `/labor`, `/target-pace`, `/kiosk/t/[token]` |
-| **profit** | `src/features/home`, `src/features/profit` (explorer by job, client, job type, extra service, site, month, week, day), `src/features/clients`, `src/features/services`, `src/features/reports`, `src/components/charts` (new: the one chart library every team uses), new domain files `src/server/domain/{explain,reports}.ts` | `/`, `/profit`, `/clients/[id]`, `/clients/by-link`, `/services`, `/services/[id]`, `/reports`, `/reports/[slug]` |
-| **money-ops** | `src/features/calculator` (quote calculator and what if), `src/features/alerts`, `src/features/goals` (targets), `src/features/wall`, new `src/features/{materials,costs,revenue,periods}` (entry forms and tables that the job tabs and the client page mount by path), `src/app/wall/**`, new domain file `src/server/domain/quotes.ts` | `/calculator`, `/alerts`, `/alerts/rules`, `/goals`, `/settings/close` (page file imports from `src/features/periods`), `/wall`, `/wall/t/[token]` |
-| **data** | `src/features/imports`, `src/features/export`, `src/features/settings` (all sections, roles, sites, catalogs, connected apps page shell, audit log), `src/features/welcome` (onboarding and sample data), new `src/features/views` (saved views bar any list can mount), new domain files `src/server/domain/{imports,exports,sample}.ts`, routes `src/app/api/v1/{import,export,templates}/**` | `/import`, `/import/new`, `/import/[batchId]`, `/export`, `/settings`, `/settings/audit`, `/welcome` |
-| **integrations** | `apps/crm`, `apps/wms`, `apps/portal`, `apps/projects`, `packages/*` (new `packages/pulse-bridge`), `apps/pulse/src/server/integrations`, new `src/features/integrations` (record chips, link dialogs, the body of `/settings/apps`), `docs/DEPLOYMENT.md`, `deploy/*`, new domain file `src/server/domain/sync.ts` | `/settings/apps` body, deep links from sibling apps |
-| **seed** | `src/server/db/seed` (keep `context.ts` helpers and the `SEEDS` registry in `index.ts`; `minimal.ts` stays, because `reconcile.db.test.ts` runs it) | none |
+| Team             | Owns                                                                                                                                                                                                                                                                                                                                                                                            | Routes                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **foundation**   | `src/server/{auth,db,env,session,entitlements,errors,page}.ts`, `src/server/db/schema`, `src/server/http`, `src/server/domain/*` and `src/server/actions/*` that exist today, `src/app/api/v1/*` that exist today, `src/components/{ui,pulse,layout}`, `src/features/{shell,command,search,access}`, `src/lib/*`, `drizzle/*`, `scripts/*`, `e2e/smoke.spec.ts`                                 | `/search`, `/login`, `/forgot-password`, `/no-workspace`                                                                                           |
+| **jobs**         | `src/features/jobs` (jobs list with the at risk and losing money board, new job, job detail frame and every tab: overview, plan vs actual with the quote vs actual view, work log, materials, money in, activity), `src/app/(app)/jobs/**`                                                                                                                                                      | `/jobs`, `/jobs/new`, `/jobs/[ref]`, `/jobs/[ref]/{plan,work,materials,money-in,activity}`, `/jobs/by-link`                                        |
+| **production**   | `src/features/log` (daily entry grid, review the day, all entries, bulk grid), `src/features/kiosk`, `src/features/target-pace` (standards), `src/features/labor` (labor classes, labor rates, time not on a job, paid hours), `src/app/kiosk/**`, new domain files `src/server/domain/{punches,devices}.ts`                                                                                    | `/log`, `/log/review`, `/log/entries`, `/labor`, `/target-pace`, `/kiosk/t/[token]`                                                                |
+| **profit**       | `src/features/home`, `src/features/profit` (explorer by job, client, job type, extra service, site, month, week, day), `src/features/clients`, `src/features/services`, `src/features/reports`, `src/components/charts` (new: the one chart library every team uses), new domain files `src/server/domain/{explain,reports}.ts`                                                                 | `/`, `/profit`, `/clients/[id]`, `/clients/by-link`, `/services`, `/services/[id]`, `/reports`, `/reports/[slug]`                                  |
+| **money-ops**    | `src/features/calculator` (quote calculator and what if), `src/features/alerts`, `src/features/goals` (targets), `src/features/wall`, new `src/features/{materials,costs,revenue,periods}` (entry forms and tables that the job tabs and the client page mount by path), `src/app/wall/**`, new domain file `src/server/domain/quotes.ts`                                                       | `/calculator`, `/alerts`, `/alerts/rules`, `/goals`, `/settings/close` (page file imports from `src/features/periods`), `/wall`, `/wall/t/[token]` |
+| **data**         | `src/features/imports`, `src/features/export`, `src/features/settings` (all sections, roles, sites, catalogs, connected apps page shell, audit log), `src/features/welcome` (onboarding and sample data), new `src/features/views` (saved views bar any list can mount), new domain files `src/server/domain/{imports,exports,sample}.ts`, routes `src/app/api/v1/{import,export,templates}/**` | `/import`, `/import/new`, `/import/[batchId]`, `/export`, `/settings`, `/settings/audit`, `/welcome`                                               |
+| **integrations** | `apps/crm`, `apps/wms`, `apps/portal`, `apps/projects`, `packages/*` (new `packages/pulse-bridge`), `apps/pulse/src/server/integrations`, new `src/features/integrations` (record chips, link dialogs, the body of `/settings/apps`), `docs/DEPLOYMENT.md`, `deploy/*`, new domain file `src/server/domain/sync.ts`                                                                             | `/settings/apps` body, deep links from sibling apps                                                                                                |
+| **seed**         | `src/server/db/seed` (keep `context.ts` helpers and the `SEEDS` registry in `index.ts`; `minimal.ts` stays, because `reconcile.db.test.ts` runs it)                                                                                                                                                                                                                                             | none                                                                                                                                               |
 
 Shared files anyone may extend **additively** (add, never rename or change a signature): `src/lib/types.ts`,
 `src/lib/query-keys.ts`, `src/lib/hooks/use-data.ts`, `src/lib/constants.ts`, `src/lib/routes.ts`, `src/lib/nav.ts`,
@@ -68,34 +67,34 @@ src/features/<area>/<area>-view.tsx   'use client': hooks (initialData = server 
 
 Routes and their feature folder:
 
-| Route | Feature folder | Team | State |
-| --- | --- | --- | --- |
-| `/` | `features/home` | profit | real |
-| `/jobs?tab=open\|all\|completed\|planned` | `features/jobs` (`jobs-page.tsx`) | jobs | real |
-| `/jobs/new` | `features/jobs` (`new-job-page.tsx`) | jobs | real (three step wizard) |
-| `/jobs/[ref]`, `/plan`, `/work`, `/materials`, `/money-in`, `/activity` | `features/jobs` (`job-page.tsx`) | jobs | real; unknown or deleted job answers 404 |
-| `/jobs/by-link` | page file only | jobs | opens the linked job, else a prefilled new job |
-| `/jobs/deleted` | `features/jobs` (`deleted-jobs-page.tsx`) | jobs | real; the Deleted tab of Jobs: who deleted each job and when, with Restore. Needs `job:manage` |
-| `/log?date=`, `/log/bulk`, `/log/review`, `/log/entries` | `features/log` | production | real |
-| `/labor?tab=rates\|time\|cost` | `features/labor` | production | real |
-| `/target-pace` | `features/target-pace` | production | real |
-| `/kiosk/t/[token]` (public, no shell) | `features/kiosk` | production | real (PIN, offline queue) |
-| `/profit?by=` | `features/profit` | profit | real |
-| `/clients/[id]`, `/clients/by-link` | `features/clients` | profit | real, 404 for unknown |
-| `/services`, `/services/[id]` | `features/services` | profit | real, 404 for unknown |
-| `/reports`, `/reports/[slug]` (19 slugs in `src/lib/reports.ts`) | `features/reports` | profit | real, 404 for unknown |
-| `/calculator` | `features/calculator` | money-ops | real |
-| `/goals` | `features/goals` | money-ops | real |
-| `/alerts?tab=&q=`, `/alerts/rules` | `features/alerts` | money-ops | real |
-| `/settings/close` | `features/periods` | money-ops | real |
-| `/wall` (signed in, refreshes every 60 s), `/wall/t/[token]` (public) | `features/wall` | money-ops | real |
-| `/import`, `/import/new?stream=`, `/import/[batchId]` | `features/imports` | data | real, 404 for unknown |
-| `/export` | `features/export` | data | real |
-| `/settings?section=`, `/settings/audit` | `features/settings` | data | real |
-| `/settings/apps` | `features/settings` + `features/integrations` | integrations | real (sync, links) |
-| `/welcome` | `features/welcome` | data | real |
-| `/search?q=` | `features/search` | foundation | pages, reports and data files; `searchAll` is ready for records |
-| `/login`, `/forgot-password`, `/no-workspace` | `app/(auth)`, `app/no-workspace` | foundation | done |
+| Route                                                                   | Feature folder                                | Team         | State                                                                                          |
+| ----------------------------------------------------------------------- | --------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| `/`                                                                     | `features/home`                               | profit       | real                                                                                           |
+| `/jobs?tab=open\|all\|completed\|planned`                               | `features/jobs` (`jobs-page.tsx`)             | jobs         | real                                                                                           |
+| `/jobs/new`                                                             | `features/jobs` (`new-job-page.tsx`)          | jobs         | real (three step wizard)                                                                       |
+| `/jobs/[ref]`, `/plan`, `/work`, `/materials`, `/money-in`, `/activity` | `features/jobs` (`job-page.tsx`)              | jobs         | real; unknown or deleted job answers 404                                                       |
+| `/jobs/by-link`                                                         | page file only                                | jobs         | opens the linked job, else a prefilled new job                                                 |
+| `/jobs/deleted`                                                         | `features/jobs` (`deleted-jobs-page.tsx`)     | jobs         | real; the Deleted tab of Jobs: who deleted each job and when, with Restore. Needs `job:manage` |
+| `/log?date=`, `/log/bulk`, `/log/review`, `/log/entries`                | `features/log`                                | production   | real                                                                                           |
+| `/labor?tab=rates\|time\|cost`                                          | `features/labor`                              | production   | real                                                                                           |
+| `/target-pace`                                                          | `features/target-pace`                        | production   | real                                                                                           |
+| `/kiosk/t/[token]` (public, no shell)                                   | `features/kiosk`                              | production   | real (PIN, offline queue)                                                                      |
+| `/profit?by=`                                                           | `features/profit`                             | profit       | real                                                                                           |
+| `/clients/[id]`, `/clients/by-link`                                     | `features/clients`                            | profit       | real, 404 for unknown                                                                          |
+| `/services`, `/services/[id]`                                           | `features/services`                           | profit       | real, 404 for unknown                                                                          |
+| `/reports`, `/reports/[slug]` (19 slugs in `src/lib/reports.ts`)        | `features/reports`                            | profit       | real, 404 for unknown                                                                          |
+| `/calculator`                                                           | `features/calculator`                         | money-ops    | real                                                                                           |
+| `/goals`                                                                | `features/goals`                              | money-ops    | real                                                                                           |
+| `/alerts?tab=&q=`, `/alerts/rules`                                      | `features/alerts`                             | money-ops    | real                                                                                           |
+| `/settings/close`                                                       | `features/periods`                            | money-ops    | real                                                                                           |
+| `/wall` (signed in, refreshes every 60 s), `/wall/t/[token]` (public)   | `features/wall`                               | money-ops    | real                                                                                           |
+| `/import`, `/import/new?stream=`, `/import/[batchId]`                   | `features/imports`                            | data         | real, 404 for unknown                                                                          |
+| `/export`                                                               | `features/export`                             | data         | real                                                                                           |
+| `/settings?section=`, `/settings/audit`                                 | `features/settings`                           | data         | real                                                                                           |
+| `/settings/apps`                                                        | `features/settings` + `features/integrations` | integrations | real (sync, links)                                                                             |
+| `/welcome`                                                              | `features/welcome`                            | data         | real                                                                                           |
+| `/search?q=`                                                            | `features/search`                             | foundation   | pages, reports and data files; `searchAll` is ready for records                                |
+| `/login`, `/forgot-password`, `/no-workspace`                           | `app/(auth)`, `app/no-workspace`              | foundation   | done                                                                                           |
 
 ## 3. Data model (`pulse` schema)
 
@@ -103,13 +102,13 @@ SQL: `drizzle/0000_pulse_init.sql`. Drizzle mirror: `src/server/db/schema/{setup
 `@/server/db/schema`). Every table has `org_id` (FK to `core.organization`, cascade), RLS enabled, `UNIQUE (org_id, id)`
 and composite `(org_id, x_id)` foreign keys, so a row can never point into another org.
 
-| Group | Tables |
-| --- | --- |
-| Setup | `settings`, `member_roles`, `sites`, `clients`, `labor_classes`, `job_types`, `labor_rates`, `items`, `vas_services`, `standards`, `targets` |
-| Jobs | `jobs`, `job_prices`, `job_plans`, `job_plan_lines`, `job_links`, `job_stats` |
-| Dated streams | `production_entries`, `indirect_entries`, `paid_hours`, `time_punches`, `material_usage`, `cost_entries`, `revenue_entries`, `vas_entries` |
-| Rollups | `fact_days`, `company_days`, view `v_facts` |
-| Control | `periods`, `day_reviews`, `alert_rules`, `alerts`, `notifications`, `saved_views`, `activity`, `user_prefs` |
+| Group                                                                                  | Tables                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup                                                                                  | `settings`, `member_roles`, `sites`, `clients`, `labor_classes`, `job_types`, `labor_rates`, `items`, `vas_services`, `standards`, `targets`                                      |
+| Jobs                                                                                   | `jobs`, `job_prices`, `job_plans`, `job_plan_lines`, `job_links`, `job_stats`                                                                                                     |
+| Dated streams                                                                          | `production_entries`, `indirect_entries`, `paid_hours`, `time_punches`, `material_usage`, `cost_entries`, `revenue_entries`, `vas_entries`                                        |
+| Rollups                                                                                | `fact_days`, `company_days`, view `v_facts`                                                                                                                                       |
+| Control                                                                                | `periods`, `day_reviews`, `alert_rules`, `alerts`, `notifications`, `saved_views`, `activity`, `user_prefs`                                                                       |
 | System (domains added by the teams: `imports`, `quotes`, `reports`, `devices`, `sync`) | `import_batches`, `import_rows`, `import_presets`, `quote_scenarios`, `report_schedules`, `report_runs`, `device_links`, `sync_state`, `sync_runs`, `dismissals`, `bridge_events` |
 
 Conventions:
@@ -129,7 +128,7 @@ Database objects:
   turns it into "October 2026 is closed. Ask the owner to reopen it." Bypassed only by `SET LOCAL pulse.allow_purge = 'on'`.
 - `pulse.activity_immutable()`: the audit log cannot be edited (SQLSTATE `KP002`).
 - `pulse.rate_for(org, class, site, date)` returns the dated rate in force: `(found, rate_cents, overtime_rate_cents,
-  wage_cents, overhead_cents, mult, bill_rate_cents, rate_id, labor_class_id, source)`, `source` is `class`, `default`
+wage_cents, overhead_cents, mult, bill_rate_cents, rate_id, labor_class_id, source)`, `source` is `class`, `default`
   or `none`. Site rows beat all sites rows, the latest `effective_from` wins, then the org default rate.
 - `pulse.v_facts`: the row level source of every profit number. Kinds: `revenue_base`, `revenue_vas`, `revenue_other`,
   `labor`, `material`, `other`, `shared`, `billed_memo` (never revenue). `fact_days` is the same thing summed per day,
@@ -158,7 +157,7 @@ to parent foreign keys are `NO ACTION` (an org cascade deletes parents and child
   the group that set the status; W1 is not added when R1 or R2 fired; R5, R6, W5, W6 and W8 are skipped for completed
   jobs; the spec's own worked example also trips W4. Rule D1 also counts typed days with units and zero hours.
 - Risk reasons store numbers only. Words are made at read time for the reader (`riskSentence(reason, { seesMoney,
-  unitLabel })`); every rule has a no money variant. `toJobStatsDTO` already does this per reader.
+unitLabel })`); every rule has a no money variant. `toJobStatsDTO` already does this per reader.
 - Profit rows: `uph` is units over all labor hours of the group. The job page pace (`job_stats.uph`) uses counted days.
 
 ## 5. Domain layer (`@/server/domain`, server only)
@@ -184,8 +183,8 @@ lowercase `tx` or `executor` are for use inside a transaction.
   12 system alert rules), `getSettings`, `updateSettings(ctx, patch)` (a change that feeds the math runs `recalcOrg`
   inline), `setOnboarding(ctx, key, value)`, `defaultSiteId`, `generalJobTypeId`, `SYSTEM_ALERT_RULES`.
 - **`catalog`**: sites (`listSites`, `resolveSite`, `createSite`, `updateSite`, `deleteSite`), clients (`listClients(ctx,
-  { q?, includeInactive?, includeDeleted? })`, `getClient`, `findClientByRef(ctx, { pulseClientId?, coreCustomerId?,
-  crmAccountItemId? })`, `createClient(ctx, input, { guardLookAlike? })` (with the guard on, a name that looks like a
+{ q?, includeInactive?, includeDeleted? })`, `getClient`, `findClientByRef(ctx, { pulseClientId?, coreCustomerId?,
+crmAccountItemId? })`, `createClient(ctx, input, { guardLookAlike? })` (with the guard on, a name that looks like a
   client you have is refused unless `input.confirmNew`; `assertClientNameNotLookAlike` is the one server guard),
   `ensureClientByName(tx, ctx, name)`, `updateClient(ctx, id, patch, version?, { guardLookAlike? })` (a rename never takes
   the exact name of another client, and with the guard on a new name close to another client is refused unless
@@ -205,8 +204,8 @@ lowercase `tx` or `executor` are for use inside a transaction.
   `quickAddJob(ctx, { clientId?|clientName?, createClient?, name, plannedUnits?, unitPrice?, siteId? })` (a `clientName`
   that looks like a client you have, see `src/lib/client-names.ts`, is refused with `VALIDATION` unless `createClient`
   is true; the exact name or code uses that client); change `updateJob(ctx, jobId,
-  patch, version?)`, `setJobStatus(ctx, jobId, status, { completedDate?, version? })`, `bulkUpdateJobs(ctx, ids, {
-  status?, ownerId?, archived? })`, `duplicateJob`, `archiveJob`, `deleteJob`, `restoreJob`; prices `listJobPrices`,
+patch, version?)`, `setJobStatus(ctx, jobId, status, { completedDate?, version? })`, `bulkUpdateJobs(ctx, ids, {
+status?, ownerId?, archived? })`, `duplicateJob`, `archiveJob`, `deleteJob`, `restoreJob`; prices `listJobPrices`,
   `setJobPrice(ctx, jobId, { effectiveFrom?, unitPrice?, billRateCents?, materialCostPerUnit?, note? })`,
   `deleteJobPrice`; links `addJobLink`, `removeJobLink`; DTOs `toJobDTO`, `toJobStatsDTO(stats, access, unitLabel)`.
 - **`plans`**: `getJobPlans(ctx, jobId)`, `savePlan(ctx, jobId, 'quote'|'budget', PlanInput)`,
@@ -214,7 +213,7 @@ lowercase `tx` or `executor` are for use inside a transaction.
 - **`production`**: `saveProductionEntry(ctx, input, { requireVersion? })` (upsert by `id`, else by job, day, shift and
   class; returns `{ entry, created }`), `saveProductionBulk(ctx, inputs[], { requireVersion? })` (all or nothing, cap
   5,000; two lines for one job, day, shift and labor class are refused on the line), `saveProductionDay(ctx, { jobId,
-  workDate, mode: 'create'|'edit', fromDate?, read?, lines[] })` (a whole day of a job in one transaction; throws
+workDate, mode: 'create'|'edit', fromDate?, read?, lines[] })` (a whole day of a job in one transaction; throws
   `DayConflict` "day_exists" or "stale" with the day as it is now). Every typed write refuses a work date after today
   at the site or more than 10 years back (`assertNotFutureDay`, the shared rule `assertEntryDate` and
   `@/lib/entry-dates`) and hours with 0 people. The actions and `PUT log/rows` pass `requireVersion`:
@@ -226,30 +225,30 @@ lowercase `tx` or `executor` are for use inside a transaction.
   `savePaidHours` (upsert per site, day, class), `deletePaidHours`, `restorePaidHours`.
 - **`entries`**: `listMaterialUsage` / `saveMaterialUsage`, `listCosts(ctx, filters & { scope? })` / `saveCost` (job,
   else client, else company), `listRevenue(ctx, filters & { kind? })` / `saveRevenue`, `listVasEntries(ctx, filters & {
-  vasServiceId?, noPrice? })` / `saveVasEntry`. Each has `deleteX` and `restoreX`.
+vasServiceId?, noPrice? })` / `saveVasEntry`. Each has `deleteX` and `restoreX`.
 - **`reviews`**: `markDayComplete(ctx, { siteId?, date })`, `reviewDay(ctx, { siteId, date, decision:
-  'approve'|'send_back'|'reopen', note? })`, `listDayReviews`, `dayFlags(ctx, siteId, date)`.
+'approve'|'send_back'|'reopen', note? })`, `listDayReviews`, `dayFlags(ctx, siteId, date)`.
 - **`standards`**: `listStandards`, `saveStandard`, `deleteStandard`, `suggestStandard(ctx, { jobTypeId, clientId?,
-  laborClassId? })`, `listTargets(ctx, { scope?, scopeId?, month? })`, `saveTarget` (upsert), `deleteTarget`.
+laborClassId? })`, `listTargets(ctx, { scope?, scopeId?, month? })`, `saveTarget` (upsert), `deleteTarget`.
 - **`periods`**: `listPeriods`, `isMonthClosed(ctx, date)`, `getCloseChecklist(ctx, month)`, `closePeriod(ctx, month)`,
   `reopenPeriod(ctx, month, reason)` (owner only).
 - **`alerts`**: rules `listAlertRules`, `createAlertRule`, `updateAlertRule`, `deleteAlertRule`; `evaluateAlerts(ctx)`
   returns `{ created, updated, resolved }`; `raiseAlert`, `clearAlert`; inbox `listAlerts(ctx, { status?, entityType?,
-  entityId?, assignedTo?, limit? })`, `countOpenAlerts`, `updateAlert(ctx, alertId, change)`. Dismissed alerts stay
+entityId?, assignedTo?, limit? })`, `countOpenAlerts`, `updateAlert(ctx, alertId, change)`. Dismissed alerts stay
   quiet while their condition lasts. Words: `renderAlertWords(kind, params, seesMoney)`.
 - **`notifications`**: `notify(executor, ctx, userIds, { kind, params?, url?, alertId?, jobId? })`,
   `listNotifications`, `countUnreadNotifications`, `markNotificationsRead(ctx, ids?)`, `archiveNotifications`.
 - **`views`**: `listSavedViews(ctx, page?)`, `saveView`, `deleteView`, `getUserPrefs`, `updateUserPrefs(ctx, patch)`,
   `recordRecentJob(ctx, jobId)`.
 - **`activity`**: `logActivity(executor, ctx, entry|entries)`, `listActivity(ctx, filters)` returns `{ items,
-  nextCursor }`, `addNote(ctx, { jobId?, clientId?, body })`, `countActivity`, `ACTIVITY_SAFE_FIELDS`.
+nextCursor }`, `addNote(ctx, { jobId?, clientId?, body })`, `countActivity`, `ACTIVITY_SAFE_FIELDS`.
 - **`profit`**: `getProfit(ctx, by, filters, { comparePrior?, trend? })` returns `ProfitResponse` (`rows`, `total`,
   `moneyHidden`), `getJobProfit(ctx, jobId)`, `getProfitTrend(ctx, filters, bucket?)`, `listFacts(ctx, filters & {
-  kinds?, limit?, offset? })` (the drill down, one page) and `listFactsPage` (the same page as `{ rows, truncated,
-  limit, offset, nextOffset }`), `getCompanyBridge(ctx, { from, to, siteId? })`, `getSummary`, `getLaborSummary`,
+kinds?, limit?, offset? })` (the drill down, one page) and `listFactsPage` (the same page as `{ rows, truncated,
+limit, offset, nextOffset }`), `getCompanyBridge(ctx, { from, to, siteId? })`, `getSummary`, `getLaborSummary`,
   `getBadges(ctx)`, `priorRange`, `autoBucket`.
 - **`recalc`**: `newTouched`, `touchDay`, `touchJob`, `assertOpen`, `closedMonths`, `restampProduction | restampIndirect
-  | restampVas | restampUsage(executor, orgId, where)` (`where` is written against alias `src`; open months only),
+| restampVas | restampUsage(executor, orgId, where)` (`where` is written against alias `src`; open months only),
   `restampFixedJob`, `refreshCompanyDays`, `refreshFacts`, `finishWrite(executor, ctx, touched)`, `recalcOrg`.
 - **`job-stats`**: `recomputeJobs(executor, ctx, jobIds)`.
 - **`cron`**: `systemContext(orgId)`, `orgsUsingPulse()`, `tickOrg(orgId)`, `runTick(budgetMs?)`, `runCleanup()`.
@@ -267,17 +266,17 @@ and go through `runAction` in `_action.ts`. Call them from clients with `useServ
 successMessage, onSuccess })` or `unwrap()` inside a React Query mutation (`src/lib/hooks/use-action.ts`). Update
 actions take `{ <entity>Id, patch, version? }`; save actions for stream rows take the row with optional `id` and `version`.
 
-| File | Actions |
-| --- | --- |
-| `settings` | `updateSettingsAction`, `setOnboardingAction`, `createSiteAction`, `updateSiteAction`, `deleteSiteAction`, `setMemberRoleAction`, `clearMemberRoleAction`, `claimPulseOwnershipAction`, `setKioskPinAction` |
-| `catalog` | `create/update/delete` for `Client` (plus `restoreClientAction`), `JobType`, `Item`, `VasService` |
-| `labor` | `create/update/delete` for `LaborClass` and `LaborRate`, `previewLaborRateAction` |
-| `jobs` | `createJobAction`, `quickAddJobAction`, `updateJobAction`, `setJobStatusAction`, `bulkUpdateJobsAction`, `duplicateJobAction`, `archiveJobAction`, `deleteJobAction`, `restoreJobAction`, `setJobPriceAction`, `deleteJobPriceAction`, `addJobLinkAction`, `removeJobLinkAction`, `savePlanAction`, `makeBudgetFromQuoteAction`, `deletePlanAction`, `addNoteAction` |
-| `log` | `saveProductionEntryAction` (no revalidate, for the grid), `saveProductionBulkAction`, `deleteProductionEntriesAction`, `restoreProductionEntriesAction`, `saveIndirectEntryAction`, `deleteIndirectEntryAction`, `restoreIndirectEntryAction`, `savePaidHoursAction`, `deletePaidHoursAction`, `restorePaidHoursAction`, `markDayCompleteAction`, `reviewDayAction` |
-| `entries` | `saveMaterialUsageAction`, `saveCostAction`, `saveRevenueAction`, `saveVasEntryAction`, each with `delete…Action` and `restore…Action` taking `{ id }` |
-| `planning` | `saveStandardAction`, `deleteStandardAction`, `saveTargetAction`, `deleteTargetAction`, `closePeriodAction({ month })`, `reopenPeriodAction({ month, reason })` |
-| `alerts` | `createAlertRuleAction`, `updateAlertRuleAction`, `deleteAlertRuleAction`, `updateAlertAction({ alertId, change })`, `evaluateAlertsAction`, `markNotificationsReadAction({ ids? })`, `archiveNotificationsAction` |
-| `views` | `saveViewAction`, `deleteViewAction`, `updateUserPrefsAction({ patch })`, `recordRecentJobAction` |
+| File       | Actions                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings` | `updateSettingsAction`, `setOnboardingAction`, `createSiteAction`, `updateSiteAction`, `deleteSiteAction`, `setMemberRoleAction`, `clearMemberRoleAction`, `claimPulseOwnershipAction`, `setKioskPinAction`                                                                                                                                                          |
+| `catalog`  | `create/update/delete` for `Client` (plus `restoreClientAction`), `JobType`, `Item`, `VasService`                                                                                                                                                                                                                                                                    |
+| `labor`    | `create/update/delete` for `LaborClass` and `LaborRate`, `previewLaborRateAction`                                                                                                                                                                                                                                                                                    |
+| `jobs`     | `createJobAction`, `quickAddJobAction`, `updateJobAction`, `setJobStatusAction`, `bulkUpdateJobsAction`, `duplicateJobAction`, `archiveJobAction`, `deleteJobAction`, `restoreJobAction`, `setJobPriceAction`, `deleteJobPriceAction`, `addJobLinkAction`, `removeJobLinkAction`, `savePlanAction`, `makeBudgetFromQuoteAction`, `deletePlanAction`, `addNoteAction` |
+| `log`      | `saveProductionEntryAction` (no revalidate, for the grid), `saveProductionBulkAction`, `deleteProductionEntriesAction`, `restoreProductionEntriesAction`, `saveIndirectEntryAction`, `deleteIndirectEntryAction`, `restoreIndirectEntryAction`, `savePaidHoursAction`, `deletePaidHoursAction`, `restorePaidHoursAction`, `markDayCompleteAction`, `reviewDayAction` |
+| `entries`  | `saveMaterialUsageAction`, `saveCostAction`, `saveRevenueAction`, `saveVasEntryAction`, each with `delete…Action` and `restore…Action` taking `{ id }`                                                                                                                                                                                                               |
+| `planning` | `saveStandardAction`, `deleteStandardAction`, `saveTargetAction`, `deleteTargetAction`, `closePeriodAction({ month })`, `reopenPeriodAction({ month, reason })`                                                                                                                                                                                                      |
+| `alerts`   | `createAlertRuleAction`, `updateAlertRuleAction`, `deleteAlertRuleAction`, `updateAlertAction({ alertId, change })`, `evaluateAlertsAction`, `markNotificationsReadAction({ ids? })`, `archiveNotificationsAction`                                                                                                                                                   |
+| `views`    | `saveViewAction`, `deleteViewAction`, `updateUserPrefsAction({ patch })`, `recordRecentJobAction`                                                                                                                                                                                                                                                                    |
 
 After a stream write, invalidate `qk.streams()`, `qk.jobsRoot()`, `qk.profitRoot()`, `qk.summaryRoot()` and `qk.badges()`.
 Every action in this table is called by a real screen and covered by the browser suite (section 19.3).
@@ -293,42 +292,42 @@ Build a route with `apiRoute(async ({ ctx, request, params }) => …)` from `src
 `str`, `dateParam`, `uuidParam`, `intParam`, `oneOf`, `listOf`, `flag` and `rangeParams` from `src/server/http/params.ts`;
 send files with `csvResponse(fileName, body)`.
 
-| Route | Params | Returns |
-| --- | --- | --- |
-| `GET me`, `people` | | who you are (`pulseRole`, `seesMoney`, `modules`), org people |
-| `GET summary` | `from,to,site` | `SummaryDTO` |
-| `GET badges` | | `BadgesDTO` (`jobsAtRisk`, `openAlerts`, `unreadNotifications`) |
-| `GET settings`, `sites` | | `SettingsDTO`, `SiteDTO[]` |
-| `GET clients`, `clients/[id]`, `clients/by-ref` | `q,active,deleted` / / `client,coreCustomerId,crmAccountItemId` | `ClientDTO[]` with job counts, `ClientDTO`, `ClientDTO \| null` |
-| `GET job-types`, `labor-classes` | `archived` | `JobTypeDTO[]`, `LaborClassDTO[]` |
-| `GET labor-rates`, `labor-rates/for-entry` | `laborClass` / `laborClass,site,date` | `LaborRateDTO[]` (403 without money), `RateForEntryDTO` |
-| `GET labor/summary` | `from,to,site` | `LaborSummaryDTO` |
-| `GET items` | `q,client,limit` | `ItemDTO[]` |
-| `GET services`, `services/[id]` | `inactive` | `VasServiceDTO[]`, `VasServiceDTO` |
-| `GET standards`, `standards/suggest`, `targets` | `jobType,service,client` / `jobType,client,laborClass` / `scope,scopeId,month` | `StandardDTO[]`, `PaceSuggestionDTO`, `TargetDTO[]` |
-| `GET jobs` | `tab (open\|all\|completed\|planned),q,client,jobType,site,owner,status,risk,archived,deleted,limit` | `JobListItemDTO[]`, worst risk first |
-| `GET jobs/attention`, `jobs/counts`, `jobs/deleted` | `limit` / `client,jobType,site` / | `JobListItemDTO[]`, `{ losing, at_risk, heads_up, on_track, no_data, none }`, `DeletedJobDTO[]` (a job list item plus `deletedById`, from the activity log) |
-| `GET jobs/by-link` | `type (crm_deal\|crm_account\|wms_work_order\|wms_shipment_order\|wms_client\|pm_project\|pm_task\|core_customer),id` | `JobListItemDTO[]` |
-| `GET jobs/[ref]`, `/plans`, `/prices`, `/days` | id or number; `by=day\|week\|month` | `JobDetailDTO`, `JobPlansDTO`, `JobPriceDTO[]`, `ProfitResponse` for the job's whole life |
-| `GET jobs/[ref]/tasks`, `/tasks/costs` | id or number | `{ hasProject, tasks: { id, ref, title, done }[] }`, `JobTaskCostsDTO` (hours, labor cost, share, task units by Projects task, untagged last; SPEC 8.4) |
-| `GET jobs/[ref]/shipments` | id or number | `JobShipmentsDTO`: the 20 newest shipped orders of the job's warehouse client (`wms_client` link) with carrier, tracking, units and the label cost the warehouse paid; read only, `available: false` when the warehouse cannot be read, `linked: false` with no warehouse client (SPEC 8.3, fix F-65) |
-| `GET log`, `log/previous-crew` | `date,site` | `LogGridDTO`, `PreviousCrewDTO[]` |
-| `PUT log/rows` | JSON production row, plus `seen` (ids of the lines of that job and day the editor shows) | `{ entry, created }`; a 409 carries `error.fresh` (the newer row). A new line on a day that holds a line not in `seen` is 409 with `error.reason` "day_changed" and `error.day` |
-| `PUT log/days` | `{ jobId, workDate, mode: create\|edit, fromDate?, read?: [{ id, version }], lines[] }` | `{ entries, created, updated, removed }`; a 409 carries `error.reason` (`day_exists` or `stale`), `error.workDate` and `error.fresh` (the day as it is now) |
-| `GET production` | `job,client,site,laborClass,from,to,source,needsHours,deleted,limit,offset` | `ProductionEntryDTO[]` |
-| `GET indirect`, `paid-hours` | `site,from,to,deleted,limit` | `IndirectEntryDTO[]`, `PaidHoursDTO[]` |
-| `GET materials`, `costs`, `revenue`, `service-entries` | `job,client,site,from,to,deleted,limit` plus `scope` / `kind` / `service,noPrice` | matching DTO arrays |
-| `GET profit` | `by (job\|client\|type\|service\|site\|month\|week\|day),from,to,site,client,jobType,job,service,status,compare,trend` | `ProfitResponse` |
-| `GET profit/trend`, `profit/facts` | profit filters, `bucket` / `kinds,limit,offset` | `TrendPointDTO[]`, `FactRowDTO[]` plus `meta { truncated, limit, offset, nextOffset }` (like `production`) |
-| `GET company-bridge` | `from,to,site` | `CompanyBridgeDTO` |
-| `GET periods`, `periods/[month]/checklist` | month is `YYYY-MM` | `PeriodDTO[]`, `CloseChecklistDTO` |
-| `GET day-reviews` | `site,from,to,status` | `DayReviewDTO[]` |
-| `GET alerts`, `alerts/unread`, `alert-rules` | `status,entityType,entityId,assignedTo,limit` | `AlertDTO[]`, `{ count }`, `AlertRuleDTO[]` |
-| `GET notifications`, `views`, `prefs` | `unread,limit` / `page` | `NotificationDTO[]`, `SavedViewDTO[]`, `UserPrefsDTO` |
-| `GET activity` | `job,client,entityType,entityId,actor,verb,from,to,cursor,limit` | `{ items, nextCursor }` |
-| `GET roles`, `roles/run-state` | | `MemberRoleDTO[]`, `RunPulseDTO` |
-| `GET search` | `q,limit` | `SearchHitDTO[]` |
-| `GET cron/tick`, `cron/cleanup` | `Authorization: Bearer $CRON_SECRET` | counts; 503 when the secret is unset (as on a dev machine) |
+| Route                                                  | Params                                                                                                                 | Returns                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET me`, `people`                                     |                                                                                                                        | who you are (`pulseRole`, `seesMoney`, `modules`), org people                                                                                                                                                                                                                                         |
+| `GET summary`                                          | `from,to,site`                                                                                                         | `SummaryDTO`                                                                                                                                                                                                                                                                                          |
+| `GET badges`                                           |                                                                                                                        | `BadgesDTO` (`jobsAtRisk`, `openAlerts`, `unreadNotifications`)                                                                                                                                                                                                                                       |
+| `GET settings`, `sites`                                |                                                                                                                        | `SettingsDTO`, `SiteDTO[]`                                                                                                                                                                                                                                                                            |
+| `GET clients`, `clients/[id]`, `clients/by-ref`        | `q,active,deleted` / / `client,coreCustomerId,crmAccountItemId`                                                        | `ClientDTO[]` with job counts, `ClientDTO`, `ClientDTO \| null`                                                                                                                                                                                                                                       |
+| `GET job-types`, `labor-classes`                       | `archived`                                                                                                             | `JobTypeDTO[]`, `LaborClassDTO[]`                                                                                                                                                                                                                                                                     |
+| `GET labor-rates`, `labor-rates/for-entry`             | `laborClass` / `laborClass,site,date`                                                                                  | `LaborRateDTO[]` (403 without money), `RateForEntryDTO`                                                                                                                                                                                                                                               |
+| `GET labor/summary`                                    | `from,to,site`                                                                                                         | `LaborSummaryDTO`                                                                                                                                                                                                                                                                                     |
+| `GET items`                                            | `q,client,limit`                                                                                                       | `ItemDTO[]`                                                                                                                                                                                                                                                                                           |
+| `GET services`, `services/[id]`                        | `inactive`                                                                                                             | `VasServiceDTO[]`, `VasServiceDTO`                                                                                                                                                                                                                                                                    |
+| `GET standards`, `standards/suggest`, `targets`        | `jobType,service,client` / `jobType,client,laborClass` / `scope,scopeId,month`                                         | `StandardDTO[]`, `PaceSuggestionDTO`, `TargetDTO[]`                                                                                                                                                                                                                                                   |
+| `GET jobs`                                             | `tab (open\|all\|completed\|planned),q,client,jobType,site,owner,status,risk,archived,deleted,limit`                   | `JobListItemDTO[]`, worst risk first                                                                                                                                                                                                                                                                  |
+| `GET jobs/attention`, `jobs/counts`, `jobs/deleted`    | `limit` / `client,jobType,site` /                                                                                      | `JobListItemDTO[]`, `{ losing, at_risk, heads_up, on_track, no_data, none }`, `DeletedJobDTO[]` (a job list item plus `deletedById`, from the activity log)                                                                                                                                           |
+| `GET jobs/by-link`                                     | `type (crm_deal\|crm_account\|wms_work_order\|wms_shipment_order\|wms_client\|pm_project\|pm_task\|core_customer),id`  | `JobListItemDTO[]`                                                                                                                                                                                                                                                                                    |
+| `GET jobs/[ref]`, `/plans`, `/prices`, `/days`         | id or number; `by=day\|week\|month`                                                                                    | `JobDetailDTO`, `JobPlansDTO`, `JobPriceDTO[]`, `ProfitResponse` for the job's whole life                                                                                                                                                                                                             |
+| `GET jobs/[ref]/tasks`, `/tasks/costs`                 | id or number                                                                                                           | `{ hasProject, tasks: { id, ref, title, done }[] }`, `JobTaskCostsDTO` (hours, labor cost, share, task units by Projects task, untagged last; SPEC 8.4)                                                                                                                                               |
+| `GET jobs/[ref]/shipments`                             | id or number                                                                                                           | `JobShipmentsDTO`: the 20 newest shipped orders of the job's warehouse client (`wms_client` link) with carrier, tracking, units and the label cost the warehouse paid; read only, `available: false` when the warehouse cannot be read, `linked: false` with no warehouse client (SPEC 8.3, fix F-65) |
+| `GET log`, `log/previous-crew`                         | `date,site`                                                                                                            | `LogGridDTO`, `PreviousCrewDTO[]`                                                                                                                                                                                                                                                                     |
+| `PUT log/rows`                                         | JSON production row, plus `seen` (ids of the lines of that job and day the editor shows)                               | `{ entry, created }`; a 409 carries `error.fresh` (the newer row). A new line on a day that holds a line not in `seen` is 409 with `error.reason` "day_changed" and `error.day`                                                                                                                       |
+| `PUT log/days`                                         | `{ jobId, workDate, mode: create\|edit, fromDate?, read?: [{ id, version }], lines[] }`                                | `{ entries, created, updated, removed }`; a 409 carries `error.reason` (`day_exists` or `stale`), `error.workDate` and `error.fresh` (the day as it is now)                                                                                                                                           |
+| `GET production`                                       | `job,client,site,laborClass,from,to,source,needsHours,deleted,limit,offset`                                            | `ProductionEntryDTO[]`                                                                                                                                                                                                                                                                                |
+| `GET indirect`, `paid-hours`                           | `site,from,to,deleted,limit`                                                                                           | `IndirectEntryDTO[]`, `PaidHoursDTO[]`                                                                                                                                                                                                                                                                |
+| `GET materials`, `costs`, `revenue`, `service-entries` | `job,client,site,from,to,deleted,limit` plus `scope` / `kind` / `service,noPrice`                                      | matching DTO arrays                                                                                                                                                                                                                                                                                   |
+| `GET profit`                                           | `by (job\|client\|type\|service\|site\|month\|week\|day),from,to,site,client,jobType,job,service,status,compare,trend` | `ProfitResponse`                                                                                                                                                                                                                                                                                      |
+| `GET profit/trend`, `profit/facts`                     | profit filters, `bucket` / `kinds,limit,offset`                                                                        | `TrendPointDTO[]`, `FactRowDTO[]` plus `meta { truncated, limit, offset, nextOffset }` (like `production`)                                                                                                                                                                                            |
+| `GET company-bridge`                                   | `from,to,site`                                                                                                         | `CompanyBridgeDTO`                                                                                                                                                                                                                                                                                    |
+| `GET periods`, `periods/[month]/checklist`             | month is `YYYY-MM`                                                                                                     | `PeriodDTO[]`, `CloseChecklistDTO`                                                                                                                                                                                                                                                                    |
+| `GET day-reviews`                                      | `site,from,to,status`                                                                                                  | `DayReviewDTO[]`                                                                                                                                                                                                                                                                                      |
+| `GET alerts`, `alerts/unread`, `alert-rules`           | `status,entityType,entityId,assignedTo,limit`                                                                          | `AlertDTO[]`, `{ count }`, `AlertRuleDTO[]`                                                                                                                                                                                                                                                           |
+| `GET notifications`, `views`, `prefs`                  | `unread,limit` / `page`                                                                                                | `NotificationDTO[]`, `SavedViewDTO[]`, `UserPrefsDTO`                                                                                                                                                                                                                                                 |
+| `GET activity`                                         | `job,client,entityType,entityId,actor,verb,from,to,cursor,limit`                                                       | `{ items, nextCursor }`                                                                                                                                                                                                                                                                               |
+| `GET roles`, `roles/run-state`                         |                                                                                                                        | `MemberRoleDTO[]`, `RunPulseDTO`                                                                                                                                                                                                                                                                      |
+| `GET search`                                           | `q,limit`                                                                                                              | `SearchHitDTO[]`                                                                                                                                                                                                                                                                                      |
+| `GET cron/tick`, `cron/cleanup`                        | `Authorization: Bearer $CRON_SECRET`                                                                                   | counts; 503 when the secret is unset (as on a dev machine)                                                                                                                                                                                                                                            |
 
 Deep links sibling apps may use: `/jobs/<number>`, `/jobs/by-link?type=&id=`, `/clients/by-link?coreCustomerId=` or
 `crmAccountItemId=`, `/jobs/new?client=&name=&…` (`NewJobPrefill` in `src/lib/routes.ts`), `/log?date=&job=`.
@@ -411,10 +410,10 @@ numeric strings are exact) and come out as rounded numbers. `bigint` does not JS
   - `streams`: `STREAM_DEFS`, `streamDef(id)`, `streamColumns(id, { canSeeMoney?, canSeeWages?, layout? })`,
     `requiredColumns(id)`, typed records (`ProductionRecord`, `JobRecord`, …).
   - `read`: `readStreamCsv(stream, text, opts?)` (whole pipeline, client side preview), `readStreamRows(stream, {
-    headers, rows, columns })` (server side, on stored raw rows with the chosen mapping), `errorReportCsv`,
+headers, rows, columns })` (server side, on stored raw rows with the chosen mapping), `errorReportCsv`,
     `formatIssue` ("Row 14, labor_hours: 9x is not a number.").
   - `template`: `templateCsv(stream, filter?)` (header plus two example rows), `howToFillCsv`, `streamToCsv(stream,
-    records, opts?)` (export; round trips through the reader for every stream).
+records, opts?)` (export; round trips through the reader for every stream).
   - Not in the library (server work for the data team): lookups by code or name, "create missing", the new / changed /
     unchanged diff, the look alike check (`keyColumns` and `lookAlikeColumns` are on each stream def), same file hash,
     closed months, upload limits, commit and undo of a batch.
@@ -586,7 +585,7 @@ E2E_BASE_URL=http://localhost:35xx E2E_CHROMIUM=/opt/pw-browsers/chromium_headle
          missing. Run as a database admin, with the app's login role (`login` in the answer) in place of `<login>`:
          `CREATE ROLE pulse_app NOLOGIN NOINHERIT NOBYPASSRLS;` (skip if it exists),
          `GRANT pulse_app TO <login> WITH INHERIT FALSE, SET TRUE;` (PostgreSQL 15 and older: `GRANT pulse_app TO
-         <login>;`), then apply `drizzle/0009_db_guard_role.sql` again by hand as the owner of the tables (every step in
+<login>;`), then apply `drizzle/0009_db_guard_role.sql` again by hand as the owner of the tables (every step in
          it is safe to repeat). Check again until `ready` is true.
       3. Set the environment variable `PULSE_DB_GUARD=1` on the Pulse project and redeploy.
       4. Check it is on: the health check answers 200 and `"guard": { "on": true, "active": true, "ready": true }`.
@@ -688,6 +687,7 @@ pure helper; client files import by path (`@/components/charts/cartesian`), serv
 for a missing chart instead of drawing one in a feature folder.
 
 **Rules every chart follows**
+
 - Values are plain numbers used only for geometry. Money is whole cents, percents are basis points. Text always comes
   from a `format`: `'money' | 'percent' | 'number' | 'hours'` or `{ axis(v), value(v) }` built on `@/lib/format`.
   `chartNumber(dtoValue)` turns a DTO field into `number | null`. `null` is a gap ("No data"), never zero.
@@ -702,22 +702,22 @@ for a missing chart instead of drawing one in a feature folder.
   chart renders a screen reader data table. Transitions stop under reduced motion.
 - Charts fill their parent's width. Give the parent `min-w-0` inside grids and flex rows.
 
-| Component (file) | Use it for | Main props |
-|---|---|---|
-| `LineChart`, `AreaChart` (`cartesian`) | trends, one or many series | `series: { id, label, values, color? }[]`, x axis as `labels` or `dates` + `bucket: 'day' \| 'week' \| 'month'` (evenly spaced bucket starts), `format`, `target: { value, label }`, `zeroBased` |
-| `BarChart` (`cartesian`) | compare categories or periods | same series and x props, `mode: 'grouped' \| 'stacked'`, `orientation: 'vertical' \| 'horizontal'` (horizontal for rankings and long names), `showValues`, `signColors` (losses in the down color), `target` |
-| `ComboChart` (`cartesian`) | bars and a line in another unit (revenue bars, margin line) | `bars`, `lines`, `barFormat`, `lineFormat`, `lineTarget`, `layout: 'split'` (default: two panels on one x axis) or `'overlay'` (right axis) |
-| `WaterfallChart` (`cartesian`) | bridge from plan to actual | `start: { label, value }`, `steps: { id, label, value }[]`, `endLabel`, `format`, `upIsGood`. From `varianceWaterfall`: `start.value = startCents`, steps from `bars` (`amountCents`) |
-| `ParetoChart` (`cartesian`) | biggest causes first with running share | `items: { id, label, value }[]`, `maxItems` (default 8, rest fold into "Other"), `valueLabel`, `format` |
-| `DonutChart` (`radial`) | share of a whole, at a glance | `slices: { id, label, value, color? }[]`, `format`, `centerLabel`, `maxSlices` (default 6). Values at or under zero are left out and counted in a note |
-| `HeatmapCalendar` (`heatmap`) | one cell per day | `days: { date, value }[]`, `format`, `valueLabel`, `weekStart`, `scale: 'auto' \| 'sequential' \| 'diverging'`, `lowLabel`, `highLabel`. Weeks become rows on narrow cards |
-| `Gauge` (`radial`) | a number against its target (margin vs target) | `title`, `value`, `target`, `floor`, `min`, `max`, `format` (default percent), `footer` (put a `MarginPill` here), `loading` |
-| `BulletChart` (`bullet`) | progress against a target in a row or table cell | `label`, `value`, `target`, `max`, `format`, `goodWhen: 'up' \| 'down'`, `targetLabel`, `size: 'sm' \| 'md'`, `loading` |
-| `ProgressRing` (`radial`) | how far along | `value`, `max`, `label`, `size`, `tone`, `children` (center text), `hideValue` |
-| `Sparkline` (`sparkline`) | tiny trend in a tile or table cell | `values`, `label`, `format`, `width`, `height`, `fluid`, `tone`, `area` |
-| `KpiTile` (`stats`) | one headline number | `label`, `value` (formatted text or `null`), `delta` (DeltaBadge props), `deltaPending` (keeps room for the change while it loads), `sparkline`, `explain` (the "how we got this" trigger), `footer`, `emptyText`, `loading`, `error` |
-| `DeltaBadge` (`stats`) | a change with arrow and tone | `delta` (raw number, sign only), `text` (from `formatMoneyDelta` and friends), `goodWhen`, `label`, `size` |
-| `MarginPill` (`stats`) | margin or job health as icon plus words | `health: 'healthy' \| 'watch' \| 'at_risk' \| 'losing' \| 'none'` or `status: PulseStatus` (uses `PULSE_STATUS_LABELS`), `marginBp`, `label`, `size` |
+| Component (file)                       | Use it for                                                  | Main props                                                                                                                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LineChart`, `AreaChart` (`cartesian`) | trends, one or many series                                  | `series: { id, label, values, color? }[]`, x axis as `labels` or `dates` + `bucket: 'day' \| 'week' \| 'month'` (evenly spaced bucket starts), `format`, `target: { value, label }`, `zeroBased`                                      |
+| `BarChart` (`cartesian`)               | compare categories or periods                               | same series and x props, `mode: 'grouped' \| 'stacked'`, `orientation: 'vertical' \| 'horizontal'` (horizontal for rankings and long names), `showValues`, `signColors` (losses in the down color), `target`                          |
+| `ComboChart` (`cartesian`)             | bars and a line in another unit (revenue bars, margin line) | `bars`, `lines`, `barFormat`, `lineFormat`, `lineTarget`, `layout: 'split'` (default: two panels on one x axis) or `'overlay'` (right axis)                                                                                           |
+| `WaterfallChart` (`cartesian`)         | bridge from plan to actual                                  | `start: { label, value }`, `steps: { id, label, value }[]`, `endLabel`, `format`, `upIsGood`. From `varianceWaterfall`: `start.value = startCents`, steps from `bars` (`amountCents`)                                                 |
+| `ParetoChart` (`cartesian`)            | biggest causes first with running share                     | `items: { id, label, value }[]`, `maxItems` (default 8, rest fold into "Other"), `valueLabel`, `format`                                                                                                                               |
+| `DonutChart` (`radial`)                | share of a whole, at a glance                               | `slices: { id, label, value, color? }[]`, `format`, `centerLabel`, `maxSlices` (default 6). Values at or under zero are left out and counted in a note                                                                                |
+| `HeatmapCalendar` (`heatmap`)          | one cell per day                                            | `days: { date, value }[]`, `format`, `valueLabel`, `weekStart`, `scale: 'auto' \| 'sequential' \| 'diverging'`, `lowLabel`, `highLabel`. Weeks become rows on narrow cards                                                            |
+| `Gauge` (`radial`)                     | a number against its target (margin vs target)              | `title`, `value`, `target`, `floor`, `min`, `max`, `format` (default percent), `footer` (put a `MarginPill` here), `loading`                                                                                                          |
+| `BulletChart` (`bullet`)               | progress against a target in a row or table cell            | `label`, `value`, `target`, `max`, `format`, `goodWhen: 'up' \| 'down'`, `targetLabel`, `size: 'sm' \| 'md'`, `loading`                                                                                                               |
+| `ProgressRing` (`radial`)              | how far along                                               | `value`, `max`, `label`, `size`, `tone`, `children` (center text), `hideValue`                                                                                                                                                        |
+| `Sparkline` (`sparkline`)              | tiny trend in a tile or table cell                          | `values`, `label`, `format`, `width`, `height`, `fluid`, `tone`, `area`                                                                                                                                                               |
+| `KpiTile` (`stats`)                    | one headline number                                         | `label`, `value` (formatted text or `null`), `delta` (DeltaBadge props), `deltaPending` (keeps room for the change while it loads), `sparkline`, `explain` (the "how we got this" trigger), `footer`, `emptyText`, `loading`, `error` |
+| `DeltaBadge` (`stats`)                 | a change with arrow and tone                                | `delta` (raw number, sign only), `text` (from `formatMoneyDelta` and friends), `goodWhen`, `label`, `size`                                                                                                                            |
+| `MarginPill` (`stats`)                 | margin or job health as icon plus words                     | `health: 'healthy' \| 'watch' \| 'at_risk' \| 'losing' \| 'none'` or `status: PulseStatus` (uses `PULSE_STATUS_LABELS`), `marginBp`, `label`, `size`                                                                                  |
 
 Helpers: `marginHealth(marginBp, targetBp, thresholds?)` (health of a margin with no job status, same lines as rules R1
 and R2 from `DEFAULT_RISK_THRESHOLDS`), `healthFromStatus`, `bulletReading`, `sparklineSummary`, `niceScale`,
@@ -736,6 +736,7 @@ Known limits: time axes assume evenly spaced buckets; no brush or zoom; no stack
 What the profit team added on top of sections 5 to 9. Everything here is additive.
 
 **Domain (`@/server/domain`)**
+
 - **`explain`**: `explain(ctx, metric, scope)` returns `ExplainDTO` (title, scope in words, the rule in plain words,
   lines with numbers and units, data quality lines, links to the rows). `metric` is one of `EXPLAIN_METRICS` in
   `@/lib/constants`; `scope` is `ProfitFilters`. Figures come from `getProfit` and `getCompanyBridge`, so an explanation
@@ -750,14 +751,15 @@ What the profit team added on top of sections 5 to 9. Everything here is additiv
 - **`catalog`** gained `restoreVasService(ctx, id)` (undo of a delete).
 
 **API**
-| Route | Params | Returns |
-| --- | --- | --- |
-| `GET explain` | `metric` plus the profit filters | `ExplainDTO` |
-| `GET profit/pivot` | `rows,cols` plus the profit filters | `ProfitPivotDTO` |
-| `GET profit/entries` | profit filters, `kinds,limit` | `ProfitEntriesDTO` |
-| `GET reports/<slug>`, `reports/<slug>.csv`, `reports/<slug>.html` | `from,to,site,client,jobType,status` (`print=1` on `.html`) | `ReportDTO`, a CSV file, a self contained page to print |
-| `GET reports/schedules`, `reports/runs`, `reports/runs/<id>?format=csv\|html` | | `ReportScheduleDTO[]`, `ReportRunDTO[]`, the build's file |
-| `GET cron/reports` | `Authorization: Bearer $CRON_SECRET` | builds due schedules (hourly in `vercel.json`) |
+
+| Route                                                                         | Params                                                      | Returns                                                   |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| `GET explain`                                                                 | `metric` plus the profit filters                            | `ExplainDTO`                                              |
+| `GET profit/pivot`                                                            | `rows,cols` plus the profit filters                         | `ProfitPivotDTO`                                          |
+| `GET profit/entries`                                                          | profit filters, `kinds,limit`                               | `ProfitEntriesDTO`                                        |
+| `GET reports/<slug>`, `reports/<slug>.csv`, `reports/<slug>.html`             | `from,to,site,client,jobType,status` (`print=1` on `.html`) | `ReportDTO`, a CSV file, a self contained page to print   |
+| `GET reports/schedules`, `reports/runs`, `reports/runs/<id>?format=csv\|html` |                                                             | `ReportScheduleDTO[]`, `ReportRunDTO[]`, the build's file |
+| `GET cron/reports`                                                            | `Authorization: Bearer $CRON_SECRET`                        | builds due schedules (hourly in `vercel.json`)            |
 
 File routes use `fileRoute` from `src/features/reports/server/file-route.ts` (same checks as `apiRoute`, may answer
 with a `Response`).
@@ -773,6 +775,7 @@ with a `Response`).
 `SCHEDULE_RANGES`, `resolveScheduleRange`, `nextScheduleRun`, `scheduleSentence`.
 
 **UI any team can mount by path**
+
 - `@/components/pulse/explain`: `<ExplainNumber metric="profit" scope={{ from, to, jobId }} />`, the "How we got this"
   popover for any number. It loads on open.
 - `@/features/profit/period-picker` + `@/features/profit/period` (`parsePeriod`, `periodQuery`): the period picker and
@@ -793,6 +796,7 @@ Supervisors still land on Log work; `/?floor=1` shows them the no money version 
 Everything here is additive on top of sections 5 to 9.
 
 **Domain (`@/server/domain`)**
+
 - **`quotes`**: `listQuoteScenarios`, `getQuoteScenario`, `saveQuoteScenario` (the answer is worked out again on the
   server with `runCalc`), `setQuoteScenarioStatus`, `deleteQuoteScenario`, `restoreQuoteScenario`, `getCalculatorSetup`,
   `listSimilarJobs`, `quoteFromJob(ctx, ref)` (a job's actuals as a filled calculator form), `createJobFromScenario`.
@@ -815,6 +819,7 @@ Everything here is additive on top of sections 5 to 9.
 `saveVasEntriesBulkAction`, `pullWmsUsageAction`.
 
 **UI any team can mount by path (client components, need the app shell)**
+
 - `@/features/costs/cost-ledger`: `<CostLedger scope="job|client|company|all" jobId? clientId? from? to? today />`.
 - `@/features/materials/material-ledger`: `<MaterialLedger jobId? jobRef? clientId? from? to? today />` (with `jobId`
   and `jobRef` it offers "Pull from the warehouse" when the job has a WMS work order).
@@ -837,6 +842,7 @@ Pure helpers with tests: `features/calculator/calc-model`, `features/alerts/{qui
 What the data team added on top of sections 5 to 10. Everything here is additive.
 
 **Domain (`@/server/domain`)**
+
 - **`exports`**: `loadStreamRows(executor, orgId, stream, scope)` reads the live rows of any of the 17 streams as CSV shaped
   records (codes instead of ids, one statement per stream). `exportStream(ctx, stream, filters)` and
   `exportEverything(ctx, filters)` build the files (money columns dropped without `money:read`, wage columns without
@@ -862,17 +868,18 @@ What the data team added on top of sections 5 to 10. Everything here is additive
   **`notifications.notify`** now skips people who turned that kind off (`user_prefs.prefs.notify[kind] === false`).
 
 **API**
-| Route | What |
-| --- | --- |
-| `GET import` | `{ batches, streams }` for the import center |
-| `POST import` | open a batch: `{ stream, fileName, fileSize, fileHash, delimiter, headers }` returns `{ batch, presets, appliedPresetId }` |
-| `GET, DELETE import/<batch>` | one batch, or discard an unsaved one |
-| `GET, POST, PATCH import/<batch>/rows` | preview rows (`action,offset,limit`), append a chunk (`{ rows, done }`), fix or skip rows (`{ edits }`) |
-| `POST import/<batch>/check`, `/commit`, `/undo`; `GET /progress`, `/errors.csv` | dry run, save, undo, progress, error report |
-| `GET, POST import/presets`, `PATCH, DELETE import/presets/<id>` | saved column mappings |
-| `GET import/sample`, `import/onboarding` | `SampleStateDTO`, `OnboardingStateDTO` |
-| `GET templates/<stream>.csv`, `<stream>-how-to.csv`, `job_plans-lines.csv`, `all.zip` | templates with two example rows |
-| `GET export`, `export/<stream>.csv`, `export/everything.zip`, `export/audit.csv` | row counts, one stream, a zip of all streams, the audit log |
+
+| Route                                                                                 | What                                                                                                                       |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET import`                                                                          | `{ batches, streams }` for the import center                                                                               |
+| `POST import`                                                                         | open a batch: `{ stream, fileName, fileSize, fileHash, delimiter, headers }` returns `{ batch, presets, appliedPresetId }` |
+| `GET, DELETE import/<batch>`                                                          | one batch, or discard an unsaved one                                                                                       |
+| `GET, POST, PATCH import/<batch>/rows`                                                | preview rows (`action,offset,limit`), append a chunk (`{ rows, done }`), fix or skip rows (`{ edits }`)                    |
+| `POST import/<batch>/check`, `/commit`, `/undo`; `GET /progress`, `/errors.csv`       | dry run, save, undo, progress, error report                                                                                |
+| `GET, POST import/presets`, `PATCH, DELETE import/presets/<id>`                       | saved column mappings                                                                                                      |
+| `GET import/sample`, `import/onboarding`                                              | `SampleStateDTO`, `OnboardingStateDTO`                                                                                     |
+| `GET templates/<stream>.csv`, `<stream>-how-to.csv`, `job_plans-lines.csv`, `all.zip` | templates with two example rows                                                                                            |
+| `GET export`, `export/<stream>.csv`, `export/everything.zip`, `export/audit.csv`      | row counts, one stream, a zip of all streams, the audit log                                                                |
 
 **Actions**: `data.ts` (`loadSampleDataAction`, `clearSampleDataAction`, `purgeAllDataAction({ confirm })`).
 
@@ -880,6 +887,7 @@ What the data team added on top of sections 5 to 10. Everything here is additive
 (`SAVED_VIEW_PAGES` in `@/lib/constants`).
 
 **UI any team can mount by path**
+
 - `@/features/views/saved-views-bar`: `<SavedViewsBar page="jobs" ignore={['entries']} />`. A view is the query string of
   the page, so it works on any list whose filters, sort and columns live in the URL: save, rename, update, share (managers),
   open by default, delete with Undo. Helpers in `@/features/views/view-query`.
@@ -906,6 +914,7 @@ their own servers. `getOrgSummary`, `getJobsForRecord`, `getJobSummaries`, `getC
 `src/server/domain/access.ts` was **not** moved. Change the rule in both places or that test fails.
 
 **Readers (`@/server/integrations`, server only, fail soft: an empty list, never a throw)**
+
 - `crm`: `crmReady`, `listWonDeals(ctx, { limit?, sinceDays? })`, `getDeals(ctx, ids)`, `searchDeals(ctx, q)`,
   `getAccounts(ctx, ids)`. Won is the board's own `isDone` stage label. `CrmDeal.valueCents` is whole cents.
 - `wms`: `wmsReady` (the org's own tenant schema or null), `listWorkOrders(ctx, { ids?, query?, openOnly? })` (finished
@@ -921,6 +930,7 @@ their own servers. `getOrgSummary`, `getJobsForRecord`, `getJobSummaries`, `getC
   own two queries.
 
 **Domain (`@/server/domain`, file `sync.ts`)**
+
 - `runSync(ctx, 'crm' | 'wms' | 'projects' | 'all')` ("Sync now", needs `job:manage`), `syncIfStale(ctx, 'page' | 'cron')`
   (answers `bridge_events`, then pulls any connected app whose last sync is older than 10 minutes; call it from
   `after()`), `getConnectedApps(ctx)`, `listLinkedJobs(ctx)`, `setLinkImportsTime(ctx, linkId, on)`.
@@ -949,17 +959,19 @@ they all read through the bridge. **Actions** (`@/server/actions/integrations`):
 `setLinkImportsTimeAction({ linkId, importsTime })`.
 
 **UI any team can mount by path (client components)**
+
 - `@/features/integrations/record-chip`: `<RecordChip type id title status url live? loading? size? />` plus
   `findLive(records, link)`; `@/features/integrations/api`: `useLiveRecords(refs)` (one batched read for all chips on
   a page), `useRecordSearch`, `useConnectedApps`, `useLinkedJobs`, `integrationKeys`.
 - `@/features/integrations/link-record-dialog`: `<LinkRecordDialog open onOpenChange job? connected initialType?
-  linkedKeys? onLinked? />` (search, keyboard list, link with Undo; leave `job` out to pick the job in the dialog).
+linkedKeys? onLinked? />` (search, keyboard list, link with Undo; leave `job` out to pick the job in the dialog).
   The job page's "Linked records" panel can swap its plain rows for `RecordChip` and add this dialog.
 - `@/features/integrations/connected-apps-body`: the body of `/settings/apps` (server component).
 - Types and words: `@/features/integrations/types` (`LiveRecordDTO`, `AppConnectionDTO`, `TARGET_WORDS`,
   `SIBLING_APP_NAMES`, `appOfTarget`).
 
 **Sibling apps**
+
 - Portal: tile (Open jobs, At risk, Margin this month, or Losing money for a person who may not see money), "Jobs that
   need you" panel, quick links, palette entries, billing and upgrade copy, four setup steps
   (`docs/integration/ONBOARDING.md`).

@@ -165,7 +165,12 @@ export interface PulseClientProfit {
   readonly moneyHidden: boolean;
   readonly access: PulseAccess;
   /** `null` when Pulse has no client for this record yet. */
-  readonly client: { readonly id: string; readonly name: string; readonly targetMarginBp: number | null; readonly path: string } | null;
+  readonly client: {
+    readonly id: string;
+    readonly name: string;
+    readonly targetMarginBp: number | null;
+    readonly path: string;
+  } | null;
   readonly period: PulsePeriodProfit;
   /** A longer window for context (12 months by default), when asked for. */
   readonly longPeriod: PulsePeriodProfit | null;
@@ -203,7 +208,14 @@ export type PulseOrgSummaryResult = PulseOrgSummary | PulseUnavailable;
  * The company cost categories, in the order every app shows them (docs/integration/OVERHEAD.md
  * O1). The same list as `COMPANY_COST_CATEGORIES` of `@kitstak/ledger-bridge` and of Pulse.
  */
-export const PULSE_COMPANY_COST_CATEGORIES = ['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other'] as const;
+export const PULSE_COMPANY_COST_CATEGORIES = [
+  'rent',
+  'utilities',
+  'equipment',
+  'salaried_staff',
+  'insurance',
+  'other',
+] as const;
 
 /** Company costs (overhead) over a date range, for the Portal (`getOverheadSummary`). */
 export interface PulseOverheadSummary {
@@ -219,7 +231,13 @@ export interface PulseOverheadSummary {
   readonly path: string;
 }
 
-export const BRIDGE_EVENT_KINDS = ['wms_work_order_changed', 'crm_deal_stage_changed', 'pm_time_logged', 'pm_program_changed', 'ledger_doc_changed'] as const;
+export const BRIDGE_EVENT_KINDS = [
+  'wms_work_order_changed',
+  'crm_deal_stage_changed',
+  'pm_time_logged',
+  'pm_program_changed',
+  'ledger_doc_changed',
+] as const;
 export type BridgeEventKind = (typeof BRIDGE_EVENT_KINDS)[number];
 
 export interface BridgeEventInput {

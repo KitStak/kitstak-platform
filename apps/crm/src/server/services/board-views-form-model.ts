@@ -56,7 +56,10 @@ export const formSettingsSchema = z.object({
   questions: z.array(formQuestionSchema).max(100).default([]),
   submitLabel: z.string().max(60).default('Submit'),
   thankYouTitle: z.string().max(200).default('Thanks, we got it.'),
-  thankYouMessage: z.string().max(2000).default('Your response was recorded. Someone from the team will follow up shortly.'),
+  thankYouMessage: z
+    .string()
+    .max(2000)
+    .default('Your response was recorded. Someone from the team will follow up shortly.'),
   allowAnother: z.boolean().default(true),
   redirectUrl: z.string().max(2048).nullish(),
   groupId: z.string().max(64).nullish(),
@@ -83,7 +86,11 @@ export function isFormColumn(column: Pick<FormColumn, 'type'>): boolean {
 }
 
 /** Parse stored settings; seeds questions from the board columns when none exist yet. */
-export function parseFormSettings(raw: unknown, columns: readonly FormColumn[], fallbackTitle = ''): FormSettings {
+export function parseFormSettings(
+  raw: unknown,
+  columns: readonly FormColumn[],
+  fallbackTitle = '',
+): FormSettings {
   const parsed = formSettingsSchema.safeParse(raw ?? {});
   const settings = parsed.success ? parsed.data : formSettingsSchema.parse({});
   const known = new Map(columns.filter(isFormColumn).map((column) => [column.key, column]));
@@ -100,7 +107,9 @@ export function parseFormSettings(raw: unknown, columns: readonly FormColumn[], 
   }
   // The name question is always required and visible.
   questions = questions.map((question) =>
-    question.columnKey === NAME_QUESTION_KEY ? { ...question, required: true, hidden: false, condition: null } : question,
+    question.columnKey === NAME_QUESTION_KEY
+      ? { ...question, required: true, hidden: false, condition: null }
+      : question,
   );
   return { ...settings, title: settings.title || fallbackTitle, questions };
 }
@@ -237,9 +246,18 @@ export function answerToCell(column: FormColumn, raw: unknown): { value: unknown
     default:
       return { error: 'This question type cannot be answered here' };
   }
-  if (column.type === 'name') return String(value).length > 0 ? { value } : { error: 'This field is required' };
+  if (column.type === 'name')
+    return String(value).length > 0 ? { value } : { error: 'This field is required' };
   const checked = validateCellValue(column.type, value);
-  if (!checked.ok) return { error: column.type === 'link' ? 'Enter a valid web address' : column.type === 'phone' ? 'Enter a valid phone number' : 'Check this answer' };
+  if (!checked.ok)
+    return {
+      error:
+        column.type === 'link'
+          ? 'Enter a valid web address'
+          : column.type === 'phone'
+            ? 'Enter a valid phone number'
+            : 'Check this answer',
+    };
   return { value: checked.value };
 }
 
@@ -266,7 +284,9 @@ export function answersToValues(
     const raw = answers[question.columnKey];
     const required = question.required || column.type === 'name';
     if (isBlank(raw) || (column.type === 'checkbox' && raw !== true && required)) {
-      if (required) errors[question.columnKey] = column.type === 'checkbox' ? 'Please confirm to continue' : 'This field is required';
+      if (required)
+        errors[question.columnKey] =
+          column.type === 'checkbox' ? 'Please confirm to continue' : 'This field is required';
       continue;
     }
     const result = answerToCell(column, raw);
@@ -277,7 +297,9 @@ export function answersToValues(
     if (column.type === 'name') name = String(result.value);
     else values[column.key] = result.value;
   }
-  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, name: name.slice(0, 500), values };
+  return Object.keys(errors).length > 0
+    ? { ok: false, errors }
+    : { ok: true, name: name.slice(0, 500), values };
 }
 
 /** Why a published form refuses responses (null = open). */
@@ -336,12 +358,17 @@ export interface PublicFormDto {
 function numberUnit(type: ColumnType, settings: Record<string, unknown>): PublicFormQuestionDto['unit'] {
   if (type !== 'number') return null;
   const position = settings.unitPosition === 'prefix' ? 'prefix' : 'suffix';
-  if (typeof settings.unit === 'string' && settings.unit.trim()) return { text: settings.unit.trim(), position };
+  if (typeof settings.unit === 'string' && settings.unit.trim())
+    return { text: settings.unit.trim(), position };
   return settings.format === 'percent' ? { text: '%', position: 'suffix' } : null;
 }
 
 /** The public projection of a form: only what a respondent needs to see. */
-export function toPublicForm(settings: FormSettings, columns: readonly FormColumn[], today: string): PublicFormDto {
+export function toPublicForm(
+  settings: FormSettings,
+  columns: readonly FormColumn[],
+  today: string,
+): PublicFormDto {
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const questions: PublicFormQuestionDto[] = [];
   for (const question of settings.questions) {
@@ -355,9 +382,19 @@ export function toPublicForm(settings: FormSettings, columns: readonly FormColum
       description: question.description?.trim() || null,
       required: question.required || column.type === 'name',
       placeholder: question.placeholder?.trim() || null,
-      options: labelsOf(column.settings).map((label) => ({ id: label.id, name: label.name || 'Untitled', color: label.color })),
-      max: column.type === 'rating' ? (typeof columnSettings.max === 'number' ? columnSettings.max : 5) : null,
-      currency: column.type === 'currency' ? (typeof columnSettings.currency === 'string' ? columnSettings.currency : 'USD') : null,
+      options: labelsOf(column.settings).map((label) => ({
+        id: label.id,
+        name: label.name || 'Untitled',
+        color: label.color,
+      })),
+      max:
+        column.type === 'rating' ? (typeof columnSettings.max === 'number' ? columnSettings.max : 5) : null,
+      currency:
+        column.type === 'currency'
+          ? typeof columnSettings.currency === 'string'
+            ? columnSettings.currency
+            : 'USD'
+          : null,
       unit: numberUnit(column.type, columnSettings),
       condition: question.condition ?? null,
     });
@@ -379,7 +416,9 @@ export function toPublicForm(settings: FormSettings, columns: readonly FormColum
 }
 
 export const publicSubmissionSchema = z.object({
-  answers: z.record(z.string().max(64), z.unknown()).refine((value) => Object.keys(value).length <= 100, 'Too many answers'),
+  answers: z
+    .record(z.string().max(64), z.unknown())
+    .refine((value) => Object.keys(value).length <= 100, 'Too many answers'),
   /** Honeypot: real people never see or fill this field. */
   website: z.string().max(500).optional(),
   /** Server-signed render stamp from the GET (time trap; verified server side). */
@@ -398,7 +437,10 @@ export const MAX_RENDER_AGE_MS = 86_400_000;
  * stale. `elapsedMs` is the value the server derived from the signed render stamp (null when the
  * stamp is absent or invalid), never a client-supplied number.
  */
-export function looksAutomated(input: Pick<PublicSubmission, 'website'>, verifiedElapsedMs: number | null): boolean {
+export function looksAutomated(
+  input: Pick<PublicSubmission, 'website'>,
+  verifiedElapsedMs: number | null,
+): boolean {
   if (input.website && input.website.trim().length > 0) return true;
   if (verifiedElapsedMs === null) return true;
   return verifiedElapsedMs < MIN_FILL_MS || verifiedElapsedMs > MAX_RENDER_AGE_MS;
@@ -410,7 +452,9 @@ export function looksAutomated(input: Pick<PublicSubmission, 'website'>, verifie
 export const SERVER_FORM_KEYS = ['token', 'published', 'responseCount'] as const;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 /**
@@ -432,7 +476,8 @@ export function guardViewConfigWrite(
     if ('form' in incoming) delete next.form;
     return next;
   }
-  const base = merge && prevForm ? { ...prevForm, ...(incomingForm ?? {}) } : { ...(incomingForm ?? prevForm ?? {}) };
+  const base =
+    merge && prevForm ? { ...prevForm, ...(incomingForm ?? {}) } : { ...(incomingForm ?? prevForm ?? {}) };
   for (const key of SERVER_FORM_KEYS) {
     if (prevForm && key in prevForm) base[key] = prevForm[key];
     else delete base[key];

@@ -6,7 +6,15 @@ import { kioskRoute } from '@/server/http/kiosk';
 export const dynamic = 'force-dynamic';
 
 export const POST = kioskRoute(
-  z.object({ number: z.string().max(40).nullable().optional(), badge: z.string().max(200).nullable().optional(), pin: z.string().regex(/^\d{0,6}$/).nullable().optional() }),
+  z.object({
+    number: z.string().max(40).nullable().optional(),
+    badge: z.string().max(200).nullable().optional(),
+    pin: z
+      .string()
+      .regex(/^\d{0,6}$/)
+      .nullable()
+      .optional(),
+  }),
   { limit: 40 },
   (token, data) => kioskIdentify(token, data),
 );

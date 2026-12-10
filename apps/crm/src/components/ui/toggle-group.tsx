@@ -34,13 +34,17 @@ export function ToggleGroup<T extends string>({
   className,
 }: ToggleGroupProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const enabled = options.map((option, index) => (option.disabled ? -1 : index)).filter((index) => index >= 0);
+  const enabled = options
+    .map((option, index) => (option.disabled ? -1 : index))
+    .filter((index) => index >= 0);
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const position = enabled.indexOf(index);
     let target: number | undefined;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') target = enabled[(position + 1) % enabled.length];
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') target = enabled[(position - 1 + enabled.length) % enabled.length];
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
+      target = enabled[(position + 1) % enabled.length];
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
+      target = enabled[(position - 1 + enabled.length) % enabled.length];
     if (event.key === 'Home') target = enabled[0];
     if (event.key === 'End') target = enabled[enabled.length - 1];
     if (target === undefined) return;
@@ -52,7 +56,11 @@ export function ToggleGroup<T extends string>({
   };
 
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex items-center gap-0.5 rounded-md bg-sunken p-0.5', className)}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn('inline-flex items-center gap-0.5 rounded-md bg-sunken p-0.5', className)}
+    >
       {options.map((option, index) => {
         const checked = option.value === value;
         const button = (

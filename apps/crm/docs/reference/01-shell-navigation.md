@@ -8,11 +8,11 @@ notifications, inbox, help, apps, profile menu, workspace home tabs, design toke
 
 ## 0. Provenance and confidence (read first)
 
-| Source | What it gave us | Confidence |
-|---|---|---|
-| Vibe design-system tokens, published as the open-source npm package `monday-ui-style` (`dist/index.min.css`, downloaded 2026-11-05). Current package name is `@vibe/style` 4.x. | Every hex color, font stack, type ramp, spacing scale, radii, shadows and motion curves in section 1 | **High.** These are monday's real production tokens. |
-| Prior hands-on knowledge of the monday.com web app (2024–2026 "surface" shell layout) | Shell anatomy, menu contents, interaction behavior | **Medium.** Microcopy is paraphrased. Exact pixel sizes are marked `~` where they are not tokens. |
-| Live DOM measurement in the user's sandbox (workspace 18353908) | **Not obtained.** | — |
+| Source                                                                                                                                                                          | What it gave us                                                                                      | Confidence                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Vibe design-system tokens, published as the open-source npm package `monday-ui-style` (`dist/index.min.css`, downloaded 2026-11-05). Current package name is `@vibe/style` 4.x. | Every hex color, font stack, type ramp, spacing scale, radii, shadows and motion curves in section 1 | **High.** These are monday's real production tokens.                                              |
+| Prior hands-on knowledge of the monday.com web app (2024–2026 "surface" shell layout)                                                                                           | Shell anatomy, menu contents, interaction behavior                                                   | **Medium.** Microcopy is paraphrased. Exact pixel sizes are marked `~` where they are not tokens. |
+| Live DOM measurement in the user's sandbox (workspace 18353908)                                                                                                                 | **Not obtained.**                                                                                    | —                                                                                                 |
 
 **Blocker:** The research browser tab could not authenticate. Every new tab in the built-in
 browser pane redirected to `auth.monday.com/auth/login_monday` in a loop. Clicking
@@ -32,41 +32,42 @@ The values below are reference points to calibrate against, not to clone.
 
 ### 1.1 Color — core UI (light / dark)
 
-| Token | Light | Dark | Use in shell |
-|---|---|---|---|
-| `--primary-color` | `#0073ea` | `#0073ea` | Primary buttons, the "+" add button, focus rings, selected-tree accent |
-| `--primary-hover-color` | `#0060b9` | `#0060b9` | Primary hover |
-| `--primary-selected-color` | `#cce5ff` | `#133774` | **Selected sidebar row background** |
-| `--primary-selected-hover-color` | `#aed4fc` | `#0d2e65` | Selected row hover |
-| `--primary-highlighted-color` | `#f0f7ff` | `#0d2753` | Search-hit highlight, drop targets |
-| `--primary-surface-color` | `#eceff8` | `#181b34` | **Shell canvas behind the top bar, sidebar and main card** |
-| `--primary-text-color` | `#323338` | `#d5d8df` | Body text, tree labels |
-| `--secondary-text-color` | `#676879` | `#9699a6` | Meta text, section headers, timestamps |
-| `--icon-color` | `#676879` | `#c3c6d4` | All 20px shell icons |
-| `--placeholder-color` | `#676879` | `#c3c6d4` | Search placeholder |
-| `--primary-background-color` | `#ffffff` | `#181b34` | Main content card, popovers |
-| `--secondary-background-color` | `#ffffff` | `#30324e` | Dialogs, menus (dark: raised) |
-| `--allgrey-background-color` / `--grey-background-color` | `#f6f7fb` | `#30324e` / `#181b34` | Empty-state panels, inbox list background |
-| `--primary-background-hover-color` | `rgba(103,104,121,0.1)` | `rgba(103,104,121,0.3)` | **Universal hover wash** for icon buttons, menu items and tree rows |
-| `--ui-background-color` | `#e7e9ef` | `#434660` | Chips, segmented controls |
-| `--ui-background-hover-color` | `#d8d9e0` | `#35384d` | |
-| `--ui-border-color` | `#c3c6d4` | `#797e93` | Input borders |
-| `--layout-border-color` | `#d0d4e4` | `#4b4e69` | Dividers, sidebar/card separators, menu dividers |
-| `--disabled-background-color` | `#ecedf5` | `#3c3f59` | |
-| `--disabled-text-color` | `rgba(50,51,56,.38)` | `rgba(213,216,223,.38)` | Opacity token `--disabled-component-opacity: 0.38` |
-| `--link-color` | `#1f76c2` | `#69a7ef` | |
-| `--inverted-color-background` | `#323338` | `#ffffff` | **Tooltips** (dark chip, white text) |
-| `--backdrop-color` | `rgba(41,47,76,0.7)` | same | Modal scrim |
-| `--positive-color` | `#00854d` (hover `#007038`, selected `#bbdbc9`) | | Success toasts |
-| `--negative-color` | `#d83a52` (hover `#b63546`, selected `#f4c3cb`) | | Error states, notification badge |
-| `--warning-color` | `#ffcb00` (hover `#eaaa15`, selected `#fceba1`) | | Trial / plan banners |
-| `--color-surface` | `#292f4c` | `#292f4c` | Fixed dark surface (e.g. sidebar in "night" variants) |
+| Token                                                    | Light                                           | Dark                    | Use in shell                                                           |
+| -------------------------------------------------------- | ----------------------------------------------- | ----------------------- | ---------------------------------------------------------------------- |
+| `--primary-color`                                        | `#0073ea`                                       | `#0073ea`               | Primary buttons, the "+" add button, focus rings, selected-tree accent |
+| `--primary-hover-color`                                  | `#0060b9`                                       | `#0060b9`               | Primary hover                                                          |
+| `--primary-selected-color`                               | `#cce5ff`                                       | `#133774`               | **Selected sidebar row background**                                    |
+| `--primary-selected-hover-color`                         | `#aed4fc`                                       | `#0d2e65`               | Selected row hover                                                     |
+| `--primary-highlighted-color`                            | `#f0f7ff`                                       | `#0d2753`               | Search-hit highlight, drop targets                                     |
+| `--primary-surface-color`                                | `#eceff8`                                       | `#181b34`               | **Shell canvas behind the top bar, sidebar and main card**             |
+| `--primary-text-color`                                   | `#323338`                                       | `#d5d8df`               | Body text, tree labels                                                 |
+| `--secondary-text-color`                                 | `#676879`                                       | `#9699a6`               | Meta text, section headers, timestamps                                 |
+| `--icon-color`                                           | `#676879`                                       | `#c3c6d4`               | All 20px shell icons                                                   |
+| `--placeholder-color`                                    | `#676879`                                       | `#c3c6d4`               | Search placeholder                                                     |
+| `--primary-background-color`                             | `#ffffff`                                       | `#181b34`               | Main content card, popovers                                            |
+| `--secondary-background-color`                           | `#ffffff`                                       | `#30324e`               | Dialogs, menus (dark: raised)                                          |
+| `--allgrey-background-color` / `--grey-background-color` | `#f6f7fb`                                       | `#30324e` / `#181b34`   | Empty-state panels, inbox list background                              |
+| `--primary-background-hover-color`                       | `rgba(103,104,121,0.1)`                         | `rgba(103,104,121,0.3)` | **Universal hover wash** for icon buttons, menu items and tree rows    |
+| `--ui-background-color`                                  | `#e7e9ef`                                       | `#434660`               | Chips, segmented controls                                              |
+| `--ui-background-hover-color`                            | `#d8d9e0`                                       | `#35384d`               |                                                                        |
+| `--ui-border-color`                                      | `#c3c6d4`                                       | `#797e93`               | Input borders                                                          |
+| `--layout-border-color`                                  | `#d0d4e4`                                       | `#4b4e69`               | Dividers, sidebar/card separators, menu dividers                       |
+| `--disabled-background-color`                            | `#ecedf5`                                       | `#3c3f59`               |                                                                        |
+| `--disabled-text-color`                                  | `rgba(50,51,56,.38)`                            | `rgba(213,216,223,.38)` | Opacity token `--disabled-component-opacity: 0.38`                     |
+| `--link-color`                                           | `#1f76c2`                                       | `#69a7ef`               |                                                                        |
+| `--inverted-color-background`                            | `#323338`                                       | `#ffffff`               | **Tooltips** (dark chip, white text)                                   |
+| `--backdrop-color`                                       | `rgba(41,47,76,0.7)`                            | same                    | Modal scrim                                                            |
+| `--positive-color`                                       | `#00854d` (hover `#007038`, selected `#bbdbc9`) |                         | Success toasts                                                         |
+| `--negative-color`                                       | `#d83a52` (hover `#b63546`, selected `#f4c3cb`) |                         | Error states, notification badge                                       |
+| `--warning-color`                                        | `#ffcb00` (hover `#eaaa15`, selected `#fceba1`) |                         | Trial / plan banners                                                   |
+| `--color-surface`                                        | `#292f4c`                                       | `#292f4c`               | Fixed dark surface (e.g. sidebar in "night" variants)                  |
 
 Other themes ship as `.dark-app-theme`, `.black-app-theme` and `.hacker_theme-app-theme`.
 The theme is a class on a root element, and every component reads CSS variables.
 **KitStak should do the same: a token layer plus a theme class. No per-component hex values.**
 
 ### 1.2 Color — semantic palette (used for workspace avatars, item icons, status pills)
+
 `done-green #00c875`, `grass_green #037f4c`, `bright-green #9cd326`, `saladish #cab641`,
 `egg_yolk #ffcb00`, `working_orange #fdab3d`, `dark-orange #ff6d3b`, `sunset #ff7575`,
 `bazooka #f65f7c`, `sofia_pink #e50073`, `lipstick #ff5ac4`, `purple #9d50dd`,
@@ -79,21 +80,22 @@ Workspace avatar tiles in the sidebar pick from this palette.
 
 ### 1.3 Typography
 
-| Token | Value |
-|---|---|
-| `--font-family` | `Figtree, Roboto, "Noto Sans Hebrew", "Noto Kufi Arabic", "Noto Sans JP", sans-serif` |
-| `--title-font-family` | `Poppins, Roboto, …` (headings, workspace title, board title) |
-| Smoothing | `-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale` |
-| Weights | very-light 200, light 300, normal 400, "bold" token = **500**; text styles also use 600/700 |
-| `--font-h1-*` | 32px / 40px Poppins, letter-spacing −0.5px (700 / 600 / 500 / 300 variants) |
-| `--font-h2-*` | 24px / 30px Poppins, −0.1px |
-| `--font-h3-*` | 18px / 24px Poppins, −0.1px |
-| `--font-text1-*` | 16px / 22px Figtree (700 / 600 / 400) |
-| `--font-text2-*` | **14px / 20px Figtree**: default for tree rows, menus and inputs |
-| `--font-text3-*` | 12px / 16px Figtree: badges, section captions, timestamps |
-| Legacy ramp | 14 / 14 / 16 / 18 / 24 / 30px with line-heights 18 / 24 / 24 / 24 / 32 / 42 |
+| Token                 | Value                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `--font-family`       | `Figtree, Roboto, "Noto Sans Hebrew", "Noto Kufi Arabic", "Noto Sans JP", sans-serif`       |
+| `--title-font-family` | `Poppins, Roboto, …` (headings, workspace title, board title)                               |
+| Smoothing             | `-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale`                   |
+| Weights               | very-light 200, light 300, normal 400, "bold" token = **500**; text styles also use 600/700 |
+| `--font-h1-*`         | 32px / 40px Poppins, letter-spacing −0.5px (700 / 600 / 500 / 300 variants)                 |
+| `--font-h2-*`         | 24px / 30px Poppins, −0.1px                                                                 |
+| `--font-h3-*`         | 18px / 24px Poppins, −0.1px                                                                 |
+| `--font-text1-*`      | 16px / 22px Figtree (700 / 600 / 400)                                                       |
+| `--font-text2-*`      | **14px / 20px Figtree**: default for tree rows, menus and inputs                            |
+| `--font-text3-*`      | 12px / 16px Figtree: badges, section captions, timestamps                                   |
+| Legacy ramp           | 14 / 14 / 16 / 18 / 24 / 30px with line-heights 18 / 24 / 24 / 24 / 32 / 42                 |
 
 Shell mapping (`~` means confirm in the live app):
+
 - Sidebar row label: text2-normal 14/20 `#323338`; selected row is the same weight on the selected background.
 - Sidebar section header ("Favorites", "Workspaces"): text2 14px, `#676879`. (monday does not uppercase these.)
 - Workspace switcher name: text2-medium 14/20, 600.
@@ -124,6 +126,7 @@ Shell mapping (`~` means confirm in the live app):
   - expand animations use the enter curve.
 
 Mapping:
+
 - Hover color: 70–100ms.
 - Menu open: 150ms fade plus 4–8px slide on the enter curve.
 - Panel slide-in (notifications, inbox): 250ms.
@@ -170,7 +173,7 @@ Mapping:
 3. **Plan CTA**, e.g. "See plans" with a small icon.
    - Outlined/tertiary button, 32px tall, radius 4px, 14px text.
    - Shown on trials. Upsell surfaces sit in the chrome all the time (see weaknesses).
-4. *(flex spacer)*
+4. _(flex spacer)_
 5. **Right cluster**: 32×32 icon buttons with ~4–8px gaps. Each has a tooltip on hover after ~300ms delay.
    - **Notifications** (bell). Red count badge, top-right, 16px tall pill, 12px/600 white on `#d83a52`.
    - **Update feed / Inbox** (tray icon). Count badge.
@@ -178,23 +181,24 @@ Mapping:
    - **Apps / Marketplace** (grid-plus / puzzle icon).
    - **Search everything** (magnifier).
    - **Help** (question-mark circle).
-   - *(1px vertical divider, ~24px tall, `#d0d4e4`)*
+   - _(1px vertical divider, ~24px tall, `#d0d4e4`)_
    - **AI / assistant entry** ("sidekick"-style sparkle button). In 2025–26 builds this opens a right-side AI chat panel.
    - **Account cluster**: account/company logo tile plus the user avatar (32px circle), shown as one pill. Opens the profile menu.
 
 ### 3.2 Icon-button states (applies to every top-bar and sidebar icon button)
 
-| State | Visual |
-|---|---|
-| default | transparent bg, icon `#676879`, radius 4px |
-| hover | bg `rgba(103,104,121,.1)`, icon `#323338`. Tooltip appears after ~300–500ms: dark `#323338` chip, 12–14px white text, radius 4px, 6–8px padding, arrow, placed below. |
-| active / pressed | bg `rgba(103,104,121,.1)`; no scale animation |
-| selected (panel open) | bg `#cce5ff`, icon `#0073ea` |
-| focus-visible | 2–3px focus ring `rgba(0,115,234,.5)` or a solid `#0073ea` outline, offset 0–2px |
-| disabled | 0.38 opacity |
-| with badge | badge overlaps the top-right corner by ~4px, with a 2px ring in the bar color so it "cuts out" |
+| State                 | Visual                                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| default               | transparent bg, icon `#676879`, radius 4px                                                                                                                            |
+| hover                 | bg `rgba(103,104,121,.1)`, icon `#323338`. Tooltip appears after ~300–500ms: dark `#323338` chip, 12–14px white text, radius 4px, 6–8px padding, arrow, placed below. |
+| active / pressed      | bg `rgba(103,104,121,.1)`; no scale animation                                                                                                                         |
+| selected (panel open) | bg `#cce5ff`, icon `#0073ea`                                                                                                                                          |
+| focus-visible         | 2–3px focus ring `rgba(0,115,234,.5)` or a solid `#0073ea` outline, offset 0–2px                                                                                      |
+| disabled              | 0.38 opacity                                                                                                                                                          |
+| with badge            | badge overlaps the top-right corner by ~4px, with a 2px ring in the bar color so it "cuts out"                                                                        |
 
 ### 3.3 Search everything / command palette
+
 - Opens from the magnifier, **Cmd/Ctrl+K** (newer builds; older builds used Cmd+B for "search everything"), or the "Search" entry in the sidebar.
 - **Modal**:
   - Centered at ~15vh from top, ~720–800px wide, radius 8–16px, shadow-large, light backdrop.
@@ -214,6 +218,7 @@ Mapping:
   - KitStak should merge navigation, record search and commands ("Create deal", "Go to Contacts", "Assign to me") into one palette with fuzzy match and recents.
 
 ### 3.4 Notifications panel
+
 - Clicking the bell opens a **right-side panel**, not a dropdown.
   - ~520–600px wide, full height under the top bar, white, shadow-large.
   - Slides in over ~250ms. A close "×" sits at the top right.
@@ -233,6 +238,7 @@ Mapping:
 - Also present: a "Notification settings" link and a desktop-push opt-in banner.
 
 ### 3.5 Inbox / Update feed
+
 - A full-page view, or a panel in newer builds.
 - Shows **updates (comments) from items you follow**, as a feed of update cards.
 - **Update card**:
@@ -247,15 +253,18 @@ Mapping:
   KitStak should have **one Activity center** with tabs.
 
 ### 3.6 Invite members
+
 - Modal with an email chip input ("Enter emails…"), a role selector (Member / Viewer / Guest) and an "Invite" primary button.
 - Also offers "Invite with link" with a copy-link button.
-- *(Not exercised: inviting is forbidden in the sandbox.)*
+- _(Not exercised: inviting is forbidden in the sandbox.)_
 
 ### 3.7 Apps / Marketplace
+
 - Opens the marketplace overlay: a full-screen modal with categories on the left, featured apps and search.
 - KitStak can defer this. If built, show "Integrations" for connected sources.
 
 ### 3.8 Help menu (question-mark)
+
 - Dropdown menu, ~240–280px wide, radius 8px, shadow-medium.
 - Items (paraphrased):
   - Help center / Knowledge base
@@ -268,6 +277,7 @@ Mapping:
   - Give feedback
 
 ### 3.9 Profile / account menu (avatar)
+
 - Wide two-column menu, ~480px, radius 8px, shadow-medium.
 - **Left column, "Account" or company name header**:
   - Admin
@@ -295,6 +305,7 @@ Mapping:
 ## 4. Left sidebar
 
 ### 4.1 Anatomy, top → bottom
+
 - Width ~255px default; resizable ~200–~580px; collapsed ~30px rail.
 - Background: canvas `#eceff8` or white in older builds. Padding ~8px horizontal.
 
@@ -314,29 +325,31 @@ Mapping:
 
 ### 4.2 Sidebar row (tree node) spec
 
-| Property | Value |
-|---|---|
-| Height | ~32–36px (`~`) |
-| Padding | 8px left (plus 16–20px per depth level), 8px right |
-| Radius | 4px (`--border-radius-small`) |
-| Icon | 16–20px, `#676879` (board = table/grid icon; dashboard = gauge/chart; doc = page; form = form; folder = folder that opens with an animation; app = puzzle) |
-| Label | 14px/20px Figtree 400 `#323338`; single line, ellipsis truncation, full name in a tooltip on hover when truncated |
-| Hover | bg `rgba(103,104,121,.1)`; a trailing **"…" icon button** (24×24) fades in at the right edge |
-| Selected (current page) | bg `#cce5ff`; label stays `#323338`; icon unchanged |
-| Selected + hover | bg `#aed4fc` |
-| Focus-visible | inset 2px `#0073ea` ring |
-| Drag | rows drag to reorder or move into folders. The ghost row has shadow-medium. A blue 2px insertion line (`#0073ea`) shows the drop position; a folder drop target highlights `#f0f7ff`. |
-| Rename | double-click or "Rename" turns the label into an inline input (1px `#0073ea` border, radius 4px). Enter saves, Esc cancels. |
-| Private/shareable marker | small lock or share glyph after the name for private boards |
-| Unread/new | some builds bold the label or show a dot for boards with new updates |
+| Property                 | Value                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Height                   | ~32–36px (`~`)                                                                                                                                                                        |
+| Padding                  | 8px left (plus 16–20px per depth level), 8px right                                                                                                                                    |
+| Radius                   | 4px (`--border-radius-small`)                                                                                                                                                         |
+| Icon                     | 16–20px, `#676879` (board = table/grid icon; dashboard = gauge/chart; doc = page; form = form; folder = folder that opens with an animation; app = puzzle)                            |
+| Label                    | 14px/20px Figtree 400 `#323338`; single line, ellipsis truncation, full name in a tooltip on hover when truncated                                                                     |
+| Hover                    | bg `rgba(103,104,121,.1)`; a trailing **"…" icon button** (24×24) fades in at the right edge                                                                                          |
+| Selected (current page)  | bg `#cce5ff`; label stays `#323338`; icon unchanged                                                                                                                                   |
+| Selected + hover         | bg `#aed4fc`                                                                                                                                                                          |
+| Focus-visible            | inset 2px `#0073ea` ring                                                                                                                                                              |
+| Drag                     | rows drag to reorder or move into folders. The ghost row has shadow-medium. A blue 2px insertion line (`#0073ea`) shows the drop position; a folder drop target highlights `#f0f7ff`. |
+| Rename                   | double-click or "Rename" turns the label into an inline input (1px `#0073ea` border, radius 4px). Enter saves, Esc cancels.                                                           |
+| Private/shareable marker | small lock or share glyph after the name for private boards                                                                                                                           |
+| Unread/new               | some builds bold the label or show a dot for boards with new updates                                                                                                                  |
 
 **Folders**:
+
 - Chevron at left that rotates 90° in 150ms.
 - A folder color can be set from the semantic palette.
 - Folder "…" menu: Rename, Change color, Add to folder (board/doc/dashboard/sub-folder), Collapse all, Delete.
 - Expanded state persists per user.
 
 ### 4.3 Tree node "…" menu (board) — items, paraphrased
+
 - Open in new tab
 - Rename board
 - Add to favorites / Remove from favorites
@@ -348,12 +361,14 @@ Mapping:
 - Delete board (destructive item at the bottom, `#d83a52` text, preceded by a divider)
 
 Menu spec:
+
 - 200–260px wide, radius 8px, shadow-medium, 8px vertical padding.
 - 32px rows with 16px icons. Submenus open on hover after ~150ms with a chevron.
 - Dividers are 1px `#d0d4e4` with 4–8px margins.
 - Keyboard: arrows, Enter, Esc, and → to enter a submenu.
 
 ### 4.4 Workspace switcher (the card above the tree)
+
 - Card-like row, ~40–48px tall, bg white (on the canvas) or a hover wash, radius 8px.
 - **Left**: workspace avatar tile, 28–32px, radius 4–8px, colored from the palette, showing a white initial letter in 14–16px/600. A small house glyph marks the "Main workspace".
 - **Middle**: workspace name in 14px/600, truncated.
@@ -369,6 +384,7 @@ Menu spec:
   - KitStak should allow pinned multi-workspace sections, or (simpler for a CRM) a fixed object nav: Deals, Leads, Contacts, Accounts, Activities, Dashboards.
 
 ### 4.5 Workspace "…" header menu (paraphrased)
+
 - Rename workspace
 - Change icon / color (avatar editor)
 - Workspace settings / permissions (Open / Closed)
@@ -380,7 +396,9 @@ Menu spec:
 - Delete workspace (destructive)
 
 ### 4.6 "+" Add menu (blue button next to the switcher)
+
 Popover, ~240px. Items have type icons in their brand colors, paraphrased:
+
 - **Board**, which opens a creation wizard: name, "privacy" (Main / Private / Shareable), and "Select what you're managing" (Items, Projects, Deals, Leads, Tasks, Custom).
 - **Doc** (blank doc)
 - **Dashboard** (name plus privacy, then pick boards)
@@ -392,12 +410,14 @@ Popover, ~240px. Items have type icons in their brand colors, paraphrased:
 - **Choose from templates**, which opens the full-screen Template Center (left category nav, preview, "Use template").
 
 Creation dialogs:
+
 - Centered modal, ~520–600px wide, radius 16px, shadow-large, scrim `rgba(41,47,76,.7)`.
 - Title in Poppins 24px.
 - Inputs: 40px tall, radius 4px, border `#c3c6d4`, focus border `#0073ea`.
 - Primary button at bottom right: 40px, `#0073ea`, radius 4px, 14–16px/500 white text. Secondary button is tertiary text style.
 
 ### 4.7 Collapse / expand / resize
+
 - **Collapse toggle**: a small circular chevron button (~24px, white, 1px `#d0d4e4` border, shadow-small).
   - It sits on the sidebar's right edge near the top and appears on sidebar hover.
   - Click collapses to a ~30px rail.
@@ -409,6 +429,7 @@ Creation dialogs:
 - **Keyboard**: there is no well-known default shortcut. KitStak should add **Cmd/Ctrl+\\** or **[**.
 
 ### 4.8 Sidebar section-level search
+
 - A magnifier on the "Workspaces" header filters the tree inline.
 - Matches are highlighted and folders auto-expand to show them. Esc clears.
 
@@ -417,6 +438,7 @@ Creation dialogs:
 ## 5. Workspace home page (main card, route `/workspaces/:id`)
 
 ### 5.1 Header
+
 - 24–32px padding.
 - **Large workspace avatar**: ~64–80px tile with a rounded 8–16px radius and a palette color plus initial, or an uploaded image. A "change icon" pencil appears on hover.
 - **Workspace name**: Poppins ~32px/500 `#323338`, inline-editable on click (rename-in-place with a subtle hover border).
@@ -424,6 +446,7 @@ Creation dialogs:
 - **Right side**: member avatars stack (overlapping 32px circles with a 2px white ring, "+N" overflow chip), an "Invite"/"Members" button and a "…" menu.
 
 ### 5.2 Tabs
+
 - Tabs row: **"Recents" / "Content"** (boards, docs and dashboards list), **"Members"**, **"Permissions"** (admins). Some builds add "Overview" or "Templates".
 - **Tab style**:
   - 14px/400 `#676879`. The selected tab is `#323338` with a 2px `#0073ea` underline.
@@ -444,16 +467,16 @@ Creation dialogs:
 
 ## 6. Global keyboard & interaction behavior (monday, then KitStak target)
 
-| Action | monday | KitStak target |
-|---|---|---|
-| Search / palette | Cmd/Ctrl+K (newer), Cmd+B legacy "search everything" | **Cmd/Ctrl+K** palette with commands |
-| Keyboard shortcuts sheet | via Help menu, or "?" in some builds | **?** opens a cheatsheet modal |
-| Close panel / menu | Esc | Esc, restoring focus to the trigger |
-| Navigate menus | arrows, Enter, Esc; type-ahead limited | Full roving tabindex, type-ahead, Home/End |
-| Toggle sidebar | none / unclear | **Cmd/Ctrl+\\** |
-| Go to (G then D / C / A …) | not offered | Vim-style "g d" = Deals, "g c" = Contacts, "g a" = Accounts, "g h" = Home |
-| Back/forward | browser history; SPA routes per board/view | Same, plus restored scroll position and selection |
-| Open in new tab | Cmd/Ctrl+click on tree rows works (real `<a href>`) | Must work everywhere (tree, palette, search, notifications) |
+| Action                     | monday                                               | KitStak target                                                            |
+| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Search / palette           | Cmd/Ctrl+K (newer), Cmd+B legacy "search everything" | **Cmd/Ctrl+K** palette with commands                                      |
+| Keyboard shortcuts sheet   | via Help menu, or "?" in some builds                 | **?** opens a cheatsheet modal                                            |
+| Close panel / menu         | Esc                                                  | Esc, restoring focus to the trigger                                       |
+| Navigate menus             | arrows, Enter, Esc; type-ahead limited               | Full roving tabindex, type-ahead, Home/End                                |
+| Toggle sidebar             | none / unclear                                       | **Cmd/Ctrl+\\**                                                           |
+| Go to (G then D / C / A …) | not offered                                          | Vim-style "g d" = Deals, "g c" = Contacts, "g a" = Accounts, "g h" = Home |
+| Back/forward               | browser history; SPA routes per board/view           | Same, plus restored scroll position and selection                         |
+| Open in new tab            | Cmd/Ctrl+click on tree rows works (real `<a href>`)  | Must work everywhere (tree, palette, search, notifications)               |
 
 Focus management: monday's focus rings are present but inconsistent (some custom elements are mouse-only).
 KitStak should use a visible `:focus-visible` ring everywhere (2px `#0073ea`-equivalent with 2px offset), with no ring on mouse focus.
@@ -462,17 +485,18 @@ KitStak should use a visible `:focus-visible` ring everywhere (2px `#0073ea`-equ
 
 ## 7. States checklist for shell components
 
-| Component | default | hover | focus | active | selected | disabled | loading | empty | error |
-|---|---|---|---|---|---|---|---|---|---|
-| Top-bar icon btn | ✓ 3.2 | ✓ | ring | wash | blue bg when panel open | 0.38 | spinner in badge slot | — | — |
-| Tree row | ✓ 4.2 | wash + "…" | inset ring | — | `#cce5ff` | 0.38 + "no access" lock | skeleton 3–6 rows with shimmer | "No boards yet" + "+ Add" | inline toast "Couldn't move board", retry |
-| Workspace switcher | ✓ | wash | ring | — | check on current | — | skeleton list | "No workspaces match" | toast |
-| Search palette | ✓ | row wash | input ring | — | row bg `#cce5ff`-ish | — | shimmer rows | recents / no-results | "Search unavailable, retry" |
-| Notifications | ✓ | quick actions | — | — | unread bg `#f0f7ff` + dot | — | skeleton | "all caught up" | retry banner |
-| Add "+" btn | `#0073ea` | `#0060b9` | ring | darker | — | 0.38 (viewer role) | — | — | — |
-| Tabs | `#676879` | `#323338` | ring | — | underline `#0073ea` | 0.38 | — | — | — |
+| Component          | default   | hover         | focus      | active | selected                  | disabled                | loading                        | empty                     | error                                     |
+| ------------------ | --------- | ------------- | ---------- | ------ | ------------------------- | ----------------------- | ------------------------------ | ------------------------- | ----------------------------------------- |
+| Top-bar icon btn   | ✓ 3.2     | ✓             | ring       | wash   | blue bg when panel open   | 0.38                    | spinner in badge slot          | —                         | —                                         |
+| Tree row           | ✓ 4.2     | wash + "…"    | inset ring | —      | `#cce5ff`                 | 0.38 + "no access" lock | skeleton 3–6 rows with shimmer | "No boards yet" + "+ Add" | inline toast "Couldn't move board", retry |
+| Workspace switcher | ✓         | wash          | ring       | —      | check on current          | —                       | skeleton list                  | "No workspaces match"     | toast                                     |
+| Search palette     | ✓         | row wash      | input ring | —      | row bg `#cce5ff`-ish      | —                       | shimmer rows                   | recents / no-results      | "Search unavailable, retry"               |
+| Notifications      | ✓         | quick actions | —          | —      | unread bg `#f0f7ff` + dot | —                       | skeleton                       | "all caught up"           | retry banner                              |
+| Add "+" btn        | `#0073ea` | `#0060b9`     | ring       | darker | —                         | 0.38 (viewer role)      | —                              | —                         | —                                         |
+| Tabs               | `#676879` | `#323338`     | ring       | —      | underline `#0073ea`       | 0.38                    | —                              | —                         | —                                         |
 
 Toasts (global feedback): bottom-center (or bottom-left), 48px, radius 4–8px.
+
 - Success: green `#00854d` bg with white text.
 - Error: `#d83a52`.
 - Info: dark `#323338`.
@@ -531,24 +555,43 @@ Toasts (global feedback): bottom-center (or bottom-left), 48px, radius 4–8px.
 ```js
 (() => {
   const pick = (sel) => document.querySelector(sel);
-  const cs = (el, props) => el && Object.fromEntries(props.map(p => [p, getComputedStyle(el)[p]]));
-  const P = ['height','width','padding','margin','backgroundColor','color','fontFamily','fontSize',
-             'fontWeight','lineHeight','borderRadius','boxShadow','border','transition'];
+  const cs = (el, props) => el && Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]]));
+  const P = [
+    'height',
+    'width',
+    'padding',
+    'margin',
+    'backgroundColor',
+    'color',
+    'fontFamily',
+    'fontSize',
+    'fontWeight',
+    'lineHeight',
+    'borderRadius',
+    'boxShadow',
+    'border',
+    'transition',
+  ];
   const out = {};
-  out.topbar   = cs(pick('header, [class*="topbar"], [class*="surface-header"]'), P);
-  out.sidebar  = cs(pick('nav, [class*="left-pane"], [class*="leftpane"], [class*="sidebar"]'), P);
+  out.topbar = cs(pick('header, [class*="topbar"], [class*="surface-header"]'), P);
+  out.sidebar = cs(pick('nav, [class*="left-pane"], [class*="leftpane"], [class*="sidebar"]'), P);
   out.mainCard = cs(pick('[class*="surface-content"], main'), P);
-  out.treeRow  = cs(pick('[role="treeitem"], [class*="leftpane"] a'), P);
+  out.treeRow = cs(pick('[role="treeitem"], [class*="leftpane"] a'), P);
   out.selected = cs(pick('[aria-current="page"], [class*="selected"]'), P);
-  out.iconBtn  = cs(pick('header button'), P);
-  out.root = ['--primary-surface-color','--primary-selected-color','--layout-border-color',
-              '--font-family','--title-font-family']
-             .map(v => [v, getComputedStyle(document.documentElement).getPropertyValue(v)]);
+  out.iconBtn = cs(pick('header button'), P);
+  out.root = [
+    '--primary-surface-color',
+    '--primary-selected-color',
+    '--layout-border-color',
+    '--font-family',
+    '--title-font-family',
+  ].map((v) => [v, getComputedStyle(document.documentElement).getPropertyValue(v)]);
   return JSON.stringify(out, null, 1);
-})()
+})();
 ```
 
 Follow-up checklist for the authenticated pass:
+
 - [ ] Top bar height and icon list order
 - [ ] Sidebar default, min and max widths and the collapsed rail width
 - [ ] Tree row height

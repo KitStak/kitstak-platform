@@ -49,11 +49,21 @@ export function emptyDraft(row: OutputSheetRow): RowDraft {
 }
 
 /** Rows to show for a mode: this run, the day's builds (and carried over ones), or every open build. */
-export function visibleRows(sheet: OutputSheetDTO, show: ShowMode, runId: string | null, buildIds: readonly string[] | null): OutputSheetRow[] {
+export function visibleRows(
+  sheet: OutputSheetDTO,
+  show: ShowMode,
+  runId: string | null,
+  buildIds: readonly string[] | null,
+): OutputSheetRow[] {
   if (buildIds && buildIds.length) return sheet.rows.filter((row) => buildIds.includes(row.buildId));
   if (show === 'run' && runId) return sheet.rows.filter((row) => row.runId === runId);
-  if (show === 'today') return sheet.rows.filter((row) => row.buildDate === sheet.date || row.carriedOver || q(row.builtToday) > ZERO);
-  return sheet.rows.filter((row) => row.statusCategory !== 'done' && row.statusCategory !== 'cancelled' ? true : row.buildDate === sheet.date);
+  if (show === 'today')
+    return sheet.rows.filter(
+      (row) => row.buildDate === sheet.date || row.carriedOver || q(row.builtToday) > ZERO,
+    );
+  return sheet.rows.filter((row) =>
+    row.statusCategory !== 'done' && row.statusCategory !== 'cancelled' ? true : row.buildDate === sheet.date,
+  );
 }
 
 /** The day total after this draft is saved (Add adds to what is logged that day, Set replaces it). */
@@ -81,10 +91,19 @@ export function overPlanBy(row: OutputSheetRow, draft: RowDraft | undefined): bi
 }
 
 /** Whether the row will be marked done: the person's choice, else full when auto done is on. */
-export function willBeDone(row: OutputSheetRow, draft: RowDraft | undefined, autoDoneWhenFull: boolean): boolean {
+export function willBeDone(
+  row: OutputSheetRow,
+  draft: RowDraft | undefined,
+  autoDoneWhenFull: boolean,
+): boolean {
   if (draft?.done !== null && draft?.done !== undefined) return draft.done;
   if (row.statusCategory === 'done') return true;
-  return autoDoneWhenFull && q(row.plannedQty) > ZERO && totalAfter(row, draft) >= q(row.plannedQty) && todayAfter(row, draft) !== q(row.builtToday);
+  return (
+    autoDoneWhenFull &&
+    q(row.plannedQty) > ZERO &&
+    totalAfter(row, draft) >= q(row.plannedQty) &&
+    todayAfter(row, draft) !== q(row.builtToday)
+  );
 }
 
 export function draftError(draft: RowDraft | undefined): string | null {
@@ -99,7 +118,12 @@ export function draftError(draft: RowDraft | undefined): string | null {
 export function isDirty(row: OutputSheetRow, draft: RowDraft | undefined): boolean {
   if (!draft) return false;
   if (draft.built.trim() !== '' && todayAfter(row, draft) !== q(row.builtToday)) return true;
-  if (draft.built.trim() !== '' && draft.mode === 'add' && q(readQty(draft.built).ok ? (readQty(draft.built) as { qty: string | null }).qty : '0') > ZERO) return true;
+  if (
+    draft.built.trim() !== '' &&
+    draft.mode === 'add' &&
+    q(readQty(draft.built).ok ? (readQty(draft.built) as { qty: string | null }).qty : '0') > ZERO
+  )
+    return true;
   if (draft.scrap.trim() !== '') return true;
   if (draft.done !== null && draft.done !== (row.statusCategory === 'done')) return true;
   return draft.note.trim() !== '';
@@ -115,7 +139,13 @@ export interface Totals {
 }
 
 /** Live footer totals for the shown rows plus new rows ("560 of 800 kits today · $1,092.00"). */
-export function totalsFor(rows: readonly OutputSheetRow[], drafts: ReadonlyMap<string, RowDraft>, added: readonly NewRow[], moneyHidden: boolean, newRowPrice: (variantId: string) => string | null): Totals {
+export function totalsFor(
+  rows: readonly OutputSheetRow[],
+  drafts: ReadonlyMap<string, RowDraft>,
+  added: readonly NewRow[],
+  moneyHidden: boolean,
+  newRowPrice: (variantId: string) => string | null,
+): Totals {
   let planned = ZERO;
   let built = ZERO;
   let cents: bigint | null = moneyHidden ? null : ZERO;
@@ -139,11 +169,22 @@ export function totalsFor(rows: readonly OutputSheetRow[], drafts: ReadonlyMap<s
     if (cents !== null && price && qty > ZERO) cents += mulQuantityPrice(fromScaled(qty, 3), price);
     if (qty > ZERO) changed += 1;
   }
-  return { planned: fromScaled(planned, 3), built: fromScaled(built, 3), revenueCents: cents === null ? null : cents.toString(), overPlan, changed };
+  return {
+    planned: fromScaled(planned, 3),
+    built: fromScaled(built, 3),
+    revenueCents: cents === null ? null : cents.toString(),
+    overPlan,
+    changed,
+  };
 }
 
 /** The `logOutputAction` entries for the dirty rows and new rows. */
-export function entriesFor(rows: readonly OutputSheetRow[], drafts: ReadonlyMap<string, RowDraft>, added: readonly NewRow[], autoDoneWhenFull: boolean): OutputEntryInput[] {
+export function entriesFor(
+  rows: readonly OutputSheetRow[],
+  drafts: ReadonlyMap<string, RowDraft>,
+  added: readonly NewRow[],
+  autoDoneWhenFull: boolean,
+): OutputEntryInput[] {
   const entries: OutputEntryInput[] = [];
   for (const row of rows) {
     const draft = drafts.get(row.buildId);
@@ -160,7 +201,11 @@ export function entriesFor(rows: readonly OutputSheetRow[], drafts: ReadonlyMap<
       qty,
       ...(scrap.ok && scrap.qty ? { scrapQty: scrap.qty } : {}),
       ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
-      ...(done !== (row.statusCategory === 'done') ? { markDone: done } : done && typed !== null ? { markDone: true } : {}),
+      ...(done !== (row.statusCategory === 'done')
+        ? { markDone: done }
+        : done && typed !== null
+          ? { markDone: true }
+          : {}),
       ...(mode === 'set' ? { expectedVersion: row.outputVersion } : {}),
     });
   }
@@ -173,7 +218,12 @@ export function entriesFor(rows: readonly OutputSheetRow[], drafts: ReadonlyMap<
 }
 
 /** Builds dated this day that stay below plan after save and are not done: the Close the day list. */
-export function closeDayCandidates(sheet: OutputSheetDTO, rows: readonly OutputSheetRow[], drafts: ReadonlyMap<string, RowDraft>, autoDoneWhenFull: boolean): OutputSheetRow[] {
+export function closeDayCandidates(
+  sheet: OutputSheetDTO,
+  rows: readonly OutputSheetRow[],
+  drafts: ReadonlyMap<string, RowDraft>,
+  autoDoneWhenFull: boolean,
+): OutputSheetRow[] {
   return rows.filter((row) => {
     if (row.statusCategory === 'cancelled') return false;
     if (row.buildDate > sheet.date) return false;
@@ -193,13 +243,32 @@ export interface ScanHit {
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** A scan or typed code: a build key, SKU or variant key on the sheet, else a known variant. */
-export function matchScan(text: string, sheet: OutputSheetDTO, shownIds: ReadonlySet<string>, variants: readonly { readonly id: string; readonly key: string; readonly sku: string | null; readonly name: string; readonly packQty: string | null }[]): ScanHit {
+export function matchScan(
+  text: string,
+  sheet: OutputSheetDTO,
+  shownIds: ReadonlySet<string>,
+  variants: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly sku: string | null;
+    readonly name: string;
+    readonly packQty: string | null;
+  }[],
+): ScanHit {
   const want = squash(text);
   if (!want) return { kind: 'none' };
-  const hits = sheet.scanIndex.filter((entry) => squash(entry.buildKey) === want || (entry.sku && squash(entry.sku) === want) || (entry.variantKey && squash(entry.variantKey) === want));
+  const hits = sheet.scanIndex.filter(
+    (entry) =>
+      squash(entry.buildKey) === want ||
+      (entry.sku && squash(entry.sku) === want) ||
+      (entry.variantKey && squash(entry.variantKey) === want),
+  );
   const shown = hits.find((entry) => shownIds.has(entry.buildId)) ?? hits[0];
   if (shown) return { kind: 'row', buildId: shown.buildId, packQty: shown.packQty };
-  const variant = variants.find((entry) => (entry.sku && squash(entry.sku) === want) || squash(entry.key) === want || squash(entry.name) === want);
+  const variant = variants.find(
+    (entry) =>
+      (entry.sku && squash(entry.sku) === want) || squash(entry.key) === want || squash(entry.name) === want,
+  );
   if (variant) return { kind: 'variant', variantId: variant.id, packQty: variant.packQty ?? '1' };
   return { kind: 'none' };
 }

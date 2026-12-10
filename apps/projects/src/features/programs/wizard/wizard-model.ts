@@ -68,7 +68,11 @@ export const ALL_STEPS: readonly { readonly id: StepId; readonly title: string }
   { id: 'review', title: 'Links and review' },
 ];
 
-export const UNIT_CHOICES: readonly { readonly value: UnitChoice; readonly label: string; readonly unit: UnitLabel | null }[] = [
+export const UNIT_CHOICES: readonly {
+  readonly value: UnitChoice;
+  readonly label: string;
+  readonly unit: UnitLabel | null;
+}[] = [
   { value: 'kits', label: 'Kits', unit: { singular: 'kit', plural: 'kits' } },
   { value: 'orders', label: 'Orders', unit: { singular: 'order', plural: 'orders' } },
   { value: 'units', label: 'Units', unit: { singular: 'unit', plural: 'units' } },
@@ -112,7 +116,11 @@ export interface WizardState {
     /** True once someone typed the key; until then it follows the name. */
     readonly keyEdited: boolean;
     readonly description: string;
-    readonly customer: { readonly kind: 'core' | 'crm_account'; readonly id: string; readonly name: string } | null;
+    readonly customer: {
+      readonly kind: 'core' | 'crm_account';
+      readonly id: string;
+      readonly name: string;
+    } | null;
     readonly ownerId: string;
     readonly startDate: IsoDate;
     readonly endDate: IsoDate | null;
@@ -167,13 +175,27 @@ export interface WizardEnv {
   readonly holidays: readonly { readonly date: IsoDate; readonly name: string }[];
 }
 
-const DEFAULT_COPY: CopyInclude = { variants: true, priceCard: true, schedules: true, members: true, links: false };
+const DEFAULT_COPY: CopyInclude = {
+  variants: true,
+  priceCard: true,
+  schedules: true,
+  members: true,
+  links: false,
+};
 
 export function emptyState(env: WizardEnv): WizardState {
   return {
     v: 1,
     step: 'start',
-    start: { mode: null, crmItemId: null, crmItemTitle: null, templateId: null, templateName: null, copyKey: null, copyInclude: DEFAULT_COPY },
+    start: {
+      mode: null,
+      crmItemId: null,
+      crmItemTitle: null,
+      templateId: null,
+      templateName: null,
+      copyKey: null,
+      copyInclude: DEFAULT_COPY,
+    },
     basics: {
       name: '',
       key: '',
@@ -197,8 +219,30 @@ export function emptyState(env: WizardEnv): WizardState {
     },
     variants: { mode: 'matrix', generator: EMPTY_GENERATOR, pasteText: '', manual: [] },
     price: { later: false, effectiveFrom: env.today, lines: DEFAULT_PRICE_LINES, oneTime: [], fromDeal: [] },
-    schedule: { enabled: true, name: '', pattern: 'weekdays', days: [1, 2, 3, 4, 5], intervalWeeks: 1, startsOn: env.today, endsOn: null, leadDays: 7, skipHolidays: true, lines: [] },
-    links: { members: [], crmDealId: null, crmDealTitle: null, crmAccountId: null, crmAccountTitle: null, pulse: 'none', pulseJobId: null, projectIds: [], openPlanner: null, importPast: false },
+    schedule: {
+      enabled: true,
+      name: '',
+      pattern: 'weekdays',
+      days: [1, 2, 3, 4, 5],
+      intervalWeeks: 1,
+      startsOn: env.today,
+      endsOn: null,
+      leadDays: 7,
+      skipHolidays: true,
+      lines: [],
+    },
+    links: {
+      members: [],
+      crmDealId: null,
+      crmDealTitle: null,
+      crmAccountId: null,
+      crmAccountTitle: null,
+      pulse: 'none',
+      pulseJobId: null,
+      projectIds: [],
+      openPlanner: null,
+      importPast: false,
+    },
   };
 }
 
@@ -206,7 +250,16 @@ export function emptyState(env: WizardEnv): WizardState {
 export function stateFromDraft(payload: unknown, env: WizardEnv): WizardState | null {
   if (!payload || typeof payload !== 'object') return null;
   const value = payload as Partial<WizardState>;
-  if (value.v !== 1 || !value.basics || !value.variants || !value.price || !value.schedule || !value.links || !value.start) return null;
+  if (
+    value.v !== 1 ||
+    !value.basics ||
+    !value.variants ||
+    !value.price ||
+    !value.schedule ||
+    !value.links ||
+    !value.start
+  )
+    return null;
   const base = emptyState(env);
   return {
     ...base,
@@ -225,12 +278,21 @@ export function unitOf(basics: WizardState['basics']): UnitLabel {
     const one = basics.customOne.trim() || 'unit';
     return { singular: one, plural: basics.customMany.trim() || `${one}s` };
   }
-  return UNIT_CHOICES.find((choice) => choice.value === basics.unitChoice)?.unit ?? { singular: 'kit', plural: 'kits' };
+  return (
+    UNIT_CHOICES.find((choice) => choice.value === basics.unitChoice)?.unit ?? {
+      singular: 'kit',
+      plural: 'kits',
+    }
+  );
 }
 
 function choiceFor(unit: UnitLabel): Pick<WizardState['basics'], 'unitChoice' | 'customOne' | 'customMany'> {
-  const found = UNIT_CHOICES.find((choice) => choice.unit && choice.unit.plural.toLowerCase() === unit.plural.toLowerCase());
-  return found ? { unitChoice: found.value, customOne: '', customMany: '' } : { unitChoice: 'custom', customOne: unit.singular, customMany: unit.plural };
+  const found = UNIT_CHOICES.find(
+    (choice) => choice.unit && choice.unit.plural.toLowerCase() === unit.plural.toLowerCase(),
+  );
+  return found
+    ? { unitChoice: found.value, customOne: '', customMany: '' }
+    : { unitChoice: 'custom', customOne: unit.singular, customMany: unit.plural };
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -241,13 +303,25 @@ function choiceFor(unit: UnitLabel): Pick<WizardState['basics'], 'unitChoice' | 
  * Wizard state from a server prefill (deal, template, copy or customer). Inputs from the prefill
  * become the starting values; nothing is locked.
  */
-export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, extra: { readonly customerName?: string | null; readonly crmItemTitle?: string | null; readonly templateName?: string | null } = {}): WizardState {
+export function stateFromPrefill(
+  prefill: ProgramWizardPayload,
+  env: WizardEnv,
+  extra: {
+    readonly customerName?: string | null;
+    readonly crmItemTitle?: string | null;
+    readonly templateName?: string | null;
+  } = {},
+): WizardState {
   const base = emptyState(env);
   const b = prefill.basics;
   // Axes with local ids; rules point at those ids.
   const axes: EditorAxis[] = prefill.variants.axes.map((axis) => {
     let next: EditorAxis = { id: localId('a'), name: axis.name, values: [] };
-    for (const value of axis.values) next = { ...next, values: [...next.values, newValue(next, value.label, value.code, value.color ?? null)] };
+    for (const value of axis.values)
+      next = {
+        ...next,
+        values: [...next.values, newValue(next, value.label, value.code, value.color ?? null)],
+      };
     return next;
   });
   const idOfAxis = new Map<string, EditorAxis>();
@@ -258,12 +332,17 @@ export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, 
   });
   const valueOf = (axis: EditorAxis, ref: string) => {
     const source = prefill.variants.axes[axes.indexOf(axis)];
-    const index = source?.values.findIndex((value) => value.id === ref || value.code === ref || value.label === ref) ?? -1;
+    const index =
+      source?.values.findIndex((value) => value.id === ref || value.code === ref || value.label === ref) ??
+      -1;
     return index >= 0 ? axis.values[index] : undefined;
   };
   const generator: VariantGeneratorValue = { ...EMPTY_GENERATOR, axes, rules: [] as EditorRule[] };
   // Variant keys and rates the server gave, by combination of local ids.
-  const overrides: Record<string, { include: boolean; defaultQty: string | null; unitPrice: string | null; coreItemId: string | null }> = {};
+  const overrides: Record<
+    string,
+    { include: boolean; defaultQty: string | null; unitPrice: string | null; coreItemId: string | null }
+  > = {};
   if (axes.length > 0) {
     const all = buildRows(generator, b.key);
     const seen = new Set<string>();
@@ -277,27 +356,73 @@ export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, 
       });
       const combo = axes.map((axis) => `${axis.id}=${attrs[axis.id] ?? ''}`).join('|');
       seen.add(combo);
-      overrides[combo] = { include: row.include, defaultQty: row.defaultQty, unitPrice: row.unitPrice ? priceToInput(row.unitPrice) : null, coreItemId: row.coreItemId ?? null };
+      overrides[combo] = {
+        include: row.include,
+        defaultQty: row.defaultQty,
+        unitPrice: row.unitPrice ? priceToInput(row.unitPrice) : null,
+        coreItemId: row.coreItemId ?? null,
+      };
     }
-    if (prefill.variants.rows.length > 0) for (const row of all.rows) if (!seen.has(row.comboKey)) overrides[row.comboKey] = { include: false, defaultQty: null, unitPrice: null, coreItemId: null };
+    if (prefill.variants.rows.length > 0)
+      for (const row of all.rows)
+        if (!seen.has(row.comboKey))
+          overrides[row.comboKey] = { include: false, defaultQty: null, unitPrice: null, coreItemId: null };
   }
   const rules: EditorRule[] = [];
   for (const rule of prefill.priceCard.rules) {
     const axis = idOfAxis.get(rule.attributeId);
     const value = axis ? valueOf(axis, rule.valueId) : undefined;
-    if (axis && value) rules.push({ id: localId('r'), attributeId: axis.id, valueId: value.id, op: rule.op, amount: rule.amount });
+    if (axis && value)
+      rules.push({
+        id: localId('r'),
+        attributeId: axis.id,
+        valueId: value.id,
+        op: rule.op,
+        amount: rule.amount,
+      });
   }
-  const manual: ManualRow[] = prefill.variants.manual.map((row) => ({ id: localId('v'), name: row.name, key: row.key, sku: row.sku ?? '', defaultQty: row.defaultQty ? row.defaultQty.replace(/\.0+$/, '') : '', unitPrice: row.unitPrice ? priceToInput(row.unitPrice) : '' }));
+  const manual: ManualRow[] = prefill.variants.manual.map((row) => ({
+    id: localId('v'),
+    name: row.name,
+    key: row.key,
+    sku: row.sku ?? '',
+    defaultQty: row.defaultQty ? row.defaultQty.replace(/\.0+$/, '') : '',
+    unitPrice: row.unitPrice ? priceToInput(row.unitPrice) : '',
+  }));
   // Price lines.
   let lines: PriceLinesValue = { ...DEFAULT_PRICE_LINES };
   const variantRates: Record<string, string> = {};
   for (const line of prefill.priceCard.lines) {
-    if (line.kind === 'per_unit' && line.variantKey) variantRates[line.variantKey] = priceToInput(line.unitPrice);
-    else if (line.kind === 'per_unit') lines = { ...lines, perUnit: { on: true, price: priceToInput(line.unitPrice), label: line.label ?? null } };
-    else if (line.kind === 'per_order') lines = { ...lines, perOrder: { on: true, amount: centsToDollars(line.amountCents), label: line.label ?? null } };
-    else if (line.kind === 'per_hour') lines = { ...lines, perHour: { on: true, rate: line.rateCents === null || line.rateCents === undefined ? '' : centsToDollars(line.rateCents), countAllTime: false, label: line.label ?? null } };
+    if (line.kind === 'per_unit' && line.variantKey)
+      variantRates[line.variantKey] = priceToInput(line.unitPrice);
+    else if (line.kind === 'per_unit')
+      lines = {
+        ...lines,
+        perUnit: { on: true, price: priceToInput(line.unitPrice), label: line.label ?? null },
+      };
+    else if (line.kind === 'per_order')
+      lines = {
+        ...lines,
+        perOrder: { on: true, amount: centsToDollars(line.amountCents), label: line.label ?? null },
+      };
+    else if (line.kind === 'per_hour')
+      lines = {
+        ...lines,
+        perHour: {
+          on: true,
+          rate: line.rateCents === null || line.rateCents === undefined ? '' : centsToDollars(line.rateCents),
+          countAllTime: false,
+          label: line.label ?? null,
+        },
+      };
     else {
-      const fixed = { on: true, amount: centsToDollars(line.amountCents), partialMonth: line.prorate ?? true, chargeWhilePaused: line.chargeWhilePaused ?? true, label: line.label ?? null };
+      const fixed = {
+        on: true,
+        amount: centsToDollars(line.amountCents),
+        partialMonth: line.prorate ?? true,
+        chargeWhilePaused: line.chargeWhilePaused ?? true,
+        label: line.label ?? null,
+      };
       lines = line.kind === 'flat_monthly' ? { ...lines, monthlyFee: fixed } : { ...lines, minimum: fixed };
     }
   }
@@ -344,8 +469,17 @@ export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, 
     price: {
       later: prefill.priceCard.later,
       effectiveFrom: prefill.priceCard.effectiveFrom || b.startDate,
-      lines: { ...lines, variantRates: { ...lines.variantRates, ...variantRates }, perUnit: hadPrice ? lines.perUnit : base.price.lines.perUnit },
-      oneTime: prefill.priceCard.oneTime.map((charge) => ({ id: localId('r'), label: charge.label, amount: centsToDollars(charge.amountCents), chargeOn: charge.chargeOn })),
+      lines: {
+        ...lines,
+        variantRates: { ...lines.variantRates, ...variantRates },
+        perUnit: hadPrice ? lines.perUnit : base.price.lines.perUnit,
+      },
+      oneTime: prefill.priceCard.oneTime.map((charge) => ({
+        id: localId('r'),
+        label: charge.label,
+        amount: centsToDollars(charge.amountCents),
+        chargeOn: charge.chargeOn,
+      })),
       fromDeal,
     },
     schedule: {
@@ -358,7 +492,13 @@ export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, 
       startsOn: prefill.schedule.startsOn || b.startDate,
       endsOn: prefill.schedule.endsOn,
       leadDays: prefill.schedule.leadDays,
-      lines: prefill.schedule.lines.map((line) => ({ variantKey: line.variantKey, include: true, qty: line.qty.replace(/\.0+$/, ''), qtyByWeekday: line.qtyByWeekday ?? null, assigneeId: line.assigneeId ?? null })),
+      lines: prefill.schedule.lines.map((line) => ({
+        variantKey: line.variantKey,
+        include: true,
+        qty: line.qty.replace(/\.0+$/, ''),
+        qtyByWeekday: line.qtyByWeekday ?? null,
+        assigneeId: line.assigneeId ?? null,
+      })),
     },
     links: {
       ...base.links,
@@ -381,8 +521,14 @@ export function visibleSteps(skipStart: boolean): readonly { readonly id: StepId
 }
 
 /** "Step 2 of 6 · Variants" for small screens. */
-export function stepCaption(steps: readonly { readonly id: StepId; readonly title: string }[], current: StepId): string {
-  const index = Math.max(0, steps.findIndex((step) => step.id === current));
+export function stepCaption(
+  steps: readonly { readonly id: StepId; readonly title: string }[],
+  current: StepId,
+): string {
+  const index = Math.max(
+    0,
+    steps.findIndex((step) => step.id === current),
+  );
   return `Step ${index + 1} of ${steps.length} · ${steps[index]?.title ?? ''}`;
 }
 
@@ -417,7 +563,16 @@ export function wizardVariants(state: WizardState): WizardVariant[] {
   if (state.variants.mode === 'list') {
     return state.variants.manual
       .filter((row) => row.name.trim() && row.key.trim())
-      .map((row) => ({ key: row.key.trim().toUpperCase(), name: row.name.trim(), sku: row.sku.trim() || null, color: null, defaultQty: row.defaultQty.trim() || null, ref: row.id, typedRate: row.unitPrice.trim() || null, attributes: {} }));
+      .map((row) => ({
+        key: row.key.trim().toUpperCase(),
+        name: row.name.trim(),
+        sku: row.sku.trim() || null,
+        color: null,
+        defaultQty: row.defaultQty.trim() || null,
+        ref: row.id,
+        typedRate: row.unitPrice.trim() || null,
+        attributes: {},
+      }));
   }
   const { rows } = buildRows(state.variants.generator, state.basics.key);
   const axes = state.variants.generator.axes;
@@ -433,18 +588,47 @@ export function wizardVariants(state: WizardState): WizardVariant[] {
           break;
         }
       }
-      return { key: row.key, name: row.name, sku: row.sku, color, defaultQty: row.defaultQty, ref: row.comboKey, typedRate: row.unitPrice, attributes: row.attributes };
+      return {
+        key: row.key,
+        name: row.name,
+        sku: row.sku,
+        color,
+        defaultQty: row.defaultQty,
+        ref: row.comboKey,
+        typedRate: row.unitPrice,
+        attributes: row.attributes,
+      };
     });
 }
 
 /** Each included variant's rate on the card: typed, from a rule, the card rate, or none. */
-export function variantRates(state: WizardState): Map<string, { readonly price: string | null; readonly source: 'typed' | 'rule' | 'card' | 'none'; readonly ruleText: string | null }> {
-  const cardRate = state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim() ? state.price.lines.perUnit.price : null;
-  const out = new Map<string, { price: string | null; source: 'typed' | 'rule' | 'card' | 'none'; ruleText: string | null }>();
+export function variantRates(state: WizardState): Map<
+  string,
+  {
+    readonly price: string | null;
+    readonly source: 'typed' | 'rule' | 'card' | 'none';
+    readonly ruleText: string | null;
+  }
+> {
+  const cardRate =
+    state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim()
+      ? state.price.lines.perUnit.price
+      : null;
+  const out = new Map<
+    string,
+    { price: string | null; source: 'typed' | 'rule' | 'card' | 'none'; ruleText: string | null }
+  >();
   if (state.variants.mode === 'list') {
     for (const variant of wizardVariants(state)) {
       const typed = variant.typedRate && !rateCellProblem(variant.typedRate) ? variant.typedRate : null;
-      out.set(variant.key, typed ? { price: typed, source: 'typed', ruleText: null } : cardRate ? { price: cardRate, source: 'card', ruleText: null } : { price: null, source: 'none', ruleText: null });
+      out.set(
+        variant.key,
+        typed
+          ? { price: typed, source: 'typed', ruleText: null }
+          : cardRate
+            ? { price: cardRate, source: 'card', ruleText: null }
+            : { price: null, source: 'none', ruleText: null },
+      );
     }
     return out;
   }
@@ -463,10 +647,21 @@ export function setTypedRate(state: WizardState, variantKey: string, rate: strin
   const variant = wizardVariants(state).find((entry) => entry.key === variantKey);
   if (!variant) return state;
   if (state.variants.mode === 'list') {
-    return { ...state, variants: { ...state.variants, manual: state.variants.manual.map((row) => (row.id === variant.ref ? { ...row, unitPrice: rate } : row)) } };
+    return {
+      ...state,
+      variants: {
+        ...state.variants,
+        manual: state.variants.manual.map((row) =>
+          row.id === variant.ref ? { ...row, unitPrice: rate } : row,
+        ),
+      },
+    };
   }
   const generator = state.variants.generator;
-  const overrides = { ...generator.overrides, [variant.ref]: { ...generator.overrides[variant.ref], unitPrice: rate.trim() ? rate : null } };
+  const overrides = {
+    ...generator.overrides,
+    [variant.ref]: { ...generator.overrides[variant.ref], unitPrice: rate.trim() ? rate : null },
+  };
   return { ...state, variants: { ...state.variants, generator: { ...generator, overrides } } };
 }
 
@@ -488,9 +683,11 @@ export function basicsProblems(state: WizardState, taken: ReadonlyMap<string, st
   else if (!KEY.test(key)) out.key = 'Use 2 to 6 letters or numbers, starting with a letter.';
   else if (taken.has(key)) out.key = taken.get(key)!;
   if (!b.startDate) out.startDate = 'Pick the start date.';
-  if (b.endDate && b.startDate && b.endDate < b.startDate) out.endDate = 'The end has to be on or after the start.';
+  if (b.endDate && b.startDate && b.endDate < b.startDate)
+    out.endDate = 'The end has to be on or after the start.';
   if (!b.useWorkspace && b.workingDays.length === 0) out.workingDays = 'Pick at least one work day.';
-  if (b.unitChoice === 'custom' && (!b.customOne.trim() || !b.customMany.trim())) out.unit = 'Name one unit and many units.';
+  if (b.unitChoice === 'custom' && (!b.customOne.trim() || !b.customMany.trim()))
+    out.unit = 'Name one unit and many units.';
   if (b.target.trim()) {
     const read = readMoney(b.target);
     if (!read.ok) out.target = read.message;
@@ -509,18 +706,23 @@ export function variantsProblems(state: WizardState): Problems {
     for (const row of rows) {
       const key = row.key.trim().toUpperCase();
       if (!row.name.trim()) out[`row:${row.id}`] = 'Name the variant.';
-      else if (!/^[A-Z0-9][A-Z0-9-]{0,15}$/.test(key)) out[`row:${row.id}`] = 'Use up to 16 letters, numbers or dashes for the key.';
+      else if (!/^[A-Z0-9][A-Z0-9-]{0,15}$/.test(key))
+        out[`row:${row.id}`] = 'Use up to 16 letters, numbers or dashes for the key.';
       else if (qtyCellProblem(row.defaultQty)) out[`row:${row.id}`] = qtyCellProblem(row.defaultQty)!;
       else if (rateCellProblem(row.unitPrice)) out[`row:${row.id}`] = rateCellProblem(row.unitPrice)!;
       keys.set(key, (keys.get(key) ?? 0) + 1);
       names.set(row.name.trim().toLowerCase(), (names.get(row.name.trim().toLowerCase()) ?? 0) + 1);
-      if (row.sku.trim()) skus.set(row.sku.trim().toUpperCase(), (skus.get(row.sku.trim().toUpperCase()) ?? 0) + 1);
+      if (row.sku.trim())
+        skus.set(row.sku.trim().toUpperCase(), (skus.get(row.sku.trim().toUpperCase()) ?? 0) + 1);
     }
     for (const row of rows) {
       if (out[`row:${row.id}`]) continue;
-      if ((keys.get(row.key.trim().toUpperCase()) ?? 0) > 1) out[`row:${row.id}`] = `Another variant already uses the key ${row.key.trim().toUpperCase()}.`;
-      else if ((names.get(row.name.trim().toLowerCase()) ?? 0) > 1) out[`row:${row.id}`] = `Another variant is already named ${row.name.trim()}.`;
-      else if (row.sku.trim() && (skus.get(row.sku.trim().toUpperCase()) ?? 0) > 1) out[`row:${row.id}`] = `Another variant already uses ${row.sku.trim().toUpperCase()}.`;
+      if ((keys.get(row.key.trim().toUpperCase()) ?? 0) > 1)
+        out[`row:${row.id}`] = `Another variant already uses the key ${row.key.trim().toUpperCase()}.`;
+      else if ((names.get(row.name.trim().toLowerCase()) ?? 0) > 1)
+        out[`row:${row.id}`] = `Another variant is already named ${row.name.trim()}.`;
+      else if (row.sku.trim() && (skus.get(row.sku.trim().toUpperCase()) ?? 0) > 1)
+        out[`row:${row.id}`] = `Another variant already uses ${row.sku.trim().toUpperCase()}.`;
     }
     return out;
   }
@@ -538,11 +740,15 @@ export function variantsProblems(state: WizardState): Problems {
     if (problem) out[`row:${row.comboKey}`] = problem;
   }
   // The card rate comes on the next step: an "add" rule is checked against it there.
-  const cardRate = state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim() ? state.price.lines.perUnit.price : '0';
+  const cardRate =
+    state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim()
+      ? state.price.lines.perUnit.price
+      : '0';
   const rules = rowRates(included, state.variants.generator.rules, state.variants.generator.axes, cardRate);
   const first = [...rules.conflicts.values()][0];
   if (first) out.rules = first;
-  for (const rule of state.variants.generator.rules) if (!rule.amount.trim()) out.rules = out.rules ?? 'Type an amount for each rule, or remove it.';
+  for (const rule of state.variants.generator.rules)
+    if (!rule.amount.trim()) out.rules = out.rules ?? 'Type an amount for each rule, or remove it.';
   return out;
 }
 
@@ -550,7 +756,10 @@ export function variantsProblems(state: WizardState): Problems {
 function ruleProblemsWithCard(state: WizardState): string | null {
   if (state.variants.mode === 'list' || state.variants.generator.rules.length === 0) return null;
   const included = buildRows(state.variants.generator, state.basics.key).rows.filter((row) => row.include);
-  const cardRate = state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim() ? state.price.lines.perUnit.price : null;
+  const cardRate =
+    state.price.lines.perUnit.on && state.price.lines.perUnit.price.trim()
+      ? state.price.lines.perUnit.price
+      : null;
   const results = rowRates(included, state.variants.generator.rules, state.variants.generator.axes, cardRate);
   return [...results.conflicts.values()][0] ?? null;
 }
@@ -558,16 +767,23 @@ function ruleProblemsWithCard(state: WizardState): string | null {
 export function priceProblems(state: WizardState): Problems {
   if (state.price.later) return {};
   const out: Record<string, string> = {};
-  for (const [field, message] of Object.entries(priceLinesProblems(state.price.lines))) if (message) out[field] = message;
+  for (const [field, message] of Object.entries(priceLinesProblems(state.price.lines)))
+    if (message) out[field] = message;
   const ruleProblem = ruleProblemsWithCard(state);
   if (ruleProblem && !out.perUnit) out.perUnit = ruleProblem;
-  if (state.price.effectiveFrom && state.basics.startDate && state.price.effectiveFrom < state.basics.startDate) out.effectiveFrom = 'The card cannot start before the program does.';
+  if (
+    state.price.effectiveFrom &&
+    state.basics.startDate &&
+    state.price.effectiveFrom < state.basics.startDate
+  )
+    out.effectiveFrom = 'The card cannot start before the program does.';
   for (const row of state.price.oneTime) {
     if (!row.label.trim()) out[`fee:${row.id}`] = 'Name the charge.';
     else {
       const read = readMoney(row.amount);
       if (!read.ok) out[`fee:${row.id}`] = read.message;
-      else if (row.chargeOn < state.basics.startDate) out[`fee:${row.id}`] = 'The day cannot be before the program starts.';
+      else if (row.chargeOn < state.basics.startDate)
+        out[`fee:${row.id}`] = 'The day cannot be before the program starts.';
     }
   }
   return out;
@@ -575,17 +791,24 @@ export function priceProblems(state: WizardState): Problems {
 
 export function scheduleStepProblems(state: WizardState): Problems {
   const out: Record<string, string> = {};
-  for (const [field, message] of Object.entries(scheduleProblems(state.schedule))) if (message) out[field] = message;
-  if (state.schedule.enabled && state.schedule.startsOn < state.basics.startDate) out.startsOn = 'The first day cannot be before the program starts.';
+  for (const [field, message] of Object.entries(scheduleProblems(state.schedule)))
+    if (message) out[field] = message;
+  if (state.schedule.enabled && state.schedule.startsOn < state.basics.startDate)
+    out.startsOn = 'The first day cannot be before the program starts.';
   return out;
 }
 
 export function reviewProblems(state: WizardState): Problems {
-  if (state.links.pulse === 'link' && !state.links.pulseJobId) return { pulse: 'Pick the Pulse job, or choose Do not link a job.' };
+  if (state.links.pulse === 'link' && !state.links.pulseJobId)
+    return { pulse: 'Pick the Pulse job, or choose Do not link a job.' };
   return {};
 }
 
-export function stepProblems(state: WizardState, step: StepId, taken?: ReadonlyMap<string, string>): Problems {
+export function stepProblems(
+  state: WizardState,
+  step: StepId,
+  taken?: ReadonlyMap<string, string>,
+): Problems {
   switch (step) {
     case 'start':
       return startProblems(state);
@@ -647,7 +870,8 @@ export function wizardCalendar(state: WizardState, env: WizardEnv): ProgramCalen
 
 /** The first full month on or after the later of today and the start date. */
 export function projectionMonth(state: WizardState, env: WizardEnv): string {
-  const from = state.basics.startDate && state.basics.startDate > env.today ? state.basics.startDate : env.today;
+  const from =
+    state.basics.startDate && state.basics.startDate > env.today ? state.basics.startDate : env.today;
   return from === firstDayOfMonth(monthOf(from)) ? monthOf(from) : shiftMonth(monthOf(from), 1);
 }
 
@@ -658,13 +882,42 @@ export function wizardVersion(state: WizardState): CardVersion | null {
   let n = 0;
   const id = () => `w${(n += 1)}`;
   for (const line of toCardLines({ ...state.price.lines, variantRates: {} })) {
-    lines.push({ id: id(), kind: line.kind, variantId: null, ruleId: null, unitPrice: line.unitPrice ?? null, rateCents: line.rateCents ?? null, amountCents: line.amountCents ?? null, prorate: line.prorate ?? true, chargeWhilePaused: line.chargeWhilePaused ?? true, label: line.label ?? null });
+    lines.push({
+      id: id(),
+      kind: line.kind,
+      variantId: null,
+      ruleId: null,
+      unitPrice: line.unitPrice ?? null,
+      rateCents: line.rateCents ?? null,
+      amountCents: line.amountCents ?? null,
+      prorate: line.prorate ?? true,
+      chargeWhilePaused: line.chargeWhilePaused ?? true,
+      label: line.label ?? null,
+    });
   }
   for (const [key, rate] of variantRates(state)) {
-    if ((rate.source === 'typed' || rate.source === 'rule') && rate.price) lines.push({ id: id(), kind: 'per_unit', variantId: key, ruleId: null, unitPrice: rate.price, rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null });
+    if ((rate.source === 'typed' || rate.source === 'rule') && rate.price)
+      lines.push({
+        id: id(),
+        kind: 'per_unit',
+        variantId: key,
+        ruleId: null,
+        unitPrice: rate.price,
+        rateCents: null,
+        amountCents: null,
+        prorate: true,
+        chargeWhilePaused: true,
+        label: null,
+      });
   }
   if (lines.length === 0) return null;
-  return { id: 'wizard', number: 1, effectiveFrom: state.price.effectiveFrom || state.basics.startDate, lines, rules: [] };
+  return {
+    id: 'wizard',
+    number: 1,
+    effectiveFrom: state.price.effectiveFrom || state.basics.startDate,
+    lines,
+    rules: [],
+  };
 }
 
 export interface WizardProjection {
@@ -684,33 +937,85 @@ export interface WizardProjection {
   readonly hoursNotProjected: boolean;
 }
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 export function monthName(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month;
 }
 
-function scheduleLinesFor(state: WizardState): { variantId: string; qty: string; qtyByWeekday: Record<string, string> | null }[] {
+function scheduleLinesFor(
+  state: WizardState,
+): { variantId: string; qty: string; qtyByWeekday: Record<string, string> | null }[] {
   const keys = new Set(wizardVariants(state).map((variant) => variant.key));
-  return toSchedulePayload(state.schedule).lines.filter((line) => keys.has(line.variantKey)).map((line) => ({ variantId: line.variantKey, qty: line.qty, qtyByWeekday: line.qtyByWeekday ?? null }));
+  return toSchedulePayload(state.schedule)
+    .lines.filter((line) => keys.has(line.variantKey))
+    .map((line) => ({ variantId: line.variantKey, qty: line.qty, qtyByWeekday: line.qtyByWeekday ?? null }));
 }
 
 /** The "Projected month" card (3.13): the next full month at this schedule and card. */
 export function wizardProjection(input: WizardState, env: WizardEnv): WizardProjection {
   // Before the Schedule step the default schedule (every work day, default qty) is the guess.
-  const state = input.schedule.enabled && input.schedule.lines.length === 0 ? syncScheduleLines(input) : input;
+  const state =
+    input.schedule.enabled && input.schedule.lines.length === 0 ? syncScheduleLines(input) : input;
   const month = projectionMonth(state, env);
   const calendar = wizardCalendar(state, env);
   const version = wizardVersion(state);
   const lines = state.schedule.enabled ? scheduleLinesFor(state) : [];
-  const hasSchedule = state.schedule.enabled && lines.length > 0 && Object.keys(scheduleProblems(state.schedule)).length === 0;
-  const oneTime = toOneTimeInputs(state.price.oneTime).map((charge, index) => ({ id: `setup${index}`, kind: 'setup' as const, chargeOn: charge.chargeOn, amountCents: charge.amountCents, label: charge.label, variantId: null, countsTowardMinimum: false }));
+  const hasSchedule =
+    state.schedule.enabled && lines.length > 0 && Object.keys(scheduleProblems(state.schedule)).length === 0;
+  const oneTime = toOneTimeInputs(state.price.oneTime).map((charge, index) => ({
+    id: `setup${index}`,
+    kind: 'setup' as const,
+    chargeOn: charge.chargeOn,
+    amountCents: charge.amountCents,
+    label: charge.label,
+    variantId: null,
+    countsTowardMinimum: false,
+  }));
   try {
     const { workDays, result, hoursNotProjected } = projectMonth({
       month,
       calendar,
-      versions: version ? [{ ...version, effectiveFrom: version.effectiveFrom > firstDayOfMonth(month) ? version.effectiveFrom : firstDayOfMonth(month) }] : [],
-      schedules: hasSchedule ? [{ rule: { pattern: state.schedule.pattern, days: state.schedule.days, intervalWeeks: state.schedule.intervalWeeks, startsOn: state.schedule.startsOn, endsOn: state.schedule.endsOn, skipHolidays: state.schedule.skipHolidays, skipDates: [] }, lines }] : [],
+      versions: version
+        ? [
+            {
+              ...version,
+              effectiveFrom:
+                version.effectiveFrom > firstDayOfMonth(month)
+                  ? version.effectiveFrom
+                  : firstDayOfMonth(month),
+            },
+          ]
+        : [],
+      schedules: hasSchedule
+        ? [
+            {
+              rule: {
+                pattern: state.schedule.pattern,
+                days: state.schedule.days,
+                intervalWeeks: state.schedule.intervalWeeks,
+                startsOn: state.schedule.startsOn,
+                endsOn: state.schedule.endsOn,
+                skipHolidays: state.schedule.skipHolidays,
+                skipDates: [],
+              },
+              lines,
+            },
+          ]
+        : [],
       oneTime: state.price.later ? [] : oneTime,
     });
     return {
@@ -729,16 +1034,36 @@ export function wizardProjection(input: WizardState, env: WizardEnv): WizardProj
       hoursNotProjected,
     };
   } catch {
-    return { month, monthName: monthName(month), workDays: 0, units: '0.000', totalCents: null, workCents: '0', feeCents: '0', topUpCents: '0', setupCents: '0', hasSchedule, hasPrices: Boolean(version), basisText: `Based on ${monthName(month)}`, hoursNotProjected: false };
+    return {
+      month,
+      monthName: monthName(month),
+      workDays: 0,
+      units: '0.000',
+      totalCents: null,
+      workCents: '0',
+      feeCents: '0',
+      topUpCents: '0',
+      setupCents: '0',
+      hasSchedule,
+      hasPrices: Boolean(version),
+      basisText: `Based on ${monthName(month)}`,
+      hoursNotProjected: false,
+    };
   }
 }
 
 /** "One run of every variant earns $1,610.00" (per unit charges of one occurrence at the row qty). */
 export function oneRunCents(input: WizardState): bigint | null {
   if (input.price.later) return null;
-  const state = input.schedule.enabled && input.schedule.lines.length === 0 ? syncScheduleLines(input) : input;
+  const state =
+    input.schedule.enabled && input.schedule.lines.length === 0 ? syncScheduleLines(input) : input;
   const rates = variantRates(state);
-  const lines = state.schedule.enabled && state.schedule.lines.length ? scheduleLinesFor(state) : wizardVariants(state).filter((variant) => variant.defaultQty).map((variant) => ({ variantId: variant.key, qty: variant.defaultQty!, qtyByWeekday: null }));
+  const lines =
+    state.schedule.enabled && state.schedule.lines.length
+      ? scheduleLinesFor(state)
+      : wizardVariants(state)
+          .filter((variant) => variant.defaultQty)
+          .map((variant) => ({ variantId: variant.key, qty: variant.defaultQty!, qtyByWeekday: null }));
   let total = BigInt(0);
   let priced = false;
   for (const line of lines) {
@@ -775,12 +1100,45 @@ export function checklist(state: WizardState): ChecklistItem[] {
   const b = state.basics;
   const variants = wizardVariants(state);
   return [
-    { id: 'basics', label: 'Name and key', done: Boolean(b.name.trim()) && KEY.test(b.key.trim().toUpperCase()), note: null },
+    {
+      id: 'basics',
+      label: 'Name and key',
+      done: Boolean(b.name.trim()) && KEY.test(b.key.trim().toUpperCase()),
+      note: null,
+    },
     { id: 'basics', label: 'Client', done: Boolean(b.customer), note: 'Optional' },
-    { id: 'variants', label: 'Variants', done: variants.length > 0, note: variants.length ? `${variants.length}` : null },
-    { id: 'price', label: 'Price card', done: !state.price.later && Object.keys(priceProblems(state)).length === 0 && toCardLines(state.price.lines).length > 0, note: state.price.later ? 'Later' : null },
-    { id: 'schedule', label: 'Schedule', done: state.schedule.enabled && state.schedule.lines.some((line) => line.include), note: 'Optional' },
-    { id: 'review', label: 'Links', done: Boolean(state.links.crmDealId || state.links.crmAccountId || state.links.pulseJobId || state.links.projectIds.length), note: 'Optional' },
+    {
+      id: 'variants',
+      label: 'Variants',
+      done: variants.length > 0,
+      note: variants.length ? `${variants.length}` : null,
+    },
+    {
+      id: 'price',
+      label: 'Price card',
+      done:
+        !state.price.later &&
+        Object.keys(priceProblems(state)).length === 0 &&
+        toCardLines(state.price.lines).length > 0,
+      note: state.price.later ? 'Later' : null,
+    },
+    {
+      id: 'schedule',
+      label: 'Schedule',
+      done: state.schedule.enabled && state.schedule.lines.some((line) => line.include),
+      note: 'Optional',
+    },
+    {
+      id: 'review',
+      label: 'Links',
+      done: Boolean(
+        state.links.crmDealId ||
+        state.links.crmAccountId ||
+        state.links.pulseJobId ||
+        state.links.projectIds.length,
+      ),
+      note: 'Optional',
+    },
   ];
 }
 
@@ -828,7 +1186,12 @@ export function toPayload(state: WizardState): ProgramWizardPayload {
       endDate: b.endDate,
       unit,
       timezone: b.timezone,
-      calendar: { useWorkspace: b.useWorkspace, workingDays: b.useWorkspace ? null : [...b.workingDays], extraDaysOff: [...b.extraDaysOff], extraWorkDays: [...b.extraWorkDays] },
+      calendar: {
+        useWorkspace: b.useWorkspace,
+        workingDays: b.useWorkspace ? null : [...b.workingDays],
+        extraDaysOff: [...b.extraDaysOff],
+        extraWorkDays: [...b.extraWorkDays],
+      },
       color: b.color,
       icon: b.icon,
       monthlyTargetCents: target && target.ok ? target.cents : null,
@@ -836,11 +1199,31 @@ export function toPayload(state: WizardState): ProgramWizardPayload {
     variants: {
       mode: matrix ? 'matrix' : 'list',
       axes: matrix ? toAxisInputs(generator.axes) : [],
-      patterns: matrix ? { name: generator.patterns.name, key: generator.patterns.key, sku: generator.patterns.sku } : { name: '', key: '', sku: null },
-      rows: matrix && built ? toPayloadRows(built.rows).map((row) => ({ ...row, comboKey: namedCombo(row.comboKey, generator.axes) })) : [],
+      patterns: matrix
+        ? { name: generator.patterns.name, key: generator.patterns.key, sku: generator.patterns.sku }
+        : { name: '', key: '', sku: null },
+      rows:
+        matrix && built
+          ? toPayloadRows(built.rows).map((row) => ({
+              ...row,
+              comboKey: namedCombo(row.comboKey, generator.axes),
+            }))
+          : [],
       manual: matrix
         ? []
-        : variants.map((variant) => ({ name: variant.name, key: variant.key, sku: variant.sku, defaultQty: variant.defaultQty ? variant.defaultQty.replace(/,/g, '') : null, unitPrice: variant.typedRate && !rateCellProblem(variant.typedRate) ? (toCardLines({ ...DEFAULT_PRICE_LINES, perUnit: { on: true, price: variant.typedRate, label: null } })[0]?.unitPrice ?? null) : null })),
+        : variants.map((variant) => ({
+            name: variant.name,
+            key: variant.key,
+            sku: variant.sku,
+            defaultQty: variant.defaultQty ? variant.defaultQty.replace(/,/g, '') : null,
+            unitPrice:
+              variant.typedRate && !rateCellProblem(variant.typedRate)
+                ? (toCardLines({
+                    ...DEFAULT_PRICE_LINES,
+                    perUnit: { on: true, price: variant.typedRate, label: null },
+                  })[0]?.unitPrice ?? null)
+                : null,
+          })),
     },
     priceCard: {
       later: state.price.later,
@@ -861,13 +1244,20 @@ export function toPayload(state: WizardState): ProgramWizardPayload {
       pulseJobId: state.links.pulse === 'link' ? state.links.pulseJobId : null,
       createPulseJob: state.links.pulse === 'new',
       projectIds: [...state.links.projectIds],
-      members: state.links.members.filter((member) => member.userId !== b.ownerId).map((member) => ({ ...member })),
+      members: state.links.members
+        .filter((member) => member.userId !== b.ownerId)
+        .map((member) => ({ ...member })),
     },
   };
 }
 
 /** The toast after create: "GLOVE is ready. 40 builds were planned for the next 7 days." */
-export function readyText(key: string, generated: { readonly builds: number }, leadDays: number, scheduled: boolean): string {
+export function readyText(
+  key: string,
+  generated: { readonly builds: number },
+  leadDays: number,
+  scheduled: boolean,
+): string {
   if (!scheduled || generated.builds === 0) return `${key} is ready.`;
   return `${key} is ready. ${generated.builds} ${generated.builds === 1 ? 'build was' : 'builds were'} planned for the next ${leadDays} ${leadDays === 1 ? 'day' : 'days'}.`;
 }
@@ -877,7 +1267,16 @@ export function applyQuickQty(state: WizardState, qty: string): WizardState {
   const variants = wizardVariants(state);
   return {
     ...state,
-    schedule: { ...state.schedule, lines: variants.map((variant) => ({ variantKey: variant.key, include: true, qty, qtyByWeekday: null, assigneeId: null })) },
+    schedule: {
+      ...state.schedule,
+      lines: variants.map((variant) => ({
+        variantKey: variant.key,
+        include: true,
+        qty,
+        qtyByWeekday: null,
+        assigneeId: null,
+      })),
+    },
   };
 }
 
@@ -885,8 +1284,19 @@ export function applyQuickQty(state: WizardState, qty: string): WizardState {
 export function syncScheduleLines(state: WizardState, fallbackQty = '100'): WizardState {
   const variants = wizardVariants(state);
   const existing = new Map(state.schedule.lines.map((line) => [line.variantKey, line]));
-  const lines = variants.map((variant) => existing.get(variant.key) ?? { variantKey: variant.key, include: true, qty: variant.defaultQty ? variant.defaultQty.replace(/\.0+$/, '') : fallbackQty, qtyByWeekday: null, assigneeId: null });
-  const same = lines.length === state.schedule.lines.length && lines.every((line, index) => line === state.schedule.lines[index]);
+  const lines = variants.map(
+    (variant) =>
+      existing.get(variant.key) ?? {
+        variantKey: variant.key,
+        include: true,
+        qty: variant.defaultQty ? variant.defaultQty.replace(/\.0+$/, '') : fallbackQty,
+        qtyByWeekday: null,
+        assigneeId: null,
+      },
+  );
+  const same =
+    lines.length === state.schedule.lines.length &&
+    lines.every((line, index) => line === state.schedule.lines[index]);
   return same ? state : { ...state, schedule: { ...state.schedule, lines } };
 }
 
@@ -908,11 +1318,23 @@ export { addDays };
 export function applyCopyInclude(state: WizardState, include: CopyInclude, env: WizardEnv): WizardState {
   const base = emptyState(env);
   let next: WizardState = { ...state, start: { ...state.start, copyInclude: include } };
-  if (!include.variants) next = { ...next, variants: base.variants, schedule: { ...next.schedule, lines: [] } };
+  if (!include.variants)
+    next = { ...next, variants: base.variants, schedule: { ...next.schedule, lines: [] } };
   if (!include.priceCard) next = { ...next, price: { ...base.price, effectiveFrom: next.basics.startDate } };
   if (!include.schedules) next = { ...next, schedule: { ...base.schedule, startsOn: next.basics.startDate } };
   if (!include.members) next = { ...next, links: { ...next.links, members: [] } };
-  if (!include.links) next = { ...next, links: { ...next.links, crmDealId: null, crmDealTitle: null, crmAccountId: null, crmAccountTitle: null, projectIds: [] } };
+  if (!include.links)
+    next = {
+      ...next,
+      links: {
+        ...next.links,
+        crmDealId: null,
+        crmDealTitle: null,
+        crmAccountId: null,
+        crmAccountTitle: null,
+        projectIds: [],
+      },
+    };
   return next;
 }
 
@@ -920,7 +1342,13 @@ export function applyCopyInclude(state: WizardState, include: CopyInclude, env: 
 export function readCopyInclude(text: string | null): CopyInclude {
   if (!text) return DEFAULT_COPY;
   const parts = new Set(text.split(','));
-  return { variants: parts.has('variants'), priceCard: parts.has('priceCard'), schedules: parts.has('schedules'), members: parts.has('members'), links: parts.has('links') };
+  return {
+    variants: parts.has('variants'),
+    priceCard: parts.has('priceCard'),
+    schedules: parts.has('schedules'),
+    members: parts.has('members'),
+    links: parts.has('links'),
+  };
 }
 
 export function copyIncludeText(include: CopyInclude): string {

@@ -10,7 +10,12 @@ import { env } from '@/server/env';
 import { Badge, Card, Eyebrow, buttonVariants, cn } from '@/components/ui';
 import { BackLink, BillingHeader, TestModeBadge } from '@/features/billing/billing-chrome';
 import { invoiceSeller, invoiceView } from '@/features/billing/invoices/invoice-view';
-import { invoiceOutcomeLine, invoiceStatus, invoiceTitle, isCreditInvoice } from '@/features/billing/invoices/invoice-words';
+import {
+  invoiceOutcomeLine,
+  invoiceStatus,
+  invoiceTitle,
+  isCreditInvoice,
+} from '@/features/billing/invoices/invoice-words';
 
 export const metadata: Metadata = { title: 'Invoice' };
 
@@ -82,27 +87,40 @@ export default async function InvoicePage({ params }: { readonly params: Promise
         {/* Who sells and who buys, each with what a bookkeeper needs. */}
         <dl className="grid gap-5 sm:grid-cols-2">
           <div data-testid="invoice-seller">
-            <dt><Eyebrow as="span">From</Eyebrow></dt>
+            <dt>
+              <Eyebrow as="span">From</Eyebrow>
+            </dt>
             <dd className="mt-1 text-sm font-semibold text-fg">{seller.name}</dd>
             {seller.address.map((line) => (
-              <dd key={line} className="text-xs text-fg-muted">{line}</dd>
+              <dd key={line} className="text-xs text-fg-muted">
+                {line}
+              </dd>
             ))}
             {seller.taxId ? <dd className="text-xs text-fg-muted">Tax ID: {seller.taxId}</dd> : null}
             <dd className="text-xs text-fg-muted">{seller.site}</dd>
           </div>
           <div data-testid="invoice-buyer">
-            <dt><Eyebrow as="span">Billed to</Eyebrow></dt>
+            <dt>
+              <Eyebrow as="span">Billed to</Eyebrow>
+            </dt>
             <dd className="mt-1 text-sm font-semibold text-fg">{profile.companyName ?? org.name}</dd>
             {addressLines.map((line) => (
-              <dd key={line} className="text-xs text-fg-muted">{line}</dd>
+              <dd key={line} className="text-xs text-fg-muted">
+                {line}
+              </dd>
             ))}
-            {profile.taxIdValue ? <dd className="text-xs text-fg-muted">Tax ID: {profile.taxIdValue}</dd> : null}
+            {profile.taxIdValue ? (
+              <dd className="text-xs text-fg-muted">Tax ID: {profile.taxIdValue}</dd>
+            ) : null}
             {addressLines.length === 0 || !profile.taxIdValue ? (
               <dd className="mt-1 text-xs text-fg-muted print:hidden">
                 {access.canManage ? (
                   <>
                     Need your address or tax ID on invoices?{' '}
-                    <Link href="/billing/details" className="font-semibold text-fg underline decoration-border-strong underline-offset-2 hover:decoration-fg">
+                    <Link
+                      href="/billing/details"
+                      className="font-semibold text-fg underline decoration-border-strong underline-offset-2 hover:decoration-fg"
+                    >
                       Add them in Billing details
                     </Link>
                     .
@@ -116,11 +134,15 @@ export default async function InvoicePage({ params }: { readonly params: Promise
         </dl>
         <dl className="mt-5 grid gap-5 border-t border-border-subtle pt-5 sm:grid-cols-2">
           <div>
-            <dt><Eyebrow as="span">Date</Eyebrow></dt>
+            <dt>
+              <Eyebrow as="span">Date</Eyebrow>
+            </dt>
             <dd className="mt-1 text-sm font-semibold text-fg">{day(invoice.issuedAt)}</dd>
           </div>
           <div>
-            <dt><Eyebrow as="span">For</Eyebrow></dt>
+            <dt>
+              <Eyebrow as="span">For</Eyebrow>
+            </dt>
             <dd className="mt-1 text-sm font-semibold text-fg">{invoiceTitle(invoice)}</dd>
             {invoice.periodStart && invoice.periodEnd ? (
               <dd className="text-xs text-fg-muted">
@@ -136,7 +158,11 @@ export default async function InvoicePage({ params }: { readonly params: Promise
             <Eyebrow>Your plan</Eyebrow>
             <ul className="mt-2 flex flex-col gap-1.5 border-b border-border-subtle pb-3">
               {view.quote.lines.map((line) => (
-                <li key={line.product} data-testid={`invoice-line-${line.product}`} className="text-sm text-fg">
+                <li
+                  key={line.product}
+                  data-testid={`invoice-line-${line.product}`}
+                  className="text-sm text-fg"
+                >
                   {line.math}
                 </li>
               ))}
@@ -146,10 +172,18 @@ export default async function InvoicePage({ params }: { readonly params: Promise
           <table className="mt-6 w-full text-left text-sm" data-testid="invoice-raw-lines">
             <thead>
               <tr className="border-b border-border-default text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase">
-                <th scope="col" className="py-2 pr-3">What</th>
-                <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">Count</th>
-                <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">Each</th>
-                <th scope="col" className="py-2 pl-3 text-right">Amount</th>
+                <th scope="col" className="py-2 pr-3">
+                  What
+                </th>
+                <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">
+                  Count
+                </th>
+                <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">
+                  Each
+                </th>
+                <th scope="col" className="py-2 pl-3 text-right">
+                  Amount
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -161,9 +195,15 @@ export default async function InvoicePage({ params }: { readonly params: Promise
                       {line.quantity} x {formatMoney(line.unitCents)}
                     </span>
                   </td>
-                  <td className="hidden px-3 py-2.5 text-right text-fg-secondary sm:table-cell">{line.quantity}</td>
-                  <td className="hidden px-3 py-2.5 text-right text-fg-secondary sm:table-cell">{formatMoney(line.unitCents)}</td>
-                  <td className="py-2.5 pl-3 text-right font-medium text-fg">{formatMoney(line.amountCents)}</td>
+                  <td className="hidden px-3 py-2.5 text-right text-fg-secondary sm:table-cell">
+                    {line.quantity}
+                  </td>
+                  <td className="hidden px-3 py-2.5 text-right text-fg-secondary sm:table-cell">
+                    {formatMoney(line.unitCents)}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-medium text-fg">
+                    {formatMoney(line.amountCents)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -171,16 +211,36 @@ export default async function InvoicePage({ params }: { readonly params: Promise
         )}
 
         {/* Top to bottom this is one sum: every row is printed once, and each total is the rows above it. */}
-        <dl className={cn('ml-auto flex max-w-sm flex-col gap-1.5 text-sm', view.quote ? 'mt-3' : 'mt-4 border-t border-border-default pt-4')} data-testid="invoice-totals">
+        <dl
+          className={cn(
+            'ml-auto flex max-w-sm flex-col gap-1.5 text-sm',
+            view.quote ? 'mt-3' : 'mt-4 border-t border-border-default pt-4',
+          )}
+          data-testid="invoice-totals"
+        >
           {summary.map((row) => (
             <div key={row.label} className="flex justify-between gap-4">
               <dt className="text-fg-secondary">{row.label}</dt>
-              <dd className={cn('tabular-nums', row.amountCents < 0 ? 'font-medium text-success-text' : 'text-fg')}>{formatMoney(row.amountCents)}</dd>
+              <dd
+                className={cn(
+                  'tabular-nums',
+                  row.amountCents < 0 ? 'font-medium text-success-text' : 'text-fg',
+                )}
+              >
+                {formatMoney(row.amountCents)}
+              </dd>
             </div>
           ))}
-          <div className={cn('flex justify-between gap-4', summary.length > 0 && 'mt-1 border-t border-border-subtle pt-2')}>
+          <div
+            className={cn(
+              'flex justify-between gap-4',
+              summary.length > 0 && 'mt-1 border-t border-border-subtle pt-2',
+            )}
+          >
             <dt className="font-medium text-fg">Subtotal</dt>
-            <dd data-testid="invoice-subtotal" className="font-medium text-fg tabular-nums">{formatMoney(view.subtotalCents)}</dd>
+            <dd data-testid="invoice-subtotal" className="font-medium text-fg tabular-nums">
+              {formatMoney(view.subtotalCents)}
+            </dd>
           </div>
           {view.adjustments.map((entry) => (
             <div key={entry.label} className="flex justify-between gap-4" data-testid="invoice-adjustment">
@@ -194,12 +254,16 @@ export default async function InvoicePage({ params }: { readonly params: Promise
           </div>
           <div className="mt-1 flex justify-between gap-4 border-t border-border-subtle pt-2">
             <dt className="font-semibold text-fg">Total</dt>
-            <dd data-testid="invoice-total" className="text-md font-semibold text-fg tabular-nums">{formatMoney(invoice.totalCents)}</dd>
+            <dd data-testid="invoice-total" className="text-md font-semibold text-fg tabular-nums">
+              {formatMoney(invoice.totalCents)}
+            </dd>
           </div>
           {isCreditInvoice(invoice) ? (
             <div className="flex justify-between gap-4" data-testid="invoice-credit-added">
               <dt className="text-fg-secondary">Added to your credit</dt>
-              <dd className="font-medium text-success-text tabular-nums">{formatMoney(-invoice.totalCents)}</dd>
+              <dd className="font-medium text-success-text tabular-nums">
+                {formatMoney(-invoice.totalCents)}
+              </dd>
             </div>
           ) : (
             <div className="flex justify-between gap-4">
@@ -216,12 +280,17 @@ export default async function InvoicePage({ params }: { readonly params: Promise
           {invoice.amountDueCents > 0 ? (
             <div className="flex justify-between gap-4">
               <dt className="font-semibold text-warning-text">Still due</dt>
-              <dd className="font-semibold text-warning-text tabular-nums">{formatMoney(invoice.amountDueCents)}</dd>
+              <dd className="font-semibold text-warning-text tabular-nums">
+                {formatMoney(invoice.amountDueCents)}
+              </dd>
             </div>
           ) : null}
         </dl>
 
-        <p data-testid="invoice-outcome" className="mt-5 border-t border-border-subtle pt-4 text-sm text-fg-secondary">
+        <p
+          data-testid="invoice-outcome"
+          className="mt-5 border-t border-border-subtle pt-4 text-sm text-fg-secondary"
+        >
           {invoiceOutcomeLine(invoice, { day, money: formatMoney })}
         </p>
       </Card>

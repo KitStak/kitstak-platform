@@ -24,7 +24,17 @@ import { GROUPS, USERS } from './fixtures';
 
 type Commit = (item: ItemDto, column: ColumnDto, value: CellCommitValue) => Promise<unknown>;
 
-export function Section({ id, title, description, children }: { readonly id: string; readonly title: string; readonly description?: string; readonly children: ReactNode }) {
+export function Section({
+  id,
+  title,
+  description,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly children: ReactNode;
+}) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20">
       <div className="mb-3 flex flex-col gap-0.5 px-1">
@@ -84,7 +94,12 @@ export function BoardTable({
     if (event.defaultPrevented) return;
     const target = event.target as HTMLElement;
     if (!target.matches('[data-ks-cell]')) return;
-    const map: Record<string, CellNavDirection> = { ArrowRight: 'next', ArrowLeft: 'prev', ArrowDown: 'down', ArrowUp: 'up' };
+    const map: Record<string, CellNavDirection> = {
+      ArrowRight: 'next',
+      ArrowLeft: 'prev',
+      ArrowDown: 'down',
+      ArrowUp: 'up',
+    };
     const direction = map[event.key];
     if (!direction) return;
     event.preventDefault();
@@ -105,9 +120,20 @@ export function BoardTable({
         data-scrolled={scrolled ? 'true' : undefined}
         onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
       >
-        <div role="grid" aria-label="Demo deals board" data-testid="board-table" className="w-max pb-2" onKeyDown={onGridKey}>
+        <div
+          role="grid"
+          aria-label="Demo deals board"
+          data-testid="board-table"
+          className="w-max pb-2"
+          onKeyDown={onGridKey}
+        >
           <div role="row" className="sticky top-0 z-[3] flex bg-panel">
-            <div role="columnheader" aria-colindex={1} style={{ width: NAME_WIDTH }} className="sticky left-0 z-[2] flex h-9 shrink-0 items-center border-r border-b border-border-subtle bg-panel px-4 text-sm text-fg-secondary transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]">
+            <div
+              role="columnheader"
+              aria-colindex={1}
+              style={{ width: NAME_WIDTH }}
+              className="sticky left-0 z-[2] flex h-9 shrink-0 items-center border-r border-b border-border-subtle bg-panel px-4 text-sm text-fg-secondary transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]"
+            >
               {nameColumn.title}
             </div>
             {rest.map((column, columnIndex) => (
@@ -118,22 +144,53 @@ export function BoardTable({
             const groupItems = visible.filter((item) => item.groupId === group.id);
             const color = toLabelColor(group.color);
             return (
-              <div key={group.id} role="rowgroup" data-testid="board-group" data-group-id={group.id} style={labelColorStyle(color)}>
+              <div
+                key={group.id}
+                role="rowgroup"
+                data-testid="board-group"
+                data-group-id={group.id}
+                style={labelColorStyle(color)}
+              >
                 <div role="row" className="flex">
-                  <div role="rowheader" aria-colspan={rest.length + 1} className="sticky left-0 z-[2] flex h-11 w-fit max-w-[100vw] items-end gap-2 px-4 pb-1.5">
+                  <div
+                    role="rowheader"
+                    aria-colspan={rest.length + 1}
+                    className="sticky left-0 z-[2] flex h-11 w-fit max-w-[100vw] items-end gap-2 px-4 pb-1.5"
+                  >
                     {/* --lc-text is the label hue tuned for AA on panels in both themes. */}
                     <h3 className="text-lg font-medium text-[var(--lc-text)]">{group.title}</h3>
                     <span className="pb-0.5 text-sm text-fg-muted">{groupItems.length} deals</span>
                   </div>
                 </div>
                 {groupItems.map((item, rowIndex) => (
-                  <div key={item.id} role="row" data-item-id={item.id} aria-rowindex={rowIndex + 2} className="group/row flex hover:bg-[var(--surface-muted)]">
-                    <div style={{ width: NAME_WIDTH }} className="sticky left-0 z-[2] flex shrink-0 border-r border-b border-border-subtle bg-panel group-hover/row:bg-[var(--surface-muted)] transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]">
+                  <div
+                    key={item.id}
+                    role="row"
+                    data-item-id={item.id}
+                    aria-rowindex={rowIndex + 2}
+                    className="group/row flex hover:bg-[var(--surface-muted)]"
+                  >
+                    <div
+                      style={{ width: NAME_WIDTH }}
+                      className="sticky left-0 z-[2] flex shrink-0 border-r border-b border-border-subtle bg-panel group-hover/row:bg-[var(--surface-muted)] transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]"
+                    >
                       <span aria-hidden className="w-1.5 shrink-0 bg-[var(--lc-bg)]" />
-                      <Cell column={nameColumn} item={item} board={board} users={USERS} density={density} aria-colindex={1} onCommit={(value) => commit(item, nameColumn, value)} />
+                      <Cell
+                        column={nameColumn}
+                        item={item}
+                        board={board}
+                        users={USERS}
+                        density={density}
+                        aria-colindex={1}
+                        onCommit={(value) => commit(item, nameColumn, value)}
+                      />
                     </div>
                     {rest.map((column, columnIndex) => (
-                      <div key={column.id} style={{ width: column.width }} className="flex shrink-0 border-r border-b border-border-subtle">
+                      <div
+                        key={column.id}
+                        style={{ width: column.width }}
+                        className="flex shrink-0 border-r border-b border-border-subtle"
+                      >
                         <Cell
                           column={column}
                           item={item}
@@ -148,15 +205,29 @@ export function BoardTable({
                   </div>
                 ))}
                 <div role="row" className="flex" data-testid="group-footer">
-                  <div role="gridcell" aria-label={`${group.title} summary`} style={{ width: NAME_WIDTH }} className="sticky left-0 z-[2] shrink-0 bg-panel transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]" />
+                  <div
+                    role="gridcell"
+                    aria-label={`${group.title} summary`}
+                    style={{ width: NAME_WIDTH }}
+                    className="sticky left-0 z-[2] shrink-0 bg-panel transition-shadow duration-[var(--duration-fast)] group-data-[scrolled=true]/scroller:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.28)]"
+                  />
                   {rest.map((column) => (
-                    <div key={column.id} role="gridcell" style={{ width: column.width }} className="shrink-0 border-r border-b border-border-subtle">
+                    <div
+                      key={column.id}
+                      role="gridcell"
+                      style={{ width: column.width }}
+                      className="shrink-0 border-r border-b border-border-subtle"
+                    >
                       <CellSummary
                         column={column}
                         items={groupItems}
                         board={board}
                         users={USERS}
-                        onFilterLabel={column.type === 'status' || column.type === 'dropdown' ? (labelId) => setFilter({ key: column.key, labelId }) : undefined}
+                        onFilterLabel={
+                          column.type === 'status' || column.type === 'dropdown'
+                            ? (labelId) => setFilter({ key: column.key, labelId })
+                            : undefined
+                        }
                       />
                     </div>
                   ))}
@@ -188,11 +259,16 @@ export function StateMatrix({
   readonly density: CellDensity;
   readonly commit: Commit;
 }) {
-  const ordered = COLUMN_TYPES.map((type) => columns.find((column) => column.type === type)).filter((column): column is ColumnDto => Boolean(column));
+  const ordered = COLUMN_TYPES.map((type) => columns.find((column) => column.type === type)).filter(
+    (column): column is ColumnDto => Boolean(column),
+  );
   return (
     <div className="overflow-x-auto rounded-xl border border-border-subtle bg-panel shadow-xs">
       <div role="grid" aria-label="Cell states" className="min-w-[1080px]" data-testid="state-matrix">
-        <div role="row" className="grid grid-cols-[180px_repeat(5,minmax(160px,1fr))] border-b border-border-subtle bg-muted text-xs font-semibold text-fg-muted ">
+        <div
+          role="row"
+          className="grid grid-cols-[180px_repeat(5,minmax(160px,1fr))] border-b border-border-subtle bg-muted text-xs font-semibold text-fg-muted "
+        >
           <div role="columnheader" className="px-4 py-2.5">
             Type
           </div>
@@ -206,11 +282,25 @@ export function StateMatrix({
           const sized = { ...column, width: 180 };
           const cell = (target: ItemDto, extra: { forceHover?: boolean; readOnly?: boolean }) => (
             <div className="flex border-l border-border-subtle">
-              <Cell column={sized} item={target} board={board} users={USERS} density={density} tabIndex={-1} onCommit={(value) => commit(target, column, value)} {...extra} />
+              <Cell
+                column={sized}
+                item={target}
+                board={board}
+                users={USERS}
+                density={density}
+                tabIndex={-1}
+                onCommit={(value) => commit(target, column, value)}
+                {...extra}
+              />
             </div>
           );
           return (
-            <div role="row" key={column.id} data-type={column.type} className="grid grid-cols-[180px_repeat(5,minmax(160px,1fr))] border-b border-border-subtle last:border-b-0">
+            <div
+              role="row"
+              key={column.id}
+              data-type={column.type}
+              className="grid grid-cols-[180px_repeat(5,minmax(160px,1fr))] border-b border-border-subtle last:border-b-0"
+            >
               <div role="rowheader" className="flex items-center gap-2.5 px-4">
                 <ColumnTypeIcon type={column.type} variant="tile" size="md" />
                 <span className="flex min-w-0 flex-col">
@@ -232,24 +322,64 @@ export function StateMatrix({
 }
 
 /** Every editor rendered open on its popover surface. */
-export function EditorGrid({ columns, item, board, commit }: { readonly columns: readonly ColumnDto[]; readonly item: ItemDto; readonly board: CellBoard; readonly commit: Commit }) {
-  const editable = columns.filter((column) => !['progress', 'mirror', 'formula', 'last_updated', 'creation_log', 'item_id', 'button', 'checkbox', 'rating'].includes(column.type));
+export function EditorGrid({
+  columns,
+  item,
+  board,
+  commit,
+}: {
+  readonly columns: readonly ColumnDto[];
+  readonly item: ItemDto;
+  readonly board: CellBoard;
+  readonly commit: Commit;
+}) {
+  const editable = columns.filter(
+    (column) =>
+      ![
+        'progress',
+        'mirror',
+        'formula',
+        'last_updated',
+        'creation_log',
+        'item_id',
+        'button',
+        'checkbox',
+        'rating',
+      ].includes(column.type),
+  );
   return (
     <div className="columns-1 gap-4 md:columns-2 xl:columns-3" data-cell-scope="">
       {editable.map((column) => (
-        <figure key={column.id} className="mb-4 break-inside-avoid rounded-xl border border-border-subtle bg-sunken p-4">
+        <figure
+          key={column.id}
+          className="mb-4 break-inside-avoid rounded-xl border border-border-subtle bg-sunken p-4"
+        >
           <figcaption className="mb-3 flex items-center gap-2 text-sm font-medium text-fg">
             <ColumnTypeIcon type={column.type} variant="tile" size="sm" />
             {columnTypeLabel(column.type)} <span className="text-fg-muted">· {column.title}</span>
           </figcaption>
-          <CellEditorPreview column={column} item={item} board={board} users={USERS} onCommit={(value) => commit(item, column, value)} />
+          <CellEditorPreview
+            column={column}
+            item={item}
+            board={board}
+            users={USERS}
+            onCommit={(value) => commit(item, column, value)}
+          />
         </figure>
       ))}
     </div>
   );
 }
 
-export function LabelsSection({ columns, items, services }: { readonly columns: readonly ColumnDto[]; readonly items: readonly ItemDto[]; readonly services: CellServices }) {
+export function LabelsSection({
+  columns,
+  items,
+  services,
+}: {
+  readonly columns: readonly ColumnDto[];
+  readonly items: readonly ItemDto[];
+  readonly services: CellServices;
+}) {
   const status = columns.find((column) => column.type === 'status') as ColumnDto;
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
@@ -272,8 +402,9 @@ export function LabelsSection({ columns, items, services }: { readonly columns: 
       </div>
       <div className="flex flex-col items-start gap-3 rounded-xl border border-border-subtle bg-panel p-5 text-sm text-fg-secondary">
         <p>
-          Rename inline, pick a color from the token palette, drag the grip (or focus it and use Space + arrows) to reorder, mark the Done label, and delete. Deleting a label that
-          deals use asks where they should move first.
+          Rename inline, pick a color from the token palette, drag the grip (or focus it and use Space +
+          arrows) to reorder, mark the Done label, and delete. Deleting a label that deals use asks where they
+          should move first.
         </p>
         <Button variant="secondary" onClick={() => setOpen(true)} data-testid="open-edit-labels-dialog">
           Open “Edit labels” dialog

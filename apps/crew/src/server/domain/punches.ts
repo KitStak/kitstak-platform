@@ -12,7 +12,17 @@ import type { Executor } from '@/server/db';
 import { activity, areas, people, publishedShifts, punches, sites } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import type { BreakKind } from '@/lib/time/presets';
-import { currentRun, DOUBLE_TAP_SECONDS, isDoubleTap, OPEN_SHIFT_LIMIT_MINUTES, nextState, stateAfter, workDateForClockIn, type ClockState, type PunchKind } from '@/lib/time/segments';
+import {
+  currentRun,
+  DOUBLE_TAP_SECONDS,
+  isDoubleTap,
+  OPEN_SHIFT_LIMIT_MINUTES,
+  nextState,
+  stateAfter,
+  workDateForClockIn,
+  type ClockState,
+  type PunchKind,
+} from '@/lib/time/segments';
 import { wallClock, weekStartOf } from '@/lib/time/zone';
 import { publishedPersonShifts } from './schedule-core';
 import { rebuildTimeCards, type PunchRecord } from './time-cards';
@@ -64,11 +74,24 @@ export type PunchResult =
   | { readonly status: 'refused'; readonly reason: RefuseReason; readonly clock: ClockStatus };
 
 /** The punches of the open run: everything after the last clock out, up to `at`. */
-async function openRun(executor: Executor, orgId: string, personId: string, at: Date): Promise<PunchRecord[]> {
+async function openRun(
+  executor: Executor,
+  orgId: string,
+  personId: string,
+  at: Date,
+): Promise<PunchRecord[]> {
   const recent = await executor
     .select()
     .from(punches)
-    .where(and(eq(punches.orgId, orgId), eq(punches.personId, personId), isNull(punches.supersededAt), lte(punches.punchedAt, at), gt(punches.punchedAt, new Date(at.getTime() - 4 * 86_400_000))))
+    .where(
+      and(
+        eq(punches.orgId, orgId),
+        eq(punches.personId, personId),
+        isNull(punches.supersededAt),
+        lte(punches.punchedAt, at),
+        gt(punches.punchedAt, new Date(at.getTime() - 4 * 86_400_000)),
+      ),
+    )
     .orderBy(desc(punches.punchedAt), desc(punches.createdAt))
     .limit(40);
   const run: PunchRecord[] = [];
@@ -78,18 +101,32 @@ async function openRun(executor: Executor, orgId: string, personId: string, at: 
   }
   // A clock in more than 16 hours ago with no clock out is a forgotten clock out, not a shift still
   // going: that day keeps "No clock out" for a supervisor, and the person can clock in again today.
-  return currentRun(run, at.getTime(), (row) => row.kind as PunchKind, (row) => row.punchedAt.getTime());
+  return currentRun(
+    run,
+    at.getTime(),
+    (row) => row.kind as PunchKind,
+    (row) => row.punchedAt.getTime(),
+  );
 }
 
 function statusOf(run: readonly PunchRecord[], last: PunchRecord | null): ClockStatus {
   const state = stateAfter(run.map((row) => ({ kind: row.kind as PunchKind })));
   const firstIn = run.find((row) => row.kind === 'in') ?? null;
   const lastBreak = [...run].reverse().find((row) => row.kind === 'break_start') ?? null;
-  const lastWork = [...run].reverse().find((row) => row.kind === 'in' || row.kind === 'switch' || row.kind === 'break_end');
-  const areaRow = [...run].reverse().find((row) => (row.kind === 'in' || row.kind === 'switch') && row.areaId);
+  const lastWork = [...run]
+    .reverse()
+    .find((row) => row.kind === 'in' || row.kind === 'switch' || row.kind === 'break_end');
+  const areaRow = [...run]
+    .reverse()
+    .find((row) => (row.kind === 'in' || row.kind === 'switch') && row.areaId);
   return {
     state,
-    since: state === 'on_break' ? (lastBreak?.punchedAt ?? null) : state === 'working' ? (firstIn?.punchedAt ?? lastWork?.punchedAt ?? null) : null,
+    since:
+      state === 'on_break'
+        ? (lastBreak?.punchedAt ?? null)
+        : state === 'working'
+          ? (firstIn?.punchedAt ?? lastWork?.punchedAt ?? null)
+          : null,
     areaId: state === 'off' ? null : (areaRow?.areaId ?? null),
     breakKind: state === 'on_break' ? ((lastBreak?.breakKind ?? 'meal') as BreakKind) : null,
     workDate: state === 'off' ? null : (firstIn?.workDate ?? run[0]?.workDate ?? null),
@@ -98,12 +135,24 @@ function statusOf(run: readonly PunchRecord[], last: PunchRecord | null): ClockS
 }
 
 /** Where a person stands now (or at `at`). */
-export async function clockStatus(executor: Executor, orgId: string, personId: string, at: Date = new Date()): Promise<ClockStatus> {
+export async function clockStatus(
+  executor: Executor,
+  orgId: string,
+  personId: string,
+  at: Date = new Date(),
+): Promise<ClockStatus> {
   const run = await openRun(executor, orgId, personId, at);
   const [last] = await executor
     .select()
     .from(punches)
-    .where(and(eq(punches.orgId, orgId), eq(punches.personId, personId), isNull(punches.supersededAt), lte(punches.punchedAt, at)))
+    .where(
+      and(
+        eq(punches.orgId, orgId),
+        eq(punches.personId, personId),
+        isNull(punches.supersededAt),
+        lte(punches.punchedAt, at),
+      ),
+    )
     .orderBy(desc(punches.punchedAt))
     .limit(1);
   return statusOf(run, last ?? null);
@@ -120,7 +169,15 @@ async function findByRef(executor: Executor, orgId: string, input: PunchInput): 
   const [row] = await executor
     .select()
     .from(punches)
-    .where(and(eq(punches.orgId, orgId), eq(punches.clientRef, input.clientRef), input.deviceId ? eq(punches.deviceId, input.deviceId) : and(isNull(punches.deviceId), eq(punches.personId, input.personId))))
+    .where(
+      and(
+        eq(punches.orgId, orgId),
+        eq(punches.clientRef, input.clientRef),
+        input.deviceId
+          ? eq(punches.deviceId, input.deviceId)
+          : and(isNull(punches.deviceId), eq(punches.personId, input.personId)),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -129,31 +186,54 @@ async function findByRef(executor: Executor, orgId: string, input: PunchInput): 
 export async function recordPunch(tx: Executor, orgId: string, input: PunchInput): Promise<PunchResult> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-punch:${input.personId}`}))`);
   const existing = await findByRef(tx, orgId, input);
-  if (existing) return { status: 'duplicate', punch: existing, clock: await clockStatus(tx, orgId, input.personId) };
+  if (existing)
+    return { status: 'duplicate', punch: existing, clock: await clockStatus(tx, orgId, input.personId) };
 
-  const [site] = await tx.select({ timezone: sites.timezone, weekStart: sites.weekStart }).from(sites).where(and(eq(sites.orgId, orgId), eq(sites.id, input.siteId)));
+  const [site] = await tx
+    .select({ timezone: sites.timezone, weekStart: sites.weekStart })
+    .from(sites)
+    .where(and(eq(sites.orgId, orgId), eq(sites.id, input.siteId)));
   if (!site) throw new Error('A punch needs a site of this workspace.');
   const run = await openRun(tx, orgId, input.personId, input.at);
   const [last] = await tx
     .select()
     .from(punches)
-    .where(and(eq(punches.orgId, orgId), eq(punches.personId, input.personId), isNull(punches.supersededAt), lte(punches.punchedAt, new Date(input.at.getTime() + DOUBLE_TAP_SECONDS * 1000))))
+    .where(
+      and(
+        eq(punches.orgId, orgId),
+        eq(punches.personId, input.personId),
+        isNull(punches.supersededAt),
+        lte(punches.punchedAt, new Date(input.at.getTime() + DOUBLE_TAP_SECONDS * 1000)),
+      ),
+    )
     .orderBy(desc(punches.punchedAt))
     .limit(1);
   const before = statusOf(run, last ?? null);
-  if (last && isDoubleTap({ kind: last.kind as PunchKind, at: last.punchedAt }, input.kind, input.at)) return { status: 'already', clock: before };
+  if (last && isDoubleTap({ kind: last.kind as PunchKind, at: last.punchedAt }, input.kind, input.at))
+    return { status: 'already', clock: before };
 
   const flags = new Set(input.flags ?? []);
   if (nextState(before.state, input.kind) === null) {
-    if (!input.queued) return { status: 'refused', reason: refuseReason(before.state, input.kind), clock: before };
+    if (!input.queued)
+      return { status: 'refused', reason: refuseReason(before.state, input.kind), clock: before };
     flags.add('sequence');
   }
 
   let workDate: string;
   if (input.kind === 'in' || before.state === 'off') {
     const local = wallClock(input.at, site.timezone).date;
-    const near = await publishedPersonShifts(tx, orgId, [input.personId], addDays(local, -1), addDays(local, 2));
-    workDate = workDateForClockIn(input.at, near.filter((shift) => shift.siteId === input.siteId), site.timezone);
+    const near = await publishedPersonShifts(
+      tx,
+      orgId,
+      [input.personId],
+      addDays(local, -1),
+      addDays(local, 2),
+    );
+    workDate = workDateForClockIn(
+      input.at,
+      near.filter((shift) => shift.siteId === input.siteId),
+      site.timezone,
+    );
   } else workDate = before.workDate ?? wallClock(input.at, site.timezone).date;
 
   const weekStart = weekStartOf(workDate, site.weekStart);
@@ -167,7 +247,15 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
       verb: 'punch.refused_week_locked',
       entityType: 'person',
       entityId: input.personId,
-      after: { kind: input.kind, at: input.at.toISOString(), siteId: input.siteId, workDate, weekStart, source: input.source, queued: input.queued ?? false },
+      after: {
+        kind: input.kind,
+        at: input.at.toISOString(),
+        siteId: input.siteId,
+        workDate,
+        weekStart,
+        source: input.source,
+        queued: input.queued ?? false,
+      },
     });
     return { status: 'refused', reason: 'week_locked', clock: before };
   }
@@ -175,7 +263,10 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
   let areaId = input.areaId ?? null;
   if (!areaId && input.kind === 'switch') areaId = before.areaId;
   if (areaId) {
-    const [area] = await tx.select({ siteId: areas.siteId }).from(areas).where(and(eq(areas.orgId, orgId), eq(areas.id, areaId)));
+    const [area] = await tx
+      .select({ siteId: areas.siteId })
+      .from(areas)
+      .where(and(eq(areas.orgId, orgId), eq(areas.id, areaId)));
     if (!area || area.siteId !== input.siteId) areaId = null;
   }
 
@@ -208,23 +299,47 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
   await rebuildTimeCards(tx, orgId, input.personId, workDate);
   // A punch on a day the rollover already worked changes that day's attendance at once (SPEC 4.7).
   await recomputePersonDays(tx, orgId, input.personId, [workDate]);
-  return { status: 'saved', punch: punch!, clock: await clockStatus(tx, orgId, input.personId, new Date(Math.max(Date.now(), input.at.getTime()))) };
+  return {
+    status: 'saved',
+    punch: punch!,
+    clock: await clockStatus(tx, orgId, input.personId, new Date(Math.max(Date.now(), input.at.getTime()))),
+  };
 }
 
 /** The usual area for a clock in: today's shift area at this site, else the person's usual area. */
-export async function defaultArea(executor: Executor, orgId: string, personId: string, siteId: string, date: string): Promise<string | null> {
+export async function defaultArea(
+  executor: Executor,
+  orgId: string,
+  personId: string,
+  siteId: string,
+  date: string,
+): Promise<string | null> {
   const shifts = await publishedPersonShifts(executor, orgId, [personId], date, addDays(date, 1));
-  const [person] = await executor.select({ usualAreaId: people.usualAreaId }).from(people).where(and(eq(people.orgId, orgId), eq(people.id, personId)));
+  const [person] = await executor
+    .select({ usualAreaId: people.usualAreaId })
+    .from(people)
+    .where(and(eq(people.orgId, orgId), eq(people.id, personId)));
   const onShift = shifts.find((shift) => shift.siteId === siteId);
   if (onShift) {
-    const [row] = await executor.select({ areaId: publishedShifts.areaId }).from(publishedShifts).where(and(eq(publishedShifts.orgId, orgId), eq(publishedShifts.shiftId, onShift.shiftId))).limit(1);
+    const [row] = await executor
+      .select({ areaId: publishedShifts.areaId })
+      .from(publishedShifts)
+      .where(and(eq(publishedShifts.orgId, orgId), eq(publishedShifts.shiftId, onShift.shiftId)))
+      .limit(1);
     if (row?.areaId) return row.areaId;
   }
   return person?.usualAreaId ?? null;
 }
 
 /** True when the site's week is approved, so its punches and edits are locked (SPEC 4.6, trigger KC005). */
-export async function isWeekApproved(executor: Executor, orgId: string, siteId: string, weekStart: string): Promise<boolean> {
-  const result = await executor.execute(sql`SELECT crew.week_is_approved(${orgId}::uuid, ${siteId}::uuid, ${weekStart}::date) AS approved`);
+export async function isWeekApproved(
+  executor: Executor,
+  orgId: string,
+  siteId: string,
+  weekStart: string,
+): Promise<boolean> {
+  const result = await executor.execute(
+    sql`SELECT crew.week_is_approved(${orgId}::uuid, ${siteId}::uuid, ${weekStart}::date) AS approved`,
+  );
   return Boolean((result.rows[0] as { approved?: boolean } | undefined)?.approved);
 }

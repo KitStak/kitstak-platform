@@ -22,7 +22,10 @@ const USER = '22222222-2222-4222-8222-222222222222';
 const dialect = new PgDialect();
 
 /** A fake executor: answers each statement with the first handler whose pattern matches the SQL text. */
-function fakeDb(handlers: readonly [RegExp, (params: unknown[]) => unknown[]][], log: string[] = []): BridgeExecutor {
+function fakeDb(
+  handlers: readonly [RegExp, (params: unknown[]) => unknown[]][],
+  log: string[] = [],
+): BridgeExecutor {
   return {
     async execute(statement: SQL) {
       const { sql, params } = dialect.sqlToQuery(statement);
@@ -41,42 +44,94 @@ const present = (tables: readonly string[]): [RegExp, (params: unknown[]) => unk
 
 describe('resolveRole (SPEC 3.1)', () => {
   it('an explicit Crew role wins over the org role', () => {
-    const access = resolveRole({ explicit: { role: 'viewer', siteIds: null }, orgRole: 'owner', defaultMemberRole: 'supervisor' });
-    expect(access).toMatchObject({ role: 'viewer', source: 'explicit', canSeePay: false, canSeePrivate: false });
+    const access = resolveRole({
+      explicit: { role: 'viewer', siteIds: null },
+      orgRole: 'owner',
+      defaultMemberRole: 'supervisor',
+    });
+    expect(access).toMatchObject({
+      role: 'viewer',
+      source: 'explicit',
+      canSeePay: false,
+      canSeePrivate: false,
+    });
   });
 
   it('falls back to the org role: owner, admin, member gets the default, viewer and guest get none', () => {
-    expect(resolveRole({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' })).toMatchObject({ role: 'owner', source: 'org', canSeePay: true });
+    expect(resolveRole({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' })).toMatchObject({
+      role: 'owner',
+      source: 'org',
+      canSeePay: true,
+    });
     expect(resolveRole({ explicit: null, orgRole: 'admin', defaultMemberRole: 'none' }).role).toBe('admin');
     expect(resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: 'lead' }).role).toBe('lead');
     expect(resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: null }).role).toBe('none');
-    expect(resolveRole({ explicit: null, orgRole: 'viewer', defaultMemberRole: 'supervisor' }).role).toBe('none');
-    expect(resolveRole({ explicit: null, orgRole: 'guest', defaultMemberRole: 'supervisor' }).role).toBe('none');
+    expect(resolveRole({ explicit: null, orgRole: 'viewer', defaultMemberRole: 'supervisor' }).role).toBe(
+      'none',
+    );
+    expect(resolveRole({ explicit: null, orgRole: 'guest', defaultMemberRole: 'supervisor' }).role).toBe(
+      'none',
+    );
   });
 
   it('a default member role that is not allowed (payroll, owner) is ignored', () => {
-    expect(resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: 'payroll' }).role).toBe('none');
+    expect(resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: 'payroll' }).role).toBe(
+      'none',
+    );
     expect(resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: 'owner' }).role).toBe('none');
   });
 
   it('an unknown explicit role is ignored', () => {
-    expect(resolveRole({ explicit: { role: 'boss', siteIds: null }, orgRole: 'admin', defaultMemberRole: 'none' })).toMatchObject({ role: 'admin', source: 'org' });
+    expect(
+      resolveRole({ explicit: { role: 'boss', siteIds: null }, orgRole: 'admin', defaultMemberRole: 'none' }),
+    ).toMatchObject({ role: 'admin', source: 'org' });
   });
 
   it('site scope applies to supervisors and leads only', () => {
     const site = '33333333-3333-4333-8333-333333333333';
-    expect(resolveRole({ explicit: { role: 'supervisor', siteIds: [site] }, orgRole: 'member', defaultMemberRole: 'none' }).siteIds).toEqual([site]);
-    expect(resolveRole({ explicit: { role: 'lead', siteIds: [site] }, orgRole: 'member', defaultMemberRole: 'none' }).siteIds).toEqual([site]);
-    expect(resolveRole({ explicit: { role: 'payroll', siteIds: [site] }, orgRole: 'member', defaultMemberRole: 'none' }).siteIds).toBeNull();
-    expect(resolveRole({ explicit: { role: 'supervisor', siteIds: null }, orgRole: 'member', defaultMemberRole: 'none' }).siteIds).toBeNull();
+    expect(
+      resolveRole({
+        explicit: { role: 'supervisor', siteIds: [site] },
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).siteIds,
+    ).toEqual([site]);
+    expect(
+      resolveRole({
+        explicit: { role: 'lead', siteIds: [site] },
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).siteIds,
+    ).toEqual([site]);
+    expect(
+      resolveRole({
+        explicit: { role: 'payroll', siteIds: [site] },
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).siteIds,
+    ).toBeNull();
+    expect(
+      resolveRole({
+        explicit: { role: 'supervisor', siteIds: null },
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).siteIds,
+    ).toBeNull();
   });
 
   it('someone who is not in the org gets nothing, even with an explicit row', () => {
-    expect(resolveRole({ explicit: { role: 'owner', siteIds: null }, orgRole: null, defaultMemberRole: 'none' })).toEqual(NO_CREW_ACCESS);
+    expect(
+      resolveRole({ explicit: { role: 'owner', siteIds: null }, orgRole: null, defaultMemberRole: 'none' }),
+    ).toEqual(NO_CREW_ACCESS);
   });
 
   it('being linked to a person never grants a role', () => {
-    const access = resolveRole({ explicit: null, orgRole: 'member', defaultMemberRole: 'none', linkedPersonId: 'p1' });
+    const access = resolveRole({
+      explicit: null,
+      orgRole: 'member',
+      defaultMemberRole: 'none',
+      linkedPersonId: 'p1',
+    });
     expect(access).toMatchObject({ role: 'none', linkedPersonId: 'p1' });
   });
 });
@@ -107,8 +162,21 @@ describe('role helpers', () => {
     expect(parseOrgRole('deactivated:warehouse')).toBeNull();
     expect(crewRoleFromOrgRole('warehouse')).toBe('none');
     expect(crewRoleFromOrgRole('warehouse', 'lead')).toBe('lead');
-    expect(resolveRole({ explicit: null, orgRole: 'warehouse', defaultMemberRole: 'viewer', linkedPersonId: 'p1' })).toMatchObject({ role: 'viewer', source: 'org', linkedPersonId: 'p1' });
-    expect(resolveRole({ explicit: { role: 'supervisor', siteIds: ['s1'] }, orgRole: 'warehouse', defaultMemberRole: 'none' })).toMatchObject({ role: 'supervisor', siteIds: ['s1'], source: 'explicit' });
+    expect(
+      resolveRole({
+        explicit: null,
+        orgRole: 'warehouse',
+        defaultMemberRole: 'viewer',
+        linkedPersonId: 'p1',
+      }),
+    ).toMatchObject({ role: 'viewer', source: 'org', linkedPersonId: 'p1' });
+    expect(
+      resolveRole({
+        explicit: { role: 'supervisor', siteIds: ['s1'] },
+        orgRole: 'warehouse',
+        defaultMemberRole: 'none',
+      }),
+    ).toMatchObject({ role: 'supervisor', siteIds: ['s1'], source: 'explicit' });
   });
 });
 
@@ -138,7 +206,9 @@ describe('crewAvailability', () => {
 describe('resolveCrewAccess', () => {
   it('answers role none without the schema, without touching crew tables', async () => {
     const log: string[] = [];
-    expect(await resolveCrewAccess(fakeDb(present([]), log), { orgId: ORG, userId: USER })).toEqual(NO_CREW_ACCESS);
+    expect(await resolveCrewAccess(fakeDb(present([]), log), { orgId: ORG, userId: USER })).toEqual(
+      NO_CREW_ACCESS,
+    );
     expect(log.some((text) => /crew\.member_roles/.test(text))).toBe(false);
   });
 
@@ -149,17 +219,37 @@ describe('resolveCrewAccess', () => {
   it('resolves from the member, role and settings rows', async () => {
     const db = fakeDb([
       ...present(['crew.people']),
-      [/crew\.member_roles/, () => [{ org_role: 'member', crew_role: 'payroll', site_ids: null, default_member_role: 'none', person_id: 'p9' }]],
+      [
+        /crew\.member_roles/,
+        () => [
+          {
+            org_role: 'member',
+            crew_role: 'payroll',
+            site_ids: null,
+            default_member_role: 'none',
+            person_id: 'p9',
+          },
+        ],
+      ],
     ]);
-    expect(await resolveCrewAccess(db, { orgId: ORG, userId: USER })).toMatchObject({ role: 'payroll', canSeePay: true, canSeePrivate: true, source: 'explicit', linkedPersonId: 'p9' });
+    expect(await resolveCrewAccess(db, { orgId: ORG, userId: USER })).toMatchObject({
+      role: 'payroll',
+      canSeePay: true,
+      canSeePrivate: true,
+      source: 'explicit',
+      linkedPersonId: 'p9',
+    });
   });
 
   it('never throws on a failed read', async () => {
     const db = fakeDb([
       ...present(['crew.people']),
-      [/crew\.member_roles/, () => {
-        throw new Error('boom');
-      }],
+      [
+        /crew\.member_roles/,
+        () => {
+          throw new Error('boom');
+        },
+      ],
     ]);
     expect(await resolveCrewAccess(db, { orgId: ORG, userId: USER })).toEqual(NO_CREW_ACCESS);
   });
@@ -172,23 +262,42 @@ describe('getSetupSignals (SPEC 9)', () => {
 
   it('is null for a bad org id and on any error', async () => {
     expect(await getSetupSignals(fakeDb([]), { orgId: 'x' })).toBeNull();
-    const db = fakeDb([...present(['crew.people']), [/select exists/, () => {
-      throw new Error('boom');
-    }]]);
+    const db = fakeDb([
+      ...present(['crew.people']),
+      [
+        /select exists/,
+        () => {
+          throw new Error('boom');
+        },
+      ],
+    ]);
     expect(await getSetupSignals(db, { orgId: ORG })).toBeNull();
   });
 
   it('counts real people only and leaves later phase steps false until their tables exist; no Pulse means no connect step', async () => {
     const log: string[] = [];
     const db = fakeDb([...present(['crew.people']), [/select exists/, () => [{ ok: true }]]], log);
-    expect(await getSetupSignals(db, { orgId: ORG })).toEqual({ crew_people: true, crew_schedule: false, crew_kiosk: false, crew_approve: false, crew_connect: null });
+    expect(await getSetupSignals(db, { orgId: ORG })).toEqual({
+      crew_people: true,
+      crew_schedule: false,
+      crew_kiosk: false,
+      crew_approve: false,
+      crew_connect: null,
+    });
     const peopleQuery = log.find((text) => /from crew\.people/.test(text)) ?? '';
     expect(peopleQuery).toMatch(/is_sample = false/);
     expect(peopleQuery).toMatch(/deleted_at is null/);
   });
 
   it('reads each step once its table exists, the phone clock counts for the kiosk step', async () => {
-    const tables = ['crew.people', 'crew.schedule_weeks', 'crew.kiosk_devices', 'crew.punches', 'crew.week_approvals', 'pulse.time_punches'];
+    const tables = [
+      'crew.people',
+      'crew.schedule_weeks',
+      'crew.kiosk_devices',
+      'crew.punches',
+      'crew.week_approvals',
+      'pulse.time_punches',
+    ];
     const db = fakeDb([
       ...present(tables),
       [/from crew\.kiosk_devices/, () => [{ ok: false }]],
@@ -197,14 +306,23 @@ describe('getSetupSignals (SPEC 9)', () => {
       [/from pulse\.time_punches/, () => [{ ok: true }]],
       [/select exists/, () => [{ ok: true }]],
     ]);
-    expect(await getSetupSignals(db, { orgId: ORG })).toEqual({ crew_people: true, crew_schedule: true, crew_kiosk: true, crew_approve: false, crew_connect: true });
+    expect(await getSetupSignals(db, { orgId: ORG })).toEqual({
+      crew_people: true,
+      crew_schedule: true,
+      crew_kiosk: true,
+      crew_approve: false,
+      crew_connect: true,
+    });
   });
 
   it('reads the Pulse step through pulseDb when one is given, never through the caller handle', async () => {
     const crewLog: string[] = [];
     const pulseLog: string[] = [];
     const crew = fakeDb([...present(['crew.people']), [/select exists/, () => [{ ok: true }]]], crewLog);
-    const pulse = fakeDb([...present(['pulse.time_punches']), [/from pulse\.time_punches/, () => [{ ok: true }]]], pulseLog);
+    const pulse = fakeDb(
+      [...present(['pulse.time_punches']), [/from pulse\.time_punches/, () => [{ ok: true }]]],
+      pulseLog,
+    );
     expect((await getSetupSignals(crew, { orgId: ORG, pulseDb: pulse }))?.crew_connect).toBe(true);
     expect(crewLog.some((text) => /pulse/.test(text))).toBe(false);
     expect(pulseLog.some((text) => /from pulse\.time_punches/.test(text))).toBe(true);
@@ -212,7 +330,10 @@ describe('getSetupSignals (SPEC 9)', () => {
 
   it('counts a published week only when it is not sample data (Phase 2)', async () => {
     const log: string[] = [];
-    const db = fakeDb([...present(['crew.people', 'crew.schedule_weeks']), [/select exists/, () => [{ ok: true }]]], log);
+    const db = fakeDb(
+      [...present(['crew.people', 'crew.schedule_weeks']), [/select exists/, () => [{ ok: true }]]],
+      log,
+    );
     expect((await getSetupSignals(db, { orgId: ORG }))?.crew_schedule).toBe(true);
     const weekQuery = log.find((text) => /from crew\.schedule_weeks/.test(text)) ?? '';
     expect(weekQuery).toMatch(/status = 'published'/);

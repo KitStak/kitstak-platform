@@ -18,7 +18,14 @@ export interface ScrollFadeProps {
   readonly startInset?: number;
 }
 
-export function ScrollFade({ children, className, label, onOverflowChange, testId, startInset = 0 }: ScrollFadeProps) {
+export function ScrollFade({
+  children,
+  className,
+  label,
+  onOverflowChange,
+  testId,
+  startInset = 0,
+}: ScrollFadeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
 

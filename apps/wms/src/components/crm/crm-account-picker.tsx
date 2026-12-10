@@ -57,7 +57,9 @@ export function CrmAccountPicker({
       {search.isPending ? (
         <p className="text-sm text-secondary">Loading accounts…</p>
       ) : accounts.length === 0 ? (
-        <p className="text-sm text-secondary">{query.trim() ? 'No account matches.' : 'No accounts in the CRM yet.'}</p>
+        <p className="text-sm text-secondary">
+          {query.trim() ? 'No account matches.' : 'No accounts in the CRM yet.'}
+        </p>
       ) : (
         <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {accounts.map((account) => {
@@ -77,7 +79,13 @@ export function CrmAccountPicker({
                 >
                   <span className="truncate font-medium text-foreground">{account.name}</span>
                   <span className="shrink-0 text-xs text-secondary">
-                    {here ? 'Linked' : elsewhere ? 'Linked to another client' : busyId === account.id ? 'Linking…' : null}
+                    {here
+                      ? 'Linked'
+                      : elsewhere
+                        ? 'Linked to another client'
+                        : busyId === account.id
+                          ? 'Linking…'
+                          : null}
                   </span>
                 </button>
               </li>

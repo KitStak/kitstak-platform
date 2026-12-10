@@ -47,23 +47,38 @@ const sumScaled = (values: readonly string[], scale: number): string =>
   );
 
 function rollUp(workDate: string, rows: readonly ProductionEntryDTO[]): WorkDay {
-  const hours = fromScaled(rows.reduce((total, row) => total + hoursToScaled(row.hours), ZERO), HOURS_SCALE);
-  const setupHours = fromScaled(rows.reduce((total, row) => total + hoursToScaled(row.setupHours), ZERO), HOURS_SCALE);
+  const hours = fromScaled(
+    rows.reduce((total, row) => total + hoursToScaled(row.hours), ZERO),
+    HOURS_SCALE,
+  );
+  const setupHours = fromScaled(
+    rows.reduce((total, row) => total + hoursToScaled(row.setupHours), ZERO),
+    HOURS_SCALE,
+  );
   const people = rows.map((row) => row.headcount).filter((value): value is string => value !== null);
   const costs = rows.map((row) => row.laborCostCents).filter((value): value is number => value !== null);
   const laborCost = costs.length > 0 ? sumBy(costs, (value) => value) : null;
   const rate = laborCost !== null && Number(hours) > 0 ? perHourCents(laborCost, hours) : null;
   const hoursConfirmed = rows.every((row) => row.hoursConfirmed);
-  const unitsGood = fromScaled(rows.reduce((total, row) => total + quantityToScaled(row.unitsGood), ZERO), QUANTITY_SCALE);
+  const unitsGood = fromScaled(
+    rows.reduce((total, row) => total + quantityToScaled(row.unitsGood), ZERO),
+    QUANTITY_SCALE,
+  );
   return {
     workDate,
     rows,
     unitsGood,
-    unitsScrap: sumScaled(rows.map((row) => row.unitsScrap), QUANTITY_SCALE),
+    unitsScrap: sumScaled(
+      rows.map((row) => row.unitsScrap),
+      QUANTITY_SCALE,
+    ),
     headcount: people.length > 0 ? sumScaled(people, HEADCOUNT_SCALE) : null,
     hours,
     setupHours,
-    overtimeHours: sumScaled(rows.map((row) => row.overtimeHours), HOURS_SCALE),
+    overtimeHours: sumScaled(
+      rows.map((row) => row.overtimeHours),
+      HOURS_SCALE,
+    ),
     hoursConfirmed,
     laborCostCents: laborCost === null ? null : Number(laborCost),
     rateCents: rate === null ? null : Number(rate),
@@ -89,7 +104,9 @@ export function groupWorkDays(rows: readonly ProductionEntryDTO[]): WorkDay[] {
   const steady = (list: ProductionEntryDTO[]): ProductionEntryDTO[] =>
     [...list].sort(
       (a, b) =>
-        Number(b.unitsGood) - Number(a.unitsGood) || Number(b.hours) - Number(a.hours) || a.id.localeCompare(b.id),
+        Number(b.unitsGood) - Number(a.unitsGood) ||
+        Number(b.hours) - Number(a.hours) ||
+        a.id.localeCompare(b.id),
     );
   return [...byDate.entries()].map(([workDate, list]) => rollUp(workDate, steady(list)));
 }
@@ -169,7 +186,10 @@ export function planDayLines(input: {
 }
 
 /** The lines that put a day back exactly as it was read (Undo of an edit). Rows that are gone come back as new lines. */
-export function restoreDayLines(before: readonly ProductionEntryDTO[], liveIds: ReadonlySet<string>): DayLinePayload[] {
+export function restoreDayLines(
+  before: readonly ProductionEntryDTO[],
+  liveIds: ReadonlySet<string>,
+): DayLinePayload[] {
   return before.map((row) => ({
     id: liveIds.has(row.id) ? row.id : null,
     laborClassId: row.laborClassId,
@@ -188,13 +208,16 @@ export function restoreDayLines(before: readonly ProductionEntryDTO[], liveIds: 
   }));
 }
 
-const lineSlot = (line: Pick<LaborLineInput, 'laborClassId' | 'shift' | 'pmTaskId'>): string => `${line.laborClassId ?? ''}|${line.shift || 'day'}|${line.pmTaskId ?? ''}`;
+const lineSlot = (line: Pick<LaborLineInput, 'laborClassId' | 'shift' | 'pmTaskId'>): string =>
+  `${line.laborClassId ?? ''}|${line.shift || 'day'}|${line.pmTaskId ?? ''}`;
 
 /**
  * The index of every line whose labor class is on more than one line of the same shift. One day
  * holds one entry per labor class and shift, so a day line and a night line of one class are fine.
  */
-export function repeatedLaborLines(lines: readonly Pick<LaborLineInput, 'laborClassId' | 'shift' | 'pmTaskId'>[]): number[] {
+export function repeatedLaborLines(
+  lines: readonly Pick<LaborLineInput, 'laborClassId' | 'shift' | 'pmTaskId'>[],
+): number[] {
   const count = new Map<string, number>();
   for (const line of lines) count.set(lineSlot(line), (count.get(lineSlot(line)) ?? 0) + 1);
   return lines.flatMap((line, index) => ((count.get(lineSlot(line)) ?? 0) > 1 ? [index] : []));
@@ -211,7 +234,12 @@ export function shiftWords(shift: string | null | undefined): string | null {
  * One labor class line of a day in words, for the delete question and the lists: the class, the
  * shift when the day has more than one, and the hours. "Machine operator, night shift, 8 hours".
  */
-export function laborLineWords(row: Pick<ProductionEntryDTO, 'shift' | 'hours'>, className: string, dayHasShifts: boolean, formatHours: (hours: string) => string): string {
+export function laborLineWords(
+  row: Pick<ProductionEntryDTO, 'shift' | 'hours'>,
+  className: string,
+  dayHasShifts: boolean,
+  formatHours: (hours: string) => string,
+): string {
   const shift = dayHasShifts ? (shiftWords(row.shift) ?? 'Day shift').toLowerCase() : null;
   const hours = `${formatHours(row.hours)} ${Number(row.hours) === 1 ? 'hour' : 'hours'}`;
   return [className, shift, hours].filter(Boolean).join(', ');
@@ -232,7 +260,13 @@ export interface DaySaveBody {
 }
 
 export type DaySaveResult =
-  | { readonly ok: true; readonly entries: ProductionEntryDTO[]; readonly created: number; readonly updated: number; readonly removed: ProductionEntryDTO[] }
+  | {
+      readonly ok: true;
+      readonly entries: ProductionEntryDTO[];
+      readonly created: number;
+      readonly updated: number;
+      readonly removed: ProductionEntryDTO[];
+    }
   | {
       readonly ok: false;
       readonly code: string;
@@ -247,15 +281,35 @@ export type DaySaveResult =
 
 interface DaySaveWire {
   data?: { entries: ProductionEntryDTO[]; created: number; updated: number; removed: ProductionEntryDTO[] };
-  error?: { code: string; message: string; fields?: Record<string, string>; reason?: 'day_exists' | 'stale'; workDate?: string; fresh?: ProductionEntryDTO[] };
+  error?: {
+    code: string;
+    message: string;
+    fields?: Record<string, string>;
+    reason?: 'day_exists' | 'stale';
+    workDate?: string;
+    fresh?: ProductionEntryDTO[];
+  };
 }
 
 /** Saves a whole day through `PUT /api/v1/log/days`. A 409 comes back with the day as it is now. */
 export async function saveDay(body: DaySaveBody): Promise<DaySaveResult> {
-  const failed = (code: string, message: string): DaySaveResult => ({ ok: false, code, message, fields: {}, reason: null, workDate: null, fresh: [] });
+  const failed = (code: string, message: string): DaySaveResult => ({
+    ok: false,
+    code,
+    message,
+    fields: {},
+    reason: null,
+    workDate: null,
+    fresh: [],
+  });
   let response: Response;
   try {
-    response = await fetch('/api/v1/log/days', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch('/api/v1/log/days', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   } catch {
     return failed('NETWORK_ERROR', 'Check your connection and try again.');
   }
@@ -268,7 +322,15 @@ export async function saveDay(body: DaySaveBody): Promise<DaySaveResult> {
   if (response.ok && payload?.data) return { ok: true, ...payload.data };
   const error = payload?.error;
   if (!error) return failed('INTERNAL', 'Something went wrong on our side. Please try again.');
-  return { ok: false, code: error.code, message: error.message, fields: error.fields ?? {}, reason: error.reason ?? null, workDate: error.workDate ?? null, fresh: error.fresh ?? [] };
+  return {
+    ok: false,
+    code: error.code,
+    message: error.message,
+    fields: error.fields ?? {},
+    reason: error.reason ?? null,
+    workDate: error.workDate ?? null,
+    fresh: error.fresh ?? [],
+  };
 }
 
 /** One job on one day, with every labor type that worked it rolled up (a line of All entries). */

@@ -65,7 +65,10 @@ export function receipt(raw: unknown): EmailContent {
     preheader: `Paid on ${day(paidAt)}. Thank you.`,
     heading: `Receipt for ${money(paid)}`,
     blocks,
-    button: { label: 'View invoice', url: withOrgParam(`${portalUrl}/billing/invoices/${encodeURIComponent(invoiceId)}`, orgOf(payload)) },
+    button: {
+      label: 'View invoice',
+      url: withOrgParam(`${portalUrl}/billing/invoices/${encodeURIComponent(invoiceId)}`, orgOf(payload)),
+    },
     footer: billingFooter(orgName),
   };
 }
@@ -89,7 +92,10 @@ export function paymentFailed(raw: unknown): EmailContent {
   const asOf = writtenAt(payload);
   // A retry date that has passed is not a plan. Say "no more tries" only when there really is none.
   const retryAhead = nextRetryAt !== null && nextRetryAt.getTime() > asOf.getTime() ? nextRetryAt : null;
-  const button = { label: 'Update card', url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)) };
+  const button = {
+    label: 'Update card',
+    url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)),
+  };
 
   if (accessChangesAt.getTime() <= asOf.getTime()) {
     // The grace days are over: this try failed after the apps became view only. Nothing here asks
@@ -100,7 +106,10 @@ export function paymentFailed(raw: unknown): EmailContent {
     ];
     if (retryAhead) facts.push({ label: 'We try again on', value: day(retryAhead) });
     const blocks: EmailBlock[] = [
-      { kind: 'text', text: `We tried ${cardWords(last4)} again for ${money(amount)}. It did not go through.` },
+      {
+        kind: 'text',
+        text: `We tried ${cardWords(last4)} again for ${money(amount)}. It did not go through.`,
+      },
       { kind: 'text', text: `Your apps are view only now. Pay ${money(amount)} to turn them back on.` },
       { kind: 'facts', rows: facts },
       {
@@ -158,7 +167,10 @@ export function paymentActionRequired(raw: unknown): EmailContent {
       { kind: 'text', text: `We tried ${cardWords(last4)}. Nothing was charged yet.` },
       { kind: 'text', text: 'Open Billing and choose Pay now. Your bank will ask you to confirm.' },
     ],
-    button: { label: 'Approve payment', url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)) },
+    button: {
+      label: 'Approve payment',
+      url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)),
+    },
     footer: billingFooter(orgName),
   };
 }
@@ -169,7 +181,10 @@ export function graceEnding(raw: unknown): EmailContent {
   const portalUrl = portal(payload);
   const amount = cents(payload, 'amountDueCents');
   const accessChangesAt = date(payload, 'accessChangesAt');
-  const button = { label: 'Update card', url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)) };
+  const button = {
+    label: 'Update card',
+    url: billingLink(portalUrl, { to: 'fix_payment' }, undefined, orgOf(payload)),
+  };
   if (accessChangesAt.getTime() <= writtenAt(payload).getTime()) {
     // Sent late (a job that did not run on the day): the last day has passed, so say what is true now.
     return {

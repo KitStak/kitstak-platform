@@ -4,22 +4,42 @@
  * would reach the target margin. Prices of small things run under a cent, so every figure here is
  * an exact fraction from `@/lib/money`, rounded once at the end to 4 places.
  */
-import { FRAC_ZERO, frac, fracAdd, fracCmp, fracDiv, fracOf, fracSub, fracToNumber, fracToScaled, fromScaled, type Fraction } from '@/lib/money';
+import {
+  FRAC_ZERO,
+  frac,
+  fracAdd,
+  fracCmp,
+  fracDiv,
+  fracOf,
+  fracSub,
+  fracToNumber,
+  fracToScaled,
+  fromScaled,
+  type Fraction,
+} from '@/lib/money';
 import type { LaborClassDTO, ProfitRowDTO, VasServiceDTO } from '@/lib/types';
 
 /** Dollars as a decimal with up to 4 places ("0.0793"), or null. */
 export type Price = string | null;
 
-const toPrice = (value: Fraction | null): Price => (value === null ? null : fromScaled(fracToScaled(value, 4), 4));
-const dollars = (value: string | null | undefined): Fraction | null => (value === null || value === undefined || value === '' ? null : fracOf(value, 4));
-const cents = (value: number | null): Fraction | null => (value === null ? null : frac(BigInt(value), BigInt(100)));
-const marginOf = (price: Fraction | null, cost: Fraction | null): number | null => (price === null || cost === null || fracCmp(price, FRAC_ZERO) <= 0 ? null : fracToNumber(fracDiv(fracSub(price, cost), price), 4) * 10000);
+const toPrice = (value: Fraction | null): Price =>
+  value === null ? null : fromScaled(fracToScaled(value, 4), 4);
+const dollars = (value: string | null | undefined): Fraction | null =>
+  value === null || value === undefined || value === '' ? null : fracOf(value, 4);
+const cents = (value: number | null): Fraction | null =>
+  value === null ? null : frac(BigInt(value), BigInt(100));
+const marginOf = (price: Fraction | null, cost: Fraction | null): number | null =>
+  price === null || cost === null || fracCmp(price, FRAC_ZERO) <= 0
+    ? null
+    : fracToNumber(fracDiv(fracSub(price, cost), price), 4) * 10000;
 
-export type ServiceFlag = 'below_cost' | 'under_target' | 'no_price' | 'no_cost' | 'standard_below_cost' | 'standard_under_target';
+export type ServiceFlag =
+  'below_cost' | 'under_target' | 'no_price' | 'no_cost' | 'standard_below_cost' | 'standard_under_target';
 
 /** Shown in place of a margin when a service earned money and no cost of any kind is logged for it. */
 export const NO_COST_WORDS = 'No cost yet';
-export const NO_COST_REASON = 'No labor hours or parts are logged for this work, so Pulse does not know what it cost.';
+export const NO_COST_REASON =
+  'No labor hours or parts are logged for this work, so Pulse does not know what it cost.';
 /** Shown in place of a cost or a profit that Pulse does not know. Never $0.00, and never the revenue. */
 export const NOT_KNOWN = 'Not known';
 
@@ -56,7 +76,10 @@ export interface ServiceLine {
 }
 
 /** The real cost of an hour to use for a service: its own labor class, else the default class. */
-export function serviceRateCents(service: Pick<VasServiceDTO, 'defaultLaborClassId'>, classes: readonly LaborClassDTO[]): number | null {
+export function serviceRateCents(
+  service: Pick<VasServiceDTO, 'defaultLaborClassId'>,
+  classes: readonly LaborClassDTO[],
+): number | null {
   const own = classes.find((item) => item.id === service.defaultLaborClassId);
   const fallback = classes.find((item) => item.isDefault);
   return own?.currentLoadedRateCents ?? fallback?.currentLoadedRateCents ?? null;
@@ -68,13 +91,20 @@ export function serviceRateCents(service: Pick<VasServiceDTO, 'defaultLaborClass
  * person per hour at $27.00 an hour. Labor is 27 / 420 = $0.0643, so a label should cost $0.0793
  * and the margin at list price is (0.12 - 0.0793) / 0.12 = 33.9%.
  */
-export function serviceLine(service: VasServiceDTO, actual: ProfitRowDTO | undefined, rateCents: number | null, targetMarginBp: number): ServiceLine {
+export function serviceLine(
+  service: VasServiceDTO,
+  actual: ProfitRowDTO | undefined,
+  rateCents: number | null,
+  targetMarginBp: number,
+): ServiceLine {
   const price = dollars(service.defaultPrice);
   const parts = dollars(service.defaultCostPerUnit) ?? FRAC_ZERO;
   const pace = service.standardUph && Number(service.standardUph) > 0 ? fracOf(service.standardUph, 3) : null;
-  const labor = pace !== null && rateCents !== null ? fracDiv(frac(BigInt(rateCents), BigInt(100)), pace) : null;
+  const labor =
+    pace !== null && rateCents !== null ? fracDiv(frac(BigInt(rateCents), BigInt(100)), pace) : null;
   // With no pace or no rate, the standard cost is only the parts, and only when parts were typed in.
-  const standardCost = labor !== null ? fracAdd(parts, labor) : service.defaultCostPerUnit !== null ? parts : null;
+  const standardCost =
+    labor !== null ? fracAdd(parts, labor) : service.defaultCostPerUnit !== null ? parts : null;
   const standardMarginBp = marginOf(price, standardCost);
 
   const volume = actual ? Number(actual.unitsGood) : 0;
@@ -86,7 +116,8 @@ export function serviceLine(service: VasServiceDTO, actual: ProfitRowDTO | undef
   const marginBp = actual?.marginBp ?? null;
 
   const costMissing = Boolean(actual?.costMissing);
-  const hasActuals = revenuePerUnit !== null && costPerUnit !== null && fracCmp(revenuePerUnit, FRAC_ZERO) > 0;
+  const hasActuals =
+    revenuePerUnit !== null && costPerUnit !== null && fracCmp(revenuePerUnit, FRAC_ZERO) > 0;
   const priceMissing = price === null || fracCmp(price, FRAC_ZERO) <= 0;
   let flag: ServiceFlag | null = null;
   if (hasActuals && fracCmp(costPerUnit, revenuePerUnit) >= 0) flag = 'below_cost';
@@ -101,7 +132,10 @@ export function serviceLine(service: VasServiceDTO, actual: ProfitRowDTO | undef
 
   // With no cost logged, the real cost of one is not known: fall back to the standard cost.
   const basis = (costMissing ? null : costPerUnit) ?? standardCost;
-  const priceForTarget = basis !== null && targetMarginBp < 10000 && fracCmp(basis, FRAC_ZERO) > 0 ? fracDiv(basis, frac(BigInt(10000 - targetMarginBp), BigInt(10000))) : null;
+  const priceForTarget =
+    basis !== null && targetMarginBp < 10000 && fracCmp(basis, FRAC_ZERO) > 0
+      ? fracDiv(basis, frac(BigInt(10000 - targetMarginBp), BigInt(10000)))
+      : null;
 
   return {
     service,
@@ -124,8 +158,15 @@ export function serviceLine(service: VasServiceDTO, actual: ProfitRowDTO | undef
 }
 
 /** One plain sentence on why a service is flagged and what price would fix it. */
-export function flagSentence(line: ServiceLine, targetMarginBp: number, money: (price: Price) => string, percent: (bp: number | null) => string): string | null {
-  const fix = line.priceForTarget ? ` A price of ${money(line.priceForTarget)} would reach ${percent(targetMarginBp)}.` : '';
+export function flagSentence(
+  line: ServiceLine,
+  targetMarginBp: number,
+  money: (price: Price) => string,
+  percent: (bp: number | null) => string,
+): string | null {
+  const fix = line.priceForTarget
+    ? ` A price of ${money(line.priceForTarget)} would reach ${percent(targetMarginBp)}.`
+    : '';
   switch (line.flag) {
     case 'below_cost':
       return `Each ${unitWord(line.service.unitLabel)} cost ${money(line.costPerUnit)} to do and earned ${money(line.revenuePerUnit)}.${fix}`;
@@ -158,7 +199,11 @@ export function unitWord(unitLabel: string | null | undefined): string {
   return word;
 }
 
-export const BILLING_LABELS: Readonly<Record<string, string>> = { per_unit: 'Per unit', per_hour: 'Per hour', flat: 'Flat fee' };
+export const BILLING_LABELS: Readonly<Record<string, string>> = {
+  per_unit: 'Per unit',
+  per_hour: 'Per hour',
+  flat: 'Flat fee',
+};
 
 /** True for the flags that mean the price is too low. "No cost yet" is a gap in the data, not a price problem. */
 export function isUnderpriced(flag: ServiceFlag | null): boolean {

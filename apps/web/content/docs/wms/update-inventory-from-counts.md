@@ -38,14 +38,14 @@ Posted lines become **Inventory Updated**. When every line is posted, the plan b
 
 ## Rules the app enforces
 
-| Message | Cause |
-| --- | --- |
-| **A count variance requires a reason. Choose an adjustment reason.** | Any line with a difference needs a reason. |
-| **This warehouse requires a reason for cycle count updates** | The warehouse has **Count difference reason required** on. |
-| **Nothing is counted yet. Count at least one line first, or use Cancel to close the plan** | No line is counted. |
-| **No counted lines are waiting for an inventory update** | Every counted line is already posted or cancelled. |
-| **Inventory has already been updated for this count** | The plan is already posted. |
-| **Only counted lines can update inventory** | The selected line is not **Count Completed**. |
+| Message                                                                                    | Cause                                                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| **A count variance requires a reason. Choose an adjustment reason.**                       | Any line with a difference needs a reason.                 |
+| **This warehouse requires a reason for cycle count updates**                               | The warehouse has **Count difference reason required** on. |
+| **Nothing is counted yet. Count at least one line first, or use Cancel to close the plan** | No line is counted.                                        |
+| **No counted lines are waiting for an inventory update**                                   | Every counted line is already posted or cancelled.         |
+| **Inventory has already been updated for this count**                                      | The plan is already posted.                                |
+| **Only counted lines can update inventory**                                                | The selected line is not **Count Completed**.              |
 
 ## Create a recount
 

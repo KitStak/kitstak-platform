@@ -21,7 +21,20 @@ import { Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
 import { How } from '@/features/calculator/how';
-import { BulkAddDialog, Ledger, bulkProblem, isDate, readNumber, refreshAfterEntry, useLedgerActions, useLedgerRows, type BulkCells, type BulkColumn, type BulkRowResult, type LedgerColumn } from '@/features/costs/ledger-kit';
+import {
+  BulkAddDialog,
+  Ledger,
+  bulkProblem,
+  isDate,
+  readNumber,
+  refreshAfterEntry,
+  useLedgerActions,
+  useLedgerRows,
+  type BulkCells,
+  type BulkColumn,
+  type BulkRowResult,
+  type LedgerColumn,
+} from '@/features/costs/ledger-kit';
 import { readTarget, useEntryTargets } from '@/features/costs/targets';
 import { WarehouseContractLink, WarehouseSourceLink } from './entry-price-fix';
 import { useShell } from '@/features/shell/shell-context';
@@ -31,7 +44,12 @@ import { centsToNumber, sumBy } from '@/lib/money';
 import { shortDate } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
 import type { VasEntryDTO } from '@/lib/types';
-import { deleteVasEntryAction, restoreVasEntryAction, saveVasEntryAction, type SaveVasEntryActionInput } from '@/server/actions/entries';
+import {
+  deleteVasEntryAction,
+  restoreVasEntryAction,
+  saveVasEntryAction,
+  type SaveVasEntryActionInput,
+} from '@/server/actions/entries';
 import { saveVasEntriesBulkAction, type SaveVasEntriesBulkActionInput } from '@/server/actions/money-ops';
 
 export interface ServiceLedgerProps {
@@ -56,16 +74,33 @@ const fromWarehouse = (row: VasEntryDTO): boolean => row.source === 'wms';
 /** Where a row came from, when it was not typed in: a link back to the warehouse record when there is one. */
 function SourceMark({ row }: { readonly row: VasEntryDTO }) {
   if (row.source === 'manual') return null;
-  if (row.source !== 'wms') return <Badge tone="neutral">{row.source === 'csv' ? 'Imported' : 'Synced'}</Badge>;
+  if (row.source !== 'wms')
+    return <Badge tone="neutral">{row.source === 'csv' ? 'Imported' : 'Synced'}</Badge>;
   if (!row.sourceUrl) return <Badge tone="neutral">From the warehouse</Badge>;
   return <WarehouseSourceLink entry={row} testId={`service-source-${row.id}`} />;
 }
 
-export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, title = 'Extra services done', className }: ServiceLedgerProps) {
+export function ServiceLedger({
+  jobId,
+  clientId,
+  serviceId,
+  from,
+  to,
+  today,
+  title = 'Extra services done',
+  className,
+}: ServiceLedgerProps) {
   const shell = useShell();
   const queryClient = useQueryClient();
   const canEdit = shell.can('vas:manage');
-  const query = useVasEntries({ jobId, clientId: jobId ? undefined : clientId, serviceId, from, to, limit: 2000 });
+  const query = useVasEntries({
+    jobId,
+    clientId: jobId ? undefined : clientId,
+    serviceId,
+    from,
+    to,
+    limit: 2000,
+  });
   const services = useVasServices({ includeInactive: true });
   const overlay = useLedgerRows<VasEntryDTO>(query.data);
   const rows = overlay.rows;
@@ -73,15 +108,53 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
   const targets = useEntryTargets(showFor, { clients: true, jobs: true, clientId: clientId ?? null });
   const [bulk, setBulk] = useState(false);
   const refresh = () => refreshAfterEntry(queryClient);
-  const serviceById = useMemo(() => new Map((services.data ?? []).map((service) => [service.id, service])), [services.data]);
-  const serviceOptions = useMemo(() => (services.data ?? []).filter((service) => service.active).map((service) => ({ value: service.id, label: service.name })), [services.data]);
+  const serviceById = useMemo(
+    () => new Map((services.data ?? []).map((service) => [service.id, service])),
+    [services.data],
+  );
+  const serviceOptions = useMemo(
+    () =>
+      (services.data ?? [])
+        .filter((service) => service.active)
+        .map((service) => ({ value: service.id, label: service.name })),
+    [services.data],
+  );
 
-  const toInput = (row: VasEntryDTO): RowInput => ({ id: row.id, version: row.version, vasServiceId: row.vasServiceId, jobId: row.jobId, clientId: row.jobId ? null : row.clientId, workDate: row.workDate, quantity: row.quantity, unitPrice: row.unitPrice, laborClassId: row.laborClassId, headcount: row.headcount, hours: row.hours, overtimeHours: row.overtimeHours, materialCents: row.materialCents, note: row.note });
-  const actions = useLedgerActions<VasEntryDTO, RowInput>({ overlay, save: saveVasEntryAction, remove: deleteVasEntryAction, restore: restoreVasEntryAction, toInput, noun: 'entry', nouns: 'entries', refresh });
+  const toInput = (row: VasEntryDTO): RowInput => ({
+    id: row.id,
+    version: row.version,
+    vasServiceId: row.vasServiceId,
+    jobId: row.jobId,
+    clientId: row.jobId ? null : row.clientId,
+    workDate: row.workDate,
+    quantity: row.quantity,
+    unitPrice: row.unitPrice,
+    laborClassId: row.laborClassId,
+    headcount: row.headcount,
+    hours: row.hours,
+    overtimeHours: row.overtimeHours,
+    materialCents: row.materialCents,
+    note: row.note,
+  });
+  const actions = useLedgerActions<VasEntryDTO, RowInput>({
+    overlay,
+    save: saveVasEntryAction,
+    remove: deleteVasEntryAction,
+    restore: restoreVasEntryAction,
+    toInput,
+    noun: 'entry',
+    nouns: 'entries',
+    refresh,
+  });
 
   const columns = useMemo<LedgerColumn<VasEntryDTO>[]>(
     () => [
-      { id: 'workDate', header: 'Date', render: (row) => shortDate(row.workDate), editor: (row) => (fromWarehouse(row) ? null : { kind: 'date', value: row.workDate }) },
+      {
+        id: 'workDate',
+        header: 'Date',
+        render: (row) => shortDate(row.workDate),
+        editor: (row) => (fromWarehouse(row) ? null : { kind: 'date', value: row.workDate }),
+      },
       ...(showFor
         ? [
             {
@@ -89,7 +162,10 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
               header: 'For',
               render: (row: VasEntryDTO) =>
                 row.jobId && targets.jobNumber(row.jobId) ? (
-                  <Link href={routes.jobTab(targets.jobNumber(row.jobId) as string, 'money-in')} className="text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                  <Link
+                    href={routes.jobTab(targets.jobNumber(row.jobId) as string, 'money-in')}
+                    className="text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                  >
                     {targets.jobLabel(row.jobId)}
                   </Link>
                 ) : (
@@ -98,21 +174,81 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
             } satisfies LedgerColumn<VasEntryDTO>,
           ]
         : []),
-      ...(serviceId ? [] : [{ id: 'service', header: 'Service', primary: true, render: (row: VasEntryDTO) => serviceById.get(row.vasServiceId)?.name ?? 'A service', editor: (row: VasEntryDTO) => (fromWarehouse(row) ? null : { kind: 'select' as const, value: row.vasServiceId, options: (services.data ?? []).filter((service) => service.active || service.id === row.vasServiceId).map((service) => ({ value: service.id, label: service.name })) }) } satisfies LedgerColumn<VasEntryDTO>]),
-      { id: 'quantity', header: 'How many', numeric: true, primary: Boolean(serviceId), render: (row) => `${qty(row.quantity)} ${serviceById.get(row.vasServiceId)?.unitLabel ?? ''}`.trim(), editor: (row) => (fromWarehouse(row) ? null : { kind: 'number', value: String(Number(row.quantity)) }) },
-      { id: 'hours', header: 'Labor hours', numeric: true, render: (row) => (Number(row.hours) > 0 ? formatHours(row.hours) : <span className="text-fg-muted" data-empty-cell>None</span>), editor: (row) => ({ kind: 'number', value: String(Number(row.hours)) }) },
+      ...(serviceId
+        ? []
+        : [
+            {
+              id: 'service',
+              header: 'Service',
+              primary: true,
+              render: (row: VasEntryDTO) => serviceById.get(row.vasServiceId)?.name ?? 'A service',
+              editor: (row: VasEntryDTO) =>
+                fromWarehouse(row)
+                  ? null
+                  : {
+                      kind: 'select' as const,
+                      value: row.vasServiceId,
+                      options: (services.data ?? [])
+                        .filter((service) => service.active || service.id === row.vasServiceId)
+                        .map((service) => ({ value: service.id, label: service.name })),
+                    },
+            } satisfies LedgerColumn<VasEntryDTO>,
+          ]),
+      {
+        id: 'quantity',
+        header: 'How many',
+        numeric: true,
+        primary: Boolean(serviceId),
+        render: (row) => `${qty(row.quantity)} ${serviceById.get(row.vasServiceId)?.unitLabel ?? ''}`.trim(),
+        editor: (row) =>
+          fromWarehouse(row) ? null : { kind: 'number', value: String(Number(row.quantity)) },
+      },
+      {
+        id: 'hours',
+        header: 'Labor hours',
+        numeric: true,
+        render: (row) =>
+          Number(row.hours) > 0 ? (
+            formatHours(row.hours)
+          ) : (
+            <span className="text-fg-muted" data-empty-cell>
+              None
+            </span>
+          ),
+        editor: (row) => ({ kind: 'number', value: String(Number(row.hours)) }),
+      },
       ...(shell.seesMoney
         ? ([
-            { id: 'unitPrice', header: 'Price of one', numeric: true, render: (row) =>
+            {
+              id: 'unitPrice',
+              header: 'Price of one',
+              numeric: true,
+              render: (row) =>
                 row.noPrice ? (
-                  <span className="inline-flex items-center gap-1.5" data-testid={`service-no-price-${row.id}`}>
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    data-testid={`service-no-price-${row.id}`}
+                  >
                     <Badge tone="warning">No price yet</Badge>
                     {/* The cell itself is the edit button: say what a click does. */}
-                    {canEdit && !row.locked && !row.moneyHidden ? <span className="text-xs font-medium text-fg-link underline underline-offset-2">Set the price</span> : null}
+                    {canEdit && !row.locked && !row.moneyHidden ? (
+                      <span className="text-xs font-medium text-fg-link underline underline-offset-2">
+                        Set the price
+                      </span>
+                    ) : null}
                   </span>
                 ) : (
                   formatUnitPrice(row.unitPrice, { empty: 'Hidden' })
-                ), editor: (row) => (row.moneyHidden ? null : { kind: 'number', value: row.unitPrice === null ? '' : String(Number(row.unitPrice)), placeholder: '0.00' }) },
+                ),
+              editor: (row) =>
+                row.moneyHidden
+                  ? null
+                  : {
+                      kind: 'number',
+                      value: row.unitPrice === null ? '' : String(Number(row.unitPrice)),
+                      placeholder: '0.00',
+                    },
+            },
             {
               id: 'amount',
               header: 'Earned',
@@ -129,15 +265,56 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
                   {row.amountCents !== null || row.noPrice ? (
                     <How
                       title={`${serviceById.get(row.vasServiceId)?.name ?? 'Extra service'} on ${shortDate(row.workDate)}`}
-                      formula={serviceById.get(row.vasServiceId)?.billing === 'per_hour' ? 'Labor hours times the price of one hour.' : serviceById.get(row.vasServiceId)?.billing === 'flat' ? 'A flat price for the entry, whatever the count.' : 'How many were done times the price of one.'}
+                      formula={
+                        serviceById.get(row.vasServiceId)?.billing === 'per_hour'
+                          ? 'Labor hours times the price of one hour.'
+                          : serviceById.get(row.vasServiceId)?.billing === 'flat'
+                            ? 'A flat price for the entry, whatever the count.'
+                            : 'How many were done times the price of one.'
+                      }
                       lines={[
-                        { label: serviceById.get(row.vasServiceId)?.billing === 'per_hour' ? 'Labor hours' : 'How many', value: serviceById.get(row.vasServiceId)?.billing === 'per_hour' ? formatHours(row.hours) : qty(row.quantity), op: 'start' },
-                        { label: 'price of one', value: row.noPrice ? 'No price yet' : formatUnitPrice(row.unitPrice), op: 'times' },
+                        {
+                          label:
+                            serviceById.get(row.vasServiceId)?.billing === 'per_hour'
+                              ? 'Labor hours'
+                              : 'How many',
+                          value:
+                            serviceById.get(row.vasServiceId)?.billing === 'per_hour'
+                              ? formatHours(row.hours)
+                              : qty(row.quantity),
+                          op: 'start',
+                        },
+                        {
+                          label: 'price of one',
+                          value: row.noPrice ? 'No price yet' : formatUnitPrice(row.unitPrice),
+                          op: 'times',
+                        },
                         { label: 'earned', value: formatMoney(row.amountCents ?? 0), op: 'total' },
-                        ...(row.laborCostCents !== null ? [{ label: 'Labor cost of the hours', value: formatMoney(row.laborCostCents), op: 'note' as const }] : []),
-                        ...(row.materialCents !== null && row.materialCents > 0 ? [{ label: 'Material used', value: formatMoney(row.materialCents), op: 'note' as const }] : []),
+                        ...(row.laborCostCents !== null
+                          ? [
+                              {
+                                label: 'Labor cost of the hours',
+                                value: formatMoney(row.laborCostCents),
+                                op: 'note' as const,
+                              },
+                            ]
+                          : []),
+                        ...(row.materialCents !== null && row.materialCents > 0
+                          ? [
+                              {
+                                label: 'Material used',
+                                value: formatMoney(row.materialCents),
+                                op: 'note' as const,
+                              },
+                            ]
+                          : []),
                       ]}
-                      warnings={[...(row.noPrice ? ['This entry has no price, so the work earned nothing on paper.'] : []), ...(row.needsRate ? ['The hours have no labor rate, so their cost is missing.'] : [])]}
+                      warnings={[
+                        ...(row.noPrice
+                          ? ['This entry has no price, so the work earned nothing on paper.']
+                          : []),
+                        ...(row.needsRate ? ['The hours have no labor rate, so their cost is missing.'] : []),
+                      ]}
                       className="size-5"
                     />
                   ) : null}
@@ -186,11 +363,44 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
   const bulkColumns = useMemo<BulkColumn[]>(
     () => [
       { id: 'workDate', label: 'Date', kind: 'date', required: true, initial: today, width: '150px' },
-      ...(showFor ? [{ id: 'for', label: 'For', kind: 'select' as const, required: true, options: targets.options, width: '220px' }] : []),
-      ...(serviceId ? [] : [{ id: 'service', label: 'Service', kind: 'select' as const, required: true, options: serviceOptions, initial: serviceOptions[0]?.value, width: '180px' }]),
+      ...(showFor
+        ? [
+            {
+              id: 'for',
+              label: 'For',
+              kind: 'select' as const,
+              required: true,
+              options: targets.options,
+              width: '220px',
+            },
+          ]
+        : []),
+      ...(serviceId
+        ? []
+        : [
+            {
+              id: 'service',
+              label: 'Service',
+              kind: 'select' as const,
+              required: true,
+              options: serviceOptions,
+              initial: serviceOptions[0]?.value,
+              width: '180px',
+            },
+          ]),
       { id: 'quantity', label: 'How many', kind: 'number', required: true, placeholder: '0', width: '110px' },
       { id: 'hours', label: 'Labor hours', kind: 'number', placeholder: '0', width: '110px' },
-      ...(shell.seesMoney ? [{ id: 'unitPrice', label: 'Price of one', kind: 'number' as const, placeholder: 'Usual price', width: '120px' }] : []),
+      ...(shell.seesMoney
+        ? [
+            {
+              id: 'unitPrice',
+              label: 'Price of one',
+              kind: 'number' as const,
+              placeholder: 'Usual price',
+              width: '120px',
+            },
+          ]
+        : []),
     ],
     [showFor, targets.options, serviceOptions, serviceId, today, shell.seesMoney],
   );
@@ -207,12 +417,23 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
     const priceText = (cells.unitPrice ?? '').replace(/[$,]/g, '').trim();
     const typedPrice = priceText ? readNumber(priceText, 4) : null;
     if (priceText && typedPrice === null) errors.unitPrice = 'Type a price, like 0.35.';
-    const target = showFor ? readTarget(cells.for ?? '') : { jobId: jobId ?? null, clientId: jobId ? null : (clientId ?? null) };
+    const target = showFor
+      ? readTarget(cells.for ?? '')
+      : { jobId: jobId ?? null, clientId: jobId ? null : (clientId ?? null) };
     if (!target || (!target.jobId && !target.clientId)) errors.for = 'Pick a job or a client.';
     if (Object.keys(errors).length > 0 || !target || quantity === null || hours === null) return { errors };
     // An empty price takes the usual price of the service. No usual price means "no price yet".
     const price = typedPrice ?? serviceById.get(service)?.defaultPrice ?? null;
-    return { input: { ...target, vasServiceId: service, workDate: cells.workDate as string, quantity, hours, unitPrice: price } };
+    return {
+      input: {
+        ...target,
+        vasServiceId: service,
+        workDate: cells.workDate as string,
+        quantity,
+        hours,
+        unitPrice: price,
+      },
+    };
   };
 
   const earned = sumBy(rows, (row) => row.amountCents);
@@ -225,13 +446,26 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
         <span className="flex flex-wrap items-center gap-2">
           {title}
           {rows.length > 0 && shell.seesMoney ? (
-            <span className="flex items-center gap-1 text-sm font-normal text-fg-secondary tabular-nums" data-testid="service-total">
+            <span
+              className="flex items-center gap-1 text-sm font-normal text-fg-secondary tabular-nums"
+              data-testid="service-total"
+            >
               {formatMoney(centsToNumber(earned))} earned
               <How
                 title={`${title} in this list`}
                 formula="What every entry earned, added up. An entry with no price earns nothing until you give it one."
-                lines={[{ label: `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`, value: formatMoney(centsToNumber(earned)), op: 'total' }]}
-                warnings={noPrice > 0 ? [`${noPrice} ${noPrice === 1 ? 'entry has' : 'entries have'} no price yet.`] : []}
+                lines={[
+                  {
+                    label: `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`,
+                    value: formatMoney(centsToNumber(earned)),
+                    op: 'total',
+                  },
+                ]}
+                warnings={
+                  noPrice > 0
+                    ? [`${noPrice} ${noPrice === 1 ? 'entry has' : 'entries have'} no price yet.`]
+                    : []
+                }
               />
             </span>
           ) : null}
@@ -240,7 +474,13 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
       }
       action={
         canEdit && rows.length > 0 && !noServices ? (
-          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="service-add">
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() => setBulk(true)}
+            data-testid="service-add"
+          >
             Add entries
           </Button>
         ) : null
@@ -255,7 +495,9 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
         columns={columns}
         rows={rows}
         loading={query.isLoading || services.isLoading || (showFor && targets.loading)}
-        error={query.isError ? (query.error instanceof Error ? query.error.message : 'Please try again.') : null}
+        error={
+          query.isError ? (query.error instanceof Error ? query.error.message : 'Please try again.') : null
+        }
         onRetry={() => void query.refetch()}
         empty={
           <Teach
@@ -263,22 +505,39 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
             icon={Sparkles}
             title="No extra services logged yet"
             why="Extra services are the paid work around a job: relabeling, rework, inserts, special packing. Log how many were done and the labor they took, and Pulse shows what each service earns and costs, so you know which ones are worth selling."
-            points={['How many, the price of one, and the labor hours', 'An entry with no price is flagged until you set one', 'Each service gets its own profit and margin']}
+            points={[
+              'How many, the price of one, and the labor hours',
+              'An entry with no price is flagged until you set one',
+              'Each service gets its own profit and margin',
+            ]}
             actions={
               noServices ? (
                 <ButtonLink href={routes.services()}>Set up extra services</ButtonLink>
               ) : canEdit ? (
-                <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="service-add-empty">
+                <Button
+                  variant="secondary"
+                  onClick={() => setBulk(true)}
+                  leadingIcon={<Plus aria-hidden />}
+                  data-testid="service-add-empty"
+                >
                   Add entries
                 </Button>
               ) : null
             }
-            footnote={noServices ? 'You need at least one extra service in your list before you can log one.' : canEdit ? undefined : 'Ask a manager to log extra services.'}
+            footnote={
+              noServices
+                ? 'You need at least one extra service in your list before you can log one.'
+                : canEdit
+                  ? undefined
+                  : 'Ask a manager to log extra services.'
+            }
             testId="service-empty"
           />
         }
         canEdit={canEdit}
-        rowName={(row) => `${serviceById.get(row.vasServiceId)?.name ?? 'the service'} on ${shortDate(row.workDate)}`}
+        rowName={(row) =>
+          `${serviceById.get(row.vasServiceId)?.name ?? 'the service'} on ${shortDate(row.workDate)}`
+        }
         onCommit={onCommit}
         onDelete={(picked) => void actions.removeRows(picked)}
         rowBadges={(row) => <SourceMark row={row} />}

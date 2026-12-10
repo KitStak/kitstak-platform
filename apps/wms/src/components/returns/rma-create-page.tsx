@@ -474,7 +474,8 @@ function ShippingStep({
             }
           />
           <p id="rma-code-hint" className={`text-2xs ${codeErr ? 'text-danger' : 'text-secondary'}`}>
-            {codeErr ?? "Optional. Type the client's own return number, or leave blank for the next RMA code."}
+            {codeErr ??
+              "Optional. Type the client's own return number, or leave blank for the next RMA code."}
           </p>
         </div>
         <div className="flex flex-col justify-center">

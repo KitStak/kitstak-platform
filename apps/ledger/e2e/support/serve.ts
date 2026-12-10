@@ -16,7 +16,15 @@
  */
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { contentKey, REPO_ROOT } from './content-key';
@@ -42,13 +50,24 @@ function checked(target: Target): Target {
 
 const [argApp = '', argPort = '', argDist = ''] = process.argv.slice(2);
 const ownKeys = (process.env.E2E_SERVE_SET ?? '').split(',').filter(Boolean);
-const self = checked({ app: argApp, port: argPort, dist: argDist, env: Object.fromEntries(ownKeys.map((name) => [name, process.env[name] ?? ''])) });
+const self = checked({
+  app: argApp,
+  port: argPort,
+  dist: argDist,
+  env: Object.fromEntries(ownKeys.map((name) => [name, process.env[name] ?? ''])),
+});
 /** Playwright's environment without what the config set for this server. */
-const base: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !ownKeys.includes(name) && !name.startsWith('E2E_SERVE') && name !== 'E2E_BUILD_ALL')) as NodeJS.ProcessEnv;
+const base: NodeJS.ProcessEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([name]) => !ownKeys.includes(name) && !name.startsWith('E2E_SERVE') && name !== 'E2E_BUILD_ALL',
+  ),
+) as NodeJS.ProcessEnv;
 
 const appDir = (target: Target): string => path.join(ROOT, 'apps', target.app);
-const distDir = (target: Target): string => path.join(appDir(target), '.next', target.dist.slice('.next-'.length));
-const nextBin = (target: Target): string => createRequire(path.join(appDir(target), 'package.json')).resolve('next/dist/bin/next');
+const distDir = (target: Target): string =>
+  path.join(appDir(target), '.next', target.dist.slice('.next-'.length));
+const nextBin = (target: Target): string =>
+  createRequire(path.join(appDir(target), 'package.json')).resolve('next/dist/bin/next');
 const label = (target: Target): string => `[e2e ${target.app}:${target.port}]`;
 
 /**
@@ -61,7 +80,9 @@ function envFor(target: Target): NodeJS.ProcessEnv {
   const next: NodeJS.ProcessEnv = { ...base, ...target.env, NEXT_DIST_DIR: target.dist };
   if (target.app === 'ledger') return next;
   const ledgerEnv = path.join(ROOT, 'apps', 'ledger', '.env.local');
-  const keys = existsSync(ledgerEnv) ? [...readFileSync(ledgerEnv, 'utf8').matchAll(/^﻿?\s*([A-Z0-9_]+)\s*=/gm)].map((match) => match[1]!) : [];
+  const keys = existsSync(ledgerEnv)
+    ? [...readFileSync(ledgerEnv, 'utf8').matchAll(/^﻿?\s*([A-Z0-9_]+)\s*=/gm)].map((match) => match[1]!)
+    : [];
   for (const name of keys) if (!(name in target.env)) delete next[name];
   return next;
 }
@@ -76,15 +97,26 @@ const sourceHashes = new Map<string, string>();
 function sourceHash(app: string): string {
   const known = sourceHashes.get(app);
   if (known) return known;
-  const others = readdirSync(path.join(ROOT, 'apps')).filter((name) => name !== app).map((name) => `:(exclude)apps/${name}`);
-  const digest = contentKey(['.', ':(exclude,glob)**/next-env.d.ts', `:(exclude)apps/${app}/e2e`, `:(exclude)apps/${app}/playwright.config.ts`, ...others]);
+  const others = readdirSync(path.join(ROOT, 'apps'))
+    .filter((name) => name !== app)
+    .map((name) => `:(exclude)apps/${name}`);
+  const digest = contentKey([
+    '.',
+    ':(exclude,glob)**/next-env.d.ts',
+    `:(exclude)apps/${app}/e2e`,
+    `:(exclude)apps/${app}/playwright.config.ts`,
+    ...others,
+  ]);
   sourceHashes.set(app, digest);
   return digest;
 }
 
 function buildKey(target: Target): string {
   const hash = createHash('sha256').update(sourceHash(target.app));
-  for (const [name, value] of Object.entries(envFor(target)).filter(([name]) => name.startsWith('NEXT_PUBLIC_')).sort()) hash.update(`${name}=${value}\n`);
+  for (const [name, value] of Object.entries(envFor(target))
+    .filter(([name]) => name.startsWith('NEXT_PUBLIC_'))
+    .sort())
+    hash.update(`${name}=${value}\n`);
   return hash.digest('hex');
 }
 
@@ -92,17 +124,27 @@ function isCurrent(target: Target): boolean {
   const keyFile = path.join(distDir(target), 'e2e-build-key');
   // E2E_REBUILD forces the builds once, in the server that builds them all.
   if (process.env.E2E_REBUILD === '1' && process.env.E2E_BUILD_ALL) return false;
-  return existsSync(keyFile) && existsSync(path.join(distDir(target), 'BUILD_ID')) && readFileSync(keyFile, 'utf8').trim() === buildKey(target);
+  return (
+    existsSync(keyFile) &&
+    existsSync(path.join(distDir(target), 'BUILD_ID')) &&
+    readFileSync(keyFile, 'utf8').trim() === buildKey(target)
+  );
 }
 
 function build(target: Target): Promise<void> {
   const log = `${distDir(target)}.build.log`;
   mkdirSync(path.dirname(log), { recursive: true });
-  process.stderr.write(`${label(target)} next build into ${path.relative(appDir(target), distDir(target))}\n`);
+  process.stderr.write(
+    `${label(target)} next build into ${path.relative(appDir(target), distDir(target))}\n`,
+  );
   const started = Date.now();
   const out = openSync(log, 'w');
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [nextBin(target), 'build'], { cwd: appDir(target), env: envFor(target), stdio: ['ignore', out, out] });
+    const child = spawn(process.execPath, [nextBin(target), 'build'], {
+      cwd: appDir(target),
+      env: envFor(target),
+      stdio: ['ignore', out, out],
+    });
     child.on('exit', (code) => {
       closeSync(out);
       if (code !== 0) {
@@ -126,9 +168,15 @@ async function buildStale(targets: readonly Target[]): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const all = process.env.E2E_BUILD_ALL ? (JSON.parse(process.env.E2E_BUILD_ALL) as Target[]).map(checked) : [];
+  const all = process.env.E2E_BUILD_ALL
+    ? (JSON.parse(process.env.E2E_BUILD_ALL) as Target[]).map(checked)
+    : [];
   await buildStale(all.length > 0 ? all : [self]);
-  const server = spawn(process.execPath, [nextBin(self), 'start', '-p', self.port], { cwd: appDir(self), env: envFor(self), stdio: 'inherit' });
+  const server = spawn(process.execPath, [nextBin(self), 'start', '-p', self.port], {
+    cwd: appDir(self),
+    env: envFor(self),
+    stdio: 'inherit',
+  });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
   server.on('exit', (code) => process.exit(code ?? 1));
 }

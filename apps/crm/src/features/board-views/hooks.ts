@@ -4,7 +4,15 @@
  * writer (optimistic, persisted per view) and an optimistic cell writer whose failure toast
  * offers Retry.
  */
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast as sonnerToast } from 'sonner';
 import { useApi, useBoard, useOrgId } from '@/lib/hooks';
@@ -24,7 +32,10 @@ export function useViewModel(boardId: string, view: ViewDto) {
     () => (payload?.columns ?? []).filter((column) => column.scope === 'item'),
     [payload?.columns],
   );
-  const groups = useMemo(() => (payload?.groups ?? []).filter((group) => !group.archivedAt), [payload?.groups]);
+  const groups = useMemo(
+    () => (payload?.groups ?? []).filter((group) => !group.archivedAt),
+    [payload?.groups],
+  );
   const allItems = useMemo(
     () => (payload?.items ?? []).filter((item) => !item.parentItemId && !item.archivedAt && !item.deletedAt),
     [payload?.items],
@@ -77,9 +88,25 @@ export function useViewConfig<T extends Record<string, unknown>>(
   const [saving, setSaving] = useState(false);
   const current = (view.config[namespace] ?? {}) as T;
   const serverOwnedKey = (options.serverOwned ?? []).join(',');
-  const contextRef = useRef({ api, queryClient, orgId, boardId, viewId: view.id, namespace, serverOwned: serverOwnedKey });
+  const contextRef = useRef({
+    api,
+    queryClient,
+    orgId,
+    boardId,
+    viewId: view.id,
+    namespace,
+    serverOwned: serverOwnedKey,
+  });
   useEffect(() => {
-    contextRef.current = { api, queryClient, orgId, boardId, viewId: view.id, namespace, serverOwned: serverOwnedKey };
+    contextRef.current = {
+      api,
+      queryClient,
+      orgId,
+      boardId,
+      viewId: view.id,
+      namespace,
+      serverOwned: serverOwnedKey,
+    };
   }, [api, queryClient, orgId, boardId, view.id, namespace, serverOwnedKey]);
 
   // One writer per hook instance, created lazily from event handlers (never during render).
@@ -97,8 +124,12 @@ export function useViewConfig<T extends Record<string, unknown>>(
       onSettled: (result) => {
         const ctx = contextRef.current;
         const fresh = result as ViewDto;
-        ctx.queryClient.setQueryData(queryKeys.boardPayload(ctx.orgId, ctx.boardId), (payload: { views: ViewDto[] } | undefined) =>
-          payload ? { ...payload, views: payload.views.map((entry) => (entry.id === fresh.id ? fresh : entry)) } : payload,
+        ctx.queryClient.setQueryData(
+          queryKeys.boardPayload(ctx.orgId, ctx.boardId),
+          (payload: { views: ViewDto[] } | undefined) =>
+            payload
+              ? { ...payload, views: payload.views.map((entry) => (entry.id === fresh.id ? fresh : entry)) }
+              : payload,
         );
       },
       onError: (error) => {
@@ -115,18 +146,24 @@ export function useViewConfig<T extends Record<string, unknown>>(
       const base = (view.config[namespace] ?? {}) as Record<string, unknown>;
       const next = getWriter().edit(base, patch as Record<string, unknown>, saveOptions.immediate);
       // Optimistic local echo so the view reacts instantly even while the write is debounced.
-      queryClient.setQueryData(queryKeys.boardPayload(orgId, boardId), (payload: { views: ViewDto[] } | undefined) =>
-        payload
-          ? {
-              ...payload,
-              views: payload.views.map((entry) => {
-                if (entry.id !== view.id) return entry;
-                const stored = (entry.config[namespace] ?? {}) as Record<string, unknown>;
-                const kept = Object.fromEntries((options.serverOwned ?? []).filter((key) => key in stored).map((key) => [key, stored[key]]));
-                return { ...entry, config: { ...entry.config, [namespace]: { ...next, ...kept } } };
-              }),
-            }
-          : payload,
+      queryClient.setQueryData(
+        queryKeys.boardPayload(orgId, boardId),
+        (payload: { views: ViewDto[] } | undefined) =>
+          payload
+            ? {
+                ...payload,
+                views: payload.views.map((entry) => {
+                  if (entry.id !== view.id) return entry;
+                  const stored = (entry.config[namespace] ?? {}) as Record<string, unknown>;
+                  const kept = Object.fromEntries(
+                    (options.serverOwned ?? [])
+                      .filter((key) => key in stored)
+                      .map((key) => [key, stored[key]]),
+                  );
+                  return { ...entry, config: { ...entry.config, [namespace]: { ...next, ...kept } } };
+                }),
+              }
+            : payload,
       );
     },
     [boardId, getWriter, namespace, options.serverOwned, orgId, queryClient, view.config, view.id],
@@ -183,7 +220,10 @@ export function useCellWriter(boardId: string) {
 }
 
 /** Element size via ResizeObserver (charts need explicit pixel sizes). Returns [measure, size]. */
-export function useElementSize<T extends HTMLElement>(): readonly [(element: T | null) => void, { width: number; height: number }] {
+export function useElementSize<T extends HTMLElement>(): readonly [
+  (element: T | null) => void,
+  { width: number; height: number },
+] {
   const [node, setNode] = useState<T | null>(null);
   const measure = useCallback((element: T | null) => setNode(element), []);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -214,7 +254,11 @@ function subscribeReduced(onChange: () => void): () => void {
 
 /** True when the user prefers reduced motion. */
 export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED_QUERY).matches, () => false);
+  return useSyncExternalStore(
+    subscribeReduced,
+    () => window.matchMedia(REDUCED_QUERY).matches,
+    () => false,
+  );
 }
 
 /** True while a CSS media query matches (false during SSR). */
@@ -227,7 +271,11 @@ export function useMediaQuery(query: string): boolean {
     },
     [query],
   );
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }
 
 const SHORTCUTS_KEY = 'ks.boardViews.shortcuts';

@@ -34,35 +34,87 @@ export function BuildFormPanel({ program, fields, mapping, onMapping, onField }:
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">Kit question</span>
-            <Select aria-label="Kit question" value={mapping?.variantFieldId} placeholder="Pick a question" onValueChange={(variantFieldId) => onMapping({ ...mapping, variantFieldId })} options={choices.variant.map((field) => ({ value: field.id, label: label(field, fields.indexOf(field)), description: field.type === 'select' ? 'A list of kits' : 'A typed SKU' }))} />
+            <Select
+              aria-label="Kit question"
+              value={mapping?.variantFieldId}
+              placeholder="Pick a question"
+              onValueChange={(variantFieldId) => onMapping({ ...mapping, variantFieldId })}
+              options={choices.variant.map((field) => ({
+                value: field.id,
+                label: label(field, fields.indexOf(field)),
+                description: field.type === 'select' ? 'A list of kits' : 'A typed SKU',
+              }))}
+            />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">How many question</span>
-            <Select aria-label="How many question" value={mapping?.qtyFieldId} placeholder="Pick a question" onValueChange={(qtyFieldId) => onMapping({ ...mapping, qtyFieldId })} options={choices.qty.map((field) => ({ value: field.id, label: label(field, fields.indexOf(field)) }))} />
+            <Select
+              aria-label="How many question"
+              value={mapping?.qtyFieldId}
+              placeholder="Pick a question"
+              onValueChange={(qtyFieldId) => onMapping({ ...mapping, qtyFieldId })}
+              options={choices.qty.map((field) => ({
+                value: field.id,
+                label: label(field, fields.indexOf(field)),
+              }))}
+            />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">Day question</span>
-            <Select aria-label="Day question" value={mapping?.dateFieldId ?? 'none'} onValueChange={(dateFieldId) => onMapping({ ...mapping, dateFieldId: dateFieldId === 'none' ? undefined : dateFieldId })} options={[{ value: 'none', label: 'The next work day' }, ...choices.date.map((field) => ({ value: field.id, label: label(field, fields.indexOf(field)) }))]} />
+            <Select
+              aria-label="Day question"
+              value={mapping?.dateFieldId ?? 'none'}
+              onValueChange={(dateFieldId) =>
+                onMapping({ ...mapping, dateFieldId: dateFieldId === 'none' ? undefined : dateFieldId })
+              }
+              options={[
+                { value: 'none', label: 'The next work day' },
+                ...choices.date.map((field) => ({
+                  value: field.id,
+                  label: label(field, fields.indexOf(field)),
+                })),
+              ]}
+            />
           </label>
         </div>
-        {problem ? <p role="alert" className="text-sm font-medium text-warning-text">{problem}</p> : null}
+        {problem ? (
+          <p role="alert" className="text-sm font-medium text-warning-text">
+            {problem}
+          </p>
+        ) : null}
         {variantField?.type === 'select' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-sunken/60 px-3 py-2">
             <span className="text-sm text-fg-secondary">
-              {variantField.options?.length ?? 0} kits in the list{variants.data ? ` · the program has ${variants.data.length} active` : ''}
+              {variantField.options?.length ?? 0} kits in the list
+              {variants.data ? ` · the program has ${variants.data.length} active` : ''}
             </span>
             <Button
               size="sm"
               variant="secondary"
               leadingIcon={<RefreshCw aria-hidden />}
               disabled={!variants.data}
-              onClick={() => variants.data && onField(variantField.id, syncVariantOptions(variantField, variants.data.map((variant) => ({ id: variant.id, name: variant.name, sku: variant.sku }))))}
+              onClick={() =>
+                variants.data &&
+                onField(
+                  variantField.id,
+                  syncVariantOptions(
+                    variantField,
+                    variants.data.map((variant) => ({
+                      id: variant.id,
+                      name: variant.name,
+                      sku: variant.sku,
+                    })),
+                  ),
+                )
+              }
             >
               Match the program&apos;s kits
             </Button>
           </div>
         ) : variantField ? (
-          <p className="text-xs text-fg-muted">Typed SKUs are matched to the program&apos;s kits by SKU, key or name.</p>
+          <p className="text-xs text-fg-muted">
+            Typed SKUs are matched to the program&apos;s kits by SKU, key or name.
+          </p>
         ) : null}
       </div>
     </Panel>

@@ -23,10 +23,10 @@ A job follows the setting of its client or your workspace until you pick one her
 
 Under **How should Pulse cost material?**, pick one:
 
-| Option | When to use it | How the cost is worked out |
-| --- | --- | --- |
-| **A cost for each unit** | Steady kits where every unit takes the same parts. | Good and scrapped units times the material cost for one unit, for parts you buy. |
-| **The parts really used** | Parts and scrap vary a lot. | Each usage row: parts used plus parts scrapped, times the cost of one part, for parts you buy. |
+| Option                    | When to use it                                     | How the cost is worked out                                                                     |
+| ------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **A cost for each unit**  | Steady kits where every unit takes the same parts. | Good and scrapped units times the material cost for one unit, for parts you buy.               |
+| **The parts really used** | Parts and scrap vary a lot.                        | Each usage row: parts used plus parts scrapped, times the cost of one part, for parts you buy. |
 
 With **A cost for each unit**, select **Change it from a day** to set a new material cost for one unit. Pick **From which day?**: a day you pick, or the whole job from the start. Entries in open months from that day are worked out again. Earlier days keep the old number.
 
@@ -38,15 +38,15 @@ With **The parts really used**, rows you log under **Material used** set the cos
 2. Type one row per part and day, or paste rows from a spreadsheet.
 3. Save. Every change has an undo.
 
-| Column | What it holds |
-| --- | --- |
-| **Date** | The day the part was used. |
-| **Part** and **SKU** | Which part. |
-| **Used** | How many were used. More than zero. |
-| **Scrapped** | How many were lost to scrap. |
-| **Cost of one** | Up to 4 decimal places. |
-| **Who bought them** | **The job's setting**, **We bought them** or **The client sent them**. |
-| **Cost** | Used plus scrapped, times the cost of one. Parts from the client cost nothing. |
+| Column               | What it holds                                                                  |
+| -------------------- | ------------------------------------------------------------------------------ |
+| **Date**             | The day the part was used.                                                     |
+| **Part** and **SKU** | Which part.                                                                    |
+| **Used**             | How many were used. More than zero.                                            |
+| **Scrapped**         | How many were lost to scrap.                                                   |
+| **Cost of one**      | Up to 4 decimal places.                                                        |
+| **Who bought them**  | **The job's setting**, **We bought them** or **The client sent them**.         |
+| **Cost**             | Used plus scrapped, times the cost of one. Parts from the client cost nothing. |
 
 ## Pull parts from the warehouse
 
@@ -60,11 +60,11 @@ Pulse adds only what is new since the last pull, so nothing is counted twice. If
 
 ## The tiles
 
-| Tile | What it shows |
-| --- | --- |
-| **Material cost so far** | With the part that was scrap. |
-| **Good units**, **Scrapped units**, **Share scrapped** | Scrapped units over everything made, good and scrapped. |
-| **Other costs so far** | Every other cost row on the job. See [Add other costs and company costs](/docs/pulse/other-and-company-costs). |
+| Tile                                                   | What it shows                                                                                                  |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| **Material cost so far**                               | With the part that was scrap.                                                                                  |
+| **Good units**, **Scrapped units**, **Share scrapped** | Scrapped units over everything made, good and scrapped.                                                        |
+| **Other costs so far**                                 | Every other cost row on the job. See [Add other costs and company costs](/docs/pulse/other-and-company-costs). |
 
 ## Worked example (made-up figures)
 

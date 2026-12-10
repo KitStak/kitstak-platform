@@ -12,7 +12,10 @@ export interface TrendPoint {
   readonly marginBp: number | null;
 }
 
-export function trendMarginLine(points: readonly TrendPoint[]): { readonly values: (number | null)[]; readonly skipped: number } {
+export function trendMarginLine(points: readonly TrendPoint[]): {
+  readonly values: (number | null)[];
+  readonly skipped: number;
+} {
   const biggest = points.reduce((max, point) => {
     const revenue = BigInt(point.revenueCents ?? 0);
     return revenue > max ? revenue : max;

@@ -3,7 +3,11 @@ import { AgencyJoinForm } from '@/features/agencies/join-form';
 import { InactiveLink } from '@/features/phase/inactive-link';
 import { readPublicLink } from '@/server/domain/agency-public';
 
-export const metadata: Metadata = { title: 'Send your people', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata: Metadata = {
+  title: 'Send your people',
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+};
 export const dynamic = 'force-dynamic';
 
 /**
@@ -14,5 +18,12 @@ export default async function Page({ params }: { readonly params: Promise<{ toke
   const { token } = await params;
   const link = await readPublicLink(token);
   if (!link) return <InactiveLink what="agency link" />;
-  return <AgencyJoinForm token={token} siteName={link.siteName} agencyName={link.agencyName} remaining={link.remaining} />;
+  return (
+    <AgencyJoinForm
+      token={token}
+      siteName={link.siteName}
+      agencyName={link.agencyName}
+      remaining={link.remaining}
+    />
+  );
 }

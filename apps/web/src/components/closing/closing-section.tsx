@@ -34,7 +34,10 @@ export function ClosingSection({
         </h2>
         <div className={styles.actions} data-reveal style={{ '--reveal-delay': 120 } as React.CSSProperties}>
           <Link href={startHref} className="btn btn-primary btn-lg">
-            {startLabel} <span className="btn-arrow" aria-hidden>→</span>
+            {startLabel}{' '}
+            <span className="btn-arrow" aria-hidden>
+              →
+            </span>
           </Link>
           <Link href={ROUTES.founder} className="btn btn-ghost-inverse btn-lg">
             Talk to the founder

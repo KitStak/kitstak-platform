@@ -88,7 +88,8 @@ export function parseHolidays(value: unknown): { date: IsoDate; name: string }[]
     if (!item || typeof item !== 'object') continue;
     const date = (item as { date?: unknown }).date;
     const name = (item as { name?: unknown }).name;
-    if (typeof date === 'string' && DATE_RE.test(date)) out.push({ date, name: typeof name === 'string' ? name : '' });
+    if (typeof date === 'string' && DATE_RE.test(date))
+      out.push({ date, name: typeof name === 'string' ? name : '' });
   }
   return out;
 }
@@ -106,8 +107,12 @@ function safeJson(text: string): unknown {
  * else Monday to Friday. Days off: workspace holidays when the program uses them, plus the
  * program's extra days off. Extra work days beat both.
  */
-export function mergeProgramCalendar(org: OrgCalendarFacts | null, program: ProgramCalendarFacts): ProgramCalendar {
-  const workingDays = cleanDays(program.workingDays) ?? cleanDays(org?.workingDays) ?? [...DEFAULT_WORKING_DAYS];
+export function mergeProgramCalendar(
+  org: OrgCalendarFacts | null,
+  program: ProgramCalendarFacts,
+): ProgramCalendar {
+  const workingDays = cleanDays(program.workingDays) ??
+    cleanDays(org?.workingDays) ?? [...DEFAULT_WORKING_DAYS];
   const holidays = program.useOrgHolidays ? (org?.holidays ?? []).map((holiday) => holiday.date) : [];
   return {
     timezone: safeTimezone(program.timezone ?? org?.timezone ?? null),

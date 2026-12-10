@@ -10,7 +10,8 @@ import { useShell, type ShellBadges } from './shell-context';
 type BadgeKey = keyof ShellBadges;
 
 const BADGE_WORDS: Readonly<Record<BadgeKey, (count: number) => string>> = {
-  jobsAtRisk: (count) => (count === 1 ? '1 job at risk or losing money' : `${count} jobs at risk or losing money`),
+  jobsAtRisk: (count) =>
+    count === 1 ? '1 job at risk or losing money' : `${count} jobs at risk or losing money`,
   openAlerts: (count) => (count === 1 ? '1 open alert' : `${count} open alerts`),
 };
 
@@ -49,7 +50,11 @@ export function onLogWork(pathname: string): boolean {
 }
 
 /** The signed-in person's entries, split the way every surface shows them: main links and the More group. */
-export function useNavGroups(): { readonly main: readonly NavEntry[]; readonly more: readonly NavEntry[]; readonly badges: ShellBadges | undefined } {
+export function useNavGroups(): {
+  readonly main: readonly NavEntry[];
+  readonly more: readonly NavEntry[];
+  readonly badges: ShellBadges | undefined;
+} {
   const { pulseRole, seesMoney, badges, programs } = useShell();
   return useMemo(() => {
     const entries = navFor(pulseRole, seesMoney, { programs });

@@ -75,7 +75,10 @@ export function parseRichText(source: string): Block[] {
 }
 
 /** Time left until `target`, broken into units (all zero once passed). */
-export function countdownParts(target: Date, now: Date): { past: boolean; days: number; hours: number; minutes: number; seconds: number } {
+export function countdownParts(
+  target: Date,
+  now: Date,
+): { past: boolean; days: number; hours: number; minutes: number; seconds: number } {
   const diff = target.getTime() - now.getTime();
   if (diff <= 0) return { past: true, days: 0, hours: 0, minutes: 0, seconds: 0 };
   const seconds = Math.floor(diff / 1000);

@@ -14,7 +14,13 @@ import { routes } from '@/lib/routes';
 import type { JobDetailDTO } from '@/lib/types';
 import { LoadError } from './job-ui';
 
-export function JobTaskCosts({ job, seesMoney }: { readonly job: Pick<JobDetailDTO, 'number' | 'id'>; readonly seesMoney: boolean }) {
+export function JobTaskCosts({
+  job,
+  seesMoney,
+}: {
+  readonly job: Pick<JobDetailDTO, 'number' | 'id'>;
+  readonly seesMoney: boolean;
+}) {
   const costs = useJobTaskCosts(job.number);
   if (costs.isPending) return <Skeleton className="h-32 w-full" />;
   if (costs.isError) return <LoadError what="the cost by task" onRetry={() => void costs.refetch()} />;
@@ -25,19 +31,24 @@ export function JobTaskCosts({ job, seesMoney }: { readonly job: Pick<JobDetailD
   return (
     <Panel title="Cost by task" bodyClassName="flex flex-col gap-3 p-4 min-w-0" className="min-w-0">
       {data.untaggedEntries > 0 ? (
-        <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text" data-testid="task-untagged">
+        <p
+          className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text"
+          data-testid="task-untagged"
+        >
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
-            {formatNumber(data.untaggedEntries)} {data.untaggedEntries === 1 ? 'line has' : 'lines have'} no task ({formatHours(data.untaggedHours)} hours).
-            Pick the task on Log work so each step shows its real cost.
+            {formatNumber(data.untaggedEntries)} {data.untaggedEntries === 1 ? 'line has' : 'lines have'} no
+            task ({formatHours(data.untaggedHours)} hours). Pick the task on Log work so each step shows its
+            real cost.
           </span>
         </p>
       ) : null}
       {tagged.length === 0 ? (
         <div className="flex flex-col items-start gap-2 text-sm text-fg-secondary">
           <p>
-            This job is linked to a project, so each line of work can say which task it was for, like prebuild or kit pack.
-            Then this panel shows what each step cost, and the job keeps one price and one profit.
+            This job is linked to a project, so each line of work can say which task it was for, like prebuild
+            or kit pack. Then this panel shows what each step cost, and the job keeps one price and one
+            profit.
           </p>
           <ButtonLink href={routes.log({ job: job.number })} variant="secondary" size="sm">
             Tag today&apos;s work
@@ -64,10 +75,22 @@ export function JobTaskCosts({ job, seesMoney }: { readonly job: Pick<JobDetailD
                     {row.title}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatHours(row.hours)}</TableCell>
-                  {money ? <TableCell className="text-right tabular-nums">{row.laborCostCents === null ? '' : formatMoney(row.laborCostCents)}</TableCell> : null}
-                  {money ? <TableCell className="text-right tabular-nums">{row.sharePct === null ? '' : `${formatNumber(row.sharePct)}%`}</TableCell> : null}
-                  <TableCell className="text-right tabular-nums">{row.taskUnits === null ? '' : formatNumber(row.taskUnits, { maxDigits: 0 })}</TableCell>
-                  <TableCell className="text-right tabular-nums">{row.unitsPerHour === null ? '' : formatNumber(row.unitsPerHour)}</TableCell>
+                  {money ? (
+                    <TableCell className="text-right tabular-nums">
+                      {row.laborCostCents === null ? '' : formatMoney(row.laborCostCents)}
+                    </TableCell>
+                  ) : null}
+                  {money ? (
+                    <TableCell className="text-right tabular-nums">
+                      {row.sharePct === null ? '' : `${formatNumber(row.sharePct)}%`}
+                    </TableCell>
+                  ) : null}
+                  <TableCell className="text-right tabular-nums">
+                    {row.taskUnits === null ? '' : formatNumber(row.taskUnits, { maxDigits: 0 })}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {row.unitsPerHour === null ? '' : formatNumber(row.unitsPerHour)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

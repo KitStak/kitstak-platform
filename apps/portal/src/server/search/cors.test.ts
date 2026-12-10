@@ -6,7 +6,11 @@ vi.mock('./app-urls', () => ({
 
 const { appOrigins, searchCorsHeaders, searchPreflight, withSearchCors } = await import('./cors');
 
-const allowed = appOrigins({ crm: 'https://crm.kitstak.test/', ledger: 'http://localhost:3500', broken: 'not a url' });
+const allowed = appOrigins({
+  crm: 'https://crm.kitstak.test/',
+  ledger: 'http://localhost:3500',
+  broken: 'not a url',
+});
 
 describe('appOrigins', () => {
   it('keeps the origin of each app address and skips a bad one', () => {
@@ -47,7 +51,10 @@ describe('searchPreflight', () => {
 
 describe('withSearchCors', () => {
   it('adds the headers for the app origins from the environment', () => {
-    const request = new Request('https://portal.test/api/search', { method: 'POST', headers: { origin: 'https://wms.kitstak.test' } });
+    const request = new Request('https://portal.test/api/search', {
+      method: 'POST',
+      headers: { origin: 'https://wms.kitstak.test' },
+    });
     const response = withSearchCors(request, Response.json({ ok: true, results: [] }));
     expect(response.headers.get('access-control-allow-origin')).toBe('https://wms.kitstak.test');
     expect(response.headers.get('access-control-allow-credentials')).toBe('true');

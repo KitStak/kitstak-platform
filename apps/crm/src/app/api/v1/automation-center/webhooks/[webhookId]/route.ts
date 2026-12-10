@@ -21,6 +21,11 @@ export const PATCH = withApi(
 );
 
 export const DELETE = withApi(
-  { permission: 'webhook:manage', params, rateLimit: 'mutation', audit: { action: 'webhook.deleted', target } },
+  {
+    permission: 'webhook:manage',
+    params,
+    rateLimit: 'mutation',
+    audit: { action: 'webhook.deleted', target },
+  },
   (ctx) => deleteWebhook(svc(ctx), ctx.params.webhookId),
 );

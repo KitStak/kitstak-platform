@@ -103,16 +103,16 @@ function AppCard({
         </ul>
         {state === 'connected' && stats?.some((stat) => stat.value > 0) ? (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {stats.filter((stat) => stat.value > 0).map((stat) => (
-              <Stat key={stat.label} {...stat} />
-            ))}
+            {stats
+              .filter((stat) => stat.value > 0)
+              .map((stat) => (
+                <Stat key={stat.label} {...stat} />
+              ))}
           </div>
         ) : null}
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 py-3">
-        <p className="text-xs text-fg-muted">
-          {state === 'connected' ? 'Works both ways.' : lockedHint}
-        </p>
+        <p className="text-xs text-fg-muted">{state === 'connected' ? 'Works both ways.' : lockedHint}</p>
         <a
           href={href}
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted"
@@ -166,7 +166,11 @@ export function IntegrationsSection({ summary }: { readonly summary: Integration
           { value: summary.projectsWithClient, label: 'Projects for a client' },
           { value: summary.automationsUsingApps, label: 'CRM or WMS automations' },
         ]}
-        href={crmState === 'locked' ? billingLink(appUrls.portal, { to: 'add', product: 'crm' }, 'projects') : `${appUrls.crm}/${org.slug}`}
+        href={
+          crmState === 'locked'
+            ? billingLink(appUrls.portal, { to: 'add', product: 'crm' }, 'projects')
+            : `${appUrls.crm}/${org.slug}`
+        }
         openLabel={crmState === 'locked' ? 'Add CRM to my plan' : 'Open CRM'}
         lockedHint={
           crmState === 'licensed'
@@ -194,7 +198,11 @@ export function IntegrationsSection({ summary }: { readonly summary: Integration
           { value: n('wms_receipt'), label: 'Linked receipts' },
           { value: n('wms_count'), label: 'Linked counts' },
         ]}
-        href={wmsState === 'locked' ? billingLink(appUrls.portal, { to: 'add', product: 'wms' }, 'projects') : appUrls.wms}
+        href={
+          wmsState === 'locked'
+            ? billingLink(appUrls.portal, { to: 'add', product: 'wms' }, 'projects')
+            : appUrls.wms
+        }
         openLabel={wmsState === 'locked' ? 'Add WMS to my plan' : 'Open WMS'}
         lockedHint={
           wmsState === 'licensed'

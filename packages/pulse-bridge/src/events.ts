@@ -12,7 +12,11 @@ import { sql } from 'drizzle-orm';
 import { isUuid, pulseAvailability, queryOne, type BridgeExecutor } from './executor';
 import { BRIDGE_EVENT_KINDS, type BridgeEventInput } from './types';
 
-export async function emitBridgeEvent(db: BridgeExecutor, org: { readonly orgId: string }, event: BridgeEventInput): Promise<{ queued: boolean }> {
+export async function emitBridgeEvent(
+  db: BridgeExecutor,
+  org: { readonly orgId: string },
+  event: BridgeEventInput,
+): Promise<{ queued: boolean }> {
   const targetId = (event.targetId ?? '').trim();
   if (!isUuid(org.orgId) || !targetId || targetId.length > 64) return { queued: false };
   if (!(BRIDGE_EVENT_KINDS as readonly string[]).includes(event.kind)) return { queued: false };
@@ -39,7 +43,11 @@ export async function emitBridgeEvent(db: BridgeExecutor, org: { readonly orgId:
     });
   } catch (error) {
     // Still never throws, but a note that could not be left is worth one line in the host's log.
-    console.warn('[pulse-bridge] change note skipped', event.kind, error instanceof Error ? error.message : error);
+    console.warn(
+      '[pulse-bridge] change note skipped',
+      event.kind,
+      error instanceof Error ? error.message : error,
+    );
     return { queued: false };
   }
 }

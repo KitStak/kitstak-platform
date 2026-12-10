@@ -115,6 +115,7 @@ starts what it needs on ports 3700, 3701 (gated Ledger), 3000 (WMS), 3300 (Porta
 answering there, so stop your own dev servers on those ports first (global setup fails when the Ledger on 3700 is not on the e2e
 database). Rerun only the failures with `npx playwright test --last-failed`. A failed flow keeps a trace with DOM snapshots but no
 screencast (`E2E_TRACE=full` records it too; it makes the run about a third slower).
+
 - Database: the flows never touch the dev database. `e2e/support/e2e-db.ts` clones it into `<dev name>_e2e` (`kitstak_crewledger_e2e`;
   `E2E_DATABASE_URL` for another) the first time and whenever the dev schema has columns the copy lacks: every app's migrations, then the
   rows through `postgres_fdw`, without the `ledger-load-fixture` org (about 50 s). A rebuild needs no connection on the e2e database.
@@ -131,16 +132,16 @@ screencast (`E2E_TRACE=full` records it too; it makes the run about a third slow
   before (pages compile on first visit; on Windows start `pnpm dev` first and let Playwright reuse it). Either way every server gets
   `DATABASE_URL` of the e2e database and the WMS scheduler is off (`SCHEDULER_ENABLED=0`). The wms, portal and crm configs honour
   `NEXT_DIST_DIR` the way the Ledger's does. Production mode keeps mail queued (no Resend key: provider `none`).
-Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page (`E2E_WMS_URL` for another port); the
-localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
-Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
-The seed keeps Pulse in step (`seed/pulse-sync.ts`): right after the wipe and again at the end it runs Pulse's own Ledger sync
-(`pnpm -F kitstak-pulse ledger:sync <slug>`, `runLedgerSync`), which takes Pulse's billed and cost rows for the wiped books out of open
-months through Pulse's delete path (job stats redone) and brings the fresh ones in. Ledger never writes Pulse rows; `billed_source` is
-left as it was (the seed stops if the wipe moved it). Without Pulse in the database it says so and goes on. Flow 4 first makes sure
-Summit Trail has Pulse work ready to bill (`ensurePulseWork`, `pnpm -F kitstak-pulse ledger:work kitstak SMT 42500`: one earned fee
-row through Pulse's `saveRevenue`, only when none of its jobs is ahead of what was billed).
-CRM accounts become customers through Add from CRM on the customer list (`domain/crm-accounts.ts`, SPEC 9.6, fail soft without the CRM).
+  Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page (`E2E_WMS_URL` for another port); the
+  localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
+  Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
+  The seed keeps Pulse in step (`seed/pulse-sync.ts`): right after the wipe and again at the end it runs Pulse's own Ledger sync
+  (`pnpm -F kitstak-pulse ledger:sync <slug>`, `runLedgerSync`), which takes Pulse's billed and cost rows for the wiped books out of open
+  months through Pulse's delete path (job stats redone) and brings the fresh ones in. Ledger never writes Pulse rows; `billed_source` is
+  left as it was (the seed stops if the wipe moved it). Without Pulse in the database it says so and goes on. Flow 4 first makes sure
+  Summit Trail has Pulse work ready to bill (`ensurePulseWork`, `pnpm -F kitstak-pulse ledger:work kitstak SMT 42500`: one earned fee
+  row through Pulse's `saveRevenue`, only when none of its jobs is ahead of what was billed).
+  CRM accounts become customers through Add from CRM on the customer list (`domain/crm-accounts.ts`, SPEC 9.6, fail soft without the CRM).
 
 Phase 10: polish and proof (SPEC 13). Reports list and filters (`features/reports/more-reports.tsx`, `report-filters.tsx`, pure math in
 `lib/calc/report-math.ts`), the audit log at `/reports/audit-log` and `/settings/audit` (`audit-rows.tsx`). The move from QuickBooks (7.2) at
@@ -183,6 +184,7 @@ Approvals) on the travel account (6700, or `settings.mileage_account_id`), the r
 after the close step's accrual. Flow 16 `e2e/estimates.spec.ts`; DB tests `round3.db.test.ts`.
 
 Site promises (`apps/web/src/components/ledger/ledger-content.ts`, `apps/web/content/docs/ledger/*`) and the screen that keeps each:
+
 - [x] Invoices from WMS bill lines: Send to Ledger on the WMS bill page, drafts on `/invoices` (flow 3).
 - [x] Invoices from Pulse Ready to bill and from a program price card (`pulse-bridge`, `program-invoices.ts`, flow 4).
 - [x] Terms, sales tax rate table, credits, recurring invoices: `/settings/terms`, `/settings/tax`, `/invoices/recurring`.

@@ -26,14 +26,14 @@ Everything that matters is in git. These stayed on the old machine and are recre
   every finding, repeating up to 5 rounds. It was paused during round 1.
 - Round-1 reviews finished for **M01–M06** (none passed). They are saved in `audit-r1/`:
 
-  | Module | Scores (hierarchy/density/color/craft/states/sideBySide/functionality/completeness) | Failures | Logiwa gaps | Fixes listed |
-  |---|---|---|---|---|
-  | M01 orders-outbound | 7/7/6/6/4/5/3/6 | 17 | 10 | 21 |
-  | M02 shipping | 8/6/6/7/7/7/6/7 | 8 | 6 | 17 |
-  | M03 fulfillment-jobs | 7/6/5/6/7/7/7/7 | 12 | 8 | 21 |
-  | M04 stations-returns | 7/7/6/6/6/7/7/7 | 13 | 5 | 22 |
-  | M05 inbound-receiving | 7/7/7/6/5/6/5/7 | 14 | 8 | 23 |
-  | M06 inventory | 8/7/7/7/6/8/7/8 | 8 | 6 | 18 |
+  | Module                | Scores (hierarchy/density/color/craft/states/sideBySide/functionality/completeness) | Failures | Logiwa gaps | Fixes listed |
+  | --------------------- | ----------------------------------------------------------------------------------- | -------- | ----------- | ------------ |
+  | M01 orders-outbound   | 7/7/6/6/4/5/3/6                                                                     | 17       | 10          | 21           |
+  | M02 shipping          | 8/6/6/7/7/7/6/7                                                                     | 8        | 6           | 17           |
+  | M03 fulfillment-jobs  | 7/6/5/6/7/7/7/7                                                                     | 12       | 8           | 21           |
+  | M04 stations-returns  | 7/7/6/6/6/7/7/7                                                                     | 13       | 5           | 22           |
+  | M05 inbound-receiving | 7/7/7/6/5/6/5/7                                                                     | 14       | 8           | 23           |
+  | M06 inventory         | 8/7/7/7/6/8/7/8                                                                     | 8        | 6           | 18           |
 
 - M07–M14 have not been reviewed yet. No fix agent had started, so no code was half-edited.
 

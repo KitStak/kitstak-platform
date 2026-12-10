@@ -42,12 +42,26 @@ export const KIND_TONE: Partial<Record<NotificationKind, string>> = {
 };
 
 /** Who (or what) the notification came from: the person with a kind badge, or a kind glyph for reminders. */
-export function NotificationAvatar({ item, size = 'md' }: { readonly item: NotificationDTO; readonly size?: 'sm' | 'md' }) {
+export function NotificationAvatar({
+  item,
+  size = 'md',
+}: {
+  readonly item: NotificationDTO;
+  readonly size?: 'sm' | 'md';
+}) {
   const Icon = KIND_ICON[item.kind] ?? Bell;
   if (!item.actorId) {
     return (
-      <span className={cn('mt-0.5 flex shrink-0 items-center justify-center rounded-full bg-sunken', size === 'md' ? 'size-8' : 'size-6')}>
-        <Icon aria-hidden className={cn(size === 'md' ? 'size-4' : 'size-3.5', KIND_TONE[item.kind] ?? 'text-icon')} />
+      <span
+        className={cn(
+          'mt-0.5 flex shrink-0 items-center justify-center rounded-full bg-sunken',
+          size === 'md' ? 'size-8' : 'size-6',
+        )}
+      >
+        <Icon
+          aria-hidden
+          className={cn(size === 'md' ? 'size-4' : 'size-3.5', KIND_TONE[item.kind] ?? 'text-icon')}
+        />
       </span>
     );
   }
@@ -55,10 +69,17 @@ export function NotificationAvatar({ item, size = 'md' }: { readonly item: Notif
     <span className="relative mt-0.5 shrink-0">
       <PersonAvatar userId={item.actorId} size={size} />
       {/* Small kind badge tucked outside the corner so the initials stay readable. */}
-      <span className={cn('absolute flex items-center justify-center rounded-full bg-panel ring-1 ring-border-subtle', size === 'md' ? '-right-1.5 -bottom-1.5 size-4' : '-right-1.5 -bottom-1.5 size-3.5')}>
-        <Icon aria-hidden className={cn(size === 'md' ? 'size-2.5' : 'size-2', KIND_TONE[item.kind] ?? 'text-icon')} />
+      <span
+        className={cn(
+          'absolute flex items-center justify-center rounded-full bg-panel ring-1 ring-border-subtle',
+          size === 'md' ? '-right-1.5 -bottom-1.5 size-4' : '-right-1.5 -bottom-1.5 size-3.5',
+        )}
+      >
+        <Icon
+          aria-hidden
+          className={cn(size === 'md' ? 'size-2.5' : 'size-2', KIND_TONE[item.kind] ?? 'text-icon')}
+        />
       </span>
     </span>
   );
 }
-

@@ -1,7 +1,13 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PlanBanner, planBannerCanHide, planBannerDay, planBannerStorageKey, type PlanBannerNotice } from './index';
+import {
+  PlanBanner,
+  planBannerCanHide,
+  planBannerDay,
+  planBannerStorageKey,
+  type PlanBannerNotice,
+} from './index';
 
 const TRIAL: PlanBannerNotice = {
   kind: 'trial',
@@ -36,14 +42,18 @@ describe('PlanBanner', () => {
     expect(html).toContain('data-testid="plan-notice-trial"');
     expect(html).toContain('data-tone="info"');
     expect(html).toContain('Free trial. 9 days left. Ends Dec 7.');
-    expect(html).toContain('<a href="https://portal.test/billing/plan?from=crm" data-testid="plan-notice-action"');
+    expect(html).toContain(
+      '<a href="https://portal.test/billing/plan?from=crm" data-testid="plan-notice-action"',
+    );
     expect(html).toContain('>Pick a plan</a>');
     expect(html).not.toContain('Hide for today');
   });
 
   it('renders warning and danger notices as alerts', () => {
     expect(renderToStaticMarkup(<PlanBanner notice={ENDED} />)).toContain('role="alert"');
-    expect(renderToStaticMarkup(<PlanBanner notice={{ ...ENDED, tone: 'warning' }} />)).toContain('role="alert"');
+    expect(renderToStaticMarkup(<PlanBanner notice={{ ...ENDED, tone: 'warning' }} />)).toContain(
+      'role="alert"',
+    );
   });
 
   it('shows no link when the notice has no action (members)', () => {
@@ -54,7 +64,9 @@ describe('PlanBanner', () => {
   });
 
   it('offers "Hide for today" only on info notices that are dismissible', () => {
-    expect(renderToStaticMarkup(<PlanBanner notice={TRIAL} dismissible />)).toContain('aria-label="Hide for today"');
+    expect(renderToStaticMarkup(<PlanBanner notice={TRIAL} dismissible />)).toContain(
+      'aria-label="Hide for today"',
+    );
     expect(renderToStaticMarkup(<PlanBanner notice={ENDED} dismissible />)).not.toContain('Hide for today');
     expect(planBannerCanHide(TRIAL, true)).toBe(true);
     expect(planBannerCanHide(TRIAL, false)).toBe(false);
@@ -69,6 +81,8 @@ describe('PlanBanner', () => {
   });
 
   it('adds the host class name after its own', () => {
-    expect(renderToStaticMarkup(<PlanBanner notice={TRIAL} className="print:hidden" />)).toContain('class="ks-planbanner print:hidden"');
+    expect(renderToStaticMarkup(<PlanBanner notice={TRIAL} className="print:hidden" />)).toContain(
+      'class="ks-planbanner print:hidden"',
+    );
   });
 });

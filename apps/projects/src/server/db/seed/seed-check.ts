@@ -12,9 +12,21 @@ import { listLinkedPrograms } from '@kitstak/pm-bridge/programs';
 import type { BridgeExecutor } from '@kitstak/pulse-bridge';
 import { db } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
-import { floorToday, getProgramSummary, getStatement, listPrograms, listSchedules } from '@/server/domain/programs';
+import {
+  floorToday,
+  getProgramSummary,
+  getStatement,
+  listPrograms,
+  listSchedules,
+} from '@/server/domain/programs';
 import type { ProgramAlertDTO, ProgramSummaryDTO } from '@/lib/program-types';
-import { compareWithLastMonth, cumulativeThrough, finishedDaysAverage, SAME_AS_LAST_MONTH, workDaysSoFar } from '@/features/programs/overview/overview-model';
+import {
+  compareWithLastMonth,
+  cumulativeThrough,
+  finishedDaysAverage,
+  SAME_AS_LAST_MONTH,
+  workDaysSoFar,
+} from '@/features/programs/overview/overview-model';
 
 export const CHECK_DATE = '2026-11-25';
 
@@ -45,7 +57,8 @@ export const GLOVE_EXPECTED: Readonly<Record<string, string>> = {
 };
 
 const usd = (cents: bigint): string => formatCents(cents, { cents: true });
-const money = (cents: string | null | undefined): string => (cents === null || cents === undefined ? 'hidden' : usd(BigInt(cents)));
+const money = (cents: string | null | undefined): string =>
+  cents === null || cents === undefined ? 'hidden' : usd(BigInt(cents));
 
 function monthOffset(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
@@ -76,25 +89,36 @@ async function factsFor(ctx: DomainContext, key: string, includePulse: boolean):
     const statement = await getStatement(ctx, key, m);
     const name = new Date(`${m}-01T12:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
     facts[`${name} total`] = money(statement.totals.totalCents);
-    if (BigInt(statement.totals.topUpCents) > BigInt(0)) facts[`${name} minimum top up`] = money(statement.totals.topUpCents);
+    if (BigInt(statement.totals.topUpCents) > BigInt(0))
+      facts[`${name} minimum top up`] = money(statement.totals.topUpCents);
     facts[`${name} closed`] = statement.closed ? 'yes' : 'no';
   }
   const result = summary.result;
   // Work charges on the days before today (by work date, so a multi day build counts its own days).
-  const workBefore = summary.byDay.filter((d) => d.date < summary.asOf).reduce((n, d) => n + BigInt(d.workCents ?? '0'), BigInt(0));
-  const monthName = new Date(`${month}-01T12:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
-  facts[`${monthName} work charges through ${new Date(`${addDays(summary.asOf, -1)}T12:00:00Z`).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`] = usd(workBefore);
+  const workBefore = summary.byDay
+    .filter((d) => d.date < summary.asOf)
+    .reduce((n, d) => n + BigInt(d.workCents ?? '0'), BigInt(0));
+  const monthName = new Date(`${month}-01T12:00:00Z`).toLocaleString('en-US', {
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  facts[
+    `${monthName} work charges through ${new Date(`${addDays(summary.asOf, -1)}T12:00:00Z`).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
+  ] = usd(workBefore);
   facts.Today = `${summary.today.done} of ${summary.today.builds} builds done · ${formatQty(summary.today.builtUnits)} of ${formatQty(summary.today.plannedUnits)} ${plural} · ${money(summary.today.revenueCents)}`;
   facts['This month (MTD)'] = money(result.totalCents);
   facts['Work charges this month'] = result.work ? money(result.work.totalCents) : '$0.00';
-  if (result.fixed && BigInt(result.fixed.monthlyFeeCents) > BigInt(0)) facts['Monthly fee'] = money(result.fixed.monthlyFeeCents);
+  if (result.fixed && BigInt(result.fixed.monthlyFeeCents) > BigInt(0))
+    facts['Monthly fee'] = money(result.fixed.monthlyFeeCents);
   // SPEC 7.4 average: units on the work days before today, over those days (today is still running).
   const before = summary.byDay.filter((d) => d.date < summary.asOf && Number(d.units) > 0);
   const beforeUnits = before.reduce((n, d) => n + Number(d.units), 0);
-  facts['Built this month'] = `${formatQty(result.units)} ${plural} · Avg ${formatQty(String(before.length > 0 ? Math.round(beforeUnits / before.length) : 0))} a work day`;
+  facts['Built this month'] =
+    `${formatQty(result.units)} ${plural} · Avg ${formatQty(String(before.length > 0 ? Math.round(beforeUnits / before.length) : 0))} a work day`;
   facts['Work days with output (incl. today)'] = String(workDaysSoFar(summary.byDay, summary.asOf));
   // What the Overview KPI prints, from the same helpers the screen uses (must equal the line above).
-  facts['Built this month (screen)'] = `${formatQty(result.units)} ${plural} · ${finishedDaysAverage(summary.byDay, summary.asOf) ?? 'no average yet'}`;
+  facts['Built this month (screen)'] =
+    `${formatQty(result.units)} ${plural} · ${finishedDaysAverage(summary.byDay, summary.asOf) ?? 'no average yet'}`;
   const last = await getProgramSummary(ctx, key, { month: monthOffset(month, -1) }).catch(() => null);
   const compare = compareWithLastMonth(summary.byDay, last?.byDay, summary.asOf);
   if (compare) facts['vs last month at this point (screen)'] = compare.text;
@@ -106,13 +130,19 @@ async function factsFor(ctx: DomainContext, key: string, includePulse: boolean):
     const bp = now !== null && then !== null ? changeBp(now, then) : null;
     if (bp !== null) {
       const pct = Math.round(Math.abs(bp) / 100);
-      facts['vs last month at this point'] = pct === 0 ? SAME_AS_LAST_MONTH : `${bp > 0 ? 'up' : 'down'} ${pct}% vs last month at this point`;
+      facts['vs last month at this point'] =
+        pct === 0 ? SAME_AS_LAST_MONTH : `${bp > 0 ? 'up' : 'down'} ${pct}% vs last month at this point`;
     }
   }
   if (last) {
     const dom = Number(summary.asOf.slice(8, 10));
-    const through = [...last.byDay].filter((d) => Number(d.date.slice(8, 10)) <= dom && d.cumulativeCents !== null).pop();
-    const lastName = new Date(`${last.month}-01T12:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+    const through = [...last.byDay]
+      .filter((d) => Number(d.date.slice(8, 10)) <= dom && d.cumulativeCents !== null)
+      .pop();
+    const lastName = new Date(`${last.month}-01T12:00:00Z`).toLocaleString('en-US', {
+      month: 'long',
+      timeZone: 'UTC',
+    });
     if (through) facts[`${lastName} through ${lastName.slice(0, 3)} ${dom}`] = money(through.cumulativeCents);
   }
   const forecast = summary.forecast;
@@ -122,9 +152,16 @@ async function factsFor(ctx: DomainContext, key: string, includePulse: boolean):
   // Open today ($518.00 on the check date) plus the planned builds after today (Nov 27 and Nov 30).
   // The forecast includes a projected minimum top up; planned work leaves it out (MAHCO).
   if (forecast.forecastCents !== null && result.totalCents !== null) {
-    const topUp = result.minimum && result.minimum.status !== 'none' ? BigInt(forecast.projectedGapCents ?? '0') : BigInt(0);
-    facts['Planned work still to come'] = usd(BigInt(forecast.forecastCents) - topUp - BigInt(result.totalCents));
-    if (topUp > BigInt(0)) facts['Forecast incl. top up'] = `${usd(BigInt(forecast.forecastCents))} (work ${usd(BigInt(forecast.forecastCents) - topUp)} plus a projected top up of ${usd(topUp)})`;
+    const topUp =
+      result.minimum && result.minimum.status !== 'none'
+        ? BigInt(forecast.projectedGapCents ?? '0')
+        : BigInt(0);
+    facts['Planned work still to come'] = usd(
+      BigInt(forecast.forecastCents) - topUp - BigInt(result.totalCents),
+    );
+    if (topUp > BigInt(0))
+      facts['Forecast incl. top up'] =
+        `${usd(BigInt(forecast.forecastCents))} (work ${usd(BigInt(forecast.forecastCents) - topUp)} plus a projected top up of ${usd(topUp)})`;
   }
   if (result.minimum && result.minimum.status !== 'none') {
     const gap = BigInt(result.minimum.gapSoFarCents);
@@ -132,22 +169,33 @@ async function factsFor(ctx: DomainContext, key: string, includePulse: boolean):
   }
   facts.Alerts = summary.alerts.map(alertText).join(', ') || 'none';
   const listed = (await listPrograms(ctx).catch(() => [])).find((p) => p.key === key);
-  if (listed) facts.Health = `${listed.health ?? 'none'}${listed.healthBasis ? ` (${listed.healthBasis})` : ''}`;
+  if (listed)
+    facts.Health = `${listed.health ?? 'none'}${listed.healthBasis ? ` (${listed.healthBasis})` : ''}`;
   const [schedule] = await listSchedules(ctx, key);
-  if (schedule?.generatedThrough) facts['Schedule window'] = `builds made through ${schedule.generatedThrough}`;
+  if (schedule?.generatedThrough)
+    facts['Schedule window'] = `builds made through ${schedule.generatedThrough}`;
   if (includePulse) {
-    if (summary.linkedWork) facts['All linked work'] = `Program ${money(summary.linkedWork.programCents)} · Other linked jobs ${money(summary.linkedWork.relatedCents)} · Total ${money(summary.linkedWork.totalCents)}`;
+    if (summary.linkedWork)
+      facts['All linked work'] =
+        `Program ${money(summary.linkedWork.programCents)} · Other linked jobs ${money(summary.linkedWork.relatedCents)} · Total ${money(summary.linkedWork.totalCents)}`;
     if (summary.pulse) facts.Pulse = summary.pulse.text;
   }
   return { key, facts };
 }
 
 async function dealLine(ctx: DomainContext, key: string): Promise<string | null> {
-  const deal = await db.execute<{ id: string }>(sql`select to_id as id from core.record_links where org_id = ${ctx.orgId}::uuid and relation = 'created_from' and to_type = 'crm_deal'
+  const deal = await db.execute<{
+    id: string;
+  }>(sql`select to_id as id from core.record_links where org_id = ${ctx.orgId}::uuid and relation = 'created_from' and to_type = 'crm_deal'
     and from_type = 'pm_program' and from_id = (select id::text from pm.projects where org_id = ${ctx.orgId}::uuid and key = ${key} and kind = 'program')`);
   const dealId = deal.rows[0]?.id;
   if (!dealId) return null;
-  const listed = await listLinkedPrograms(db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId }, [{ type: 'crm_item', id: dealId }], { projectsUrl: 'http://localhost:3400' });
+  const listed = await listLinkedPrograms(
+    db as unknown as BridgeExecutor,
+    { orgId: ctx.orgId, userId: ctx.userId },
+    [{ type: 'crm_item', id: dealId }],
+    { projectsUrl: 'http://localhost:3400' },
+  );
   if (!listed.available) return null;
   const program = listed.programs.find((p) => p.key === key);
   if (!program?.deal) return null;
@@ -158,8 +206,13 @@ async function dealLine(ctx: DomainContext, key: string): Promise<string | null>
  * Prints the facts for every program of the org and returns the mismatches against 7.4 (only
  * on a 2026-11-25 run, for GLOVE). `pulse` adds the facts that need the Pulse seed.
  */
-export async function seedCheck(ctx: DomainContext, options: { readonly pulse?: boolean; readonly today: string }): Promise<string[]> {
-  const keys = await db.execute<{ key: string }>(sql`select key from pm.projects where org_id = ${ctx.orgId}::uuid and kind = 'program' and deleted_at is null order by key`);
+export async function seedCheck(
+  ctx: DomainContext,
+  options: { readonly pulse?: boolean; readonly today: string },
+): Promise<string[]> {
+  const keys = await db.execute<{ key: string }>(
+    sql`select key from pm.projects where org_id = ${ctx.orgId}::uuid and kind = 'program' and deleted_at is null order by key`,
+  );
   const problems: string[] = [];
   const lines: string[] = [`Seed check for ${ctx.orgSlug} on ${options.today}`];
   for (const { key } of keys.rows) {
@@ -173,24 +226,37 @@ export async function seedCheck(ctx: DomainContext, options: { readonly pulse?: 
         if ((name === 'All linked work' || name === 'Deal line') && !options.pulse) continue;
         const got = all[name];
         if (got === undefined) problems.push(`GLOVE ${name}: missing (want ${value})`);
-        else if (name === 'Alerts' || name === 'Health' ? !got.startsWith(value) : got !== value) problems.push(`GLOVE ${name}: got ${got}, want ${value}`);
+        else if (name === 'Alerts' || name === 'Health' ? !got.startsWith(value) : got !== value)
+          problems.push(`GLOVE ${name}: got ${got}, want ${value}`);
       }
     }
     // Internal consistency on any date: work plus fixed plus adjustments plus top up is the total.
     const summary = await getProgramSummary(ctx, key);
     const r = summary.result;
     if (r.totalCents !== null && r.work && r.fixed) {
-      const parts = BigInt(r.work.totalCents) + BigInt(r.fixed.totalCents) + BigInt(r.adjustments?.totalCents ?? '0') + BigInt(r.minimum?.topUpCents ?? '0');
-      if (parts !== BigInt(r.totalCents)) problems.push(`${key}: month parts ${usd(parts)} do not add up to ${usd(BigInt(r.totalCents))}`);
+      const parts =
+        BigInt(r.work.totalCents) +
+        BigInt(r.fixed.totalCents) +
+        BigInt(r.adjustments?.totalCents ?? '0') +
+        BigInt(r.minimum?.topUpCents ?? '0');
+      if (parts !== BigInt(r.totalCents))
+        problems.push(`${key}: month parts ${usd(parts)} do not add up to ${usd(BigInt(r.totalCents))}`);
     }
-    if (summary.forecast.forecastCents !== null && r.totalCents !== null && BigInt(summary.forecast.forecastCents) < BigInt(r.totalCents)) problems.push(`${key}: forecast is below the money so far`);
+    if (
+      summary.forecast.forecastCents !== null &&
+      r.totalCents !== null &&
+      BigInt(summary.forecast.forecastCents) < BigInt(r.totalCents)
+    )
+      problems.push(`${key}: forecast is below the money so far`);
     // The Overview prints the same change and average as the seed check (7.4 basis), for every program.
     for (const name of ['vs last month at this point', 'Built this month']) {
       const screen = facts[`${name} (screen)`];
-      if (key !== 'GLOVE' && screen !== undefined && facts[name] !== undefined && screen !== facts[name]) problems.push(`${key} ${name}: the Overview shows ${screen}, the seed check ${facts[name]}`);
+      if (key !== 'GLOVE' && screen !== undefined && facts[name] !== undefined && screen !== facts[name])
+        problems.push(`${key} ${name}: the Overview shows ${screen}, the seed check ${facts[name]}`);
     }
     // The health pill never says On track while a minimum alert is up (the header and the alert agree).
-    if (summary.alerts.some((a) => a.kind === 'minimum_at_risk') && facts.Health?.startsWith('on_track')) problems.push(`${key}: health is On track while the minimum_at_risk alert is active`);
+    if (summary.alerts.some((a) => a.kind === 'minimum_at_risk') && facts.Health?.startsWith('on_track'))
+      problems.push(`${key}: health is On track while the minimum_at_risk alert is active`);
   }
   const floor = await floorToday(ctx).catch(() => null);
   if (floor) {
@@ -200,12 +266,19 @@ export async function seedCheck(ctx: DomainContext, options: { readonly pulse?: 
       const done = p.runs.reduce((n, r) => n + r.done, 0);
       const planned = p.runs.reduce((n, r) => n + Number(r.plannedUnits), 0);
       const built = p.runs.reduce((n, r) => n + Number(r.builtUnits), 0);
-      lines.push(`  ${p.key}: ${done} of ${builds} builds done · ${formatQty(String(built))} of ${formatQty(String(planned))} ${p.unit.plural}${p.estHours ? ` · ${p.estHours} hours` : ''}`);
+      lines.push(
+        `  ${p.key}: ${done} of ${builds} builds done · ${formatQty(String(built))} of ${formatQty(String(planned))} ${p.unit.plural}${p.estHours ? ` · ${p.estHours} hours` : ''}`,
+      );
     }
-    lines.push(`  Totals: ${floor.totals.done} of ${floor.totals.builds} builds done · ${floor.totals.plannedUnitsByUnit.map((u) => `${formatQty(u.units)} ${u.unit}`).join(', ')} planned${floor.capacityHours ? ` · capacity ${floor.capacityHours} hours` : ''}`);
+    lines.push(
+      `  Totals: ${floor.totals.done} of ${floor.totals.builds} builds done · ${floor.totals.plannedUnitsByUnit.map((u) => `${formatQty(u.units)} ${u.unit}`).join(', ')} planned${floor.capacityHours ? ` · capacity ${floor.capacityHours} hours` : ''}`,
+    );
   }
   process.stdout.write(`${lines.join('\n')}\n`);
-  if (problems.length > 0) process.stdout.write(`\nSeed check found ${problems.length} problem(s):\n${problems.map((p) => `  - ${p}`).join('\n')}\n`);
+  if (problems.length > 0)
+    process.stdout.write(
+      `\nSeed check found ${problems.length} problem(s):\n${problems.map((p) => `  - ${p}`).join('\n')}\n`,
+    );
   else process.stdout.write(`\nSeed check passed for ${ctx.orgSlug}.\n`);
   return problems;
 }

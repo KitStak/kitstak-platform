@@ -5,14 +5,14 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 
 ## 1. Folder ownership
 
-| Folder | Owner |
-|---|---|
-| `apps/crew/**` | Crew |
-| `packages/crew-bridge/**` | Crew (read by Pulse, Ledger, WMS, Projects, Portal) |
-| `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`) | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table. |
+| Folder                                                                                                      | Owner                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/crew/**`                                                                                              | Crew                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `packages/crew-bridge/**`                                                                                   | Crew (read by Pulse, Ledger, WMS, Projects, Portal)                                                                                                                                                                                                                                                                                                                                                  |
+| `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`)                  | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table.                                                                                                                                                                              |
 | Plan gate (`getModuleAccess(db, orgId, 'crew')` in `@kitstak/entitlements`, since the launch on 2026-12-02) | `@kitstak/entitlements`. Crew reads it only in `apps/crew/src/server/entitlements.ts` (`orgCrewAccess`); the layout, `pageFor`, API routes, actions, the agent endpoint and agency links all go through that file or `src/server/plan-gate.ts` (a test enforces it). The people limit is `assertPeopleAvailable` in `src/server/plan.ts` over `checkPeopleAvailable` from `@kitstak/billing/server`. |
-| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a billed app: every sibling passes `urls.crew` (`NEXT_PUBLIC_CREW_URL`), its entitlement flag and the plan badge; a row that is not in the plan opens the plan picker. |
-| Agent endpoint (`src/server/agent`, `src/server/operations`, `/api/v1/agent`) | Crew; the endpoint itself is `@kitstak/db/agent-endpoint`. What a platform API token may read and change: `docs/integration/AGENT_WRITE_API.md` section 12. A server action and the endpoint run the same operation, so a change there is a change to both. A token reads people only through the field lists in `src/server/agent/people.ts`. |
+| App switcher row (`@kitstak/ui/app-switcher`)                                                               | `@kitstak/ui`. Crew is a billed app: every sibling passes `urls.crew` (`NEXT_PUBLIC_CREW_URL`), its entitlement flag and the plan badge; a row that is not in the plan opens the plan picker.                                                                                                                                                                                                        |
+| Agent endpoint (`src/server/agent`, `src/server/operations`, `/api/v1/agent`)                               | Crew; the endpoint itself is `@kitstak/db/agent-endpoint`. What a platform API token may read and change: `docs/integration/AGENT_WRITE_API.md` section 12. A server action and the endpoint run the same operation, so a change there is a change to both. A token reads people only through the field lists in `src/server/agent/people.ts`.                                                       |
 
 ## 2. Database
 
@@ -23,26 +23,26 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
   its own org's `core.vendors`.
 - `crew` is not in the `core.entitlements.module` CHECK until launch.
 
-| Migration | Phase | Contents |
-|---|---|---|
-| `0000_crew_init` | 0 | 24 tables of spec 5.1, 5.2 and 5.8; append only `activity` (KC002); agency org guard trigger; `crew_app` role and grants |
-| `0001_crew_user_delete` | 1 | `crew.activity_immutable` lets `actor_id` go to null (ON DELETE SET NULL of a deleted person), nothing else |
-| `0002_crew_schedule` | 2 | `shift_templates`, `schedule_weeks`, `shifts`, `shift_assignments`, `shift_requests` (spec 5.3) with RLS; `is_sample` on them and on `sites` and `areas`; `shifts.week_start` (FK to the week row), `schedule_weeks.published_snapshot`, `shift_requests.decision_note`; FK from `sites.default_template_id` |
-| `0003_crew_published` | 2 | `published_shifts`, `published_assignments` with RLS; `shift_requests.peer_answer` and its CHECK; drops `schedule_weeks.published_snapshot` |
-| `0005_crew_clock` onward | 3 to 7 | as spec section 12, three numbers higher than first planned (0004 is `0004_crew_launch` from main) |
+| Migration                | Phase  | Contents                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0000_crew_init`         | 0      | 24 tables of spec 5.1, 5.2 and 5.8; append only `activity` (KC002); agency org guard trigger; `crew_app` role and grants                                                                                                                                                                                     |
+| `0001_crew_user_delete`  | 1      | `crew.activity_immutable` lets `actor_id` go to null (ON DELETE SET NULL of a deleted person), nothing else                                                                                                                                                                                                  |
+| `0002_crew_schedule`     | 2      | `shift_templates`, `schedule_weeks`, `shifts`, `shift_assignments`, `shift_requests` (spec 5.3) with RLS; `is_sample` on them and on `sites` and `areas`; `shifts.week_start` (FK to the week row), `schedule_weeks.published_snapshot`, `shift_requests.decision_note`; FK from `sites.default_template_id` |
+| `0003_crew_published`    | 2      | `published_shifts`, `published_assignments` with RLS; `shift_requests.peer_answer` and its CHECK; drops `schedule_weeks.published_snapshot`                                                                                                                                                                  |
+| `0005_crew_clock` onward | 3 to 7 | as spec section 12, three numbers higher than first planned (0004 is `0004_crew_launch` from main)                                                                                                                                                                                                           |
 
 ## 3. `@kitstak/crew-bridge`
 
 Raw SQL over the host's Drizzle executor. Reads never throw; with no `crew` schema they answer empty, null or role `none`.
 
-| Export | Since | Use |
-|---|---|---|
-| `crewAvailability`, `resetAvailabilityCache` | 0 | Is the `crew` schema there |
-| `resolveCrewAccess`, `resolveRole`, `crewRoleFromOrgRole`, `crewRoleAtLeast`, `canSeePay`, `canSeePrivate`, `isCrewRole`, `parseOrgRole` | 0 | A person's Crew role and sight |
-| `getSetupSignals` | 0 | Onboarding step signals (spec 9); null when Crew is absent |
-| `crewUrls` | 0 | Deep links into Crew |
-| `countBillablePeople` | 1 | Active people that count toward the per person price |
-| `getPeopleForWmsUsers` | 1 | Names, numbers and site only (`CrewPersonRef`), never pay or private fields |
+| Export                                                                                                                                   | Since | Use                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
+| `crewAvailability`, `resetAvailabilityCache`                                                                                             | 0     | Is the `crew` schema there                                                  |
+| `resolveCrewAccess`, `resolveRole`, `crewRoleFromOrgRole`, `crewRoleAtLeast`, `canSeePay`, `canSeePrivate`, `isCrewRole`, `parseOrgRole` | 0     | A person's Crew role and sight                                              |
+| `getSetupSignals`                                                                                                                        | 0     | Onboarding step signals (spec 9); null when Crew is absent                  |
+| `crewUrls`                                                                                                                               | 0     | Deep links into Crew                                                        |
+| `countBillablePeople`                                                                                                                    | 1     | Active people that count toward the per person price                        |
+| `getPeopleForWmsUsers`                                                                                                                   | 1     | Names, numbers and site only (`CrewPersonRef`), never pay or private fields |
 
 ## 4. Phase log
 

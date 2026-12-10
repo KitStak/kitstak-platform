@@ -11,23 +11,23 @@ Pulse watches every open job and gives it one of five statuses, with the reason 
 
 In the order the Jobs page lists them:
 
-| Status | In plain words |
-| --- | --- |
-| **Losing money** | The job is heading for a loss, or lost money. |
-| **At risk** | Well under your target margin, under your margin floor, far over its labor plan, far under the target pace, late, or short of parts. |
+| Status              | In plain words                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Losing money**    | The job is heading for a loss, or lost money.                                                                                                 |
+| **At risk**         | Well under your target margin, under your margin floor, far over its labor plan, far under the target pace, late, or short of parts.          |
 | **Not enough data** | Something is missing, so profit is not complete: units with no hours, no price, hours with no rate, or no plan to price the rest of the work. |
-| **Heads up** | A little under target, a bit over plan, a bit slow, nothing logged lately, due soon, or no plan to compare with. |
-| **On track** | None of the above. |
+| **Heads up**        | A little under target, a bit over plan, a bit slow, nothing logged lately, due soon, or no plan to compare with.                              |
+| **On track**        | None of the above.                                                                                                                            |
 
 Planned, on hold and cancelled jobs have no status. A status always shows as an icon and a word, never color alone.
 
 ## Three ways to judge a job
 
-| Mode | Which jobs | What Pulse compares |
-| --- | --- | --- |
-| Projected | Active one time jobs with planned units or plan labor hours. | Where the job will be at the finish. |
-| Actuals | Active ongoing jobs, and active jobs with no planned units and no plan hours. | The last 30 days. The job page shows **Last 30 days**. |
-| Final | Completed jobs. | The whole job. The job page shows **Final result**. |
+| Mode      | Which jobs                                                                    | What Pulse compares                                    |
+| --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Projected | Active one time jobs with planned units or plan labor hours.                  | Where the job will be at the finish.                   |
+| Actuals   | Active ongoing jobs, and active jobs with no planned units and no plan hours. | The last 30 days. The job page shows **Last 30 days**. |
+| Final     | Completed jobs.                                                               | The whole job. The job page shows **Final result**.    |
 
 ## How the projection works
 
@@ -40,12 +40,12 @@ Pulse blends two paces for the rest of the job: the target pace and the pace of 
 
 The confidence word says how much to trust it:
 
-| Word | When |
-| --- | --- |
-| **Based on the plan** | No day with units and hours yet. |
-| **Early guess** | One such day, or less than half weight on the real pace. |
-| **Good read** | Half weight or more. |
-| **Solid** | Full weight and at least 3 such days. |
+| Word                  | When                                                     |
+| --------------------- | -------------------------------------------------------- |
+| **Based on the plan** | No day with units and hours yet.                         |
+| **Early guess**       | One such day, or less than half weight on the real pace. |
+| **Good read**         | Half weight or more.                                     |
+| **Solid**             | Full weight and at least 3 such days.                    |
 
 When there is no plan and Pulse cannot price the rest of the work, it says the projection is not known yet instead of showing zero.
 
@@ -53,29 +53,29 @@ When there is no plan and Pulse cannot price the rest of the work, it says the p
 
 Rules are checked in groups: Losing money first, then At risk, then Not enough data, then Heads up. The first group with a rule that matches sets the status. Losing money and At risk win over Not enough data, because missing hours can only make the real number worse. The limits marked as a setting can be changed in [Cost rules and risk limits](/docs/pulse/cost-rules-and-risk-limits).
 
-| Status | Rule | Default |
-| --- | --- | --- |
-| **Losing money** | Projected profit is under zero, after 2 days of data or 20% done. | |
-| **Losing money** | A completed job lost money. | |
-| **Losing money** | Ongoing work lost money in the last 30 days, with entries on 5 or more days. | |
-| **At risk** | Margin is heading this far under the target. | 10 points (setting) |
-| **At risk** | Margin is heading under the margin floor. | 10% (setting) |
-| **At risk** | Labor hours are heading this far over plan, and margin is under target. | 15% (setting) |
-| **At risk** | Pace of the last 5 work days is under this share of the target pace, and margin is under target. | 80% (setting) |
-| **At risk** | At this pace the job finishes after its due date. | |
-| **At risk** | A linked warehouse work order is short of parts. | |
-| **Not enough data** | One or more days have units and no hours. | |
-| **Not enough data** | The job has no price yet. | |
-| **Not enough data** | Some hours have no labor rate. | |
-| **Not enough data** | No plan yet, and Pulse cannot price the work still to do. | |
-| **Heads up** | Margin is heading a little under the target. | |
-| **Heads up** | Labor hours are heading this far over plan. | 5% (setting) |
-| **Heads up** | Pace of the last 5 work days is under this share of the target pace. | 95% (setting) |
-| **Heads up** | Material cost per good unit is this far over the plan. | 5% (setting) |
-| **Heads up** | Nothing logged for this many work days. | 3 (setting) |
-| **Heads up** | Due in 3 work days or less and under 90% done. | |
-| **Heads up** | No cost plan to compare with. | |
-| **Heads up** | More units made than planned. | |
+| Status              | Rule                                                                                             | Default             |
+| ------------------- | ------------------------------------------------------------------------------------------------ | ------------------- |
+| **Losing money**    | Projected profit is under zero, after 2 days of data or 20% done.                                |                     |
+| **Losing money**    | A completed job lost money.                                                                      |                     |
+| **Losing money**    | Ongoing work lost money in the last 30 days, with entries on 5 or more days.                     |                     |
+| **At risk**         | Margin is heading this far under the target.                                                     | 10 points (setting) |
+| **At risk**         | Margin is heading under the margin floor.                                                        | 10% (setting)       |
+| **At risk**         | Labor hours are heading this far over plan, and margin is under target.                          | 15% (setting)       |
+| **At risk**         | Pace of the last 5 work days is under this share of the target pace, and margin is under target. | 80% (setting)       |
+| **At risk**         | At this pace the job finishes after its due date.                                                |                     |
+| **At risk**         | A linked warehouse work order is short of parts.                                                 |                     |
+| **Not enough data** | One or more days have units and no hours.                                                        |                     |
+| **Not enough data** | The job has no price yet.                                                                        |                     |
+| **Not enough data** | Some hours have no labor rate.                                                                   |                     |
+| **Not enough data** | No plan yet, and Pulse cannot price the work still to do.                                        |                     |
+| **Heads up**        | Margin is heading a little under the target.                                                     |                     |
+| **Heads up**        | Labor hours are heading this far over plan.                                                      | 5% (setting)        |
+| **Heads up**        | Pace of the last 5 work days is under this share of the target pace.                             | 95% (setting)       |
+| **Heads up**        | Material cost per good unit is this far over the plan.                                           | 5% (setting)        |
+| **Heads up**        | Nothing logged for this many work days.                                                          | 3 (setting)         |
+| **Heads up**        | Due in 3 work days or less and under 90% done.                                                   |                     |
+| **Heads up**        | No cost plan to compare with.                                                                    |                     |
+| **Heads up**        | More units made than planned.                                                                    |                     |
 
 ## Which reason comes first
 

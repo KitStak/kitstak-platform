@@ -36,7 +36,9 @@ export function seedPassword(): string {
   const typed = process.env.E2E_PASSWORD ?? process.env.SEED_PASSWORD;
   if (typed) return typed;
   const seed = path.join(ROOT, 'apps', 'wms', 'src', 'server', 'db', 'seed', 'access.ts');
-  const found = existsSync(seed) ? /DEFAULT_SEED_PASSWORD\s*=\s*'([^']+)'/.exec(readFileSync(seed, 'utf8')) : null;
+  const found = existsSync(seed)
+    ? /DEFAULT_SEED_PASSWORD\s*=\s*'([^']+)'/.exec(readFileSync(seed, 'utf8'))
+    : null;
   if (!found?.[1]) throw new Error('Set E2E_PASSWORD: the WMS seed password was not found.');
   return found[1];
 }
@@ -70,5 +72,11 @@ export function databaseUrl(): string {
 /** The env a seed or rollover child process needs to write the e2e database, never the dev one. */
 export function e2eDbEnv(): NodeJS.ProcessEnv {
   const url = databaseUrl();
-  return { ...process.env, DATABASE_URL: url, DIRECT_URL: url, DATABASE_URL_UNPOOLED: url, NODE_ENV: 'development' };
+  return {
+    ...process.env,
+    DATABASE_URL: url,
+    DIRECT_URL: url,
+    DATABASE_URL_UNPOOLED: url,
+    NODE_ENV: 'development',
+  };
 }

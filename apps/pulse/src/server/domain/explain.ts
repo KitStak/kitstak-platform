@@ -24,7 +24,13 @@ import { getCompanyBridge, getProfit } from './profit';
 import { loadSettings } from './settings';
 
 type Line = ExplainLineDTO;
-const line = (label: string, value: number | null, unit: Line['unit'], op: Line['op'], text?: string): Line => ({ label, value, unit, op, ...(text ? { text } : {}) });
+const line = (
+  label: string,
+  value: number | null,
+  unit: Line['unit'],
+  op: Line['op'],
+  text?: string,
+): Line => ({ label, value, unit, op, ...(text ? { text } : {}) });
 
 const TITLES: Readonly<Record<ExplainMetric, string>> = {
   revenue: 'Revenue',
@@ -46,15 +52,21 @@ const TITLES: Readonly<Record<ExplainMetric, string>> = {
 };
 
 const FORMULAS: Readonly<Record<ExplainMetric, string>> = {
-  revenue: 'Revenue is what the work earned: units done at the job price, plus extra services, plus other fees and credits. It counts work done, not invoices sent.',
+  revenue:
+    'Revenue is what the work earned: units done at the job price, plus extra services, plus other fees and credits. It counts work done, not invoices sent.',
   labor: 'Labor cost is every labor hour logged, times the real cost of an hour for the people who did it.',
-  material: 'Material cost is the parts you paid for: cost per unit times units on jobs counted that way, or the parts used on jobs that track usage. Scrap is inside it.',
-  other: 'Other costs are the costs typed in against a job or a client, like freight, supplies or outside work.',
-  shared: 'Time not on a job is paid time for meetings, cleanup and waiting. Pulse spreads it over the jobs that ran in the same period.',
+  material:
+    'Material cost is the parts you paid for: cost per unit times units on jobs counted that way, or the parts used on jobs that track usage. Scrap is inside it.',
+  other:
+    'Other costs are the costs typed in against a job or a client, like freight, supplies or outside work.',
+  shared:
+    'Time not on a job is paid time for meetings, cleanup and waiting. Pulse spreads it over the jobs that ran in the same period.',
   cost: 'Cost is labor, plus material, plus other costs, plus the time not on a job these jobs carry.',
   profit: 'Profit is revenue less cost.',
-  margin: 'Job margin is profit as a share of revenue. Overhead and paid time on no job are not in it. The company margin takes those out too.',
-  margin_before_shared: 'This is the job margin with time not on a job left out. It shows what the work itself made.',
+  margin:
+    'Job margin is profit as a share of revenue. Overhead and paid time on no job are not in it. The company margin takes those out too.',
+  margin_before_shared:
+    'This is the job margin with time not on a job left out. It shows what the work itself made.',
   labor_pct: 'Labor as % of revenue is labor cost as a share of revenue. Lower is better.',
   uph: 'Units per person per hour is good units over all labor hours.',
   cost_per_unit: 'Cost per unit is all cost over good units.',
@@ -68,7 +80,11 @@ export type ExplainScope = ProfitFilters;
 
 function scopeWhere(orgId: string, filters: ProfitFilters, alias: string, dateColumn: string): SQL {
   const a = sql.raw(alias);
-  const parts: SQL[] = [sql`${a}.org_id = ${orgId}`, sql`${a}.deleted_at IS NULL`, sql`${a}.${sql.raw(dateColumn)} BETWEEN ${filters.from}::date AND ${filters.to}::date`];
+  const parts: SQL[] = [
+    sql`${a}.org_id = ${orgId}`,
+    sql`${a}.deleted_at IS NULL`,
+    sql`${a}.${sql.raw(dateColumn)} BETWEEN ${filters.from}::date AND ${filters.to}::date`,
+  ];
   if (filters.siteId) parts.push(sql`${a}.site_id = ${filters.siteId}`);
   if (filters.jobId) parts.push(sql`${a}.job_id = ${filters.jobId}`);
   if (filters.clientId) parts.push(sql`j.client_id = ${filters.clientId}`);
@@ -79,7 +95,13 @@ function scopeWhere(orgId: string, filters: ProfitFilters, alias: string, dateCo
 
 /** Where the number comes from, in a few words: the job, client, type, service or site, then the days. */
 async function scopeWords(ctx: DomainContext, filters: ProfitFilters): Promise<string> {
-  const [found] = await rows<{ job: string | null; client: string | null; type: string | null; service: string | null; site: string | null }>(
+  const [found] = await rows<{
+    job: string | null;
+    client: string | null;
+    type: string | null;
+    service: string | null;
+    site: string | null;
+  }>(
     db,
     sql`SELECT (SELECT number || ' ' || name FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${filters.jobId ?? null}::uuid) AS job,
                (SELECT name FROM pulse.clients WHERE org_id = ${ctx.orgId} AND id = ${filters.clientId ?? null}::uuid) AS client,
@@ -87,7 +109,13 @@ async function scopeWords(ctx: DomainContext, filters: ProfitFilters): Promise<s
                (SELECT name FROM pulse.vas_services WHERE org_id = ${ctx.orgId} AND id = ${filters.vasServiceId ?? null}::uuid) AS service,
                (SELECT name FROM pulse.sites WHERE org_id = ${ctx.orgId} AND id = ${filters.siteId ?? null}::uuid) AS site`,
   );
-  const who = [found?.job, found?.job ? null : found?.client, found?.type, found?.service, found?.site].filter(Boolean) as string[];
+  const who = [
+    found?.job,
+    found?.job ? null : found?.client,
+    found?.type,
+    found?.service,
+    found?.site,
+  ].filter(Boolean) as string[];
   const range = rangeLabel(filters);
   return `${who.length > 0 ? who.join(', ') : 'All jobs'}, ${range}`;
 }
@@ -100,7 +128,13 @@ async function qualityLines(ctx: DomainContext, filters: ProfitFilters): Promise
   if (filters.jobTypeId) scope.push(sql`AND f.job_type_id = ${filters.jobTypeId}`);
   if (filters.jobId) scope.push(sql`AND f.job_id = ${filters.jobId}`);
   if (filters.vasServiceId) scope.push(sql`AND f.vas_service_id = ${filters.vasServiceId}`);
-  const [needs] = await rows<{ no_rate: number; no_hours: number; no_price: number; service_no_price: number; early: number }>(
+  const [needs] = await rows<{
+    no_rate: number;
+    no_hours: number;
+    no_price: number;
+    service_no_price: number;
+    early: number;
+  }>(
     db,
     sql`WITH scoped AS (SELECT DISTINCT f.job_id FROM pulse.fact_days f WHERE f.org_id = ${ctx.orgId} AND f.job_id IS NOT NULL AND f.work_date BETWEEN ${filters.from}::date AND ${filters.to}::date ${sql.join(scope, sql` `)})
         SELECT COALESCE(sum((st.needs ->> 'needsRate')::int), 0)::int AS no_rate,
@@ -117,18 +151,37 @@ async function qualityLines(ctx: DomainContext, filters: ProfitFilters): Promise
   );
   const out: string[] = [];
   const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
-  if ((needs?.no_hours ?? 0) > 0) out.push(`${plural(needs!.no_hours, 'day has', 'days have')} units and no hours, so labor cost is too low.`);
-  if ((needs?.no_rate ?? 0) > 0) out.push(`${plural(needs!.no_rate, 'entry has', 'entries have')} no labor rate, so those hours cost nothing here.`);
-  if ((needs?.no_price ?? 0) > 0) out.push(`${plural(needs!.no_price, 'job has', 'jobs have')} no price, so revenue is too low.`);
-  if ((needs?.service_no_price ?? 0) > 0) out.push(`${plural(needs!.service_no_price, 'extra service entry has', 'extra service entries have')} no price.`);
-  if ((fallback?.n ?? 0) > 0) out.push(`${plural(fallback!.n, 'entry uses', 'entries use')} the default rate because no labor class was picked.`);
+  if ((needs?.no_hours ?? 0) > 0)
+    out.push(
+      `${plural(needs!.no_hours, 'day has', 'days have')} units and no hours, so labor cost is too low.`,
+    );
+  if ((needs?.no_rate ?? 0) > 0)
+    out.push(
+      `${plural(needs!.no_rate, 'entry has', 'entries have')} no labor rate, so those hours cost nothing here.`,
+    );
+  if ((needs?.no_price ?? 0) > 0)
+    out.push(`${plural(needs!.no_price, 'job has', 'jobs have')} no price, so revenue is too low.`);
+  if ((needs?.service_no_price ?? 0) > 0)
+    out.push(
+      `${plural(needs!.service_no_price, 'extra service entry has', 'extra service entries have')} no price.`,
+    );
+  if ((fallback?.n ?? 0) > 0)
+    out.push(
+      `${plural(fallback!.n, 'entry uses', 'entries use')} the default rate because no labor class was picked.`,
+    );
   return out;
 }
 
 /** The entries behind a number: how many, and how labor splits into pay and overhead. */
-async function laborDetail(ctx: DomainContext, filters: ProfitFilters): Promise<{ entries: number; gross: bigint; overhead: bigint }> {
+async function laborDetail(
+  ctx: DomainContext,
+  filters: ProfitFilters,
+): Promise<{ entries: number; gross: bigint; overhead: bigint }> {
   if (filters.vasServiceId) {
-    const [row] = await rows<{ n: number; gross: string; overhead: string }>(db, sql`SELECT count(*)::int AS n, COALESCE(sum(v.gross_pay_cents), 0)::text AS gross, COALESCE(sum(v.overhead_cents), 0)::text AS overhead FROM pulse.vas_entries v LEFT JOIN pulse.jobs j ON j.id = v.job_id WHERE ${scopeWhere(ctx.orgId, filters, 'v', 'work_date')} AND v.vas_service_id = ${filters.vasServiceId}`);
+    const [row] = await rows<{ n: number; gross: string; overhead: string }>(
+      db,
+      sql`SELECT count(*)::int AS n, COALESCE(sum(v.gross_pay_cents), 0)::text AS gross, COALESCE(sum(v.overhead_cents), 0)::text AS overhead FROM pulse.vas_entries v LEFT JOIN pulse.jobs j ON j.id = v.job_id WHERE ${scopeWhere(ctx.orgId, filters, 'v', 'work_date')} AND v.vas_service_id = ${filters.vasServiceId}`,
+    );
     return { entries: row?.n ?? 0, gross: BigInt(row?.gross ?? 0), overhead: BigInt(row?.overhead ?? 0) };
   }
   const clientOnVas = filters.clientId ? sql`AND v.client_id = ${filters.clientId}` : sql``;
@@ -170,26 +223,83 @@ function moneyLines(metric: ExplainMetric, total: ProfitRowDTO): Line[] {
   const hours = Number(t.hours);
   switch (metric) {
     case 'revenue':
-      return [line('Units done at the job price', t.baseRevenueCents, 'money', 'start'), line('Extra services', t.vasRevenueCents, 'money', 'plus'), line('Other fees and credits', t.otherRevenueCents, 'money', 'plus'), line('Revenue', t.revenueCents, 'money', 'total')];
+      return [
+        line('Units done at the job price', t.baseRevenueCents, 'money', 'start'),
+        line('Extra services', t.vasRevenueCents, 'money', 'plus'),
+        line('Other fees and credits', t.otherRevenueCents, 'money', 'plus'),
+        line('Revenue', t.revenueCents, 'money', 'total'),
+      ];
     case 'cost':
-      return [line('Labor', t.laborCents, 'money', 'start'), line('Material', t.materialCents, 'money', 'plus'), line('Other costs', t.otherCents, 'money', 'plus'), line('Time not on a job', t.sharedCents, 'money', 'plus'), line('Cost', t.costCents, 'money', 'total')];
+      return [
+        line('Labor', t.laborCents, 'money', 'start'),
+        line('Material', t.materialCents, 'money', 'plus'),
+        line('Other costs', t.otherCents, 'money', 'plus'),
+        line('Time not on a job', t.sharedCents, 'money', 'plus'),
+        line('Cost', t.costCents, 'money', 'total'),
+      ];
     case 'profit':
-      return [line('Revenue', t.revenueCents, 'money', 'start'), line('Labor', t.laborCents, 'money', 'minus'), line('Material', t.materialCents, 'money', 'minus'), line('Other costs', t.otherCents, 'money', 'minus'), line('Time not on a job', t.sharedCents, 'money', 'minus'), line('Profit', t.profitCents, 'money', 'total')];
+      return [
+        line('Revenue', t.revenueCents, 'money', 'start'),
+        line('Labor', t.laborCents, 'money', 'minus'),
+        line('Material', t.materialCents, 'money', 'minus'),
+        line('Other costs', t.otherCents, 'money', 'minus'),
+        line('Time not on a job', t.sharedCents, 'money', 'minus'),
+        line('Profit', t.profitCents, 'money', 'total'),
+      ];
     case 'margin':
-      return [line('Profit', t.profitCents, 'money', 'start'), line('Revenue', t.revenueCents, 'money', 'divide'), line('Job margin', t.marginBp, 'percent', 'total'), line('Before time not on a job', t.marginBeforeSharedBp, 'percent', 'note')];
+      return [
+        line('Profit', t.profitCents, 'money', 'start'),
+        line('Revenue', t.revenueCents, 'money', 'divide'),
+        line('Job margin', t.marginBp, 'percent', 'total'),
+        line('Before time not on a job', t.marginBeforeSharedBp, 'percent', 'note'),
+      ];
     case 'margin_before_shared': {
       // The same pure summary the profit rows use, so "before shared costs" is one rule everywhere.
-      const before = t.revenueCents === null ? null : centsOut(profitSummary({ revenueCents: BigInt(t.revenueCents), laborCents: BigInt(t.laborCents ?? 0), materialCents: BigInt(t.materialCents ?? 0), otherCents: BigInt(t.otherCents ?? 0), sharedCents: BigInt(t.sharedCents ?? 0) }).profitBeforeSharedCents);
-      return [line('Revenue', t.revenueCents, 'money', 'start'), line('Labor', t.laborCents, 'money', 'minus'), line('Material', t.materialCents, 'money', 'minus'), line('Other costs', t.otherCents, 'money', 'minus'), line('Profit before time not on a job', before, 'money', 'total'), line('Revenue', t.revenueCents, 'money', 'divide'), line('Job margin before time not on a job', t.marginBeforeSharedBp, 'percent', 'total')];
+      const before =
+        t.revenueCents === null
+          ? null
+          : centsOut(
+              profitSummary({
+                revenueCents: BigInt(t.revenueCents),
+                laborCents: BigInt(t.laborCents ?? 0),
+                materialCents: BigInt(t.materialCents ?? 0),
+                otherCents: BigInt(t.otherCents ?? 0),
+                sharedCents: BigInt(t.sharedCents ?? 0),
+              }).profitBeforeSharedCents,
+            );
+      return [
+        line('Revenue', t.revenueCents, 'money', 'start'),
+        line('Labor', t.laborCents, 'money', 'minus'),
+        line('Material', t.materialCents, 'money', 'minus'),
+        line('Other costs', t.otherCents, 'money', 'minus'),
+        line('Profit before time not on a job', before, 'money', 'total'),
+        line('Revenue', t.revenueCents, 'money', 'divide'),
+        line('Job margin before time not on a job', t.marginBeforeSharedBp, 'percent', 'total'),
+      ];
     }
     case 'labor_pct':
-      return [line('Labor', t.laborCents, 'money', 'start'), line('Revenue', t.revenueCents, 'money', 'divide'), line('Labor as % of revenue', t.laborPctBp, 'percent', 'total')];
+      return [
+        line('Labor', t.laborCents, 'money', 'start'),
+        line('Revenue', t.revenueCents, 'money', 'divide'),
+        line('Labor as % of revenue', t.laborPctBp, 'percent', 'total'),
+      ];
     case 'cost_per_unit':
-      return [line('Cost', t.costCents, 'money', 'start'), line('Good units', units, 'number', 'divide'), line('Cost per unit', t.costPerUnitCents, 'money', 'total')];
+      return [
+        line('Cost', t.costCents, 'money', 'start'),
+        line('Good units', units, 'number', 'divide'),
+        line('Cost per unit', t.costPerUnitCents, 'money', 'total'),
+      ];
     case 'uph':
-      return [line('Good units', units, 'number', 'start'), line('Labor hours', hours, 'hours', 'divide'), line('Units per person per hour', t.uph === null ? null : Number(t.uph), 'pace', 'total')];
+      return [
+        line('Good units', units, 'number', 'start'),
+        line('Labor hours', hours, 'hours', 'divide'),
+        line('Units per person per hour', t.uph === null ? null : Number(t.uph), 'pace', 'total'),
+      ];
     case 'units':
-      return [line('Good units', units, 'number', 'total'), line('Scrapped units, left out', Number(t.unitsScrap), 'number', 'note')];
+      return [
+        line('Good units', units, 'number', 'total'),
+        line('Scrapped units, left out', Number(t.unitsScrap), 'number', 'note'),
+      ];
     case 'hours':
       return [line('Labor hours', hours, 'hours', 'total')];
     case 'material':
@@ -197,7 +307,18 @@ function moneyLines(metric: ExplainMetric, total: ProfitRowDTO): Line[] {
     case 'other':
       return [line('Other costs', t.otherCents, 'money', 'total')];
     case 'not_billed':
-      return [line('Earned', t.revenueCents, 'money', 'start'), line('Billed', t.billedCents, 'money', 'minus'), line('Not billed yet', t.revenueCents === null || t.billedCents === null ? null : centsOut(subCents(t.revenueCents, t.billedCents)), 'money', 'total')];
+      return [
+        line('Earned', t.revenueCents, 'money', 'start'),
+        line('Billed', t.billedCents, 'money', 'minus'),
+        line(
+          'Not billed yet',
+          t.revenueCents === null || t.billedCents === null
+            ? null
+            : centsOut(subCents(t.revenueCents, t.billedCents)),
+          'money',
+          'total',
+        ),
+      ];
     default:
       return [];
   }
@@ -207,20 +328,44 @@ function moneyLines(metric: ExplainMetric, total: ProfitRowDTO): Line[] {
  * Explains one number for a scope (a job, a client, a job type, a service, a site, or everything)
  * and a date range. `metric` is one of `EXPLAIN_METRICS`.
  */
-export const explain = scoped(async function explain(ctx: DomainContext, metric: string, scope: ExplainScope): Promise<ExplainDTO> {
+export const explain = scoped(async function explain(
+  ctx: DomainContext,
+  metric: string,
+  scope: ExplainScope,
+): Promise<ExplainDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  if (!(EXPLAIN_METRICS as readonly string[]).includes(metric)) throw invalid('Pick a number to explain: revenue, cost, profit, margin, labor, units or hours.');
-  for (const id of [scope.siteId, scope.clientId, scope.jobTypeId, scope.jobId, scope.vasServiceId]) if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
+  if (!(EXPLAIN_METRICS as readonly string[]).includes(metric))
+    throw invalid('Pick a number to explain: revenue, cost, profit, margin, labor, units or hours.');
+  for (const id of [scope.siteId, scope.clientId, scope.jobTypeId, scope.jobId, scope.vasServiceId])
+    if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
   // A job that is not in this workspace (or was deleted) is "not found", like every job route,
   // never a silent answer for the whole workspace.
   if (scope.jobId) {
-    const [job] = await rows<{ id: string }>(db, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${scope.jobId}::uuid AND deleted_at IS NULL`);
+    const [job] = await rows<{ id: string }>(
+      db,
+      sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${scope.jobId}::uuid AND deleted_at IS NULL`,
+    );
     if (!job) throw notFound('That job');
   }
   const key = metric as ExplainMetric;
   const money = access.seesMoney;
-  const filters: ProfitFilters = { from: scope.from, to: scope.to, siteId: scope.siteId ?? null, clientId: scope.clientId ?? null, jobTypeId: scope.jobTypeId ?? null, jobId: scope.jobId ?? null, vasServiceId: scope.vasServiceId ?? null, status: scope.status ?? null, companyCostSpread: scope.companyCostSpread ?? null };
-  const [profit, words, quality, settings] = await Promise.all([getProfit(ctx, 'month', filters), scopeWords(ctx, filters), qualityLines(ctx, filters), loadSettings(ctx.orgId)]);
+  const filters: ProfitFilters = {
+    from: scope.from,
+    to: scope.to,
+    siteId: scope.siteId ?? null,
+    clientId: scope.clientId ?? null,
+    jobTypeId: scope.jobTypeId ?? null,
+    jobId: scope.jobId ?? null,
+    vasServiceId: scope.vasServiceId ?? null,
+    status: scope.status ?? null,
+    companyCostSpread: scope.companyCostSpread ?? null,
+  };
+  const [profit, words, quality, settings] = await Promise.all([
+    getProfit(ctx, 'month', filters),
+    scopeWords(ctx, filters),
+    qualityLines(ctx, filters),
+    loadSettings(ctx.orgId),
+  ]);
   const total = profit.total;
   let lines: Line[] = moneyLines(key, total);
   const links: { label: string; href: string }[] = [];
@@ -230,39 +375,83 @@ export const explain = scoped(async function explain(ctx: DomainContext, metric:
     const detail = await laborDetail(ctx, filters);
     const hours = Number(total.hours);
     const average = total.laborCents === null ? null : centsOut(perHourCents(total.laborCents, total.hours));
-    lines = [line('Labor hours', hours, 'hours', 'start'), line('Average real cost of an hour', average, 'money_per_hour', 'times'), line('Labor cost', total.laborCents, 'money', 'total')];
+    lines = [
+      line('Labor hours', hours, 'hours', 'start'),
+      line('Average real cost of an hour', average, 'money_per_hour', 'times'),
+      line('Labor cost', total.laborCents, 'money', 'total'),
+    ];
     // Only readers with wage rights see how the hour splits into pay and overhead.
     if (access.seesWages && money && total.laborCents !== null) {
       const burden = subCents(subCents(total.laborCents, detail.gross), detail.overhead);
       lines.push(line('Of that, wages', centsOut(detail.gross), 'money', 'note'));
-      if (burden >= BigInt(0)) lines.push(line('Of that, taxes and benefits', centsOut(burden), 'money', 'note'));
+      if (burden >= BigInt(0))
+        lines.push(line('Of that, taxes and benefits', centsOut(burden), 'money', 'note'));
       lines.push(line('Of that, overhead in the hourly rate', centsOut(detail.overhead), 'money', 'note'));
     }
-    links.push({ label: `See ${detail.entries} ${detail.entries === 1 ? 'entry' : 'entries'}`, href: entriesHref(filters, 'labor') });
+    links.push({
+      label: `See ${detail.entries} ${detail.entries === 1 ? 'entry' : 'entries'}`,
+      href: entriesHref(filters, 'labor'),
+    });
   } else if (key === 'shared') {
     lines = [line('Time not on a job carried by these jobs', total.sharedCents, 'money', 'total')];
     formula = `${FORMULAS.shared} ${SHARED_RULE_WORDS[settings.sharedCostRule] ?? ''}`.trim();
     links.push({ label: 'See the time not on a job', href: routes.labor('time') });
   } else if (key === 'company_profit') {
-    const bridge = await getCompanyBridge(ctx, { from: filters.from, to: filters.to, siteId: filters.siteId ?? null, spread: filters.companyCostSpread ?? null });
+    const bridge = await getCompanyBridge(ctx, {
+      from: filters.from,
+      to: filters.to,
+      siteId: filters.siteId ?? null,
+      spread: filters.companyCostSpread ?? null,
+    });
     // A step below zero adds to profit. It reads "plus" with the amount above zero, never "less" with a minus sign.
-    const step = (takes: string, adds: string, cents: number | null): Line => (cents !== null && cents < 0 ? line(adds, -cents, 'money', 'plus') : line(takes, cents, 'money', 'minus'));
+    const step = (takes: string, adds: string, cents: number | null): Line =>
+      cents !== null && cents < 0
+        ? line(adds, -cents, 'money', 'plus')
+        : line(takes, cents, 'money', 'minus');
     lines = [
       line('Profit', bridge.workProfitCents, 'money', 'start'),
       // Left out at zero, so it does not sit as an empty twin above "Paid time not on any job".
-      ...(bridge.sharedGapCents === 0 ? [] : [step('Time not on a job that no job carried', 'Jobs carried more time not on a job than was logged', bridge.sharedGapCents)]),
+      ...(bridge.sharedGapCents === 0
+        ? []
+        : [
+            step(
+              'Time not on a job that no job carried',
+              'Jobs carried more time not on a job than was logged',
+              bridge.sharedGapCents,
+            ),
+          ]),
       step('Paid time not on any job', 'Paid time not on any job', bridge.missingCostCents),
       ...(bridge.hasCompanyCosts
         ? [
-            step('Overhead your hourly rate did not cover', 'Your hourly rate covered more overhead than you spent', bridge.overheadGapCents),
-            line(bridge.companyCostPartial ? 'Company costs counted for these days' : 'Company costs you typed in', bridge.companyCostCents, 'money', 'note'),
-            line(bridge.companyCostPartial ? 'Overhead your hourly rates covered on those days' : 'Overhead your hourly rates already covered', bridge.overheadAbsorbedCents, 'money', 'note'),
+            step(
+              'Overhead your hourly rate did not cover',
+              'Your hourly rate covered more overhead than you spent',
+              bridge.overheadGapCents,
+            ),
+            line(
+              bridge.companyCostPartial
+                ? 'Company costs counted for these days'
+                : 'Company costs you typed in',
+              bridge.companyCostCents,
+              'money',
+              'note',
+            ),
+            line(
+              bridge.companyCostPartial
+                ? 'Overhead your hourly rates covered on those days'
+                : 'Overhead your hourly rates already covered',
+              bridge.overheadAbsorbedCents,
+              'money',
+              'note',
+            ),
           ]
         : []),
       line('Company profit', bridge.companyProfitCents, 'money', 'total'),
     ];
-    if (!bridge.hasCompanyCosts) formula = `${FORMULAS.company_profit} No company costs were typed in for these days, so Pulse trusts the overhead inside your hourly rates.`;
-    else if ((bridge.overheadGapCents ?? 0) < 0) formula = `${FORMULAS.company_profit} Your hourly rate covered more overhead than you spent, which adds to profit.`;
+    if (!bridge.hasCompanyCosts)
+      formula = `${FORMULAS.company_profit} No company costs were typed in for these days, so Pulse trusts the overhead inside your hourly rates.`;
+    else if ((bridge.overheadGapCents ?? 0) < 0)
+      formula = `${FORMULAS.company_profit} Your hourly rate covered more overhead than you spent, which adds to profit.`;
     // Company costs are monthly. A part month counts its share by day, and the popover says so.
     if (bridge.hasCompanyCosts && bridge.companyCostPartial) {
       formula =
@@ -271,7 +460,10 @@ export const explain = scoped(async function explain(ctx: DomainContext, metric:
           : `${formula} Company costs are monthly, so part of a month counts its share by calendar day. Every day of the month carries the same share, days off too.`;
     }
     if (bridge.companyCostNote) quality.push(bridge.companyCostNote);
-    if (bridge.overLoggedDays > 0) quality.push(`${bridge.overLoggedDays} ${bridge.overLoggedDays === 1 ? 'day has' : 'days have'} more hours logged than paid.`);
+    if (bridge.overLoggedDays > 0)
+      quality.push(
+        `${bridge.overLoggedDays} ${bridge.overLoggedDays === 1 ? 'day has' : 'days have'} more hours logged than paid.`,
+      );
     links.push({ label: 'See where paid time went', href: routes.labor('time') });
   } else if (key === 'material' || key === 'other' || key === 'revenue') {
     links.push({ label: 'See the entries', href: entriesHref(filters, key === 'revenue' ? 'revenue' : key) });
@@ -290,13 +482,30 @@ export const explain = scoped(async function explain(ctx: DomainContext, metric:
           ? { ...item, unit: 'text' as const, value: null, text: 'Not known' }
           : item,
     );
-    quality.push('No labor hours or parts are logged for this work, so Pulse does not know what it cost. The margin shows once a cost is logged.');
+    quality.push(
+      'No labor hours or parts are logged for this work, so Pulse does not know what it cost. The margin shows once a cost is logged.',
+    );
   }
-  if (!money) lines = lines.map((item) => (item.unit === 'money' || item.unit === 'money_per_hour' || item.unit === 'money_per_unit' || item.unit === 'percent' ? { ...item, value: null } : item));
+  if (!money)
+    lines = lines.map((item) =>
+      item.unit === 'money' ||
+      item.unit === 'money_per_hour' ||
+      item.unit === 'money_per_unit' ||
+      item.unit === 'percent'
+        ? { ...item, value: null }
+        : item,
+    );
   // Pace, units and hours do not depend on prices, so a missing price is not their problem.
   const neutral = key === 'units' || key === 'hours' || key === 'uph';
-  const shownQuality = neutral ? quality.filter((text) => !text.includes('price') && !text.includes('rate')) : quality;
-  if (total.laborMissing && !neutral && !shownQuality.some((text) => text.includes('hours') || text.includes('rate'))) shownQuality.push('Some labor is missing on these jobs, so profit is not complete yet.');
+  const shownQuality = neutral
+    ? quality.filter((text) => !text.includes('price') && !text.includes('rate'))
+    : quality;
+  if (
+    total.laborMissing &&
+    !neutral &&
+    !shownQuality.some((text) => text.includes('hours') || text.includes('rate'))
+  )
+    shownQuality.push('Some labor is missing on these jobs, so profit is not complete yet.');
   return {
     metric: key,
     title: TITLES[key],

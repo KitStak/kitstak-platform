@@ -22,18 +22,18 @@ Products appear as soon as they are created, even before stock arrives. The SKU 
 
 ## Total inventory columns
 
-| Column | Meaning |
-| --- | --- |
-| **Warehouse** | The warehouse, or **All Warehouses** for the total. |
-| **Client**, **SKU**, **Product Name** | The product. |
-| **UOM Quantity** | On-hand quantity in the product's primary (UOM) unit. |
-| **Available UOM Qty** | Total Quantity minus Open SO Qty. Negative when open orders exceed stock. |
-| **Total Quantity** | Every on-hand unit in every status (Stock, Picked, Packed and so on), damaged included. |
-| **Open SO Qty** | Units still to ship on open shipment orders: ordered minus cancelled minus shipped. |
-| **Undamaged Quantity** | Total Quantity minus Damaged Qty. |
-| **Undamaged Available UOM Qty** | Undamaged Quantity minus Open SO Qty. |
-| **Damaged Qty** | Units carrying a damage reason. |
-| **Kit Type**, **Product Type**, **Product Group** | Product attributes for filtering. |
+| Column                                            | Meaning                                                                                 |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Warehouse**                                     | The warehouse, or **All Warehouses** for the total.                                     |
+| **Client**, **SKU**, **Product Name**             | The product.                                                                            |
+| **UOM Quantity**                                  | On-hand quantity in the product's primary (UOM) unit.                                   |
+| **Available UOM Qty**                             | Total Quantity minus Open SO Qty. Negative when open orders exceed stock.               |
+| **Total Quantity**                                | Every on-hand unit in every status (Stock, Picked, Packed and so on), damaged included. |
+| **Open SO Qty**                                   | Units still to ship on open shipment orders: ordered minus cancelled minus shipped.     |
+| **Undamaged Quantity**                            | Total Quantity minus Damaged Qty.                                                       |
+| **Undamaged Available UOM Qty**                   | Undamaged Quantity minus Open SO Qty.                                                   |
+| **Damaged Qty**                                   | Units carrying a damage reason.                                                         |
+| **Kit Type**, **Product Type**, **Product Group** | Product attributes for filtering.                                                       |
 
 ## Open Available To Promise
 
@@ -45,20 +45,20 @@ The grid opens with the warehouse from the header context, or every warehouse yo
 
 ## ATP columns
 
-| Column | Meaning |
-| --- | --- |
-| **Total Quantity** | Every on-hand unit in the warehouse, damaged included. |
-| **Damaged Qty** | Units carrying a damage reason. |
-| **Undamaged Quantity** | Total Quantity minus Damaged Qty. |
-| **Allocated SO Item Qty** | Units allocated to open shipment orders. |
-| **Open SO Qty** | Units still to ship on open shipment orders. |
-| **Open PO Qty** | Units still to receive on open purchase orders. |
-| **Current ATP** | Undamaged Quantity minus Open SO Qty. What you can promise from stock today. |
-| **Planned ATP Qty** | Current ATP plus Open PO Qty. What you can promise once open POs arrive. |
-| **On Hand Qty** | Every unit physically on hand, damaged included. |
-| **Sellable Qty** | Undamaged units in locations that sync inventory to channels, minus Open SO Qty. The quantity published to sales channels. |
-| **Pickable Qty** | Unallocated, undamaged stock in active, unlocked locations that allow allocation. |
-| **Unallocated SO Item Qty** | Open SO Qty minus Allocated SO Item Qty. Demand still waiting for stock. |
+| Column                      | Meaning                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Total Quantity**          | Every on-hand unit in the warehouse, damaged included.                                                                     |
+| **Damaged Qty**             | Units carrying a damage reason.                                                                                            |
+| **Undamaged Quantity**      | Total Quantity minus Damaged Qty.                                                                                          |
+| **Allocated SO Item Qty**   | Units allocated to open shipment orders.                                                                                   |
+| **Open SO Qty**             | Units still to ship on open shipment orders.                                                                               |
+| **Open PO Qty**             | Units still to receive on open purchase orders.                                                                            |
+| **Current ATP**             | Undamaged Quantity minus Open SO Qty. What you can promise from stock today.                                               |
+| **Planned ATP Qty**         | Current ATP plus Open PO Qty. What you can promise once open POs arrive.                                                   |
+| **On Hand Qty**             | Every unit physically on hand, damaged included.                                                                           |
+| **Sellable Qty**            | Undamaged units in locations that sync inventory to channels, minus Open SO Qty. The quantity published to sales channels. |
+| **Pickable Qty**            | Unallocated, undamaged stock in active, unlocked locations that allow allocation.                                          |
+| **Unallocated SO Item Qty** | Open SO Qty minus Allocated SO Item Qty. Demand still waiting for stock.                                                   |
 
 Point at a column header to see its formula in the app.
 

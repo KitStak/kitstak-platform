@@ -25,8 +25,10 @@ const SIBLING_SCHEMAS = ['crm', 'wms', 'pm', 'pulse'] as const;
 function target(raw: string): { url: URL; name: string } {
   const url = new URL(raw);
   const name = url.pathname.replace(/^\//, '');
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error(`Refusing ${url.hostname}: local databases only.`);
-  if (!/_ledger_only$/.test(name)) throw new Error(`Refusing database "${name}": the name must end in _ledger_only.`);
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+    throw new Error(`Refusing ${url.hostname}: local databases only.`);
+  if (!/_ledger_only$/.test(name))
+    throw new Error(`Refusing database "${name}": the name must end in _ledger_only.`);
   return { url, name };
 }
 
@@ -36,7 +38,11 @@ function target(raw: string): { url: URL; name: string } {
  */
 function migrate(script: string, url: string): void {
   const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url, DIRECT_URL: url };
-  execFileSync(process.execPath, [TSX_CLI, script, url], { cwd: path.dirname(path.dirname(script)), stdio: 'inherit', env });
+  execFileSync(process.execPath, [TSX_CLI, script, url], {
+    cwd: path.dirname(path.dirname(script)),
+    stdio: 'inherit',
+    env,
+  });
 }
 
 async function main(): Promise<void> {
@@ -61,14 +67,22 @@ async function main(): Promise<void> {
     migrate(path.join(REPO, 'apps', 'ledger', 'scripts', 'db-migrate.ts'), url.toString());
     // Anything a shared migration made in a sibling schema goes too: this database has none of them.
     for (const schema of SIBLING_SCHEMAS) await client.query(`drop schema if exists "${schema}" cascade`);
-    const left = await client.query<{ nspname: string }>(`select nspname from pg_namespace where nspname = any($1::text[])`, [SIBLING_SCHEMAS]);
-    if (left.rows.length > 0) throw new Error(`Sibling schemas are still here: ${left.rows.map((row) => row.nspname).join(', ')}`);
-    const ledger = await client.query<{ ok: boolean }>(`select to_regclass('ledger.invoices') is not null and to_regclass('core.organization') is not null as ok`);
+    const left = await client.query<{ nspname: string }>(
+      `select nspname from pg_namespace where nspname = any($1::text[])`,
+      [SIBLING_SCHEMAS],
+    );
+    if (left.rows.length > 0)
+      throw new Error(`Sibling schemas are still here: ${left.rows.map((row) => row.nspname).join(', ')}`);
+    const ledger = await client.query<{ ok: boolean }>(
+      `select to_regclass('ledger.invoices') is not null and to_regclass('core.organization') is not null as ok`,
+    );
     if (!ledger.rows[0]?.ok) throw new Error('The ledger or core tables are missing after the migrations.');
   } finally {
     await client.end();
   }
-  process.stdout.write(`ledger-only-db - ${name} ready: core, @kitstak/db and ledger; no ${SIBLING_SCHEMAS.join(', ')}\n`);
+  process.stdout.write(
+    `ledger-only-db - ${name} ready: core, @kitstak/db and ledger; no ${SIBLING_SCHEMAS.join(', ')}\n`,
+  );
 }
 
 main().catch((error: unknown) => {

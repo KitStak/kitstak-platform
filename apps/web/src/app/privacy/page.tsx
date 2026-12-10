@@ -11,7 +11,12 @@ export const metadata: Metadata = {
   title: 'Privacy policy - KitStak',
   description: DESCRIPTION,
   alternates: { canonical: '/privacy' },
-  openGraph: { title: 'KitStak privacy policy', description: DESCRIPTION, url: '/privacy', images: [SITE_CARD] },
+  openGraph: {
+    title: 'KitStak privacy policy',
+    description: DESCRIPTION,
+    url: '/privacy',
+    images: [SITE_CARD],
+  },
 };
 
 export default function PrivacyPage() {

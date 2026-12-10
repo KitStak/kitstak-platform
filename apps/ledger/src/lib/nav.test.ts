@@ -9,7 +9,22 @@ const ids = (role: Parameters<typeof rightsFor>[0]) => navFor(rightsFor(role)).m
 
 describe('navigation by role (SPEC 6)', () => {
   it('shows the seven links and the More menu to the money team', () => {
-    expect(ids('bookkeeper')).toEqual(['home', 'invoices', 'collections', 'bills', 'expenses', 'bank', 'close', 'customers', 'vendors', 'payments', 'journal', 'reports', 'import', 'settings']);
+    expect(ids('bookkeeper')).toEqual([
+      'home',
+      'invoices',
+      'collections',
+      'bills',
+      'expenses',
+      'bank',
+      'close',
+      'customers',
+      'vendors',
+      'payments',
+      'journal',
+      'reports',
+      'import',
+      'settings',
+    ]);
   });
 
   it('shows approvers Bills and Expenses only, and lands them on Bills', () => {
@@ -60,7 +75,10 @@ describe('months', () => {
     expect(parseMonth('2026-10')).toEqual({ year: 2026, month: 10 });
     expect(parseMonth('2026-13')).toBeNull();
     expect(monthLabel('2026-10')).toBe('October 2026');
-    expect(recentMonths(new Date('2026-01-15T00:00:00Z'), 2).map((month) => month.key)).toEqual(['2025-12', '2025-11']);
+    expect(recentMonths(new Date('2026-01-15T00:00:00Z'), 2).map((month) => month.key)).toEqual([
+      '2025-12',
+      '2025-11',
+    ]);
     expect(CLOSE_STEPS.map((step) => step.key)).toContain('bank_matched');
   });
 });

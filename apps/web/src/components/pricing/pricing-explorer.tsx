@@ -55,7 +55,12 @@ function PriceCard({ product, interval }: PriceCardProps) {
   const walkthrough = startLink(product);
   const availability = availabilityLabel(product);
   return (
-    <article className={styles.card} data-product={product} data-planned={availability ? true : undefined} data-testid={`price-card-${product}`}>
+    <article
+      className={styles.card}
+      data-product={product}
+      data-planned={availability ? true : undefined}
+      data-testid={`price-card-${product}`}
+    >
       <header className={styles.cardHead}>
         <AppIcon app={product} size={44} />
         <h3 className={styles.cardName}>{price.name}</h3>
@@ -98,12 +103,23 @@ function PriceCard({ product, interval }: PriceCardProps) {
  * A card for an app with a planned price and no app yet (Crew, Ledger). It follows the monthly and
  * yearly switch like the others, says plainly that it cannot be bought, and asks to be told instead.
  */
-function PlannedPriceCard({ product, interval }: { readonly product: PlannedProductId; readonly interval: BillingInterval }) {
+function PlannedPriceCard({
+  product,
+  interval,
+}: {
+  readonly product: PlannedProductId;
+  readonly interval: BillingInterval;
+}) {
   const price = priceOf(product);
   const seats = includedSeatsLabel(product);
   const notify = startLink(product);
   return (
-    <article className={styles.card} data-product={product} data-planned data-testid={`price-card-${product}`}>
+    <article
+      className={styles.card}
+      data-product={product}
+      data-planned
+      data-testid={`price-card-${product}`}
+    >
       <header className={styles.cardHead}>
         <AppIcon app={product} size={44} />
         <h3 className={styles.cardName}>{price.name}</h3>
@@ -177,19 +193,19 @@ export function PricingExplorer() {
       {/* Planned apps: shown with their price, never in the calculator or a sign-up link. Gone once
           billing can sell both; an app billing sells whose switch is off shows in the grid above. */}
       {PLANNED_PRODUCT_IDS.length > 0 ? (
-      <section id="coming-soon" className={styles.plannedBand} aria-labelledby="coming-soon-heading">
-        <div className="container">
-          <h2 id="coming-soon-heading" className={styles.plannedTitle}>
-            {COMING_SOON}
-          </h2>
-          <p className={styles.plannedLead}>{PLANNED_LEAD}</p>
-          <div className={`${styles.cards} ${styles.plannedCards}`}>
-            {PLANNED_PRODUCT_IDS.map((id) => (
-              <PlannedPriceCard key={id} product={id} interval={selection.interval} />
-            ))}
+        <section id="coming-soon" className={styles.plannedBand} aria-labelledby="coming-soon-heading">
+          <div className="container">
+            <h2 id="coming-soon-heading" className={styles.plannedTitle}>
+              {COMING_SOON}
+            </h2>
+            <p className={styles.plannedLead}>{PLANNED_LEAD}</p>
+            <div className={`${styles.cards} ${styles.plannedCards}`}>
+              {PLANNED_PRODUCT_IDS.map((id) => (
+                <PlannedPriceCard key={id} product={id} interval={selection.interval} />
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
       ) : null}
 
       <section id="calculator" className={`section ${styles.calcBand}`} aria-labelledby="calculator-heading">

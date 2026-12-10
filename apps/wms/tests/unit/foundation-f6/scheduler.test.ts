@@ -31,38 +31,34 @@ const quietLog = createLogger({ sink: () => undefined });
 
 async function seedInventory(testDb: SeededDb): Promise<void> {
   const { db, ids } = testDb;
-  await db
-    .insert(products)
-    .values({
-      id: 'p-1',
-      clientId: ids.c1,
-      sku: 'SKU1',
-      barcode: '1',
-      name: 'Widget',
-      category: 'General',
-      weightOz: 1,
-      lengthIn: 1,
-      widthIn: 1,
-      heightIn: 1,
-      price: 1,
-      status: 'Active',
-    });
+  await db.insert(products).values({
+    id: 'p-1',
+    clientId: ids.c1,
+    sku: 'SKU1',
+    barcode: '1',
+    name: 'Widget',
+    category: 'General',
+    weightOz: 1,
+    lengthIn: 1,
+    widthIn: 1,
+    heightIn: 1,
+    price: 1,
+    status: 'Active',
+  });
   await db
     .insert(productPackTypes)
     .values({ productId: 'p-1', packType: 'Case', kind: 'Hierarchical', uomQty: 12 });
-  await db
-    .insert(locations)
-    .values({
-      id: 'loc-1',
-      warehouseId: ids.wh1,
-      code: 'A-01',
-      zone: 'A',
-      aisle: '1',
-      bay: '1',
-      level: '1',
-      type: 'Picking',
-      capacityUnits: 100,
-    });
+  await db.insert(locations).values({
+    id: 'loc-1',
+    warehouseId: ids.wh1,
+    code: 'A-01',
+    zone: 'A',
+    aisle: '1',
+    bay: '1',
+    level: '1',
+    type: 'Picking',
+    capacityUnits: 100,
+  });
   await db.insert(inventory).values([
     {
       warehouseId: ids.wh1,
@@ -377,15 +373,13 @@ describe('tasks', () => {
         bytes: Buffer.from([0x50, 0x4b, 0x03, 0x04, 1]),
         purpose: 'export',
       });
-      await testDb.db
-        .insert(backgroundTasks)
-        .values({
-          kind: 'export',
-          title: 't',
-          userId: testDb.ids.admin,
-          status: 'queued',
-          createdAt: '2026-11-19T00:00:00Z',
-        });
+      await testDb.db.insert(backgroundTasks).values({
+        kind: 'export',
+        title: 't',
+        userId: testDb.ids.admin,
+        status: 'queued',
+        createdAt: '2026-11-19T00:00:00Z',
+      });
       clock = now;
       const result = await runExportsCleanup({ db: testDb.db, now, log: quietLog }, temp.store);
       expect(result).toMatchObject({

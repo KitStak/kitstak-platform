@@ -17,7 +17,8 @@ async function dealsBoard(request: APIRequestContext): Promise<{ slug: string; b
   const me = (await (await request.get('/api/v1/me', { timeout: 90_000 })).json()) as Envelope<{
     organizations: { id: string; slug: string }[];
   }>;
-  const org = me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
+  const org =
+    me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
   if (!org) throw new Error('No organization for the demo admin');
   const boards = (await (
     await request.get('/api/v1/boards', { headers: { 'x-org-id': org.id }, timeout: 90_000 })
@@ -73,7 +74,9 @@ test.describe('board page: header, tabs and toolbar', () => {
     // The unsaved state is shareable: a reload reproduces it from the URL.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('board-toolbar')).toBeVisible({ timeout: 180_000 });
-    await expect(page.getByTestId('filter-chip').filter({ hasText: 'Stage is Negotiation' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('filter-chip').filter({ hasText: 'Stage is Negotiation' })).toBeVisible({
+      timeout: 60_000,
+    });
 
     // Group by Owner regroups the table into person buckets.
     await page.getByTestId('toolbar-group-by').click();

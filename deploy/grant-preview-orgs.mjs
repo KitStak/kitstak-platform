@@ -31,7 +31,8 @@ function fail(message) {
 }
 
 function previewOrgsFromSecrets() {
-  if (!existsSync(SECRETS_PATH)) fail(`${SECRETS_PATH} not found. Run from the repo root or set KITSTAK_SECRETS.`);
+  if (!existsSync(SECRETS_PATH))
+    fail(`${SECRETS_PATH} not found. Run from the repo root or set KITSTAK_SECRETS.`);
   for (const line of readFileSync(SECRETS_PATH, 'utf8').split(/\r?\n/)) {
     const match = /^KITSTAK_PREVIEW_ORGS=(.*)$/.exec(line.trim());
     if (match) return match[1].split(',');
@@ -42,25 +43,53 @@ function previewOrgsFromSecrets() {
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const given = args.filter((arg) => arg !== '--dry-run');
-const ids = [...new Set((given.length > 0 ? given : previewOrgsFromSecrets()).map((id) => id.trim().toLowerCase()).filter(Boolean))];
+const ids = [
+  ...new Set(
+    (given.length > 0 ? given : previewOrgsFromSecrets())
+      .map((id) => id.trim().toLowerCase())
+      .filter(Boolean),
+  ),
+];
 const bad = ids.filter((id) => !UUID.test(id));
-if (bad.length > 0) fail(`These are not org ids (uuids): ${bad.join(', ')}. KITSTAK_PREVIEW_ORGS holds ids, never slugs.`);
-if (ids.length === 0) fail('No preview orgs: KITSTAK_PREVIEW_ORGS is empty or missing in deploy/secrets.env, and no ids were given.');
+if (bad.length > 0)
+  fail(`These are not org ids (uuids): ${bad.join(', ')}. KITSTAK_PREVIEW_ORGS holds ids, never slugs.`);
+if (ids.length === 0)
+  fail(
+    'No preview orgs: KITSTAK_PREVIEW_ORGS is empty or missing in deploy/secrets.env, and no ids were given.',
+  );
 
-console.log(`${ids.length} organization(s) get ${MODULES.join(' and ')}${dryRun ? ' (dry run, nothing changes)' : ''}:`);
+console.log(
+  `${ids.length} organization(s) get ${MODULES.join(' and ')}${dryRun ? ' (dry run, nothing changes)' : ''}:`,
+);
 for (const id of ids) console.log(`  ${id}`);
 if (dryRun) process.exit(0);
 
 function run(...cliArgs) {
-  const result = spawnSync(process.execPath, [path.join(ROOT, 'deploy', 'with-prod-db.mjs'), 'pnpm', '--filter', '@kitstak/entitlements', 'grant', ...cliArgs], {
-    stdio: 'inherit',
-    env: process.env,
-  });
-  if (result.status !== 0) fail(`The entitlements CLI stopped on "grant ${cliArgs.join(' ')}". Nothing after it ran; fix it and run this again.`);
+  const result = spawnSync(
+    process.execPath,
+    [
+      path.join(ROOT, 'deploy', 'with-prod-db.mjs'),
+      'pnpm',
+      '--filter',
+      '@kitstak/entitlements',
+      'grant',
+      ...cliArgs,
+    ],
+    {
+      stdio: 'inherit',
+      env: process.env,
+    },
+  );
+  if (result.status !== 0)
+    fail(
+      `The entitlements CLI stopped on "grant ${cliArgs.join(' ')}". Nothing after it ran; fix it and run this again.`,
+    );
 }
 
 for (const id of ids) {
   for (const module of MODULES) run('grant', id, module);
   run('list', id);
 }
-console.log('\n✓ Every preview organization has Crew and Ledger. Now push the environment (node deploy/push-env.mjs) and redeploy.');
+console.log(
+  '\n✓ Every preview organization has Crew and Ledger. Now push the environment (node deploy/push-env.mjs) and redeploy.',
+);

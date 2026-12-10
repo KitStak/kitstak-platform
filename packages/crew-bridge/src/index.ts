@@ -8,7 +8,14 @@
  * `listApprovedHours`, `getSuggestedJobHours`, `getAgencyHours`, `getWhoIsOnSite`, `getClearances` and
  * `getTimeOff`. Those answer `{ available: true, rows }` or `{ available: false, reason }`.
  */
-export { crewAvailability, resetAvailabilityCache, tableExists, AVAILABILITY_TTL_MS, type BridgeExecutor, type CrewAvailability } from './executor';
+export {
+  crewAvailability,
+  resetAvailabilityCache,
+  tableExists,
+  AVAILABILITY_TTL_MS,
+  type BridgeExecutor,
+  type CrewAvailability,
+} from './executor';
 export {
   canSeePay,
   canSeePrivate,

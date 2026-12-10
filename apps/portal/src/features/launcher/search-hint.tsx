@@ -14,7 +14,13 @@ const FADE_MS = 250;
  * as the person types. Screen readers skip it: the box's label says what the box does. With
  * reduced motion the text changes without the fade.
  */
-export function SearchHint({ hints, hidden }: { readonly hints: readonly string[]; readonly hidden: boolean }) {
+export function SearchHint({
+  hints,
+  hidden,
+}: {
+  readonly hints: readonly string[];
+  readonly hidden: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(true);
 

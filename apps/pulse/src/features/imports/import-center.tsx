@@ -7,7 +7,19 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleHelp, Download, FileSearch, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { Badge, Button, ConfirmDialog, Skeleton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, toast } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  toast,
+} from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
@@ -38,9 +50,20 @@ function rowsWord(count: number): string {
   return `${formatNumber(count, { maxDigits: 0 })} ${count === 1 ? 'row' : 'rows'}`;
 }
 
-export function ImportCenter({ initial, allowed }: { readonly initial: ImportCenterData; readonly allowed: readonly StreamId[] }) {
+export function ImportCenter({
+  initial,
+  allowed,
+}: {
+  readonly initial: ImportCenterData;
+  readonly allowed: readonly StreamId[];
+}) {
   const queryClient = useQueryClient();
-  const center = useQuery({ queryKey: importKeys.center(), queryFn: importApi.center, initialData: initial, staleTime: 15_000 });
+  const center = useQuery({
+    queryKey: importKeys.center(),
+    queryFn: importApi.center,
+    initialData: initial,
+    staleTime: 15_000,
+  });
   const [undoing, setUndoing] = useState<ImportBatchDTO | null>(null);
   const [discarding, setDiscarding] = useState<ImportBatchDTO | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +73,8 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
 
   const refresh = async (): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: importKeys.root });
-    for (const key of [qk.streams(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot(), qk.badges()]) await queryClient.invalidateQueries({ queryKey: key });
+    for (const key of [qk.streams(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot(), qk.badges()])
+      await queryClient.invalidateQueries({ queryKey: key });
   };
 
   const runUndo = async (): Promise<void> => {
@@ -58,7 +82,12 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
     setBusy(true);
     try {
       const batch = await importApi.undo(undoing.id);
-      toast.success('Import undone', batch.undoLeft > 0 ? `${rowsWord(batch.undoLeft)} were changed after the import, so they were left as they are.` : 'The rows it added are gone and the rows it changed are back to what they were.');
+      toast.success(
+        'Import undone',
+        batch.undoLeft > 0
+          ? `${rowsWord(batch.undoLeft)} were changed after the import, so they were left as they are.`
+          : 'The rows it added are gone and the rows it changed are back to what they were.',
+      );
       setUndoing(null);
       await refresh();
     } catch (error) {
@@ -87,9 +116,15 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-sunken px-4 py-3">
         <p className="min-w-0 flex-1 text-sm text-fg-secondary">
-          Each kind of data has its own simple file. Download a template, fill it in with any spreadsheet, and bring it back here. Nothing is saved until you have seen a check of every row.
+          Each kind of data has its own simple file. Download a template, fill it in with any spreadsheet, and
+          bring it back here. Nothing is saved until you have seen a check of every row.
         </p>
-        <a href={fileLinks.allTemplates()} download data-testid="templates-all" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <a
+          href={fileLinks.allTemplates()}
+          download
+          data-testid="templates-all"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           <Download aria-hidden className="size-4" />
           All templates (zip)
         </a>
@@ -100,16 +135,26 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
         if (list.length === 0) return null;
         return (
           <section key={group} aria-labelledby={`streams-${group}`}>
-            <h2 id={`streams-${group}`} className="mb-2 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            <h2
+              id={`streams-${group}`}
+              className="mb-2 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase"
+            >
               {STREAM_GROUP_LABELS[group]}
             </h2>
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {list.map((stream) => {
                 const info = summary.get(stream.id);
                 return (
-                  <li key={stream.id} data-testid={`stream-${stream.id}`} className="flex h-full flex-col rounded-xl border border-border-subtle bg-panel p-4 shadow-xs">
+                  <li
+                    key={stream.id}
+                    data-testid={`stream-${stream.id}`}
+                    className="flex h-full flex-col rounded-xl border border-border-subtle bg-panel p-4 shadow-xs"
+                  >
                     <div className="flex items-start gap-3">
-                      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text">
+                      <span
+                        aria-hidden
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text"
+                      >
                         <FileSpreadsheet className="size-[18px]" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -129,14 +174,31 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
                       )}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
-                      <ButtonLink href={routes.newImport(stream.id)} size="sm" variant="secondary" icon={<Upload aria-hidden className="size-3.5" />} testId={`import-${stream.id}`}>
+                      <ButtonLink
+                        href={routes.newImport(stream.id)}
+                        size="sm"
+                        variant="secondary"
+                        icon={<Upload aria-hidden className="size-3.5" />}
+                        testId={`import-${stream.id}`}
+                      >
                         Import
                       </ButtonLink>
-                      <a href={fileLinks.template(stream.file)} download aria-label={`Download the ${stream.name} template`} data-testid={`template-${stream.id}`} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                      <a
+                        href={fileLinks.template(stream.file)}
+                        download
+                        aria-label={`Download the ${stream.name} template`}
+                        data-testid={`template-${stream.id}`}
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
                         <Download aria-hidden className="size-3.5" />
                         Template
                       </a>
-                      <a href={fileLinks.howTo(stream.file)} download aria-label={`Download how to fill in the ${stream.name} file`} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                      <a
+                        href={fileLinks.howTo(stream.file)}
+                        download
+                        aria-label={`Download how to fill in the ${stream.name} file`}
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
                         <CircleHelp aria-hidden className="size-3.5" />
                         How to fill it in
                       </a>
@@ -152,7 +214,9 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
       <Panel title="Past imports" bodyClassName="p-0">
         {center.isError ? (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-sm text-fg-secondary">We could not load your imports. {errorText(center.error)}</p>
+            <p className="text-sm text-fg-secondary">
+              We could not load your imports. {errorText(center.error)}
+            </p>
             <Button variant="secondary" onClick={() => void center.refetch()}>
               Try again
             </Button>
@@ -197,7 +261,10 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
                   {data.batches.map((batch) => (
                     <TableRow key={batch.id} data-testid={`batch-${batch.id}`}>
                       <TableCell>
-                        <Link href={routes.importBatch(batch.id)} className="font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                        <Link
+                          href={routes.importBatch(batch.id)}
+                          className="font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
                           {batch.fileName ?? 'Pasted rows'}
                         </Link>
                         <span className="block text-xs text-fg-muted">
@@ -205,9 +272,14 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
                         </span>
                       </TableCell>
                       <TableCell>
-                        <When iso={batch.committedAt ?? batch.createdAt} className="text-sm text-fg-secondary" />
+                        <When
+                          iso={batch.committedAt ?? batch.createdAt}
+                          className="text-sm text-fg-secondary"
+                        />
                       </TableCell>
-                      <TableCell className="text-sm text-fg-secondary">{batch.createdByName ?? 'Someone who has left'}</TableCell>
+                      <TableCell className="text-sm text-fg-secondary">
+                        {batch.createdByName ?? 'Someone who has left'}
+                      </TableCell>
                       <TableCell numeric>{formatNumber(batch.counts.create, { maxDigits: 0 })}</TableCell>
                       <TableCell numeric>{formatNumber(batch.counts.update, { maxDigits: 0 })}</TableCell>
                       <TableCell numeric>{formatNumber(batch.counts.error, { maxDigits: 0 })}</TableCell>
@@ -227,17 +299,22 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
                 <li key={batch.id} className="flex flex-col gap-2 px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Link href={routes.importBatch(batch.id)} className="block truncate text-sm font-medium text-fg hover:underline">
+                      <Link
+                        href={routes.importBatch(batch.id)}
+                        className="block truncate text-sm font-medium text-fg hover:underline"
+                      >
                         {batch.fileName ?? 'Pasted rows'}
                       </Link>
                       <span className="block text-xs text-fg-muted">
-                        {batch.streamName}, {rowsWord(batch.totalRows)}, <When iso={batch.committedAt ?? batch.createdAt} />
+                        {batch.streamName}, {rowsWord(batch.totalRows)},{' '}
+                        <When iso={batch.committedAt ?? batch.createdAt} />
                       </span>
                     </div>
                     <ImportStatusBadge status={batch.status} />
                   </div>
                   <p className="text-xs text-fg-secondary tabular-nums">
-                    {batch.counts.create} new, {batch.counts.update} changed, {batch.counts.error} with problems
+                    {batch.counts.create} new, {batch.counts.update} changed, {batch.counts.error} with
+                    problems
                   </p>
                   <BatchActions batch={batch} onUndo={setUndoing} onDiscard={setDiscarding} />
                 </li>
@@ -275,31 +352,60 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
   );
 }
 
-function BatchActions({ batch, onUndo, onDiscard }: { readonly batch: ImportBatchDTO; readonly onUndo: (batch: ImportBatchDTO) => void; readonly onDiscard: (batch: ImportBatchDTO) => void }) {
+function BatchActions({
+  batch,
+  onUndo,
+  onDiscard,
+}: {
+  readonly batch: ImportBatchDTO;
+  readonly onUndo: (batch: ImportBatchDTO) => void;
+  readonly onDiscard: (batch: ImportBatchDTO) => void;
+}) {
   const open = batch.status === 'uploading' || batch.status === 'mapped' || batch.status === 'checked';
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {open ? (
         <>
           {batch.status !== 'uploading' ? (
-            <ButtonLink href={routes.importBatch(batch.id)} size="sm" variant="secondary" testId={`continue-${batch.id}`}>
+            <ButtonLink
+              href={routes.importBatch(batch.id)}
+              size="sm"
+              variant="secondary"
+              testId={`continue-${batch.id}`}
+            >
               Continue
             </ButtonLink>
           ) : null}
-          <Button size="sm" variant="ghost" leadingIcon={<Trash2 aria-hidden className="size-3.5" />} onClick={() => onDiscard(batch)} data-testid={`discard-${batch.id}`}>
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<Trash2 aria-hidden className="size-3.5" />}
+            onClick={() => onDiscard(batch)}
+            data-testid={`discard-${batch.id}`}
+          >
             Discard
           </Button>
         </>
       ) : (
         <>
           {batch.counts.error + batch.counts.lookalike > 0 ? (
-            <a href={fileLinks.errorReport(batch.id)} download className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <a
+              href={fileLinks.errorReport(batch.id)}
+              download
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
               <Download aria-hidden className="size-3.5" />
               Rows left out
             </a>
           ) : null}
           {batch.canUndo ? (
-            <Button size="sm" variant="secondary" leadingIcon={<RotateCcw aria-hidden className="size-3.5" />} onClick={() => onUndo(batch)} data-testid={`undo-${batch.id}`}>
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={<RotateCcw aria-hidden className="size-3.5" />}
+              onClick={() => onUndo(batch)}
+              data-testid={`undo-${batch.id}`}
+            >
               Undo
             </Button>
           ) : null}

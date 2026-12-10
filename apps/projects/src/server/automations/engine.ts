@@ -119,7 +119,8 @@ export interface PlannedRun {
   readonly actions: readonly AutomationAction[];
 }
 
-const isClosed = (category: StatusCategory | undefined): boolean => category === 'done' || category === 'cancelled';
+const isClosed = (category: StatusCategory | undefined): boolean =>
+  category === 'done' || category === 'cancelled';
 
 export function triggerMatches(trigger: AutomationTrigger, event: TaskEvent): boolean {
   const { task, previous } = event;
@@ -133,7 +134,11 @@ export function triggerMatches(trigger: AutomationTrigger, event: TaskEvent): bo
       if (trigger.fromStatusId && previous?.statusId !== trigger.fromStatusId) return false;
       return true;
     case 'task_completed':
-      return event.type === 'status_changed' && task.statusCategory === 'done' && previous?.statusCategory !== 'done';
+      return (
+        event.type === 'status_changed' &&
+        task.statusCategory === 'done' &&
+        previous?.statusCategory !== 'done'
+      );
     case 'assignee_changed':
       if (event.type !== 'assignee_changed') return false;
       return trigger.toUserId === undefined || task.assigneeId === trigger.toUserId;
@@ -153,12 +158,19 @@ export function triggerMatches(trigger: AutomationTrigger, event: TaskEvent): bo
     case 'subtasks_completed':
       return event.type === 'subtasks_completed';
     case 'due_date_approaching':
-      return event.type === 'due_soon' && event.daysUntilDue !== undefined && event.daysUntilDue >= 0 && event.daysUntilDue <= trigger.days;
+      return (
+        event.type === 'due_soon' &&
+        event.daysUntilDue !== undefined &&
+        event.daysUntilDue >= 0 &&
+        event.daysUntilDue <= trigger.days
+      );
     case 'task_overdue':
       return event.type === 'overdue';
     case 'crm_stage_changed':
       if (event.type !== 'crm_stage_changed') return false;
-      return !trigger.toStage || (event.stage ?? '').trim().toLowerCase() === trigger.toStage.trim().toLowerCase();
+      return (
+        !trigger.toStage || (event.stage ?? '').trim().toLowerCase() === trigger.toStage.trim().toLowerCase()
+      );
     case 'wms_order_shipped':
       return event.type === 'wms_order_shipped';
     case 'run_done':
@@ -172,7 +184,13 @@ export function triggerMatches(trigger: AutomationTrigger, event: TaskEvent): bo
         event.run.localTime >= trigger.at
       );
     case 'build_output_logged':
-      return event.type === 'build_output_logged' && event.output !== undefined && (trigger.minUnits === null || trigger.minUnits === undefined || Number(event.output.units) >= trigger.minUnits);
+      return (
+        event.type === 'build_output_logged' &&
+        event.output !== undefined &&
+        (trigger.minUnits === null ||
+          trigger.minUnits === undefined ||
+          Number(event.output.units) >= trigger.minUnits)
+      );
     case 'build_done_short':
       return event.type === 'build_done_short' && event.output !== undefined;
     case 'build_over_plan':
@@ -182,7 +200,13 @@ export function triggerMatches(trigger: AutomationTrigger, event: TaskEvent): bo
 
 /** Run and build triggers are about builds by nature: workspace rules never need the build condition. */
 export function isBuildNativeTrigger(type: AutomationTrigger['type']): boolean {
-  return type === 'run_done' || type === 'run_below_plan' || type === 'build_output_logged' || type === 'build_done_short' || type === 'build_over_plan';
+  return (
+    type === 'run_done' ||
+    type === 'run_below_plan' ||
+    type === 'build_output_logged' ||
+    type === 'build_done_short' ||
+    type === 'build_over_plan'
+  );
 }
 
 export function conditionMatches(condition: AutomationCondition, task: EngineTask, today: string): boolean {
@@ -226,7 +250,11 @@ export function conditionMatches(condition: AutomationCondition, task: EngineTas
     case 'is_not':
       return list ? !list.includes(String(value)) : actual !== value;
     case 'contains':
-      return typeof actual === 'string' && typeof value === 'string' && actual.toLowerCase().includes(value.toLowerCase());
+      return (
+        typeof actual === 'string' &&
+        typeof value === 'string' &&
+        actual.toLowerCase().includes(value.toLowerCase())
+      );
     case 'overdue':
       return typeof actual === 'string' && actual < today && !isClosed(task.statusCategory);
   }
@@ -244,7 +272,13 @@ export function planAutomations(event: TaskEvent, rules: readonly EngineRule[], 
     // Workspace wide rules skip builds unless they ask for them (docs/programs/SPEC.md 4.1).
     // Run triggers are about builds by nature, so they never need the condition.
     const runTrigger = isBuildNativeTrigger(rule.trigger.type);
-    if (!rule.projectId && event.task.kind === 'build' && !runTrigger && !rule.conditions.some((c) => c.field === 'workKind' && c.op === 'is' && c.value === 'build')) continue;
+    if (
+      !rule.projectId &&
+      event.task.kind === 'build' &&
+      !runTrigger &&
+      !rule.conditions.some((c) => c.field === 'workKind' && c.op === 'is' && c.value === 'build')
+    )
+      continue;
     if (!triggerMatches(rule.trigger, event)) continue;
     if (!rule.conditions.every((condition) => conditionMatches(condition, event.task, today))) continue;
     if (rule.actions.length === 0) continue;
@@ -276,7 +310,11 @@ const PERSON_WORDS: Readonly<Record<AutomationPersonTarget, string>> = {
   user: 'a teammate',
 };
 
-function personWords(target: AutomationPersonTarget, userId: string | undefined, lookups: DescribeLookups): string {
+function personWords(
+  target: AutomationPersonTarget,
+  userId: string | undefined,
+  lookups: DescribeLookups,
+): string {
   if (target === 'user' && userId) return lookups.person?.(userId) ?? 'a teammate';
   return PERSON_WORDS[target];
 }
@@ -286,21 +324,28 @@ export function describeTrigger(trigger: AutomationTrigger, lookups: DescribeLoo
     case 'task_created':
       return 'a task is created';
     case 'status_changed':
-      if (trigger.toStatusId) return `a task moves to ${quote(lookups.status?.(trigger.toStatusId), 'a status')}`;
-      if (trigger.toCategory) return `a task moves to ${STATUS_CATEGORY_LABELS[trigger.toCategory].toLowerCase()}`;
+      if (trigger.toStatusId)
+        return `a task moves to ${quote(lookups.status?.(trigger.toStatusId), 'a status')}`;
+      if (trigger.toCategory)
+        return `a task moves to ${STATUS_CATEGORY_LABELS[trigger.toCategory].toLowerCase()}`;
       return 'the status changes';
     case 'task_completed':
       return 'a task is marked done';
     case 'assignee_changed':
       if (trigger.toUserId === null) return 'a task is unassigned';
-      if (trigger.toUserId) return `a task is assigned to ${lookups.person?.(trigger.toUserId) ?? 'a teammate'}`;
+      if (trigger.toUserId)
+        return `a task is assigned to ${lookups.person?.(trigger.toUserId) ?? 'a teammate'}`;
       return 'the assignee changes';
     case 'priority_changed':
-      return trigger.to ? `the priority is set to ${PRIORITY_LABELS[trigger.to].toLowerCase()}` : 'the priority changes';
+      return trigger.to
+        ? `the priority is set to ${PRIORITY_LABELS[trigger.to].toLowerCase()}`
+        : 'the priority changes';
     case 'due_date_changed':
       return 'the due date changes';
     case 'label_added':
-      return trigger.labelId ? `the label ${quote(lookups.label?.(trigger.labelId), '')} is added` : 'a label is added';
+      return trigger.labelId
+        ? `the label ${quote(lookups.label?.(trigger.labelId), '')} is added`
+        : 'a label is added';
     case 'comment_added':
       return 'someone comments';
     case 'section_changed':
@@ -316,7 +361,9 @@ export function describeTrigger(trigger: AutomationTrigger, lookups: DescribeLoo
     case 'task_overdue':
       return 'a task becomes overdue';
     case 'crm_stage_changed':
-      return trigger.toStage ? `a linked CRM deal moves to “${trigger.toStage}”` : 'a linked CRM deal changes stage';
+      return trigger.toStage
+        ? `a linked CRM deal moves to “${trigger.toStage}”`
+        : 'a linked CRM deal changes stage';
     case 'wms_order_shipped':
       return 'a linked WMS order ships';
     case 'run_done':
@@ -324,7 +371,9 @@ export function describeTrigger(trigger: AutomationTrigger, lookups: DescribeLoo
     case 'run_below_plan':
       return `a run is below plan by ${trigger.percent}% or more at ${trigger.at}`;
     case 'build_output_logged':
-      return trigger.minUnits ? `output of ${trigger.minUnits.toLocaleString('en-US')} or more is logged on a build` : 'output is logged on a build';
+      return trigger.minUnits
+        ? `output of ${trigger.minUnits.toLocaleString('en-US')} or more is logged on a build`
+        : 'output is logged on a build';
     case 'build_done_short':
       return 'a build is done short of plan';
     case 'build_over_plan':
@@ -375,8 +424,16 @@ export function describeAction(action: AutomationAction, lookups: DescribeLookup
               ? ` for ${lookups.person?.(action.userId) ?? 'a teammate'}`
               : ' for the assignee';
       const when =
-        action.dueInDays === undefined ? '' : action.dueInDays === 0 ? ', due today' : action.dueInDays === 1 ? ', due tomorrow' : `, due in ${action.dueInDays} days`;
-      const where = action.projectId ? ` in ${quote(lookups.project?.(action.projectId), 'another project')}` : '';
+        action.dueInDays === undefined
+          ? ''
+          : action.dueInDays === 0
+            ? ', due today'
+            : action.dueInDays === 1
+              ? ', due tomorrow'
+              : `, due in ${action.dueInDays} days`;
+      const where = action.projectId
+        ? ` in ${quote(lookups.project?.(action.projectId), 'another project')}`
+        : '';
       return `create the follow-up task “${action.title.replaceAll('{task}', 'task name')}”${who}${where}${when}`;
     }
   }
@@ -386,7 +443,10 @@ function describeCondition(condition: AutomationCondition, lookups: DescribeLook
   const value = typeof condition.value === 'string' ? condition.value : '';
   switch (condition.field) {
     case 'project':
-      return `it is ${condition.op === 'is_not' ? 'not ' : ''}in the ${quote(lookups.project?.(value), '')} project`.replace(/\s+/g, ' ');
+      return `it is ${condition.op === 'is_not' ? 'not ' : ''}in the ${quote(lookups.project?.(value), '')} project`.replace(
+        /\s+/g,
+        ' ',
+      );
     case 'priority':
       return condition.op === 'is'
         ? `the priority is ${PRIORITY_LABELS[value as Priority]?.toLowerCase() ?? value}`
@@ -413,7 +473,10 @@ function describeCondition(condition: AutomationCondition, lookups: DescribeLook
     case 'workKind':
       return `it is ${condition.op === 'is_not' ? 'not ' : ''}a ${value === 'build' ? 'build' : 'task'}`;
     case 'variant':
-      return `it is ${condition.op === 'is_not' ? 'not ' : ''}the ${quote(lookups.variant?.(value), 'chosen')} variant`.replace(/\s+/g, ' ');
+      return `it is ${condition.op === 'is_not' ? 'not ' : ''}the ${quote(lookups.variant?.(value), 'chosen')} variant`.replace(
+        /\s+/g,
+        ' ',
+      );
   }
 }
 
@@ -447,7 +510,11 @@ const PRIORITY_WORDS: Readonly<Record<Priority, string>> = {
  * Inbox headline for an automation "notify" action: what happened, not the rule's name (the rule
  * name goes in the notification body). `taskLabel` is "OPS-7 Fix the dock leveler".
  */
-export function automationEventHeadline(event: TaskEvent | undefined, taskLabel: string, statusName?: string | null): string {
+export function automationEventHeadline(
+  event: TaskEvent | undefined,
+  taskLabel: string,
+  statusName?: string | null,
+): string {
   if (!event) return `${taskLabel} needs your attention`;
   const task = event.task;
   switch (event.type) {
@@ -460,7 +527,9 @@ export function automationEventHeadline(event: TaskEvent | undefined, taskLabel:
     case 'assignee_changed':
       return task.assigneeId ? `${taskLabel} was assigned` : `${taskLabel} was unassigned`;
     case 'priority_changed':
-      return task.priority === 'none' ? `${taskLabel} no longer has a priority` : `${taskLabel} is now ${PRIORITY_WORDS[task.priority]} priority`;
+      return task.priority === 'none'
+        ? `${taskLabel} no longer has a priority`
+        : `${taskLabel} is now ${PRIORITY_WORDS[task.priority]} priority`;
     case 'due_date_changed':
       return task.dueDate ? `${taskLabel} has a new due date` : `${taskLabel} no longer has a due date`;
     case 'label_added':

@@ -141,13 +141,7 @@ export function GridToolbar({
   const refreshButton = onRefresh ? (
     // Phones reach Refresh through the page's overflow menu; the icon stays desktop-only.
     <Tooltip content="Refresh">
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Refresh"
-        onClick={onRefresh}
-        className="max-md:hidden"
-      >
+      <Button variant="ghost" size="icon" aria-label="Refresh" onClick={onRefresh} className="max-md:hidden">
         <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden />
       </Button>
     </Tooltip>
@@ -195,7 +189,12 @@ export function GridToolbar({
             <SaveFilterButton api={views} query={grid.queryString} activeViewId={activeViewId} />
           ) : null}
           {views ? (
-            <SavedViews api={views} query={grid.queryString} activeViewId={activeViewId} onApply={applyView} />
+            <SavedViews
+              api={views}
+              query={grid.queryString}
+              activeViewId={activeViewId}
+              onApply={applyView}
+            />
           ) : null}
           {hasState ? (
             <Button variant="ghost" className="shrink-0" onClick={grid.reset}>

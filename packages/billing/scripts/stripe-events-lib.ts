@@ -50,8 +50,10 @@ export class StripeEventsError extends Error {
 export function assertTestKey(key: string | undefined | null): string {
   const trimmed = (key ?? '').trim();
   if (trimmed === '') throw new Error('STRIPE_SECRET_KEY is not set.');
-  if (/^(sk|rk)_live_/.test(trimmed)) throw new Error('Refused: this is a LIVE Stripe key. This tool is for test mode only.');
-  if (!/^(sk|rk)_test_/.test(trimmed)) throw new Error('Refused: STRIPE_SECRET_KEY is not a Stripe test key.');
+  if (/^(sk|rk)_live_/.test(trimmed))
+    throw new Error('Refused: this is a LIVE Stripe key. This tool is for test mode only.');
+  if (!/^(sk|rk)_test_/.test(trimmed))
+    throw new Error('Refused: STRIPE_SECRET_KEY is not a Stripe test key.');
   return trimmed;
 }
 
@@ -65,7 +67,9 @@ export function assertLocalUrl(url: string): URL {
   }
   const host = parsed.hostname;
   if (parsed.protocol !== 'http:' || (host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]')) {
-    throw new Error(`Refused: ${parsed.origin} is not this machine. Events are only forwarded to http://localhost.`);
+    throw new Error(
+      `Refused: ${parsed.origin} is not this machine. Events are only forwarded to http://localhost.`,
+    );
   }
   return parsed;
 }
@@ -75,7 +79,9 @@ export function assertLocalUrl(url: string): URL {
  * `<timestamp>.<body>` with the endpoint's signing secret.
  */
 export function signStripePayload(payload: string, secret: string, timestampSeconds: number): string {
-  const signature = createHmac('sha256', secret).update(`${timestampSeconds}.${payload}`, 'utf8').digest('hex');
+  const signature = createHmac('sha256', secret)
+    .update(`${timestampSeconds}.${payload}`, 'utf8')
+    .digest('hex');
   return `t=${timestampSeconds},v1=${signature}`;
 }
 
@@ -88,7 +94,9 @@ function query(params: Record<string, string | number | undefined>): string {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined) continue;
-    parts.push(`${encodeURIComponent(key).replace(/%5B/g, '[').replace(/%5D/g, ']')}=${encodeURIComponent(String(value))}`);
+    parts.push(
+      `${encodeURIComponent(key).replace(/%5B/g, '[').replace(/%5D/g, ']')}=${encodeURIComponent(String(value))}`,
+    );
   }
   return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
@@ -96,7 +104,10 @@ function query(params: Record<string, string | number | undefined>): string {
 /** A small read only Stripe client: `GET` and nothing else. */
 export function stripeReader(key: string, fetchImpl: FetchLike = fetch as unknown as FetchLike) {
   const secret = assertTestKey(key);
-  return async function get<T = Record<string, unknown>>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+  return async function get<T = Record<string, unknown>>(
+    path: string,
+    params: Record<string, string | number | undefined> = {},
+  ): Promise<T> {
     const response = await fetchImpl(`${STRIPE_API}${path}${query(params)}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${secret}` },
@@ -110,7 +121,11 @@ export function stripeReader(key: string, fetchImpl: FetchLike = fetch as unknow
     }
     const error = (body as { error?: { message?: string; code?: string } }).error;
     if (response.status >= 400 || error) {
-      throw new StripeEventsError(error?.message ?? `Stripe answered ${response.status}.`, response.status, error?.code ?? null);
+      throw new StripeEventsError(
+        error?.message ?? `Stripe answered ${response.status}.`,
+        response.status,
+        error?.code ?? null,
+      );
     }
     return body as T;
   };
@@ -198,13 +213,20 @@ export async function forwardEvent(
   const timestamp = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   const response = await (input.fetchImpl ?? (fetch as unknown as FetchLike))(input.url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'stripe-signature': signStripePayload(payload, input.secret, timestamp) },
+    headers: {
+      'content-type': 'application/json',
+      'stripe-signature': signStripePayload(payload, input.secret, timestamp),
+    },
     body: payload,
   });
   const text = await response.text();
   let result = '';
   try {
-    result = String((JSON.parse(text) as { result?: unknown; message?: unknown }).result ?? (JSON.parse(text) as { message?: unknown }).message ?? '');
+    result = String(
+      (JSON.parse(text) as { result?: unknown; message?: unknown }).result ??
+        (JSON.parse(text) as { message?: unknown }).message ??
+        '',
+    );
   } catch {
     result = text.slice(0, 120);
   }

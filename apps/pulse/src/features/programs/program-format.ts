@@ -8,7 +8,20 @@ import { fromScaled, quantityToScaled, ZERO } from '@/lib/money';
 import { addMonths, weekday } from '@/lib/profit/calendar';
 import type { ProgramHealth, ProgramUnitDTO } from '@/lib/program-types';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 /** "November 2026" from `2026-11`. */
@@ -67,7 +80,13 @@ export const HEALTH_TONES: Readonly<Record<ProgramHealth, PillTone>> = {
 };
 
 /** Worst first, for sorting by health. */
-export const HEALTH_ORDER: Readonly<Record<ProgramHealth, number>> = { losing: 0, at_risk: 1, heads_up: 2, on_track: 3, no_data: 4 };
+export const HEALTH_ORDER: Readonly<Record<ProgramHealth, number>> = {
+  losing: 0,
+  at_risk: 1,
+  heads_up: 2,
+  on_track: 3,
+  no_data: 4,
+};
 
 /** The status chip tone: running is positive, paused is caution, the rest neutral. */
 export function statusTone(status: string): PillTone {
@@ -77,7 +96,10 @@ export function statusTone(status: string): PillTone {
 }
 
 /** A margin against the customer's target, the way the Jobs list colors it: losing money is bad, at or above target is good. */
-export function marginTone(marginBp: number | null | undefined, targetBp: number | null | undefined): 'good' | 'bad' | 'neutral' {
+export function marginTone(
+  marginBp: number | null | undefined,
+  targetBp: number | null | undefined,
+): 'good' | 'bad' | 'neutral' {
   if (marginBp === null || marginBp === undefined) return 'neutral';
   if (marginBp < 0) return 'bad';
   if (targetBp !== null && targetBp !== undefined && marginBp >= targetBp) return 'good';
@@ -91,7 +113,8 @@ export function toneText(tone: 'good' | 'bad' | 'neutral'): string {
 /** Exact sum of 3 place quantities ("14412.000"), as a 3 place string. */
 export function sumQuantities(values: Iterable<string | null | undefined>): string {
   let total = ZERO;
-  for (const value of values) if (value !== null && value !== undefined && value !== '') total += quantityToScaled(value);
+  for (const value of values)
+    if (value !== null && value !== undefined && value !== '') total += quantityToScaled(value);
   return fromScaled(total, 3);
 }
 

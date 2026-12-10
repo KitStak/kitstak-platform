@@ -26,14 +26,20 @@ export default async function WelcomePage() {
   if (page.locked) return null;
   // The setup steps are money steps: approvers and submitters go to their own start page.
   if (!page.can('money:read')) redirect(landingPath(page.access.role));
-  const [claimable, people] = await Promise.all([canClaimLedger(page.ctx), page.can('roles:manage') ? listPeople(page.ctx) : Promise.resolve([])]);
+  const [claimable, people] = await Promise.all([
+    canClaimLedger(page.ctx),
+    page.can('roles:manage') ? listPeople(page.ctx) : Promise.resolve([]),
+  ]);
   return (
     <Page title="Getting started" subtitle="Bill it. Pay it. Close it." width="narrow">
       <div className="flex flex-col gap-5">
         {claimable ? (
           <Panel title="Run Ledger for this workspace">
             <div className="flex flex-col items-start gap-3" data-testid="claim-callout">
-              <p className="text-base text-fg-secondary">Nobody runs Ledger for {page.context.org.name} yet. As an admin you can take it over, then give people their roles.</p>
+              <p className="text-base text-fg-secondary">
+                Nobody runs Ledger for {page.context.org.name} yet. As an admin you can take it over, then
+                give people their roles.
+              </p>
               <ClaimButton />
             </div>
           </Panel>
@@ -46,7 +52,10 @@ export default async function WelcomePage() {
         {page.can('import:run') ? (
           <Panel title="Coming from QuickBooks or a spreadsheet?">
             <div className="flex flex-col items-start gap-3" data-testid="welcome-move">
-              <p className="text-base text-fg-secondary">Bring over your chart of accounts, lists, opening balances and open invoices and bills. Ledger checks each file against your old totals to the cent.</p>
+              <p className="text-base text-fg-secondary">
+                Bring over your chart of accounts, lists, opening balances and open invoices and bills. Ledger
+                checks each file against your old totals to the cent.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <ButtonLink href="/import/opening">Move my books</ButtonLink>
                 {page.can('settings:manage') ? (

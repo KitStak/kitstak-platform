@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Button, ConfirmDialog, Field, IsoDatePicker, toast } from '@/components/ui';
 import { finishOpeningAction, setOpeningDateAction } from '@/server/actions/opening';
 
-export function OpeningDateForm({ value, locked }: { readonly value: string | null; readonly locked: boolean }) {
+export function OpeningDateForm({
+  value,
+  locked,
+}: {
+  readonly value: string | null;
+  readonly locked: boolean;
+}) {
   const router = useRouter();
   const [date, setDate] = useState(value ?? '');
   const [pending, startTransition] = useTransition();
@@ -21,11 +27,27 @@ export function OpeningDateForm({ value, locked }: { readonly value: string | nu
     });
   return (
     <div className="flex flex-wrap items-end gap-3" data-testid="opening-date-form">
-      <Field label="Opening date" hint="Usually the last day of a month or year your old books are closed through." className="w-full sm:w-64">
-        {({ inputId }) => <IsoDatePicker id={inputId} value={date} onChange={(next) => setDate(next ?? '')} disabled={locked} />}
+      <Field
+        label="Opening date"
+        hint="Usually the last day of a month or year your old books are closed through."
+        className="w-full sm:w-64"
+      >
+        {({ inputId }) => (
+          <IsoDatePicker
+            id={inputId}
+            value={date}
+            onChange={(next) => setDate(next ?? '')}
+            disabled={locked}
+          />
+        )}
       </Field>
       {locked ? null : (
-        <Button onClick={save} loading={pending} disabled={!date || date === value} data-testid="opening-date-save">
+        <Button
+          onClick={save}
+          loading={pending}
+          disabled={!date || date === value}
+          data-testid="opening-date-save"
+        >
           Save the date
         </Button>
       )}
@@ -33,7 +55,13 @@ export function OpeningDateForm({ value, locked }: { readonly value: string | nu
   );
 }
 
-export function FinishOpening({ openingDate, ready }: { readonly openingDate: string; readonly ready: boolean }) {
+export function FinishOpening({
+  openingDate,
+  ready,
+}: {
+  readonly openingDate: string;
+  readonly ready: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();

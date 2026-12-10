@@ -17,8 +17,20 @@ interface SourceOption {
 }
 
 const OPTIONS: readonly SourceOption[] = [
-  { id: 'file', label: 'Upload a file', description: 'Excel, CSV or a Google Sheets download', icon: FileSpreadsheet, color: 'green' },
-  { id: 'paste', label: 'Paste rows', description: 'Copy cells from any spreadsheet', icon: ClipboardPaste, color: 'purple' },
+  {
+    id: 'file',
+    label: 'Upload a file',
+    description: 'Excel, CSV or a Google Sheets download',
+    icon: FileSpreadsheet,
+    color: 'green',
+  },
+  {
+    id: 'paste',
+    label: 'Paste rows',
+    description: 'Copy cells from any spreadsheet',
+    icon: ClipboardPaste,
+    color: 'purple',
+  },
 ];
 
 /** Arrow-key movement inside a radiogroup (roving tabindex). */
@@ -40,7 +52,10 @@ export interface SourcePickerProps {
 
 export function SourcePicker({ value, disabled, onSelect }: SourcePickerProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const selectedIndex = Math.max(0, OPTIONS.findIndex((option) => option.id === value));
+  const selectedIndex = Math.max(
+    0,
+    OPTIONS.findIndex((option) => option.id === value),
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const next = rovingIndex(event.key, index, OPTIONS.length, 1);
     if (next === null) return;

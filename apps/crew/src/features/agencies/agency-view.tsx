@@ -4,8 +4,31 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Archive, Check, Copy, Link2, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
-import { Badge, Button, Checkbox, ConfirmDialog, Field, Input, Select, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Textarea, toast } from '@/components/ui';
-import { acceptSubmissionsAction, archiveAgencyAction, createAgencyLinkAction, rejectSubmissionsAction, revokeAgencyLinkAction, updateAgencyAction } from '@/server/actions/agencies';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Field,
+  Input,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  Textarea,
+  toast,
+} from '@/components/ui';
+import {
+  acceptSubmissionsAction,
+  archiveAgencyAction,
+  createAgencyLinkAction,
+  rejectSubmissionsAction,
+  revokeAgencyLinkAction,
+  updateAgencyAction,
+} from '@/server/actions/agencies';
 import type { AgencyDetail } from '@/server/domain/agencies';
 import { formatDate, formatWhen } from '@/lib/dates';
 import { routes } from '@/lib/routes';
@@ -24,21 +47,49 @@ function Contact({ detail }: { readonly detail: AgencyDetail }) {
     <Panel title="Contact">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Name" required error={fields.name ?? null}>
-          {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} value={name} onChange={(event) => setName(event.target.value)} />}
+          {({ inputId, invalid }) => (
+            <Input
+              id={inputId}
+              invalid={invalid}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
         </Field>
         <Field label="Email" error={fields.email ?? null}>
-          {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />}
+          {({ inputId, invalid }) => (
+            <Input
+              id={inputId}
+              invalid={invalid}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          )}
         </Field>
         <Field label="Phone">
-          {({ inputId }) => <Input id={inputId} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />}
+          {({ inputId }) => (
+            <Input id={inputId} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          )}
         </Field>
         <Field label="Notes" className="sm:col-span-3">
-          {({ inputId }) => <Textarea id={inputId} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />}
+          {({ inputId }) => (
+            <Textarea
+              id={inputId}
+              rows={2}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          )}
         </Field>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-fg-muted">
-          {!detail.agency.canEdit ? 'Every site shares this agency, so only someone who runs all sites can change it.' : detail.agency.sharedWith.length > 0 ? `This company is also a ${detail.agency.sharedWith.join(', ').replace(/_/g, ' ')} vendor, so it stays when Crew stops using it.` : 'Only Crew uses this vendor.'}
+          {!detail.agency.canEdit
+            ? 'Every site shares this agency, so only someone who runs all sites can change it.'
+            : detail.agency.sharedWith.length > 0
+              ? `This company is also a ${detail.agency.sharedWith.join(', ').replace(/_/g, ' ')} vendor, so it stays when Crew stops using it.`
+              : 'Only Crew uses this vendor.'}
         </p>
         <div className="flex gap-2">
           {detail.agency.canArchive ? (
@@ -46,7 +97,25 @@ function Contact({ detail }: { readonly detail: AgencyDetail }) {
               Archive
             </Button>
           ) : null}
-          <Button variant="secondary" disabled={!detail.agency.canEdit} loading={pending === 'save'} onClick={() => void run('save', () => updateAgencyAction({ vendorId: detail.agency.id, name, email: email || null, phone: phone || null, notes: notes || null }), { success: 'Saved' })}>
+          <Button
+            variant="secondary"
+            disabled={!detail.agency.canEdit}
+            loading={pending === 'save'}
+            onClick={() =>
+              void run(
+                'save',
+                () =>
+                  updateAgencyAction({
+                    vendorId: detail.agency.id,
+                    name,
+                    email: email || null,
+                    phone: phone || null,
+                    notes: notes || null,
+                  }),
+                { success: 'Saved' },
+              )
+            }
+          >
             Save
           </Button>
         </div>
@@ -60,7 +129,13 @@ function Contact({ detail }: { readonly detail: AgencyDetail }) {
         confirmLabel="Archive"
         loading={pending === 'archive'}
         onConfirm={async () => {
-          if (await run('archive', () => archiveAgencyAction({ vendorId: detail.agency.id }), { success: 'Agency archived', refresh: false })) router.push(routes.agencies());
+          if (
+            await run('archive', () => archiveAgencyAction({ vendorId: detail.agency.id }), {
+              success: 'Agency archived',
+              refresh: false,
+            })
+          )
+            router.push(routes.agencies());
         }}
       />
     </Panel>
@@ -73,28 +148,59 @@ function Links({ detail }: { readonly detail: AgencyDetail }) {
   const [days, setDays] = useState('14');
   const [made, setMade] = useState<string | null>(null);
   const make = async () => {
-    const link = await run('make', () => createAgencyLinkAction({ vendorId: detail.agency.id, siteId, days: Number(days) || 14 }), { success: 'Link made' });
+    const link = await run(
+      'make',
+      () => createAgencyLinkAction({ vendorId: detail.agency.id, siteId, days: Number(days) || 14 }),
+      { success: 'Link made' },
+    );
     if (link) setMade(`${window.location.origin}/join/a/${link.token}`);
   };
   return (
     <Panel title="Agency links">
-      <p className="mb-3 text-sm text-fg-secondary">Send a link to the agency. They type or paste their people, no login needed. Nobody becomes a person until you accept them below.</p>
+      <p className="mb-3 text-sm text-fg-secondary">
+        Send a link to the agency. They type or paste their people, no login needed. Nobody becomes a person
+        until you accept them below.
+      </p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Site" className="w-56">
-          {({ inputId }) => <Select id={inputId} value={siteId} onValueChange={setSiteId} options={detail.sites} />}
+          {({ inputId }) => (
+            <Select id={inputId} value={siteId} onValueChange={setSiteId} options={detail.sites} />
+          )}
         </Field>
         <Field label="Days it works" className="w-32">
-          {({ inputId }) => <Input id={inputId} inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value.replace(/\D/g, '').slice(0, 2))} />}
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              inputMode="numeric"
+              value={days}
+              onChange={(event) => setDays(event.target.value.replace(/\D/g, '').slice(0, 2))}
+            />
+          )}
         </Field>
-        <Button leadingIcon={<Link2 aria-hidden />} disabled={!siteId} loading={pending === 'make'} onClick={() => void make()} data-testid="make-link">
+        <Button
+          leadingIcon={<Link2 aria-hidden />}
+          disabled={!siteId}
+          loading={pending === 'make'}
+          onClick={() => void make()}
+          data-testid="make-link"
+        >
           Make a link
         </Button>
       </div>
       {made ? (
-        <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border-subtle bg-sunken p-3" data-testid="new-link">
+        <div
+          className="mt-3 flex flex-col gap-2 rounded-lg border border-border-subtle bg-sunken p-3"
+          data-testid="new-link"
+        >
           <p className="text-sm font-medium text-fg">Copy this link now. It shows only once.</p>
           <div className="flex gap-2">
-            <Input readOnly value={made} aria-label="The new agency link" data-testid="new-link-url" onFocus={(event) => event.currentTarget.select()} />
+            <Input
+              readOnly
+              value={made}
+              aria-label="The new agency link"
+              data-testid="new-link-url"
+              onFocus={(event) => event.currentTarget.select()}
+            />
             <Button
               variant="secondary"
               leadingIcon={<Copy aria-hidden />}
@@ -134,11 +240,22 @@ function Links({ detail }: { readonly detail: AgencyDetail }) {
                   {link.used} of {link.maxPeople}
                 </TableCell>
                 <TableCell>
-                  <Badge tone={link.state === 'open' ? 'success' : 'neutral'}>{link.state === 'open' ? 'Open' : link.state === 'expired' ? 'Ended' : 'Revoked'}</Badge>
+                  <Badge tone={link.state === 'open' ? 'success' : 'neutral'}>
+                    {link.state === 'open' ? 'Open' : link.state === 'expired' ? 'Ended' : 'Revoked'}
+                  </Badge>
                 </TableCell>
                 <TableCell>
                   {link.state === 'open' ? (
-                    <Button size="sm" variant="ghost" loading={pending === link.id} onClick={() => void run(link.id, () => revokeAgencyLinkAction({ linkId: link.id }), { success: 'Link revoked' })}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={pending === link.id}
+                      onClick={() =>
+                        void run(link.id, () => revokeAgencyLinkAction({ linkId: link.id }), {
+                          success: 'Link revoked',
+                        })
+                      }
+                    >
                       Revoke
                     </Button>
                   ) : null}
@@ -162,9 +279,13 @@ function Submissions({ detail }: { readonly detail: AgencyDetail }) {
   return (
     <Panel title={`Waiting for you (${pending_.length})`}>
       {accepted.length > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-sunken p-3" data-testid="accepted-banner">
+        <div
+          className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-sunken p-3"
+          data-testid="accepted-banner"
+        >
           <p className="text-sm text-fg">
-            {accepted.length} {accepted.length === 1 ? 'person is' : 'people are'} in Crew now. Print their PIN slips for the time clock.
+            {accepted.length} {accepted.length === 1 ? 'person is' : 'people are'} in Crew now. Print their
+            PIN slips for the time clock.
           </p>
           <PinSlipsButton personIds={accepted} variant="primary" />
         </div>
@@ -179,7 +300,9 @@ function Submissions({ detail }: { readonly detail: AgencyDetail }) {
               loading={pending === 'accept'}
               data-testid="accept-submissions"
               onClick={async () => {
-                const done = await run('accept', () => acceptSubmissionsAction({ submissionIds: ids }), { success: `Accepted ${ids.length}` });
+                const done = await run('accept', () => acceptSubmissionsAction({ submissionIds: ids }), {
+                  success: `Accepted ${ids.length}`,
+                });
                 if (done) {
                   setAccepted(done.personIds);
                   setPicked(new Set());
@@ -195,7 +318,12 @@ function Submissions({ detail }: { readonly detail: AgencyDetail }) {
               disabled={ids.length === 0}
               loading={pending === 'reject'}
               onClick={async () => {
-                if (await run('reject', () => rejectSubmissionsAction({ submissionIds: ids }), { success: `Rejected ${ids.length}` })) setPicked(new Set());
+                if (
+                  await run('reject', () => rejectSubmissionsAction({ submissionIds: ids }), {
+                    success: `Rejected ${ids.length}`,
+                  })
+                )
+                  setPicked(new Set());
               }}
             >
               Reject
@@ -205,7 +333,14 @@ function Submissions({ detail }: { readonly detail: AgencyDetail }) {
             <TableHead>
               <TableRow>
                 <TableHeaderCell className="w-10">
-                  <Checkbox aria-label="Pick all" checked={pending_.every((row) => picked.has(row.id))} onCheckedChange={(on) => setPicked(on === true ? new Set(pending_.map((row) => row.id)) : new Set())} data-testid="pick-all-submissions" />
+                  <Checkbox
+                    aria-label="Pick all"
+                    checked={pending_.every((row) => picked.has(row.id))}
+                    onCheckedChange={(on) =>
+                      setPicked(on === true ? new Set(pending_.map((row) => row.id)) : new Set())
+                    }
+                    data-testid="pick-all-submissions"
+                  />
                 </TableHeaderCell>
                 <TableHeaderCell>Name</TableHeaderCell>
                 <TableHeaderCell>Agency id</TableHeaderCell>
@@ -255,7 +390,14 @@ function Submissions({ detail }: { readonly detail: AgencyDetail }) {
 function People({ detail }: { readonly detail: AgencyDetail }) {
   const active = detail.people.filter((row) => row.status === 'active');
   return (
-    <Panel title={`People from ${detail.agency.name}`} action={active.length > 0 ? <PinSlipsButton personIds={active.map((row) => row.id)} label="Print PIN slips for all active" /> : undefined}>
+    <Panel
+      title={`People from ${detail.agency.name}`}
+      action={
+        active.length > 0 ? (
+          <PinSlipsButton personIds={active.map((row) => row.id)} label="Print PIN slips for all active" />
+        ) : undefined
+      }
+    >
       {detail.people.length === 0 ? (
         <p className="text-sm text-fg-muted">Nobody from this agency yet.</p>
       ) : (
@@ -283,7 +425,9 @@ function People({ detail }: { readonly detail: AgencyDetail }) {
                 <TableCell>{row.siteName}</TableCell>
                 <TableCell className="tabular-nums">{formatDate(row.startDate)}</TableCell>
                 <TableCell>
-                  <Badge tone={STATUS_TONE[row.status] ?? 'neutral'}>{STATUS_LABELS[row.status] ?? row.status}</Badge>
+                  <Badge tone={STATUS_TONE[row.status] ?? 'neutral'}>
+                    {STATUS_LABELS[row.status] ?? row.status}
+                  </Badge>
                 </TableCell>
               </TableRow>
             ))}

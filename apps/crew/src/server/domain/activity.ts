@@ -14,7 +14,11 @@ export interface ActivityInput {
   readonly meta?: Record<string, unknown>;
 }
 
-export const logActivity = scoped(async function logActivity(executor: Executor, ctx: DomainContext, input: ActivityInput): Promise<void> {
+export const logActivity = scoped(async function logActivity(
+  executor: Executor,
+  ctx: DomainContext,
+  input: ActivityInput,
+): Promise<void> {
   await executor.insert(activity).values({
     orgId: ctx.orgId,
     actorId: ctx.actorKind === 'user' ? ctx.userId : null,

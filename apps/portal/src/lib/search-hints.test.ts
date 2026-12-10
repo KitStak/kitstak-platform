@@ -49,7 +49,10 @@ describe('buildSearchHints', () => {
   });
 
   it('has no repeats, also when a customer is named like a general example', () => {
-    const hints = buildSearchHints({ customers: ['Acme', 'Bolt', GENERAL_HINTS[0]!.toUpperCase()] }, seeded(5));
+    const hints = buildSearchHints(
+      { customers: ['Acme', 'Bolt', GENERAL_HINTS[0]!.toUpperCase()] },
+      seeded(5),
+    );
     expect(new Set(hints.map((hint) => hint.toLowerCase())).size).toBe(hints.length);
   });
 });
@@ -63,7 +66,9 @@ describe('GENERAL_HINTS', () => {
   });
 
   it('each name a page the search knows, so typing one finds it', () => {
-    const known = APP_PAGES.flatMap((page) => [page.title, ...(page.keywords ?? [])]).map((text) => text.toLowerCase());
+    const known = APP_PAGES.flatMap((page) => [page.title, ...(page.keywords ?? [])]).map((text) =>
+      text.toLowerCase(),
+    );
     for (const hint of GENERAL_HINTS) {
       expect(known.some((text) => text.includes(hint.toLowerCase()))).toBe(true);
     }

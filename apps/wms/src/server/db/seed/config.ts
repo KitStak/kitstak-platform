@@ -162,16 +162,14 @@ async function seedAlgorithms(tx: Tx, warehouseId: Id): Promise<Map<string, Id>>
     name: string,
     extra: Partial<typeof schema.algorithmRules.$inferInsert>,
   ): Promise<void> => {
-    await tx
-      .insert(schema.algorithmRules)
-      .values({
-        algorithmId,
-        sequence,
-        name,
-        conditions: [],
-        orderBy: [{ field: 'walkingPathPriority', dir: 'asc' }],
-        ...extra,
-      });
+    await tx.insert(schema.algorithmRules).values({
+      algorithmId,
+      sequence,
+      name,
+      conditions: [],
+      orderBy: [{ field: 'walkingPathPriority', dir: 'asc' }],
+      ...extra,
+    });
   };
   const created = isoOf(utcAt(400, 15));
   const replen = await ins({
@@ -312,17 +310,15 @@ async function seedWaveRules(
         .returning({ id: schema.waveRules.id })
     )[0].id;
     // M03: every seeded rule opens its change log with a create event.
-    await tx
-      .insert(schema.changeLog)
-      .values({
-        entityType: 'wave_rule',
-        entityId: id,
-        entityCode: name,
-        type: 'Create',
-        message: `Wave Rule ${name} is created.`,
-        source: 'System',
-        at: isoOf(utcAt(120, 15)),
-      });
+    await tx.insert(schema.changeLog).values({
+      entityType: 'wave_rule',
+      entityId: id,
+      entityCode: name,
+      type: 'Create',
+      message: `Wave Rule ${name} is created.`,
+      source: 'System',
+      at: isoOf(utcAt(120, 15)),
+    });
     return { id, ruleSeq, name, warehouseId, jobTypeCodes };
   };
   return {

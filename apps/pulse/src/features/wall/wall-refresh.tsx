@@ -6,9 +6,12 @@ import { useRouter } from 'next/navigation';
 export function WallRefresh({ seconds = 60 }: { readonly seconds?: number }) {
   const router = useRouter();
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh();
-    }, Math.max(15, seconds) * 1000);
+    const timer = window.setInterval(
+      () => {
+        if (document.visibilityState === 'visible') router.refresh();
+      },
+      Math.max(15, seconds) * 1000,
+    );
     return () => window.clearInterval(timer);
   }, [router, seconds]);
   return null;

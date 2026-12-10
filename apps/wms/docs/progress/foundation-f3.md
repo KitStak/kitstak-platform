@@ -24,17 +24,20 @@ Plan: `docs/BUILD_PLAN.md` § F3 (lines 1373-1448). Status: **complete**.
   - All legacy list APIs return 200.
 
 ## CSRF client contract (F4 `apiFetch`)
+
 - Requests that are not GET, HEAD or OPTIONS send `x-csrf-token: <ks_csrf cookie>`. Read it with `readCsrfTokenFromCookie(document.cookie)` from `@/server/auth/csrf-shared`, which is pure and client-safe.
 - If the cookie is missing, call `GET /api/auth/csrf`. It returns `{data:{token}}` and sets the cookie.
 - On a 403 with envelope `code === "CSRF"`, refresh via `GET /api/auth/csrf` and retry once.
 - Exempt from the token, but still origin-checked: login, logout, forgot, reset. Login also returns `data.csrfToken`.
 
 ## Envelope
+
 - Success is `{ success:true, data, meta? }`.
 - Failure is `{ success:false, error:"<message>", code, fieldErrors?, requestId? }`.
 - Codes are the 0.2 set plus `UNAUTHENTICATED` (401), `CSRF` (403) and `INTERNAL` (500).
 
 ## Notes for later stages
+
 - **defineRoute**
   - Mutations run in a SQLite transaction by default, so the handler must be **synchronous**. For async work, pass `transaction:false` and use `db.transaction` yourself.
   - Return plain data, `listResult(rows, meta)`, `created(x)`, `result(x,{status,headers})`, or a `Response` (needed to set cookies).

@@ -12,7 +12,17 @@ import { HeatmapCalendar, heatStep } from './heatmap';
 import { DonutChart, Gauge, ProgressRing } from './radial';
 import { Sparkline, sparklineSummary } from './sparkline';
 import { StatTile } from '@kitstak/ui/dashboard';
-import { DeltaBadge, DeltaPending, MarginPill, StatSparkline, StatTileLoading, healthFromStatus, marginHealth, statValue, toDelta } from './stats';
+import {
+  DeltaBadge,
+  DeltaPending,
+  MarginPill,
+  StatSparkline,
+  StatTileLoading,
+  healthFromStatus,
+  marginHealth,
+  statValue,
+  toDelta,
+} from './stats';
 
 vi.mock('./charts.css', () => ({}));
 
@@ -56,10 +66,48 @@ describe('cartesian charts', () => {
   });
 
   it('draws one point, all zeros and negative only data', () => {
-    clean(html(<LineChart width={W} title="One" dates={['2026-11-01']} series={[{ id: 'a', label: 'A', values: [5] }]} />));
-    clean(html(<AreaChart width={W} title="Zero" labels={['a', 'b']} series={[{ id: 'a', label: 'A', values: [0, 0] }]} />));
-    clean(html(<BarChart width={W} title="Neg" labels={['a', 'b']} series={[{ id: 'a', label: 'A', values: [-5, -9] }]} signColors showValues />));
-    clean(html(<BarChart width={120} title="Tiny" labels={['Alpha Beta Gamma', 'Delta Epsilon']} series={[{ id: 'a', label: 'A', values: [1, 2] }]} />));
+    clean(
+      html(
+        <LineChart
+          width={W}
+          title="One"
+          dates={['2026-11-01']}
+          series={[{ id: 'a', label: 'A', values: [5] }]}
+        />,
+      ),
+    );
+    clean(
+      html(
+        <AreaChart
+          width={W}
+          title="Zero"
+          labels={['a', 'b']}
+          series={[{ id: 'a', label: 'A', values: [0, 0] }]}
+        />,
+      ),
+    );
+    clean(
+      html(
+        <BarChart
+          width={W}
+          title="Neg"
+          labels={['a', 'b']}
+          series={[{ id: 'a', label: 'A', values: [-5, -9] }]}
+          signColors
+          showValues
+        />,
+      ),
+    );
+    clean(
+      html(
+        <BarChart
+          width={120}
+          title="Tiny"
+          labels={['Alpha Beta Gamma', 'Delta Epsilon']}
+          series={[{ id: 'a', label: 'A', values: [1, 2] }]}
+        />,
+      ),
+    );
   });
 
   it('BarChart handles grouped, stacked and horizontal', () => {
@@ -69,26 +117,67 @@ describe('cartesian charts', () => {
     ];
     for (const mode of ['grouped', 'stacked'] as const) {
       for (const orientation of ['vertical', 'horizontal'] as const) {
-        const markup = html(<BarChart width={W} title="Bars" labels={['A', 'B', 'C']} series={series} mode={mode} orientation={orientation} showValues />);
+        const markup = html(
+          <BarChart
+            width={W}
+            title="Bars"
+            labels={['A', 'B', 'C']}
+            series={series}
+            mode={mode}
+            orientation={orientation}
+            showValues
+          />,
+        );
         clean(markup);
         expect(markup).toContain('Plan');
         expect(markup).toContain('<table');
       }
     }
-    expect(html(<BarChart width={W} title="Bars" labels={['A', 'B', 'C']} series={series} mode="stacked" orientation="horizontal" />)).toContain('Total');
+    expect(
+      html(
+        <BarChart
+          width={W}
+          title="Bars"
+          labels={['A', 'B', 'C']}
+          series={series}
+          mode="stacked"
+          orientation="horizontal"
+        />,
+      ),
+    ).toContain('Total');
   });
 
   it('shows the teaching empty state, loading and error', () => {
-    const empty = html(<BarChart width={W} title="Bars" labels={[]} series={[]} emptyTitle="No jobs yet" emptyHint="Add a job." />);
+    const empty = html(
+      <BarChart
+        width={W}
+        title="Bars"
+        labels={[]}
+        series={[]}
+        emptyTitle="No jobs yet"
+        emptyHint="Add a job."
+      />,
+    );
     expect(empty).toContain('No jobs yet');
     expect(empty).toContain('Add a job.');
     expect(empty).not.toContain('<svg width');
-    const allMissing = html(<LineChart width={W} title="Line" labels={['a']} series={[{ id: 'a', label: 'A', values: [null] }]} />);
+    const allMissing = html(
+      <LineChart width={W} title="Line" labels={['a']} series={[{ id: 'a', label: 'A', values: [null] }]} />,
+    );
     expect(allMissing).toContain('Nothing to chart yet');
     const loading = html(<LineChart width={W} title="Line" loading labels={[]} series={[]} />);
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain('Loading Line');
-    const error = html(<LineChart width={W} title="Line" error="Check your connection." onRetry={() => {}} labels={[]} series={[]} />);
+    const error = html(
+      <LineChart
+        width={W}
+        title="Line"
+        error="Check your connection."
+        onRetry={() => {}}
+        labels={[]}
+        series={[]}
+      />,
+    );
     expect(error).toContain('role="alert"');
     expect(error).toContain('Try again');
   });
@@ -96,7 +185,17 @@ describe('cartesian charts', () => {
   it('ComboChart lists bars and lines in both layouts', () => {
     for (const layout of ['split', 'overlay'] as const) {
       const markup = html(
-        <ComboChart width={W} title="Revenue and margin" layout={layout} dates={['2026-09-01', '2026-10-01']} bucket="month" bars={[{ id: 'r', label: 'Revenue', values: [3_000_000, 3_400_000] }]} lines={[{ id: 'm', label: 'Margin', values: [2200, 2600] }]} barFormat="money" lineFormat="percent" />,
+        <ComboChart
+          width={W}
+          title="Revenue and margin"
+          layout={layout}
+          dates={['2026-09-01', '2026-10-01']}
+          bucket="month"
+          bars={[{ id: 'r', label: 'Revenue', values: [3_000_000, 3_400_000] }]}
+          lines={[{ id: 'm', label: 'Margin', values: [2200, 2600] }]}
+          barFormat="money"
+          lineFormat="percent"
+        />,
       );
       clean(markup);
       expect(markup).toContain('September 2026');
@@ -129,8 +228,19 @@ describe('cartesian charts', () => {
   });
 
   it('ParetoChart sorts, folds the tail and reaches 100%', () => {
-    const items = Array.from({ length: 10 }, (_, index) => ({ id: `c${index}`, label: `Cause ${index}`, value: (index + 1) * 10 }));
-    const markup = html(<ParetoChart width={W} title="Causes" items={[...items, { id: 'neg', label: 'Negative', value: -5 }]} maxItems={5} />);
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      id: `c${index}`,
+      label: `Cause ${index}`,
+      value: (index + 1) * 10,
+    }));
+    const markup = html(
+      <ParetoChart
+        width={W}
+        title="Causes"
+        items={[...items, { id: 'neg', label: 'Negative', value: -5 }]}
+        maxItems={5}
+      />,
+    );
     clean(markup);
     expect(markup.indexOf('Cause 9')).toBeLessThan(markup.indexOf('Cause 8'));
     expect(markup).toContain('Other (6)');
@@ -142,13 +252,21 @@ describe('cartesian charts', () => {
 
 describe('round and small charts', () => {
   it('DonutChart folds past six slices and leaves out values at or under zero', () => {
-    const slices = Array.from({ length: 9 }, (_, index) => ({ id: `s${index}`, label: `Slice ${index}`, value: 100 - index * 10 }));
-    const markup = html(<DonutChart width={W} title="Share" slices={[...slices, { id: 'z', label: 'Zero', value: 0 }]} />);
+    const slices = Array.from({ length: 9 }, (_, index) => ({
+      id: `s${index}`,
+      label: `Slice ${index}`,
+      value: 100 - index * 10,
+    }));
+    const markup = html(
+      <DonutChart width={W} title="Share" slices={[...slices, { id: 'z', label: 'Zero', value: 0 }]} />,
+    );
     clean(markup);
     expect(markup).toContain('Other (4)');
     expect(markup).toContain('1 item at or under zero is left out.');
     expect(markup).toContain('<table');
-    expect(html(<DonutChart width={W} title="Share" slices={[{ id: 'a', label: 'A', value: 0 }]} />)).toContain('Nothing to chart yet');
+    expect(
+      html(<DonutChart width={W} title="Share" slices={[{ id: 'a', label: 'A', value: 0 }]} />),
+    ).toContain('Nothing to chart yet');
     clean(html(<DonutChart width={W} title="Share" slices={[{ id: 'a', label: 'Only', value: 5 }]} />));
   });
 
@@ -179,17 +297,22 @@ describe('round and small charts', () => {
   });
 
   it('Sparkline says the trend in words', () => {
-    expect(sparklineSummary([1, 2, 3], 'Units', 'number')).toBe('Units: trending up, from 1 to 3. Low 1, high 3.');
+    expect(sparklineSummary([1, 2, 3], 'Units', 'number')).toBe(
+      'Units: trending up, from 1 to 3. Low 1, high 3.',
+    );
     expect(sparklineSummary([], 'Units')).toBe('Units: no data yet');
     expect(sparklineSummary([4], 'Units', 'number')).toBe('Units: one point, 4');
-    for (const values of [[1, 2, 3], [5], [], [null, null], [0, 0, 0], [-4, 3, null, 9]]) clean(html(<Sparkline values={values} label="Trend" />));
+    for (const values of [[1, 2, 3], [5], [], [null, null], [0, 0, 0], [-4, 3, null, 9]])
+      clean(html(<Sparkline values={values} label="Trend" />));
   });
 
   it('Gauge, ProgressRing and BulletChart speak their reading', () => {
     const gauge = html(<Gauge title="Margin" value={2240} target={3000} floor={1000} />);
     clean(gauge);
     expect(gauge).toContain('Margin: 22.4%, under target. Target 30%.');
-    expect(html(<Gauge title="Margin" value={-400} target={3000} floor={1000} />)).toContain('under the floor');
+    expect(html(<Gauge title="Margin" value={-400} target={3000} floor={1000} />)).toContain(
+      'under the floor',
+    );
     expect(html(<Gauge title="Margin" value={null} target={3000} />)).toContain('no data yet');
     expect(html(<ProgressRing value={130} label="Hours" />)).toContain('Hours: 130%, past the goal');
     clean(html(<ProgressRing value={Number.NaN} max={0} label="Bad" />));
@@ -233,12 +356,23 @@ describe('stat helpers', () => {
   });
 
   it('stat tile helpers fill the shared StatTile', () => {
-    const tile = html(<StatTile label="Profit" href="/profit" value={statValue('$1,200')} delta={toDelta({ delta: 3, text: '+3%' })} trend={<StatSparkline values={[1, 2, 3]} label="Profit trend" />} explain={<button type="button">How we got this</button>} />);
+    const tile = html(
+      <StatTile
+        label="Profit"
+        href="/profit"
+        value={statValue('$1,200')}
+        delta={toDelta({ delta: 3, text: '+3%' })}
+        trend={<StatSparkline values={[1, 2, 3]} label="Profit trend" />}
+        explain={<button type="button">How we got this</button>}
+      />,
+    );
     expect(tile).toContain('$1,200');
     expect(tile).toContain('href="/profit"');
     expect(tile).toContain('Up, better:');
     expect(tile).toContain('How we got this');
-    expect(html(<StatTile label="Profit" href={null} value={statValue(null, 'No profit yet')} />)).toContain('No profit yet');
+    expect(html(<StatTile label="Profit" href={null} value={statValue(null, 'No profit yet')} />)).toContain(
+      'No profit yet',
+    );
     expect(html(<StatTileLoading label="Profit" />)).toContain('Loading Profit');
     // While the number to compare with loads, the tile keeps room for the change so it does not grow later.
     expect(html(<DeltaPending />)).toContain('data-testid="kpi-delta-pending"');

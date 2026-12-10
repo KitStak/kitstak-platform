@@ -59,11 +59,18 @@ export function withScheduledStarts(payload: TemplatePayload): TemplatePayload {
     }
     if (due !== undefined && !task.isMilestone) dues.push(due);
     const subtasks = task.subtasks?.map((sub) =>
-      sub.startOffsetDays === undefined && sub.dueOffsetDays === undefined && start !== undefined && due !== undefined
+      sub.startOffsetDays === undefined &&
+      sub.dueOffsetDays === undefined &&
+      start !== undefined &&
+      due !== undefined
         ? { ...sub, startOffsetDays: start, dueOffsetDays: due }
         : sub,
     );
-    return { ...task, ...(start !== undefined ? { startOffsetDays: start } : {}), ...(subtasks ? { subtasks } : {}) };
+    return {
+      ...task,
+      ...(start !== undefined ? { startOffsetDays: start } : {}),
+      ...(subtasks ? { subtasks } : {}),
+    };
   });
   return { ...payload, tasks: next };
 }

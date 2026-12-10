@@ -29,7 +29,9 @@ describe('effectiveProjectRole', () => {
   });
   it('admits only explicit members to private projects', () => {
     expect(effectiveProjectRole({ ...base, visibility: 'private', orgRole: 'member' })).toBeNull();
-    expect(effectiveProjectRole({ ...base, visibility: 'private', orgRole: 'member', memberRole: 'viewer' })).toBe('viewer');
+    expect(
+      effectiveProjectRole({ ...base, visibility: 'private', orgRole: 'member', memberRole: 'viewer' }),
+    ).toBe('viewer');
   });
   it('never lowers the implicit role', () => {
     expect(effectiveProjectRole({ ...base, orgRole: 'member', memberRole: 'viewer' })).toBe('editor');
@@ -45,7 +47,9 @@ describe('effectiveProjectRole', () => {
 
 describe('helpers', () => {
   it('turns plain text into escaped paragraphs', () => {
-    expect(plainTextToHtml('Hi <b>team</b>\n\nCall Acme')).toBe('<p>Hi &lt;b&gt;team&lt;/b&gt;</p><p></p><p>Call Acme</p>');
+    expect(plainTextToHtml('Hi <b>team</b>\n\nCall Acme')).toBe(
+      '<p>Hi &lt;b&gt;team&lt;/b&gt;</p><p></p><p>Call Acme</p>',
+    );
     expect(plainTextToHtml('   ')).toBeNull();
     expect(plainTextToHtml(null)).toBeNull();
   });

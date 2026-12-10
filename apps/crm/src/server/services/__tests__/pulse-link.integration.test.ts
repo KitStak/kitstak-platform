@@ -17,10 +17,15 @@ import { linkableDealJobs, wonNoJobParts } from '@/lib/pulse-links';
 
 async function pulseInstalled(): Promise<boolean> {
   if (!(await databaseAvailable())) return false;
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1_500 });
+  const client = new pg.Client({
+    connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 1_500,
+  });
   try {
     await client.connect();
-    const result = await client.query<{ ok: boolean }>("select to_regclass('pulse.jobs') is not null and to_regclass('core.record_links') is not null and to_regclass('pulse.job_stats') is not null as ok");
+    const result = await client.query<{ ok: boolean }>(
+      "select to_regclass('pulse.jobs') is not null and to_regclass('core.record_links') is not null and to_regclass('pulse.job_stats') is not null as ok",
+    );
     return result.rows[0]?.ok === true;
   } catch {
     return false;
@@ -75,18 +80,50 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
     org = fixture.orgs.pulselink as TestOrg;
     owner = await ctxFor(org, 'owner');
     const workspace = await createWorkspace(owner, { name: 'Sales', color: 'blue', kind: 'open' });
-    const accounts = await createBoard(owner, { workspaceId: workspace.id, name: 'Accounts', templateId: 'crm-accounts', privacy: 'main', withSampleData: false });
-    const deals = await createBoard(owner, { workspaceId: workspace.id, name: 'Deals', templateId: 'crm-deals', privacy: 'main', withSampleData: false });
+    const accounts = await createBoard(owner, {
+      workspaceId: workspace.id,
+      name: 'Accounts',
+      templateId: 'crm-accounts',
+      privacy: 'main',
+      withSampleData: false,
+    });
+    const deals = await createBoard(owner, {
+      workspaceId: workspace.id,
+      name: 'Deals',
+      templateId: 'crm-deals',
+      privacy: 'main',
+      withSampleData: false,
+    });
     const accountId = (await createItem(owner, accounts.id, { name: 'The Glow Co.' })).id;
     dealId = (await createItem(owner, deals.id, { name: 'Glow Co. fulfillment' })).id;
-    await db.execute(sql`update crm.items set values = jsonb_set(coalesce(values, '{}'::jsonb), '{account}', ${JSON.stringify({ itemIds: [accountId] })}::jsonb) where id = ${dealId}`);
-    const one = <T,>(rows: unknown) => (rows as { rows: T[] }).rows[0] as T;
-    const site = one<{ id: string }>(await db.execute(sql`insert into pulse.sites (org_id, code, name, timezone) values (${org.orgId}, 'MAIN', 'Main', 'America/Chicago') returning id::text as id`));
-    const type = one<{ id: string }>(await db.execute(sql`insert into pulse.job_types (org_id, code, name) values (${org.orgId}, 'FUL', 'Fulfillment') returning id::text as id`));
-    const glow = one<{ id: string }>(await db.execute(sql`insert into pulse.clients (org_id, code, name, crm_account_item_id) values (${org.orgId}, 'GLOW', 'The Glow Co.', ${accountId}) returning id::text as id`));
-    const other = one<{ id: string }>(await db.execute(sql`insert into pulse.clients (org_id, code, name) values (${org.orgId}, 'OTHR', 'Someone else') returning id::text as id`));
+    await db.execute(
+      sql`update crm.items set values = jsonb_set(coalesce(values, '{}'::jsonb), '{account}', ${JSON.stringify({ itemIds: [accountId] })}::jsonb) where id = ${dealId}`,
+    );
+    const one = <T>(rows: unknown) => (rows as { rows: T[] }).rows[0] as T;
+    const site = one<{ id: string }>(
+      await db.execute(
+        sql`insert into pulse.sites (org_id, code, name, timezone) values (${org.orgId}, 'MAIN', 'Main', 'America/Chicago') returning id::text as id`,
+      ),
+    );
+    const type = one<{ id: string }>(
+      await db.execute(
+        sql`insert into pulse.job_types (org_id, code, name) values (${org.orgId}, 'FUL', 'Fulfillment') returning id::text as id`,
+      ),
+    );
+    const glow = one<{ id: string }>(
+      await db.execute(
+        sql`insert into pulse.clients (org_id, code, name, crm_account_item_id) values (${org.orgId}, 'GLOW', 'The Glow Co.', ${accountId}) returning id::text as id`,
+      ),
+    );
+    const other = one<{ id: string }>(
+      await db.execute(
+        sql`insert into pulse.clients (org_id, code, name) values (${org.orgId}, 'OTHR', 'Someone else') returning id::text as id`,
+      ),
+    );
     const job = (client: string, number: string) =>
-      db.execute(sql`insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status) values (${org.orgId}, ${number}, ${`Job ${number}`}, ${client}, ${type.id}, ${site.id}, 'active') returning id::text as id`);
+      db.execute(
+        sql`insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status) values (${org.orgId}, ${number}, ${`Job ${number}`}, ${client}, ${type.id}, ${site.id}, 'active') returning id::text as id`,
+      );
     jobId = one<{ id: string }>(await job(glow.id, 'J-1003')).id;
     otherJobId = one<{ id: string }>(await job(other.id, 'J-2001')).id;
   });
@@ -111,7 +148,9 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
   });
 
   it('refuses a job of another client', async () => {
-    await expect(linkDealPulseJob(owner, dealId, otherJobId)).rejects.toThrow("Pick an open Pulse job of this deal's client.");
+    await expect(linkDealPulseJob(owner, dealId, otherJobId)).rejects.toThrow(
+      "Pick an open Pulse job of this deal's client.",
+    );
   });
 
   it('links the job, and the deal then reads it as its job', async () => {
@@ -120,6 +159,8 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
     const tab = await getItemPulse(owner, dealId);
     expect(tab.jobs.map((job) => job.number)).toEqual(['J-1003']);
     expect(tab.linkableJobs).toEqual([]);
-    await expect(linkDealPulseJob(owner, dealId, jobId)).rejects.toThrow('That job is already linked to this deal.');
+    await expect(linkDealPulseJob(owner, dealId, jobId)).rejects.toThrow(
+      'That job is already linked to this deal.',
+    );
   });
 });

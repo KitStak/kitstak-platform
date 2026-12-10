@@ -35,7 +35,10 @@ import { resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 /** Portal origin, no trailing slash. The dev default matches the dev port. */
 export function portalUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, { nodeEnv: env.NODE_ENV, vercelEnv: env.VERCEL_ENV });
+  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, {
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  });
 }
 
 /** Marketing site origin, for "Talk to us". */
@@ -78,8 +81,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in the WMS. */
@@ -113,7 +131,10 @@ export async function getPlanSummary(platformDb: AppDb, input: PlanViewInput): P
   const [view, state, access] = await Promise.all([
     getPlanView(platformDb, { ...input, role }),
     // `getPlanState` only reads; its parameter type is the wider write seam.
-    getPlanState({ db: platformDb as unknown as BillingDb, mode: billingMode(), now: () => now }, input.orgId),
+    getPlanState(
+      { db: platformDb as unknown as BillingDb, mode: billingMode(), now: () => now },
+      input.orgId,
+    ),
     getBillingAccess(billingDb(platformDb), { orgId: input.orgId, userId: input.userId, role }),
   ]);
   return planSummaryFor({
@@ -169,12 +190,18 @@ export interface WarehouseLimitNotice {
  * to the warehouses page, so "Create warehouse" at the limit shows the price first, not after a
  * person filled in the whole form.
  */
-export async function warehouseLimitNotice(platformDb: AppDb, orgId: string): Promise<WarehouseLimitNotice | null> {
+export async function warehouseLimitNotice(
+  platformDb: AppDb,
+  orgId: string,
+): Promise<WarehouseLimitNotice | null> {
   try {
     if (!(await hasBillingTables(platformDb))) return null;
     const check = await checkWarehouseAvailable(billingDb(platformDb), { orgId, adding: 1 });
     if (check.ok) return null;
-    return { message: check.message, planUrl: withReturn(wmsPlanLink({ to: 'warehouses', warehouses: check.used + 1 }), WAREHOUSES_PAGE) };
+    return {
+      message: check.message,
+      planUrl: withReturn(wmsPlanLink({ to: 'warehouses', warehouses: check.used + 1 }), WAREHOUSES_PAGE),
+    };
   } catch {
     // The limit is checked again on save. A failed read here never blocks the page.
     return null;
@@ -187,7 +214,11 @@ export async function warehouseLimitNotice(platformDb: AppDb, orgId: string): Pr
  * covers. During a free trial, with no paid plan, and when WMS is not paid for there is no limit.
  * Nothing here changes a charge: the person sees the price and says yes in the Portal first (P10).
  */
-export async function assertWarehouseAvailable(platformDb: AppDb, orgId: string, adding: number): Promise<void> {
+export async function assertWarehouseAvailable(
+  platformDb: AppDb,
+  orgId: string,
+  adding: number,
+): Promise<void> {
   if (adding <= 0 || !(await hasBillingTables(platformDb))) return;
   const check = await checkWarehouseAvailable(billingDb(platformDb), { orgId, adding });
   if (check.ok) return;
@@ -197,7 +228,10 @@ export async function assertWarehouseAvailable(platformDb: AppDb, orgId: string,
       paid: check.paid,
       used: check.used,
       // The picker opens with the new count; the person confirms the price there, then comes back.
-      planUrl: withReturn(wmsPlanLink({ to: 'warehouses', warehouses: check.used + adding }), WAREHOUSES_PAGE),
+      planUrl: withReturn(
+        wmsPlanLink({ to: 'warehouses', warehouses: check.used + adding }),
+        WAREHOUSES_PAGE,
+      ),
     },
   });
 }

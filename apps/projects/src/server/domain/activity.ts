@@ -109,8 +109,13 @@ function withoutMoney(value: unknown): unknown {
 }
 
 /** Strips money from rows of programs the reader may not see money on (4.10). */
-export async function stripActivityMoney(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
-  const projectIds = [...new Set(items.map((item) => item.projectId).filter((id): id is string => Boolean(id)))];
+export async function stripActivityMoney(
+  ctx: DomainContext,
+  items: readonly ActivityDTO[],
+): Promise<ActivityDTO[]> {
+  const projectIds = [
+    ...new Set(items.map((item) => item.projectId).filter((id): id is string => Boolean(id))),
+  ];
   if (projectIds.length === 0) return [...items];
   const { programIdsAmong, seesMoneyFor } = await import('./programs/access');
   const programs = await programIdsAmong(ctx, projectIds);
@@ -118,12 +123,22 @@ export async function stripActivityMoney(ctx: DomainContext, items: readonly Act
   const allowed = await seesMoneyFor(ctx, [...programs]);
   return items.map((item) =>
     item.projectId && programs.has(item.projectId) && !allowed.has(item.projectId)
-      ? { ...item, before: withoutMoney(item.before), after: withoutMoney(item.after), meta: withoutMoney(item.meta) as typeof item.meta }
+      ? {
+          ...item,
+          before: withoutMoney(item.before),
+          after: withoutMoney(item.after),
+          meta: withoutMoney(item.meta) as typeof item.meta,
+        }
       : item,
   );
 }
 
-async function page(where: SQL, before: string | undefined, limit: number, ctx?: DomainContext): Promise<ActivityPage> {
+async function page(
+  where: SQL,
+  before: string | undefined,
+  limit: number,
+  ctx?: DomainContext,
+): Promise<ActivityPage> {
   const conditions = before ? and(where, lt(activity.createdAt, new Date(before))) : where;
   const rows = await db
     .select()

@@ -32,16 +32,16 @@ Hover the name and select **Open**, or select the row and press `Ctrl Enter` (`C
 
 Hover a row and open its actions menu.
 
-| Item | What it does |
-| --- | --- |
-| **Open item** (for example **Open deal**) | Opens the item panel |
-| **Copy link** | Copies a link that opens the board with this item |
-| **Create new item above** or **below** | Adds an empty item next to this one |
-| **Add subitem** | Opens the subitems under this item |
-| **Duplicate item** (for example **Duplicate deal**) | Copies the item and its values |
-| **Move to** | Moves the item to another group, or **Another board…** |
-| **Archive** | Takes the item off the board, with **Undo** |
-| **Delete** | Moves the item to the trash, with **Undo** |
+| Item                                                | What it does                                           |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| **Open item** (for example **Open deal**)           | Opens the item panel                                   |
+| **Copy link**                                       | Copies a link that opens the board with this item      |
+| **Create new item above** or **below**              | Adds an empty item next to this one                    |
+| **Add subitem**                                     | Opens the subitems under this item                     |
+| **Duplicate item** (for example **Duplicate deal**) | Copies the item and its values                         |
+| **Move to**                                         | Moves the item to another group, or **Another board…** |
+| **Archive**                                         | Takes the item off the board, with **Undo**            |
+| **Delete**                                          | Moves the item to the trash, with **Undo**             |
 
 ## Add subitems
 
@@ -57,19 +57,19 @@ Add a group with **New group of items**, behind the arrow next to **New item**, 
 
 Open a group’s menu (**group actions**) for:
 
-| Item | What it does |
-| --- | --- |
-| **Collapse this group** or **Expand this group** | Folds or opens the group |
-| **Collapse other groups**, **Collapse all groups**, **Expand all groups** | Folds or opens many at once |
-| **Select all items** | Selects every item in the group |
-| **Add group above**, **Add group below** | Adds a new group |
-| **Duplicate this group** | Copies the group and its items |
-| **Move to top** | Moves the group to the top of the board |
-| **Move to board…** | Moves the group and its items to another board |
-| **Rename group**, **Change group color** | Edits the group title or color |
-| **Export group to CSV** | Downloads the group’s items |
-| **Archive group** | Takes the group off the board |
-| **Delete group** | Deletes the group and its items |
+| Item                                                                      | What it does                                   |
+| ------------------------------------------------------------------------- | ---------------------------------------------- |
+| **Collapse this group** or **Expand this group**                          | Folds or opens the group                       |
+| **Collapse other groups**, **Collapse all groups**, **Expand all groups** | Folds or opens many at once                    |
+| **Select all items**                                                      | Selects every item in the group                |
+| **Add group above**, **Add group below**                                  | Adds a new group                               |
+| **Duplicate this group**                                                  | Copies the group and its items                 |
+| **Move to top**                                                           | Moves the group to the top of the board        |
+| **Move to board…**                                                        | Moves the group and its items to another board |
+| **Rename group**, **Change group color**                                  | Edits the group title or color                 |
+| **Export group to CSV**                                                   | Downloads the group’s items                    |
+| **Archive group**                                                         | Takes the group off the board                  |
+| **Delete group**                                                          | Deletes the group and its items                |
 
 Shift-click a group’s collapse toggle to open or fold all groups. Drag a group by its handle to reorder groups.
 
@@ -87,13 +87,13 @@ A board must keep at least one group. When you delete a group with items, the di
 2. The selection bar opens at the bottom with the number selected.
 3. Choose an action:
 
-| Action | What it does |
-| --- | --- |
-| **Duplicate** | Copies every selected item |
-| **Export** | Downloads the selected items |
-| **Archive** | Archives them, with **Undo** |
-| **Delete** | Moves them to the trash, with **Undo** |
-| **Move to** | Moves them to a group, or **Another board…** |
+| Action        | What it does                                             |
+| ------------- | -------------------------------------------------------- |
+| **Duplicate** | Copies every selected item                               |
+| **Export**    | Downloads the selected items                             |
+| **Archive**   | Archives them, with **Undo**                             |
+| **Delete**    | Moves them to the trash, with **Undo**                   |
+| **Move to**   | Moves them to a group, or **Another board…**             |
 | **Set value** | Sets one column to the same value on every selected item |
 
 Press `Esc` or select **Clear selection** to close the bar. One bulk action can change up to 500 items.

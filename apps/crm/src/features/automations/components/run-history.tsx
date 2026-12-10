@@ -87,9 +87,7 @@ export function RunHistory({
   const returnFocus = useCallback(() => {
     const id = lastOpened.current;
     // Rows are keyed by run id, so the row survives the 30 s background refetch.
-    const row = id
-      ? listRef.current?.querySelector<HTMLElement>(`[data-run-id="${CSS.escape(id)}"]`)
-      : null;
+    const row = id ? listRef.current?.querySelector<HTMLElement>(`[data-run-id="${CSS.escape(id)}"]`) : null;
     row?.focus();
   }, []);
 
@@ -163,7 +161,11 @@ export function RunHistory({
       >
         {/* Header row is visually hidden below md (rows stack), but always exposed to assistive tech. */}
         {/* Only a table when there are rows; skeleton / empty / error states hide the header. */}
-        <div role={isTable ? 'rowgroup' : undefined} aria-hidden={isTable ? undefined : true} className={!runs.isPending && rows.length === 0 ? 'hidden' : undefined}>
+        <div
+          role={isTable ? 'rowgroup' : undefined}
+          aria-hidden={isTable ? undefined : true}
+          className={!runs.isPending && rows.length === 0 ? 'hidden' : undefined}
+        >
           <div
             role="row"
             className={cn(
@@ -259,7 +261,9 @@ export function RunHistory({
                     </button>
                     {sentence ? (
                       <Tooltip content={sentence} side="top">
-                        <span className="relative z-[1] block truncate text-xs text-fg-muted">{sentence}</span>
+                        <span className="relative z-[1] block truncate text-xs text-fg-muted">
+                          {sentence}
+                        </span>
                       </Tooltip>
                     ) : null}
                   </span>

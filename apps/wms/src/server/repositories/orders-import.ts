@@ -150,11 +150,7 @@ export async function resolveImportOrderType(
     .select({ id: lv.id, name: lv.name })
     .from(lv)
     .where(
-      and(
-        eq(lv.type, 'so_type'),
-        eq(lv.isActive, true),
-        or(isNull(lv.clientId), eq(lv.clientId, clientId)),
-      ),
+      and(eq(lv.type, 'so_type'), eq(lv.isActive, true), or(isNull(lv.clientId), eq(lv.clientId, clientId))),
     )
     .orderBy(asc(lv.sortOrder), asc(lv.name));
   const wanted = raw.toLowerCase();

@@ -53,15 +53,35 @@ const bridgeDb = (executor: Executor = db) => executor as unknown as BridgeExecu
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function off(reason: PulseProfit['reason']): PulseProfit {
-  return { available: false, reason, pulseUrl: appUrls().pulse, moneyHidden: true, canLog: false, canManageJobs: false, jobs: [], totals: null, createJobUrl: null, projectId: null, customerId: null };
+  return {
+    available: false,
+    reason,
+    pulseUrl: appUrls().pulse,
+    moneyHidden: true,
+    canLog: false,
+    canManageJobs: false,
+    jobs: [],
+    totals: null,
+    createJobUrl: null,
+    projectId: null,
+    customerId: null,
+  };
 }
 
-export async function pulseProfit(ctx: DomainContext, project: { readonly id: string; readonly name: string; readonly crmCustomerId?: string | null }): Promise<PulseProfit> {
+export async function pulseProfit(
+  ctx: DomainContext,
+  project: { readonly id: string; readonly name: string; readonly crmCustomerId?: string | null },
+): Promise<PulseProfit> {
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     if (!flags.pulse) return off('not_licensed');
     if (!(await pulseAvailability(bridgeDb())).installed) return off('not_installed');
-    const result = await getJobsForRecord(bridgeDb(), { orgId: ctx.orgId, userId: ctx.userId }, { type: 'pm_project', id: project.id }, { limit: 12 });
+    const result = await getJobsForRecord(
+      bridgeDb(),
+      { orgId: ctx.orgId, userId: ctx.userId },
+      { type: 'pm_project', id: project.id },
+      { limit: 12 },
+    );
     if (!result.available) return off(result.reason);
     const urls = pulseUrls(appUrls().pulse);
     return {
@@ -102,7 +122,12 @@ export async function notifyPulseOfTime(executor: Executor, orgId: string, proje
  */
 export async function searchPulseJobs(
   ctx: DomainContext,
-  input: { readonly q?: string; readonly purpose: 'bills_to' | 'related'; readonly customerId?: string | null; readonly target?: { readonly kind: 'program' | 'build'; readonly programId: string | null } },
+  input: {
+    readonly q?: string;
+    readonly purpose: 'bills_to' | 'related';
+    readonly customerId?: string | null;
+    readonly target?: { readonly kind: 'program' | 'build'; readonly programId: string | null };
+  },
 ): Promise<{ available: true; jobs: JobPick[] } | { available: false; reason: string }> {
   try {
     const flags = await orgModuleFlags(ctx.orgId);
@@ -112,10 +137,17 @@ export async function searchPulseJobs(
     if (access.role === 'none') return { available: false, reason: 'no_access' };
     let clientId: string | null = null;
     if (input.customerId && UUID.test(input.customerId)) {
-      const rows = (await db.execute(sql`select id::text as id from pulse.clients where org_id = ${ctx.orgId}::uuid and core_customer_id = ${input.customerId}::uuid order by created_at limit 1`)) as unknown as { rows: { id: string }[] };
+      const rows = (await db.execute(
+        sql`select id::text as id from pulse.clients where org_id = ${ctx.orgId}::uuid and core_customer_id = ${input.customerId}::uuid order by created_at limit 1`,
+      )) as unknown as { rows: { id: string }[] };
       clientId = rows.rows[0]?.id ?? null;
     }
-    return await searchProgramJobs(bridgeDb(), who, { q: input.q, purpose: input.purpose, clientId, target: input.target });
+    return await searchProgramJobs(bridgeDb(), who, {
+      q: input.q,
+      purpose: input.purpose,
+      clientId,
+      target: input.target,
+    });
   } catch {
     return { available: false, reason: 'not_installed' };
   }

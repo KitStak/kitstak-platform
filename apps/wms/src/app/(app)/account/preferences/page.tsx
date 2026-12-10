@@ -39,10 +39,7 @@ export default function PreferencesPage() {
   return (
     <>
       <PageHeader title="My settings" />
-      <AccountShell
-        active="preferences"
-        title="Display"
-      >
+      <AccountShell active="preferences" title="Display">
         <Suspense fallback={<SkeletonText lines={5} />}>
           <PreferencesBody />
         </Suspense>

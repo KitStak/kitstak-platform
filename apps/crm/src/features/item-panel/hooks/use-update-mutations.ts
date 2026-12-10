@@ -94,7 +94,10 @@ export function useUpdateMutations(itemId: string, boardId: string, me: UserSumm
   const orgId = useOrgId();
   const queryClient = useQueryClient();
   const key = queryKeys.itemUpdates(orgId, itemId);
-  const setList = useCallback((fn: (list: List) => List) => queryClient.setQueryData<UpdateDto[]>(key, fn), [key, queryClient]);
+  const setList = useCallback(
+    (fn: (list: List) => List) => queryClient.setQueryData<UpdateDto[]>(key, fn),
+    [key, queryClient],
+  );
 
   const create = useMutation({
     mutationFn: (vars: { body: RichDoc; parentUpdateId?: string; temp: UpdateDto }) =>
@@ -131,7 +134,12 @@ export function useUpdateMutations(itemId: string, boardId: string, me: UserSumm
       setList((list) =>
         mapAll(list, (update) =>
           update.id === vars.update.id
-            ? { ...update, body: vars.body as UpdateDto['body'], bodyText: docText(vars.body), editedAt: new Date().toISOString() }
+            ? {
+                ...update,
+                body: vars.body as UpdateDto['body'],
+                bodyText: docText(vars.body),
+                editedAt: new Date().toISOString(),
+              }
             : update,
         ),
       );
@@ -150,7 +158,13 @@ export function useUpdateMutations(itemId: string, boardId: string, me: UserSumm
       await queryClient.cancelQueries({ queryKey: key });
       const saved = queryClient.getQueryData<UpdateDto[]>(key);
       setList((list) =>
-        list ? sortThreads(list.map((thread) => (thread.id === vars.updateId ? { ...thread, pinned: vars.pinned } : thread))) : list,
+        list
+          ? sortThreads(
+              list.map((thread) =>
+                thread.id === vars.updateId ? { ...thread, pinned: vars.pinned } : thread,
+              ),
+            )
+          : list,
       );
       return { saved };
     },

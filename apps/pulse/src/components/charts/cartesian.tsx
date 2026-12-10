@@ -37,18 +37,35 @@ export interface ChartXProps {
   readonly bucket?: TimeBucket;
 }
 
-function toCategories({ labels, dates, bucket = 'day' }: ChartXProps): { categories: XYCategory[]; timeAxis: boolean } {
+function toCategories({ labels, dates, bucket = 'day' }: ChartXProps): {
+  categories: XYCategory[];
+  timeAxis: boolean;
+} {
   if (dates) {
     return {
       timeAxis: true,
-      categories: dates.map((date, index) => ({ key: `${date}-${index}`, label: formatDateTick(date, bucket, dates[index - 1]), long: formatDateLong(date, bucket) })),
+      categories: dates.map((date, index) => ({
+        key: `${date}-${index}`,
+        label: formatDateTick(date, bucket, dates[index - 1]),
+        long: formatDateLong(date, bucket),
+      })),
     };
   }
-  return { timeAxis: false, categories: (labels ?? []).map((label, index) => ({ key: `${index}-${label}`, label, long: label })) };
+  return {
+    timeAxis: false,
+    categories: (labels ?? []).map((label, index) => ({ key: `${index}-${label}`, label, long: label })),
+  };
 }
 
 function withColors(series: readonly ChartSeries[], offset = 0): XYSeries[] {
-  return series.map((item, index) => ({ id: item.id, label: item.label, values: item.values, gapText: item.gapText, color: item.color ?? seriesColor(index + offset), dashed: item.dashed }));
+  return series.map((item, index) => ({
+    id: item.id,
+    label: item.label,
+    values: item.values,
+    gapText: item.gapText,
+    color: item.color ?? seriesColor(index + offset),
+    dashed: item.dashed,
+  }));
 }
 
 // --- Line and area ------------------------------------------------------------------------
@@ -62,15 +79,52 @@ export interface LineChartProps extends ChartBaseProps, ChartXProps {
 }
 
 /** One or more lines over time or categories. Gaps stay gaps; a single point draws a dot. */
-export function LineChart({ series, format, target, zeroBased, labels, dates, bucket, ...base }: LineChartProps) {
+export function LineChart({
+  series,
+  format,
+  target,
+  zeroBased,
+  labels,
+  dates,
+  bucket,
+  ...base
+}: LineChartProps) {
   const x = toCategories({ labels, dates, bucket });
-  return <XYChart {...base} {...x} lines={withColors(series)} format={resolveFormat(format)} target={target} zeroBased={zeroBased} />;
+  return (
+    <XYChart
+      {...base}
+      {...x}
+      lines={withColors(series)}
+      format={resolveFormat(format)}
+      target={target}
+      zeroBased={zeroBased}
+    />
+  );
 }
 
 /** Lines with a light wash down to zero. Use it for amounts that pile up (revenue, units, hours). */
-export function AreaChart({ series, format, target, zeroBased = true, labels, dates, bucket, ...base }: LineChartProps) {
+export function AreaChart({
+  series,
+  format,
+  target,
+  zeroBased = true,
+  labels,
+  dates,
+  bucket,
+  ...base
+}: LineChartProps) {
   const x = toCategories({ labels, dates, bucket });
-  return <XYChart {...base} {...x} lines={withColors(series)} area format={resolveFormat(format)} target={target} zeroBased={zeroBased} />;
+  return (
+    <XYChart
+      {...base}
+      {...x}
+      lines={withColors(series)}
+      area
+      format={resolveFormat(format)}
+      target={target}
+      zeroBased={zeroBased}
+    />
+  );
 }
 
 // --- Bars ---------------------------------------------------------------------------------
@@ -89,13 +143,47 @@ export interface BarChartProps extends ChartBaseProps, ChartXProps {
   readonly signColors?: boolean;
 }
 
-export function BarChart({ series, mode = 'grouped', orientation = 'vertical', format, target, showValues, signColors, labels, dates, bucket, ...base }: BarChartProps) {
+export function BarChart({
+  series,
+  mode = 'grouped',
+  orientation = 'vertical',
+  format,
+  target,
+  showValues,
+  signColors,
+  labels,
+  dates,
+  bucket,
+  ...base
+}: BarChartProps) {
   const x = toCategories({ labels, dates, bucket });
   const bars = withColors(series);
   if (orientation === 'horizontal') {
-    return <HorizontalBars {...base} categories={x.categories} series={bars} mode={mode} format={resolveFormat(format)} target={target} showValues={showValues ?? true} signColors={signColors} />;
+    return (
+      <HorizontalBars
+        {...base}
+        categories={x.categories}
+        series={bars}
+        mode={mode}
+        format={resolveFormat(format)}
+        target={target}
+        showValues={showValues ?? true}
+        signColors={signColors}
+      />
+    );
   }
-  return <XYChart {...base} {...x} bars={bars} barMode={mode} format={resolveFormat(format)} target={target} showValues={showValues} signColors={signColors} />;
+  return (
+    <XYChart
+      {...base}
+      {...x}
+      bars={bars}
+      barMode={mode}
+      format={resolveFormat(format)}
+      target={target}
+      showValues={showValues}
+      signColors={signColors}
+    />
+  );
 }
 
 // --- Combo --------------------------------------------------------------------------------
@@ -117,7 +205,19 @@ export interface ComboChartProps extends ChartBaseProps, ChartXProps {
 }
 
 /** Bars and a line with a different unit, for example revenue bars with a margin percent line. */
-export function ComboChart({ bars, barMode, lines, barFormat, lineFormat, lineTarget, layout = 'split', labels, dates, bucket, ...base }: ComboChartProps) {
+export function ComboChart({
+  bars,
+  barMode,
+  lines,
+  barFormat,
+  lineFormat,
+  lineTarget,
+  layout = 'split',
+  labels,
+  dates,
+  bucket,
+  ...base
+}: ComboChartProps) {
   const x = toCategories({ labels, dates, bucket });
   return (
     <XYChart
@@ -159,12 +259,28 @@ export interface WaterfallChartProps extends ChartBaseProps {
  * efficiency, material and other, ending at actual profit. Every bar carries its signed amount,
  * so direction never rests on color.
  */
-export function WaterfallChart({ start, steps, endLabel, format, upIsGood = true, ...base }: WaterfallChartProps) {
+export function WaterfallChart({
+  start,
+  steps,
+  endLabel,
+  format,
+  upIsGood = true,
+  ...base
+}: WaterfallChartProps) {
   const fmt = resolveFormat(format);
   const good = CHART_COLORS.up;
   const bad = CHART_COLORS.down;
   let running = start.value;
-  const floats: XYFloat[] = [{ from: 0, to: start.value, color: CHART_COLORS.neutral, kind: 'total', text: fmt.axis(start.value), longText: fmt.value(start.value) }];
+  const floats: XYFloat[] = [
+    {
+      from: 0,
+      to: start.value,
+      color: CHART_COLORS.neutral,
+      kind: 'total',
+      text: fmt.axis(start.value),
+      longText: fmt.value(start.value),
+    },
+  ];
   const categories: XYCategory[] = [{ key: 'start', label: start.label, long: start.label }];
   for (const step of steps) {
     const from = running;
@@ -180,7 +296,14 @@ export function WaterfallChart({ start, steps, endLabel, format, upIsGood = true
     });
     categories.push({ key: step.id, label: step.label, long: step.label });
   }
-  floats.push({ from: 0, to: running, color: CHART_COLORS.neutral, kind: 'total', text: fmt.axis(running), longText: fmt.value(running) });
+  floats.push({
+    from: 0,
+    to: running,
+    color: CHART_COLORS.neutral,
+    kind: 'total',
+    text: fmt.axis(running),
+    longText: fmt.value(running),
+  });
   categories.push({ key: 'end', label: endLabel, long: endLabel });
   const end = running;
   const runningAt = (index: number): number => floats[index]?.to ?? end;
@@ -192,12 +315,30 @@ export function WaterfallChart({ start, steps, endLabel, format, upIsGood = true
       format={fmt}
       legendExtra={[
         { id: 'total', label: 'Total', color: CHART_COLORS.neutral, shape: 'box' },
-        { id: 'up', label: upIsGood ? 'Adds (+)' : 'Adds cost (+)', color: upIsGood ? good : bad, shape: 'box' },
-        { id: 'down', label: upIsGood ? 'Takes away (-)' : 'Saves (-)', color: upIsGood ? bad : good, shape: 'box' },
+        {
+          id: 'up',
+          label: upIsGood ? 'Adds (+)' : 'Adds cost (+)',
+          color: upIsGood ? good : bad,
+          shape: 'box',
+        },
+        {
+          id: 'down',
+          label: upIsGood ? 'Takes away (-)' : 'Saves (-)',
+          color: upIsGood ? bad : good,
+          shape: 'box',
+        },
       ]}
-      extraRows={(index) => (floats[index]?.kind === 'total' ? [] : [{ id: 'running', label: 'Running total', value: fmt.value(runningAt(index)), muted: true }])}
+      extraRows={(index) =>
+        floats[index]?.kind === 'total'
+          ? []
+          : [{ id: 'running', label: 'Running total', value: fmt.value(runningAt(index)), muted: true }]
+      }
       tableColumns={['Step', 'Change', 'Running total']}
-      tableRow={(index) => [categories[index]?.long ?? '', floats[index]?.kind === 'total' ? 'Total' : (floats[index]?.longText ?? ''), fmt.value(runningAt(index))]}
+      tableRow={(index) => [
+        categories[index]?.long ?? '',
+        floats[index]?.kind === 'total' ? 'Total' : (floats[index]?.longText ?? ''),
+        fmt.value(runningAt(index)),
+      ]}
       rovingStart="first"
     />
   );
@@ -225,28 +366,60 @@ export interface ParetoChartProps extends ChartBaseProps {
  * Biggest causes first, with a line for the running share of the total. Bars and line share one
  * scale: the right axis is the same axis in percent of the total, and a marker shows 80%.
  */
-export function ParetoChart({ items, format, maxItems = 8, valueLabel = 'Amount', ...base }: ParetoChartProps) {
+export function ParetoChart({
+  items,
+  format,
+  maxItems = 8,
+  valueLabel = 'Amount',
+  ...base
+}: ParetoChartProps) {
   const fmt = resolveFormat(format);
   const sorted = items.filter((item) => item.value > 0).sort((a, b) => b.value - a.value);
   const head = sorted.slice(0, sorted.length > maxItems ? maxItems - 1 : maxItems);
   const tail = sorted.slice(head.length);
-  const rows = tail.length ? [...head, { id: 'other', label: `Other (${tail.length})`, value: tail.reduce((sum, item) => sum + item.value, 0) }] : head;
+  const rows = tail.length
+    ? [
+        ...head,
+        {
+          id: 'other',
+          label: `Other (${tail.length})`,
+          value: tail.reduce((sum, item) => sum + item.value, 0),
+        },
+      ]
+    : head;
   const total = rows.reduce((sum, item) => sum + item.value, 0);
-  const cumulative = rows.map((_, index) => rows.slice(0, index + 1).reduce((sum, item) => sum + item.value, 0));
+  const cumulative = rows.map((_, index) =>
+    rows.slice(0, index + 1).reduce((sum, item) => sum + item.value, 0),
+  );
   const share = (value: number): string => `${Math.round((value / (total || 1)) * 100)}%`;
   return (
     <XYChart
       {...base}
       categories={rows.map((item) => ({ key: item.id, label: item.label, long: item.label }))}
-      bars={[{ id: 'value', label: valueLabel, values: rows.map((item) => item.value), color: seriesColor(0) }]}
-      lines={[{ id: 'cumulative', label: 'Running share of total', values: cumulative, color: seriesColor(1) }]}
+      bars={[
+        { id: 'value', label: valueLabel, values: rows.map((item) => item.value), color: seriesColor(0) },
+      ]}
+      lines={[
+        { id: 'cumulative', label: 'Running share of total', values: cumulative, color: seriesColor(1) },
+      ]}
       format={{ axis: fmt.axis, value: fmt.value }}
       lineFormat={{ axis: share, value: (value) => `${share(value)} (${fmt.value(value)})` }}
       domain={total > 0 ? [0, total] : undefined}
-      rightTicks={total > 0 ? [0, 0.5, 1].map((part) => ({ value: total * part, label: `${Math.round(part * 100)}%` })) : undefined}
-      referenceLines={total > 0 && rows.length > 1 ? [{ value: total * 0.8, label: '80% of the total' }] : undefined}
+      rightTicks={
+        total > 0
+          ? [0, 0.5, 1].map((part) => ({ value: total * part, label: `${Math.round(part * 100)}%` }))
+          : undefined
+      }
+      referenceLines={
+        total > 0 && rows.length > 1 ? [{ value: total * 0.8, label: '80% of the total' }] : undefined
+      }
       tableColumns={['Cause', valueLabel, 'Share', 'Running share']}
-      tableRow={(index) => [rows[index]?.label ?? '', fmt.value(rows[index]?.value ?? 0), share(rows[index]?.value ?? 0), share(cumulative[index] ?? 0)]}
+      tableRow={(index) => [
+        rows[index]?.label ?? '',
+        fmt.value(rows[index]?.value ?? 0),
+        share(rows[index]?.value ?? 0),
+        share(cumulative[index] ?? 0),
+      ]}
       rovingStart="first"
     />
   );

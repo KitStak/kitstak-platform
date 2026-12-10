@@ -8,7 +8,15 @@
  */
 
 /** Ledger roles, most to least powerful (SPEC 3.2). `none` means no access to Ledger. */
-export const LEDGER_ROLES = ['owner', 'admin', 'bookkeeper', 'approver', 'viewer', 'submitter', 'none'] as const;
+export const LEDGER_ROLES = [
+  'owner',
+  'admin',
+  'bookkeeper',
+  'approver',
+  'viewer',
+  'submitter',
+  'none',
+] as const;
 export type LedgerRole = (typeof LEDGER_ROLES)[number];
 
 export function isLedgerRole(value: unknown): value is LedgerRole {
@@ -67,7 +75,8 @@ export interface LedgerReader {
   readonly userId: string;
 }
 
-export type LedgerAvailability = { readonly available: true } | { readonly available: false; readonly reason: 'not_installed' | 'error' };
+export type LedgerAvailability =
+  { readonly available: true } | { readonly available: false; readonly reason: 'not_installed' | 'error' };
 
 /** The one list of status words, used by Ledger, CRM, Pulse and Portal (SPEC section 0). */
 export const LEDGER_STATUS_LABELS = {
@@ -101,8 +110,16 @@ export interface CustomerBalance {
   readonly pastDueCents: string | null;
   readonly inDisputeCents: string | null;
   readonly openCount: number;
-  readonly oldestOpen: { readonly number: string; readonly dueDate: string | null; readonly daysPastDue: number } | null;
-  readonly promise: { readonly date: string; readonly amountCents: string | null; readonly status: 'pending' | 'missed' } | null;
+  readonly oldestOpen: {
+    readonly number: string;
+    readonly dueDate: string | null;
+    readonly daysPastDue: number;
+  } | null;
+  readonly promise: {
+    readonly date: string;
+    readonly amountCents: string | null;
+    readonly status: 'pending' | 'missed';
+  } | null;
 }
 
 export interface CustomerBalances {
@@ -229,5 +246,11 @@ export interface PulseFeedRow {
   readonly documentNumber: string | null;
 }
 
-export const LEDGER_EVENT_KINDS = ['wms_bill_sent', 'wms_bill_changed', 'crew_hours_approved', 'pulse_month_changed', 'pm_program_changed'] as const;
+export const LEDGER_EVENT_KINDS = [
+  'wms_bill_sent',
+  'wms_bill_changed',
+  'crew_hours_approved',
+  'pulse_month_changed',
+  'pm_program_changed',
+] as const;
 export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];

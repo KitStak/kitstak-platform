@@ -122,9 +122,7 @@ function SubtaskRow({
       >
         {child.title}
       </button>
-      <span className="hidden shrink-0 font-key text-2xs text-fg-muted @min-[520px]:inline">
-        {child.key}
-      </span>
+      <span className="hidden shrink-0 font-key text-2xs text-fg-muted @min-[520px]:inline">{child.key}</span>
       <DuePicker
         value={child.dueDate}
         onChange={(dueDate) => onPatch(child, { dueDate })}
@@ -419,11 +417,7 @@ export function SubtasksSection() {
                 setTitle('');
               }
             }}
-            placeholder={
-              ordered.length
-                ? 'Add another subtask'
-                : 'Add a subtask'
-            }
+            placeholder={ordered.length ? 'Add another subtask' : 'Add a subtask'}
             aria-label="New subtask"
             maxLength={500}
             className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm text-fg outline-none placeholder:text-fg-placeholder hover:bg-hover focus-visible:bg-panel focus-visible:ring-2 focus-visible:ring-focus/30"

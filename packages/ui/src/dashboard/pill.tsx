@@ -29,7 +29,12 @@ export type PillProps = PillMarker & {
 
 export function Pill({ tone = 'neutral', icon, dot, children, title, className, ...rest }: PillProps) {
   return (
-    <span className={cx('ks-dash-pill', className)} data-tone={tone} title={title} data-testid={rest['data-testid']}>
+    <span
+      className={cx('ks-dash-pill', className)}
+      data-tone={tone}
+      title={title}
+      data-testid={rest['data-testid']}
+    >
       {icon ? (
         <span aria-hidden className="ks-dash-pill-icon">
           {icon}
@@ -42,7 +47,15 @@ export function Pill({ tone = 'neutral', icon, dot, children, title, className, 
   );
 }
 
-export function Tag({ children, title, className }: { readonly children: React.ReactNode; readonly title?: string; readonly className?: string }) {
+export function Tag({
+  children,
+  title,
+  className,
+}: {
+  readonly children: React.ReactNode;
+  readonly title?: string;
+  readonly className?: string;
+}) {
   return (
     <span className={cx('ks-dash-tag', className)} title={title}>
       {children}
@@ -64,7 +77,11 @@ export interface CountProps {
 export function Count({ value, tone = 'neutral', label, placement = 'inline' }: CountProps) {
   if (!Number.isFinite(value) || value <= 0) return null;
   return (
-    <span className="ks-dash-count" data-tone={tone} data-placement={placement === 'icon' ? 'icon' : undefined}>
+    <span
+      className="ks-dash-count"
+      data-tone={tone}
+      data-placement={placement === 'icon' ? 'icon' : undefined}
+    >
       {value > 99 ? '99+' : value}
       {label ? <span className="ks-dash-sr"> {label}</span> : null}
     </span>
@@ -104,7 +121,12 @@ export function Legend({ items, onToggle, className }: LegendProps) {
         return (
           <li key={item.label}>
             {onToggle ? (
-              <button type="button" className="ks-dash-legend-toggle" aria-pressed={!item.hidden} onClick={() => onToggle(item.label)}>
+              <button
+                type="button"
+                className="ks-dash-legend-toggle"
+                aria-pressed={!item.hidden}
+                onClick={() => onToggle(item.label)}
+              >
                 {dot}
                 {item.label}
               </button>

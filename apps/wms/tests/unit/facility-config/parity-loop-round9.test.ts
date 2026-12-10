@@ -204,9 +204,7 @@ describe('M10 change-log copy', () => {
       ),
     );
     const msgs = (await rows()).map((r) => r.message);
-    expect(msgs).toContain(
-      'MLT-WIDGET-01 -> Product capacity is modified. Min 10, Max 50 → Min 10, Max 60',
-    );
+    expect(msgs).toContain('MLT-WIDGET-01 -> Product capacity is modified. Min 10, Max 50 → Min 10, Max 60');
     expect(msgs).toContain('Locked is modified. No → Yes');
     expect(msgs.some((m) => /^Walking path priority is modified\. \S/.test(m))).toBe(true);
     expect(msgs.some((m) => m.includes('  '))).toBe(false);
@@ -273,18 +271,16 @@ describe("LP numbers inherit their type's dimensions", () => {
         .values({ warehouseId: w.warehouseId, lpTypeId: t.id, number: 'T9-00001' })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.licensePlates)
-      .values({
-        warehouseId: w.warehouseId,
-        lpTypeId: t.id,
-        number: 'T9-00002',
-        length: 10,
-        width: 10,
-        height: 10,
-        weight: 5,
-        actualVolume: 900,
-      });
+    await w.db.insert(schema.licensePlates).values({
+      warehouseId: w.warehouseId,
+      lpTypeId: t.id,
+      number: 'T9-00002',
+      length: 10,
+      width: 10,
+      height: 10,
+      weight: 5,
+      actualVolume: 900,
+    });
     const rows = (await listLpNumbers(w.db, auth, EMPTY_GRID_QUERY)).rows;
     expect(rows.find((r) => r.number === 'T9-00001')).toMatchObject({
       length: 24,

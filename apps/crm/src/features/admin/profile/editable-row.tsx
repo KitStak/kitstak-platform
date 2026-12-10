@@ -90,7 +90,10 @@ export function EditableRow({
       className="grid gap-1 border-b border-border-subtle py-3 last:border-b-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-6"
       data-testid={testId}
     >
-      <span id={`${id}-label`} className="flex items-center gap-2 text-sm font-medium text-fg-secondary [&_svg]:size-4 [&_svg]:text-icon">
+      <span
+        id={`${id}-label`}
+        className="flex items-center gap-2 text-sm font-medium text-fg-secondary [&_svg]:size-4 [&_svg]:text-icon"
+      >
         {icon}
         {label}
       </span>
@@ -163,7 +166,10 @@ export function EditableRow({
           ) : saved ? (
             <Check aria-label="Saved" className="size-4 shrink-0 text-success-text" />
           ) : (
-            <Pencil aria-hidden className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <Pencil
+              aria-hidden
+              className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
           )}
         </button>
       )}

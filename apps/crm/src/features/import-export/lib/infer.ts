@@ -22,7 +22,9 @@ function headerScore(row: readonly string[]): number {
     (cell) => parseNumber(cell) === null && !parseDate(cell) && !parseEmail(cell) && cell.length <= 60,
   ).length;
   const distinct = new Set(cells.map((cell) => cell.toLowerCase())).size;
-  return (textual / cells.length) * (distinct / cells.length) * Math.min(1, cells.length / Math.max(1, row.length));
+  return (
+    (textual / cells.length) * (distinct / cells.length) * Math.min(1, cells.length / Math.max(1, row.length))
+  );
 }
 
 /**
@@ -66,10 +68,12 @@ export function buildHeaders(rows: readonly (readonly string[])[], headerRow: nu
   });
 }
 
-const STATUS_HINT = /\b(status|stage|priority|state|phase|tier|segment|type|category|source|region|industry|rating|health)\b/;
+const STATUS_HINT =
+  /\b(status|stage|priority|state|phase|tier|segment|type|category|source|region|industry|rating|health)\b/;
 const TAGS_HINT = /\b(tags?|labels?|keywords?|skills?)\b/;
 const COUNTRY_HINT = /\b(country|nation)\b/;
-const PEOPLE_HINT = /\b(owner|assignee|assigned|rep|manager|person|people|sales ?rep|account ?owner|am|ae|sdr)\b/;
+const PEOPLE_HINT =
+  /\b(owner|assignee|assigned|rep|manager|person|people|sales ?rep|account ?owner|am|ae|sdr)\b/;
 
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
@@ -125,8 +129,14 @@ export function profileColumn(
   const push = (type: InferredType, score: number, currency?: string | null) =>
     candidates.push({ type, score, currency });
 
-  push('email', share(sample, (value) => parseEmail(value) !== null));
-  push('link', share(sample, (value) => parseUrl(value) !== null));
+  push(
+    'email',
+    share(sample, (value) => parseEmail(value) !== null),
+  );
+  push(
+    'link',
+    share(sample, (value) => parseUrl(value) !== null),
+  );
   if (matchMember) {
     const people = share(sample, (value) => value.split(/[,;]/).every((part) => matchMember(part) !== null));
     // Teammate matches beat plain emails when the header reads like an owner/assignee.
@@ -144,11 +154,21 @@ export function profileColumn(
   push('number', looksLikeId ? numberShare * 0.5 : numberShare * 0.97);
   const dateShare = share(sample, (value) => parseDate(value, dateOrder) !== null && !/^\d+$/.test(value));
   push('date', dateShare);
-  const phoneShare = share(sample, (value) => parsePhone(value) !== null && parseDate(value, dateOrder) === null);
+  const phoneShare = share(
+    sample,
+    (value) => parsePhone(value) !== null && parseDate(value, dateOrder) === null,
+  );
   const phoneHint = /\b(phone|tel|mobile|cell|fax|whatsapp)\b/.test(hint);
   push('phone', phoneHint ? phoneShare : numberShare > 0.9 ? phoneShare * 0.5 : phoneShare * 0.9);
   if (distinct.length <= 3 && distinct.every(isBooleanWord)) push('checkbox', 0.99);
-  if (COUNTRY_HINT.test(hint)) push('country', Math.max(0.6, share(sample, (value) => COUNTRY_CODE.test(value))));
+  if (COUNTRY_HINT.test(hint))
+    push(
+      'country',
+      Math.max(
+        0.6,
+        share(sample, (value) => COUNTRY_CODE.test(value)),
+      ),
+    );
   if (TAGS_HINT.test(hint)) push('tags', 0.9);
 
   const avgLength = sample.reduce((sum, value) => sum + value.length, 0) / sample.length;
@@ -162,7 +182,12 @@ export function profileColumn(
 
   const best = candidates.filter((candidate) => candidate.score >= 0.8).sort((a, b) => b.score - a.score)[0];
   if (!best) return { ...base, inferred: 'text', confidence: 1 };
-  return { ...base, inferred: best.type, confidence: Math.min(1, best.score), currency: best.currency ?? null };
+  return {
+    ...base,
+    inferred: best.type,
+    confidence: Math.min(1, best.score),
+    currency: best.currency ?? null,
+  };
 }
 
 function mostCommon(values: readonly string[]): string | null {

@@ -12,9 +12,16 @@ import { pluralOf } from '@/lib/plural';
 
 const UNAVAILABLE = 'Item unavailable';
 
-type Resolved = { readonly state: 'ready'; readonly name: string } | { readonly state: 'loading' } | { readonly state: 'missing' };
+type Resolved =
+  | { readonly state: 'ready'; readonly name: string }
+  | { readonly state: 'loading' }
+  | { readonly state: 'missing' };
 
-function resolve(ctx: CellRenderContext, id: string, local?: ReadonlyMap<string, ConnectCandidate>): Resolved {
+function resolve(
+  ctx: CellRenderContext,
+  id: string,
+  local?: ReadonlyMap<string, ConnectCandidate>,
+): Resolved {
   const found = local?.get(id) ?? ctx.services.linkedItems?.get(id);
   if (found) return { state: 'ready', name: found.name };
   if (ctx.services.linkedItemsLoading) return { state: 'loading' };
@@ -33,7 +40,15 @@ function ChipSkeleton() {
   );
 }
 
-function ConnectChip({ name, missing, onRemove }: { readonly name: string; readonly missing?: boolean; readonly onRemove?: () => void }) {
+function ConnectChip({
+  name,
+  missing,
+  onRemove,
+}: {
+  readonly name: string;
+  readonly missing?: boolean;
+  readonly onRemove?: () => void;
+}) {
   return (
     <span
       className={cn(
@@ -59,7 +74,8 @@ function ConnectChip({ name, missing, onRemove }: { readonly name: string; reado
 
 function ConnectDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const ids = readIds(ctx.value, 'itemIds');
-  if (ids.length === 0) return ctx.readOnly ? null : <EmptyGhost icon={<Cable aria-hidden />} label="Link items" />;
+  if (ids.length === 0)
+    return ctx.readOnly ? null : <EmptyGhost icon={<Cable aria-hidden />} label="Link items" />;
   const entries = ids.map((id) => resolve(ctx, id));
   const names = entries.map(resolvedName);
   const shown = entries.slice(0, 2);
@@ -73,17 +89,23 @@ function ConnectDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
           <ConnectChip key={ids[index]} name={resolvedName(entry)} missing={entry.state === 'missing'} />
         ),
       )}
-      {entries.some((entry) => entry.state === 'loading') ? <span className="sr-only">Loading linked items</span> : null}
+      {entries.some((entry) => entry.state === 'loading') ? (
+        <span className="sr-only">Loading linked items</span>
+      ) : null}
       {hidden.length ? (
         <Tooltip content={hidden.join(', ')} side="top">
-          <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-1.5 text-xs font-semibold text-fg-secondary">+{hidden.length}</span>
+          <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-1.5 text-xs font-semibold text-fg-secondary">
+            +{hidden.length}
+          </span>
         </Tooltip>
       ) : null}
     </span>
   );
 }
 
-function groupResults(results: readonly ConnectCandidate[]): { key: string; title: string | null; items: ConnectCandidate[] }[] {
+function groupResults(
+  results: readonly ConnectCandidate[],
+): { key: string; title: string | null; items: ConnectCandidate[] }[] {
   const groups = new Map<string, { key: string; title: string | null; items: ConnectCandidate[] }>();
   for (const result of results) {
     const title = [result.boardName, result.groupTitle].filter(Boolean).join(' · ') || null;
@@ -113,7 +135,10 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
     enabled: Boolean(search),
     staleTime: 15_000,
   });
-  const candidates = useMemo(() => (results.data ?? []).filter((entry) => entry.id !== ctx.item.id), [ctx.item.id, results.data]);
+  const candidates = useMemo(
+    () => (results.data ?? []).filter((entry) => entry.id !== ctx.item.id),
+    [ctx.item.id, results.data],
+  );
   const flat = candidates;
   const activeIndex = Math.min(active, Math.max(0, flat.length - 1));
 
@@ -129,13 +154,19 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
       ctx.endEdit();
       return;
     }
-    write(selected.includes(candidate.id) ? selected.filter((id) => id !== candidate.id) : [...selected, candidate.id]);
+    write(
+      selected.includes(candidate.id)
+        ? selected.filter((id) => id !== candidate.id)
+        : [...selected, candidate.id],
+    );
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setActive((activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % Math.max(1, flat.length));
+      setActive(
+        (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % Math.max(1, flat.length),
+      );
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const candidate = flat[activeIndex];
@@ -170,7 +201,14 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
         aria-controls={listId}
         loading={results.isFetching && !results.isLoading}
       />
-      <ul id={listId} role="listbox" aria-multiselectable={allowMultiple} aria-label="Items" aria-busy={results.isLoading || undefined} className="-mx-1 flex max-h-64 flex-col overflow-y-auto">
+      <ul
+        id={listId}
+        role="listbox"
+        aria-multiselectable={allowMultiple}
+        aria-label="Items"
+        aria-busy={results.isLoading || undefined}
+        className="-mx-1 flex max-h-64 flex-col overflow-y-auto"
+      >
         {!search ? <EmptyListMessage>Linking isn&apos;t available here.</EmptyListMessage> : null}
         {results.isLoading ? (
           <li className="flex flex-col gap-1 px-2 py-1" aria-hidden>
@@ -191,11 +229,15 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           </li>
         ) : null}
         {search && results.isSuccess && flat.length === 0 ? (
-          <EmptyListMessage>{debounced ? `No ${pluralOf(noun)} match “${debounced}”` : `No ${pluralOf(noun)} to link yet`}</EmptyListMessage>
+          <EmptyListMessage>
+            {debounced ? `No ${pluralOf(noun)} match “${debounced}”` : `No ${pluralOf(noun)} to link yet`}
+          </EmptyListMessage>
         ) : null}
         {groupResults(flat).map((group) => (
           <li key={group.key} role="presentation">
-            {group.title ? <div className="px-2.5 pt-2 pb-1 text-xs font-semibold text-fg-muted ">{group.title}</div> : null}
+            {group.title ? (
+              <div className="px-2.5 pt-2 pb-1 text-xs font-semibold text-fg-muted ">{group.title}</div>
+            ) : null}
             <ul role="group" aria-label={group.title ?? 'Results'}>
               {group.items.map((candidate) => {
                 const index = flat.indexOf(candidate);

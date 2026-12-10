@@ -30,7 +30,13 @@ export function WidgetSkeleton({ kind }: { readonly kind: WidgetKind }) {
       ) : kind === 'table' || kind === 'leaderboard' || kind === 'workload' || kind === 'funnel' ? (
         <div className="flex flex-1 flex-col gap-2.5">
           {[0, 1, 2, 3, 4, 5].map((index) => (
-            <Skeleton key={index} width={kind === 'funnel' ? `${92 - index * 12}%` : '100%'} height={28} rounded="sm" className={kind === 'funnel' ? 'mx-auto' : undefined} />
+            <Skeleton
+              key={index}
+              width={kind === 'funnel' ? `${92 - index * 12}%` : '100%'}
+              height={28}
+              rounded="sm"
+              className={kind === 'funnel' ? 'mx-auto' : undefined}
+            />
           ))}
         </div>
       ) : kind === 'calendar' ? (
@@ -60,7 +66,10 @@ interface StateProps {
 
 export function WidgetState({ title, description, icon, action, tone = 'neutral' }: StateProps) {
   return (
-    <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center" role={tone === 'danger' ? 'alert' : undefined}>
+    <div
+      className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center"
+      role={tone === 'danger' ? 'alert' : undefined}
+    >
       <span
         aria-hidden
         className={cn(
@@ -94,7 +103,13 @@ export function UnconfiguredState({ onConfigure }: { readonly onConfigure?: () =
   );
 }
 
-export function NoDataState({ filtered, onConfigure }: { readonly filtered: boolean; readonly onConfigure?: () => void }) {
+export function NoDataState({
+  filtered,
+  onConfigure,
+}: {
+  readonly filtered: boolean;
+  readonly onConfigure?: () => void;
+}) {
   const hint = useFilterHint();
   if (filtered) {
     const copy = describeFilteredEmpty(hint);
@@ -130,7 +145,13 @@ export function NoDataState({ filtered, onConfigure }: { readonly filtered: bool
 }
 
 /** There is data, but too little for this kind of picture (one bar, one ranked person). */
-export function TooFewState({ title, description }: { readonly title: string; readonly description?: string }) {
+export function TooFewState({
+  title,
+  description,
+}: {
+  readonly title: string;
+  readonly description?: string;
+}) {
   return <WidgetState icon={<Hourglass />} title={title} description={description} />;
 }
 
@@ -157,12 +178,25 @@ export interface LegendEntry {
   readonly detail?: string;
 }
 
-export function Legend({ entries, className }: { readonly entries: readonly LegendEntry[]; readonly className?: string }) {
+export function Legend({
+  entries,
+  className,
+}: {
+  readonly entries: readonly LegendEntry[];
+  readonly className?: string;
+}) {
   return (
-    <ul className={cn('flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-secondary', className)} aria-label="Legend">
+    <ul
+      className={cn('flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-secondary', className)}
+      aria-label="Legend"
+    >
       {entries.map((entry) => (
         <li key={entry.key} className="flex min-w-0 items-center gap-1.5">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: cssColor(entry.color) }} />
+          <span
+            aria-hidden
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ background: cssColor(entry.color) }}
+          />
           <span className="truncate">{entry.label}</span>
           {entry.detail ? <span className="font-medium tabular-nums text-fg">{entry.detail}</span> : null}
         </li>
@@ -182,7 +216,13 @@ export interface TooltipRow {
   readonly total?: boolean;
 }
 
-export function TooltipCard({ title, rows }: { readonly title: string; readonly rows: readonly TooltipRow[] }) {
+export function TooltipCard({
+  title,
+  rows,
+}: {
+  readonly title: string;
+  readonly rows: readonly TooltipRow[];
+}) {
   return (
     <div className="min-w-[160px] rounded-lg border border-border-subtle bg-raised px-3 py-2 text-sm text-fg shadow-popover">
       <p className="mb-1 font-semibold">{title}</p>
@@ -196,12 +236,27 @@ export function TooltipCard({ title, rows }: { readonly title: string; readonly 
               row.total && 'mt-0.5 border-t border-border-subtle pt-1.5 font-semibold',
             )}
           >
-            <span className={cn('flex items-center gap-1.5', row.active || row.total ? 'text-fg' : 'text-fg-secondary')}>
-              {row.color ? <span aria-hidden className="size-2 rounded-full" style={{ background: cssColor(row.color) }} /> : null}
-              {row.total ? <span aria-hidden className="size-2 rounded-xs border border-border-strong" /> : null}
+            <span
+              className={cn(
+                'flex items-center gap-1.5',
+                row.active || row.total ? 'text-fg' : 'text-fg-secondary',
+              )}
+            >
+              {row.color ? (
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: cssColor(row.color) }}
+                />
+              ) : null}
+              {row.total ? (
+                <span aria-hidden className="size-2 rounded-xs border border-border-strong" />
+              ) : null}
               {row.label}
             </span>
-            <span className={cn('tabular-nums', row.total ? 'font-semibold' : 'font-medium')}>{row.value}</span>
+            <span className={cn('tabular-nums', row.total ? 'font-semibold' : 'font-medium')}>
+              {row.value}
+            </span>
           </li>
         ))}
       </ul>

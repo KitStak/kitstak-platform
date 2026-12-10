@@ -15,16 +15,30 @@ describe('draft chips count steps like the stepper', () => {
 
 describe('draft chips tell look alike drafts apart', () => {
   it('names how the draft started', () => {
-    expect(draftStartText({ start: { mode: 'deal', crmItemTitle: 'Gripwell renewal' } })).toBe('From the deal Gripwell renewal');
+    expect(draftStartText({ start: { mode: 'deal', crmItemTitle: 'Gripwell renewal' } })).toBe(
+      'From the deal Gripwell renewal',
+    );
     expect(draftStartText({ start: { mode: 'copy', copyKey: 'GLOVE' } })).toBe('Copy of GLOVE');
     expect(draftStartText({ start: { mode: 'scratch' } })).toBe('From scratch');
     expect(draftStartText({ start: { mode: null } })).toBe('');
   });
   it('adds the key and a short id only when two chips still match', () => {
     const hints = draftHints([
-      { id: 'aaaa-1111', title: 'Glove kitting two', payload: { start: { mode: 'scratch' }, basics: { key: 'glov2' } } },
-      { id: 'bbbb-2222', title: 'Glove kitting two', payload: { start: { mode: 'scratch' }, basics: { key: 'glov2' } } },
-      { id: 'cccc-3333', title: 'Glove kitting two', payload: { start: { mode: 'deal' }, basics: { key: 'glov2' } } },
+      {
+        id: 'aaaa-1111',
+        title: 'Glove kitting two',
+        payload: { start: { mode: 'scratch' }, basics: { key: 'glov2' } },
+      },
+      {
+        id: 'bbbb-2222',
+        title: 'Glove kitting two',
+        payload: { start: { mode: 'scratch' }, basics: { key: 'glov2' } },
+      },
+      {
+        id: 'cccc-3333',
+        title: 'Glove kitting two',
+        payload: { start: { mode: 'deal' }, basics: { key: 'glov2' } },
+      },
     ]);
     expect(hints.get('aaaa-1111')).toEqual({ text: 'GLOV2, from scratch', shortId: '#1111' });
     expect(hints.get('bbbb-2222')).toEqual({ text: 'GLOV2, from scratch', shortId: '#2222' });

@@ -37,7 +37,11 @@ export async function countBillableSeats(
     .select({ id: invitation.id, role: invitation.role, email: invitation.email })
     .from(invitation)
     .where(
-      and(eq(invitation.organizationId, orgId), eq(invitation.status, 'pending'), gt(invitation.expiresAt, now)),
+      and(
+        eq(invitation.organizationId, orgId),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, now),
+      ),
     );
   const ignoreEmail = options?.ignoreInviteEmail?.trim().toLowerCase();
   const pendingInvites = invites.filter((row) => {
@@ -53,7 +57,10 @@ export async function countWarehouses(db: BillingReadDb, orgId: string): Promise
   if (!isUuid(orgId)) return null;
   try {
     // `findWmsTenantSchema` validates the schema name before it is ever used as an identifier.
-    const schemaName = await findWmsTenantSchema(db as unknown as Parameters<typeof findWmsTenantSchema>[0], orgId);
+    const schemaName = await findWmsTenantSchema(
+      db as unknown as Parameters<typeof findWmsTenantSchema>[0],
+      orgId,
+    );
     if (!schemaName) return null;
     const result = await db.execute(
       sql`SELECT count(*)::int AS "count" FROM ${wmsTable(schemaName, 'warehouses')} WHERE "is_active" = true`,
@@ -127,7 +134,11 @@ async function livePlan(db: BillingReadDb, orgId: string): Promise<LivePlan | nu
     people: row.people,
     interval: row.interval,
   });
-  return { selection, hasWms: selection.products.includes('wms'), hasCrew: selection.products.includes('crew') };
+  return {
+    selection,
+    hasWms: selection.products.includes('wms'),
+    hasCrew: selection.products.includes('crew'),
+  };
 }
 
 /**
@@ -136,7 +147,13 @@ async function livePlan(db: BillingReadDb, orgId: string): Promise<LivePlan | nu
  */
 export async function checkSeatAvailable(
   db: BillingReadDb,
-  input: { orgId: string; adding: number; role: string; ignoreInvitationId?: string; ignoreInviteEmail?: string },
+  input: {
+    orgId: string;
+    adding: number;
+    role: string;
+    ignoreInvitationId?: string;
+    ignoreInviteEmail?: string;
+  },
 ): Promise<
   | { ok: true }
   | { ok: false; code: 'seat_limit'; message: string; limit: number; used: number; pulseOnly: boolean }
@@ -164,7 +181,10 @@ export async function checkSeatAvailable(
  * What one more unit adds to each bill: the whole plan priced after minus before. With the bundle
  * rule the largest app pays its full price, so this is not always the unit price of the app.
  */
-function addOneCents(selection: PlanSelection, change: Partial<Pick<PlanSelection, 'warehouses' | 'people'>>): number {
+function addOneCents(
+  selection: PlanSelection,
+  change: Partial<Pick<PlanSelection, 'warehouses' | 'people'>>,
+): number {
   return quote({ ...selection, ...change }).totalCents - quote(selection).totalCents;
 }
 
@@ -172,7 +192,9 @@ function addOneCents(selection: PlanSelection, change: Partial<Pick<PlanSelectio
 export async function checkWarehouseAvailable(
   db: BillingReadDb,
   input: { orgId: string; adding: number },
-): Promise<{ ok: true } | { ok: false; code: 'warehouse_limit'; message: string; paid: number; used: number }> {
+): Promise<
+  { ok: true } | { ok: false; code: 'warehouse_limit'; message: string; paid: number; used: number }
+> {
   const plan = await livePlan(db, input.orgId);
   if (!plan || !plan.hasWms) return { ok: true };
   const paid = plan.selection.warehouses;

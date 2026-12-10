@@ -9,27 +9,27 @@ If a renewal charge fails, your apps stay fully open for a grace period while Ki
 
 ## What happens, step by step
 
-| When | What happens |
-| --- | --- |
-| The charge fails | The plan shows **Payment due**. Owners and billing managers get an email and see a banner in every app. Full access continues. |
-| Each retry that fails | A new email. The banner and Billing show the next try date. |
-| Your bank asks you to approve | An email asks you to approve the payment. |
-| Near the end of the grace period | An email titled **Last day to fix your KitStak payment**. |
-| The grace period ends unpaid | The apps become view only. The badge reads **View only**. |
-| You update the card or select **Pay now** | The open bill is paid at once and full access returns. You get a receipt. |
-| The last try fails | The plan ends. The Plan card says how many tries failed and when the plan ended. Apps stay view only. **Pick a plan** starts a new plan. |
+| When                                      | What happens                                                                                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The charge fails                          | The plan shows **Payment due**. Owners and billing managers get an email and see a banner in every app. Full access continues.           |
+| Each retry that fails                     | A new email. The banner and Billing show the next try date.                                                                              |
+| Your bank asks you to approve             | An email asks you to approve the payment.                                                                                                |
+| Near the end of the grace period          | An email titled **Last day to fix your KitStak payment**.                                                                                |
+| The grace period ends unpaid              | The apps become view only. The badge reads **View only**.                                                                                |
+| You update the card or select **Pay now** | The open bill is paid at once and full access returns. You get a receipt.                                                                |
+| The last try fails                        | The plan ends. The Plan card says how many tries failed and when the plan ended. Apps stay view only. **Pick a plan** starts a new plan. |
 
 The exact dates are always on screen. Billing shows the next try date and the date your access changes, so you never have to count days.
 
 ## Where you see it
 
-| Place | What it says |
-| --- | --- |
-| Billing, Plan card | **We could not charge your** card **for** the amount, and **We will try again on** a date. |
-| Billing, Next charge card | **We will try** the amount **again. Your apps stay open until** a date. |
-| Portal home tiles | **Payment past due. Open until** a date. |
-| App switcher | The badge **Payment due**. |
-| A banner in each app | The amount, the card, the next try and the date to fix it by, with **Update card**. |
+| Place                     | What it says                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| Billing, Plan card        | **We could not charge your** card **for** the amount, and **We will try again on** a date. |
+| Billing, Next charge card | **We will try** the amount **again. Your apps stay open until** a date.                    |
+| Portal home tiles         | **Payment past due. Open until** a date.                                                   |
+| App switcher              | The badge **Payment due**.                                                                 |
+| A banner in each app      | The amount, the card, the next try and the date to fix it by, with **Update card**.        |
 
 Admins read the same facts with the name of the person to ask. Other members see no banner until the apps become view only.
 

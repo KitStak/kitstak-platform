@@ -7,14 +7,26 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/charts/charts.css', () => ({}));
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }), usePathname: () => '/jobs', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
+  usePathname: () => '/jobs',
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const { TrackedProgramsNote } = await import('./jobs-view');
 
 describe('the tracked programs note under the Jobs list', () => {
   it('names the program and links the job that holds it', () => {
-    const html = renderToStaticMarkup(<TrackedProgramsNote count={1} jobs={[{ key: 'BTGC2', jobNumber: 'J-1003' }]} />);
+    const html = renderToStaticMarkup(
+      <TrackedProgramsNote count={1} jobs={[{ key: 'BTGC2', jobNumber: 'J-1003' }]} />,
+    );
     expect(html).toContain('1 program is tracked under');
     expect(html).toContain('href="/programs/BTGC2"');
     expect(html).toContain('href="/jobs/J-1003?view=job"');

@@ -81,7 +81,17 @@ export async function getTemplate(ctx: DomainContext, id: string): Promise<Templ
     if (!builtin) throw notFound('That template');
     return (await listTemplates(ctx)).find((template) => template.id === id) as TemplateDTO;
   }
-  const [row] = await db.select().from(templates).where(and(eq(templates.id, id), eq(templates.orgId, ctx.orgId), isNull(templates.deletedAt), eq(templates.kind, 'project')));
+  const [row] = await db
+    .select()
+    .from(templates)
+    .where(
+      and(
+        eq(templates.id, id),
+        eq(templates.orgId, ctx.orgId),
+        isNull(templates.deletedAt),
+        eq(templates.kind, 'project'),
+      ),
+    );
   if (!row) throw notFound('That template');
   return orgTemplateDTO(row);
 }
@@ -96,12 +106,30 @@ export async function templateFromProject(
 ): Promise<TemplatePayload> {
   const { project } = await requireProject(ctx, { id: projectId });
   const [statusRows, sectionRows, labelRows, fieldRows, milestoneRows, ruleRows] = await Promise.all([
-    db.select().from(statuses).where(eq(statuses.projectId, projectId)).orderBy(sql`${statuses.position} COLLATE "C"`),
-    db.select().from(sections).where(eq(sections.projectId, projectId)).orderBy(sql`${sections.position} COLLATE "C"`),
+    db
+      .select()
+      .from(statuses)
+      .where(eq(statuses.projectId, projectId))
+      .orderBy(sql`${statuses.position} COLLATE "C"`),
+    db
+      .select()
+      .from(sections)
+      .where(eq(sections.projectId, projectId))
+      .orderBy(sql`${sections.position} COLLATE "C"`),
     db.select().from(labels).where(eq(labels.projectId, projectId)),
-    db.select().from(customFields).where(and(eq(customFields.projectId, projectId), isNull(customFields.deletedAt))).orderBy(sql`${customFields.position} COLLATE "C"`),
-    db.select().from(milestones).where(and(eq(milestones.projectId, projectId), isNull(milestones.deletedAt))),
-    db.select().from(automations).where(and(eq(automations.projectId, projectId), isNull(automations.deletedAt))),
+    db
+      .select()
+      .from(customFields)
+      .where(and(eq(customFields.projectId, projectId), isNull(customFields.deletedAt)))
+      .orderBy(sql`${customFields.position} COLLATE "C"`),
+    db
+      .select()
+      .from(milestones)
+      .where(and(eq(milestones.projectId, projectId), isNull(milestones.deletedAt))),
+    db
+      .select()
+      .from(automations)
+      .where(and(eq(automations.projectId, projectId), isNull(automations.deletedAt))),
   ]);
   const start = project.startDate ?? todayIso();
   const offset = (date: string | null) => (date ? diffDays(start, date) : undefined);
@@ -111,13 +139,26 @@ export async function templateFromProject(
     description: project.description ?? undefined,
     color: project.color,
     icon: project.icon,
-    durationDays: project.startDate && project.dueDate ? diffDays(project.startDate, project.dueDate) : undefined,
-    statuses: statusRows.map((s) => ({ key: s.id, name: s.name, category: s.category, color: s.color, wipLimit: s.wipLimit, isDefault: s.isDefault })),
+    durationDays:
+      project.startDate && project.dueDate ? diffDays(project.startDate, project.dueDate) : undefined,
+    statuses: statusRows.map((s) => ({
+      key: s.id,
+      name: s.name,
+      category: s.category,
+      color: s.color,
+      wipLimit: s.wipLimit,
+      isDefault: s.isDefault,
+    })),
     sections: sectionRows.map((s) => ({ key: s.id, name: s.name })),
     labels: labelRows.map((l) => ({ key: l.id, name: l.name, color: l.color })),
     customFields: fieldRows.map((f) => ({ key: f.id, name: f.name, type: f.type, config: f.config })),
     milestones: milestoneRows.map((m) => ({ key: m.id, name: m.name, dueOffsetDays: offset(m.dueDate) })),
-    automations: ruleRows.map((r) => ({ name: r.name, trigger: r.trigger, conditions: r.conditions, actions: r.actions })),
+    automations: ruleRows.map((r) => ({
+      name: r.name,
+      trigger: r.trigger,
+      conditions: r.conditions,
+      actions: r.actions,
+    })),
   };
   if (options.includeTasks) {
     const taskRows = await db
@@ -125,7 +166,11 @@ export async function templateFromProject(
       .from(tasks)
       .where(and(eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
       .orderBy(sql`${tasks.position} COLLATE "C"`);
-    const labelLinks = await db.select().from(taskLabels).innerJoin(tasks, eq(tasks.id, taskLabels.taskId)).where(eq(tasks.projectId, projectId));
+    const labelLinks = await db
+      .select()
+      .from(taskLabels)
+      .innerJoin(tasks, eq(tasks.id, taskLabels.taskId))
+      .where(eq(tasks.projectId, projectId));
     const labelsByTask = new Map<string, string[]>();
     for (const link of labelLinks) {
       const list = labelsByTask.get(link.task_labels.taskId) ?? [];
@@ -155,7 +200,9 @@ export async function templateFromProject(
       .innerJoin(tasks, eq(tasks.id, taskDependencies.blockedTaskId))
       .where(eq(tasks.projectId, projectId));
     const ids = new Set(taskRows.map((row) => row.id));
-    payload.dependencies = deps.filter((d) => ids.has(d.blocking) && ids.has(d.blocked)).map((d) => ({ blockingKey: d.blocking, blockedKey: d.blocked }));
+    payload.dependencies = deps
+      .filter((d) => ids.has(d.blocking) && ids.has(d.blocked))
+      .map((d) => ({ blockingKey: d.blocking, blockedKey: d.blocked }));
   }
   return payload as TemplatePayload;
 }
@@ -163,7 +210,12 @@ export async function templateFromProject(
 export async function saveProjectAsTemplate(
   ctx: DomainContext,
   projectId: string,
-  input: { readonly name: string; readonly description?: string | null; readonly category?: string; readonly includeTasks?: boolean },
+  input: {
+    readonly name: string;
+    readonly description?: string | null;
+    readonly category?: string;
+    readonly includeTasks?: boolean;
+  },
 ): Promise<TemplateDTO> {
   requireOrg(ctx, 'template:manage');
   const { project } = await requireProject(ctx, { id: projectId });
@@ -185,7 +237,13 @@ export async function saveProjectAsTemplate(
         createdBy: ctx.userId,
       })
       .returning();
-    await logActivity(tx, ctx, { verb: 'template.created', entityType: 'template', entityId: inserted[0].id, projectId, after: { name } });
+    await logActivity(tx, ctx, {
+      verb: 'template.created',
+      entityType: 'template',
+      entityId: inserted[0].id,
+      projectId,
+      after: { name },
+    });
     return inserted;
   });
   return orgTemplateDTO(row);
@@ -193,7 +251,14 @@ export async function saveProjectAsTemplate(
 
 export async function createTemplate(
   ctx: DomainContext,
-  input: { readonly name: string; readonly description?: string | null; readonly category?: string; readonly icon?: string; readonly color?: string; readonly payload: TemplatePayload },
+  input: {
+    readonly name: string;
+    readonly description?: string | null;
+    readonly category?: string;
+    readonly icon?: string;
+    readonly color?: string;
+    readonly payload: TemplatePayload;
+  },
 ): Promise<TemplateDTO> {
   requireOrg(ctx, 'template:manage');
   const name = cleanText(input.name);
@@ -218,10 +283,20 @@ export async function createTemplate(
 export async function updateTemplate(
   ctx: DomainContext,
   id: string,
-  patch: { readonly name?: string; readonly description?: string | null; readonly category?: string; readonly icon?: string; readonly color?: string; readonly payload?: TemplatePayload },
+  patch: {
+    readonly name?: string;
+    readonly description?: string | null;
+    readonly category?: string;
+    readonly icon?: string;
+    readonly color?: string;
+    readonly payload?: TemplatePayload;
+  },
 ): Promise<TemplateDTO> {
   requireOrg(ctx, 'template:manage');
-  if (id.startsWith('builtin:')) throw invalid('Built-in templates can’t be changed. Use it to make a project, then save that as your own template.');
+  if (id.startsWith('builtin:'))
+    throw invalid(
+      'Built-in templates can’t be changed. Use it to make a project, then save that as your own template.',
+    );
   const set: Partial<typeof templates.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
     const name = cleanText(patch.name);
@@ -245,7 +320,10 @@ export async function updateTemplate(
 export async function deleteTemplate(ctx: DomainContext, id: string): Promise<void> {
   requireOrg(ctx, 'template:manage');
   if (id.startsWith('builtin:')) throw invalid('Built-in templates can’t be deleted.');
-  await db.update(templates).set({ deletedAt: new Date() }).where(and(eq(templates.id, id), eq(templates.orgId, ctx.orgId)));
+  await db
+    .update(templates)
+    .set({ deletedAt: new Date() })
+    .where(and(eq(templates.id, id), eq(templates.orgId, ctx.orgId)));
 }
 
 /** Undo for deleteTemplate. */
@@ -270,10 +348,14 @@ export type InstantiateOptions = Omit<CreateProjectInput, 'skipDefaults' | 'temp
   readonly includeTasks?: boolean;
 };
 
-function remapIds<T>(value: T, maps: { status: Map<string, string>; label: Map<string, string>; section: Map<string, string> }): T {
+function remapIds<T>(
+  value: T,
+  maps: { status: Map<string, string>; label: Map<string, string>; section: Map<string, string> },
+): T {
   const json = JSON.stringify(value, (key, raw: unknown) => {
     if (typeof raw !== 'string') return raw;
-    if (key === 'statusId' || key === 'toStatusId' || key === 'fromStatusId') return maps.status.get(raw) ?? raw;
+    if (key === 'statusId' || key === 'toStatusId' || key === 'fromStatusId')
+      return maps.status.get(raw) ?? raw;
     if (key === 'labelId') return maps.label.get(raw) ?? raw;
     if (key === 'sectionId' || key === 'toSectionId') return maps.section.get(raw) ?? raw;
     return raw;
@@ -288,7 +370,9 @@ async function materialize(
   options: InstantiateOptions & { templateId?: string | null },
 ): Promise<string> {
   const start = options.startDate ?? todayIso();
-  const due = options.dueDate ?? (payload.durationDays !== undefined ? templateOffsetDateIso(start, payload.durationDays) : null);
+  const due =
+    options.dueDate ??
+    (payload.durationDays !== undefined ? templateOffsetDateIso(start, payload.durationDays) : null);
   const project = await insertProject(tx, ctx, {
     ...options,
     description: options.description ?? payload.description ?? null,
@@ -298,7 +382,10 @@ async function materialize(
     dueDate: due,
     skipDefaults: true,
     templateId: options.templateId ?? null,
-    settings: { ...(options.settings ?? {}), ...(payload.defaultView ? { defaultView: payload.defaultView } : {}) },
+    settings: {
+      ...(options.settings ?? {}),
+      ...(payload.defaultView ? { defaultView: payload.defaultView } : {}),
+    },
   });
   const statusMap = new Map<string, string>();
   const statusRanks = ranksBetween(payload.statuses.length);
@@ -326,7 +413,14 @@ async function materialize(
     const ranks = ranksBetween(payload.sections.length);
     const rows = await tx
       .insert(sections)
-      .values(payload.sections.map((s, index) => ({ orgId: ctx.orgId, projectId: project.id, name: s.name, position: ranks[index] })))
+      .values(
+        payload.sections.map((s, index) => ({
+          orgId: ctx.orgId,
+          projectId: project.id,
+          name: s.name,
+          position: ranks[index],
+        })),
+      )
       .returning();
     payload.sections.forEach((s, index) => sectionMap.set(s.key, rows[index].id));
   }
@@ -334,7 +428,14 @@ async function materialize(
   if (payload.labels?.length) {
     const rows = await tx
       .insert(labels)
-      .values(payload.labels.map((l) => ({ orgId: ctx.orgId, projectId: project.id, name: l.name, color: l.color })))
+      .values(
+        payload.labels.map((l) => ({
+          orgId: ctx.orgId,
+          projectId: project.id,
+          name: l.name,
+          color: l.color,
+        })),
+      )
       .returning();
     payload.labels.forEach((l, index) => labelMap.set(l.key, rows[index].id));
   }
@@ -343,7 +444,16 @@ async function materialize(
     const ranks = ranksBetween(payload.customFields.length);
     const rows = await tx
       .insert(customFields)
-      .values(payload.customFields.map((f, index) => ({ orgId: ctx.orgId, projectId: project.id, name: f.name, type: f.type, config: f.config ?? {}, position: ranks[index] })))
+      .values(
+        payload.customFields.map((f, index) => ({
+          orgId: ctx.orgId,
+          projectId: project.id,
+          name: f.name,
+          type: f.type,
+          config: f.config ?? {},
+          position: ranks[index],
+        })),
+      )
       .returning();
     payload.customFields.forEach((f, index) => fieldMap.set(f.key, rows[index].id));
   }
@@ -383,13 +493,16 @@ async function materialize(
           })(),
           sectionId: item.sectionKey ? (sectionMap.get(item.sectionKey) ?? null) : null,
           priority: item.priority ?? 'none',
-          startDate: item.startOffsetDays !== undefined ? templateOffsetDateIso(start, item.startOffsetDays) : null,
+          startDate:
+            item.startOffsetDays !== undefined ? templateOffsetDateIso(start, item.startOffsetDays) : null,
           dueDate: item.dueOffsetDays !== undefined ? templateOffsetDateIso(start, item.dueOffsetDays) : null,
           estimatePoints: item.estimatePoints ?? null,
           parentTaskId,
           milestoneId: item.milestoneKey ? (milestoneMap.get(item.milestoneKey) ?? null) : null,
           isMilestone: item.isMilestone ?? false,
-          labelIds: (item.labelKeys ?? []).map((key) => labelMap.get(key)).filter((id): id is string => Boolean(id)),
+          labelIds: (item.labelKeys ?? [])
+            .map((key) => labelMap.get(key))
+            .filter((id): id is string => Boolean(id)),
           at: 'bottom',
         },
         { statusList, logVerb: 'task.created', activityMeta: { fromTemplate: true } },
@@ -403,7 +516,10 @@ async function materialize(
     const blocking = taskMap.get(dep.blockingKey);
     const blocked = taskMap.get(dep.blockedKey);
     if (blocking && blocked && blocking !== blocked) {
-      await tx.insert(taskDependencies).values({ orgId: ctx.orgId, blockingTaskId: blocking, blockedTaskId: blocked, createdBy: ctx.userId }).onConflictDoNothing();
+      await tx
+        .insert(taskDependencies)
+        .values({ orgId: ctx.orgId, blockingTaskId: blocking, blockedTaskId: blocked, createdBy: ctx.userId })
+        .onConflictDoNothing();
     }
   }
   for (const rule of payload.automations ?? []) {
@@ -439,15 +555,28 @@ export async function instantiateTemplatePayload(
 }
 
 /** Creates a project from a built-in (`builtin:<slug>`) or org template. */
-export async function instantiateTemplate(ctx: DomainContext, templateId: string, options: InstantiateOptions): Promise<ProjectDetail> {
+export async function instantiateTemplate(
+  ctx: DomainContext,
+  templateId: string,
+  options: InstantiateOptions,
+): Promise<ProjectDetail> {
   requireOrg(ctx, 'project:create');
   const template = await getTemplate(ctx, templateId);
   const projectId = await db.transaction(async (tx) => {
     const id = await materialize(tx, ctx, template.payload, { ...options, templateId: template.id });
     if (!template.builtIn) {
-      await tx.update(templates).set({ useCount: sql`${templates.useCount} + 1` }).where(eq(templates.id, template.id));
+      await tx
+        .update(templates)
+        .set({ useCount: sql`${templates.useCount} + 1` })
+        .where(eq(templates.id, template.id));
     }
-    await logActivity(tx, ctx, { verb: 'template.used', entityType: 'template', entityId: template.builtIn ? null : template.id, projectId: id, meta: { template: template.name } });
+    await logActivity(tx, ctx, {
+      verb: 'template.used',
+      entityType: 'template',
+      entityId: template.builtIn ? null : template.id,
+      projectId: id,
+      meta: { template: template.name },
+    });
     return id;
   });
   return getProjectDetail(ctx, { id: projectId });

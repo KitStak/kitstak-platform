@@ -10,7 +10,11 @@ import { SettingsFrame } from './settings-frame';
 import { SettingsView } from './settings-view';
 
 /** Settings: every section of the workspace, picked with `?section=`. */
-export async function SettingsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function SettingsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const raw = (await searchParams).section;
   const section = (Array.isArray(raw) ? raw[0] : raw) ?? undefined;
   const page = await pulsePage(routes.settings(section), 'settings');
@@ -20,11 +24,19 @@ export async function SettingsPage({ searchParams }: { readonly searchParams: Pr
     getSampleState(page.ctx),
     // The "Plan and payment" section (docs/billing/SPEC.md section 9.5). A read failure hides the
     // card, it never breaks Settings.
-    getPlanSummary({ orgId: page.context.org.id, userId: page.context.user.id, role: page.context.org.roleString }).catch(() => null),
+    getPlanSummary({
+      orgId: page.context.org.id,
+      userId: page.context.user.id,
+      role: page.context.org.roleString,
+    }).catch(() => null),
   ]);
   return (
     <Page title="Settings">
-      <SettingsView initialSettings={settings} initialSample={sample} planCard={plan ? <PlanSummaryCard summary={plan} /> : null} />
+      <SettingsView
+        initialSettings={settings}
+        initialSample={sample}
+        planCard={plan ? <PlanSummaryCard summary={plan} /> : null}
+      />
     </Page>
   );
 }

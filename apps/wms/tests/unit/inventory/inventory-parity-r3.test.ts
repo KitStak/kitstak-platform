@@ -104,7 +104,12 @@ describe('adjustment reason direction', () => {
     expect(offered('remove', null)).toEqual(['Inventory is missing', 'Cycle count correction']);
     expect(offered('remove', 0)).toEqual(['Inventory is missing', 'Cycle count correction']);
     expect(offered('add', null)).toEqual(['Found', 'Opening Balance', 'Cycle count correction']);
-    expect(offered('adjust', null)).toEqual(['Inventory is missing', 'Found', 'Opening Balance', 'Cycle count correction']);
+    expect(offered('adjust', null)).toEqual([
+      'Inventory is missing',
+      'Found',
+      'Opening Balance',
+      'Cycle count correction',
+    ]);
     expect(offered('adjust', -4)).toEqual(['Inventory is missing', 'Cycle count correction']);
   });
 });

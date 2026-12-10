@@ -4,7 +4,12 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { MailMessage, SendResult } from '@kitstak/mail';
-import { emailReportRun, MAX_CSV_ATTACHMENT_BYTES, reportRunMessage, type ReportRunEmailInput } from './report-email';
+import {
+  emailReportRun,
+  MAX_CSV_ATTACHMENT_BYTES,
+  reportRunMessage,
+  type ReportRunEmailInput,
+} from './report-email';
 
 const input: ReportRunEmailInput = {
   runId: 'run-1',
@@ -42,7 +47,9 @@ describe('F-21: Pulse scheduled report email', () => {
     const sent: MailMessage[] = [];
     const send = vi.fn(async (message: MailMessage): Promise<SendResult> => {
       sent.push(message);
-      return message.to === 'bad@x.io' ? { ok: false, kind: 'fatal', error: 'Rejected' } : { ok: true, messageId: 'm' };
+      return message.to === 'bad@x.io'
+        ? { ok: false, kind: 'fatal', error: 'Rejected' }
+        : { ok: true, messageId: 'm' };
     });
     const result = await emailReportRun(
       input,

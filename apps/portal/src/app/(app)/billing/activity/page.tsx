@@ -174,9 +174,18 @@ export default async function BillingActivityPage({
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
             <History aria-hidden className="size-6" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-fg">{before ? 'No older activity.' : empty.title}</h2>
-          <p className="mt-1 max-w-sm text-sm text-fg-secondary">{before ? 'You have seen it all.' : empty.body}</p>
-          <LinkButton href={before || filter !== 'all' ? hrefFor(before ? filter : 'all') : '/billing'} variant="secondary" size="lg" className="mt-5">
+          <h2 className="mt-4 text-lg font-semibold text-fg">
+            {before ? 'No older activity.' : empty.title}
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-fg-secondary">
+            {before ? 'You have seen it all.' : empty.body}
+          </p>
+          <LinkButton
+            href={before || filter !== 'all' ? hrefFor(before ? filter : 'all') : '/billing'}
+            variant="secondary"
+            size="lg"
+            className="mt-5"
+          >
             {before ? 'Back to the newest' : filter !== 'all' ? 'Show all activity' : 'Back to Billing'}
           </LinkButton>
         </Card>
@@ -184,7 +193,10 @@ export default async function BillingActivityPage({
         <div className="flex flex-col gap-6">
           {days.map((day) => (
             <section key={day.key} aria-labelledby={`activity-day-${day.key}`}>
-              <h2 id={`activity-day-${day.key}`} className="mb-2 text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase">
+              <h2
+                id={`activity-day-${day.key}`}
+                className="mb-2 text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase"
+              >
                 {day.label}
               </h2>
               <Card as="div" className="overflow-hidden">
@@ -203,7 +215,10 @@ export default async function BillingActivityPage({
                       >
                         <span
                           aria-hidden
-                          className={cn('mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full border', TONE_CLASS[toneOf(item.action)])}
+                          className={cn(
+                            'mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full border',
+                            TONE_CLASS[toneOf(item.action)],
+                          )}
                         >
                           <Icon className="size-4" />
                         </span>
@@ -211,7 +226,10 @@ export default async function BillingActivityPage({
                           <p className="text-md font-medium [overflow-wrap:anywhere] text-fg">
                             {item.summary}
                             {'times' in item && typeof item.times === 'number' && item.times > 1 ? (
-                              <span data-testid="activity-times" className="ml-2 inline-flex items-center rounded-full bg-sunken px-2 py-0.5 align-middle text-xs font-semibold text-fg-secondary tabular-nums">
+                              <span
+                                data-testid="activity-times"
+                                className="ml-2 inline-flex items-center rounded-full bg-sunken px-2 py-0.5 align-middle text-xs font-semibold text-fg-secondary tabular-nums"
+                              >
                                 {item.times} times
                               </span>
                             ) : null}

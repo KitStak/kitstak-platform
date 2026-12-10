@@ -13,8 +13,26 @@
  */
 import { duplicateFault, SyncError, plainQboFault } from '../errors';
 import type { AccountingProvider, PushRequest } from '../provider';
-import type { Connection, DocType, RemoteAccount, RemoteChange, RemoteParty, RemoteRef, RemoteTerm, RemoteTrialBalance, SyncDoc, Tokens } from '../types';
-import { missingForUpdate, ownedHash, qboWrites, remoteSummary, type QboBody, type QboEntity } from './qbo-map';
+import type {
+  Connection,
+  DocType,
+  RemoteAccount,
+  RemoteChange,
+  RemoteParty,
+  RemoteRef,
+  RemoteTerm,
+  RemoteTrialBalance,
+  SyncDoc,
+  Tokens,
+} from '../types';
+import {
+  missingForUpdate,
+  ownedHash,
+  qboWrites,
+  remoteSummary,
+  type QboBody,
+  type QboEntity,
+} from './qbo-map';
 import { fiscalYearStart, readTrialBalance, type ReportBalance } from './qbo-report';
 import { isoSeconds, parseInstant } from '../rules';
 
@@ -103,7 +121,18 @@ export class QboProvider implements AccountingProvider {
   readonly label = 'QuickBooks Online';
   readonly bringInTypes = ['Invoice', 'Bill', 'Payment', 'Purchase'] as const;
   readonly changeFeedDays = QBO_CDC_DAYS;
-  readonly watchedTypes = ['Invoice', 'CreditMemo', 'Payment', 'Deposit', 'Bill', 'VendorCredit', 'BillPayment', 'Purchase', 'Transfer', 'JournalEntry'] as const;
+  readonly watchedTypes = [
+    'Invoice',
+    'CreditMemo',
+    'Payment',
+    'Deposit',
+    'Bill',
+    'VendorCredit',
+    'BillPayment',
+    'Purchase',
+    'Transfer',
+    'JournalEntry',
+  ] as const;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly urls: Record<keyof typeof QBO_URLS, string>;
@@ -134,7 +163,11 @@ export class QboProvider implements AccountingProvider {
     try {
       response = await this.fetchImpl(this.urls.token, {
         method: 'POST',
-        headers: { Authorization: `Basic ${basic}`, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: {
+          Authorization: `Basic ${basic}`,
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
         body: new URLSearchParams(form).toString(),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -144,14 +177,22 @@ export class QboProvider implements AccountingProvider {
     const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) {
       const reason = String(json.error ?? response.status);
-      throw new SyncError('auth', reason === 'invalid_grant' ? 'QuickBooks no longer accepts this sign in. Connect QuickBooks again.' : `QuickBooks refused the sign in (${reason}). Connect QuickBooks again.`, { remoteCode: reason });
+      throw new SyncError(
+        'auth',
+        reason === 'invalid_grant'
+          ? 'QuickBooks no longer accepts this sign in. Connect QuickBooks again.'
+          : `QuickBooks refused the sign in (${reason}). Connect QuickBooks again.`,
+        { remoteCode: reason },
+      );
     }
     const now = Date.now();
     return {
       accessToken: String(json.access_token),
       refreshToken: String(json.refresh_token),
       accessExpiresAt: new Date(now + Number(json.expires_in ?? 3600) * 1000).toISOString(),
-      refreshExpiresAt: new Date(now + Number(json.x_refresh_token_expires_in ?? 8_726_400) * 1000).toISOString(),
+      refreshExpiresAt: new Date(
+        now + Number(json.x_refresh_token_expires_in ?? 8_726_400) * 1000,
+      ).toISOString(),
     };
   }
 
@@ -169,7 +210,11 @@ export class QboProvider implements AccountingProvider {
     try {
       await this.fetchImpl(this.urls.revoke, {
         method: 'POST',
-        headers: { Authorization: `Basic ${basic}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Basic ${basic}`,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({ token: conn.tokens.refreshToken }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -179,7 +224,16 @@ export class QboProvider implements AccountingProvider {
   }
 
   /** One API call: rate window, bearer token, timeout, faults in plain words. */
-  private async call(conn: Connection, method: 'GET' | 'POST', path: string, options: { readonly query?: Record<string, string>; readonly body?: unknown; readonly docDate?: string | null } = {}): Promise<Record<string, unknown>> {
+  private async call(
+    conn: Connection,
+    method: 'GET' | 'POST',
+    path: string,
+    options: {
+      readonly query?: Record<string, string>;
+      readonly body?: unknown;
+      readonly docDate?: string | null;
+    } = {},
+  ): Promise<Record<string, unknown>> {
     const url = new URL(`${this.apiBase}/v3/company/${encodeURIComponent(conn.realmId)}/${path}`);
     url.searchParams.set('minorversion', QBO_MINOR_VERSION);
     for (const [key, value] of Object.entries(options.query ?? {})) url.searchParams.set(key, value);
@@ -188,7 +242,11 @@ export class QboProvider implements AccountingProvider {
     try {
       response = await this.fetchImpl(url.toString(), {
         method,
-        headers: { Authorization: `Bearer ${conn.tokens.accessToken}`, Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: {
+          Authorization: `Bearer ${conn.tokens.accessToken}`,
+          Accept: 'application/json',
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        },
         body: options.body ? JSON.stringify(options.body) : undefined,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -197,32 +255,58 @@ export class QboProvider implements AccountingProvider {
     } finally {
       release();
     }
-    if (response.status === 401) throw new SyncError('auth', 'QuickBooks asked to sign in again.', { remoteCode: '401' });
+    if (response.status === 401)
+      throw new SyncError('auth', 'QuickBooks asked to sign in again.', { remoteCode: '401' });
     if (response.status === 429) {
       const after = Number(response.headers.get('retry-after') ?? '60');
-      throw new SyncError('rate_limited', 'QuickBooks asked Ledger to slow down. It tries again shortly.', { remoteCode: '429', retryAfterSeconds: Number.isFinite(after) ? after : 60 });
+      throw new SyncError('rate_limited', 'QuickBooks asked Ledger to slow down. It tries again shortly.', {
+        remoteCode: '429',
+        retryAfterSeconds: Number.isFinite(after) ? after : 60,
+      });
     }
     const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     const fault = (json.Fault ?? (json as { fault?: unknown }).fault) as Fault | undefined;
     if (fault || !response.ok) {
       const first = fault?.Error?.[0] ?? {};
       const code = String(first.code ?? response.status);
-      if (code === '5010' || /stale object/i.test(first.Message ?? '')) throw new SyncError('stale', 'Someone changed this record in QuickBooks while Ledger was sending it.', { remoteCode: code });
-      if (code === '3200' || code === '3100' || fault?.type === 'AUTHENTICATION') throw new SyncError('auth', 'QuickBooks asked to sign in again.', { remoteCode: code });
-      if (code === '610' && method === 'GET') throw new SyncError('not_found', 'That record is not in QuickBooks anymore.', { remoteCode: code });
-      if (response.status >= 500) throw new SyncError('network', 'QuickBooks had a problem on its side. Ledger tries again on its own.', { remoteCode: code });
+      if (code === '5010' || /stale object/i.test(first.Message ?? ''))
+        throw new SyncError(
+          'stale',
+          'Someone changed this record in QuickBooks while Ledger was sending it.',
+          { remoteCode: code },
+        );
+      if (code === '3200' || code === '3100' || fault?.type === 'AUTHENTICATION')
+        throw new SyncError('auth', 'QuickBooks asked to sign in again.', { remoteCode: code });
+      if (code === '610' && method === 'GET')
+        throw new SyncError('not_found', 'That record is not in QuickBooks anymore.', { remoteCode: code });
+      if (response.status >= 500)
+        throw new SyncError(
+          'network',
+          'QuickBooks had a problem on its side. Ledger tries again on its own.',
+          { remoteCode: code },
+        );
       const plain = plainQboFault(code, first.Message ?? '', first.Detail ?? '', options.docDate);
-      if (duplicateFault(code, first.Message ?? '', first.Detail ?? '')) throw new SyncError('duplicate', plain, { remoteCode: code });
+      if (duplicateFault(code, first.Message ?? '', first.Detail ?? ''))
+        throw new SyncError('duplicate', plain, { remoteCode: code });
       throw new SyncError(code === '610' ? 'not_found' : 'refused', plain, { remoteCode: code });
     }
     return json;
   }
 
-  private async query<T = Record<string, unknown>>(conn: Connection, entity: string, where = ''): Promise<T[]> {
+  private async query<T = Record<string, unknown>>(
+    conn: Connection,
+    entity: string,
+    where = '',
+  ): Promise<T[]> {
     const out: T[] = [];
     for (let start = 1; ; start += PAGE) {
-      const json = await this.call(conn, 'GET', 'query', { query: { query: `select * from ${entity}${where ? ` where ${where}` : ''} startposition ${start} maxresults ${PAGE}` } });
-      const rows = ((json.QueryResponse as Record<string, unknown> | undefined)?.[entity] as T[] | undefined) ?? [];
+      const json = await this.call(conn, 'GET', 'query', {
+        query: {
+          query: `select * from ${entity}${where ? ` where ${where}` : ''} startposition ${start} maxresults ${PAGE}`,
+        },
+      });
+      const rows =
+        ((json.QueryResponse as Record<string, unknown> | undefined)?.[entity] as T[] | undefined) ?? [];
       out.push(...rows);
       if (rows.length < PAGE) return out;
     }
@@ -235,7 +319,7 @@ export class QboProvider implements AccountingProvider {
   }
 
   async listAccounts(conn: Connection): Promise<RemoteAccount[]> {
-    const rows = await this.query<Record<string, unknown>>(conn, 'Account', "Active IN (true, false)");
+    const rows = await this.query<Record<string, unknown>>(conn, 'Account', 'Active IN (true, false)');
     return rows.map((row) => ({
       id: String(row.Id),
       name: String(row.FullyQualifiedName ?? row.Name ?? ''),
@@ -246,10 +330,19 @@ export class QboProvider implements AccountingProvider {
     }));
   }
 
-  private async parties(conn: Connection, entity: 'Customer' | 'Vendor', search?: string): Promise<RemoteParty[]> {
+  private async parties(
+    conn: Connection,
+    entity: 'Customer' | 'Vendor',
+    search?: string,
+  ): Promise<RemoteParty[]> {
     const where = search && search.trim() !== '' ? `DisplayName LIKE '%${q(search.trim())}%'` : '';
     const rows = await this.query<Record<string, unknown>>(conn, entity, where);
-    return rows.map((row) => ({ id: String(row.Id), name: String(row.DisplayName ?? ''), email: ((row.PrimaryEmailAddr as { Address?: string } | undefined)?.Address ?? null) || null, active: row.Active !== false }));
+    return rows.map((row) => ({
+      id: String(row.Id),
+      name: String(row.DisplayName ?? ''),
+      email: ((row.PrimaryEmailAddr as { Address?: string } | undefined)?.Address ?? null) || null,
+      active: row.Active !== false,
+    }));
   }
 
   listCustomers(conn: Connection, search?: string): Promise<RemoteParty[]> {
@@ -262,44 +355,104 @@ export class QboProvider implements AccountingProvider {
 
   async listTerms(conn: Connection): Promise<RemoteTerm[]> {
     const rows = await this.query<Record<string, unknown>>(conn, 'Term');
-    return rows.map((row) => ({ id: String(row.Id), name: String(row.Name ?? ''), days: typeof row.DueDays === 'number' ? row.DueDays : null }));
+    return rows.map((row) => ({
+      id: String(row.Id),
+      name: String(row.Name ?? ''),
+      days: typeof row.DueDays === 'number' ? row.DueDays : null,
+    }));
   }
 
-  private async create(conn: Connection, endpoint: string, entity: string, body: unknown, requestId: string): Promise<Record<string, unknown>> {
+  private async create(
+    conn: Connection,
+    endpoint: string,
+    entity: string,
+    body: unknown,
+    requestId: string,
+  ): Promise<Record<string, unknown>> {
     const json = await this.call(conn, 'POST', endpoint, { query: { requestid: requestId }, body });
     return (json[entity] as Record<string, unknown>) ?? {};
   }
 
-  async createAccount(conn: Connection, spec: { name: string; number: string; type: string; subtype: string }, requestId: string): Promise<string> {
-    const made = await this.create(conn, 'account', 'Account', { Name: spec.name.slice(0, 100), AcctNum: spec.number.slice(0, 20), AccountType: spec.type, AccountSubType: spec.subtype }, requestId);
+  async createAccount(
+    conn: Connection,
+    spec: { name: string; number: string; type: string; subtype: string },
+    requestId: string,
+  ): Promise<string> {
+    const made = await this.create(
+      conn,
+      'account',
+      'Account',
+      {
+        Name: spec.name.slice(0, 100),
+        AcctNum: spec.number.slice(0, 20),
+        AccountType: spec.type,
+        AccountSubType: spec.subtype,
+      },
+      requestId,
+    );
     return String(made.Id);
   }
 
-  async createParty(conn: Connection, kind: 'customer' | 'vendor', spec: { displayName: string; email: string | null; tracks1099?: boolean }, requestId: string): Promise<string> {
-    const body: Record<string, unknown> = { DisplayName: spec.displayName.slice(0, 500), ...(spec.email ? { PrimaryEmailAddr: { Address: spec.email } } : {}) };
+  async createParty(
+    conn: Connection,
+    kind: 'customer' | 'vendor',
+    spec: { displayName: string; email: string | null; tracks1099?: boolean },
+    requestId: string,
+  ): Promise<string> {
+    const body: Record<string, unknown> = {
+      DisplayName: spec.displayName.slice(0, 500),
+      ...(spec.email ? { PrimaryEmailAddr: { Address: spec.email } } : {}),
+    };
     if (kind === 'vendor') body.Vendor1099 = spec.tracks1099 === true;
     const made = await this.create(conn, kind, kind === 'customer' ? 'Customer' : 'Vendor', body, requestId);
     return String(made.Id);
   }
 
-  async createTerm(conn: Connection, spec: { name: string; days: number }, requestId: string): Promise<string> {
-    const found = await this.query<Record<string, unknown>>(conn, 'Term', `Name = '${q(spec.name.slice(0, 31))}'`);
+  async createTerm(
+    conn: Connection,
+    spec: { name: string; days: number },
+    requestId: string,
+  ): Promise<string> {
+    const found = await this.query<Record<string, unknown>>(
+      conn,
+      'Term',
+      `Name = '${q(spec.name.slice(0, 31))}'`,
+    );
     if (found[0]) return String(found[0].Id);
-    const made = await this.create(conn, 'term', 'Term', { Name: spec.name.slice(0, 31), DueDays: spec.days }, requestId);
+    const made = await this.create(
+      conn,
+      'term',
+      'Term',
+      { Name: spec.name.slice(0, 31), DueDays: spec.days },
+      requestId,
+    );
     return String(made.Id);
   }
 
-  async ensureItem(conn: Connection, spec: { name: string; accountId: string }, requestId: string): Promise<string> {
+  async ensureItem(
+    conn: Connection,
+    spec: { name: string; accountId: string },
+    requestId: string,
+  ): Promise<string> {
     const name = spec.name.replace(/:/g, ' ').slice(0, 100);
     const found = await this.query<Record<string, unknown>>(conn, 'Item', `Name = '${q(name)}'`);
     if (found[0]) {
       // An item of this name on another account would send the money to the wrong account: never reuse it.
       const account = (found[0].IncomeAccountRef as { value?: unknown } | undefined)?.value;
       if (account !== undefined && String(account) !== spec.accountId)
-        throw new SyncError('duplicate', `QuickBooks already has an item named ${name} on another income account. Rename that item in QuickBooks, or point it at the account Ledger uses, then send it again.`);
+        throw new SyncError(
+          'duplicate',
+          `QuickBooks already has an item named ${name} on another income account. Rename that item in QuickBooks, or point it at the account Ledger uses, then send it again.`,
+        );
       return String(found[0].Id);
     }
-    const made = await this.create(conn, 'item', 'Item', { Name: name, Type: 'Service', IncomeAccountRef: { value: spec.accountId } }, requestId);
+    const made = await this.create(
+      conn,
+      'item',
+      'Item',
+      { Name: name, Type: 'Service', IncomeAccountRef: { value: spec.accountId } },
+      requestId,
+    );
     return String(made.Id);
   }
 
@@ -326,20 +479,50 @@ export class QboProvider implements AccountingProvider {
     }
   }
 
-  private async write(conn: Connection, entity: QboEntity, body: QboBody, existing: { readonly id: string; readonly syncToken: string | null } | null, requestId: string, docDate: string | null): Promise<{ id: string; syncToken: string | null; body: QboBody }> {
+  private async write(
+    conn: Connection,
+    entity: QboEntity,
+    body: QboBody,
+    existing: { readonly id: string; readonly syncToken: string | null } | null,
+    requestId: string,
+    docDate: string | null,
+  ): Promise<{ id: string; syncToken: string | null; body: QboBody }> {
     if (existing) {
       // A full update without a field QuickBooks requires is refused (fault 2020); say so before sending.
       const missing = missingForUpdate(entity, body);
-      if (missing.length > 0) throw new SyncError('setup', `Ledger could not update this ${entity} in QuickBooks: ${missing.join(', ')} is missing.`);
+      if (missing.length > 0)
+        throw new SyncError(
+          'setup',
+          `Ledger could not update this ${entity} in QuickBooks: ${missing.join(', ')} is missing.`,
+        );
     }
-    const payload = existing ? { ...body, Id: existing.id, SyncToken: existing.syncToken ?? '0', sparse: false } : body;
-    const json = await this.call(conn, 'POST', ENDPOINT[entity], { query: { requestid: requestId }, body: payload, docDate });
+    const payload = existing
+      ? { ...body, Id: existing.id, SyncToken: existing.syncToken ?? '0', sparse: false }
+      : body;
+    const json = await this.call(conn, 'POST', ENDPOINT[entity], {
+      query: { requestid: requestId },
+      body: payload,
+      docDate,
+    });
     const saved = (json[entity] as QboBody | undefined) ?? {};
-    return { id: String(saved.Id ?? existing?.id ?? ''), syncToken: saved.SyncToken === undefined ? null : String(saved.SyncToken), body: saved };
+    return {
+      id: String(saved.Id ?? existing?.id ?? ''),
+      syncToken: saved.SyncToken === undefined ? null : String(saved.SyncToken),
+      body: saved,
+    };
   }
 
-  private async remove(conn: Connection, entity: QboEntity, target: { readonly id: string; readonly syncToken: string | null }, requestId: string, operation: 'void' | 'delete'): Promise<string | null> {
-    const json = await this.call(conn, 'POST', ENDPOINT[entity], { query: { operation, requestid: requestId }, body: { Id: target.id, SyncToken: target.syncToken ?? '0' } });
+  private async remove(
+    conn: Connection,
+    entity: QboEntity,
+    target: { readonly id: string; readonly syncToken: string | null },
+    requestId: string,
+    operation: 'void' | 'delete',
+  ): Promise<string | null> {
+    const json = await this.call(conn, 'POST', ENDPOINT[entity], {
+      query: { operation, requestid: requestId },
+      body: { Id: target.id, SyncToken: target.syncToken ?? '0' },
+    });
     const saved = json[entity] as QboBody | undefined;
     return saved?.SyncToken === undefined ? null : String(saved.SyncToken);
   }
@@ -347,43 +530,94 @@ export class QboProvider implements AccountingProvider {
   async push(conn: Connection, request: PushRequest): Promise<RemoteRef> {
     const plan = qboWrites(request.doc, request.ids);
     const existing = request.existing;
-    const main = await this.write(conn, plan.main.entity, plan.main.body, existing ? { id: existing.remoteId, syncToken: existing.syncToken } : null, request.requestId('main'), request.doc.date);
+    const main = await this.write(
+      conn,
+      plan.main.entity,
+      plan.main.body,
+      existing ? { id: existing.remoteId, syncToken: existing.syncToken } : null,
+      request.requestId('main'),
+      request.doc.date,
+    );
     const extra: Record<string, { remoteType: string; remoteId: string; syncToken: string | null }> = {};
     for (const follow of plan.followups) {
       const body = follow.build(main.id);
       const had = existing?.extra[follow.key] ?? null;
       if (body) {
-        const saved = await this.write(conn, follow.entity, body, had ? { id: had.remoteId, syncToken: had.syncToken } : null, request.requestId(follow.key), request.doc.date);
+        const saved = await this.write(
+          conn,
+          follow.entity,
+          body,
+          had ? { id: had.remoteId, syncToken: had.syncToken } : null,
+          request.requestId(follow.key),
+          request.doc.date,
+        );
         extra[follow.key] = { remoteType: follow.entity, remoteId: saved.id, syncToken: saved.syncToken };
       } else if (had) {
-        await this.remove(conn, follow.entity, { id: had.remoteId, syncToken: had.syncToken }, request.requestId(`${follow.key}:delete`), 'delete');
+        await this.remove(
+          conn,
+          follow.entity,
+          { id: had.remoteId, syncToken: had.syncToken },
+          request.requestId(`${follow.key}:delete`),
+          'delete',
+        );
       }
     }
-    return { remoteType: plan.main.entity, remoteId: main.id, syncToken: main.syncToken, extra, ownedHash: ownedHash(plan.main.entity, Object.keys(main.body).length > 0 ? main.body : plan.main.body) };
+    return {
+      remoteType: plan.main.entity,
+      remoteId: main.id,
+      syncToken: main.syncToken,
+      extra,
+      ownedHash: ownedHash(plan.main.entity, Object.keys(main.body).length > 0 ? main.body : plan.main.body),
+    };
   }
 
-  async voidDoc(conn: Connection, _localType: DocType, remote: RemoteRef, requestId: (part: string) => string): Promise<RemoteRef> {
+  async voidDoc(
+    conn: Connection,
+    _localType: DocType,
+    remote: RemoteRef,
+    requestId: (part: string) => string,
+  ): Promise<RemoteRef> {
     // What follows the main record goes first: a zero payment must go before the credit memo it applies.
     for (const [key, follow] of Object.entries(remote.extra)) {
       if (!isEntity(follow.remoteType)) continue;
       try {
-        await this.remove(conn, follow.remoteType, { id: follow.remoteId, syncToken: follow.syncToken }, requestId(`${key}:delete`), 'delete');
+        await this.remove(
+          conn,
+          follow.remoteType,
+          { id: follow.remoteId, syncToken: follow.syncToken },
+          requestId(`${key}:delete`),
+          'delete',
+        );
       } catch (error) {
         if (!(error instanceof SyncError && error.kind === 'not_found')) throw error;
       }
     }
-    if (!isEntity(remote.remoteType)) throw new SyncError('setup', `Ledger does not know how to void a ${remote.remoteType} in QuickBooks.`);
-    const voidable = remote.remoteType === 'Invoice' || remote.remoteType === 'Payment' || remote.remoteType === 'BillPayment';
+    if (!isEntity(remote.remoteType))
+      throw new SyncError('setup', `Ledger does not know how to void a ${remote.remoteType} in QuickBooks.`);
+    const voidable =
+      remote.remoteType === 'Invoice' ||
+      remote.remoteType === 'Payment' ||
+      remote.remoteType === 'BillPayment';
     let token: string | null = remote.syncToken;
     try {
-      token = await this.remove(conn, remote.remoteType, { id: remote.remoteId, syncToken: remote.syncToken }, requestId(voidable ? 'void' : 'delete'), voidable ? 'void' : 'delete');
+      token = await this.remove(
+        conn,
+        remote.remoteType,
+        { id: remote.remoteId, syncToken: remote.syncToken },
+        requestId(voidable ? 'void' : 'delete'),
+        voidable ? 'void' : 'delete',
+      );
     } catch (error) {
       if (!(error instanceof SyncError && error.kind === 'not_found')) throw error;
     }
     return { ...remote, syncToken: token, extra: {}, ownedHash: 'void' };
   }
 
-  async read(conn: Connection, remoteType: string, remoteId: string): Promise<Record<string, unknown> | null> {
+  async read(
+    conn: Connection,
+    remoteType: string,
+    remoteId: string,
+  ): Promise<Record<string, unknown> | null> {
     const endpoint = isEntity(remoteType) ? ENDPOINT[remoteType] : remoteType.toLowerCase();
     try {
       const json = await this.call(conn, 'GET', `${endpoint}/${encodeURIComponent(remoteId)}`);
@@ -397,10 +631,17 @@ export class QboProvider implements AccountingProvider {
   async fetchChanges(conn: Connection, since: string, types: readonly string[]): Promise<RemoteChange[]> {
     // QuickBooks reads changedSince only as ISO 8601; Postgres text ("2026-12-02 10:21:47.461-06") is refused.
     const instant = parseInstant(since);
-    if (!instant) throw new SyncError('setup', 'Ledger could not tell when it last read changes from QuickBooks. Read changes again, and if it happens again, tell KitStak.');
-    const json = await this.call(conn, 'GET', 'cdc', { query: { entities: types.join(','), changedSince: isoSeconds(instant) } });
+    if (!instant)
+      throw new SyncError(
+        'setup',
+        'Ledger could not tell when it last read changes from QuickBooks. Read changes again, and if it happens again, tell KitStak.',
+      );
+    const json = await this.call(conn, 'GET', 'cdc', {
+      query: { entities: types.join(','), changedSince: isoSeconds(instant) },
+    });
     const out: RemoteChange[] = [];
-    for (const block of (json.CDCResponse as { QueryResponse?: Record<string, unknown>[] }[] | undefined) ?? []) {
+    for (const block of (json.CDCResponse as { QueryResponse?: Record<string, unknown>[] }[] | undefined) ??
+      []) {
       for (const response of block.QueryResponse ?? []) {
         for (const [entity, rows] of Object.entries(response)) {
           if (!Array.isArray(rows)) continue;
@@ -408,8 +649,15 @@ export class QboProvider implements AccountingProvider {
             const meta = row.MetaData as { CreateTime?: string; LastUpdatedTime?: string } | undefined;
             const deleted = row.status === 'Deleted';
             const voided = typeof row.PrivateNote === 'string' && /^Voided/.test(row.PrivateNote);
-            const created = meta?.CreateTime && meta.LastUpdatedTime && meta.CreateTime === meta.LastUpdatedTime;
-            out.push({ remoteType: entity, remoteId: String(row.Id), operation: deleted ? 'Delete' : voided ? 'Void' : created ? 'Create' : 'Update', changedAt: meta?.LastUpdatedTime ?? null, entity: deleted ? null : row });
+            const created =
+              meta?.CreateTime && meta.LastUpdatedTime && meta.CreateTime === meta.LastUpdatedTime;
+            out.push({
+              remoteType: entity,
+              remoteId: String(row.Id),
+              operation: deleted ? 'Delete' : voided ? 'Void' : created ? 'Create' : 'Update',
+              changedAt: meta?.LastUpdatedTime ?? null,
+              entity: deleted ? null : row,
+            });
           }
         }
       }
@@ -424,8 +672,18 @@ export class QboProvider implements AccountingProvider {
    * period starts on the first day of the fiscal year holding `endDate`, so balance sheet accounts
    * read their balance at `endDate` and income and expense accounts the fiscal year to date.
    */
-  private async balances(conn: Connection, endDate: string, fiscalYearStartMonth: number): Promise<Map<string, ReportBalance>> {
-    const json = await this.call(conn, 'GET', 'reports/TrialBalance', { query: { start_date: fiscalYearStart(endDate, fiscalYearStartMonth), end_date: endDate, accounting_method: 'Accrual' } });
+  private async balances(
+    conn: Connection,
+    endDate: string,
+    fiscalYearStartMonth: number,
+  ): Promise<Map<string, ReportBalance>> {
+    const json = await this.call(conn, 'GET', 'reports/TrialBalance', {
+      query: {
+        start_date: fiscalYearStart(endDate, fiscalYearStartMonth),
+        end_date: endDate,
+        accounting_method: 'Accrual',
+      },
+    });
     return readTrialBalance(json);
   }
 
@@ -434,13 +692,21 @@ export class QboProvider implements AccountingProvider {
    * Income and expense accounts start again each fiscal year, so when `from` is the first day of the
    * fiscal year their movement is the balance at `to`.
    */
-  async trialBalance(conn: Connection, from: string, to: string, options: { readonly fiscalYearStartMonth: number }): Promise<RemoteTrialBalance> {
+  async trialBalance(
+    conn: Connection,
+    from: string,
+    to: string,
+    options: { readonly fiscalYearStartMonth: number },
+  ): Promise<RemoteTrialBalance> {
     const accounts = await this.listAccounts(conn);
     const kinds = new Map(accounts.map((row) => [row.id, row.type]));
     const dayBefore = new Date(`${from}T00:00:00Z`);
     dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
     const before = dayBefore.toISOString().slice(0, 10);
-    const [end, start] = [await this.balances(conn, to, options.fiscalYearStartMonth), await this.balances(conn, before, options.fiscalYearStartMonth)];
+    const [end, start] = [
+      await this.balances(conn, to, options.fiscalYearStartMonth),
+      await this.balances(conn, before, options.fiscalYearStartMonth),
+    ];
     const yearStarts = fiscalYearStart(from, options.fiscalYearStartMonth) === from;
     const pl = new Set(['Income', 'Other Income', 'Expense', 'Other Expense', 'Cost of Goods Sold']);
     const ids = new Set([...end.keys(), ...start.keys()]);
@@ -455,11 +721,25 @@ export class QboProvider implements AccountingProvider {
     return { from, to, accounts: out };
   }
 
-  async findByNumber(conn: Connection, kind: 'invoice' | 'bill', number: string): Promise<{ id: string; syncToken: string | null; hash: string } | null> {
+  async findByNumber(
+    conn: Connection,
+    kind: 'invoice' | 'bill',
+    number: string,
+  ): Promise<{ id: string; syncToken: string | null; hash: string } | null> {
     const entity = kind === 'invoice' ? 'Invoice' : 'Bill';
-    const rows = await this.query<Record<string, unknown>>(conn, entity, `DocNumber = '${q(number.slice(0, 21))}'`);
+    const rows = await this.query<Record<string, unknown>>(
+      conn,
+      entity,
+      `DocNumber = '${q(number.slice(0, 21))}'`,
+    );
     const row = rows[0];
-    return row ? { id: String(row.Id), syncToken: row.SyncToken === undefined ? null : String(row.SyncToken), hash: ownedHash(entity, row) } : null;
+    return row
+      ? {
+          id: String(row.Id),
+          syncToken: row.SyncToken === undefined ? null : String(row.SyncToken),
+          hash: ownedHash(entity, row),
+        }
+      : null;
   }
 
   ownedHashOf(remoteType: string, entity: Record<string, unknown>): string {

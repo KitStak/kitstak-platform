@@ -23,23 +23,122 @@ const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 60_000 });
 
 const CARTS: readonly { name: string; selection: PlanSelection; total: number; shown: string }[] = [
-  { name: '1 Pulse', selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 16900, shown: '$169.00' },
-  { name: '2 CRM 5 seats', selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 24500, shown: '$245.00' },
-  { name: '3 CRM 5 seats, WMS 1 warehouse', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 152500, shown: '$1,525.00' },
-  { name: '4 CRM 5 seats, WMS 1 warehouse, yearly', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' }, total: 1555500, shown: '$15,555.00' },
-  { name: '5 Pulse, CRM 1 seat, yearly', selection: { products: ['crm', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'yearly' }, total: 212364, shown: '$2,123.64' },
-  { name: '6 CRM and Projects 10 seats, WMS 2, Pulse', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' }, total: 336120, shown: '$3,361.20' },
-  { name: '7 same as 6, yearly', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }, total: 3428424, shown: '$34,284.24' },
-  { name: '8 Projects 3 seats, yearly', selection: { products: ['projects'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' }, total: 67320, shown: '$673.20' },
-  { name: '9 WMS 3 warehouses', selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' }, total: 398700, shown: '$3,987.00' },
+  {
+    name: '1 Pulse',
+    selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 16900,
+    shown: '$169.00',
+  },
+  {
+    name: '2 CRM 5 seats',
+    selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 24500,
+    shown: '$245.00',
+  },
+  {
+    name: '3 CRM 5 seats, WMS 1 warehouse',
+    selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 152500,
+    shown: '$1,525.00',
+  },
+  {
+    name: '4 CRM 5 seats, WMS 1 warehouse, yearly',
+    selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' },
+    total: 1555500,
+    shown: '$15,555.00',
+  },
+  {
+    name: '5 Pulse, CRM 1 seat, yearly',
+    selection: { products: ['crm', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'yearly' },
+    total: 212364,
+    shown: '$2,123.64',
+  },
+  {
+    name: '6 CRM and Projects 10 seats, WMS 2, Pulse',
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse'],
+      seats: 10,
+      warehouses: 2,
+      people: 1,
+      interval: 'monthly',
+    },
+    total: 336120,
+    shown: '$3,361.20',
+  },
+  {
+    name: '7 same as 6, yearly',
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse'],
+      seats: 10,
+      warehouses: 2,
+      people: 1,
+      interval: 'yearly',
+    },
+    total: 3428424,
+    shown: '$34,284.24',
+  },
+  {
+    name: '8 Projects 3 seats, yearly',
+    selection: { products: ['projects'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' },
+    total: 67320,
+    shown: '$673.20',
+  },
+  {
+    name: '9 WMS 3 warehouses',
+    selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' },
+    total: 398700,
+    shown: '$3,987.00',
+  },
   // Crew and Ledger launch (2026-12-02): Crew is per person on the floor, Ledger is flat.
-  { name: '10 Crew 25 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 25, interval: 'monthly' }, total: 17500, shown: '$175.00' },
-  { name: '11 Ledger', selection: { products: ['ledger'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 16900, shown: '$169.00' },
-  { name: '12 WMS 1, Crew 25 people, Ledger, yearly', selection: { products: ['wms', 'crew', 'ledger'], seats: 1, warehouses: 1, people: 25, interval: 'yearly' }, total: 1636284, shown: '$16,362.84' },
+  {
+    name: '10 Crew 25 people',
+    selection: { products: ['crew'], seats: 1, warehouses: 1, people: 25, interval: 'monthly' },
+    total: 17500,
+    shown: '$175.00',
+  },
+  {
+    name: '11 Ledger',
+    selection: { products: ['ledger'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 16900,
+    shown: '$169.00',
+  },
+  {
+    name: '12 WMS 1, Crew 25 people, Ledger, yearly',
+    selection: {
+      products: ['wms', 'crew', 'ledger'],
+      seats: 1,
+      warehouses: 1,
+      people: 25,
+      interval: 'yearly',
+    },
+    total: 1636284,
+    shown: '$16,362.84',
+  },
   // Prices of 2026-12-07: Crew charges for at least 5 people, and a small app never takes money off the WMS.
-  { name: '13 Crew 2 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }, total: 3500, shown: '$35.00' },
-  { name: '14 WMS 1, Crew 1 person', selection: { products: ['wms', 'crew'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 135700, shown: '$1,357.00' },
-  { name: '15 every app, 5 seats, 1 warehouse, 10 people', selection: { products: ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'], seats: 5, warehouses: 1, people: 10, interval: 'monthly' }, total: 193940, shown: '$1,939.40' },
+  {
+    name: '13 Crew 2 people',
+    selection: { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' },
+    total: 3500,
+    shown: '$35.00',
+  },
+  {
+    name: '14 WMS 1, Crew 1 person',
+    selection: { products: ['wms', 'crew'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 135700,
+    shown: '$1,357.00',
+  },
+  {
+    name: '15 every app, 5 seats, 1 warehouse, 10 people',
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'],
+      seats: 5,
+      warehouses: 1,
+      people: 10,
+      interval: 'monthly',
+    },
+    total: 193940,
+    shown: '$1,939.40',
+  },
 ];
 
 const spec = buildStripeSpec();
@@ -115,15 +214,20 @@ describe('price parity: the quote and the Stripe mapping', () => {
     });
   });
 
-  it.each(CARTS)('$name: the quote, the Stripe total and the reference amount are all $shown', ({ selection, total, shown }) => {
-    const q = quote(selection);
-    expect(q.totalCents).toBe(total);
-    expect(stripeTotal(selection)).toBe(total);
-    expect(formatMoney(q.totalCents)).toBe(shown);
-    // Every line uses the bundle price exactly when it is in a bundle and is not its largest line.
-    for (const line of q.lines) expect(line.priceKey.endsWith('_bundle')).toBe(isBundledLine(line.product, q.selection));
-    if (isBundle(q.selection.products)) expect(q.lines.filter((line) => !line.bundled).map((line) => line.product)).toEqual([q.bundleAnchor]);
-  });
+  it.each(CARTS)(
+    '$name: the quote, the Stripe total and the reference amount are all $shown',
+    ({ selection, total, shown }) => {
+      const q = quote(selection);
+      expect(q.totalCents).toBe(total);
+      expect(stripeTotal(selection)).toBe(total);
+      expect(formatMoney(q.totalCents)).toBe(shown);
+      // Every line uses the bundle price exactly when it is in a bundle and is not its largest line.
+      for (const line of q.lines)
+        expect(line.priceKey.endsWith('_bundle')).toBe(isBundledLine(line.product, q.selection));
+      if (isBundle(q.selection.products))
+        expect(q.lines.filter((line) => !line.bundled).map((line) => line.product)).toEqual([q.bundleAnchor]);
+    },
+  );
 });
 
 describe.skipIf(!available)('price parity: the test gateway charges the same', () => {
@@ -136,7 +240,13 @@ describe.skipIf(!available)('price parity: the test gateway charges the same', (
     const preview = await checkoutPreview(rt, { orgId: org.orgId, selection });
     expect(preview).toMatchObject({ ok: true, data: { dueTodayCents: total } });
 
-    const checkout = await createCheckout(rt, { orgId: org.orgId, orgName: org.name, selection, actor, actorEmail: org.owner.email });
+    const checkout = await createCheckout(rt, {
+      orgId: org.orgId,
+      orgName: org.name,
+      selection,
+      actor,
+      actorEmail: org.owner.email,
+    });
     if (!checkout.ok) throw new Error(checkout.error.message);
     expect(checkout.data.dueTodayCents).toBe(total);
     const paid = await completeTestCheckout(rt, {

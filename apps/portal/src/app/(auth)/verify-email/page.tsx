@@ -28,7 +28,8 @@ export default async function VerifyEmailPage({
 
   // A code went out when the account was made. Hold "Send a new code" for the rest of 30 seconds.
   const ageSeconds = Math.floor((Date.now() - new Date(session.user.createdAt).getTime()) / 1000);
-  const waitSeconds = ageSeconds >= 0 && ageSeconds < RESEND_WAIT_SECONDS ? RESEND_WAIT_SECONDS - ageSeconds : 0;
+  const waitSeconds =
+    ageSeconds >= 0 && ageSeconds < RESEND_WAIT_SECONDS ? RESEND_WAIT_SECONDS - ageSeconds : 0;
   // Outside production with no mail key, emails land in the dev outbox page instead of an inbox.
   const devOutbox = devOutboxOn();
 

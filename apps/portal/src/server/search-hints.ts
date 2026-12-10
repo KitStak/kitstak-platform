@@ -15,7 +15,9 @@ const NAMES_PER_KIND = 12;
 const NO_NAMES: SearchHintNames = { customers: [] };
 
 function names(rows: readonly { name: unknown }[]): string[] {
-  return rows.map((row) => (typeof row.name === 'string' ? row.name : '')).filter((name) => name.trim().length > 0);
+  return rows
+    .map((row) => (typeof row.name === 'string' ? row.name : ''))
+    .filter((name) => name.trim().length > 0);
 }
 
 export async function getSearchHintNames(orgId: string): Promise<SearchHintNames> {

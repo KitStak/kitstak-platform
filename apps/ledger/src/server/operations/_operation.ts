@@ -12,6 +12,9 @@ export interface Operation<S extends z.ZodType, T> {
   readonly run: (data: z.output<S>, ctx: DomainContext) => Promise<T>;
 }
 
-export function operation<S extends z.ZodType, T>(schema: S, run: (data: z.output<S>, ctx: DomainContext) => Promise<T>): Operation<S, T> {
+export function operation<S extends z.ZodType, T>(
+  schema: S,
+  run: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
+): Operation<S, T> {
   return { schema, run };
 }

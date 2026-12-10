@@ -1,7 +1,16 @@
 import Link from 'next/link';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
 import { BUNDLE_OFF, TRIAL_LENGTH, priceInWords } from '@/lib/pricing';
-import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, HELP_LABEL, startFreeHref } from '../site-links';
+import {
+  ROUTES,
+  availabilityLabel,
+  comingSoonSentence,
+  isAppLive,
+  startLink,
+  START_LABEL,
+  HELP_LABEL,
+  startFreeHref,
+} from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
 import styles from './products-sections.module.css';
@@ -60,8 +69,8 @@ export function StackHero() {
           <p className={styles.heroLead}>
             A CRM for the people who sell, a WMS for the people who ship, Projects for the work in between,
             Pulse to show which jobs make money, Crew for the people on the floor and Ledger for the money.
-            Each one stands on its own. Stack two or more and they
-            share one sign-in and one bill, and every app but your largest costs {BUNDLE_OFF} less.
+            Each one stands on its own. Stack two or more and they share one sign-in and one bill, and every
+            app but your largest costs {BUNDLE_OFF} less.
             {comingSoonSentence(isAppLive('pulse') ? [] : ['Pulse'])}
           </p>
           <div className={styles.heroActions}>
@@ -274,7 +283,16 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
-  { label: 'One sign-in and one launcher', crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true, stacked: true },
+  {
+    label: 'One sign-in and one launcher',
+    crm: true,
+    wms: true,
+    projects: true,
+    pulse: true,
+    crew: true,
+    ledger: true,
+    stacked: true,
+  },
   // Pulse keeps its own client list and links it to the shared one when another app is licensed.
   {
     label: 'Shared customer list',
@@ -491,11 +509,11 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
               Better stacked.
             </h2>
             <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-              Every app sees the same customer. Link a CRM account to the customer your warehouse
-              ships for, and sales can see what is on the shelf. Add Projects, and the work for that customer
-              points at the deal and the order it is about. Add Pulse, and you can turn a won deal or a work
-              order into a job, then see its profit as the work is logged. Add Crew, and approved hours go to
-              Pulse. Add Ledger, and WMS bill lines become invoices.
+              Every app sees the same customer. Link a CRM account to the customer your warehouse ships for,
+              and sales can see what is on the shelf. Add Projects, and the work for that customer points at
+              the deal and the order it is about. Add Pulse, and you can turn a won deal or a work order into
+              a job, then see its profit as the work is logged. Add Crew, and approved hours go to Pulse. Add
+              Ledger, and WMS bill lines become invoices.
             </p>
           </div>
           <div data-reveal>{visual}</div>

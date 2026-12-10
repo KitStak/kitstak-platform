@@ -35,7 +35,10 @@ const CRM_TYPES: ReadonlySet<IntegrationTargetType> = new Set(['crm_item', 'crm_
 /** The sibling app's brand mark (CRM funnel / WMS shelves) from the KitStak brand pack. */
 function AppBadge({ type }: { readonly type: IntegrationTargetType }) {
   return (
-    <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-panel">
+    <span
+      aria-hidden
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-panel"
+    >
       <SiblingAppMark app={CRM_TYPES.has(type) ? 'crm' : 'wms'} size={18} />
     </span>
   );
@@ -285,9 +288,7 @@ export function LinksSection() {
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-fg-muted">
-          Connect a CRM deal, client or warehouse order.
-        </p>
+        <p className="mt-1 text-sm text-fg-muted">Connect a CRM deal, client or warehouse order.</p>
       )}
     </section>
   );

@@ -10,7 +10,8 @@ import type { CrewRole } from '@/lib/permissions';
 
 export type SmallOrgSlug = 'northwind-robotics' | 'crew-only';
 export const SMALL_ORG_SLUGS: readonly SmallOrgSlug[] = ['northwind-robotics', 'crew-only'];
-export const isSmallOrgSlug = (slug: string): slug is SmallOrgSlug => (SMALL_ORG_SLUGS as readonly string[]).includes(slug);
+export const isSmallOrgSlug = (slug: string): slug is SmallOrgSlug =>
+  (SMALL_ORG_SLUGS as readonly string[]).includes(slug);
 
 export interface SmallPerson {
   readonly number: string;
@@ -44,11 +45,28 @@ export interface PunchStory {
 
 export interface SmallOrgPlan {
   readonly slug: SmallOrgSlug;
-  readonly site: { readonly code: string; readonly name: string; readonly timezone: string; readonly preset: Exclude<RulePreset, 'custom'> };
+  readonly site: {
+    readonly code: string;
+    readonly name: string;
+    readonly timezone: string;
+    readonly preset: Exclude<RulePreset, 'custom'>;
+  };
   readonly areas: readonly { readonly code: string; readonly name: string }[];
-  readonly classes: readonly { readonly code: string; readonly name: string; readonly kind: 'employee' | 'temp_agency'; readonly isDefault: boolean; readonly tempWage?: string }[];
+  readonly classes: readonly {
+    readonly code: string;
+    readonly name: string;
+    readonly kind: 'employee' | 'temp_agency';
+    readonly isDefault: boolean;
+    readonly tempWage?: string;
+  }[];
   readonly agency: { readonly name: string; readonly email: string; readonly phone: string } | null;
-  readonly template: { readonly code: string; readonly name: string; readonly startTime: string; readonly endTime: string; readonly weekdays: readonly number[] };
+  readonly template: {
+    readonly code: string;
+    readonly name: string;
+    readonly startTime: string;
+    readonly endTime: string;
+    readonly weekdays: readonly number[];
+  };
   /** How the people come in: written one by one, or loaded through the people importer as a file. */
   readonly peopleBy: 'domain' | 'import';
   readonly people: readonly SmallPerson[];
@@ -59,39 +77,190 @@ export interface SmallOrgPlan {
   readonly openSlots: number;
   readonly punches: PunchStory;
   readonly timeOff: { readonly approved: number; readonly pending: number };
-  readonly certs: readonly { readonly code: string; readonly name: string; readonly validMonths: number; readonly cardRequired: boolean }[];
+  readonly certs: readonly {
+    readonly code: string;
+    readonly name: string;
+    readonly validMonths: number;
+    readonly cardRequired: boolean;
+  }[];
   /** Cards: every Nth person holds the first type; `endingInDays` makes one end soon. */
   readonly cardEvery: number;
   readonly endingInDays: number | null;
-  readonly paces: readonly { readonly activity: PlanActivity; readonly unitLabel: string; readonly pace: string; readonly note: string }[];
-  readonly work: readonly { readonly key: string; readonly label: string; readonly activity: PlanActivity; readonly base: number; readonly step: number; readonly setupHours?: string }[];
-  readonly signals: readonly { readonly key: string; readonly title: string; readonly inDays: number; readonly peoplePerDay: string | null; readonly note: string }[];
+  readonly paces: readonly {
+    readonly activity: PlanActivity;
+    readonly unitLabel: string;
+    readonly pace: string;
+    readonly note: string;
+  }[];
+  readonly work: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly activity: PlanActivity;
+    readonly base: number;
+    readonly step: number;
+    readonly setupHours?: string;
+  }[];
+  readonly signals: readonly {
+    readonly key: string;
+    readonly title: string;
+    readonly inDays: number;
+    readonly peoplePerDay: string | null;
+    readonly note: string;
+  }[];
 }
 
-const FIRST = ['Elena', 'Marco', 'Priya', 'Owen', 'Camila', 'Theo', 'Nadia', 'Felipe', 'Jun', 'Grace', 'Rafael', 'Ines', 'Caleb', 'Mina', 'Tomas', 'Leah', 'Arjun', 'Rosa', 'Dmitri', 'Zoe', 'Hugo', 'Amara', 'Kenji', 'Lena'];
-const LAST = ['Vasquez', 'Romano', 'Iyer', 'Fletcher', 'Duarte', 'Lindqvist', 'Haddad', 'Ochoa', 'Takeda', 'Mbeki', 'Serrano', 'Kowalski', 'Price', 'Sato', 'Navarro', 'Abbott', 'Mehta', 'Quinn', 'Petrov', 'Lambert', 'Moreau', 'Okonkwo', 'Ito', 'Fischer'];
+const FIRST = [
+  'Elena',
+  'Marco',
+  'Priya',
+  'Owen',
+  'Camila',
+  'Theo',
+  'Nadia',
+  'Felipe',
+  'Jun',
+  'Grace',
+  'Rafael',
+  'Ines',
+  'Caleb',
+  'Mina',
+  'Tomas',
+  'Leah',
+  'Arjun',
+  'Rosa',
+  'Dmitri',
+  'Zoe',
+  'Hugo',
+  'Amara',
+  'Kenji',
+  'Lena',
+];
+const LAST = [
+  'Vasquez',
+  'Romano',
+  'Iyer',
+  'Fletcher',
+  'Duarte',
+  'Lindqvist',
+  'Haddad',
+  'Ochoa',
+  'Takeda',
+  'Mbeki',
+  'Serrano',
+  'Kowalski',
+  'Price',
+  'Sato',
+  'Navarro',
+  'Abbott',
+  'Mehta',
+  'Quinn',
+  'Petrov',
+  'Lambert',
+  'Moreau',
+  'Okonkwo',
+  'Ito',
+  'Fischer',
+];
 
 function northwindPeople(): SmallPerson[] {
   const areas = ['BUILD', 'TEST', 'CRATE'] as const;
   const out: SmallPerson[] = [
-    { number: '2001', firstName: 'Daniel', lastName: 'Okafor', kind: 'employee', area: 'BUILD', classCode: 'TECH', leadNumber: null, agencyRef: null, startOffsetDays: -1600, language: 'en', userEmail: 'daniel@northwind-robotics.example', wage: '34.00' },
-    { number: '2002', firstName: 'Ethan', lastName: 'Brooks', kind: 'employee', area: 'BUILD', classCode: 'TECH', leadNumber: null, agencyRef: null, startOffsetDays: -900, language: 'en', userEmail: 'ethan@northwind-robotics.example', wage: '29.00' },
+    {
+      number: '2001',
+      firstName: 'Daniel',
+      lastName: 'Okafor',
+      kind: 'employee',
+      area: 'BUILD',
+      classCode: 'TECH',
+      leadNumber: null,
+      agencyRef: null,
+      startOffsetDays: -1600,
+      language: 'en',
+      userEmail: 'daniel@northwind-robotics.example',
+      wage: '34.00',
+    },
+    {
+      number: '2002',
+      firstName: 'Ethan',
+      lastName: 'Brooks',
+      kind: 'employee',
+      area: 'BUILD',
+      classCode: 'TECH',
+      leadNumber: null,
+      agencyRef: null,
+      startOffsetDays: -900,
+      language: 'en',
+      userEmail: 'ethan@northwind-robotics.example',
+      wage: '29.00',
+    },
   ];
   for (let i = 0; out.length < 20; i += 1) {
-    out.push({ number: String(2003 + i), firstName: FIRST[i]!, lastName: LAST[i]!, kind: 'employee', area: areas[i % 3]!, classCode: 'TECH', leadNumber: '2002', agencyRef: null, startOffsetDays: -90 - i * 37, language: i % 4 === 1 ? 'es' : 'en', userEmail: null, wage: (24 + (i % 6)).toFixed(2) });
+    out.push({
+      number: String(2003 + i),
+      firstName: FIRST[i]!,
+      lastName: LAST[i]!,
+      kind: 'employee',
+      area: areas[i % 3]!,
+      classCode: 'TECH',
+      leadNumber: '2002',
+      agencyRef: null,
+      startOffsetDays: -90 - i * 37,
+      language: i % 4 === 1 ? 'es' : 'en',
+      userEmail: null,
+      wage: (24 + (i % 6)).toFixed(2),
+    });
   }
   for (let i = 0; i < 4; i += 1) {
-    out.push({ number: `T-${2101 + i}`, firstName: FIRST[18 + i]!, lastName: LAST[18 + i]!, kind: 'temp', area: 'CRATE', classCode: 'TEMP', leadNumber: '2002', agencyRef: `CS-${7701 + i}`, startOffsetDays: -14 + i, language: 'es', userEmail: null, wage: null });
+    out.push({
+      number: `T-${2101 + i}`,
+      firstName: FIRST[18 + i]!,
+      lastName: LAST[18 + i]!,
+      kind: 'temp',
+      area: 'CRATE',
+      classCode: 'TEMP',
+      leadNumber: '2002',
+      agencyRef: `CS-${7701 + i}`,
+      startOffsetDays: -14 + i,
+      language: 'es',
+      userEmail: null,
+      wage: null,
+    });
   }
   return out;
 }
 
 function crewOnlyPeople(): SmallPerson[] {
   const out: SmallPerson[] = [
-    { number: '101', firstName: 'Marisol', lastName: 'Reyes', kind: 'employee', area: 'LINE1', classCode: 'EMP', leadNumber: null, agencyRef: null, startOffsetDays: -2100, language: 'en', userEmail: 'floor@crew-only.example', wage: '23.00' },
+    {
+      number: '101',
+      firstName: 'Marisol',
+      lastName: 'Reyes',
+      kind: 'employee',
+      area: 'LINE1',
+      classCode: 'EMP',
+      leadNumber: null,
+      agencyRef: null,
+      startOffsetDays: -2100,
+      language: 'en',
+      userEmail: 'floor@crew-only.example',
+      wage: '23.00',
+    },
   ];
   for (let i = 0; out.length < 12; i += 1) {
-    out.push({ number: String(102 + i), firstName: FIRST[(i + 5) % FIRST.length]!, lastName: LAST[(i * 5 + 3) % LAST.length]!, kind: 'employee', area: i % 3 === 2 ? 'PACK' : 'LINE1', classCode: 'EMP', leadNumber: '101', agencyRef: null, startOffsetDays: -60 - i * 45, language: i % 3 === 0 ? 'es' : 'en', userEmail: null, wage: (17 + (i % 4) * 0.5).toFixed(2) });
+    out.push({
+      number: String(102 + i),
+      firstName: FIRST[(i + 5) % FIRST.length]!,
+      lastName: LAST[(i * 5 + 3) % LAST.length]!,
+      kind: 'employee',
+      area: i % 3 === 2 ? 'PACK' : 'LINE1',
+      classCode: 'EMP',
+      leadNumber: '101',
+      agencyRef: null,
+      startOffsetDays: -60 - i * 45,
+      language: i % 3 === 0 ? 'es' : 'en',
+      userEmail: null,
+      wage: (17 + (i % 4) * 0.5).toFixed(2),
+    });
   }
   return out;
 }
@@ -119,7 +288,14 @@ export const NORTHWIND_PLAN: SmallOrgPlan = {
   ],
   exportLastWeek: true,
   openSlots: 2,
-  punches: { lateMinutes: null, missingOutYesterday: false, longDay: true, saturdayAfter40: true, mealMissed: true, mealShort: true },
+  punches: {
+    lateMinutes: null,
+    missingOutYesterday: false,
+    longDay: true,
+    saturdayAfter40: true,
+    mealMissed: true,
+    mealShort: true,
+  },
   timeOff: { approved: 2, pending: 1 },
   certs: [
     { code: 'TORQUE', name: 'Torque tool', validMonths: 24, cardRequired: false },
@@ -128,7 +304,12 @@ export const NORTHWIND_PLAN: SmallOrgPlan = {
   cardEvery: 3,
   endingInDays: 18,
   paces: [
-    { activity: 'kit_build', unitLabel: 'robot arms', pace: '0.5', note: 'Two hours of build per arm, with test.' },
+    {
+      activity: 'kit_build',
+      unitLabel: 'robot arms',
+      pace: '0.5',
+      note: 'Two hours of build per arm, with test.',
+    },
     { activity: 'other', unitLabel: 'crates', pace: '4', note: 'Crating and labels per finished arm.' },
   ],
   work: [
@@ -136,8 +317,20 @@ export const NORTHWIND_PLAN: SmallOrgPlan = {
     { key: 'crates', label: 'Crates for shipping', activity: 'other', base: 40, step: 4 },
   ],
   signals: [
-    { key: 'pacific-fab', title: 'Pacific Fab line expansion', inDays: 30, peoplePerDay: '4', note: 'Won in the CRM last week. Ten arms a week from mid January.' },
-    { key: 'delta-labs', title: 'Delta Labs pilot cells', inDays: 45, peoplePerDay: '2', note: 'Won in the CRM. Two pilot cells, then a rollout.' },
+    {
+      key: 'pacific-fab',
+      title: 'Pacific Fab line expansion',
+      inDays: 30,
+      peoplePerDay: '4',
+      note: 'Won in the CRM last week. Ten arms a week from mid January.',
+    },
+    {
+      key: 'delta-labs',
+      title: 'Delta Labs pilot cells',
+      inDays: 45,
+      peoplePerDay: '2',
+      note: 'Won in the CRM. Two pilot cells, then a rollout.',
+    },
   ],
 };
 
@@ -159,14 +352,33 @@ export const CREW_ONLY_PLAN: SmallOrgPlan = {
   ],
   exportLastWeek: false,
   openSlots: 0,
-  punches: { lateMinutes: 14, missingOutYesterday: true, longDay: false, saturdayAfter40: false, mealMissed: false, mealShort: false },
+  punches: {
+    lateMinutes: 14,
+    missingOutYesterday: true,
+    longDay: false,
+    saturdayAfter40: false,
+    mealMissed: false,
+    mealShort: false,
+  },
   timeOff: { approved: 0, pending: 1 },
   certs: [{ code: 'FORKLIFT', name: 'Forklift', validMonths: 36, cardRequired: false }],
   cardEvery: 4,
   endingInDays: null,
   paces: [{ activity: 'kit_build', unitLabel: 'cases', pace: '40', note: 'Hand packed cases, one line.' }],
-  work: [{ key: 'cases', label: 'Granola cases for Fair Market', activity: 'kit_build', base: 2400, step: 120, setupHours: '1' }],
+  work: [
+    {
+      key: 'cases',
+      label: 'Granola cases for Fair Market',
+      activity: 'kit_build',
+      base: 2400,
+      step: 120,
+      setupHours: '1',
+    },
+  ],
   signals: [],
 };
 
-export const SMALL_ORG_PLANS: Readonly<Record<SmallOrgSlug, SmallOrgPlan>> = { 'northwind-robotics': NORTHWIND_PLAN, 'crew-only': CREW_ONLY_PLAN };
+export const SMALL_ORG_PLANS: Readonly<Record<SmallOrgSlug, SmallOrgPlan>> = {
+  'northwind-robotics': NORTHWIND_PLAN,
+  'crew-only': CREW_ONLY_PLAN,
+};

@@ -79,7 +79,11 @@ export const useShellStore = create<ShellState>()(
     }),
     {
       name: 'kitstak-projects-shell',
-      partialize: (state) => ({ sidebarCollapsed: state.sidebarCollapsed, collapsedSpaceIds: state.collapsedSpaceIds, programsOpen: state.programsOpen }),
+      partialize: (state) => ({
+        sidebarCollapsed: state.sidebarCollapsed,
+        collapsedSpaceIds: state.collapsedSpaceIds,
+        programsOpen: state.programsOpen,
+      }),
     },
   ),
 );

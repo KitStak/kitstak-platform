@@ -11,7 +11,10 @@ type Params = Promise<{ key: string }>;
  */
 async function loadOverview(programKey: string) {
   const { ctx } = await pageContext(`/programs/${programKey}`);
-  const [summary, draft] = await Promise.all([getProgramSummary(ctx, programKey), draftProgramUpdate(ctx, programKey)]);
+  const [summary, draft] = await Promise.all([
+    getProgramSummary(ctx, programKey),
+    draftProgramUpdate(ctx, programKey),
+  ]);
   return { summary, draft, loadedAt: Date.now() };
 }
 

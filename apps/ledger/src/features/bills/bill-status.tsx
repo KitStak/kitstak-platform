@@ -1,11 +1,23 @@
 /** Status pills and flags for bills (SPEC 4.7.1, 6): a word and an icon, never color alone. */
-import { AlertTriangle, Ban, CalendarClock, CheckCircle2, CornerUpLeft, FileText, Hourglass, PackageSearch, Clock3 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Ban,
+  CalendarClock,
+  CheckCircle2,
+  CornerUpLeft,
+  FileText,
+  Hourglass,
+  PackageSearch,
+  Clock3,
+} from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui';
 import type { BillStatus } from '@/lib/ledger-enums';
 
 type Shown = BillStatus | 'waiting' | 'sent_back' | 'overdue' | 'part_paid' | 'credit_open' | 'credit_used';
 
-const LOOK: Readonly<Record<Shown, { readonly label: string; readonly tone: BadgeTone; readonly Icon: typeof FileText }>> = {
+const LOOK: Readonly<
+  Record<Shown, { readonly label: string; readonly tone: BadgeTone; readonly Icon: typeof FileText }>
+> = {
   draft: { label: 'Draft', tone: 'neutral', Icon: FileText },
   waiting: { label: 'Waiting for approval', tone: 'warning', Icon: Hourglass },
   sent_back: { label: 'Sent back', tone: 'danger', Icon: CornerUpLeft },
@@ -30,9 +42,11 @@ export interface BillStatusFacts {
 
 /** What a person should read for a bill's state. */
 export function billShown(facts: BillStatusFacts): Shown {
-  if (facts.kind === 'vendor_credit' && facts.status !== 'draft' && facts.status !== 'void') return facts.status === 'paid' ? 'credit_used' : 'credit_open';
+  if (facts.kind === 'vendor_credit' && facts.status !== 'draft' && facts.status !== 'void')
+    return facts.status === 'paid' ? 'credit_used' : 'credit_open';
   if (facts.status === 'draft') return facts.sentBack ? 'sent_back' : facts.waiting ? 'waiting' : 'draft';
-  if ((facts.status === 'approved' || facts.status === 'scheduled') && (facts.daysPastDue ?? 0) > 0) return 'overdue';
+  if ((facts.status === 'approved' || facts.status === 'scheduled') && (facts.daysPastDue ?? 0) > 0)
+    return 'overdue';
   if (facts.status === 'approved' && BigInt(facts.paidCents ?? '0') > BigInt(0)) return 'part_paid';
   return facts.status;
 }
@@ -52,12 +66,20 @@ export function BillFlags({ receipt, agency }: { readonly receipt: boolean; read
   return (
     <span className="flex flex-wrap gap-1">
       {receipt ? (
-        <Badge tone="warning" icon={<PackageSearch aria-hidden className="size-3" />} title="A line bills more than the warehouse received, or costs more than the purchase order">
+        <Badge
+          tone="warning"
+          icon={<PackageSearch aria-hidden className="size-3" />}
+          title="A line bills more than the warehouse received, or costs more than the purchase order"
+        >
           Receipt
         </Badge>
       ) : null}
       {agency ? (
-        <Badge tone="warning" icon={<Clock3 aria-hidden className="size-3" />} title="Billed hours differ from the hours Crew approved">
+        <Badge
+          tone="warning"
+          icon={<Clock3 aria-hidden className="size-3" />}
+          title="Billed hours differ from the hours Crew approved"
+        >
           Hours
         </Badge>
       ) : null}

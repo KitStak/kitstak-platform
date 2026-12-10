@@ -57,20 +57,20 @@ file is the contract for every page. When a page drifts from it, the page is wro
 
 Screen words. Code names, URLs, table names and API fields do not change.
 
-| Thing | Word | Not |
-| --- | --- | --- |
-| The company we do work for (`core.customers`, `wms.clients`, `pulse.clients`) | Client | Customer, Account, 3PL customer |
-| A company record in the CRM pipeline | Account | Client, Customer. A CRM screen that shows the linked warehouse or Pulse record says Client |
-| The person or store an order ships to (WMS only) | Customer | Client |
-| Where a workspace, app or person is configured | Settings | Administration, Admin, Preferences |
-| Money in minus cost on jobs | Profit | Job profit, Profit on jobs. The company total is always "Company profit" |
-| Work sold on top of a job | Extra services | Profit by service |
-| WMS orders to ship | Shipment orders | Order backlog, Orders (as a page name), Backlog orders |
-| Shipment orders not shipped yet | Open orders | Unfulfilled orders, Backlog orders, Total orders |
-| Done WMS orders | Shipped and canceled orders | Shipped & Canceled Orders |
-| WMS kitting work | Work order | Job, Create kit. A WMS "Job" is only a picking job (wave) |
-| A Pulse unit of work | Job | Work order |
-| The carrier | FedEx | Fedex, FEDEX |
+| Thing                                                                         | Word                        | Not                                                                                        |
+| ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| The company we do work for (`core.customers`, `wms.clients`, `pulse.clients`) | Client                      | Customer, Account, 3PL customer                                                            |
+| A company record in the CRM pipeline                                          | Account                     | Client, Customer. A CRM screen that shows the linked warehouse or Pulse record says Client |
+| The person or store an order ships to (WMS only)                              | Customer                    | Client                                                                                     |
+| Where a workspace, app or person is configured                                | Settings                    | Administration, Admin, Preferences                                                         |
+| Money in minus cost on jobs                                                   | Profit                      | Job profit, Profit on jobs. The company total is always "Company profit"                   |
+| Work sold on top of a job                                                     | Extra services              | Profit by service                                                                          |
+| WMS orders to ship                                                            | Shipment orders             | Order backlog, Orders (as a page name), Backlog orders                                     |
+| Shipment orders not shipped yet                                               | Open orders                 | Unfulfilled orders, Backlog orders, Total orders                                           |
+| Done WMS orders                                                               | Shipped and canceled orders | Shipped & Canceled Orders                                                                  |
+| WMS kitting work                                                              | Work order                  | Job, Create kit. A WMS "Job" is only a picking job (wave)                                  |
+| A Pulse unit of work                                                          | Job                         | Work order                                                                                 |
+| The carrier                                                                   | FedEx                       | Fedex, FEDEX                                                                               |
 
 Verbs:
 

@@ -143,7 +143,10 @@ export function LabelChip({ label, className }: { readonly label: Label; readonl
   return (
     <span
       style={labelColorStyle(label.color)}
-      className={cn('inline-flex h-6 min-w-0 shrink items-center rounded-sm bg-[var(--lc-subtle)] px-2 text-sm text-fg', className)}
+      className={cn(
+        'inline-flex h-6 min-w-0 shrink items-center rounded-sm bg-[var(--lc-subtle)] px-2 text-sm text-fg',
+        className,
+      )}
     >
       <span aria-hidden className="mr-1.5 size-2 shrink-0 rounded-full bg-[var(--lc-bg)]" />
       <span className="truncate">{label.name || 'Untitled'}</span>
@@ -190,7 +193,12 @@ function DropdownEditor({ ctx }: { readonly ctx: CellRenderContext }) {
 
   const create = async (name: string) => {
     if (!saveLabels) return;
-    const label: Label = { id: newLabelId(labels), name, color: nextLabelColor(labels), position: labels.length };
+    const label: Label = {
+      id: newLabelId(labels),
+      name,
+      color: nextLabelColor(labels),
+      position: labels.length,
+    };
     try {
       await saveLabels(ctx.column, { labels: [...labels, label], reassign: new Map() });
       write([...selected, label.id]);
@@ -214,7 +222,9 @@ function DropdownEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           onCreate={saveLabels ? (name) => void create(name) : undefined}
           onSelect={(labelId) => {
             if (!labelId) return;
-            write(selected.includes(labelId) ? selected.filter((id) => id !== labelId) : [...selected, labelId]);
+            write(
+              selected.includes(labelId) ? selected.filter((id) => id !== labelId) : [...selected, labelId],
+            );
           }}
         />
       )}

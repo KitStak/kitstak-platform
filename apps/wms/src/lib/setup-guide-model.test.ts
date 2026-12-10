@@ -92,9 +92,9 @@ describe('deriveSetupGuide', () => {
   it('keeps the catalog locked behind a client and the first order behind products', () => {
     expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1 }), 'wms_catalog')).toBe('ready');
     expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1 }), 'wms_first_order')).toBe('locked');
-    expect(
-      statusOf(derive({ wms_warehouse: 1, wms_client: 1, wms_catalog: 1 }), 'wms_first_order'),
-    ).toBe('ready');
+    expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1, wms_catalog: 1 }), 'wms_first_order')).toBe(
+      'ready',
+    );
   });
 
   it('marks an explicitly skipped step as skipped', () => {

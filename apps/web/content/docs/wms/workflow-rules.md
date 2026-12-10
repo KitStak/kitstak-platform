@@ -14,29 +14,29 @@ A workflow watches for an event, checks conditions and runs actions. For example
 
 ## Triggers
 
-| Trigger | When it fires |
-| --- | --- |
-| **Shipment Order Created** | Any new order: created in the app, through the API, downloaded from a channel or imported. |
+| Trigger                     | When it fires                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Shipment Order Created**  | Any new order: created in the app, through the API, downloaded from a channel or imported.                |
 | **Shipment Order Imported** | Only orders downloaded from a sales channel or imported from Excel or CSV. Runs before Created workflows. |
-| **Shipment Order Updated** | An open order's header or lines are edited. |
-| **Purchase Order Created** | A purchase order is created in the app, through the API or by import. |
-| **Order Shipped** | Ship confirm marks an order Shipped or Partially Shipped. |
+| **Shipment Order Updated**  | An open order's header or lines are edited.                                                               |
+| **Purchase Order Created**  | A purchase order is created in the app, through the API or by import.                                     |
+| **Order Shipped**           | Ship confirm marks an order Shipped or Partially Shipped.                                                 |
 
 ## Actions
 
-| Action | What it does |
-| --- | --- |
-| **Block Order** | Stops allocation until someone releases it. Optional reason shown to the team. |
-| **Partially Block Order** | Flags the order for review; it can still allocate. |
-| **Set Carrier Service** | Assigns a specific carrier service and clears any preset. |
-| **Set Rate Shopping Preset** | Rate-shops at label time with a preset of the order's client. |
-| **Set Priority** | Changes the order priority used by waves and jobs. |
-| **Add Tag** | Adds a tag; it is created if it doesn't exist. |
-| **Set Warehouse** | Moves the open order to another warehouse. |
-| **Set Shipment Package** | Pre-selects the box packers should use. |
-| **Set Order Type** | Sets the Data Setup order type. |
-| **Add note** | Appends text to the order note. |
-| **Notify Users** | Sends an in-app notification with a link to the order. |
+| Action                       | What it does                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| **Block Order**              | Stops allocation until someone releases it. Optional reason shown to the team. |
+| **Partially Block Order**    | Flags the order for review; it can still allocate.                             |
+| **Set Carrier Service**      | Assigns a specific carrier service and clears any preset.                      |
+| **Set Rate Shopping Preset** | Rate-shops at label time with a preset of the order's client.                  |
+| **Set Priority**             | Changes the order priority used by waves and jobs.                             |
+| **Add Tag**                  | Adds a tag; it is created if it doesn't exist.                                 |
+| **Set Warehouse**            | Moves the open order to another warehouse.                                     |
+| **Set Shipment Package**     | Pre-selects the box packers should use.                                        |
+| **Set Order Type**           | Sets the Data Setup order type.                                                |
+| **Add note**                 | Appends text to the order note.                                                |
+| **Notify Users**             | Sends an in-app notification with a link to the order.                         |
 
 **Purchase Order Created** workflows can only use **Notify Users**. **Order Shipped** workflows can only use **Add Tag** and **Notify Users**.
 
@@ -50,15 +50,15 @@ A workflow watches for an event, checks conditions and runs actions. For example
 6. Test the workflow (see below).
 7. Select **Save**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| Name | For example "Block PO box addresses". Up to 80 characters. | Yes |
-| **Trigger** | The event that runs the workflow. | Yes |
-| **Description** | Why the workflow exists, so the team knows when to release its orders. Up to 500 characters. | No |
-| **Warehouse** | Limits the workflow to one warehouse. Empty means all warehouses. | No |
-| **Client** | Limits it to one client. Empty means all clients. | No |
-| **Active** | Only active workflows run. | No |
-| **Stop processing** | When this workflow matches, later workflows are skipped. | No |
+| Field               | What it does                                                                                 | Required |
+| ------------------- | -------------------------------------------------------------------------------------------- | -------- |
+| Name                | For example "Block PO box addresses". Up to 80 characters.                                   | Yes      |
+| **Trigger**         | The event that runs the workflow.                                                            | Yes      |
+| **Description**     | Why the workflow exists, so the team knows when to release its orders. Up to 500 characters. | No       |
+| **Warehouse**       | Limits the workflow to one warehouse. Empty means all warehouses.                            | No       |
+| **Client**          | Limits it to one client. Empty means all clients.                                            | No       |
+| **Active**          | Only active workflows run.                                                                   | No       |
+| **Stop processing** | When this workflow matches, later workflows are skipped.                                     | No       |
 
 A workflow needs at least one action, up to 20, and up to 50 conditions. If an active workflow has no conditions and no warehouse or client, KitStak warns "This workflow will change every order in every warehouse" before you save.
 

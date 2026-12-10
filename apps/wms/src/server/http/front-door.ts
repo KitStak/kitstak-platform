@@ -38,10 +38,15 @@ export interface FrontDoorFacts {
 }
 
 /** PURE. The Portal address to send this page request to, or null to render the WMS page. */
-export function frontDoorDecision(pathname: string, params: URLSearchParams, facts: FrontDoorFacts): string | null {
+export function frontDoorDecision(
+  pathname: string,
+  params: URLSearchParams,
+  facts: FrontDoorFacts,
+): string | null {
   if (pathname === FORGOT_PASSWORD_PATH) return portalForgotPasswordUrl(facts.portalUrl, facts.appUrl);
   if (pathname !== LOGIN_PATH) return null;
-  if (params.get(LOCAL_SIGN_IN_PARAM) === '1' || params.get(FROM_PORTAL_PARAM) === FROM_PORTAL_VALUE) return null;
+  if (params.get(LOCAL_SIGN_IN_PARAM) === '1' || params.get(FROM_PORTAL_PARAM) === FROM_PORTAL_VALUE)
+    return null;
   if (params.has('sso_error')) return null;
   if (facts.ssoEnabled || facts.hasValidSession) return null;
   return portalSignInUrl({
@@ -63,10 +68,16 @@ export function isFrontDoorPath(pathname: string): boolean {
  * sign on then counts as off and the session as missing, which sends the person to the Portal,
  * where every way in still works.
  */
-export async function frontDoorRedirectFor(pathname: string, params: URLSearchParams, headers: Headers, hasSessionCookie: boolean): Promise<string | null> {
+export async function frontDoorRedirectFor(
+  pathname: string,
+  params: URLSearchParams,
+  headers: Headers,
+  hasSessionCookie: boolean,
+): Promise<string | null> {
   if (!isFrontDoorPath(pathname)) return null;
   const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || null;
-  const appUrl = process.env.BETTER_AUTH_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
+  const appUrl =
+    process.env.BETTER_AUTH_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
   let ssoEnabled = false;
   let hasValidSession = false;
   // The Portal sent a signed in person here on their way to a WMS page. When the WMS opens for
@@ -96,7 +107,8 @@ export async function frontDoorRedirectFor(pathname: string, params: URLSearchPa
       try {
         const { getWmsAuth } = await import('@/server/auth/auth');
         const auth = await getWmsAuth();
-        hasValidSession = (await auth.api.getSession({ headers, query: { disableCookieCache: true } })) !== null;
+        hasValidSession =
+          (await auth.api.getSession({ headers, query: { disableCookieCache: true } })) !== null;
       } catch {
         hasValidSession = false;
       }

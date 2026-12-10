@@ -7,5 +7,9 @@ import { invalid } from '@/server/errors';
 export const GET = apiRoute(async ({ ctx, searchParams }) => {
   const jobTypeId = uuidParam(searchParams, 'jobType');
   if (!jobTypeId) throw invalid('Pick a job type first.');
-  return suggestStandard(ctx, { jobTypeId, clientId: uuidParam(searchParams, 'client'), laborClassId: uuidParam(searchParams, 'laborClass') });
+  return suggestStandard(ctx, {
+    jobTypeId,
+    clientId: uuidParam(searchParams, 'client'),
+    laborClassId: uuidParam(searchParams, 'laborClass'),
+  });
 });

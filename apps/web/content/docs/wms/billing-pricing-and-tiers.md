@@ -1,5 +1,5 @@
 ---
-title: "Fee pricing: per unit, from quantity, tier base and graduated"
+title: 'Fee pricing: per unit, from quantity, tier base and graduated'
 description: Price a fee with one rate, a free allowance, or graduated and tier based ranges, and check the result with the live preview before you save.
 section: Billing
 order: 40
@@ -14,12 +14,12 @@ Every fee except a split month storage fee is priced in its **Charges** section.
 
 ## The four modes
 
-| Mode | What it does | Ranges |
-| --- | --- | --- |
-| **For each unit** | One rate for every unit in the period. | One rate |
-| **From quantity** | Charges only the units above a threshold. | One threshold and one rate |
-| **Tier base** | All units are priced at the rate of the tier the total lands in. | Two or more |
-| **Graduated** | Each unit is priced at the rate of the range it falls in. | Two or more |
+| Mode              | What it does                                                     | Ranges                     |
+| ----------------- | ---------------------------------------------------------------- | -------------------------- |
+| **For each unit** | One rate for every unit in the period.                           | One rate                   |
+| **From quantity** | Charges only the units above a threshold.                        | One threshold and one rate |
+| **Tier base**     | All units are priced at the rate of the tier the total lands in. | Two or more                |
+| **Graduated**     | Each unit is priced at the rate of the range it falls in.        | Two or more                |
 
 New fees start on **For each unit**.
 
@@ -38,34 +38,34 @@ Rates take up to 4 decimals. Quantities take up to 3 decimals, so volume and wei
 Tiers for a receiving fee charged per unit:
 
 | From | Up to (incl.) | Rate |
-| --- | --- | --- |
-| 0 | 100 | 0.30 |
-| 100 | 500 | 0.25 |
-| 500 | and up | 0.20 |
+| ---- | ------------- | ---- |
+| 0    | 100           | 0.30 |
+| 100  | 500           | 0.25 |
+| 500  | and up        | 0.20 |
 
 For 650 units in the period:
 
-| Mode | How it prices 650 units | Total |
-| --- | --- | --- |
-| **Graduated** | 100 x 0.30 + 400 x 0.25 + 150 x 0.20 | 160.00 |
-| **Tier base** | 650 lands in 500 and up, so 650 x 0.20 | 130.00 |
-| **From quantity**, from unit 101 at 0.25 | 650 minus 100 free = 550 x 0.25 | 137.50 |
-| **For each unit** at 0.25 | 650 x 0.25 | 162.50 |
+| Mode                                     | How it prices 650 units                | Total  |
+| ---------------------------------------- | -------------------------------------- | ------ |
+| **Graduated**                            | 100 x 0.30 + 400 x 0.25 + 150 x 0.20   | 160.00 |
+| **Tier base**                            | 650 lands in 500 and up, so 650 x 0.20 | 130.00 |
+| **From quantity**, from unit 101 at 0.25 | 650 minus 100 free = 550 x 0.25        | 137.50 |
+| **For each unit** at 0.25                | 650 x 0.25                             | 162.50 |
 
 Each range starts where the previous one ends. In the example, the second range bills everything above 100, including fractions such as 100.5, at the second rate. The older whole unit form, 1 to 100 then 101 to 500, is also accepted.
 
 ## Rules KitStak enforces
 
-| Message | Meaning |
-| --- | --- |
-| **Add a rate** | The fee has no rate. |
-| **For each unit uses a single rate** | Remove the extra rows. |
-| **From quantity uses a single threshold and rate** | Remove the extra rows. |
-| **Charge from quantity must be 1 or more** | The threshold is 0. |
-| **Charge 2: Up to must be greater than From** | A range ends before it starts. |
-| **Charge 2: only the last charge can be open-ended** | Only the last row can leave **Up to (incl.)** empty. |
-| **Charge 3: should start at 500 (where charge 2 ends)** | Ranges must be continuous. |
-| **Enter a rate greater than 0** | Every rate is zero. |
+| Message                                                 | Meaning                                              |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| **Add a rate**                                          | The fee has no rate.                                 |
+| **For each unit uses a single rate**                    | Remove the extra rows.                               |
+| **From quantity uses a single threshold and rate**      | Remove the extra rows.                               |
+| **Charge from quantity must be 1 or more**              | The threshold is 0.                                  |
+| **Charge 2: Up to must be greater than From**           | A range ends before it starts.                       |
+| **Charge 2: only the last charge can be open-ended**    | Only the last row can leave **Up to (incl.)** empty. |
+| **Charge 3: should start at 500 (where charge 2 ends)** | Ranges must be continuous.                           |
+| **Enter a rate greater than 0**                         | Every rate is zero.                                  |
 
 The numbers in the messages name the row that needs fixing.
 

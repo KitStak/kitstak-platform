@@ -11,7 +11,7 @@ edges are, and how it would fit the apps that already exist, so a later spec sta
 **Crew is the people app.** People, shifts, the time clock, attendance, skills and labor planning, for kitting, 3PL and contract
 packaging floors.
 
-Working tagline (draft): *Staff it. Clock it. Plan it.*
+Working tagline (draft): _Staff it. Clock it. Plan it._
 
 ## 2. Why it belongs in the suite
 
@@ -29,14 +29,14 @@ plan says how many people tomorrow needs.
 
 ## 3. Scope
 
-| Area | What it covers |
-|---|---|
-| **People** | Everyone who works the floor, including people who never sign in: employees, temps from an agency, seasonal hires. Site, labor class, pay type, agency, start date, status, emergency contact. |
-| **Shifts** | Shift templates (first, second, weekend), a weekly schedule by site and area, open shifts, swaps and pickups, publish and notify. |
-| **Time clock** | A shared kiosk on the floor (badge or PIN, optional photo), phone clock in with a site fence, breaks, job and area switches during the shift, supervisor edits with a reason. |
-| **Attendance** | Late, early out, no call no show, a points or occurrence policy, time off requests and balances, the daily "who is here" board. |
-| **Skills** | Certifications with expiry (forklift, reach truck, hazmat), trained on (a kit, a line, a client's program), skill level. Warns before scheduling someone who is not cleared. |
-| **Labor planning** | Hours needed per day from planned work and target pace, compared with hours scheduled. Shows the gap in people, and what calling in temps would cost. |
+| Area               | What it covers                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **People**         | Everyone who works the floor, including people who never sign in: employees, temps from an agency, seasonal hires. Site, labor class, pay type, agency, start date, status, emergency contact. |
+| **Shifts**         | Shift templates (first, second, weekend), a weekly schedule by site and area, open shifts, swaps and pickups, publish and notify.                                                              |
+| **Time clock**     | A shared kiosk on the floor (badge or PIN, optional photo), phone clock in with a site fence, breaks, job and area switches during the shift, supervisor edits with a reason.                  |
+| **Attendance**     | Late, early out, no call no show, a points or occurrence policy, time off requests and balances, the daily "who is here" board.                                                                |
+| **Skills**         | Certifications with expiry (forklift, reach truck, hazmat), trained on (a kit, a line, a client's program), skill level. Warns before scheduling someone who is not cleared.                   |
+| **Labor planning** | Hours needed per day from planned work and target pace, compared with hours scheduled. Shows the gap in people, and what calling in temps would cost.                                          |
 
 ### 3.1 Not in Crew (first pass)
 
@@ -59,22 +59,22 @@ plan says how many people tomorrow needs.
 
 ### 5.1 Flows out
 
-| To | What goes across | Notes |
-|---|---|---|
-| **Pulse** | Approved paid hours per person, day, site and labor class, with overtime split per person per week | Replaces the time punch file. Fills `paid_hours`, `paid_cents` and overtime, which Pulse says "a time punch file from payroll" is the way to get today (4.4, 4.5). The payroll check and "paid time not on any job" then work without typing. |
-| **Pulse** | Job and area switches during a shift | Optional. When people clock onto a job, Pulse can draft production entries' labor hours instead of a supervisor typing people times hours each. |
-| **Ledger** | Approved hours per temp agency and week | Ledger checks the agency's bill against them. "Agency billed 412 hours. Crew recorded 396." |
-| **WMS** | Who is on site and cleared for what | Task assignment can skip people who are not here or not certified (no forklift putaway for someone whose card expired). |
-| **Projects** | Time off and availability | Workload shows who is out. |
+| To           | What goes across                                                                                   | Notes                                                                                                                                                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pulse**    | Approved paid hours per person, day, site and labor class, with overtime split per person per week | Replaces the time punch file. Fills `paid_hours`, `paid_cents` and overtime, which Pulse says "a time punch file from payroll" is the way to get today (4.4, 4.5). The payroll check and "paid time not on any job" then work without typing. |
+| **Pulse**    | Job and area switches during a shift                                                               | Optional. When people clock onto a job, Pulse can draft production entries' labor hours instead of a supervisor typing people times hours each.                                                                                               |
+| **Ledger**   | Approved hours per temp agency and week                                                            | Ledger checks the agency's bill against them. "Agency billed 412 hours. Crew recorded 396."                                                                                                                                                   |
+| **WMS**      | Who is on site and cleared for what                                                                | Task assignment can skip people who are not here or not certified (no forklift putaway for someone whose card expired).                                                                                                                       |
+| **Projects** | Time off and availability                                                                          | Workload shows who is out.                                                                                                                                                                                                                    |
 
 ### 5.2 Flows in
 
-| From | What comes across | Used for |
-|---|---|---|
-| **Projects** Programs and builds | Planned units per run and due dates | Labor planning: units divided by target pace gives hours needed. |
-| **Pulse** | Target pace per job type and actual units per person per hour (4.12) | The pace that turns units into hours, and a check on whether the plan is realistic. |
-| **WMS** | Work orders, inbound receipts and order volume due | Hours needed for receiving, pick and pack, and kit builds on the warehouse side. |
-| **CRM** | Won deals with a start date | An early warning: "3 new programs start in January and need about 14 more people per day." |
+| From                             | What comes across                                                    | Used for                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Projects** Programs and builds | Planned units per run and due dates                                  | Labor planning: units divided by target pace gives hours needed.                           |
+| **Pulse**                        | Target pace per job type and actual units per person per hour (4.12) | The pace that turns units into hours, and a check on whether the plan is realistic.        |
+| **WMS**                          | Work orders, inbound receipts and order volume due                   | Hours needed for receiving, pick and pack, and kit builds on the warehouse side.           |
+| **CRM**                          | Won deals with a start date                                          | An early warning: "3 new programs start in January and need about 14 more people per day." |
 
 ### 5.3 Who owns the rate
 
@@ -96,14 +96,14 @@ gap           = people_needed - people_scheduled
 
 Follows the existing pattern from `docs/integration/BLUEPRINT.md` and the Pulse spec. Nothing here is decided.
 
-| Piece | Proposal |
-|---|---|
-| App | `apps/crew`, package `kitstak-crew`, own Vercel project, dev port 3800 |
-| Schema | `crew`. Temp agencies are vendors, which is a `core` candidate shared with Ledger and WMS |
-| Entitlement | New module key `crew` in `packages/entitlements/src/modules.ts`, counts toward the bundle discount |
-| Bridge | `@kitstak/crew-bridge`: who is on site, approved hours, certifications, read by Pulse, WMS, Projects and Ledger without HTTP |
-| Kiosk | A locked down route that runs on a shared tablet at the door, works through short network drops and syncs punches when back |
-| Roles | Wages, attendance points and personal details are sensitive. A lead sees their crew's schedule and punches, not pay. Admins and payroll see pay |
+| Piece       | Proposal                                                                                                                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| App         | `apps/crew`, package `kitstak-crew`, own Vercel project, dev port 3800                                                                          |
+| Schema      | `crew`. Temp agencies are vendors, which is a `core` candidate shared with Ledger and WMS                                                       |
+| Entitlement | New module key `crew` in `packages/entitlements/src/modules.ts`, counts toward the bundle discount                                              |
+| Bridge      | `@kitstak/crew-bridge`: who is on site, approved hours, certifications, read by Pulse, WMS, Projects and Ledger without HTTP                    |
+| Kiosk       | A locked down route that runs on a shared tablet at the door, works through short network drops and syncs punches when back                     |
+| Roles       | Wages, attendance points and personal details are sensitive. A lead sees their crew's schedule and punches, not pay. Admins and payroll see pay |
 
 ## 7. Works on its own
 

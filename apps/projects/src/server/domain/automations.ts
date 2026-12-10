@@ -7,7 +7,17 @@
 import 'server-only';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
-import { automationRuns, automations, labels, notifications, projects, sections, statuses, tasks, type Automation } from '@/server/db/schema';
+import {
+  automationRuns,
+  automations,
+  labels,
+  notifications,
+  projects,
+  sections,
+  statuses,
+  tasks,
+  type Automation,
+} from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import {
   MAX_AUTOMATION_DEPTH,
@@ -17,7 +27,12 @@ import {
   type EngineRule,
   type TaskEvent,
 } from '@/server/automations/engine';
-import type { AutomationAction, AutomationCondition, AutomationPersonTarget, AutomationTrigger } from '@/lib/automation-types';
+import type {
+  AutomationAction,
+  AutomationCondition,
+  AutomationPersonTarget,
+  AutomationTrigger,
+} from '@/lib/automation-types';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
@@ -48,10 +63,17 @@ function toDTO(row: Automation): AutomationDTO {
 // --- CRUD -----------------------------------------------------------------------------------
 
 /** Rules for one project (its own + org-wide), or every rule in the org when projectId is omitted. */
-export async function listAutomations(ctx: DomainContext, projectId?: string | null): Promise<AutomationDTO[]> {
+export async function listAutomations(
+  ctx: DomainContext,
+  projectId?: string | null,
+): Promise<AutomationDTO[]> {
   if (projectId) await requireProject(ctx, { id: projectId });
   const where = projectId
-    ? and(eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt), or(eq(automations.projectId, projectId), isNull(automations.projectId)))
+    ? and(
+        eq(automations.orgId, ctx.orgId),
+        isNull(automations.deletedAt),
+        or(eq(automations.projectId, projectId), isNull(automations.projectId)),
+      )
     : and(eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt));
   const rows = await db.select().from(automations).where(where).orderBy(desc(automations.createdAt));
   if (projectId) return rows.map(toDTO);
@@ -152,7 +174,12 @@ export async function updateAutomation(
   const [row] = await db.transaction(async (tx) => {
     const updated = await tx.update(automations).set(set).where(eq(automations.id, id)).returning();
     await logActivity(tx, ctx, {
-      verb: patch.enabled !== undefined && Object.keys(patch).length === 1 ? (patch.enabled ? 'automation.enabled' : 'automation.disabled') : 'automation.updated',
+      verb:
+        patch.enabled !== undefined && Object.keys(patch).length === 1
+          ? patch.enabled
+            ? 'automation.enabled'
+            : 'automation.disabled'
+          : 'automation.updated',
       entityType: 'automation',
       entityId: id,
       projectId: current.projectId,
@@ -185,11 +212,19 @@ export async function restoreAutomation(ctx: DomainContext, id: string): Promise
     .where(and(eq(automations.id, id), eq(automations.orgId, ctx.orgId)));
   if (!row) throw notFound('That automation');
   await assertCanManage(ctx, row.projectId);
-  const [restored] = await db.update(automations).set({ deletedAt: null }).where(eq(automations.id, id)).returning();
+  const [restored] = await db
+    .update(automations)
+    .set({ deletedAt: null })
+    .where(eq(automations.id, id))
+    .returning();
   return toDTO(restored);
 }
 
-export async function listAutomationRuns(ctx: DomainContext, automationId: string, limit = 50): Promise<AutomationRunDTO[]> {
+export async function listAutomationRuns(
+  ctx: DomainContext,
+  automationId: string,
+  limit = 50,
+): Promise<AutomationRunDTO[]> {
   const rule = await loadAutomation(ctx, automationId);
   if (rule.projectId) await requireProject(ctx, { id: rule.projectId });
   const rows = await db
@@ -214,10 +249,16 @@ export async function listAutomationRuns(ctx: DomainContext, automationId: strin
  */
 export async function listRecentAutomationRuns(
   ctx: DomainContext,
-  options: { readonly automationId?: string; readonly status?: 'success' | 'failed' | 'skipped'; readonly limit?: number } = {},
+  options: {
+    readonly automationId?: string;
+    readonly status?: 'success' | 'failed' | 'skipped';
+    readonly limit?: number;
+  } = {},
 ): Promise<AutomationRunRowDTO[]> {
   const visible = await listAutomations(ctx);
-  const ids = options.automationId ? visible.filter((rule) => rule.id === options.automationId).map((rule) => rule.id) : visible.map((rule) => rule.id);
+  const ids = options.automationId
+    ? visible.filter((rule) => rule.id === options.automationId).map((rule) => rule.id)
+    : visible.map((rule) => rule.id);
   if (ids.length === 0) return [];
   const byId = new Map(visible.map((rule) => [rule.id, rule]));
   const rows = await db
@@ -272,14 +313,28 @@ export async function describeAutomationRule(
   rule: Pick<AutomationDTO, 'trigger' | 'conditions' | 'actions'>,
 ): Promise<string> {
   const json = JSON.stringify(rule);
-  const ids = [...new Set(json.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [])];
+  const ids = [
+    ...new Set(json.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []),
+  ];
   if (ids.length === 0) return describeAutomation(rule);
   const [statusRows, labelRows, sectionRows, people, projectRows] = await Promise.all([
-    db.select({ id: statuses.id, name: statuses.name }).from(statuses).where(and(eq(statuses.orgId, ctx.orgId), inArray(statuses.id, ids))),
-    db.select({ id: labels.id, name: labels.name }).from(labels).where(and(eq(labels.orgId, ctx.orgId), inArray(labels.id, ids))),
-    db.select({ id: sections.id, name: sections.name }).from(sections).where(and(eq(sections.orgId, ctx.orgId), inArray(sections.id, ids))),
+    db
+      .select({ id: statuses.id, name: statuses.name })
+      .from(statuses)
+      .where(and(eq(statuses.orgId, ctx.orgId), inArray(statuses.id, ids))),
+    db
+      .select({ id: labels.id, name: labels.name })
+      .from(labels)
+      .where(and(eq(labels.orgId, ctx.orgId), inArray(labels.id, ids))),
+    db
+      .select({ id: sections.id, name: sections.name })
+      .from(sections)
+      .where(and(eq(sections.orgId, ctx.orgId), inArray(sections.id, ids))),
     getPeople(ids),
-    db.select({ id: projects.id, name: projects.name }).from(projects).where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids))),
+    db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids))),
   ]);
   const map = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
   const proj = map(projectRows);
@@ -367,7 +422,14 @@ async function applyAction(
   // Lazy imports avoid a module cycle (tasks.ts → automations.ts → tasks.ts).
   const taskApi = await import('./tasks');
   const [row] = await db
-    .select({ number: tasks.number, title: tasks.title, projectId: tasks.projectId, parentTaskId: tasks.parentTaskId, key: projects.key, projectName: projects.name })
+    .select({
+      number: tasks.number,
+      title: tasks.title,
+      projectId: tasks.projectId,
+      parentTaskId: tasks.parentTaskId,
+      key: projects.key,
+      projectName: projects.name,
+    })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(eq(tasks.id, taskId));
@@ -409,11 +471,16 @@ async function applyAction(
       const taskLabel = `${label} ${row.title}`;
       let statusName: string | null = null;
       if (!action.message && event?.type === 'status_changed') {
-        const [status] = await db.select({ name: statuses.name }).from(statuses).where(eq(statuses.id, event.task.statusId));
+        const [status] = await db
+          .select({ name: statuses.name })
+          .from(statuses)
+          .where(eq(statuses.id, event.task.statusId));
         statusName = status?.name ?? null;
       }
       // Headline says what happened; the rule name is the secondary line.
-      const title = action.message ? fill(action.message, taskLabel, row.projectName, event) : automationEventHeadline(event, taskLabel, statusName);
+      const title = action.message
+        ? fill(action.message, taskLabel, row.projectName, event)
+        : automationEventHeadline(event, taskLabel, statusName);
       // Due-date rules share the built-in reminder's kind, so one overdue task gives one inbox
       // item per person per day: skip anyone already reminded today (ensureDueReminders does the
       // same check the other way round).
@@ -482,8 +549,18 @@ async function applyAction(
           ? null
           : action.assignTo === 'user'
             ? (action.userId ?? null)
-            : ((await resolvePeople(action.assignTo === 'reporter' ? 'reporter' : 'assignee', undefined, taskId, originalCtx))[0] ?? null);
-      const title = (cleanText(fill(action.title.replaceAll('{task}', row.title), label, row.projectName, event)) ?? `Follow up on ${row.title}`).slice(0, 500);
+            : ((
+                await resolvePeople(
+                  action.assignTo === 'reporter' ? 'reporter' : 'assignee',
+                  undefined,
+                  taskId,
+                  originalCtx,
+                )
+              )[0] ?? null);
+      const title = (
+        cleanText(fill(action.title.replaceAll('{task}', row.title), label, row.projectName, event)) ??
+        `Follow up on ${row.title}`
+      ).slice(0, 500);
       const created = await taskApi.createTask(autoCtx, {
         projectId: action.projectId ?? row.projectId,
         title,
@@ -498,17 +575,33 @@ async function applyAction(
 }
 
 /** Evaluate and execute rules for task events. Safe to call after any committed mutation. */
-export async function runAutomationsForEvents(ctx: DomainContext, events: readonly TaskEvent[]): Promise<void> {
+export async function runAutomationsForEvents(
+  ctx: DomainContext,
+  events: readonly TaskEvent[],
+): Promise<void> {
   const depth = ctx.automationDepth ?? 0;
   if (depth >= MAX_AUTOMATION_DEPTH || events.length === 0) return;
   const rules = await rulesFor(ctx, [...new Set(events.map((event) => event.task.projectId))]);
   if (rules.length === 0) return;
   const today = todayIso();
-  const autoCtx: DomainContext = { ...ctx, actorKind: 'automation', userName: 'Automation', automationDepth: depth + 1 };
+  const autoCtx: DomainContext = {
+    ...ctx,
+    actorKind: 'automation',
+    userName: 'Automation',
+    automationDepth: depth + 1,
+  };
   const names = new Map(
-    (await db.select({ id: automations.id, name: automations.name }).from(automations).where(inArray(automations.id, rules.map((r) => r.id)))).map(
-      (r) => [r.id, r.name],
-    ),
+    (
+      await db
+        .select({ id: automations.id, name: automations.name })
+        .from(automations)
+        .where(
+          inArray(
+            automations.id,
+            rules.map((r) => r.id),
+          ),
+        )
+    ).map((r) => [r.id, r.name]),
   );
   for (const event of events) {
     const planned = planAutomations(event, rules, today);
@@ -525,7 +618,10 @@ export async function runAutomationsForEvents(ctx: DomainContext, events: readon
           and(
             eq(automationRuns.orgId, ctx.orgId),
             byRun ? undefined : eq(automationRuns.taskId, event.task.id),
-            inArray(automationRuns.automationId, planned.map((p) => p.ruleId)),
+            inArray(
+              automationRuns.automationId,
+              planned.map((p) => p.ruleId),
+            ),
             sql`${automationRuns.detail} ->> 'dedupe' = ${event.dedupeKey}`,
           ),
         );
@@ -535,7 +631,10 @@ export async function runAutomationsForEvents(ctx: DomainContext, events: readon
       if (alreadyRan.has(run.ruleId)) continue;
       // A rule's own changes never set it off again (no loops like "subtask created → add subtask").
       if (ctx.automationChain?.includes(run.ruleId)) continue;
-      const runCtx: DomainContext = { ...autoCtx, automationChain: [...(ctx.automationChain ?? []), run.ruleId] };
+      const runCtx: DomainContext = {
+        ...autoCtx,
+        automationChain: [...(ctx.automationChain ?? []), run.ruleId],
+      };
       const ruleName = names.get(run.ruleId) ?? 'Automation';
       const summaries: string[] = [];
       let status: 'success' | 'failed' = 'success';

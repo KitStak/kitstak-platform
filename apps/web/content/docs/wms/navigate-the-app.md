@@ -41,12 +41,12 @@ Your choice is remembered on this device.
 
 ## Header tools
 
-| Tool | What it does |
-| --- | --- |
-| **Transactions** | Shows exports, imports and bulk operations running in the background, with status **Queued**, **Started**, **Completed** or **Error**. Download finished files here. |
-| **Printers** | Assigns a barcode printer and a laser printer per warehouse. Select **Test label** to check the barcode printer, then **Save**. Needs the Direct Print agent on your computer. |
-| **Help center** | Opens the help panel with guides and articles for the page you are on. |
-| **Notifications** | Shows recent notifications with an unread count. Select **Mark all read**, or **View all notifications** for the full list. |
+| Tool              | What it does                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Transactions**  | Shows exports, imports and bulk operations running in the background, with status **Queued**, **Started**, **Completed** or **Error**. Download finished files here.           |
+| **Printers**      | Assigns a barcode printer and a laser printer per warehouse. Select **Test label** to check the barcode printer, then **Save**. Needs the Direct Print agent on your computer. |
+| **Help center**   | Opens the help panel with guides and articles for the page you are on.                                                                                                         |
+| **Notifications** | Shows recent notifications with an unread count. Select **Mark all read**, or **View all notifications** for the full list.                                                    |
 
 ## Your account menu
 
@@ -58,19 +58,19 @@ In **My settings** you choose the date, time and number formats used in every gr
 
 Press `?` to see every shortcut. The most used ones:
 
-| Keys | Goes to |
-| --- | --- |
-| `G` then `D` | Dashboard |
-| `G` then `R` | Receiving (purchase orders) |
-| `G` then `I` | Inventory |
-| `G` then `P` | Products |
-| `G` then `L` | Locations |
-| `G` then `O` | Shipment orders |
-| `G` then `J` | Jobs |
-| `G` then `C` | Clients |
-| `G` then `T` | Reports |
-| `G` then `S` | Settings |
-| `Esc` | Closes a dialog, menu or drawer |
+| Keys         | Goes to                         |
+| ------------ | ------------------------------- |
+| `G` then `D` | Dashboard                       |
+| `G` then `R` | Receiving (purchase orders)     |
+| `G` then `I` | Inventory                       |
+| `G` then `P` | Products                        |
+| `G` then `L` | Locations                       |
+| `G` then `O` | Shipment orders                 |
+| `G` then `J` | Jobs                            |
+| `G` then `C` | Clients                         |
+| `G` then `T` | Reports                         |
+| `G` then `S` | Settings                        |
+| `Esc`        | Closes a dialog, menu or drawer |
 
 Shortcuts are ignored while you type in a field.
 

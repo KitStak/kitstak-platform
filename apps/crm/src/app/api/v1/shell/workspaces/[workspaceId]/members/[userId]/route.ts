@@ -9,7 +9,10 @@ import { svc, uuidParams } from '../../../../../_lib/route-helpers';
 const params = uuidParams('workspaceId', 'userId');
 const audit = {
   action: 'workspace.members_changed',
-  target: (ctx: { params: unknown }) => ({ type: 'workspace', id: (ctx.params as { workspaceId: string }).workspaceId }),
+  target: (ctx: { params: unknown }) => ({
+    type: 'workspace',
+    id: (ctx.params as { workspaceId: string }).workspaceId,
+  }),
 };
 
 /** Change a member's workspace role (owner / member). */

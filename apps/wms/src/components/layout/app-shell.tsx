@@ -109,7 +109,11 @@ export function useShellPlan(): ShellPlan | null {
  * WMS screens that are a form from the first pixel: every "new" screen (orders, returns, receipts,
  * products, workflows, billing forms, printouts) and the file import screens.
  */
-const WMS_WRITE_PATHS: readonly (string | RegExp)[] = [/\/new$/, /^\/imports\/[^/]+$/, /^\/receiving\/import$/];
+const WMS_WRITE_PATHS: readonly (string | RegExp)[] = [
+  /\/new$/,
+  /^\/imports\/[^/]+$/,
+  /^\/receiving\/import$/,
+];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). The WMS has hundreds of create
@@ -242,7 +246,14 @@ export function AppShell({
   readonly permissions: readonly string[];
   readonly initialContext?: InitialShellContext | null;
   readonly activeApps?: readonly string[] | null;
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
+  readonly entitledApps?: {
+    readonly crm: boolean;
+    readonly wms: boolean;
+    readonly projects: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   readonly passwordChange?: 'reset' | 'expired' | null;
   readonly idleMinutes?: number | null;
   /** The organization whose warehouse is open, and the others the user can switch to. */
@@ -261,28 +272,28 @@ export function AppShell({
       entitledApps={entitledApps}
     >
       <ShellPlanContext.Provider value={plan ?? null}>
-      <PreferencesBoundary>
-        <div className="flex min-h-screen flex-col">
-          <a
-            href="#main-content"
-            className="sr-only z-50 rounded bg-surface px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-          >
-            Skip to content
-          </a>
-          <TopBar org={org} orgs={orgs} plan={plan} />
-          {/* Trial, payment and view only notices: above the page, never over content. */}
-          <PlanBanner notice={plan?.notice ?? null} dismissible className="print:hidden" />
-          <PlanViewOnly plan={plan} />
-          {/* lg:pr-6 reserves a gutter as wide as the fixed (w-6) "Feedback" side tab so it never covers grid action columns. */}
-          <main id="main-content" className="flex min-h-0 flex-1 flex-col lg:pr-6 print:pr-0">
-            <SetupCallout />
-            <PasswordChangeGate reason={passwordChange}>
-              <PlanPage plan={plan}>{children}</PlanPage>
-            </PasswordChangeGate>
-          </main>
-          <IdleSignOut minutes={idleMinutes} />
-        </div>
-      </PreferencesBoundary>
+        <PreferencesBoundary>
+          <div className="flex min-h-screen flex-col">
+            <a
+              href="#main-content"
+              className="sr-only z-50 rounded bg-surface px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+            >
+              Skip to content
+            </a>
+            <TopBar org={org} orgs={orgs} plan={plan} />
+            {/* Trial, payment and view only notices: above the page, never over content. */}
+            <PlanBanner notice={plan?.notice ?? null} dismissible className="print:hidden" />
+            <PlanViewOnly plan={plan} />
+            {/* lg:pr-6 reserves a gutter as wide as the fixed (w-6) "Feedback" side tab so it never covers grid action columns. */}
+            <main id="main-content" className="flex min-h-0 flex-1 flex-col lg:pr-6 print:pr-0">
+              <SetupCallout />
+              <PasswordChangeGate reason={passwordChange}>
+                <PlanPage plan={plan}>{children}</PlanPage>
+              </PasswordChangeGate>
+            </main>
+            <IdleSignOut minutes={idleMinutes} />
+          </div>
+        </PreferencesBoundary>
       </ShellPlanContext.Provider>
     </ShellProvider>
   );

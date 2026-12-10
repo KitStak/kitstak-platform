@@ -28,7 +28,9 @@ export function openWorkCount(work: Pick<LinkedWork, 'projects' | 'tasks'>): num
   return inProjects + work.tasks.filter((task) => !task.done && !projectIds.has(task.projectId)).length;
 }
 
-export function projectsHealthSummary(projects: readonly BridgeProject[]): { label: string; worst: BridgeHealth } | null {
+export function projectsHealthSummary(
+  projects: readonly BridgeProject[],
+): { label: string; worst: BridgeHealth } | null {
   const live = projects.filter((project) => !project.archived && project.status !== 'completed');
   const list = live.length > 0 ? live : projects;
   if (list.length === 0) return null;
@@ -62,7 +64,11 @@ export function ProjectsHealthLine({
       data-testid="crm-projects-health"
     >
       <ProjectsMark size={12} />
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: HEALTH_DOT[summary.worst] }} />
+      <span
+        aria-hidden
+        className="size-2 shrink-0 rounded-full"
+        style={{ background: HEALTH_DOT[summary.worst] }}
+      />
       <span className="truncate">
         {summary.label}
         {openTasks > 0 ? ` · ${openTasks} open ${openTasks === 1 ? 'task' : 'tasks'}` : ''}

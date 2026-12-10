@@ -13,7 +13,10 @@ import type { ImportRowPayload } from '../lib/types';
 import { cn } from '@/components/ui';
 import { ScrollFade } from './scroll-fade';
 
-class CellBoundary extends Component<{ readonly fallback: ReactNode; readonly children: ReactNode }, { failed: boolean }> {
+class CellBoundary extends Component<
+  { readonly fallback: ReactNode; readonly children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -50,7 +53,13 @@ export function previewWidth(type: ColumnDto['type']): number {
   return PREVIEW_WIDTH[type] ?? 160;
 }
 
-function toColumnDto(key: string, title: string, type: ColumnDto['type'], settings: unknown, index: number): ColumnDto {
+function toColumnDto(
+  key: string,
+  title: string,
+  type: ColumnDto['type'],
+  settings: unknown,
+  index: number,
+): ColumnDto {
   return {
     id: `preview-${key}`,
     boardId: 'preview',
@@ -80,7 +89,13 @@ export function ImportPreview({ plan, rows, terminology, nameTitle, users }: Imp
     () => [
       toColumnDto('name', nameTitle || terminology, 'name', {}, 0),
       ...plan.columns.map((entry, index) =>
-        toColumnDto(entry.column.key, entry.column.title, entry.column.type, entry.column.settings, index + 1),
+        toColumnDto(
+          entry.column.key,
+          entry.column.title,
+          entry.column.type,
+          entry.column.settings,
+          index + 1,
+        ),
       ),
     ],
     [plan, nameTitle, terminology],
@@ -95,7 +110,9 @@ export function ImportPreview({ plan, rows, terminology, nameTitle, users }: Imp
         parentItemId: null,
         name: row.name,
         position: String(row.row),
-        values: Object.fromEntries(Object.entries(row.values).filter(([, value]) => value !== null)) as ItemDto['values'],
+        values: Object.fromEntries(
+          Object.entries(row.values).filter(([, value]) => value !== null),
+        ) as ItemDto['values'],
         computed: {},
         subitemCount: 0,
         updateCount: 0,
@@ -124,15 +141,35 @@ export function ImportPreview({ plan, rows, terminology, nameTitle, users }: Imp
       ? 'sticky left-0 z-[2] shadow-[1px_0_0_var(--border-subtle)] transition-shadow duration-[var(--duration-fast)] ease-out group-data-[scrolled=true]/scroll:shadow-[1px_0_0_var(--border-subtle),6px_0_8px_-4px_rgb(0_0_0/0.18)]'
       : '';
   return (
-    <div className="overflow-hidden rounded-lg border border-border-subtle bg-panel" data-testid="import-preview">
-      <ScrollFade label="Import preview, scroll sideways for more columns" startInset={columns[0] ? previewWidth(columns[0].type) : 0}>
-        <div role="grid" aria-label="Import preview" aria-readonly="true" aria-rowcount={items.length + 1} aria-colcount={columns.length} className="w-max min-w-full">
-          <div role="row" className="grid border-b border-border-subtle bg-sunken" style={{ gridTemplateColumns: template }}>
+    <div
+      className="overflow-hidden rounded-lg border border-border-subtle bg-panel"
+      data-testid="import-preview"
+    >
+      <ScrollFade
+        label="Import preview, scroll sideways for more columns"
+        startInset={columns[0] ? previewWidth(columns[0].type) : 0}
+      >
+        <div
+          role="grid"
+          aria-label="Import preview"
+          aria-readonly="true"
+          aria-rowcount={items.length + 1}
+          aria-colcount={columns.length}
+          className="w-max min-w-full"
+        >
+          <div
+            role="row"
+            className="grid border-b border-border-subtle bg-sunken"
+            style={{ gridTemplateColumns: template }}
+          >
             {columns.map((column, index) => (
               <div
                 key={column.key}
                 role="columnheader"
-                className={cn('flex h-9 items-center truncate border-r border-border-subtle bg-sunken px-3 text-sm font-semibold text-fg-secondary last:border-r-0', sticky(index))}
+                className={cn(
+                  'flex h-9 items-center truncate border-r border-border-subtle bg-sunken px-3 text-sm font-semibold text-fg-secondary last:border-r-0',
+                  sticky(index),
+                )}
                 title={column.title}
               >
                 {column.title}
@@ -147,7 +184,13 @@ export function ImportPreview({ plan, rows, terminology, nameTitle, users }: Imp
               style={{ gridTemplateColumns: template }}
             >
               {columns.map((column, index) => (
-                <div key={column.key} className={cn('min-w-0 border-r border-border-subtle bg-panel last:border-r-0', sticky(index))}>
+                <div
+                  key={column.key}
+                  className={cn(
+                    'min-w-0 border-r border-border-subtle bg-panel last:border-r-0',
+                    sticky(index),
+                  )}
+                >
                   <CellBoundary
                     fallback={
                       <div role="gridcell" className="flex h-9 items-center truncate px-3 text-base text-fg">

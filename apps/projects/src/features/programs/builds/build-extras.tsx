@@ -6,15 +6,53 @@
  * `CardExtrasProvider`.
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Ban, Boxes, CalendarDays, ClipboardPen, GripVertical, Hash, Lock, Shapes, Trash2 } from 'lucide-react';
+import {
+  Ban,
+  Boxes,
+  CalendarDays,
+  ClipboardPen,
+  GripVertical,
+  Hash,
+  Lock,
+  Shapes,
+  Trash2,
+} from 'lucide-react';
 import { TASK_MIME } from '@/features/timeline/unscheduled-tray';
-import { formatCents, formatQty, formatUnitPrice, fromScaled, quantityToScaled, unitLabel } from '@kitstak/programs-engine';
-import { Badge, Button, cn, ProgressBar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IsoDatePicker, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui';
+import {
+  formatCents,
+  formatQty,
+  formatUnitPrice,
+  fromScaled,
+  quantityToScaled,
+  unitLabel,
+} from '@kitstak/programs-engine';
+import {
+  Badge,
+  Button,
+  cn,
+  ProgressBar,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  IsoDatePicker,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+} from '@/components/ui';
 import { PLANNED_FROM_LABELS, PRICE_SOURCE_LABELS } from '@/lib/constants';
 import { useProgramRuns } from '@/lib/hooks/use-programs';
 import type { BuildBlockDTO, IsoDate, RunDTO } from '@/lib/program-types';
 import type { TaskSummary } from '@/lib/types';
-import type { CardExtrasValue, ExtraDisplay, ExtraFilterCategory, ExtraGrouping, ExtraLane, ExtraOrder } from '@/features/views/card-extras';
+import type {
+  CardExtrasValue,
+  ExtraDisplay,
+  ExtraFilterCategory,
+  ExtraGrouping,
+  ExtraLane,
+  ExtraOrder,
+} from '@/features/views/card-extras';
 import type { ColumnDef } from '@/features/table/table-columns';
 import { BarButton } from '@/features/views/bulk-bar';
 import { useCurrentProgram } from '../program-context';
@@ -54,17 +92,14 @@ import { OutputCell } from '../kit/output-cell';
 function BuildBadges({ build }: { readonly build: BuildBlockDTO }) {
   return (
     <>
-      {build.unplanned ? (
-        <Badge tone="info">
-          Unplanned
-        </Badge>
-      ) : null}
+      {build.unplanned ? <Badge tone="info">Unplanned</Badge> : null}
       {build.closedShort ? (
         <Tooltip content={build.closeReason ? `Closed short: ${build.closeReason}` : 'Closed short of plan'}>
-          <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus">
-            <Badge tone="warning">
-              Closed short
-            </Badge>
+          <span
+            tabIndex={0}
+            className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <Badge tone="warning">Closed short</Badge>
           </span>
         </Tooltip>
       ) : null}
@@ -80,28 +115,51 @@ function rateText(build: BuildBlockDTO, unitSingular: string): string | null {
 }
 
 /** Build facts on a board card, under the title. `show` follows Display > Show. */
-export function BuildCardFacts({ task, show = SHOW_ALL }: { readonly task: TaskSummary; readonly show?: BuildShow }) {
+export function BuildCardFacts({
+  task,
+  show = SHOW_ALL,
+}: {
+  readonly task: TaskSummary;
+  readonly show?: BuildShow;
+}) {
   const { unit, moneyHidden, key, variantById } = useCurrentProgram();
   const build = buildOf(task);
   if (!build) return null;
-  const sku = show.sku && build.variantId ? variantById.get(build.variantId)?.sku ?? null : null;
+  const sku = show.sku && build.variantId ? (variantById.get(build.variantId)?.sku ?? null) : null;
   const rate = show.rate && !moneyHidden ? rateText(build, unit.singular) : null;
-  const revenue = show.revenue && !moneyHidden && build.revenueCents !== null && build.revenueCents !== '0' ? build.revenueCents : null;
+  const revenue =
+    show.revenue && !moneyHidden && build.revenueCents !== null && build.revenueCents !== '0'
+      ? build.revenueCents
+      : null;
   const chipRow = (show.variant && build.variantName) || sku || build.unplanned || build.closedShort;
   return (
     <div className="flex flex-col gap-1.5" data-testid="build-card-facts">
       {chipRow ? (
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {show.variant && build.variantName ? <VariantChip name={build.variantName} color={build.variantColor} sku={sku ?? undefined} /> : sku ? <span className="font-key text-2xs text-fg-muted">{sku}</span> : null}
+          {show.variant && build.variantName ? (
+            <VariantChip name={build.variantName} color={build.variantColor} sku={sku ?? undefined} />
+          ) : sku ? (
+            <span className="font-key text-2xs text-fg-muted">{sku}</span>
+          ) : null}
           <BuildBadges build={build} />
         </div>
       ) : null}
       {show.qty || revenue || rate || build.locked ? (
         <div className="flex min-w-0 items-center justify-between gap-2">
-          {show.qty ? <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} /> : <span />}
+          {show.qty ? (
+            <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} />
+          ) : (
+            <span />
+          )}
           <span className="flex shrink-0 items-center gap-1.5 text-2xs text-fg-muted">
-            {build.locked ? <LockIcon reason="This day is closed. Output and prices on it cannot change." /> : null}
-            {rate ? <span className="tabular-nums" data-testid="card-rate">{rate}</span> : null}
+            {build.locked ? (
+              <LockIcon reason="This day is closed. Output and prices on it cannot change." />
+            ) : null}
+            {rate ? (
+              <span className="tabular-nums" data-testid="card-rate">
+                {rate}
+              </span>
+            ) : null}
             {revenue ? <MoneyText cents={revenue} className="font-medium text-fg-secondary" /> : null}
           </span>
         </div>
@@ -112,22 +170,49 @@ export function BuildCardFacts({ task, show = SHOW_ALL }: { readonly task: TaskS
 }
 
 /** List row cells: variant, qty progress, rate and revenue (each follows Display > Show). */
-export function BuildRowCells({ task, show = SHOW_ALL }: { readonly task: TaskSummary; readonly show?: BuildShow }) {
+export function BuildRowCells({
+  task,
+  show = SHOW_ALL,
+}: {
+  readonly task: TaskSummary;
+  readonly show?: BuildShow;
+}) {
   const { unit, moneyHidden, variantById } = useCurrentProgram();
   const build = buildOf(task);
-  const sku = show.sku && build?.variantId ? variantById.get(build.variantId)?.sku ?? null : null;
+  const sku = show.sku && build?.variantId ? (variantById.get(build.variantId)?.sku ?? null) : null;
   return (
     <>
       {show.variant || show.sku ? (
         <span className="flex w-36 shrink-0 items-center gap-1 px-1 max-lg:hidden">
-          {show.variant && build?.variantName ? <VariantChip name={build.variantName} color={build.variantColor} sku={sku ?? undefined} className="max-w-full" /> : sku ? <span className="truncate font-key text-xs text-fg-muted">{sku}</span> : null}
+          {show.variant && build?.variantName ? (
+            <VariantChip
+              name={build.variantName}
+              color={build.variantColor}
+              sku={sku ?? undefined}
+              className="max-w-full"
+            />
+          ) : sku ? (
+            <span className="truncate font-key text-xs text-fg-muted">{sku}</span>
+          ) : null}
           {build ? <BuildBadges build={build} /> : null}
         </span>
       ) : null}
-      {show.qty ? <span className="flex w-44 shrink-0 items-center px-1 max-md:w-auto">{build ? <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} /> : null}</span> : null}
-      {show.rate && !moneyHidden ? <span className="flex w-24 shrink-0 items-center justify-end px-1 text-xs text-fg-secondary tabular-nums max-xl:hidden">{build ? rateText(build, unit.singular) : null}</span> : null}
+      {show.qty ? (
+        <span className="flex w-44 shrink-0 items-center px-1 max-md:w-auto">
+          {build ? <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} /> : null}
+        </span>
+      ) : null}
+      {show.rate && !moneyHidden ? (
+        <span className="flex w-24 shrink-0 items-center justify-end px-1 text-xs text-fg-secondary tabular-nums max-xl:hidden">
+          {build ? rateText(build, unit.singular) : null}
+        </span>
+      ) : null}
       {show.revenue && !moneyHidden ? (
-        <span className="flex w-24 shrink-0 items-center justify-end px-1 text-sm text-fg-secondary max-xl:hidden">{build?.revenueCents && build.revenueCents !== '0' ? <MoneyText cents={build.revenueCents} /> : null}</span>
+        <span className="flex w-24 shrink-0 items-center justify-end px-1 text-sm text-fg-secondary max-xl:hidden">
+          {build?.revenueCents && build.revenueCents !== '0' ? (
+            <MoneyText cents={build.revenueCents} />
+          ) : null}
+        </span>
       ) : null}
     </>
   );
@@ -137,10 +222,14 @@ function RowCellsHeader({ show = SHOW_ALL }: { readonly show?: BuildShow }) {
   const { moneyHidden } = useCurrentProgram();
   return (
     <>
-      {show.variant || show.sku ? <span className="w-36 pl-1.5 max-lg:hidden">{show.variant ? 'Variant' : 'SKU'}</span> : null}
+      {show.variant || show.sku ? (
+        <span className="w-36 pl-1.5 max-lg:hidden">{show.variant ? 'Variant' : 'SKU'}</span>
+      ) : null}
       {show.qty ? <span className="w-44 pl-1.5 max-md:hidden">Built</span> : null}
       {show.rate && !moneyHidden ? <span className="w-24 pr-1 text-right max-xl:hidden">Rate</span> : null}
-      {show.revenue && !moneyHidden ? <span className="w-24 pr-1 text-right max-xl:hidden">Revenue</span> : null}
+      {show.revenue && !moneyHidden ? (
+        <span className="w-24 pr-1 text-right max-xl:hidden">Revenue</span>
+      ) : null}
     </>
   );
 }
@@ -187,17 +276,29 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
     const numberOf = (task: TaskSummary) => Number(task.key.split('-').at(-1)) || 0;
     return tasks
       .filter((task) => buildOf(task))
-      .sort((a, b) => (rank.get(buildOf(a)!.variantId ?? '') ?? 999) - (rank.get(buildOf(b)!.variantId ?? '') ?? 999) || numberOf(a) - numberOf(b));
+      .sort(
+        (a, b) =>
+          (rank.get(buildOf(a)!.variantId ?? '') ?? 999) - (rank.get(buildOf(b)!.variantId ?? '') ?? 999) ||
+          numberOf(a) - numberOf(b),
+      );
   }, [tasks, variants]);
   const entries = Object.entries(values)
     .map(([buildId, text]) => ({ buildId, read: readQty(text) }))
     .filter((entry) => entry.read.ok && entry.read.qty !== null)
-    .map((entry) => ({ buildId: entry.buildId, mode: 'add' as const, qty: (entry.read as { qty: string }).qty }));
+    .map((entry) => ({
+      buildId: entry.buildId,
+      mode: 'add' as const,
+      qty: (entry.read as { qty: string }).qty,
+    }));
   const totals = totalsOf(builds);
   const save = async () => {
     setBusy(true);
     const units = entries.reduce((sum, entry) => sum + quantityToScaled(entry.qty), BigInt(0));
-    const ok = await log(date, entries, `Logged ${unitLabel(fromScaled(units, 3), unit)} on ${entries.length} ${entries.length === 1 ? 'build' : 'builds'}`);
+    const ok = await log(
+      date,
+      entries,
+      `Logged ${unitLabel(fromScaled(units, 3), unit)} on ${entries.length} ${entries.length === 1 ? 'build' : 'builds'}`,
+    );
     setBusy(false);
     if (ok) setValues({});
   };
@@ -209,11 +310,18 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
           <p className="text-sm font-semibold text-fg">{dayLabel(date)}</p>
           <p className="text-xs text-fg-muted tabular-nums">
             {qtyOfText(totals.built, totals.planned, unit)} · {doneOfText(totals.done, totals.builds, 'done')}
-            {!moneyHidden && totals.revenueCents ? <> · <MoneyText cents={totals.revenueCents} /></> : null}
+            {!moneyHidden && totals.revenueCents ? (
+              <>
+                {' '}
+                · <MoneyText cents={totals.revenueCents} />
+              </>
+            ) : null}
           </p>
         </div>
       </div>
-      {canMove ? <p className="px-3 pt-2 text-2xs text-fg-muted">Drag a build onto another day to move it.</p> : null}
+      {canMove ? (
+        <p className="px-3 pt-2 text-2xs text-fg-muted">Drag a build onto another day to move it.</p>
+      ) : null}
       <ul className="max-h-72 overflow-y-auto py-1">
         {builds.map((task) => {
           const build = buildOf(task)!;
@@ -226,15 +334,27 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
                 event.dataTransfer.setData(TASK_MIME, task.id);
                 event.dataTransfer.setData('text/plain', task.key);
               }}
-              className={cn('group/row flex items-center gap-2 px-3 py-1.5', canMove && !build.locked && 'cursor-grab active:cursor-grabbing')}
+              className={cn(
+                'group/row flex items-center gap-2 px-3 py-1.5',
+                canMove && !build.locked && 'cursor-grab active:cursor-grabbing',
+              )}
               data-testid="calendar-day-build"
             >
-              {canMove ? <GripVertical aria-hidden className={cn('-ml-1.5 size-3.5 shrink-0 text-icon', build.locked ? 'opacity-0' : 'opacity-40 group-hover/row:opacity-100')} /> : null}
+              {canMove ? (
+                <GripVertical
+                  aria-hidden
+                  className={cn(
+                    '-ml-1.5 size-3.5 shrink-0 text-icon',
+                    build.locked ? 'opacity-0' : 'opacity-40 group-hover/row:opacity-100',
+                  )}
+                />
+              ) : null}
               <VariantDot color={build.variantColor} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-fg">{build.variantName ?? task.title}</span>
                 <span className="block text-2xs text-fg-muted tabular-nums">
-                  <span className="font-key">{task.key}</span> · {qtyOfText(build.builtQty, build.plannedQty, unit)}
+                  <span className="font-key">{task.key}</span> ·{' '}
+                  {qtyOfText(build.builtQty, build.plannedQty, unit)}
                 </span>
               </span>
               {canLog && task.statusCategory !== 'cancelled' ? (
@@ -259,11 +379,15 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
             Open log
           </Button>
         ) : (
-          <span className="text-xs text-fg-muted">{date > today ? 'Output can be logged on the day.' : 'You can view output. Editors can log it.'}</span>
+          <span className="text-xs text-fg-muted">
+            {date > today ? 'Output can be logged on the day.' : 'You can view output. Editors can log it.'}
+          </span>
         )}
         {canLog ? (
           <Button size="xs" onClick={() => void save()} loading={busy} disabled={entries.length === 0}>
-            {entries.length ? `Add to ${entries.length} ${entries.length === 1 ? 'build' : 'builds'}` : 'Add output'}
+            {entries.length
+              ? `Add to ${entries.length} ${entries.length === 1 ? 'build' : 'builds'}`
+              : 'Add output'}
           </Button>
         ) : null}
       </div>
@@ -318,13 +442,24 @@ function sumQty(tasks: readonly TaskSummary[], pick: (build: BuildBlockDTO) => s
   }, BigInt(0));
 }
 
-function PlannedEditor({ task, close, seed, actions }: { readonly task: TaskSummary; readonly close: () => void; readonly seed: string | null; readonly actions: BuildActions }) {
+function PlannedEditor({
+  task,
+  close,
+  seed,
+  actions,
+}: {
+  readonly task: TaskSummary;
+  readonly close: () => void;
+  readonly seed: string | null;
+  readonly actions: BuildActions;
+}) {
   const build = buildOf(task);
   const [value, setValue] = useState(seed ?? (build ? trimQty(build.plannedQty) : ''));
   const commit = () => {
     const read = readQty(value);
     close();
-    if (read.ok && read.qty !== null && build && read.qty !== build.plannedQty) void actions.update(task, { plannedQty: read.qty });
+    if (read.ok && read.qty !== null && build && read.qty !== build.plannedQty)
+      void actions.update(task, { plannedQty: read.qty });
   };
   return (
     <input
@@ -343,7 +478,15 @@ function PlannedEditor({ task, close, seed, actions }: { readonly task: TaskSumm
   );
 }
 
-function VariantEditor({ task, close, actions }: { readonly task: TaskSummary; readonly close: () => void; readonly actions: BuildActions }) {
+function VariantEditor({
+  task,
+  close,
+  actions,
+}: {
+  readonly task: TaskSummary;
+  readonly close: () => void;
+  readonly actions: BuildActions;
+}) {
   const { activeVariants } = useCurrentProgram();
   const build = buildOf(task);
   return (
@@ -355,7 +498,13 @@ function VariantEditor({ task, close, actions }: { readonly task: TaskSummary; r
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
         {activeVariants.map((variant) => (
-          <DropdownMenuItem key={variant.id} icon={<VariantDot color={variant.color} />} onSelect={() => variant.id !== build?.variantId && void actions.update(task, { variantId: variant.id })}>
+          <DropdownMenuItem
+            key={variant.id}
+            icon={<VariantDot color={variant.color} />}
+            onSelect={() =>
+              variant.id !== build?.variantId && void actions.update(task, { variantId: variant.id })
+            }
+          >
             {variant.name}
           </DropdownMenuItem>
         ))}
@@ -364,7 +513,15 @@ function VariantEditor({ task, close, actions }: { readonly task: TaskSummary; r
   );
 }
 
-function DayEditor({ task, close, actions }: { readonly task: TaskSummary; readonly close: () => void; readonly actions: BuildActions }) {
+function DayEditor({
+  task,
+  close,
+  actions,
+}: {
+  readonly task: TaskSummary;
+  readonly close: () => void;
+  readonly actions: BuildActions;
+}) {
   const build = buildOf(task);
   return (
     <span className="flex h-full items-center px-1">
@@ -384,7 +541,10 @@ function BuiltCellEditor({ task, close }: { readonly task: TaskSummary; readonly
   return (
     <Popover open onOpenChange={(open) => !open && close()}>
       <PopoverTrigger asChild>
-        <button type="button" className="flex h-full w-full items-center justify-end px-2 text-sm tabular-nums">
+        <button
+          type="button"
+          className="flex h-full w-full items-center justify-end px-2 text-sm tabular-nums"
+        >
           {build ? formatQty(build.builtQty) : ''}
         </button>
       </PopoverTrigger>
@@ -407,7 +567,8 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
       const build = buildOf(task);
       return build ? formatQty(pick(build)).replace(/,/g, '') : '';
     };
-    const qtySum = (pick: (build: BuildBlockDTO) => string) => (tasks: readonly TaskSummary[]) => unitLabel(fromScaled(sumQty(tasks, pick), 3), unit);
+    const qtySum = (pick: (build: BuildBlockDTO) => string) => (tasks: readonly TaskSummary[]) =>
+      unitLabel(fromScaled(sumQty(tasks, pick), 3), unit);
     const cols: ColumnDef[] = [
       {
         key: 'b:variant',
@@ -419,7 +580,9 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         defaultVisible: true,
         render: (task) => {
           const build = buildOf(task);
-          return build?.variantName ? <VariantChip name={build.variantName} color={build.variantColor} /> : null;
+          return build?.variantName ? (
+            <VariantChip name={build.variantName} color={build.variantColor} />
+          ) : null;
         },
         csv: (task) => buildOf(task)?.variantName ?? '',
         renderEditor: (task, close) => <VariantEditor task={task} close={close} actions={actions} />,
@@ -477,7 +640,22 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
           return build ? runName(build.runId) : '';
         },
       },
-      { key: 'b:planned', label: 'Planned', icon: <Hash aria-hidden />, defaultWidth: 108, minWidth: 104, align: 'right', editor: 'custom', defaultVisible: true, render: qty((b) => b.plannedQty), csv: qtyCsv((b) => b.plannedQty), sum: qtySum((b) => b.plannedQty), renderEditor: (task, close, seed) => <PlannedEditor task={task} close={close} seed={seed} actions={actions} /> },
+      {
+        key: 'b:planned',
+        label: 'Planned',
+        icon: <Hash aria-hidden />,
+        defaultWidth: 108,
+        minWidth: 104,
+        align: 'right',
+        editor: 'custom',
+        defaultVisible: true,
+        render: qty((b) => b.plannedQty),
+        csv: qtyCsv((b) => b.plannedQty),
+        sum: qtySum((b) => b.plannedQty),
+        renderEditor: (task, close, seed) => (
+          <PlannedEditor task={task} close={close} seed={seed} actions={actions} />
+        ),
+      },
       {
         key: 'b:plannedFrom',
         label: 'Planned from',
@@ -487,7 +665,11 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         editor: 'readonly',
         render: (task) => {
           const build = buildOf(task);
-          return build ? <span className="truncate text-fg-secondary">{PLANNED_FROM_LABELS[build.plannedFrom] ?? build.plannedFromText}</span> : null;
+          return build ? (
+            <span className="truncate text-fg-secondary">
+              {PLANNED_FROM_LABELS[build.plannedFrom] ?? build.plannedFromText}
+            </span>
+          ) : null;
         },
         csv: (task) => buildOf(task)?.plannedFromText ?? '',
       },
@@ -503,9 +685,18 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         render: (task) => {
           const build = buildOf(task);
           return build ? (
-            <span className="flex w-full items-center justify-end gap-2" title={qtyOfText(build.builtQty, build.plannedQty, unit)}>
+            <span
+              className="flex w-full items-center justify-end gap-2"
+              title={qtyOfText(build.builtQty, build.plannedQty, unit)}
+            >
               <span className="tabular-nums">{formatQty(build.builtQty)}</span>
-              <ProgressBar value={qtyPercent(build.builtQty, build.plannedQty)} size="sm" tone={qtyTone(build.builtQty, build.plannedQty)} label={qtyOfText(build.builtQty, build.plannedQty, unit)} className="w-10 shrink-0" />
+              <ProgressBar
+                value={qtyPercent(build.builtQty, build.plannedQty)}
+                size="sm"
+                tone={qtyTone(build.builtQty, build.plannedQty)}
+                label={qtyOfText(build.builtQty, build.plannedQty, unit)}
+                className="w-10 shrink-0"
+              />
             </span>
           ) : null;
         },
@@ -513,8 +704,31 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         sum: qtySum((b) => b.builtQty),
         renderEditor: (task, close) => <BuiltCellEditor task={task} close={close} />,
       },
-      { key: 'b:remaining', label: 'Remaining', icon: <Hash aria-hidden />, defaultWidth: 124, minWidth: 120, align: 'right', editor: 'readonly', defaultVisible: true, render: qty((b) => b.remainingQty), csv: qtyCsv((b) => b.remainingQty), sum: qtySum((b) => b.remainingQty) },
-      { key: 'b:scrap', label: 'Scrap', icon: <Hash aria-hidden />, defaultWidth: 90, minWidth: 70, align: 'right', editor: 'readonly', render: qty((b) => b.scrapQty), csv: qtyCsv((b) => b.scrapQty), sum: qtySum((b) => b.scrapQty) },
+      {
+        key: 'b:remaining',
+        label: 'Remaining',
+        icon: <Hash aria-hidden />,
+        defaultWidth: 124,
+        minWidth: 120,
+        align: 'right',
+        editor: 'readonly',
+        defaultVisible: true,
+        render: qty((b) => b.remainingQty),
+        csv: qtyCsv((b) => b.remainingQty),
+        sum: qtySum((b) => b.remainingQty),
+      },
+      {
+        key: 'b:scrap',
+        label: 'Scrap',
+        icon: <Hash aria-hidden />,
+        defaultWidth: 90,
+        minWidth: 70,
+        align: 'right',
+        editor: 'readonly',
+        render: qty((b) => b.scrapQty),
+        csv: qtyCsv((b) => b.scrapQty),
+        sum: qtySum((b) => b.scrapQty),
+      },
       {
         key: 'b:schedule',
         label: 'Schedule',
@@ -524,7 +738,11 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         editor: 'readonly',
         render: (task) => {
           const build = buildOf(task);
-          return build ? <span className="truncate text-fg-secondary">{build.scheduleId ? runName(build.runId) : 'By hand'}</span> : null;
+          return build ? (
+            <span className="truncate text-fg-secondary">
+              {build.scheduleId ? runName(build.runId) : 'By hand'}
+            </span>
+          ) : null;
         },
         csv: (task) => {
           const build = buildOf(task);
@@ -544,7 +762,9 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
           editor: 'readonly',
           render: (task) => {
             const build = buildOf(task);
-            return build ? <span className="tabular-nums">{formatUnitPrice(build.currentPrice?.unitPrice ?? null)}</span> : null;
+            return build ? (
+              <span className="tabular-nums">{formatUnitPrice(build.currentPrice?.unitPrice ?? null)}</span>
+            ) : null;
           },
           csv: (task) => buildOf(task)?.currentPrice?.unitPrice ?? '',
         },
@@ -572,7 +792,9 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
           defaultVisible: true,
           render: (task) => {
             const build = buildOf(task);
-            return build?.revenueCents && build.revenueCents !== '0' ? <MoneyText cents={build.revenueCents} /> : null;
+            return build?.revenueCents && build.revenueCents !== '0' ? (
+              <MoneyText cents={build.revenueCents} />
+            ) : null;
           },
           csv: (task) => {
             const cents = buildOf(task)?.revenueCents;
@@ -592,7 +814,13 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
           editor: 'readonly',
           render: (task) => {
             const build = buildOf(task);
-            return build ? <RevenueGoesToChip posting={build.posting} jobNumber={build.pulseJob?.number} programKey={key} /> : null;
+            return build ? (
+              <RevenueGoesToChip
+                posting={build.posting}
+                jobNumber={build.pulseJob?.number}
+                programKey={key}
+              />
+            ) : null;
           },
           csv: (task) => buildOf(task)?.posting ?? '',
         },
@@ -606,7 +834,17 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
 /* Bulk bar                                                                                      */
 /* --------------------------------------------------------------------------------------------- */
 
-function BulkActions({ ids, tasks, clear, actions }: { readonly ids: readonly string[]; readonly tasks: readonly TaskSummary[]; readonly clear: () => void; readonly actions: BuildActions }) {
+function BulkActions({
+  ids,
+  tasks,
+  clear,
+  actions,
+}: {
+  readonly ids: readonly string[];
+  readonly tasks: readonly TaskSummary[];
+  readonly clear: () => void;
+  readonly actions: BuildActions;
+}) {
   const { capabilities, today, activeVariants } = useCurrentProgram();
   const overlays = useProgramOverlays();
   const chosen = tasks.filter((task) => ids.includes(task.id) && buildOf(task));
@@ -616,11 +854,28 @@ function BulkActions({ ids, tasks, clear, actions }: { readonly ids: readonly st
   const withOutput = chosen.some(hasOutput);
   return (
     <>
-      {capabilities.canLog ? <BarButton icon={<ClipboardPen aria-hidden />} label="Log" onClick={() => overlays.openLog({ date: logDay, builds: chosen.map((task) => task.id) })} data-testid="bulk-log" /> : null}
+      {capabilities.canLog ? (
+        <BarButton
+          icon={<ClipboardPen aria-hidden />}
+          label="Log"
+          onClick={() => overlays.openLog({ date: logDay, builds: chosen.map((task) => task.id) })}
+          data-testid="bulk-log"
+        />
+      ) : null}
       {capabilities.canPlan ? (
         <>
-          <BarButton icon={<CalendarDays aria-hidden />} label="Move" onClick={() => openBuildDialog({ kind: 'day', builds: chosen })} data-testid="bulk-day" />
-          <BarButton icon={<Hash aria-hidden />} label="Planned" onClick={() => openBuildDialog({ kind: 'planned', builds: chosen })} data-testid="bulk-planned" />
+          <BarButton
+            icon={<CalendarDays aria-hidden />}
+            label="Move"
+            onClick={() => openBuildDialog({ kind: 'day', builds: chosen })}
+            data-testid="bulk-day"
+          />
+          <BarButton
+            icon={<Hash aria-hidden />}
+            label="Planned"
+            onClick={() => openBuildDialog({ kind: 'planned', builds: chosen })}
+            data-testid="bulk-planned"
+          />
           {activeVariants.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -708,7 +963,11 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
   const actions = useBuildActions(key);
   const runs = useProgramRuns(key, input.range);
   const runById = useMemo(() => new Map((runs.data ?? []).map((run) => [run.id, run])), [runs.data]);
-  const runName = useMemo(() => (runId: string) => runById.get(runId)?.name ?? (runId.startsWith('run:manual:') ? 'Unscheduled' : 'Scheduled run'), [runById]);
+  const runName = useMemo(
+    () => (runId: string) =>
+      runById.get(runId)?.name ?? (runId.startsWith('run:manual:') ? 'Unscheduled' : 'Scheduled run'),
+    [runById],
+  );
   const columns = useBuildColumns(actions, runName);
   const { range, tasks } = input;
 
@@ -720,13 +979,17 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       order: orderRunKeys,
       info: (groupKey, groupTasks) => {
         if (groupKey === TASKS_GROUP) return { key: groupKey, title: 'Other tasks' };
-        const run = runById.get(groupKey) ?? (groupTasks.length ? runFromTasks(groupKey, groupTasks, 'Unscheduled', key) : null);
+        const run =
+          runById.get(groupKey) ??
+          (groupTasks.length ? runFromTasks(groupKey, groupTasks, 'Unscheduled', key) : null);
         const date = run?.date ?? buildOf(groupTasks[0]!)?.buildDate ?? '';
         return {
           key: groupKey,
           title: `${dayLabel(date)} · ${run?.name ?? 'Run'}`,
           icon: run ? <RunRing done={run.done} total={run.builds} size={16} /> : undefined,
-          meta: run ? `${qtyOfText(run.builtUnits, run.plannedUnits, unit)} · ${doneOfText(run.done, run.builds, 'done')}` : undefined,
+          meta: run
+            ? `${qtyOfText(run.builtUnits, run.plannedUnits, unit)} · ${doneOfText(run.done, run.builds, 'done')}`
+            : undefined,
           actions: run ? <RunMenu run={run} /> : undefined,
         };
       },
@@ -738,7 +1001,12 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       order: (list) => [...new Set(list.map(dayKeyOf))].sort().reverse(),
       info: (groupKey, groupTasks) => {
         const totals = totalsOf(groupTasks);
-        return { key: groupKey, title: groupKey === 'none' ? 'No day' : dayLabel(groupKey), icon: <RunRing done={totals.done} total={totals.builds} size={16} />, meta: `${qtyOfText(totals.built, totals.planned, unit)} · ${doneOfText(totals.done, totals.builds, 'done')}` };
+        return {
+          key: groupKey,
+          title: groupKey === 'none' ? 'No day' : dayLabel(groupKey),
+          icon: <RunRing done={totals.done} total={totals.builds} size={16} />,
+          meta: `${qtyOfText(totals.built, totals.planned, unit)} · ${doneOfText(totals.done, totals.builds, 'done')}`,
+        };
       },
     };
     const variantGroup: ExtraGrouping = {
@@ -747,12 +1015,21 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       keyOf: variantKeyOf,
       order: (list) => {
         const present = new Set(list.map(variantKeyOf));
-        return [...variants.map((variant) => variant.id).filter((id) => present.has(id)), ...(present.has('none') ? ['none'] : []), ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : [])];
+        return [
+          ...variants.map((variant) => variant.id).filter((id) => present.has(id)),
+          ...(present.has('none') ? ['none'] : []),
+          ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : []),
+        ];
       },
       info: (groupKey, groupTasks) => {
         const variant = variantById.get(groupKey);
         const totals = totalsOf(groupTasks);
-        return { key: groupKey, title: variant?.name ?? (groupKey === TASKS_GROUP ? 'Other tasks' : 'No variant'), icon: variant ? <VariantDot color={variant.color} /> : undefined, meta: `${totals.builds} ${totals.builds === 1 ? 'build' : 'builds'} · ${qtyOfText(totals.built, totals.planned, unit)}` };
+        return {
+          key: groupKey,
+          title: variant?.name ?? (groupKey === TASKS_GROUP ? 'Other tasks' : 'No variant'),
+          icon: variant ? <VariantDot color={variant.color} /> : undefined,
+          meta: `${totals.builds} ${totals.builds === 1 ? 'build' : 'builds'} · ${qtyOfText(totals.built, totals.planned, unit)}`,
+        };
       },
     };
     return [runGroup, dayGroup, variantGroup];
@@ -762,10 +1039,15 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
     () => ({
       label: 'Variant',
       keyOf: variantKeyOf,
-      title: (groupKey: string) => variantById.get(groupKey)?.name ?? (groupKey === TASKS_GROUP ? 'Other tasks' : 'No variant'),
+      title: (groupKey: string) =>
+        variantById.get(groupKey)?.name ?? (groupKey === TASKS_GROUP ? 'Other tasks' : 'No variant'),
       order: (list: readonly TaskSummary[]) => {
         const present = new Set(list.map(variantKeyOf));
-        return [...variants.map((variant) => variant.id).filter((id) => present.has(id)), ...(present.has('none') ? ['none'] : []), ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : [])];
+        return [
+          ...variants.map((variant) => variant.id).filter((id) => present.has(id)),
+          ...(present.has('none') ? ['none'] : []),
+          ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : []),
+        ];
       },
     }),
     [variantById, variants],
@@ -779,12 +1061,17 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       if (!build) return null;
       if (!capabilities.canPlan) return 'Only editors can move builds.';
       if (build.locked) return 'This build is on a closed day. Owners can reopen the month.';
-      if (lockedThrough && date <= lockedThrough) return `Days through ${dayLabel(lockedThrough)} are closed.`;
+      if (lockedThrough && date <= lockedThrough)
+        return `Days through ${dayLabel(lockedThrough)} are closed.`;
       return null;
     },
     [capabilities.canPlan, lockedThrough],
   );
-  const moveToDate = useCallback((task: TaskSummary, date: string) => actions.update(task, { buildDate: date }, `Moved ${task.key} to ${dayLabel(date)}`), [actions]);
+  const moveToDate = useCallback(
+    (task: TaskSummary, date: string) =>
+      actions.update(task, { buildDate: date }, `Moved ${task.key} to ${dayLabel(date)}`),
+    [actions],
+  );
   const display = useMemo<ExtraDisplay>(() => {
     const variantRank = (id: string | null) => {
       const index = id ? variants.findIndex((variant) => variant.id === id) : -1;
@@ -792,7 +1079,11 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
     };
     const variantOrder = (list: readonly TaskSummary[]) => {
       const present = new Set(list.map(variantKeyOf));
-      return [...variants.map((variant) => variant.id).filter((id) => present.has(id)), ...(present.has('none') ? ['none'] : []), ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : [])];
+      return [
+        ...variants.map((variant) => variant.id).filter((id) => present.has(id)),
+        ...(present.has('none') ? ['none'] : []),
+        ...(present.has(TASKS_GROUP) ? [TASKS_GROUP] : []),
+      ];
     };
     const lanes: ExtraLane[] = [
       {
@@ -802,12 +1093,20 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
         order: variantOrder,
         info: (laneKey) => {
           const variant = variantById.get(laneKey);
-          return { key: laneKey, title: variant?.name ?? (laneKey === TASKS_GROUP ? 'Other tasks' : 'No variant'), icon: variant ? <VariantDot color={variant.color} /> : undefined };
+          return {
+            key: laneKey,
+            title: variant?.name ?? (laneKey === TASKS_GROUP ? 'Other tasks' : 'No variant'),
+            icon: variant ? <VariantDot color={variant.color} /> : undefined,
+          };
         },
         move: (task, laneKey) => {
           const build = buildOf(task);
           if (!build || !capabilities.canPlan || !variantById.has(laneKey) || build.locked) return false;
-          void actions.update(task, { variantId: laneKey }, `Moved ${task.key} to ${variantById.get(laneKey)?.name ?? 'the variant'}`);
+          void actions.update(
+            task,
+            { variantId: laneKey },
+            `Moved ${task.key} to ${variantById.get(laneKey)?.name ?? 'the variant'}`,
+          );
           return true;
         },
       },
@@ -816,7 +1115,11 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
         label: 'Day',
         keyOf: dayKeyOf,
         order: (list) => [...new Set(list.map(dayKeyOf))].sort(),
-        info: (laneKey) => ({ key: laneKey, title: laneKey === 'none' ? 'No day' : dayLabel(laneKey), icon: <CalendarDays aria-hidden className="size-4 text-icon" /> }),
+        info: (laneKey) => ({
+          key: laneKey,
+          title: laneKey === 'none' ? 'No day' : dayLabel(laneKey),
+          icon: <CalendarDays aria-hidden className="size-4 text-icon" />,
+        }),
         move: (task, laneKey) => {
           const build = buildOf(task);
           if (!build || !capabilities.canPlan || laneKey === 'none' || build.locked) return false;
@@ -825,9 +1128,18 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
         },
       },
     ];
-    const orders: ExtraOrder[] = (Object.keys(BUILD_ORDER_LABELS) as BuildOrderKey[]).map((value) => ({ value, label: BUILD_ORDER_LABELS[value], compare: compareBuilds(value, variantRank) }));
+    const orders: ExtraOrder[] = (Object.keys(BUILD_ORDER_LABELS) as BuildOrderKey[]).map((value) => ({
+      value,
+      label: BUILD_ORDER_LABELS[value],
+      compare: compareBuilds(value, variantRank),
+    }));
     return {
-      toggles: BUILD_SHOW_KEYS.map((showKey) => ({ label: BUILD_SHOW_LABELS[showKey], checked: show[showKey], onChange: () => onToggleShow(showKey), testId: `toggle-show-${showKey}` })),
+      toggles: BUILD_SHOW_KEYS.map((showKey) => ({
+        label: BUILD_SHOW_LABELS[showKey],
+        checked: show[showKey],
+        onChange: () => onToggleShow(showKey),
+        testId: `toggle-show-${showKey}`,
+      })),
       lanes,
       sharedLanes: ['assignee'],
       lane,
@@ -837,7 +1149,18 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       onOrderChange,
       collapseEmptyColumns: true,
     };
-  }, [actions, capabilities.canPlan, lane, onLaneChange, onOrderChange, onToggleShow, order, show, variantById, variants]);
+  }, [
+    actions,
+    capabilities.canPlan,
+    lane,
+    onLaneChange,
+    onOrderChange,
+    onToggleShow,
+    order,
+    show,
+    variantById,
+    variants,
+  ]);
 
   return useMemo<CardExtrasValue>(
     () => ({
@@ -851,11 +1174,24 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       renderCardFooter: (task) => <BuildCardFacts task={task} show={show} />,
       renderRowCells: (task) => <BuildRowCells task={task} show={show} />,
       rowCellsHeader: <RowCellsHeader show={show} />,
-      renderMenuItems: (task, parts) => (buildOf(task) ? <BuildMenuItems task={task} kind={parts.kind} actions={actions} /> : null),
-      renderMenuDanger: (task, parts) => (buildOf(task) ? <BuildDangerItems task={task} kind={parts.kind} actions={actions} /> : null),
+      renderMenuItems: (task, parts) =>
+        buildOf(task) ? <BuildMenuItems task={task} kind={parts.kind} actions={actions} /> : null,
+      renderMenuDanger: (task, parts) =>
+        buildOf(task) ? <BuildDangerItems task={task} kind={parts.kind} actions={actions} /> : null,
       hideTaskMenuItems: (task) => (buildOf(task) ? ['duplicate', 'move', 'delete', 'due'] : []),
       extraColumns: columns,
-      defaultHiddenColumns: ['estimate', 'estimateTime', 'links', 'customer', 'priority', 'labels', 'startDate', 'dueDate', 'cycle', 'section'],
+      defaultHiddenColumns: [
+        'estimate',
+        'estimateTime',
+        'links',
+        'customer',
+        'priority',
+        'labels',
+        'startDate',
+        'dueDate',
+        'cycle',
+        'section',
+      ],
       groupings,
       grouping: input.grouping,
       onGroupingChange: input.onGroupingChange,
@@ -868,11 +1204,26 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
         return build ? `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)}` : task.title;
       },
       timelineGroup,
-      renderBulkActions: (ids, clear) => <BulkActions ids={ids} tasks={tasks} clear={clear} actions={actions} />,
+      renderBulkActions: (ids, clear) => (
+        <BulkActions ids={ids} tasks={tasks} clear={clear} actions={actions} />
+      ),
       renderEmpty: input.renderEmpty,
       noun: { singular: 'build', plural: 'builds' },
       hideCreate: true,
     }),
-    [actions, columns, display, groupings, input, moveToDate, range, refuseDate, show, tasks, timelineGroup, today],
+    [
+      actions,
+      columns,
+      display,
+      groupings,
+      input,
+      moveToDate,
+      range,
+      refuseDate,
+      show,
+      tasks,
+      timelineGroup,
+      today,
+    ],
   );
 }

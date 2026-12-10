@@ -106,7 +106,9 @@ export function unitPerYear(product: PricedProductId): string {
 
 /** "per user each month", "per warehouse each month", "each month for your whole team". */
 export function monthlyTerms(product: PricedProductId): string {
-  return isPlannedProductId(product) ? plannedPriceTermsLabel(product, 'monthly') : priceTermsLabel(product, 'monthly');
+  return isPlannedProductId(product)
+    ? plannedPriceTermsLabel(product, 'monthly')
+    : priceTermsLabel(product, 'monthly');
 }
 
 /** The price in words: "$49 per user each month", "$169 each month for your whole team". */
@@ -135,7 +137,9 @@ export function moreSeatsPrompt(product: PricedProductId): string | null {
 
 /** "per person each year", "each year for your whole team": the terms for a yearly price. */
 export function yearlyTerms(product: PricedProductId): string {
-  return isPlannedProductId(product) ? plannedPriceTermsLabel(product, 'yearly') : priceTermsLabel(product, 'yearly');
+  return isPlannedProductId(product)
+    ? plannedPriceTermsLabel(product, 'yearly')
+    : priceTermsLabel(product, 'yearly');
 }
 
 /** The small print beside every planned price, so nobody reads it as something they can buy today. */

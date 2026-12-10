@@ -11,6 +11,12 @@ export interface PeriodRow {
   readonly status: 'open' | 'closed';
 }
 
-export const listPeriods = scoped(async function listPeriods(ctx: DomainContext): Promise<readonly PeriodRow[]> {
-  return db.select({ periodMonth: periods.periodMonth, status: periods.status }).from(periods).where(eq(periods.orgId, ctx.orgId)).orderBy(desc(periods.periodMonth));
+export const listPeriods = scoped(async function listPeriods(
+  ctx: DomainContext,
+): Promise<readonly PeriodRow[]> {
+  return db
+    .select({ periodMonth: periods.periodMonth, status: periods.status })
+    .from(periods)
+    .where(eq(periods.orgId, ctx.orgId))
+    .orderBy(desc(periods.periodMonth));
 });

@@ -30,7 +30,14 @@ export const MAX_QUESTION_LENGTH = 160;
  */
 const PROFIT_TRIGGER = new RegExp(
   '(?<![\\w-])(?:' +
-    ['profitability', 'profitable', 'profits?', 'margins?', '(?:make|made|making|earn|earned) money', '(?:make|made|earn|earned)(?= (?:on|from|off) )'].join('|') +
+    [
+      'profitability',
+      'profitable',
+      'profits?',
+      'margins?',
+      '(?:make|made|making|earn|earned) money',
+      '(?:make|made|earn|earned)(?= (?:on|from|off) )',
+    ].join('|') +
     ')(?![\\w-])',
 );
 
@@ -42,23 +49,35 @@ const OVERHEAD_TRIGGER = /(?<![\w-])(?:overheads?|(?:fixed|company|running) (?:c
 
 /** Words of the question itself, dropped from the ends of what stands before the trigger. */
 const QUESTION_WORDS = new Set(
-  ("what what's whats was is are were our the on for from of off did do does we i you make made how much many with show me give tell " +
-    'please customer client total overall gross net a an to have has had been us my their by and in at can could get got see').split(' '),
+  (
+    "what what's whats was is are were our the on for from of off did do does we i you make made how much many with show me give tell " +
+    'please customer client total overall gross net a an to have has had been us my their by and in at can could get got see'
+  ).split(' '),
 );
 /** Only these are dropped from the start of what follows the trigger: there a name may start with any other word. */
-const LEADING_WORDS = new Set('on for from of off with the at in a an our is was are were customer client did we'.split(' '));
-const TRAILING_WORDS = new Set('please was is are were look looks like been make made earn earned do did have has had'.split(' '));
+const LEADING_WORDS = new Set(
+  'on for from of off with the at in a an our is was are were customer client did we'.split(' '),
+);
+const TRAILING_WORDS = new Set(
+  'please was is are were look looks like been make made earn earned do did have has had'.split(' '),
+);
 
 function words(text: string): string[] {
-  return text
-    .replace(/[?!,;:"]+/g, ' ')
-    .split(/\s+/)
-    // "acme's" is Acme, and "co." is Co: neither mark is part of what a name is found by.
-    .map((word) => word.replace(/['\u2019]s$/, '').replace(/\.+$/, ''))
-    .filter(Boolean);
+  return (
+    text
+      .replace(/[?!,;:"]+/g, ' ')
+      .split(/\s+/)
+      // "acme's" is Acme, and "co." is Co: neither mark is part of what a name is found by.
+      .map((word) => word.replace(/['\u2019]s$/, '').replace(/\.+$/, ''))
+      .filter(Boolean)
+  );
 }
 
-function trimWords(list: readonly string[], leading: ReadonlySet<string>, trailing: ReadonlySet<string>): string[] {
+function trimWords(
+  list: readonly string[],
+  leading: ReadonlySet<string>,
+  trailing: ReadonlySet<string>,
+): string[] {
   let start = 0;
   let end = list.length;
   while (start < end && leading.has(list[start]!)) start += 1;
@@ -70,7 +89,12 @@ function trimWords(list: readonly string[], leading: ReadonlySet<string>, traili
 export function looksLikeQuestion(raw: string): boolean {
   const text = raw.trim().toLowerCase();
   if (text.length < 8 || text.length > MAX_QUESTION_LENGTH || !text.includes(' ')) return false;
-  return text.endsWith('?') || /^(?:what|whats|what's|how|who|which|when|where|why|did|do|does|is|are|was|were|show me|tell me|list) /.test(text);
+  return (
+    text.endsWith('?') ||
+    /^(?:what|whats|what's|how|who|which|when|where|why|did|do|does|is|are|was|were|show me|tell me|list) /.test(
+      text,
+    )
+  );
 }
 
 /** The question as its parts, or null when the text is not a question the box knows. */
@@ -82,12 +106,17 @@ export function parseQuestion(raw: unknown, today: Day): ParsedQuestion | null {
 
   const period = (found ?? parsePeriod(DEFAULT_PERIOD_WORDS, today)!).period;
   // Overhead is the whole company's: any other words are only how the question was put.
-  if (OVERHEAD_TRIGGER.test(rest)) return { intent: 'overhead', focus: 'overhead', entityText: '', period, periodNamed: found !== null };
+  if (OVERHEAD_TRIGGER.test(rest))
+    return { intent: 'overhead', focus: 'overhead', entityText: '', period, periodNamed: found !== null };
 
   const trigger = PROFIT_TRIGGER.exec(rest);
   if (!trigger) return null;
   const before = trimWords(words(rest.slice(0, trigger.index)), QUESTION_WORDS, new Set<string>());
-  const after = trimWords(words(rest.slice(trigger.index + trigger[0].length)), LEADING_WORDS, TRAILING_WORDS);
+  const after = trimWords(
+    words(rest.slice(trigger.index + trigger[0].length)),
+    LEADING_WORDS,
+    TRAILING_WORDS,
+  );
 
   return {
     intent: 'pulse.profit',

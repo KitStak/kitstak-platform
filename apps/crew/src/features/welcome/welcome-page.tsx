@@ -18,7 +18,12 @@ import { WelcomeView } from './welcome-view';
 export async function WelcomePage() {
   const { ctx, access, context, locked } = await pageFor('/welcome');
   if (locked) return null;
-  const [state, signals] = await Promise.all([whoRunsCrew(ctx), withOrg(ctx.orgId, () => getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }))]);
+  const [state, signals] = await Promise.all([
+    whoRunsCrew(ctx),
+    withOrg(ctx.orgId, () =>
+      getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }),
+    ),
+  ]);
   return (
     <Page title="Getting started" subtitle="Set Crew up for your floor in a few short steps." width="narrow">
       <WelcomeView

@@ -6,12 +6,43 @@
  * same cents.
  */
 import { accrueDay, minutesToHours } from './accrual';
-import { activeRange, daysInMonth, eachDay, isPausedOn, isRealDate, isRealMonth, lastDayOfMonth, monthOf } from './calendar';
+import {
+  activeRange,
+  daysInMonth,
+  eachDay,
+  isPausedOn,
+  isRealDate,
+  isRealMonth,
+  lastDayOfMonth,
+  monthOf,
+} from './calendar';
 import { formatQty, formatUnitPrice } from './format';
-import { type Cents, ZERO, allocate, divRound, fromScaled, mulHoursRate, quantityToScaled, toCents } from './money';
+import {
+  type Cents,
+  ZERO,
+  allocate,
+  divRound,
+  fromScaled,
+  mulHoursRate,
+  quantityToScaled,
+  toCents,
+} from './money';
 import { isUsableLine, resolveHourRate, resolveOrderCharge, versionFor } from './price';
 import { type DayRollup, type VariantRollup, rollupByDay, rollupByVariant } from './rollup';
-import type { CardLine, CardVersion, ChargeKind, FinishedBuild, IsoDate, IsoMonth, LedgerKind, LedgerRow, OneTimeCharge, OutputRow, ProgramCalendar, TimeDay } from './types';
+import type {
+  CardLine,
+  CardVersion,
+  ChargeKind,
+  FinishedBuild,
+  IsoDate,
+  IsoMonth,
+  LedgerKind,
+  LedgerRow,
+  OneTimeCharge,
+  OutputRow,
+  ProgramCalendar,
+  TimeDay,
+} from './types';
 
 const HUNDRED = BigInt(100);
 
@@ -69,10 +100,20 @@ export interface MonthResult {
   readonly month: IsoMonth;
   /** Sum of qty, 3 decimals. */
   readonly units: string;
-  readonly work: { readonly perUnitCents: Cents; readonly perOrderCents: Cents; readonly perHourCents: Cents; readonly totalCents: Cents };
+  readonly work: {
+    readonly perUnitCents: Cents;
+    readonly perOrderCents: Cents;
+    readonly perHourCents: Cents;
+    readonly totalCents: Cents;
+  };
   readonly fixed: { readonly monthlyFeeCents: Cents; readonly setupCents: Cents; readonly totalCents: Cents };
   readonly adjustments: { readonly totalCents: Cents; readonly towardMinimumCents: Cents };
-  readonly minimum: { readonly minimumCents: Cents; readonly gapSoFarCents: Cents; readonly topUpCents: Cents; readonly status: MinimumStatus };
+  readonly minimum: {
+    readonly minimumCents: Cents;
+    readonly gapSoFarCents: Cents;
+    readonly topUpCents: Cents;
+    readonly status: MinimumStatus;
+  };
   /** Work + fixed + adjustments + posted top up. */
   readonly totalCents: Cents;
   /** Every line item, per unit charges one per build day. */
@@ -106,7 +147,8 @@ export const feeRef = {
 
 /** Refs of program labor rows in Pulse (hours only, never money). */
 export const laborRef = {
-  task: (programId: string, taskId: string, workDate: IsoDate): string => `pmt:${programId}:${taskId}:${workDate}`,
+  task: (programId: string, taskId: string, workDate: IsoDate): string =>
+    `pmt:${programId}:${taskId}:${workDate}`,
   program: (programId: string, workDate: IsoDate): string => `pmt:${programId}:program:${workDate}`,
 } as const;
 
@@ -119,14 +161,20 @@ export type ParsedRef =
   | { readonly kind: 'setup'; readonly programId: string; readonly chargeId: string }
   | { readonly kind: 'adjustment'; readonly programId: string; readonly chargeId: string }
   | { readonly kind: 'minimum'; readonly programId: string; readonly month: IsoMonth }
-  | { readonly kind: 'labor'; readonly programId: string; readonly taskId: string | null; readonly date: IsoDate };
+  | {
+      readonly kind: 'labor';
+      readonly programId: string;
+      readonly taskId: string | null;
+      readonly date: IsoDate;
+    };
 
 /** Reads a `pmb:`, `pmf:` or `pmt:` ref back into its parts. */
 export function parseRef(ref: string): ParsedRef | null {
   const parts = ref.split(':');
   const [head, a, b, c] = parts;
   if (head === 'pmb' && parts.length === 3 && a && b) return { kind: 'build_day', buildId: a, date: b };
-  if (head === 'pmt' && parts.length === 4 && a && b && c) return { kind: 'labor', programId: a, taskId: b === 'program' ? null : b, date: c };
+  if (head === 'pmt' && parts.length === 4 && a && b && c)
+    return { kind: 'labor', programId: a, taskId: b === 'program' ? null : b, date: c };
   if (head !== 'pmf' || parts.length !== 4 || !a || !c) return null;
   switch (b) {
     case 'order':
@@ -210,7 +258,12 @@ function fixedLineOf(version: CardVersion, kind: 'flat_monthly' | 'monthly_minim
  * E36). The total never passes one month of the largest amount in force: each segment's share is
  * `d_s / B` or `d_s / D`, and the `d_s` add up to at most `B`, which is at most `D`.
  */
-export function fixedLineForMonth(input: { readonly month: IsoMonth; readonly calendar: ProgramCalendar; readonly versions: readonly CardVersion[]; readonly kind: 'flat_monthly' | 'monthly_minimum' }): FixedLineMonth {
+export function fixedLineForMonth(input: {
+  readonly month: IsoMonth;
+  readonly calendar: ProgramCalendar;
+  readonly versions: readonly CardVersion[];
+  readonly kind: 'flat_monthly' | 'monthly_minimum';
+}): FixedLineMonth {
   const range = activeRange(input.calendar, input.month);
   if (!range) return { cents: ZERO, segments: [], inForce: false, billableDays: 0 };
   const monthDays = BigInt(daysInMonth(input.month));
@@ -242,18 +295,33 @@ export function fixedLineForMonth(input: { readonly month: IsoMonth; readonly ca
       continue;
     }
     const amount = toCents(line.amountCents as string);
-    const sameTerms = current !== null && current.amount === amount && current.prorate === line.prorate && current.chargeWhilePaused === line.chargeWhilePaused;
+    const sameTerms =
+      current !== null &&
+      current.amount === amount &&
+      current.prorate === line.prorate &&
+      current.chargeWhilePaused === line.chargeWhilePaused;
     if (current && sameTerms) {
       current.to = date;
       current.days += 1;
-      if (current.versionIds[current.versionIds.length - 1] !== version.id) current.versionIds.push(version.id);
+      if (current.versionIds[current.versionIds.length - 1] !== version.id)
+        current.versionIds.push(version.id);
       continue;
     }
-    current = { versionIds: [version.id], lineId: line.id, from: date, to: date, days: 1, amount, prorate: line.prorate, chargeWhilePaused: line.chargeWhilePaused };
+    current = {
+      versionIds: [version.id],
+      lineId: line.id,
+      from: date,
+      to: date,
+      days: 1,
+      amount,
+      prorate: line.prorate,
+      chargeWhilePaused: line.chargeWhilePaused,
+    };
     runs.push(current);
   }
 
-  if (billable === 0 || runs.length === 0) return { cents: ZERO, segments: [], inForce, billableDays: billable };
+  if (billable === 0 || runs.length === 0)
+    return { cents: ZERO, segments: [], inForce, billableDays: billable };
   const billableDays = BigInt(billable);
   const prorateOn = runs.every((run) => run.prorate);
   const prorateOff = runs.every((run) => !run.prorate);
@@ -331,11 +399,17 @@ function assertUniqueInputs(input: MonthInput): void {
   };
   for (const row of input.output) once(buildDayRef(row.buildId, row.workDate));
   for (const build of input.finished) once(feeRef.order(input.programId, build.buildId));
-  for (const charge of input.oneTime) once(charge.kind === 'setup' ? feeRef.setup(input.programId, charge.id) : feeRef.adjustment(input.programId, charge.id));
+  for (const charge of input.oneTime)
+    once(
+      charge.kind === 'setup'
+        ? feeRef.setup(input.programId, charge.id)
+        : feeRef.adjustment(input.programId, charge.id),
+    );
   // A setup fee and an adjustment can never share one charge id either.
   const ids = new Set<string>();
   for (const charge of input.oneTime) {
-    if (ids.has(charge.id)) throw new RangeError(`Duplicate charge ref ${feeRef.setup(input.programId, charge.id)}`);
+    if (ids.has(charge.id))
+      throw new RangeError(`Duplicate charge ref ${feeRef.setup(input.programId, charge.id)}`);
     ids.add(charge.id);
   }
 }
@@ -371,13 +445,19 @@ export function monthCharges(input: MonthInput): MonthResult {
       versionId: row.versionId,
       lineId: null,
       oneTimeId: null,
-      label: row.priceSource === 'none' ? `Built ${formatQty(row.qty)} · No price` : `Built ${formatQty(row.qty)} at ${formatUnitPrice(row.unitPrice)}`,
+      label:
+        row.priceSource === 'none'
+          ? `Built ${formatQty(row.qty)} · No price`
+          : `Built ${formatQty(row.qty)} at ${formatUnitPrice(row.unitPrice)}`,
       countsTowardMinimum: true,
       posted: true,
     });
   }
   const units = fromScaled(sumQty(output.map((row) => row.qty)), 3);
-  const unpricedUnits = fromScaled(sumQty(output.filter((row) => row.priceSource === 'none').map((row) => row.qty)), 3);
+  const unpricedUnits = fromScaled(
+    sumQty(output.filter((row) => row.priceSource === 'none').map((row) => row.qty)),
+    3,
+  );
 
   // 3. Per batch: once per finished build that has output.
   let perOrderCents = ZERO;
@@ -422,7 +502,9 @@ export function monthCharges(input: MonthInput): MonthResult {
   const hourSplits: HourSplit[] = [];
   for (const date of [...minutesByDay.keys()].sort()) {
     const day = minutesByDay.get(date) as Map<string | null, number>;
-    const variants = [...day.entries()].sort(([a], [b]) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1));
+    const variants = [...day.entries()].sort(([a], [b]) =>
+      a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1,
+    );
     const dayMinutes = variants.reduce((sum, [, minutes]) => sum + minutes, 0);
     if (dayMinutes <= 0) continue;
     const rate = resolveHourRate(versions, date);
@@ -432,8 +514,13 @@ export function monthCharges(input: MonthInput): MonthResult {
     // A $0 hourly rate (or hours that round to 0) charges nothing: no line, no split.
     if (cents === ZERO) continue;
     perHourCents += cents;
-    const parts = allocate(cents, variants.map(([, minutes]) => BigInt(minutes)));
-    variants.forEach(([variantId, minutes], index) => hourSplits.push({ date, variantId, minutes, cents: parts[index] as Cents }));
+    const parts = allocate(
+      cents,
+      variants.map(([, minutes]) => BigInt(minutes)),
+    );
+    variants.forEach(([variantId, minutes], index) =>
+      hourSplits.push({ date, variantId, minutes, cents: parts[index] as Cents }),
+    );
     const only = variants.length === 1 ? (variants[0] as [string | null, number])[0] : null;
     const line = versionFor(versions, date)?.lines.find((row) => row.id === rate.lineId);
     charges.push({
@@ -465,7 +552,9 @@ export function monthCharges(input: MonthInput): MonthResult {
   const first = fee.segments[0];
   if (range && first && fee.cents !== ZERO && asOf >= range.from) {
     monthlyFeeCents = fee.cents;
-    const line = versions.find((version) => version.id === first.versionId)?.lines.find((row) => row.id === first.lineId);
+    const line = versions
+      .find((version) => version.id === first.versionId)
+      ?.lines.find((row) => row.id === first.lineId);
     charges.push({
       ref: feeRef.monthly(programId, month),
       kind: 'flat_monthly',
@@ -528,7 +617,8 @@ export function monthCharges(input: MonthInput): MonthResult {
   // minimum never tops up, even when credits pass the work.
   // The same holds when the line only starts on days that do not count (added on Nov 20 while the
   // program is paused Nov 20 to 30): no segment can charge, so it reads met with no gap.
-  if (range && minimum.inForce && (minimum.billableDays === 0 || minimum.segments.length === 0)) status = 'met';
+  if (range && minimum.inForce && (minimum.billableDays === 0 || minimum.segments.length === 0))
+    status = 'met';
   else if (range && minimum.inForce) {
     const forMinimum = workTotal + towardMinimumCents;
     gapSoFarCents = minimum.cents > ZERO && minimum.cents > forMinimum ? minimum.cents - forMinimum : ZERO;
@@ -580,11 +670,25 @@ export function monthCharges(input: MonthInput): MonthResult {
   return { ...base, byVariant: rollupByVariant(base), byDay: rollupByDay(base, []) };
 }
 
-const KIND_ORDER: Readonly<Record<ChargeKind, number>> = { per_unit: 0, per_order: 1, per_hour: 2, flat_monthly: 3, setup: 4, adjustment: 5, minimum_top_up: 6 };
+const KIND_ORDER: Readonly<Record<ChargeKind, number>> = {
+  per_unit: 0,
+  per_order: 1,
+  per_hour: 2,
+  flat_monthly: 3,
+  setup: 4,
+  adjustment: 5,
+  minimum_top_up: 6,
+};
 
 /** Charges in statement order: date, then kind, then ref. */
 function sortCharges(charges: Charge[]): Charge[] {
-  return charges.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0)));
+  return charges.sort((a, b) =>
+    a.date < b.date
+      ? -1
+      : a.date > b.date
+        ? 1
+        : KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0),
+  );
 }
 
 /**

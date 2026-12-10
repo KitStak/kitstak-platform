@@ -1,5 +1,11 @@
 'use client';
-import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEventHandler } from 'react';
+import {
+  memo,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEventHandler,
+} from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -101,12 +107,20 @@ function CardMenu({ item, laneId, noun, lanes, groups, actions, canEdit }: Kanba
         </DropdownMenuItem>
         {otherLanes.length ? (
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger icon={<ArrowRightLeft aria-hidden />} disabled={!canEdit} data-testid="kanban-card-move">
+            <DropdownMenuSubTrigger
+              icon={<ArrowRightLeft aria-hidden />}
+              disabled={!canEdit}
+              data-testid="kanban-card-move"
+            >
               Move to
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
               {otherLanes.map((lane) => (
-                <DropdownMenuItem key={lane.id} onSelect={() => actions.onMoveToLane(item.id, lane.id)} data-testid="kanban-card-move-target">
+                <DropdownMenuItem
+                  key={lane.id}
+                  onSelect={() => actions.onMoveToLane(item.id, lane.id)}
+                  data-testid="kanban-card-move-target"
+                >
                   {lane.title}
                 </DropdownMenuItem>
               ))}
@@ -120,17 +134,29 @@ function CardMenu({ item, laneId, noun, lanes, groups, actions, canEdit }: Kanba
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
               {groups.map((group) => (
-                <DropdownMenuItem key={group.id} disabled={group.id === item.groupId} onSelect={() => actions.onMoveToGroup(item.id, group.id)}>
+                <DropdownMenuItem
+                  key={group.id}
+                  disabled={group.id === item.groupId}
+                  onSelect={() => actions.onMoveToGroup(item.id, group.id)}
+                >
                   {group.title}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ) : null}
-        <DropdownMenuItem icon={<ListPlus aria-hidden />} disabled={!canEdit} onSelect={() => actions.onAddSubitem(item.id)}>
+        <DropdownMenuItem
+          icon={<ListPlus aria-hidden />}
+          disabled={!canEdit}
+          onSelect={() => actions.onAddSubitem(item.id)}
+        >
           Add subitem
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Copy aria-hidden />} disabled={!canEdit} onSelect={() => actions.onDuplicate(item.id)}>
+        <DropdownMenuItem
+          icon={<Copy aria-hidden />}
+          disabled={!canEdit}
+          onSelect={() => actions.onDuplicate(item.id)}
+        >
           Duplicate
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -143,11 +169,20 @@ function CardMenu({ item, laneId, noun, lanes, groups, actions, canEdit }: Kanba
         >
           Copy link
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Archive aria-hidden />} disabled={!canEdit} onSelect={() => actions.onArchive(item.id)}>
+        <DropdownMenuItem
+          icon={<Archive aria-hidden />}
+          disabled={!canEdit}
+          onSelect={() => actions.onArchive(item.id)}
+        >
           Archive
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<Trash2 aria-hidden />} variant="danger" disabled={!canEdit} onSelect={() => actions.onDelete(item.id)}>
+        <DropdownMenuItem
+          icon={<Trash2 aria-hidden />}
+          variant="danger"
+          disabled={!canEdit}
+          onSelect={() => actions.onDelete(item.id)}
+        >
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -158,17 +193,25 @@ function CardMenu({ item, laneId, noun, lanes, groups, actions, canEdit }: Kanba
 /** Memoised separately from the sortable wrapper: drag moves re-render only the shell. */
 const CardBody = memo(function CardBody(props: KanbanCardProps) {
   const { item, fields, board, users, userMap, closed, showEmptyFields, actions, canEdit, overlay } = props;
-  const visible = showEmptyFields ? fields : fields.filter((column) => !isCellEmpty(column.type, rawCellValue(column, item)));
+  const visible = showEmptyFields
+    ? fields
+    : fields.filter((column) => !isCellEmpty(column.type, rawCellValue(column, item)));
   const pending = isPendingItem(item);
   const editable = canEdit && !overlay && !pending;
   return (
     <>
       <div className="flex items-start gap-2">
-        <h4 className="line-clamp-3 min-w-0 flex-1 text-base font-medium break-words text-fg" title={item.name}>
+        <h4
+          className="line-clamp-3 min-w-0 flex-1 text-base font-medium break-words text-fg"
+          title={item.name}
+        >
           {item.name}
         </h4>
         {pending ? (
-          <span className="-mt-0.5 inline-flex h-6 shrink-0 items-center gap-1 text-xs text-fg-muted" data-testid="kanban-card-saving">
+          <span
+            className="-mt-0.5 inline-flex h-6 shrink-0 items-center gap-1 text-xs text-fg-muted"
+            data-testid="kanban-card-saving"
+          >
             <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
             Saving…
           </span>
@@ -228,7 +271,8 @@ export const KanbanCard = memo(function KanbanCard(props: KanbanCardProps) {
   });
   const style: CSSProperties = { transform: CSS.Translate.toString(transform), transition };
   const onClick = (event: MouseEvent<HTMLElement>) => {
-    if (pending || (event.target as HTMLElement).closest('[data-ks-cell],[data-card-menu],[role="menu"]')) return;
+    if (pending || (event.target as HTMLElement).closest('[data-ks-cell],[data-card-menu],[role="menu"]'))
+      return;
     actions.onOpen(item.id);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

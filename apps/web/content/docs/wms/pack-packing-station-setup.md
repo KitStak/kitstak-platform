@@ -25,34 +25,34 @@ Both choices are remembered for your next visit. A station locked by a count pla
 
 Pick one of the four start cards. The number keys work as shortcuts on the dashboard.
 
-| Card | Key | Use it when |
-| --- | --- | --- |
-| **Scan a tote** | 1 | Pack the orders picked into a tote. |
-| **Scan a location** | 2 | Pack orders staged at a location. |
-| **Scan a putwall / mobile cart** | 3 | Pack orders sorted into a putwall or cart. |
-| **List and select order** | 4 | Find a ready-to-pack order and start. |
+| Card                             | Key | Use it when                                |
+| -------------------------------- | --- | ------------------------------------------ |
+| **Scan a tote**                  | 1   | Pack the orders picked into a tote.        |
+| **Scan a location**              | 2   | Pack orders staged at a location.          |
+| **Scan a putwall / mobile cart** | 3   | Pack orders sorted into a putwall or cart. |
+| **List and select order**        | 4   | Find a ready-to-pack order and start.      |
 
 Each card opens the pack screen in that mode. You can switch modes on the pack screen with the **Tote**, **Location**, **Order** and **Putwall** tabs. See [Pack an order at the packing station](/docs/wms/pack-orders).
 
 ## Pack screen shortcuts
 
-| Key | What it does |
-| --- | --- |
-| **Enter** | Submits a scan. |
-| **F2** | Closes the open package. |
-| **F9** | Completes packing. |
-| **Esc** | Cancels a pending serial scan. |
+| Key       | What it does                   |
+| --------- | ------------------------------ |
+| **Enter** | Submits a scan.                |
+| **F2**    | Closes the open package.       |
+| **F9**    | Completes packing.             |
+| **Esc**   | Cancels a pending serial scan. |
 
 ## Read the dashboard
 
 The right side shows your user card and the numbers for today:
 
-| Tile | What it counts |
-| --- | --- |
-| **Orders packed today** | Orders packed today. |
-| **Products packed today** | Units packed today. |
-| **Total orders to be packed** | Orders waiting in the warehouse. |
-| **Pack-short orders held** | Orders with an open pack short. |
+| Tile                             | What it counts                               |
+| -------------------------------- | -------------------------------------------- |
+| **Orders packed today**          | Orders packed today.                         |
+| **Products packed today**        | Units packed today.                          |
+| **Total orders to be packed**    | Orders waiting in the warehouse.             |
+| **Pack-short orders held**       | Orders with an open pack short.              |
 | **Orders with packing warnings** | Orders that will show a warning when packed. |
 
 The station card shows **Orders**, **Units** and **Packers** for every packer at this station since midnight. The packing history card lists recent packing in the warehouse.

@@ -38,10 +38,15 @@ async function askForCode(page: Page, email: string): Promise<void> {
 }
 
 test.describe('sign in with an emailed code', () => {
-  test('"Email me a code instead" on /login: the code signs the person in and proves the address', async ({ page, context }) => {
+  test('"Email me a code instead" on /login: the code signs the person in and proves the address', async ({
+    page,
+    context,
+  }) => {
     // An account that never verified its address, so the code has that job too.
     const { person } = await trialAccount(page, 'codein', CART_PULSE, { verify: false });
-    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([{ email_verified: false }]);
+    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([
+      { email_verified: false },
+    ]);
     await context.clearCookies();
     await resetRateLimits();
 
@@ -67,7 +72,9 @@ test.describe('sign in with an emailed code', () => {
     const session = await page.request.get(`${BASE_URL}/api/auth/get-session`);
     expect(((await session.json()) as { user?: { email?: string } } | null)?.user?.email).toBe(person.email);
     // One code was both the sign in and the verification.
-    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([{ email_verified: true }]);
+    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([
+      { email_verified: true },
+    ]);
     // A code works once.
     await context.clearCookies();
     await askForCode(page, person.email);
@@ -75,7 +82,10 @@ test.describe('sign in with an emailed code', () => {
     await expect(page.getByText(/That code is not right|That code is too old/)).toBeVisible();
   });
 
-  test('it keeps the page the person was going to, and "Use my password instead" goes back', async ({ page, context }) => {
+  test('it keeps the page the person was going to, and "Use my password instead" goes back', async ({
+    page,
+    context,
+  }) => {
     const { person } = await trialAccount(page, 'codenext', CART_PULSE);
     await context.clearCookies();
     await resetRateLimits();
@@ -100,7 +110,10 @@ test.describe('sign in with an emailed code', () => {
 
   // Review round 4: the code step has its own address. People leave this page to read their mail,
   // and a phone often reloads the tab when they come back.
-  test('a refresh or Back on the code step keeps the step, the address and the code', async ({ page, context }) => {
+  test('a refresh or Back on the code step keeps the step, the address and the code', async ({
+    page,
+    context,
+  }) => {
     const { person } = await trialAccount(page, 'codereload', CART_PULSE);
     await context.clearCookies();
     await resetRateLimits();
@@ -162,7 +175,10 @@ test.describe('sign in with an emailed code', () => {
     await expect(page.getByTestId('login-code-form')).toHaveCount(0);
   });
 
-  test('nothing says whether an address has an account, and a switched off person gets no code', async ({ page, context }) => {
+  test('nothing says whether an address has an account, and a switched off person gets no code', async ({
+    page,
+    context,
+  }) => {
     await resetRateLimits();
     const stranger = `e2e-nobody-${Date.now().toString(36)}@kitstak-e2e.example`;
     const asked = new Date();
@@ -172,34 +188,59 @@ test.describe('sign in with an emailed code', () => {
     await page.getByTestId('login-code').fill('123456');
     await expect(page.getByText('That code is not right. Check it and try again.')).toBeVisible();
     await page.waitForTimeout(1500);
-    expect(await sql(`SELECT 1 FROM core.billing_emails WHERE to_email = $1 AND created_at > $2`, [stranger, asked])).toHaveLength(0);
+    expect(
+      await sql(`SELECT 1 FROM core.billing_emails WHERE to_email = $1 AND created_at > $2`, [
+        stranger,
+        asked,
+      ]),
+    ).toHaveLength(0);
     expect(await sql(`SELECT 1 FROM core."user" WHERE email = $1`, [stranger])).toHaveLength(0);
 
     // A switched off person: the block row every app reads, and no password row (review round 4.
     // Before, the missing password row alone meant switched off. See round4-backend.spec.ts).
     const { person } = await trialAccount(page, 'codeoff', CART_PULSE);
     await context.clearCookies();
-    await sql(`INSERT INTO core.sign_in_blocks (user_id) SELECT id FROM core."user" WHERE email = $1 ON CONFLICT DO NOTHING`, [person.email]);
-    await sql(`DELETE FROM core.account WHERE provider_id = 'credential' AND user_id = (SELECT id FROM core."user" WHERE email = $1)`, [person.email]);
+    await sql(
+      `INSERT INTO core.sign_in_blocks (user_id) SELECT id FROM core."user" WHERE email = $1 ON CONFLICT DO NOTHING`,
+      [person.email],
+    );
+    await sql(
+      `DELETE FROM core.account WHERE provider_id = 'credential' AND user_id = (SELECT id FROM core."user" WHERE email = $1)`,
+      [person.email],
+    );
     await resetRateLimits();
     const off = new Date();
     await askForCode(page, person.email);
     await page.waitForTimeout(1500);
-    expect(await sql(`SELECT 1 FROM core.billing_emails WHERE to_email = $1 AND created_at > $2 AND payload->>'purpose' = 'sign_in'`, [person.email, off])).toHaveLength(0);
+    expect(
+      await sql(
+        `SELECT 1 FROM core.billing_emails WHERE to_email = $1 AND created_at > $2 AND payload->>'purpose' = 'sign_in'`,
+        [person.email, off],
+      ),
+    ).toHaveLength(0);
   });
 
   test('the raw endpoints stay closed: a code sign in only works through the form', async ({ page }) => {
     const headers = { 'content-type': 'application/json', origin: BASE_URL };
-    const direct = await page.request.post(`${BASE_URL}/api/auth/sign-in/email-otp`, { headers, data: { email: 'maya@northwind-robotics.example', otp: '123456' } });
+    const direct = await page.request.post(`${BASE_URL}/api/auth/sign-in/email-otp`, {
+      headers,
+      data: { email: 'maya@northwind-robotics.example', otp: '123456' },
+    });
     expect(direct.status()).toBe(404);
-    const send = await page.request.post(`${BASE_URL}/api/auth/email-otp/send-verification-otp`, { headers, data: { email: 'maya@northwind-robotics.example', type: 'sign-in' } });
+    const send = await page.request.post(`${BASE_URL}/api/auth/email-otp/send-verification-otp`, {
+      headers,
+      data: { email: 'maya@northwind-robotics.example', type: 'sign-in' },
+    });
     expect(send.status()).toBe(400);
     expect(((await send.json()) as { message?: string }).message).toBe('Sign in with your password.');
   });
 });
 
 test.describe('signup with no password', () => {
-  test('"Email me a code instead" on /signup makes the account, and the person signs in again with a code', async ({ page, context }) => {
+  test('"Email me a code instead" on /signup makes the account, and the person signs in again with a code', async ({
+    page,
+    context,
+  }) => {
     await resetRateLimits();
     const person = newPerson('nopass', 'Dana Whitlock');
     await page.goto('/signup');
@@ -229,6 +270,8 @@ test.describe('signup with no password', () => {
     await askForCode(page, person.email);
     await page.getByTestId('login-code').fill(await newestCode(person.email, 'sign_in', asked));
     await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 60_000 });
-    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([{ email_verified: true }]);
+    expect(await sql(`SELECT email_verified FROM core."user" WHERE email = $1`, [person.email])).toEqual([
+      { email_verified: true },
+    ]);
   });
 });

@@ -39,7 +39,9 @@
 .switch a[aria-current='page'] {
   background: var(--surface-panel);
   color: var(--text-primary);
-  box-shadow: var(--elevation-xs), 0 0 0 1px var(--segment-ring);
+  box-shadow:
+    var(--elevation-xs),
+    0 0 0 1px var(--segment-ring);
 }
 
 .sections {

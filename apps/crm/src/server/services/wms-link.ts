@@ -56,7 +56,10 @@ async function loadOpsPeek(ctx: ServiceContext, coreCustomerId: string): Promise
   try {
     const schema = await findWmsTenantSchema(ctx.db, ctx.orgId);
     if (!schema) return null;
-    const closed = sql.join(CLOSED_SO_STATUSES.map((status) => sql`${status}`), sql`, `);
+    const closed = sql.join(
+      CLOSED_SO_STATUSES.map((status) => sql`${status}`),
+      sql`, `,
+    );
     const orders = await ctx.db.execute<{ n: unknown }>(
       sql`select count(*) as n from ${wmsTable(schema, 'shipment_orders')}
           where client_id = ${coreCustomerId} and status not in (${closed})`,

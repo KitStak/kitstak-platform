@@ -17,7 +17,15 @@ import { EmailText, Field } from '@/components/ui';
 import { nameIssue } from '@/features/signup/fields';
 import { acceptInviteAction, joinInviteAction, requestInviteCodeAction } from '@/server/signup-actions';
 import { CodeInput } from '../../_components/code-input';
-import { AuthInput, FormAlert, NO_NETWORK_MESSAGE, OutboxHint, QuietRow, ROW_LINK, SubmitButton } from '../../_components/form-parts';
+import {
+  AuthInput,
+  FormAlert,
+  NO_NETWORK_MESSAGE,
+  OutboxHint,
+  QuietRow,
+  ROW_LINK,
+  SubmitButton,
+} from '../../_components/form-parts';
 
 function browserTimeZone(): string | undefined {
   try {
@@ -68,7 +76,10 @@ export function InviteCodeDoor({
         setNotice(result.ok ? null : (result.error ?? null));
         setCode('');
         setStep('code');
-        window.setTimeout(() => (mode === 'join' && name.trim() === '' ? nameInput.current : codeInput.current)?.focus(), 0);
+        window.setTimeout(
+          () => (mode === 'join' && name.trim() === '' ? nameInput.current : codeInput.current)?.focus(),
+          0,
+        );
       } else {
         setFormError(result.error ?? 'This invite is no longer active.');
         // The page has its own screen for "Sign in to accept".
@@ -99,7 +110,12 @@ export function InviteCodeDoor({
       const timezone = browserTimeZone();
       const result =
         mode === 'join'
-          ? await joinInviteAction({ invitationId, name: name.trim(), code: value, ...(timezone ? { timezone } : {}) })
+          ? await joinInviteAction({
+              invitationId,
+              name: name.trim(),
+              code: value,
+              ...(timezone ? { timezone } : {}),
+            })
           : await acceptInviteAction({ invitationId, code: value });
       if (result.ok) {
         router.replace(result.next ?? '/');
@@ -132,12 +148,22 @@ export function InviteCodeDoor({
 
   if (step === 'ask') {
     return (
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" aria-busy={busy !== 'idle'} data-testid="invite-code-door">
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-4"
+        aria-busy={busy !== 'idle'}
+        data-testid="invite-code-door"
+      >
         {formError ? <FormAlert>{formError}</FormAlert> : null}
         <p className="text-base text-fg-secondary">
-          First we check that <EmailText email={email} className="font-medium text-fg" /> is yours. We email a 6 digit code to that address.
+          First we check that <EmailText email={email} className="font-medium text-fg" /> is yours. We email a
+          6 digit code to that address.
         </p>
-        <SubmitButton data-testid="invite-email-code" busyLabel={busy === 'sending' ? 'Sending your code…' : null}>
+        <SubmitButton
+          data-testid="invite-email-code"
+          busyLabel={busy === 'sending' ? 'Sending your code…' : null}
+        >
           Email me a code
         </SubmitButton>
       </form>
@@ -146,12 +172,19 @@ export function InviteCodeDoor({
 
   const joining = busy === 'joining';
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy !== 'idle'} data-testid="invite-code-form">
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      className="flex flex-col gap-5"
+      aria-busy={busy !== 'idle'}
+      data-testid="invite-code-form"
+    >
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <p className="text-base text-fg-secondary" role="status" data-testid="invite-code-sent">
         {notice ?? (
           <>
-            We sent a 6 digit code to <EmailText email={email} className="font-medium text-fg" after="." /> It works for 10 minutes.
+            We sent a 6 digit code to <EmailText email={email} className="font-medium text-fg" after="." /> It
+            works for 10 minutes.
           </>
         )}
       </p>
@@ -208,7 +241,13 @@ export function InviteCodeDoor({
         Join {orgName}
       </SubmitButton>
       <QuietRow lead="No email yet?">
-        <button type="button" className={ROW_LINK} disabled={busy !== 'idle'} onClick={() => void sendCode()} data-testid="invite-code-resend">
+        <button
+          type="button"
+          className={ROW_LINK}
+          disabled={busy !== 'idle'}
+          onClick={() => void sendCode()}
+          data-testid="invite-code-resend"
+        >
           Send a new code
         </button>
       </QuietRow>

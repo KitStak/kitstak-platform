@@ -7,7 +7,10 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isDomainError } from './errors';
 
-const moduleAccess = vi.hoisted(() => ({ value: 'locked' as 'full' | 'read_only' | 'locked', calls: [] as string[] }));
+const moduleAccess = vi.hoisted(() => ({
+  value: 'locked' as 'full' | 'read_only' | 'locked',
+  calls: [] as string[],
+}));
 
 vi.mock('@kitstak/entitlements', async (original) => ({
   ...(await original<typeof import('@kitstak/entitlements')>()),
@@ -25,7 +28,9 @@ const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as unk
 const NORTHWIND = '33333333-3333-4333-8333-333333333333';
 const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8');
 
-async function refusal(run: Promise<void>): Promise<{ status: number; code: string; message: string } | null> {
+async function refusal(
+  run: Promise<void>,
+): Promise<{ status: number; code: string; message: string } | null> {
   try {
     await run;
     return null;
@@ -43,7 +48,12 @@ describe('orgLedgerAccess', () => {
   it('lets every org in outside production unless the switch says false', async () => {
     expect(await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV: 'development' }))).toBe('full');
     expect(moduleAccess.calls).toEqual([]);
-    expect(await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: '0' }))).toBe('locked');
+    expect(
+      await orgLedgerAccess(
+        { id: NORTHWIND },
+        env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: '0' }),
+      ),
+    ).toBe('locked');
     expect(moduleAccess.calls).toEqual([`${NORTHWIND}:ledger`]);
   });
 
@@ -60,7 +70,12 @@ describe('orgLedgerAccess', () => {
   });
 
   it('lets every org in when ENTITLEMENTS_DEV_ALLOW_ALL is true, even in production', async () => {
-    expect(await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe('full');
+    expect(
+      await orgLedgerAccess(
+        { id: NORTHWIND },
+        env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }),
+      ),
+    ).toBe('full');
   });
 });
 
@@ -71,14 +86,22 @@ describe('assertPlanAllows', () => {
 
   it('answers an org without Ledger with 402 NOT_ENTITLED, reads and writes alike', async () => {
     moduleAccess.value = 'locked';
-    expect(await refusal(assertPlanAllows({ id: NORTHWIND }, { write: false }))).toEqual({ status: 402, code: 'NOT_ENTITLED', message: PLAN_LOCKED_MESSAGE });
+    expect(await refusal(assertPlanAllows({ id: NORTHWIND }, { write: false }))).toEqual({
+      status: 402,
+      code: 'NOT_ENTITLED',
+      message: PLAN_LOCKED_MESSAGE,
+    });
     expect(PLAN_LOCKED_MESSAGE).toBe('Ledger is not in your plan yet. Add it in the Portal to use it.');
   });
 
   it('lets reads through in view only and refuses writes with the view only sentence', async () => {
     moduleAccess.value = 'read_only';
     expect(await refusal(assertPlanAllows({ id: NORTHWIND }, { write: false }))).toBeNull();
-    expect(await refusal(assertPlanAllows({ id: NORTHWIND }, { write: true }))).toEqual({ status: 402, code: 'plan.read_only', message: PLAN_READ_ONLY_MESSAGE });
+    expect(await refusal(assertPlanAllows({ id: NORTHWIND }, { write: true }))).toEqual({
+      status: 402,
+      code: 'plan.read_only',
+      message: PLAN_READ_ONLY_MESSAGE,
+    });
   });
 
   it('lets everything through with full access', async () => {
@@ -93,8 +116,12 @@ describe('every gate goes through the plan gate', () => {
   });
 
   it('route handlers, server actions, pages, cron and public links use it', () => {
-    expect(read('http/api.ts')).toContain('await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) })');
-    expect(read('actions/_action.ts')).toContain('await assertPlanAllows(context.org, { write: options.read !== true })');
+    expect(read('http/api.ts')).toContain(
+      'await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) })',
+    );
+    expect(read('actions/_action.ts')).toContain(
+      'await assertPlanAllows(context.org, { write: options.read !== true })',
+    );
     expect(read('page.ts')).toContain('await orgLedgerAccess(context.org)');
     expect(read('domain/cron.ts')).toContain('await orgLedgerAccess(org)');
     expect(read('domain/public-links.ts')).toContain('await orgLedgerAccess({ id: row.org_id })');
@@ -103,10 +130,19 @@ describe('every gate goes through the plan gate', () => {
   it('the lock screen links to Portal billing with Ledger turned on', () => {
     expect(read('../features/shell/locked-frame.tsx')).toContain('<PlanLockScreen app="ledger"');
     expect(read('plan.ts')).toContain("ledgerBillingLink({ to: 'add', product: 'ledger' }");
-    expect(read('../features/shell/shell-frame.tsx')).toContain('plan.lock ?? planLockFallback(context.org.id)');
+    expect(read('../features/shell/shell-frame.tsx')).toContain(
+      'plan.lock ?? planLockFallback(context.org.id)',
+    );
   });
 
   it('nothing in Ledger calls the retired preview gate', () => {
-    for (const file of ['entitlements.ts', 'plan-gate.ts', 'page.ts', 'domain/cron.ts', 'domain/public-links.ts']) expect(read(file)).not.toMatch(/previewAccess|KITSTAK_PREVIEW_ORGS/);
+    for (const file of [
+      'entitlements.ts',
+      'plan-gate.ts',
+      'page.ts',
+      'domain/cron.ts',
+      'domain/public-links.ts',
+    ])
+      expect(read(file)).not.toMatch(/previewAccess|KITSTAK_PREVIEW_ORGS/);
   });
 });

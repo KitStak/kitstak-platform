@@ -34,9 +34,20 @@ const salesResults: PaletteSearchDto = {
       status: null,
     },
   ],
-  boards: [{ id: 'b9', name: 'Sales Dashboard board', kind: 'custom', workspaceId: 'w', workspaceName: 'Sales CRM', folderName: null }],
+  boards: [
+    {
+      id: 'b9',
+      name: 'Sales Dashboard board',
+      kind: 'custom',
+      workspaceId: 'w',
+      workspaceName: 'Sales CRM',
+      folderName: null,
+    },
+  ],
   dashboards: [{ id: 'd1', name: 'Sales Dashboard', workspaceId: 'w', workspaceName: 'Sales CRM' }],
-  people: [{ id: 'u1', name: 'Sam Leads', email: 'sam@example.com', image: null, title: null, role: 'member' }],
+  people: [
+    { id: 'u1', name: 'Sam Leads', email: 'sam@example.com', image: null, title: null, role: 'member' },
+  ],
   workspaces: [{ id: 'w', name: 'Sales CRM', color: 'blue', kind: 'open' }],
 };
 
@@ -54,7 +65,11 @@ describe('palette stale results', () => {
   it('never surfaces the old top match (Sales Dashboard) for a non-matching query', () => {
     const filtered = filterToQuery('zzz', salesResults);
     const total =
-      filtered.items.length + filtered.boards.length + filtered.dashboards.length + filtered.people.length + filtered.workspaces.length;
+      filtered.items.length +
+      filtered.boards.length +
+      filtered.dashboards.length +
+      filtered.people.length +
+      filtered.workspaces.length;
     expect(total).toBe(0);
   });
 
@@ -77,7 +92,10 @@ describe('home recents row', () => {
 
 describe('folder icons in org metadata', () => {
   it('writes one icon and preserves every other metadata key', () => {
-    const before = JSON.stringify({ kitstak: { settings: { a: 1 } }, shell: { other: true, folderIcons: { f0: 'star' } } });
+    const before = JSON.stringify({
+      kitstak: { settings: { a: 1 } },
+      shell: { other: true, folderIcons: { f0: 'star' } },
+    });
     const after = writeFolderIcon(before, 'f1', 'rocket');
     const parsed = JSON.parse(after) as { kitstak: unknown; shell: { other: boolean } };
     expect(parsed.kitstak).toEqual({ settings: { a: 1 } });
@@ -119,14 +137,18 @@ describe('workspace overview URL state', () => {
   });
 
   it('omits defaults when writing', () => {
-    expect(workspaceParamEntries({ tab: 'content', q: ' ', type: 'all', sort: 'updated', folder: null })).toEqual({
+    expect(
+      workspaceParamEntries({ tab: 'content', q: ' ', type: 'all', sort: 'updated', folder: null }),
+    ).toEqual({
       tab: null,
       q: null,
       type: null,
       sort: null,
       folder: null,
     });
-    expect(workspaceParamEntries({ tab: 'members', q: 'x', type: 'folder', sort: 'type', folder: uuid })).toEqual({
+    expect(
+      workspaceParamEntries({ tab: 'members', q: 'x', type: 'folder', sort: 'type', folder: uuid }),
+    ).toEqual({
       tab: 'members',
       q: 'x',
       type: 'folder',
@@ -143,8 +165,24 @@ describe('workspace overview URL state', () => {
         { id: 'f2', workspaceId: 'w', parentId: 'f1', name: 'Nested', color: null, position: 'b' },
       ],
       boards: [
-        { id: 'b1', folderId: 'f1', name: 'Deals', kind: 'deals', updatedAt: '2026-01-01', archivedAt: null, deletedAt: null },
-        { id: 'b2', folderId: null, name: 'Root', kind: 'custom', updatedAt: '2026-01-02', archivedAt: null, deletedAt: null },
+        {
+          id: 'b1',
+          folderId: 'f1',
+          name: 'Deals',
+          kind: 'deals',
+          updatedAt: '2026-01-01',
+          archivedAt: null,
+          deletedAt: null,
+        },
+        {
+          id: 'b2',
+          folderId: null,
+          name: 'Root',
+          kind: 'custom',
+          updatedAt: '2026-01-02',
+          archivedAt: null,
+          deletedAt: null,
+        },
       ],
       dashboards: [],
     } as unknown as WorkspaceTreeDto;

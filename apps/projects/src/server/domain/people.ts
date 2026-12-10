@@ -33,18 +33,18 @@ async function serviceAccountEmails(orgId: string): Promise<Set<string>> {
 export async function listOrgPeople(ctx: DomainContext, executor: Executor = db): Promise<OrgPerson[]> {
   const [rows, serviceEmails] = await Promise.all([
     executor
-    .select({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      image: user.image,
-      title: user.title,
-      role: member.role,
-    })
-    .from(member)
-    .innerJoin(user, eq(member.userId, user.id))
-    .where(eq(member.organizationId, ctx.orgId))
-    .orderBy(asc(user.name)),
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        title: user.title,
+        role: member.role,
+      })
+      .from(member)
+      .innerJoin(user, eq(member.userId, user.id))
+      .where(eq(member.organizationId, ctx.orgId))
+      .orderBy(asc(user.name)),
     serviceAccountEmails(ctx.orgId),
   ]);
   const out: OrgPerson[] = [];
@@ -58,7 +58,11 @@ export async function listOrgPeople(ctx: DomainContext, executor: Executor = db)
 }
 
 /** True when the user is an active member of the actor's org. */
-export async function isOrgMember(ctx: DomainContext, userId: string, executor: Executor = db): Promise<boolean> {
+export async function isOrgMember(
+  ctx: DomainContext,
+  userId: string,
+  executor: Executor = db,
+): Promise<boolean> {
   const [row] = await executor
     .select({ role: member.role })
     .from(member)
@@ -80,7 +84,10 @@ export async function filterOrgMembers(
   return rows.filter((row) => parseOrgRole(row.role)).map((row) => row.userId);
 }
 
-export async function getPeople(ids: readonly string[], executor: Executor = db): Promise<Map<string, PersonRef>> {
+export async function getPeople(
+  ids: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, PersonRef>> {
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();
   const rows = await executor

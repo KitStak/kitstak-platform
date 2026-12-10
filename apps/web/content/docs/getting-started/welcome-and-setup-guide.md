@@ -25,11 +25,11 @@ You go to the setup guide in **Organization settings**. Use **Back** to change a
 
 ### The questions and choices
 
-| Question | Choices |
-| --- | --- |
+| Question                           | Choices                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
 | **What kind of business are you?** | **3PL warehouse**, **Brand or online store**, **Distributor or wholesale**, **Something else** |
-| **How big is your team?** | **Just me**, **2 to 10**, **11 to 50**, **More than 50** |
-| **How do you want to start?** | **Start fresh**, **Explore sample data**, **Import my data** |
+| **How big is your team?**          | **Just me**, **2 to 10**, **11 to 50**, **More than 50**                                       |
+| **How do you want to start?**      | **Start fresh**, **Explore sample data**, **Import my data**                                   |
 
 Your answers shape the plan:
 
@@ -55,12 +55,12 @@ You can also open the guide from the command palette: press Ctrl and K, then pic
 
 ### Step status
 
-| What you see | Meaning |
-| --- | --- |
-| A number | The step is still to do. |
-| **Done** | KitStak found the work in the app, for example a deal on a CRM board. |
-| A crossed out title with **Undo skip** | Someone skipped it. Select **Undo skip** to bring it back. |
-| **Skip** | Skips this step. Owners and admins can skip. |
+| What you see                           | Meaning                                                               |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| A number                               | The step is still to do.                                              |
+| **Done**                               | KitStak found the work in the app, for example a deal on a CRM board. |
+| A crossed out title with **Undo skip** | Someone skipped it. Select **Undo skip** to bring it back.            |
+| **Skip**                               | Skips this step. Owners and admins can skip.                          |
 
 The guide shows a short list first. The rest sit behind **Show 3 more steps for later** (the number changes), and **Hide the steps for later** folds them away again. Steps for later do not change the count.
 
@@ -68,23 +68,23 @@ The guide shows a short list first. The rest sit behind **Show 3 more steps for 
 
 Only the steps for your apps appear. **Pick your plan** is always last.
 
-| Step | What it asks |
-| --- | --- |
-| **Tell us about your business** | Three quick questions to shape this plan. |
-| **Invite your team** | Teammates sign in once and get every app your plan includes. |
-| **Create your CRM workspace** | Pick a ready made template: boards for deals, contacts and accounts. |
-| **Add your first deal** | Put one real deal on the board. |
-| **Create your warehouse** | Name your facility and lay out zones and locations. |
-| **Build your product catalog** | Create items one by one, or import your whole catalog from a spreadsheet. |
-| **Create your first order** | Run one order through pick, pack and ship. |
-| **Start your first project** | Pick a template, or start from a blank board. |
-| **Give someone a task** | Assign one task with a due date. |
-| **Connect work to a deal or order** | Link a project or task to a CRM deal or WMS order. |
-| **Set your labor cost per hour** | What an hour of work really costs you. |
-| **Add your first job** | A job is one piece of work for one client, with one price. |
-| **Log a day of work** | Type the units made, the people and the hours. |
-| **Link a job to a deal or work order** | A linked job fills in its own client, quantity and price. |
-| **Pick your plan** | Shown during the free trial to owners and billing managers. Done once a card is on file or the plan is paid. |
+| Step                                   | What it asks                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Tell us about your business**        | Three quick questions to shape this plan.                                                                    |
+| **Invite your team**                   | Teammates sign in once and get every app your plan includes.                                                 |
+| **Create your CRM workspace**          | Pick a ready made template: boards for deals, contacts and accounts.                                         |
+| **Add your first deal**                | Put one real deal on the board.                                                                              |
+| **Create your warehouse**              | Name your facility and lay out zones and locations.                                                          |
+| **Build your product catalog**         | Create items one by one, or import your whole catalog from a spreadsheet.                                    |
+| **Create your first order**            | Run one order through pick, pack and ship.                                                                   |
+| **Start your first project**           | Pick a template, or start from a blank board.                                                                |
+| **Give someone a task**                | Assign one task with a due date.                                                                             |
+| **Connect work to a deal or order**    | Link a project or task to a CRM deal or WMS order.                                                           |
+| **Set your labor cost per hour**       | What an hour of work really costs you.                                                                       |
+| **Add your first job**                 | A job is one piece of work for one client, with one price.                                                   |
+| **Log a day of work**                  | Type the units made, the people and the hours.                                                               |
+| **Link a job to a deal or work order** | A linked job fills in its own client, quantity and price.                                                    |
+| **Pick your plan**                     | Shown during the free trial to owners and billing managers. Done once a card is on file or the plan is paid. |
 
 When every step is done, the guide says **Setup complete**. If some were skipped, it says **Setup wrapped up**.
 

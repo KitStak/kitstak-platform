@@ -39,7 +39,12 @@ import type { ProjectSummary, SpaceDTO } from '@/lib/types';
 import { useShell } from './shell-context';
 import { useShellStore } from './store';
 import { floorTodayHref, programsHref } from '@/features/programs/kit/live-pages';
-import { ProgramRow, SidebarProgramsSection, useProgramNavCounts, useStarredPrograms } from './sidebar-programs';
+import {
+  ProgramRow,
+  SidebarProgramsSection,
+  useProgramNavCounts,
+  useStarredPrograms,
+} from './sidebar-programs';
 
 const RAIL_WIDTH = 56;
 const SIDEBAR_WIDTH = 252;
@@ -70,7 +75,10 @@ function NavLink({ item, collapsed }: { readonly item: NavItem; readonly collaps
   const active = item.match(pathname);
   if (collapsed) {
     return (
-      <Tooltip content={item.badge ? `${item.label} (${item.badge} ${item.badgeLabel ?? 'unread'})` : item.label} side="right">
+      <Tooltip
+        content={item.badge ? `${item.label} (${item.badge} ${item.badgeLabel ?? 'unread'})` : item.label}
+        side="right"
+      >
         <Link
           href={item.href}
           aria-label={item.label}
@@ -81,7 +89,11 @@ function NavLink({ item, collapsed }: { readonly item: NavItem; readonly collaps
           {item.icon}
           {item.badge ? (
             <span className="absolute -top-0.5 -right-0.5">
-              <CountBadge count={item.badge} tone={item.badgeTone ?? 'neutral'} ringClassName="ring-[var(--surface-app)]" />
+              <CountBadge
+                count={item.badge}
+                tone={item.badgeTone ?? 'neutral'}
+                ringClassName="ring-[var(--surface-app)]"
+              />
             </span>
           ) : null}
         </Link>
@@ -89,12 +101,19 @@ function NavLink({ item, collapsed }: { readonly item: NavItem; readonly collaps
     );
   }
   return (
-    <Link href={item.href} aria-current={active ? 'page' : undefined} data-testid={item.testId} className={cn(rowClass, item.nested && 'h-7 pl-7 text-sm')}>
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      data-testid={item.testId}
+      className={cn(rowClass, item.nested && 'h-7 pl-7 text-sm')}
+    >
       <span data-row-icon className="flex size-5 shrink-0 items-center justify-center text-icon">
         {item.icon}
       </span>
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.badge ? <CountBadge count={item.badge} tone={item.badgeTone ?? 'neutral'} label={item.badgeLabel} /> : null}
+      {item.badge ? (
+        <CountBadge count={item.badge} tone={item.badgeTone ?? 'neutral'} label={item.badgeLabel} />
+      ) : null}
     </Link>
   );
 }
@@ -127,7 +146,13 @@ function ProjectRow({ project, depth = 0 }: { readonly project: ProjectSummary; 
   );
 }
 
-function SpaceGroup({ space, projects }: { readonly space: SpaceDTO; readonly projects: readonly ProjectSummary[] }) {
+function SpaceGroup({
+  space,
+  projects,
+}: {
+  readonly space: SpaceDTO;
+  readonly projects: readonly ProjectSummary[];
+}) {
   const collapsed = useShellStore((state) => state.collapsedSpaceIds.includes(space.id));
   const toggle = useShellStore((state) => state.toggleSpace);
   return (
@@ -139,7 +164,11 @@ function SpaceGroup({ space, projects }: { readonly space: SpaceDTO; readonly pr
         className={cn(rowClass, 'h-7 text-sm font-medium text-fg-secondary')}
       >
         <span className="flex size-4 shrink-0 items-center justify-center text-icon">
-          {collapsed ? <ChevronRight aria-hidden className="size-3.5" /> : <ChevronDown aria-hidden className="size-3.5" />}
+          {collapsed ? (
+            <ChevronRight aria-hidden className="size-3.5" />
+          ) : (
+            <ChevronDown aria-hidden className="size-3.5" />
+          )}
         </span>
         <EntityIcon icon={space.icon} color={space.color} size={16} variant="plain" />
         <span className="min-w-0 flex-1 truncate text-left">{space.name}</span>
@@ -176,7 +205,9 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
   const collapsed = variant === 'docked' && storeCollapsed;
   const projects = useProjects({}, { initialData: initialProjects ? [...initialProjects] : undefined });
   const spaces = useSpaces({ initialData: initialSpaces ? [...initialSpaces] : undefined });
-  const unread = useUnreadCount({ initialData: initialUnread !== undefined ? { count: initialUnread } : undefined });
+  const unread = useUnreadCount({
+    initialData: initialUnread !== undefined ? { count: initialUnread } : undefined,
+  });
   const programCounts = useProgramNavCounts();
   const starredPrograms = useStarredPrograms();
   // Program pages land in later layers; the nav shows them only once they exist (kit/live-pages.ts).
@@ -195,8 +226,20 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
   }, [initialUnread, queryClient]);
 
   const primary: NavItem[] = [
-    { href: routes.home(), label: 'Home', icon: <House aria-hidden className="size-[18px]" />, match: (p) => p === '/', testId: 'nav-home' },
-    { href: routes.myWork(), label: 'My work', icon: <CalendarCheck2 aria-hidden className="size-[18px]" />, match: (p) => p.startsWith('/my-work'), testId: 'nav-my-work' },
+    {
+      href: routes.home(),
+      label: 'Home',
+      icon: <House aria-hidden className="size-[18px]" />,
+      match: (p) => p === '/',
+      testId: 'nav-home',
+    },
+    {
+      href: routes.myWork(),
+      label: 'My work',
+      icon: <CalendarCheck2 aria-hidden className="size-[18px]" />,
+      match: (p) => p.startsWith('/my-work'),
+      testId: 'nav-my-work',
+    },
     {
       href: routes.inbox(),
       label: 'Inbox',
@@ -218,7 +261,10 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
             href: programsNav,
             label: 'Programs',
             icon: <Repeat2 aria-hidden className="size-[18px]" />,
-            match: (p: string) => p === '/programs' || p === '/programs/new' || (p.startsWith('/programs/') && !p.startsWith('/programs/today')),
+            match: (p: string) =>
+              p === '/programs' ||
+              p === '/programs/new' ||
+              (p.startsWith('/programs/') && !p.startsWith('/programs/today')),
             badge: programCounts.running,
             badgeTone: 'neutral',
             badgeLabel: 'running programs',
@@ -240,11 +286,41 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
       : []),
   ];
   const secondary: NavItem[] = [
-    { href: routes.goals(), label: 'Goals', icon: <Target aria-hidden className="size-[18px]" />, match: (p) => p.startsWith('/goals'), testId: 'nav-goals' },
-    { href: routes.dashboards(), label: 'Dashboards', icon: <BarChart3 aria-hidden className="size-[18px]" />, match: (p) => p.startsWith('/dashboards'), testId: 'nav-dashboards' },
-    { href: routes.automations(), label: 'Automations', icon: <Workflow aria-hidden className="size-[18px]" />, match: (p) => p.startsWith('/automations'), testId: 'nav-automations' },
-    { href: routes.templates(), label: 'Templates', icon: <LayoutTemplate aria-hidden className="size-[18px]" />, match: (p) => p.startsWith('/templates'), testId: 'nav-templates' },
-    { href: routes.forms(), label: 'Forms', icon: <ClipboardList aria-hidden className="size-[18px]" />, match: (p) => p === '/forms', testId: 'nav-forms' },
+    {
+      href: routes.goals(),
+      label: 'Goals',
+      icon: <Target aria-hidden className="size-[18px]" />,
+      match: (p) => p.startsWith('/goals'),
+      testId: 'nav-goals',
+    },
+    {
+      href: routes.dashboards(),
+      label: 'Dashboards',
+      icon: <BarChart3 aria-hidden className="size-[18px]" />,
+      match: (p) => p.startsWith('/dashboards'),
+      testId: 'nav-dashboards',
+    },
+    {
+      href: routes.automations(),
+      label: 'Automations',
+      icon: <Workflow aria-hidden className="size-[18px]" />,
+      match: (p) => p.startsWith('/automations'),
+      testId: 'nav-automations',
+    },
+    {
+      href: routes.templates(),
+      label: 'Templates',
+      icon: <LayoutTemplate aria-hidden className="size-[18px]" />,
+      match: (p) => p.startsWith('/templates'),
+      testId: 'nav-templates',
+    },
+    {
+      href: routes.forms(),
+      label: 'Forms',
+      icon: <ClipboardList aria-hidden className="size-[18px]" />,
+      match: (p) => p === '/forms',
+      testId: 'nav-forms',
+    },
   ];
   const settings: NavItem = {
     href: routes.settings(),
@@ -275,10 +351,13 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
       style={variant === 'docked' ? { width: collapsed ? RAIL_WIDTH : SIDEBAR_WIDTH } : undefined}
       className={cn(
         'flex h-full min-h-0 shrink-0 flex-col bg-app',
-        variant === 'docked' && 'border-r border-border-subtle transition-[width] duration-[var(--duration-normal)] ease-out',
+        variant === 'docked' &&
+          'border-r border-border-subtle transition-[width] duration-[var(--duration-normal)] ease-out',
       )}
     >
-      <div className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3', collapsed ? 'px-2' : 'px-2.5')}>
+      <div
+        className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3', collapsed ? 'px-2' : 'px-2.5')}
+      >
         {collapsed ? (
           <div className="flex flex-col items-center gap-1">
             {[...primary, ...secondary].map((item) => (
@@ -347,7 +426,17 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
                 ))}
                 {ungrouped.length > 0 ? (
                   <SpaceGroup
-                    space={{ id: 'ungrouped', name: 'Other projects', description: null, color: 'gray', icon: 'folder', position: 'zzzz', isPrivate: false, archivedAt: null, projectCount: ungrouped.length }}
+                    space={{
+                      id: 'ungrouped',
+                      name: 'Other projects',
+                      description: null,
+                      color: 'gray',
+                      icon: 'folder',
+                      position: 'zzzz',
+                      isPrivate: false,
+                      archivedAt: null,
+                      projectCount: ungrouped.length,
+                    }}
                     projects={ungrouped}
                   />
                 ) : null}
@@ -366,8 +455,19 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
           </div>
         )}
       </div>
-      <div className={cn('flex shrink-0 items-center gap-1 border-t border-border-subtle py-2', collapsed ? 'flex-col px-2' : 'px-2.5')}>
-        {collapsed ? <NavLink item={settings} collapsed /> : <div className="min-w-0 flex-1"><NavLink item={settings} collapsed={false} /></div>}
+      <div
+        className={cn(
+          'flex shrink-0 items-center gap-1 border-t border-border-subtle py-2',
+          collapsed ? 'flex-col px-2' : 'px-2.5',
+        )}
+      >
+        {collapsed ? (
+          <NavLink item={settings} collapsed />
+        ) : (
+          <div className="min-w-0 flex-1">
+            <NavLink item={settings} collapsed={false} />
+          </div>
+        )}
         {variant === 'docked' ? (
           <IconButton
             label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}

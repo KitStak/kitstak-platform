@@ -6,7 +6,21 @@
  */
 import { useState } from 'react';
 import { CalendarClock, Pause, Pencil, Play, Plus, Repeat2 } from 'lucide-react';
-import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, IconButton, Input, IsoDatePicker, Select, toast } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  IconButton,
+  Input,
+  IsoDatePicker,
+  Select,
+  toast,
+} from '@/components/ui';
 import { centsText, readMoney } from '@/features/costs/ledger-kit';
 import { COMPANY_COST_CATEGORIES } from '@/lib/constants';
 import { shortDate } from '@/lib/profit/calendar';
@@ -32,10 +46,14 @@ interface Draft {
   readonly siteId: string | null;
 }
 
-type FieldName = 'category' | 'amount' | 'day' | 'startsOn' | 'endsOn' | 'siteId' | 'vendor' | 'note' | 'form';
+type FieldName =
+  'category' | 'amount' | 'day' | 'startsOn' | 'endsOn' | 'siteId' | 'vendor' | 'note' | 'form';
 
 const LAST_DAY = 'last';
-const DAY_OPTIONS = [{ value: LAST_DAY, label: 'Last day of the month' }, ...Array.from({ length: 28 }, (_, index) => ({ value: String(index + 1), label: `Day ${index + 1}` }))];
+const DAY_OPTIONS = [
+  { value: LAST_DAY, label: 'Last day of the month' },
+  ...Array.from({ length: 28 }, (_, index) => ({ value: String(index + 1), label: `Day ${index + 1}` })),
+];
 
 const toDraft = (row: RecurringCostDTO): Draft => ({
   id: row.id,
@@ -50,17 +68,42 @@ const toDraft = (row: RecurringCostDTO): Draft => ({
   siteId: row.siteId,
 });
 
-function statusOf(row: RecurringCostDTO, today: string): { label: string; tone: 'success' | 'neutral' | 'warning' } {
-  if (row.endsOn && row.endsOn < today && row.nextRunDate === null) return { label: 'Ended', tone: 'neutral' };
+function statusOf(
+  row: RecurringCostDTO,
+  today: string,
+): { label: string; tone: 'success' | 'neutral' | 'warning' } {
+  if (row.endsOn && row.endsOn < today && row.nextRunDate === null)
+    return { label: 'Ended', tone: 'neutral' };
   if (!row.active) return { label: 'Paused', tone: 'warning' };
   return { label: 'Active', tone: 'success' };
 }
 
-export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly data: OverheadDTO; readonly sites: readonly Site[]; readonly canManage: boolean; readonly onChanged: () => Promise<unknown> }) {
+export function RecurringPanel({
+  data,
+  sites,
+  canManage,
+  onChanged,
+}: {
+  readonly data: OverheadDTO;
+  readonly sites: readonly Site[];
+  readonly canManage: boolean;
+  readonly onChanged: () => Promise<unknown>;
+}) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const canAdd = canManage && !data.ledgerConnected;
-  const blank: Draft = { id: null, version: null, category: 'rent', amount: '', vendor: '', note: '', day: '1', startsOn: data.today, endsOn: null, siteId: null };
+  const blank: Draft = {
+    id: null,
+    version: null,
+    category: 'rent',
+    amount: '',
+    vendor: '',
+    note: '',
+    day: '1',
+    startsOn: data.today,
+    endsOn: null,
+    siteId: null,
+  };
 
   const setActive = async (row: RecurringCostDTO, active: boolean) => {
     setBusy(row.id);
@@ -73,9 +116,15 @@ export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly
       await onChanged();
       const name = `${categoryLabel(row.category)}${row.vendor ? `, ${row.vendor}` : ''}`;
       toast.undo(active ? 'Repeating cost started again' : 'Repeating cost paused', {
-        description: active ? `${name}. Missed months are made on the next check.` : `${name}. No new costs are made until you start it again.`,
+        description: active
+          ? `${name}. Missed months are made on the next check.`
+          : `${name}. No new costs are made until you start it again.`,
         onUndo: async () => {
-          const back = await setRecurringCostActiveAction({ id: row.id, active: !active, version: result.data.version });
+          const back = await setRecurringCostActiveAction({
+            id: row.id,
+            active: !active,
+            version: result.data.version,
+          });
           if (!back.ok) throw new Error(back.error.message);
           await onChanged();
         },
@@ -88,33 +137,56 @@ export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly
   };
 
   return (
-    <section aria-labelledby="overhead-repeating" className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs" data-testid="overhead-repeating">
+    <section
+      aria-labelledby="overhead-repeating"
+      className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs"
+      data-testid="overhead-repeating"
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="overhead-repeating" className="text-md font-semibold text-fg">
             Repeating costs
           </h2>
-          <p className="text-sm text-fg-secondary">Costs that come back every month, like rent or insurance. Pulse adds each one as a company cost on its day.</p>
+          <p className="text-sm text-fg-secondary">
+            Costs that come back every month, like rent or insurance. Pulse adds each one as a company cost on
+            its day.
+          </p>
         </div>
         {canAdd ? (
-          <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(blank)} data-testid="overhead-repeating-add">
+          <Button
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() => setDraft(blank)}
+            data-testid="overhead-repeating-add"
+          >
             Add a repeating cost
           </Button>
         ) : null}
       </header>
 
       {data.ledgerConnected ? (
-        <p className="flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary" data-testid="overhead-ledger-note">
+        <p
+          className="flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary"
+          data-testid="overhead-ledger-note"
+        >
           <Repeat2 aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-          <span>KitStak Ledger is connected, so its recurring bills now make your repeating costs and send them here. Pulse makes none of its own, so nothing counts twice. Set them up in Ledger under Bills, then Recurring.</span>
+          <span>
+            KitStak Ledger is connected, so its recurring bills now make your repeating costs and send them
+            here. Pulse makes none of its own, so nothing counts twice. Set them up in Ledger under Bills,
+            then Recurring.
+          </span>
         </p>
       ) : null}
 
       {data.recurring.length === 0 ? (
         data.ledgerConnected ? null : (
-          <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-subtle px-4 py-4 text-sm text-fg-secondary" data-testid="overhead-repeating-empty">
+          <div
+            className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-subtle px-4 py-4 text-sm text-fg-secondary"
+            data-testid="overhead-repeating-empty"
+          >
             <p>
-              <span className="font-medium text-fg">No repeating costs yet.</span> Add your rent once, with the day it is due, and Pulse adds it every month from then on. Months that are closed are skipped.
+              <span className="font-medium text-fg">No repeating costs yet.</span> Add your rent once, with
+              the day it is due, and Pulse adds it every month from then on. Months that are closed are
+              skipped.
             </p>
             {!canManage ? <p className="text-xs text-fg-muted">A manager sets these up.</p> : null}
           </div>
@@ -125,7 +197,11 @@ export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly
             const status = statusOf(row, data.today);
             const ended = status.label === 'Ended';
             return (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5" data-testid="overhead-repeating-row">
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                data-testid="overhead-repeating-row"
+              >
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                     {categoryLabel(row.category)}
@@ -134,22 +210,49 @@ export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-muted">
                     <span>{runDayLabel(row.dayOfMonth)}</span>
-                    <span>From {shortDate(row.startsOn)}{row.endsOn ? ` to ${shortDate(row.endsOn)}` : ''}</span>
-                    {row.lastMadeMonth ? <span>Last made for {monthLabel(row.lastMadeMonth)}</span> : <span>None made yet</span>}
+                    <span>
+                      From {shortDate(row.startsOn)}
+                      {row.endsOn ? ` to ${shortDate(row.endsOn)}` : ''}
+                    </span>
+                    {row.lastMadeMonth ? (
+                      <span>Last made for {monthLabel(row.lastMadeMonth)}</span>
+                    ) : (
+                      <span>None made yet</span>
+                    )}
                     {row.active && row.nextRunDate ? (
                       <span className="inline-flex items-center gap-1">
                         <CalendarClock aria-hidden className="size-3.5" />
-                        {row.nextRunDate <= data.today ? 'Made on the next check' : `Next on ${shortDate(row.nextRunDate)}`}
+                        {row.nextRunDate <= data.today
+                          ? 'Made on the next check'
+                          : `Next on ${shortDate(row.nextRunDate)}`}
                       </span>
                     ) : null}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-sm font-semibold text-fg tabular-nums">{money(row.amountCents, row.moneyHidden)}</span>
+                  <span className="text-sm font-semibold text-fg tabular-nums">
+                    {money(row.amountCents, row.moneyHidden)}
+                  </span>
                   {canManage && !ended ? (
                     <>
-                      {!data.ledgerConnected ? <IconButton label={`Change the repeating ${categoryLabel(row.category).toLowerCase()} cost`} variant="ghost" size="sm" icon={<Pencil aria-hidden />} onClick={() => setDraft(toDraft(row))} data-testid="overhead-repeating-edit" /> : null}
-                      <Button variant="ghost" size="sm" loading={busy === row.id} leadingIcon={row.active ? <Pause aria-hidden /> : <Play aria-hidden />} onClick={() => void setActive(row, !row.active)} data-testid="overhead-repeating-toggle">
+                      {!data.ledgerConnected ? (
+                        <IconButton
+                          label={`Change the repeating ${categoryLabel(row.category).toLowerCase()} cost`}
+                          variant="ghost"
+                          size="sm"
+                          icon={<Pencil aria-hidden />}
+                          onClick={() => setDraft(toDraft(row))}
+                          data-testid="overhead-repeating-edit"
+                        />
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        loading={busy === row.id}
+                        leadingIcon={row.active ? <Pause aria-hidden /> : <Play aria-hidden />}
+                        onClick={() => void setActive(row, !row.active)}
+                        data-testid="overhead-repeating-toggle"
+                      >
                         {row.active ? 'Pause' : 'Start again'}
                       </Button>
                     </>
@@ -171,7 +274,14 @@ export function RecurringPanel({ data, sites, canManage, onChanged }: { readonly
           onSaved={async (saved, wasNew) => {
             setDraft(null);
             await onChanged();
-            toast.success(wasNew ? 'Repeating cost added' : 'Repeating cost changed', saved.nextRunDate ? (saved.nextRunDate <= data.today ? 'Pulse adds the months that are due on the next check, within 15 minutes.' : `The next one is made on ${shortDate(saved.nextRunDate)}.`) : undefined);
+            toast.success(
+              wasNew ? 'Repeating cost added' : 'Repeating cost changed',
+              saved.nextRunDate
+                ? saved.nextRunDate <= data.today
+                  ? 'Pulse adds the months that are due on the next check, within 15 minutes.'
+                  : `The next one is made on ${shortDate(saved.nextRunDate)}.`
+                : undefined,
+            );
           }}
         />
       ) : null}
@@ -204,9 +314,11 @@ function RecurringDialog({
 
   const submit = async () => {
     const amountCents = readMoney(draft.amount);
-    if (amountCents === null || amountCents <= 0) return setError({ field: 'amount', message: 'Type the amount each month, like 2500.' });
+    if (amountCents === null || amountCents <= 0)
+      return setError({ field: 'amount', message: 'Type the amount each month, like 2500.' });
     if (!draft.startsOn) return setError({ field: 'startsOn', message: 'Pick the first day it counts.' });
-    if (draft.endsOn && draft.endsOn < draft.startsOn) return setError({ field: 'endsOn', message: 'The last day must be on or after the first day.' });
+    if (draft.endsOn && draft.endsOn < draft.startsOn)
+      return setError({ field: 'endsOn', message: 'The last day must be on or after the first day.' });
     setSaving(true);
     setError(null);
     try {
@@ -224,7 +336,9 @@ function RecurringDialog({
       });
       if (!result.ok) {
         const fields = result.error.fields ?? {};
-        const field = (['amount', 'category', 'day', 'startsOn', 'endsOn', 'siteId', 'vendor', 'note'] as const).find((name) => fields[name === 'amount' ? 'amountCents' : name === 'day' ? 'dayOfMonth' : name]);
+        const field = (
+          ['amount', 'category', 'day', 'startsOn', 'endsOn', 'siteId', 'vendor', 'note'] as const
+        ).find((name) => fields[name === 'amount' ? 'amountCents' : name === 'day' ? 'dayOfMonth' : name]);
         setError({ field: field ?? 'form', message: result.error.message });
         return;
       }
@@ -239,7 +353,10 @@ function RecurringDialog({
   return (
     <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent size="md" data-testid="overhead-repeating-dialog">
-        <DialogHeader title={editing ? 'Change this repeating cost' : 'Add a repeating cost'} description="Pulse adds it as a company cost once a month, on the day you pick. A change counts from the next cost it makes." />
+        <DialogHeader
+          title={editing ? 'Change this repeating cost' : 'Add a repeating cost'}
+          description="Pulse adds it as a company cost once a month, on the day you pick. A change counts from the next cost it makes."
+        />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -249,37 +366,117 @@ function RecurringDialog({
           <DialogBody className="flex flex-col gap-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="What for" required error={errorFor('category')}>
-                {({ inputId, invalid }) => <Select id={inputId} value={draft.category} invalid={invalid} onValueChange={(value) => update({ category: value as CompanyCostCategoryKey })} options={COMPANY_COST_CATEGORIES.map((value) => ({ value, label: categoryLabel(value) }))} />}
+                {({ inputId, invalid }) => (
+                  <Select
+                    id={inputId}
+                    value={draft.category}
+                    invalid={invalid}
+                    onValueChange={(value) => update({ category: value as CompanyCostCategoryKey })}
+                    options={COMPANY_COST_CATEGORIES.map((value) => ({ value, label: categoryLabel(value) }))}
+                  />
+                )}
               </Field>
               <Field label="Amount each month" required error={errorFor('amount')} hint="In dollars.">
-                {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" autoFocus value={draft.amount} onChange={(event) => update({ amount: event.target.value })} placeholder="2500" data-testid="overhead-repeating-amount" />}
+                {({ inputId, describedBy, invalid }) => (
+                  <Input
+                    id={inputId}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    inputMode="decimal"
+                    autoFocus
+                    value={draft.amount}
+                    onChange={(event) => update({ amount: event.target.value })}
+                    placeholder="2500"
+                    data-testid="overhead-repeating-amount"
+                  />
+                )}
               </Field>
             </div>
-            <Field label="Paid to" error={errorFor('vendor')} hint="Optional, like the landlord or the insurance company.">
-              {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={draft.vendor} onChange={(event) => update({ vendor: event.target.value })} maxLength={200} />}
+            <Field
+              label="Paid to"
+              error={errorFor('vendor')}
+              hint="Optional, like the landlord or the insurance company."
+            >
+              {({ inputId, describedBy, invalid }) => (
+                <Input
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  invalid={invalid}
+                  value={draft.vendor}
+                  onChange={(event) => update({ vendor: event.target.value })}
+                  maxLength={200}
+                />
+              )}
             </Field>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Day of the month" error={errorFor('day')}>
-                {({ inputId, invalid }) => <Select id={inputId} value={draft.day} invalid={invalid} onValueChange={(value) => update({ day: value })} options={DAY_OPTIONS} />}
+                {({ inputId, invalid }) => (
+                  <Select
+                    id={inputId}
+                    value={draft.day}
+                    invalid={invalid}
+                    onValueChange={(value) => update({ day: value })}
+                    options={DAY_OPTIONS}
+                  />
+                )}
               </Field>
               <Field label="First day it counts" required error={errorFor('startsOn')}>
-                {({ inputId }) => <IsoDatePicker id={inputId} value={draft.startsOn} onChange={(value) => update({ startsOn: value })} />}
+                {({ inputId }) => (
+                  <IsoDatePicker
+                    id={inputId}
+                    value={draft.startsOn}
+                    onChange={(value) => update({ startsOn: value })}
+                  />
+                )}
               </Field>
               <Field label="Last day it counts" error={errorFor('endsOn')} hint="Leave empty to keep going.">
-                {({ inputId }) => <IsoDatePicker id={inputId} value={draft.endsOn} onChange={(value) => update({ endsOn: value })} clearable />}
+                {({ inputId }) => (
+                  <IsoDatePicker
+                    id={inputId}
+                    value={draft.endsOn}
+                    onChange={(value) => update({ endsOn: value })}
+                    clearable
+                  />
+                )}
               </Field>
             </div>
             {sites.length > 1 ? (
-              <Field label="Site" error={errorFor('siteId')} hint="Optional. Leave it on the whole company unless the cost belongs to one site.">
+              <Field
+                label="Site"
+                error={errorFor('siteId')}
+                hint="Optional. Leave it on the whole company unless the cost belongs to one site."
+              >
                 {({ inputId, describedBy }) => (
-                  <Select id={inputId} aria-describedby={describedBy} value={draft.siteId ?? 'company'} onValueChange={(value) => update({ siteId: value === 'company' ? null : value })} options={[{ value: 'company', label: 'The whole company' }, ...sites.map((site) => ({ value: site.id, label: site.name }))]} />
+                  <Select
+                    id={inputId}
+                    aria-describedby={describedBy}
+                    value={draft.siteId ?? 'company'}
+                    onValueChange={(value) => update({ siteId: value === 'company' ? null : value })}
+                    options={[
+                      { value: 'company', label: 'The whole company' },
+                      ...sites.map((site) => ({ value: site.id, label: site.name })),
+                    ]}
+                  />
                 )}
               </Field>
             ) : null}
             <Field label="Note" error={errorFor('note')}>
-              {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} value={draft.note} onChange={(event) => update({ note: event.target.value })} maxLength={1000} />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  invalid={invalid}
+                  value={draft.note}
+                  onChange={(event) => update({ note: event.target.value })}
+                  maxLength={1000}
+                />
+              )}
             </Field>
-            {draft.startsOn && draft.startsOn < today && !editing ? <p className="rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary">The first day is in the past, so Pulse also adds the months since then, up to 12 at a time. Closed months are skipped.</p> : null}
+            {draft.startsOn && draft.startsOn < today && !editing ? (
+              <p className="rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary">
+                The first day is in the past, so Pulse also adds the months since then, up to 12 at a time.
+                Closed months are skipped.
+              </p>
+            ) : null}
             {error?.field === 'form' ? (
               <p role="alert" className="text-sm text-danger-text">
                 {error.message}

@@ -12,9 +12,30 @@ export interface ParsedDate {
 }
 
 const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
-  january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10,
-  november: 11, december: 12,
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  sept: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
 };
 
 function pad(value: number): string {
@@ -140,8 +161,22 @@ export function parseNumber(raw: string): number | null {
 }
 
 const SYMBOLS: Record<string, string> = {
-  $: 'USD', 'US$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY', '₹': 'INR', 'C$': 'CAD', 'A$': 'AUD',
-  'CA$': 'CAD', 'AU$': 'AUD', '₩': 'KRW', 'R$': 'BRL', 'CHF': 'CHF', 'kr': 'SEK', '₪': 'ILS', 'zł': 'PLN',
+  $: 'USD',
+  US$: 'USD',
+  '€': 'EUR',
+  '£': 'GBP',
+  '¥': 'JPY',
+  '₹': 'INR',
+  C$: 'CAD',
+  A$: 'AUD',
+  CA$: 'CAD',
+  AU$: 'AUD',
+  '₩': 'KRW',
+  R$: 'BRL',
+  CHF: 'CHF',
+  kr: 'SEK',
+  '₪': 'ILS',
+  zł: 'PLN',
 };
 
 export interface ParsedCurrency {
@@ -154,9 +189,10 @@ export interface ParsedCurrency {
 export function parseCurrency(raw: string): ParsedCurrency | null {
   const value = raw.trim();
   if (!value) return null;
-  const match = /^(-?)\s*([A-Z]{3}|[A-Z]{0,2}[$€£¥₹₩₪]|R\$|zł|kr|CHF)?\s*(-?[\d.,'\s()]+?)\s*([A-Z]{3}|[$€£¥₹₩₪]|zł|kr)?$/.exec(
-    value,
-  );
+  const match =
+    /^(-?)\s*([A-Z]{3}|[A-Z]{0,2}[$€£¥₹₩₪]|R\$|zł|kr|CHF)?\s*(-?[\d.,'\s()]+?)\s*([A-Z]{3}|[$€£¥₹₩₪]|zł|kr)?$/.exec(
+      value,
+    );
   if (!match) return null;
   const amount = parseNumber(`${match[1] ?? ''}${match[3] ?? ''}`);
   if (amount === null) return null;
@@ -189,13 +225,18 @@ export function parseEmail(raw: string): { email: string; label?: string } | nul
   const match = /^"?([^"<]*)"?\s*<([^>]+)>$/.exec(value);
   if (match && EMAIL.test((match[2] as string).trim())) {
     const label = (match[1] as string).trim();
-    return label ? { email: (match[2] as string).trim().toLowerCase(), label } : { email: (match[2] as string).trim().toLowerCase() };
+    return label
+      ? { email: (match[2] as string).trim().toLowerCase(), label }
+      : { email: (match[2] as string).trim().toLowerCase() };
   }
   return null;
 }
 
 export function parsePhone(raw: string): string | null {
-  const value = raw.trim().replace(/^tel:/i, '').replace(/\s*(ext\.?|x)\s*\d+$/i, '');
+  const value = raw
+    .trim()
+    .replace(/^tel:/i, '')
+    .replace(/\s*(ext\.?|x)\s*\d+$/i, '');
   if (!/^\+?[0-9 ().-]{7,32}$/.test(value)) return null;
   const digits = value.replace(/\D/g, '');
   if (digits.length < 7 || digits.length > 15) return null;

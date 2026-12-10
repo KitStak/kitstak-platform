@@ -8,23 +8,28 @@
  *   await db.transaction(async (q) => { const rows = await q("SELECT ...", [x]); ... });
  *   await db.close();
  */
-import path from "node:path";
+import path from 'node:path';
 
 export async function openRawDb() {
   const url = process.env.DATABASE_URL?.trim();
   if (url) {
-    const { default: postgres } = await import("postgres");
+    const { default: postgres } = await import('postgres');
     const sql = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
-    const runner = (client) => async (text, params = []) => [...(await client.unsafe(text, params))];
+    const runner =
+      (client) =>
+      async (text, params = []) => [...(await client.unsafe(text, params))];
     return {
       query: runner(sql),
       transaction: (fn) => sql.begin(async (tx) => fn(runner(tx))),
       close: () => sql.end({ timeout: 5 }),
     };
   }
-  const { PGlite } = await import("@electric-sql/pglite");
-  const pg = await PGlite.create(path.join(process.cwd(), ".data", "pglite"));
-  const runner = (client) => async (text, params = []) => (await client.query(text, params)).rows;
+  const { PGlite } = await import('@electric-sql/pglite');
+  const pg = await PGlite.create(path.join(process.cwd(), '.data', 'pglite'));
+  const runner =
+    (client) =>
+    async (text, params = []) =>
+      (await client.query(text, params)).rows;
   return {
     query: runner(pg),
     transaction: (fn) => pg.transaction(async (tx) => fn(runner(tx))),

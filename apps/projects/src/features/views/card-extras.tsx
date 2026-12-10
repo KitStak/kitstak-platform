@@ -27,7 +27,10 @@ export interface ExtraGrouping {
   keyOf(task: TaskSummary): string;
   /** Group keys in display order for these tasks. */
   order(tasks: readonly TaskSummary[]): readonly string[];
-  info(key: string, tasks: readonly TaskSummary[]): GroupInfo & { readonly meta?: ReactNode; readonly actions?: ReactNode };
+  info(
+    key: string,
+    tasks: readonly TaskSummary[],
+  ): GroupInfo & { readonly meta?: ReactNode; readonly actions?: ReactNode };
 }
 
 /** A swimlane the page adds to the Board ("Variant", "Day"). */
@@ -132,7 +135,12 @@ export interface CardExtrasValue {
   /** Calendar week rows: a short label for an item inside its row ("GLOVE-212 · 60 of 100"). */
   readonly calendarChipLabel?: (task: TaskSummary) => string;
   /** Timeline: row group of a task (variant) when the page wants its own rows. */
-  readonly timelineGroup?: { readonly label: string; keyOf(task: TaskSummary): string; title(key: string): string; order(tasks: readonly TaskSummary[]): readonly string[] };
+  readonly timelineGroup?: {
+    readonly label: string;
+    keyOf(task: TaskSummary): string;
+    title(key: string): string;
+    order(tasks: readonly TaskSummary[]): readonly string[];
+  };
   /** Empty state for the view when nothing is in range. */
   readonly renderEmpty?: () => ReactNode;
   /** The noun people see ("build" or "task"). */
@@ -143,7 +151,13 @@ export interface CardExtrasValue {
 
 const CardExtrasContext = createContext<CardExtrasValue | null>(null);
 
-export function CardExtrasProvider({ value, children }: { readonly value: CardExtrasValue; readonly children: ReactNode }) {
+export function CardExtrasProvider({
+  value,
+  children,
+}: {
+  readonly value: CardExtrasValue;
+  readonly children: ReactNode;
+}) {
   return <CardExtrasContext.Provider value={value}>{children}</CardExtrasContext.Provider>;
 }
 

@@ -17,7 +17,13 @@ describe('stepIndex', () => {
 });
 
 describe('neighbourCell', () => {
-  const cell = (left: number, top: number, count: number) => ({ left, right: left + 100, top, bottom: top + 300, count });
+  const cell = (left: number, top: number, count: number) => ({
+    left,
+    right: left + 100,
+    top,
+    bottom: top + 300,
+    count,
+  });
   it('picks the nearest non-empty cell in the same lane', () => {
     const cells = [cell(0, 0, 2), cell(110, 0, 0), cell(220, 0, 1), cell(110, 400, 3)];
     expect(neighbourCell(cells, 0, 1)).toBe(2);

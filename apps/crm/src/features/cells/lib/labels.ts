@@ -12,7 +12,8 @@ const COLOR_SET: ReadonlySet<string> = new Set(LABEL_COLORS);
 
 function toLabel(raw: unknown, index: number): Label | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string') return null;
-  const color = typeof raw.color === 'string' && COLOR_SET.has(raw.color) ? (raw.color as LabelColor) : 'gray';
+  const color =
+    typeof raw.color === 'string' && COLOR_SET.has(raw.color) ? (raw.color as LabelColor) : 'gray';
   return {
     id: raw.id,
     name: raw.name,

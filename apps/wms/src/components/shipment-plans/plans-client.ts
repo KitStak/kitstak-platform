@@ -30,9 +30,7 @@ export const PLAN_INVALIDATE: readonly (readonly unknown[])[] = [
 ];
 
 /** Unshipped order ids of the given plans (Picking/Job Operations works on a plan's orders). */
-export function planJobOrders(
-  planIds: readonly string[],
-): Promise<{
+export function planJobOrders(planIds: readonly string[]): Promise<{
   readonly orderIds: readonly string[];
   readonly plans: readonly { readonly id: string; readonly code: string; readonly orderCount: number }[];
 }> {

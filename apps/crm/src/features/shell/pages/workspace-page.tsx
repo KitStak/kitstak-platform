@@ -112,7 +112,8 @@ function InlineEdit({
       'aria-label': label,
       value: draft,
       maxLength: multiline ? 2000 : 255,
-      onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => event.currentTarget.select(),
+      onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        event.currentTarget.select(),
       onBlur: () => finish(true),
       className: `${inputClassName} w-full rounded-sm border border-primary bg-panel px-1.5 outline-none shadow-[0_0_0_3px_var(--focus-ring-soft)]`,
     };
@@ -165,7 +166,11 @@ function Header({ workspace }: { readonly workspace: WorkspaceDto }) {
   const params = useSearchParams();
   const [renameKey, setRenameKey] = useState(0);
   const startRename = params?.get('rename') === '1';
-  const people = (members.data ?? []).map((member) => ({ id: member.userId, name: member.name, src: member.image }));
+  const people = (members.data ?? []).map((member) => ({
+    id: member.userId,
+    name: member.name,
+    src: member.image,
+  }));
 
   return (
     <header className="flex flex-wrap items-start gap-5">
@@ -192,7 +197,20 @@ function Header({ workspace }: { readonly workspace: WorkspaceDto }) {
             columns={6}
             size="sm"
             label="Workspace color"
-            colors={['blue', 'dark-blue', 'indigo', 'purple', 'pink', 'berry', 'red', 'peach', 'orange', 'brown', 'green', 'teal']}
+            colors={[
+              'blue',
+              'dark-blue',
+              'indigo',
+              'purple',
+              'pink',
+              'berry',
+              'red',
+              'peach',
+              'orange',
+              'brown',
+              'green',
+              'teal',
+            ]}
             onChange={(color) => void update(workspace, { color })}
           />
         </PopoverContent>
@@ -226,7 +244,10 @@ function Header({ workspace }: { readonly workspace: WorkspaceDto }) {
           />
         ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <Badge tone={workspace.kind === 'closed' ? 'warning' : 'neutral'} icon={workspace.kind === 'closed' ? <Lock /> : <Users />}>
+          <Badge
+            tone={workspace.kind === 'closed' ? 'warning' : 'neutral'}
+            icon={workspace.kind === 'closed' ? <Lock /> : <Users />}
+          >
             {workspace.kind === 'closed' ? 'Closed workspace' : 'Open to everyone in the org'}
           </Badge>
         </div>
@@ -286,7 +307,10 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
               title="Workspace not found"
               description="It may have been deleted, or you don't have access to it. Ask a workspace owner to add you."
               actions={
-                <Link className="text-sm font-medium text-fg-link hover:underline" href={routes.home(org.slug)}>
+                <Link
+                  className="text-sm font-medium text-fg-link hover:underline"
+                  href={routes.home(org.slug)}
+                >
                   Go home
                 </Link>
               }
@@ -302,7 +326,10 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
                 <Button variant="secondary" onClick={() => void tree.refetch()}>
                   Try again
                 </Button>
-                <Link className="text-sm font-medium text-fg-link hover:underline" href={routes.home(org.slug)}>
+                <Link
+                  className="text-sm font-medium text-fg-link hover:underline"
+                  href={routes.home(org.slug)}
+                >
                   Go home
                 </Link>
               </>
@@ -320,7 +347,12 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
                 <div ref={setToolsSlot} className="empty:hidden" />
               </div>
               <TabsContent value="content" className="pt-5">
-                <WorkspaceContentTab tree={tree.data} view={view} onViewChange={setView} toolsSlot={toolsSlot} />
+                <WorkspaceContentTab
+                  tree={tree.data}
+                  view={view}
+                  onViewChange={setView}
+                  toolsSlot={toolsSlot}
+                />
               </TabsContent>
               <TabsContent value="members" className="pt-5">
                 <WorkspaceMembersTab workspace={tree.data.workspace} />
@@ -332,4 +364,3 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
     </div>
   );
 }
-

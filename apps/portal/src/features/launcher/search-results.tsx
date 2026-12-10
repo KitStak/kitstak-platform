@@ -44,7 +44,18 @@ export interface SearchResultsProps {
  * The list under the home page search box. The input keeps the keyboard focus the whole time
  * (the combobox pattern): arrow keys move `activeIndex`, and this list only shows which row that is.
  */
-export function SearchResults({ listId, results, activeIndex, sections = [], onClearHistory, note, noteTone, announce, onHover, onPick }: SearchResultsProps) {
+export function SearchResults({
+  listId,
+  results,
+  activeIndex,
+  sections = [],
+  onClearHistory,
+  note,
+  noteTone,
+  announce,
+  onHover,
+  onPick,
+}: SearchResultsProps) {
   return (
     <div
       data-testid="search-panel"
@@ -56,7 +67,9 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
       <ul
         id={listId}
         role="listbox"
-        aria-label={sections.length > 0 ? sections.map((section) => section.heading).join(' and ') : 'Search results'}
+        aria-label={
+          sections.length > 0 ? sections.map((section) => section.heading).join(' and ') : 'Search results'
+        }
         className={cn('max-h-[min(60vh,440px)] overflow-y-auto', results.length > 0 && 'p-2')}
       >
         {results.map((result, index) => {
@@ -67,7 +80,10 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
               {section ? (
                 <p
                   data-testid="search-section"
-                  className={cn('px-3 pb-1 text-2xs tracking-wider text-fg-muted/80 uppercase', index === 0 ? 'pt-1' : 'mt-1 border-t border-border-subtle pt-3')}
+                  className={cn(
+                    'px-3 pb-1 text-2xs tracking-wider text-fg-muted/80 uppercase',
+                    index === 0 ? 'pt-1' : 'mt-1 border-t border-border-subtle pt-3',
+                  )}
                 >
                   {section.heading}
                 </p>
@@ -91,14 +107,26 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
                 )}
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-app">
-                  {result.kind === 'question' ? <MessageCircleQuestion aria-hidden className="size-4 text-icon-strong" /> : <AppIcon app={result.app} size={20} />}
+                  {result.kind === 'question' ? (
+                    <MessageCircleQuestion aria-hidden className="size-4 text-icon-strong" />
+                  ) : (
+                    <AppIcon app={result.app} size={20} />
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{result.title}</span>
-                  {result.subtitle ? <span className="block truncate text-xs text-fg-secondary">{result.subtitle}</span> : null}
+                  {result.subtitle ? (
+                    <span className="block truncate text-xs text-fg-secondary">{result.subtitle}</span>
+                  ) : null}
                 </span>
                 <span className="hidden shrink-0 text-xs text-fg-muted sm:block">{whereLabel(result)}</span>
-                <span aria-hidden className={cn('flex size-5 shrink-0 items-center justify-center text-icon', active ? 'opacity-100' : 'opacity-0')}>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-5 shrink-0 items-center justify-center text-icon',
+                    active ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
                   <CornerDownLeft className="size-4" />
                 </span>
               </a>

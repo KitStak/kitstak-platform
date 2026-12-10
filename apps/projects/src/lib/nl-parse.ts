@@ -103,50 +103,96 @@ const B = '(?<![\\p{L}\\p{N}_@#+!/-])'; // left boundary: not inside a word or a
 const E = '(?![\\p{L}\\p{N}_/-])'; // right boundary
 
 const WEEKDAYS: Readonly<Record<string, number>> = {
-  sun: 0, sunday: 0,
-  mon: 1, monday: 1,
-  tue: 2, tues: 2, tuesday: 2,
-  wed: 3, weds: 3, wednesday: 3,
-  thu: 4, thur: 4, thurs: 4, thursday: 4,
-  fri: 5, friday: 5,
-  sat: 6, saturday: 6,
+  sun: 0,
+  sunday: 0,
+  mon: 1,
+  monday: 1,
+  tue: 2,
+  tues: 2,
+  tuesday: 2,
+  wed: 3,
+  weds: 3,
+  wednesday: 3,
+  thu: 4,
+  thur: 4,
+  thurs: 4,
+  thursday: 4,
+  fri: 5,
+  friday: 5,
+  sat: 6,
+  saturday: 6,
 };
-const WEEKDAY_RE = 'sunday|sun|monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat';
+const WEEKDAY_RE =
+  'sunday|sun|monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat';
 
-const PLAIN_WEEKDAY_RE = 'sunday|monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday';
+const PLAIN_WEEKDAY_RE =
+  'sunday|monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday';
 
 const MONTHS: Readonly<Record<string, number>> = {
-  jan: 1, january: 1,
-  feb: 2, february: 2,
-  mar: 3, march: 3,
-  apr: 4, april: 4,
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
   may: 5,
-  jun: 6, june: 6,
-  jul: 7, july: 7,
-  aug: 8, august: 8,
-  sep: 9, sept: 9, september: 9,
-  oct: 10, october: 10,
-  nov: 11, november: 11,
-  dec: 12, december: 12,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
 };
-const MONTH_RE = 'january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec';
+const MONTH_RE =
+  'january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec';
 
 const NUMBER_WORDS: Readonly<Record<string, number>> = {
-  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
 };
 const COUNT_WORDS_RE = 'a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
 
 const LEAD = '(?:(?:on|by|due|before)\\s+)?';
 
 const SHORT_DATE = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-const SHORT_DATE_YEAR = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const SHORT_DATE_YEAR = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
 
 /** "Today", "Tomorrow", "Fri, Nov 20", "Mon, Jan 4, 2027". */
 export function describeDueDate(date: IsoDate, today: IsoDate): string {
   if (date === today) return 'Today';
   if (date === addDaysIso(today, 1)) return 'Tomorrow';
   const value = parseIsoDate(date);
-  return value.getFullYear() === parseIsoDate(today).getFullYear() ? SHORT_DATE.format(value) : SHORT_DATE_YEAR.format(value);
+  return value.getFullYear() === parseIsoDate(today).getFullYear()
+    ? SHORT_DATE.format(value)
+    : SHORT_DATE_YEAR.format(value);
 }
 
 function addMonthsIso(value: IsoDate, months: number): IsoDate {
@@ -210,7 +256,9 @@ const DATE_RULES: readonly DateRule[] = [
   rule('(\\d{4})-(\\d{1,2})-(\\d{1,2})', (m) => isoFrom(Number(m[1]), Number(m[2]), Number(m[3]))),
   // 12/5, 12/5/27, 12/5/2027 (month first)
   rule('(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?', (m, today) =>
-    m[3] ? isoFrom(normalizeYear(m[3]), Number(m[1]), Number(m[2])) : upcomingMonthDay(Number(m[1]), Number(m[2]), today),
+    m[3]
+      ? isoFrom(normalizeYear(m[3]), Number(m[1]), Number(m[2]))
+      : upcomingMonthDay(Number(m[1]), Number(m[2]), today),
   ),
   // dec 5, december 5th, dec 5 2027, dec 5, 2027
   rule(`(${MONTH_RE})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?`, (m, today) => {
@@ -226,15 +274,18 @@ const DATE_RULES: readonly DateRule[] = [
   rule('tomorrow|tmrw|tmr|tmw', (_m, today) => addDaysIso(today, 1)),
   rule('day after tomorrow', (_m, today) => addDaysIso(today, 2)),
   // "in 3 days", "in 2w", "in two weeks", "in a month" (digits may touch the unit; words may not).
-  rule(`in\\s+(?:(\\d{1,3})\\s*|(${COUNT_WORDS_RE})\\s+)(days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?)`, (m, today) => {
-    const n = countOf(m[1] ?? m[2]!);
-    if (!Number.isFinite(n) || n < 0 || n > 999) return null;
-    const unit = m[3]!.toLowerCase();
-    if (unit.startsWith('d')) return addDaysIso(today, n);
-    if (unit.startsWith('w')) return addDaysIso(today, n * 7);
-    if (unit.startsWith('m')) return addMonthsIso(today, n);
-    return addMonthsIso(today, n * 12);
-  }),
+  rule(
+    `in\\s+(?:(\\d{1,3})\\s*|(${COUNT_WORDS_RE})\\s+)(days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?)`,
+    (m, today) => {
+      const n = countOf(m[1] ?? m[2]!);
+      if (!Number.isFinite(n) || n < 0 || n > 999) return null;
+      const unit = m[3]!.toLowerCase();
+      if (unit.startsWith('d')) return addDaysIso(today, n);
+      if (unit.startsWith('w')) return addDaysIso(today, n * 7);
+      if (unit.startsWith('m')) return addMonthsIso(today, n);
+      return addMonthsIso(today, n * 12);
+    },
+  ),
   // "next week" = Monday of next week; "next month" = the 1st of next month.
   rule('next\\s+week', (_m, today) => addDaysIso(startOfWeekIso(today), 7)),
   rule('next\\s+month', (_m, today) => {
@@ -278,7 +329,10 @@ interface Span {
 
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
 
-function findDates(text: string, today: IsoDate): { start: number; end: number; raw: string; value: IsoDate }[] {
+function findDates(
+  text: string,
+  today: IsoDate,
+): { start: number; end: number; raw: string; value: IsoDate }[] {
   const found: { start: number; end: number; raw: string; value: IsoDate }[] = [];
   for (const { re, resolve } of DATE_RULES) {
     re.lastIndex = 0;
@@ -299,11 +353,29 @@ function findDates(text: string, today: IsoDate): { start: number; end: number; 
 // --- Priority, people, labels, projects ------------------------------------------------------
 
 const PRIORITY_WORDS: Readonly<Record<string, Priority>> = {
-  urgent: 'urgent', u: 'urgent', p1: 'urgent', '1': 'urgent', critical: 'urgent', asap: 'urgent',
-  high: 'high', h: 'high', p2: 'high', '2': 'high', important: 'high',
-  medium: 'medium', med: 'medium', m: 'medium', normal: 'medium', p3: 'medium', '3': 'medium',
-  low: 'low', l: 'low', p4: 'low', '4': 'low',
-  none: 'none', no: 'none',
+  urgent: 'urgent',
+  u: 'urgent',
+  p1: 'urgent',
+  '1': 'urgent',
+  critical: 'urgent',
+  asap: 'urgent',
+  high: 'high',
+  h: 'high',
+  p2: 'high',
+  '2': 'high',
+  important: 'high',
+  medium: 'medium',
+  med: 'medium',
+  m: 'medium',
+  normal: 'medium',
+  p3: 'medium',
+  '3': 'medium',
+  low: 'low',
+  l: 'low',
+  p4: 'low',
+  '4': 'low',
+  none: 'none',
+  no: 'none',
 };
 const BANGS: Readonly<Record<number, Priority>> = { 2: 'medium', 3: 'high', 4: 'urgent' };
 
@@ -380,7 +452,15 @@ export function parseQuickAdd(input: string, options: QuickAddParseOptions): Qui
       const priority = bangs ? BANGS[bangs] : PRIORITY_WORDS[body.toLowerCase()];
       if (!priority) continue;
       const raw = match[0];
-      tokens.push({ id: tokenId('priority', raw), kind: 'priority', start, end: start + raw.length, raw, value: priority, display: PRIORITY_TEXT[priority] });
+      tokens.push({
+        id: tokenId('priority', raw),
+        kind: 'priority',
+        start,
+        end: start + raw.length,
+        raw,
+        value: priority,
+        display: PRIORITY_TEXT[priority],
+      });
       sigilSpans.push({ start, end: start + raw.length });
       continue;
     }
@@ -391,11 +471,31 @@ export function parseQuickAdd(input: string, options: QuickAddParseOptions): Qui
     const end = start + raw.length;
     sigilSpans.push({ start, end });
     if (sigil === '@') {
-      const person = name.toLowerCase() === 'me' && options.meId ? (people.find((p) => p.id === options.meId) ?? { id: options.meId, name: 'Me' }) : pick(people, name, personKeys);
+      const person =
+        name.toLowerCase() === 'me' && options.meId
+          ? (people.find((p) => p.id === options.meId) ?? { id: options.meId, name: 'Me' })
+          : pick(people, name, personKeys);
       tokens.push(
         person
-          ? { id: tokenId('assignee', raw), kind: 'assignee', start, end, raw, value: person.id, display: name.toLowerCase() === 'me' ? 'Me' : person.name }
-          : { id: tokenId('assignee', raw), kind: 'assignee', start, end, raw, value: null, display: `No one named ${name}`, unresolved: true },
+          ? {
+              id: tokenId('assignee', raw),
+              kind: 'assignee',
+              start,
+              end,
+              raw,
+              value: person.id,
+              display: name.toLowerCase() === 'me' ? 'Me' : person.name,
+            }
+          : {
+              id: tokenId('assignee', raw),
+              kind: 'assignee',
+              start,
+              end,
+              raw,
+              value: null,
+              display: `No one named ${name}`,
+              unresolved: true,
+            },
       );
     } else if (sigil === '#') {
       if (!/\p{L}/u.test(name)) continue; // "#42" is a reference, not a label
@@ -404,17 +504,61 @@ export function parseQuickAdd(input: string, options: QuickAddParseOptions): Qui
       const pretty = name.replace(/[-_]+/g, ' ');
       tokens.push(
         resolved
-          ? { id: tokenId('label', raw), kind: 'label', start, end, raw, value: resolved.id, display: resolved.name }
+          ? {
+              id: tokenId('label', raw),
+              kind: 'label',
+              start,
+              end,
+              raw,
+              value: resolved.id,
+              display: resolved.name,
+            }
           : options.createUnknownLabels || confirmed.has(squash(pretty))
-            ? { id: tokenId('label', raw), kind: 'label', start, end, raw, value: null, display: `${pretty} (new)`, name: pretty }
-            : { id: tokenId('label', raw), kind: 'label', start, end, raw, value: null, display: `No label called ${pretty}`, name: pretty, unresolved: true },
+            ? {
+                id: tokenId('label', raw),
+                kind: 'label',
+                start,
+                end,
+                raw,
+                value: null,
+                display: `${pretty} (new)`,
+                name: pretty,
+              }
+            : {
+                id: tokenId('label', raw),
+                kind: 'label',
+                start,
+                end,
+                raw,
+                value: null,
+                display: `No label called ${pretty}`,
+                name: pretty,
+                unresolved: true,
+              },
       );
     } else {
       const project = pick(projects, name, (p) => [p.key, p.name]);
       tokens.push(
         project
-          ? { id: tokenId('project', raw), kind: 'project', start, end, raw, value: project.id, display: project.name }
-          : { id: tokenId('project', raw), kind: 'project', start, end, raw, value: null, display: `No project called ${name}`, unresolved: true },
+          ? {
+              id: tokenId('project', raw),
+              kind: 'project',
+              start,
+              end,
+              raw,
+              value: project.id,
+              display: project.name,
+            }
+          : {
+              id: tokenId('project', raw),
+              kind: 'project',
+              start,
+              end,
+              raw,
+              value: null,
+              display: `No project called ${name}`,
+              unresolved: true,
+            },
       );
     }
   }
@@ -422,12 +566,21 @@ export function parseQuickAdd(input: string, options: QuickAddParseOptions): Qui
   // 2. Dates in the remaining text (never inside a sigil token).
   const dates = findDates(text, options.today).filter((d) => !sigilSpans.some((s) => overlaps(s, d)));
   for (const date of dates) {
-    tokens.push({ id: tokenId('date', date.raw), kind: 'date', start: date.start, end: date.end, raw: date.raw, value: date.value, display: describeDueDate(date.value, options.today) });
+    tokens.push({
+      id: tokenId('date', date.raw),
+      kind: 'date',
+      start: date.start,
+      end: date.end,
+      raw: date.raw,
+      value: date.value,
+      display: describeDueDate(date.value, options.today),
+    });
   }
 
   // 3. Drop dismissed tokens; among the rest, the last date / priority / assignee / project wins.
   const active = tokens.filter((t) => !ignore.has(t.id)).sort((a, b) => a.start - b.start);
-  const lastOf = (kind: QuickAddTokenKind) => [...active].reverse().find((t) => t.kind === kind && !t.unresolved);
+  const lastOf = (kind: QuickAddTokenKind) =>
+    [...active].reverse().find((t) => t.kind === kind && !t.unresolved);
   const due = lastOf('date');
   const priority = lastOf('priority');
   const assignee = lastOf('assignee');
@@ -476,7 +629,10 @@ export function parseQuickAdd(input: string, options: QuickAddParseOptions): Qui
 }
 
 /** Splits the input into plain and token segments for highlighting the text box. */
-export function segmentQuickAdd(input: string, tokens: readonly QuickAddToken[]): { text: string; token: QuickAddToken | null }[] {
+export function segmentQuickAdd(
+  input: string,
+  tokens: readonly QuickAddToken[],
+): { text: string; token: QuickAddToken | null }[] {
   const out: { text: string; token: QuickAddToken | null }[] = [];
   let cursor = 0;
   for (const token of [...tokens].sort((a, b) => a.start - b.start)) {

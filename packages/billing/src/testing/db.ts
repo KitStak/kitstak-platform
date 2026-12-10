@@ -8,7 +8,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { createBillingRuntime } from '../server/runtime';
 import type { BillingDb, BillingRuntime } from '../server/db';
 
-export const TEST_DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
+export const TEST_DATABASE_URL =
+  process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
 export const TEST_PORTAL_URL = 'http://localhost:3300';
 const TEST_SECRET = 'test-only-secret-test-only-secret-test-only-secret';
 
@@ -54,7 +55,12 @@ function token(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-export async function addPerson(pool: pg.Pool, orgId: string | null, role: string, name?: string): Promise<TestPerson> {
+export async function addPerson(
+  pool: pg.Pool,
+  orgId: string | null,
+  role: string,
+  name?: string,
+): Promise<TestPerson> {
   const tag = token();
   const email = `billing-test-${tag}@kitstak-test.example`;
   const fullName = name ?? `Test ${role} ${tag.slice(0, 4)}`;
@@ -88,17 +94,27 @@ export async function createTestOrg(pool: pg.Pool, extraRoles: readonly string[]
 }
 
 /** Removes everything a test made for an org, including rows that do not cascade. */
-export async function removeTestOrg(pool: pg.Pool, org: TestOrg, extraUserIds: readonly string[] = []): Promise<void> {
+export async function removeTestOrg(
+  pool: pg.Pool,
+  org: TestOrg,
+  extraUserIds: readonly string[] = [],
+): Promise<void> {
   const userIds = [...org.people.map((person) => person.id), ...extraUserIds];
   await pool.query(`delete from core.billing_events where org_id = $1`, [org.orgId]);
-  await pool.query(`delete from core.billing_trial_uses where org_id = $1 or user_id = any($2::uuid[])`, [org.orgId, userIds]);
+  await pool.query(`delete from core.billing_trial_uses where org_id = $1 or user_id = any($2::uuid[])`, [
+    org.orgId,
+    userIds,
+  ]);
   await pool.query(`delete from core.rate_limit where key like $1`, [`billing:%${org.orgId}%`]);
   await pool.query(`delete from core.organization where id = $1`, [org.orgId]);
   await pool.query(`delete from core."user" where id = any($1::uuid[])`, [userIds]);
 }
 
 /** A runtime in test gateway mode. Pass `now` to move the clock for the pure parts. */
-export function testRuntime(db: BillingDb, options?: { now?: () => Date; env?: NodeJS.ProcessEnv }): BillingRuntime {
+export function testRuntime(
+  db: BillingDb,
+  options?: { now?: () => Date; env?: NodeJS.ProcessEnv },
+): BillingRuntime {
   return createBillingRuntime({
     db,
     env: options?.env ?? ({ NODE_ENV: 'test', BETTER_AUTH_SECRET: TEST_SECRET } as NodeJS.ProcessEnv),

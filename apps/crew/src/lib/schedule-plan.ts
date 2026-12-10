@@ -19,24 +19,43 @@ export interface WeekPlanSummary {
   /** Scheduled paid minutes on those same days. */
   readonly scheduledMinutes: number;
   /** Days from today on that are people short, in date order. */
-  readonly shortDays: readonly { readonly date: string; readonly short: number; readonly needed: number; readonly scheduled: number }[];
+  readonly shortDays: readonly {
+    readonly date: string;
+    readonly short: number;
+    readonly needed: number;
+    readonly scheduled: number;
+  }[];
   readonly peopleShort: number;
   /** Temp cost to cover the short days, or null when the reader may not see pay or no rate is known. */
   readonly tempCostCents: number | null;
 }
 
-export function summarizeWeekPlan(days: readonly PlanDayInput[], scheduledMinutesByDate: Readonly<Record<string, number>>, today: string): WeekPlanSummary {
+export function summarizeWeekPlan(
+  days: readonly PlanDayInput[],
+  scheduledMinutesByDate: Readonly<Record<string, number>>,
+  today: string,
+): WeekPlanSummary {
   const planned = days.filter((day) => day.hasWork && day.peopleNeeded !== null);
   const shortDays = planned
     .filter((day) => day.date >= today && (day.gap ?? 0) > 0)
-    .map((day) => ({ date: day.date, short: day.gap ?? 0, needed: day.peopleNeeded ?? 0, scheduled: day.scheduled }));
-  const costs = planned.filter((day) => day.date >= today && (day.gap ?? 0) > 0).map((day) => day.tempCostCents);
+    .map((day) => ({
+      date: day.date,
+      short: day.gap ?? 0,
+      needed: day.peopleNeeded ?? 0,
+      scheduled: day.scheduled,
+    }));
+  const costs = planned
+    .filter((day) => day.date >= today && (day.gap ?? 0) > 0)
+    .map((day) => day.tempCostCents);
   return {
     planHours100: planned.reduce((sum, day) => sum + day.hoursNeeded100, 0),
     scheduledMinutes: planned.reduce((sum, day) => sum + (scheduledMinutesByDate[day.date] ?? 0), 0),
     shortDays,
     peopleShort: shortDays.reduce((sum, day) => sum + day.short, 0),
-    tempCostCents: costs.length > 0 && costs.every((cost) => cost !== null) ? costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0) : null,
+    tempCostCents:
+      costs.length > 0 && costs.every((cost) => cost !== null)
+        ? costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0)
+        : null,
   };
 }
 

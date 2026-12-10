@@ -30,7 +30,11 @@ const ARROW_PATH: Readonly<Record<DeltaDirection, string>> = {
   flat: 'M3 8h10',
 };
 
-const DIRECTION_WORD: Readonly<Record<DeltaDirection, string>> = { up: 'Up', down: 'Down', flat: 'No change' };
+const DIRECTION_WORD: Readonly<Record<DeltaDirection, string>> = {
+  up: 'Up',
+  down: 'Down',
+  flat: 'No change',
+};
 const TONE_WORD: Readonly<Record<DeltaTone, string>> = { good: ', better', bad: ', worse', neutral: '' };
 
 export function Delta({ text, direction, tone, srLabel }: DeltaProps) {
@@ -71,7 +75,19 @@ export interface StatTileProps {
   readonly 'data-testid'?: string;
 }
 
-export function StatTile({ label, value, href, delta, deltaLabel, caption, trend, help, explain, className, ...rest }: StatTileProps) {
+export function StatTile({
+  label,
+  value,
+  href,
+  delta,
+  deltaLabel,
+  caption,
+  trend,
+  help,
+  explain,
+  className,
+  ...rest
+}: StatTileProps) {
   const content = (
     <>
       <span className="ks-dash-stat-label">{label}</span>
@@ -90,7 +106,11 @@ export function StatTile({ label, value, href, delta, deltaLabel, caption, trend
     </>
   );
   return (
-    <div className={cx('ks-dash-stat', className)} data-linked={href ? '' : undefined} data-testid={rest['data-testid']}>
+    <div
+      className={cx('ks-dash-stat', className)}
+      data-linked={href ? '' : undefined}
+      data-testid={rest['data-testid']}
+    >
       {href ? (
         <DashLink href={href} className="ks-dash-stat-link" title={help}>
           {content}
@@ -112,10 +132,26 @@ export function statColumns(count: number): number {
 }
 
 /** A row of tiles: up to four across, six as three and three. */
-export function StatRow({ children, className, label, ...rest }: { readonly children: React.ReactNode; readonly className?: string; readonly label?: string; readonly 'data-testid'?: string }) {
+export function StatRow({
+  children,
+  className,
+  label,
+  ...rest
+}: {
+  readonly children: React.ReactNode;
+  readonly className?: string;
+  readonly label?: string;
+  readonly 'data-testid'?: string;
+}) {
   const count = React.Children.toArray(children).filter(Boolean).length;
   return (
-    <div className={cx('ks-dash-stats', className)} data-cols={statColumns(count)} role="group" aria-label={label} data-testid={rest['data-testid']}>
+    <div
+      className={cx('ks-dash-stats', className)}
+      data-cols={statColumns(count)}
+      role="group"
+      aria-label={label}
+      data-testid={rest['data-testid']}
+    >
       {children}
     </div>
   );

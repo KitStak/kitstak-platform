@@ -17,11 +17,21 @@ interface Ctx {
   created: string[];
 }
 
-async function api<T>(request: APIRequestContext, orgId: string | null, method: string, path: string, body?: unknown): Promise<T> {
+async function api<T>(
+  request: APIRequestContext,
+  orgId: string | null,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const response = await request.fetch(`/api/v1${path}`, {
     method,
     timeout: 90_000,
-    headers: { ...(orgId ? { 'x-org-id': orgId } : {}), origin: baseUrl(), 'content-type': 'application/json' },
+    headers: {
+      ...(orgId ? { 'x-org-id': orgId } : {}),
+      origin: baseUrl(),
+      'content-type': 'application/json',
+    },
     data: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = (await response.json()) as { ok: boolean; data: T; error?: { message: string } };
@@ -48,7 +58,12 @@ test.describe('crm', () => {
     const org = me.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.organizations[0];
     ctx.orgId = org?.id ?? '';
     ctx.slug = org?.slug ?? '';
-    const boards = await api<{ primary: { leads?: { id: string } } }>(request, ctx.orgId, 'GET', '/crm/boards');
+    const boards = await api<{ primary: { leads?: { id: string } } }>(
+      request,
+      ctx.orgId,
+      'GET',
+      '/crm/boards',
+    );
     ctx.leadsBoardId = boards.primary.leads?.id ?? '';
     expect(ctx.leadsBoardId, 'seeded Leads board').not.toBe('');
   });
@@ -58,9 +73,12 @@ test.describe('crm', () => {
     // find those by the lead names so the shared Deals board is left as we found it.
     // Sweep every CRM board for records carrying this run's stamp, so a run that fails midway
     // (before the summary lists its ids) still leaves nothing behind.
-    const boards = await api<{ primary: Record<string, { id: string } | undefined> }>(request, ctx.orgId, 'GET', '/crm/boards').catch(
-      () => null,
-    );
+    const boards = await api<{ primary: Record<string, { id: string } | undefined> }>(
+      request,
+      ctx.orgId,
+      'GET',
+      '/crm/boards',
+    ).catch(() => null);
     for (const board of Object.values(boards?.primary ?? {})) {
       if (!board) continue;
       const data = await api<{ id: string; name: string }[] | { items: { id: string; name: string }[] }>(
@@ -89,7 +107,9 @@ test.describe('crm', () => {
     await page.getByRole('radio', { name: 'Year' }).click();
     await expect(page).toHaveURL(/period=this_year/);
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 120_000 });
-    await expect(page.getByRole('radio', { name: 'Year' })).toHaveAttribute('aria-checked', 'true', { timeout: 60_000 });
+    await expect(page.getByRole('radio', { name: 'Year' })).toHaveAttribute('aria-checked', 'true', {
+      timeout: 60_000,
+    });
     await expect(page.getByTestId('crm-funnel')).toBeVisible({ timeout: 150_000 });
 
     // Settings dialog opens with the stage probabilities and closes with Escape.
@@ -142,8 +162,12 @@ test.describe('crm', () => {
     await expect(summary).toBeVisible({ timeout: 60_000 });
     await expect(summary).toContainText(company);
     await expect(summary).toContainText(leadName);
-    const links = await summary.getByRole('link').evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href') ?? ''));
-    const ids = links.map((href) => /item=([0-9a-f-]{36})/.exec(href)?.[1] ?? /([0-9a-f-]{36})$/.exec(href)?.[1] ?? '');
+    const links = await summary
+      .getByRole('link')
+      .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href') ?? ''));
+    const ids = links.map(
+      (href) => /item=([0-9a-f-]{36})/.exec(href)?.[1] ?? /([0-9a-f-]{36})$/.exec(href)?.[1] ?? '',
+    );
     ctx.created.push(...ids.filter(Boolean));
     const contactHref = links.find((href) => href.includes('/crm/contacts/'));
     expect(contactHref, 'summary links to the contact 360').toBeTruthy();
@@ -152,7 +176,9 @@ test.describe('crm', () => {
     await page.getByTestId('crm-convert-done').click();
     await expect(dialog).toBeHidden();
     await panel.getByTestId('crm-convert-lead').click();
-    await expect(page.getByTestId('crm-convert-dialog').getByRole('heading', { name: 'Already converted' })).toBeVisible({ timeout: 60_000 });
+    await expect(
+      page.getByTestId('crm-convert-dialog').getByRole('heading', { name: 'Already converted' }),
+    ).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('crm-convert-dialog').getByTestId('crm-convert-account')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -179,12 +205,19 @@ test.describe('crm', () => {
       'GET',
       `/crm/contacts/${contactHref?.split('/').pop()}`,
     );
-    const logged = activities.timeline.find((entry) => entry.title === subject && entry.source === 'activity');
+    const logged = activities.timeline.find(
+      (entry) => entry.title === subject && entry.source === 'activity',
+    );
     expect(logged, 'activity persisted').toBeTruthy();
     if (logged) ctx.created.push(logged.itemId);
 
     // Converting again shows the "already converted" state.
-    const preview = await api<{ converted: unknown }>(request, ctx.orgId, 'GET', `/crm/leads/${lead.id}/conversion`);
+    const preview = await api<{ converted: unknown }>(
+      request,
+      ctx.orgId,
+      'GET',
+      `/crm/leads/${lead.id}/conversion`,
+    );
     expect(preview.converted).not.toBeNull();
     expect(diagnostics.errors, 'console errors during conversion').toEqual([]);
   });
@@ -195,7 +228,10 @@ test.describe('crm', () => {
       values: { company: `Race Co ${stamp}` },
     });
     ctx.created.push(lead.id);
-    const body = JSON.stringify({ account: { mode: 'new', name: `Race Co ${stamp}` }, contact: { mode: 'new', name: raceLead } });
+    const body = JSON.stringify({
+      account: { mode: 'new', name: `Race Co ${stamp}` },
+      contact: { mode: 'new', name: raceLead },
+    });
     const post = () =>
       request.fetch(`/api/v1/crm/leads/${lead.id}/convert`, {
         method: 'POST',
@@ -207,14 +243,20 @@ test.describe('crm', () => {
     const statuses = responses.map((response) => response.status()).sort();
     expect(statuses).toEqual([201, 409]);
     for (const response of responses) {
-      const json = (await response.json()) as { ok: boolean; data?: { account: { id: string; created: boolean }; contact: { id: string } } };
-      if (json.ok && json.data) ctx.created.push(json.data.contact.id, ...(json.data.account.created ? [json.data.account.id] : []));
+      const json = (await response.json()) as {
+        ok: boolean;
+        data?: { account: { id: string; created: boolean }; contact: { id: string } };
+      };
+      if (json.ok && json.data)
+        ctx.created.push(json.data.contact.id, ...(json.data.account.created ? [json.data.account.id] : []));
     }
   });
 
   test('duplicates page scans contacts and accounts', async ({ page, diagnostics }) => {
     await gotoApp(page, `/${ctx.slug}/crm/duplicates`);
-    await expect(page.getByRole('heading', { name: 'Duplicates', level: 1 })).toBeVisible({ timeout: 150_000 });
+    await expect(page.getByRole('heading', { name: 'Duplicates', level: 1 })).toBeVisible({
+      timeout: 150_000,
+    });
     await expect(page.getByText(/Scanned \d+/)).toBeVisible({ timeout: 150_000 });
     // "Possible" (name-only) groups never start with records ticked for merging.
     const possible = page.locator('[data-testid="crm-duplicate-cluster"][data-confidence="medium"]');

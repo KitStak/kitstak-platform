@@ -52,7 +52,9 @@ describe('theme cookie', () => {
   });
 
   it('builds a long-lived cookie, or an expiring one to follow the system', () => {
-    expect(themeCookieString('dark')).toMatch(new RegExp(`^${THEME_COOKIE}=dark; Path=/; Max-Age=\\d+; SameSite=Lax$`));
+    expect(themeCookieString('dark')).toMatch(
+      new RegExp(`^${THEME_COOKIE}=dark; Path=/; Max-Age=\\d+; SameSite=Lax$`),
+    );
     expect(themeCookieString(null)).toContain('Max-Age=0');
   });
 });

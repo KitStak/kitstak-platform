@@ -14,7 +14,14 @@ import { scoped } from '@/server/db/scope';
 import { DomainError, invalid, isDomainError } from '@/server/errors';
 import { siblingDb, wmsSchemaFor, wmsTableExists } from '@/server/integrations';
 import { logSoftFail } from '@/server/integrations/log';
-import { fromScaled, mulQuantityPrice, PRICE_SCALE, priceToScaled, QUANTITY_SCALE, quantityToScaled } from '@/lib/money';
+import {
+  fromScaled,
+  mulQuantityPrice,
+  PRICE_SCALE,
+  priceToScaled,
+  QUANTITY_SCALE,
+  quantityToScaled,
+} from '@/lib/money';
 import type { CostEntryDTO, MaterialUsageDTO, RevenueEntryDTO, VasEntryDTO } from '@/lib/types';
 import { centsOut, monthStart, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -39,9 +46,15 @@ import { planUsage, refDate, usageDays, wmsUsageRef } from './wms-usage';
 
 const MAX_BULK = 200;
 
-async function bulk<I, T extends { id: string }>(ctx: DomainContext, inputs: readonly I[], save: (ctx: DomainContext, input: I) => Promise<T>, undo: (ctx: DomainContext, id: string) => Promise<unknown>): Promise<T[]> {
+async function bulk<I, T extends { id: string }>(
+  ctx: DomainContext,
+  inputs: readonly I[],
+  save: (ctx: DomainContext, input: I) => Promise<T>,
+  undo: (ctx: DomainContext, id: string) => Promise<unknown>,
+): Promise<T[]> {
   if (inputs.length === 0) throw invalid('Add at least one row.');
-  if (inputs.length > MAX_BULK) throw invalid(`Add ${MAX_BULK} rows or fewer at a time. For more, use Import.`);
+  if (inputs.length > MAX_BULK)
+    throw invalid(`Add ${MAX_BULK} rows or fewer at a time. For more, use Import.`);
   const saved: T[] = [];
   for (let index = 0; index < inputs.length; index += 1) {
     try {
@@ -56,17 +69,54 @@ async function bulk<I, T extends { id: string }>(ctx: DomainContext, inputs: rea
       }
       const message = isDomainError(error) ? error.message : 'Something went wrong on our side.';
       const fields: Record<string, string> = { [`rows.${index}`]: message };
-      if (isDomainError(error) && error.fields) for (const [key, value] of Object.entries(error.fields)) fields[`rows.${index}.${key}`] = value;
-      throw new DomainError(isDomainError(error) ? error.code : 'INTERNAL', `Row ${index + 1}: ${message} Nothing was added.`, fields);
+      if (isDomainError(error) && error.fields)
+        for (const [key, value] of Object.entries(error.fields)) fields[`rows.${index}.${key}`] = value;
+      throw new DomainError(
+        isDomainError(error) ? error.code : 'INTERNAL',
+        `Row ${index + 1}: ${message} Nothing was added.`,
+        fields,
+      );
     }
   }
   return saved;
 }
 
-export const saveCostsBulk = scoped((ctx: DomainContext, inputs: readonly CostInput[]): Promise<CostEntryDTO[]> => bulk(ctx, inputs.map((input) => ({ ...input, id: null })), saveCost, deleteCost));
-export const saveMaterialUsageBulk = scoped((ctx: DomainContext, inputs: readonly MaterialUsageInput[]): Promise<MaterialUsageDTO[]> => bulk(ctx, inputs.map((input) => ({ ...input, id: null })), saveMaterialUsage, deleteMaterialUsage));
-export const saveRevenueBulk = scoped((ctx: DomainContext, inputs: readonly RevenueInput[]): Promise<RevenueEntryDTO[]> => bulk(ctx, inputs.map((input) => ({ ...input, id: null })), saveRevenue, deleteRevenue));
-export const saveVasEntriesBulk = scoped((ctx: DomainContext, inputs: readonly VasEntryInput[]): Promise<VasEntryDTO[]> => bulk(ctx, inputs.map((input) => ({ ...input, id: null })), saveVasEntry, deleteVasEntry));
+export const saveCostsBulk = scoped(
+  (ctx: DomainContext, inputs: readonly CostInput[]): Promise<CostEntryDTO[]> =>
+    bulk(
+      ctx,
+      inputs.map((input) => ({ ...input, id: null })),
+      saveCost,
+      deleteCost,
+    ),
+);
+export const saveMaterialUsageBulk = scoped(
+  (ctx: DomainContext, inputs: readonly MaterialUsageInput[]): Promise<MaterialUsageDTO[]> =>
+    bulk(
+      ctx,
+      inputs.map((input) => ({ ...input, id: null })),
+      saveMaterialUsage,
+      deleteMaterialUsage,
+    ),
+);
+export const saveRevenueBulk = scoped(
+  (ctx: DomainContext, inputs: readonly RevenueInput[]): Promise<RevenueEntryDTO[]> =>
+    bulk(
+      ctx,
+      inputs.map((input) => ({ ...input, id: null })),
+      saveRevenue,
+      deleteRevenue,
+    ),
+);
+export const saveVasEntriesBulk = scoped(
+  (ctx: DomainContext, inputs: readonly VasEntryInput[]): Promise<VasEntryDTO[]> =>
+    bulk(
+      ctx,
+      inputs.map((input) => ({ ...input, id: null })),
+      saveVasEntry,
+      deleteVasEntry,
+    ),
+);
 
 /* ---------------------------------------------------------------- parts used, from the warehouse */
 
@@ -138,17 +188,38 @@ const safeQty = (raw: string | null | undefined): bigint => {
   }
 };
 
-async function wmsLines(ctx: DomainContext, jobId: string, timezone: string): Promise<{ reason: WmsUsagePreviewDTO['reason']; lines: WmsLine[]; ledger: WmsLedgerDay[]; code: string | null }> {
+async function wmsLines(
+  ctx: DomainContext,
+  jobId: string,
+  timezone: string,
+): Promise<{
+  reason: WmsUsagePreviewDTO['reason'];
+  lines: WmsLine[];
+  ledger: WmsLedgerDay[];
+  code: string | null;
+}> {
   try {
     const schema = await wmsSchemaFor(ctx);
-    if (!schema || !(await wmsTableExists(schema, 'work_order_components')) || !(await wmsTableExists(schema, 'products'))) return { reason: 'no_wms', lines: [], ledger: [], code: null };
-    const links = await rows<{ target_id: string }>(db, sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_work_order'`);
+    if (
+      !schema ||
+      !(await wmsTableExists(schema, 'work_order_components')) ||
+      !(await wmsTableExists(schema, 'products'))
+    )
+      return { reason: 'no_wms', lines: [], ledger: [], code: null };
+    const links = await rows<{ target_id: string }>(
+      db,
+      sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_work_order'`,
+    );
     const ids = links.map((link) => link.target_id).filter((id) => WMS_ID.test(id));
     if (ids.length === 0) return { reason: 'no_work_order', lines: [], ledger: [], code: null };
     const table = (name: string) => sql.raw(`"${schema}"."${name}"`);
-    const idArray = sql`ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::text[]`;
+    const idArray = sql`ARRAY[${sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`, `,
+    )}]::text[]`;
     const hasLedger = await wmsTableExists(schema, 'inventory_transactions');
-    const localDay = (column: SQL) => sql`CASE WHEN ${column} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' THEN ((${column})::timestamptz AT TIME ZONE ${timezone})::date::text END`;
+    const localDay = (column: SQL) =>
+      sql`CASE WHEN ${column} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' THEN ((${column})::timestamptz AT TIME ZONE ${timezone})::date::text END`;
     const lastBuild = hasLedger
       ? sql`(SELECT max(${localDay(sql`it.at`)}) FROM ${table('inventory_transactions')} it WHERE it.work_order_id = w.id AND it.type = 'Kitting' AND it.product_id = w.kit_product_id)`
       : sql`NULL::text`;
@@ -185,7 +256,10 @@ async function wmsLines(ctx: DomainContext, jobId: string, timezone: string): Pr
 
 /** The time zone of the job's site, else the workspace's. */
 async function siteTimezone(ctx: DomainContext, jobId: string): Promise<string> {
-  const [site] = await rows<{ timezone: string | null }>(db, sql`SELECT s.timezone FROM pulse.jobs j JOIN pulse.sites s ON s.id = j.site_id WHERE j.org_id = ${ctx.orgId} AND j.id = ${jobId}`);
+  const [site] = await rows<{ timezone: string | null }>(
+    db,
+    sql`SELECT s.timezone FROM pulse.jobs j JOIN pulse.sites s ON s.id = j.site_id WHERE j.org_id = ${ctx.orgId} AND j.id = ${jobId}`,
+  );
   return site?.timezone || (await loadSettings(ctx.orgId)).timezone;
 }
 
@@ -202,8 +276,26 @@ async function plan(ctx: DomainContext, jobRef: string): Promise<Plan> {
   const job = await getJob(ctx, jobRef);
   const timezone = await siteTimezone(ctx, job.id);
   const { reason, lines, ledger, code } = await wmsLines(ctx, job.id, timezone);
-  if (reason !== 'ok') return { jobId: job.id, timezone, lines: [], ledger: [], preview: { available: false, reason, workOrderCode: null, lines: [], rowsToAdd: 0, addCents: null, moneyHidden: !access.seesMoney } };
-  const have = await rows<{ sku: string; used: string }>(db, sql`SELECT lower(item_sku) AS sku, sum(quantity_used)::text AS used FROM pulse.material_usage WHERE org_id = ${ctx.orgId} AND job_id = ${job.id} AND deleted_at IS NULL AND source = 'wms' AND item_sku IS NOT NULL GROUP BY lower(item_sku)`);
+  if (reason !== 'ok')
+    return {
+      jobId: job.id,
+      timezone,
+      lines: [],
+      ledger: [],
+      preview: {
+        available: false,
+        reason,
+        workOrderCode: null,
+        lines: [],
+        rowsToAdd: 0,
+        addCents: null,
+        moneyHidden: !access.seesMoney,
+      },
+    };
+  const have = await rows<{ sku: string; used: string }>(
+    db,
+    sql`SELECT lower(item_sku) AS sku, sum(quantity_used)::text AS used FROM pulse.material_usage WHERE org_id = ${ctx.orgId} AND job_id = ${job.id} AND deleted_at IS NULL AND source = 'wms' AND item_sku IS NOT NULL GROUP BY lower(item_sku)`,
+  );
   const haveBySku = new Map(have.map((row) => [row.sku, safeQty(row.used)]));
   let total = ZERO_QTY;
   const out: WmsUsageLineDTO[] = lines.map((line) => {
@@ -213,19 +305,39 @@ async function plan(ctx: DomainContext, jobRef: string): Promise<Plan> {
     const cost = partCost(line.unit_cost);
     const addCents = cost === null ? null : mulQuantityPrice(fromScaled(toAdd, QUANTITY_SCALE), cost);
     total += addCents ?? ZERO_QTY;
-    return { componentId: line.id, sku: line.sku, name: line.name, consumed: qtyText(consumed), inPulse: qtyText(inPulse), toAdd: qtyText(toAdd), unitCost: access.seesMoney ? cost : null, addCents: access.seesMoney && addCents !== null ? centsOut(addCents) : null };
+    return {
+      componentId: line.id,
+      sku: line.sku,
+      name: line.name,
+      consumed: qtyText(consumed),
+      inPulse: qtyText(inPulse),
+      toAdd: qtyText(toAdd),
+      unitCost: access.seesMoney ? cost : null,
+      addCents: access.seesMoney && addCents !== null ? centsOut(addCents) : null,
+    };
   });
   return {
     jobId: job.id,
     timezone,
     lines,
     ledger,
-    preview: { available: true, reason: 'ok', workOrderCode: code, lines: out, rowsToAdd: out.filter((line) => line.toAdd !== '0').length, addCents: access.seesMoney ? centsOut(total) : null, moneyHidden: !access.seesMoney },
+    preview: {
+      available: true,
+      reason: 'ok',
+      workOrderCode: code,
+      lines: out,
+      rowsToAdd: out.filter((line) => line.toAdd !== '0').length,
+      addCents: access.seesMoney ? centsOut(total) : null,
+      moneyHidden: !access.seesMoney,
+    },
   };
 }
 
 /** What a pull from the warehouse would add to a job's material usage right now. Reads only. */
-export const previewWmsUsage = scoped(async function previewWmsUsage(ctx: DomainContext, jobRef: string): Promise<WmsUsagePreviewDTO> {
+export const previewWmsUsage = scoped(async function previewWmsUsage(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<WmsUsagePreviewDTO> {
   return (await plan(ctx, jobRef)).preview;
 });
 
@@ -257,10 +369,18 @@ const isClosedError = (error: unknown): boolean => isDomainError(error) && /clos
  * dated on the sync day are moved to the right day. Parts that came in another way (an import)
  * are counted and never added twice. Closed months are left alone.
  */
-export const pullWmsUsage = scoped(async function pullWmsUsage(ctx: DomainContext, jobRef: string): Promise<WmsPullResult> {
+export const pullWmsUsage = scoped(async function pullWmsUsage(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<WmsPullResult> {
   const access = await requirePulse(ctx, 'material:log');
   const { jobId, timezone, lines, ledger, preview } = await plan(ctx, jobRef);
-  if (!preview.available) throw invalid(preview.reason === 'no_work_order' ? 'This job is not linked to a warehouse work order.' : 'The warehouse app is not connected for this workspace.');
+  if (!preview.available)
+    throw invalid(
+      preview.reason === 'no_work_order'
+        ? 'This job is not linked to a warehouse work order.'
+        : 'The warehouse app is not connected for this workspace.',
+    );
   const today = todayInZone(timezone);
   const closed = await closedMonths(db, ctx.orgId);
   const isClosed = (date: string): boolean => closed.has(monthStart(date));
@@ -279,38 +399,76 @@ export const pullWmsUsage = scoped(async function pullWmsUsage(ctx: DomainContex
   let skippedClosed = 0;
   for (const line of lines) {
     const mine = existing.filter((row) => refDate(row.source_ref, line.id) !== null);
-    const other = existing.filter((row) => refDate(row.source_ref, line.id) === null && row.source_ref?.startsWith(`woc:`) !== true && row.item_sku === line.sku.toLowerCase());
+    const other = existing.filter(
+      (row) =>
+        refDate(row.source_ref, line.id) === null &&
+        row.source_ref?.startsWith(`woc:`) !== true &&
+        row.item_sku === line.sku.toLowerCase(),
+    );
     const days = usageDays(
-      ledger.filter((day) => day.component_id === line.id && day.work_date).map((day) => ({ date: day.work_date, qty: safeQty(day.qty) })),
+      ledger
+        .filter((day) => day.component_id === line.id && day.work_date)
+        .map((day) => ({ date: day.work_date, qty: safeQty(day.qty) })),
       safeQty(line.consumed),
       line.build_date ?? today,
     );
     const steps = planUsage(
       line.id,
       days,
-      mine.map((row) => ({ id: row.id, date: row.usage_date, qty: safeQty(row.quantity_used), ref: row.source_ref })),
+      mine.map((row) => ({
+        id: row.id,
+        date: row.usage_date,
+        qty: safeQty(row.quantity_used),
+        ref: row.source_ref,
+      })),
       other.map((row) => ({ date: row.usage_date, qty: safeQty(row.quantity_used) })),
       isClosed,
     );
     skippedClosed += steps.skippedClosed;
-    const base = { jobId, itemSku: line.sku, itemName: line.name, unitCost: partCost(line.unit_cost), suppliedBy: null, note, source: 'wms' as const };
+    const base = {
+      jobId,
+      itemSku: line.sku,
+      itemName: line.name,
+      unitCost: partCost(line.unit_cost),
+      suppliedBy: null,
+      note,
+      source: 'wms' as const,
+    };
     try {
       for (const id of steps.remove) {
         await deleteMaterialUsage(system, id);
         removed += 1;
       }
       for (const step of steps.update) {
-        await saveMaterialUsage(system, { ...base, id: step.id, usageDate: step.date, quantityUsed: fromScaled(step.qty, QUANTITY_SCALE) });
+        await saveMaterialUsage(system, {
+          ...base,
+          id: step.id,
+          usageDate: step.date,
+          quantityUsed: fromScaled(step.qty, QUANTITY_SCALE),
+        });
         // The normal save keeps a row's ref; a moved row takes the ref of its new day.
-        await db.execute(sql`UPDATE pulse.material_usage SET source_ref = ${step.ref} WHERE org_id = ${ctx.orgId} AND id = ${step.id} AND source = 'wms' AND source_ref IS DISTINCT FROM ${step.ref}`);
+        await db.execute(
+          sql`UPDATE pulse.material_usage SET source_ref = ${step.ref} WHERE org_id = ${ctx.orgId} AND id = ${step.id} AND source = 'wms' AND source_ref IS DISTINCT FROM ${step.ref}`,
+        );
         updated += 1;
       }
-      for (const step of steps.create) saved.push(await saveMaterialUsage(system, { ...base, id: null, usageDate: step.date, quantityUsed: fromScaled(step.qty, QUANTITY_SCALE), sourceRef: wmsUsageRef(line.id, step.date) }));
+      for (const step of steps.create)
+        saved.push(
+          await saveMaterialUsage(system, {
+            ...base,
+            id: null,
+            usageDate: step.date,
+            quantityUsed: fromScaled(step.qty, QUANTITY_SCALE),
+            sourceRef: wmsUsageRef(line.id, step.date),
+          }),
+        );
     } catch (error) {
       if (!isClosedError(error)) throw error;
       skippedClosed += 1;
     }
   }
-  const added = access.seesMoney ? saved : saved.map((row) => ({ ...row, unitCost: null, costCents: null, scrapCents: null, moneyHidden: true }));
+  const added = access.seesMoney
+    ? saved
+    : saved.map((row) => ({ ...row, unitCost: null, costCents: null, scrapCents: null, moneyHidden: true }));
   return { added, updated, removed, skippedClosed, preview: (await plan(ctx, jobRef)).preview };
 });

@@ -40,13 +40,13 @@ To add one app from inside another app, select it in the app switcher, or select
 
 ## Where you see the trial
 
-| Place | What it shows |
-| --- | --- |
-| Billing, Plan card | **Free trial.** with the days left and the end date |
-| Billing, Next charge card | **No charge planned** and **Pick a plan to keep your apps after** the end date |
-| Portal home tiles | The days left in your free trial |
-| A banner in each app | The end date, with **Pick a plan** for owners and billing managers. It does not show on the first day. Near the end it turns to a warning, and on the last day it says **Your free trial ends today.** |
-| Email | A welcome email when it starts, and reminders before it ends while no card is on file |
+| Place                     | What it shows                                                                                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Billing, Plan card        | **Free trial.** with the days left and the end date                                                                                                                                                    |
+| Billing, Next charge card | **No charge planned** and **Pick a plan to keep your apps after** the end date                                                                                                                         |
+| Portal home tiles         | The days left in your free trial                                                                                                                                                                       |
+| A banner in each app      | The end date, with **Pick a plan** for owners and billing managers. It does not show on the first day. Near the end it turns to a warning, and on the last day it says **Your free trial ends today.** |
+| Email                     | A welcome email when it starts, and reminders before it ends while no card is on file                                                                                                                  |
 
 ## Add a card during the trial
 
@@ -61,10 +61,10 @@ On that day the first charge runs and your plan becomes active with no break in 
 
 ## When the trial ends
 
-| You added a card | What happens |
-| --- | --- |
-| Yes | The first payment runs and the plan becomes active. You get a receipt by email. |
-| No | Your apps become view only. The Plan card says **Your free trial ended** with the date, **Your data is safe.**, and **Pick a plan**. You get the email **Your KitStak trial has ended. Your data is safe.** |
+| You added a card | What happens                                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Yes              | The first payment runs and the plan becomes active. You get a receipt by email.                                                                                                                             |
+| No               | Your apps become view only. The Plan card says **Your free trial ended** with the date, **Your data is safe.**, and **Pick a plan**. You get the email **Your KitStak trial has ended. Your data is safe.** |
 
 While view only, everyone can still open, read and export. When an owner or billing manager picks a plan, full access comes back at once. You can pick a plan on any later day.
 

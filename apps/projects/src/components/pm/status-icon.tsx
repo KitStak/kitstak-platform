@@ -18,7 +18,14 @@ export interface StatusIconProps {
 
 export function StatusIcon({ category, color, size = 14, className, label }: StatusIconProps) {
   const tone = isLabelColor(color) ? `var(--label-${color})` : 'var(--icon-default)';
-  const common = { width: size, height: size, viewBox: '0 0 16 16', className: cn('shrink-0', className), role: 'img' as const, 'aria-label': label ?? STATUS_CATEGORY_LABELS[category] };
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    className: cn('shrink-0', className),
+    role: 'img' as const,
+    'aria-label': label ?? STATUS_CATEGORY_LABELS[category],
+  };
   switch (category) {
     case 'todo':
       return (
@@ -37,14 +44,25 @@ export function StatusIcon({ category, color, size = 14, className, label }: Sta
       return (
         <svg {...common} fill="none">
           <circle cx="8" cy="8" r="7" fill={tone} />
-          <path d="m5 8.2 2 2 4-4.2" stroke="var(--surface-panel)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="m5 8.2 2 2 4-4.2"
+            stroke="var(--surface-panel)"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case 'cancelled':
       return (
         <svg {...common} fill="none">
           <circle cx="8" cy="8" r="7" fill="var(--icon-default)" opacity="0.55" />
-          <path d="m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8" stroke="var(--surface-panel)" strokeWidth="1.6" strokeLinecap="round" />
+          <path
+            d="m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8"
+            stroke="var(--surface-panel)"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
         </svg>
       );
   }

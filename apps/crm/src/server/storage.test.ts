@@ -2,7 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createLocalStore, createSupabaseStore, localObjectPath, storeKind, type SupabaseStorageApi } from './storage';
+import {
+  createLocalStore,
+  createSupabaseStore,
+  localObjectPath,
+  storeKind,
+  type SupabaseStorageApi,
+} from './storage';
 
 describe('local object store', () => {
   let root = '';
@@ -66,7 +72,9 @@ function fakeSupabase(options: { bucketExists?: boolean } = {}) {
         },
         async download(key: string) {
           const found = buckets.get(name)?.get(key);
-          return found ? { data: new Blob([new Uint8Array(found)]), error: null } : { data: null, error: { message: 'Object not found' } };
+          return found
+            ? { data: new Blob([new Uint8Array(found)]), error: null }
+            : { data: null, error: { message: 'Object not found' } };
         },
         async remove(keys: string[]) {
           for (const key of keys) buckets.get(name)?.delete(key);
@@ -99,7 +107,9 @@ describe('supabase object store', () => {
     const { api } = fakeSupabase();
     const store = createSupabaseStore(async () => api);
     await store.put('org-1/file', new Uint8Array([1]), 'text/plain');
-    await expect(store.put('org-1/file', new Uint8Array([2]), 'text/plain')).rejects.toThrow('could not be stored');
+    await expect(store.put('org-1/file', new Uint8Array([2]), 'text/plain')).rejects.toThrow(
+      'could not be stored',
+    );
     await expect(store.put('../x', new Uint8Array([1]), 'text/plain')).rejects.toThrow('Invalid storage key');
   });
 
@@ -115,7 +125,13 @@ describe('supabase object store', () => {
 
 describe('storeKind', () => {
   it('prefers Supabase, then Blob, then local disk', () => {
-    expect(storeKind({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', BLOB_READ_WRITE_TOKEN: 't' })).toBe('supabase');
+    expect(
+      storeKind({
+        SUPABASE_URL: 'https://x.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'k',
+        BLOB_READ_WRITE_TOKEN: 't',
+      }),
+    ).toBe('supabase');
     expect(storeKind({ BLOB_READ_WRITE_TOKEN: 't' })).toBe('blob');
     expect(storeKind({})).toBe('local');
   });

@@ -70,7 +70,8 @@ export function formatDateValue(
   if (!date) return '';
   let text: string;
   if (format === 'iso') text = value.date;
-  else if (format === 'long') text = date.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
+  else if (format === 'long')
+    text = date.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
   else if (format === 'relative') text = formatRelativeDay(date, now, locale);
   else text = formatShortDate(date, now, locale);
   return value.time ? `${text}, ${formatTime(value.time, locale)}` : text;
@@ -104,7 +105,8 @@ export function formatTimelineRange(from: string, to: string, now: Date, locale 
     date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
   if (spansYears) return `${withYear(start)} to ${withYear(end)}`;
   if (start.getTime() === end.getTime()) return formatShortDate(start, now, locale);
-  if (start.getFullYear() !== now.getFullYear()) return `${formatShortDate(start, start, locale)} to ${withYear(end)}`;
+  if (start.getFullYear() !== now.getFullYear())
+    return `${formatShortDate(start, start, locale)} to ${withYear(end)}`;
   return `${formatShortDate(start, now, locale)} to ${formatShortDate(end, now, locale)}`;
 }
 
@@ -243,8 +245,7 @@ export function currencySymbol(currency: string, locale = DEFAULT_LOCALE): strin
 }
 
 export type NumberParseResult =
-  | { readonly ok: true; readonly value: number | null }
-  | { readonly ok: false; readonly message: string };
+  { readonly ok: true; readonly value: number | null } | { readonly ok: false; readonly message: string };
 
 const SUFFIX_MULTIPLIER: Readonly<Record<string, number>> = { k: 1e3, m: 1e6, b: 1e9 };
 
@@ -255,12 +256,17 @@ const SUFFIX_MULTIPLIER: Readonly<Record<string, number>> = { k: 1e3, m: 1e6, b:
 export function parseNumberInput(text: string): NumberParseResult {
   const raw = text.trim();
   if (!raw) return { ok: true, value: null };
-  const cleaned = raw.replace(/[\s,_]/g, '').replace(/^[$€£¥₹]/, '').replace(/%$/, '').replace('−', '-');
+  const cleaned = raw
+    .replace(/[\s,_]/g, '')
+    .replace(/^[$€£¥₹]/, '')
+    .replace(/%$/, '')
+    .replace('−', '-');
   const match = /^([-+]?(?:\d+\.?\d*|\.\d+))([kmb])?$/i.exec(cleaned);
   if (!match || match[1] === undefined) return { ok: false, message: 'Enter a number, like 1,250 or 1.2k' };
   const multiplier = match[2] ? (SUFFIX_MULTIPLIER[match[2].toLowerCase()] ?? 1) : 1;
   const value = Number(match[1]) * multiplier;
-  if (!Number.isFinite(value) || Math.abs(value) > 1e15) return { ok: false, message: 'That number is too large' };
+  if (!Number.isFinite(value) || Math.abs(value) > 1e15)
+    return { ok: false, message: 'That number is too large' };
   return { ok: true, value: Math.round(value * 1e6) / 1e6 };
 }
 

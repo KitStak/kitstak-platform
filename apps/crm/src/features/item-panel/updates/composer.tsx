@@ -18,7 +18,8 @@ import { uploadWithProgress } from '../hooks/use-upload-queue';
 import { UpdateEditor, type UpdateEditorHandle } from './update-editor';
 
 const DRAFT_PREFIX = 'kitstak.itemPanel.draft.';
-const ACCEPT = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.json,.zip,video/mp4,audio/mpeg';
+const ACCEPT =
+  'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.json,.zip,video/mp4,audio/mpeg';
 
 function readDraft(itemId: string): RichDoc | null {
   try {
@@ -64,7 +65,9 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
   const mod = useModKey();
   const editorRef = useRef<UpdateEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [initial] = useState<RichDoc | null>(() => (typeof window === 'undefined' ? null : readDraft(itemId)));
+  const [initial] = useState<RichDoc | null>(() =>
+    typeof window === 'undefined' ? null : readDraft(itemId),
+  );
   const [expanded, setExpanded] = useState(initial !== null);
   const [empty, setEmpty] = useState(initial === null);
   const [seenSignal, setSeenSignal] = useState(focusSignal);
@@ -85,7 +88,11 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
     setExpanded(true);
     setStaged((list) => [
       ...list,
-      ...files.map((file) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, file, progress: null })),
+      ...files.map((file) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        progress: null,
+      })),
     ]);
   }, []);
 
@@ -124,11 +131,15 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
         const results = await Promise.allSettled(
           files.map((entry) =>
             uploadWithProgress(orgId, itemId, entry.file, { updateId: update.id }, (progress) =>
-              setStaged((list) => list.map((candidate) => (candidate.id === entry.id ? { ...candidate, progress } : candidate))),
+              setStaged((list) =>
+                list.map((candidate) => (candidate.id === entry.id ? { ...candidate, progress } : candidate)),
+              ),
             ).catch((error: unknown) => {
               setStaged((list) =>
                 list.map((candidate) =>
-                  candidate.id === entry.id ? { ...candidate, error: error instanceof Error ? error.message : 'Upload failed' } : candidate,
+                  candidate.id === entry.id
+                    ? { ...candidate, error: error instanceof Error ? error.message : 'Upload failed' }
+                    : candidate,
                 ),
               );
               throw error;
@@ -140,7 +151,11 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
           queryClient.invalidateQueries({ queryKey: queryKeys.itemFiles(orgId, itemId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.boardFiles(orgId, boardId) }),
         ]);
-        setStaged((list) => list.filter((entry) => results[files.findIndex((file) => file.id === entry.id)]?.status === 'rejected'));
+        setStaged((list) =>
+          list.filter(
+            (entry) => results[files.findIndex((file) => file.id === entry.id)]?.status === 'rejected',
+          ),
+        );
       }
       setExpanded(false);
     } catch {
@@ -239,13 +254,17 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
                     <span className="min-w-0 flex-1 truncate text-sm" title={entry.file.name}>
                       {entry.file.name}
                     </span>
-                    <span className="shrink-0 text-xs text-fg-muted tabular-nums">{formatBytes(entry.file.size)}</span>
+                    <span className="shrink-0 text-xs text-fg-muted tabular-nums">
+                      {formatBytes(entry.file.size)}
+                    </span>
                     {entry.progress === null || entry.error ? (
                       <IconButton
                         size="xs"
                         label={`Remove ${entry.file.name}`}
                         icon={<X aria-hidden />}
-                        onClick={() => setStaged((list) => list.filter((candidate) => candidate.id !== entry.id))}
+                        onClick={() =>
+                          setStaged((list) => list.filter((candidate) => candidate.id !== entry.id))
+                        }
                       />
                     ) : null}
                   </div>
@@ -254,7 +273,11 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
                       {entry.error}
                     </p>
                   ) : entry.progress !== null ? (
-                    <ProgressBar value={Math.round(entry.progress * 100)} size="sm" label={`Uploading ${entry.file.name}`} />
+                    <ProgressBar
+                      value={Math.round(entry.progress * 100)}
+                      size="sm"
+                      label={`Uploading ${entry.file.name}`}
+                    />
                   ) : null}
                 </li>
               ))}
@@ -267,7 +290,13 @@ export function Composer({ itemId, boardId, users, me, readOnly, post, focusSign
               <Kbd>{mod}</Kbd>
               <Kbd>Enter</Kbd>
             </span>
-            <Button size="sm" onClick={() => void submit()} disabled={!canPost} loading={busy} data-testid="post-update">
+            <Button
+              size="sm"
+              onClick={() => void submit()}
+              disabled={!canPost}
+              loading={busy}
+              data-testid="post-update"
+            >
               Post
             </Button>
           </>

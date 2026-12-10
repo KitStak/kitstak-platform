@@ -34,11 +34,11 @@ With no rules, the default FEFO chain is used.
 
 The first rule reads **If**, the next ones **1. If else**, **2. If else** and so on. Each rule has a name, which must be unique, and an active switch. The canvas has three sections:
 
-| Section | Question it answers | Examples |
-| --- | --- | --- |
-| **Order conditions** | Which orders use the rule | **Client**, **Channel**, **Order Type**, **Carrier**, **Priority**, **Country**, **SKU**, **Is Back Order** |
-| **Inventory conditions** | Which stock is eligible | **Area Type**, **Location Zone**, **Location Group**, **ABC Code**, **Inventory Lot Batch Number**, **Inventory Expiry Date**, **Free Inventory** |
-| **Order By** | Which stock goes first | **Expiry Date**, **Receiving Date**, **Walking Path Priority**, **Free Inventory**, **Aisle**, **Level** |
+| Section                  | Question it answers       | Examples                                                                                                                                          |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Order conditions**     | Which orders use the rule | **Client**, **Channel**, **Order Type**, **Carrier**, **Priority**, **Country**, **SKU**, **Is Back Order**                                       |
+| **Inventory conditions** | Which stock is eligible   | **Area Type**, **Location Zone**, **Location Group**, **ABC Code**, **Inventory Lot Batch Number**, **Inventory Expiry Date**, **Free Inventory** |
+| **Order By**             | Which stock goes first    | **Expiry Date**, **Receiving Date**, **Walking Path Priority**, **Free Inventory**, **Aisle**, **Level**                                          |
 
 Add a condition with **Add condition**, and an ordering with **Add order by**. An empty order conditions section reads **Applied to all**. Hover a node to edit, delete or add before or after it.
 

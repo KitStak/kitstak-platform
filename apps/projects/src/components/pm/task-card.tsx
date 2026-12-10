@@ -44,7 +44,14 @@ export function TaskCard({
       {...rest}
     >
       <div className="flex items-start gap-2">
-        <p className={cn('min-w-0 flex-1 text-sm leading-5 font-medium', done ? 'text-fg-muted line-through' : 'text-fg')}>{task.title}</p>
+        <p
+          className={cn(
+            'min-w-0 flex-1 text-sm leading-5 font-medium',
+            done ? 'text-fg-muted line-through' : 'text-fg',
+          )}
+        >
+          {task.title}
+        </p>
         {task.priority !== 'none' ? <PriorityIcon priority={task.priority} className="mt-0.5" /> : null}
       </div>
       {task.labelIds.length && labels ? (
@@ -70,7 +77,10 @@ export function TaskCard({
           </span>
         ) : null}
         {task.blockedByCount ? (
-          <span className="inline-flex items-center gap-0.5 text-warning-text" title="Waiting on another task">
+          <span
+            className="inline-flex items-center gap-0.5 text-warning-text"
+            title="Waiting on another task"
+          >
             <GitBranch aria-hidden className="size-3" />
             Blocked
           </span>

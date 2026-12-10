@@ -6,7 +6,9 @@ import { PROGRAM_ALERT_ACTION_LABELS, type ProgramRiskInput, programAlerts } fro
 
 const b = (value: number): bigint => BigInt(value);
 const ZERO = BigInt(0);
-const WORK_DAYS = eachDay('2026-11-02', '2026-11-24').filter((date) => isWorkDay(date) && date !== '2026-11-26');
+const WORK_DAYS = eachDay('2026-11-02', '2026-11-24').filter(
+  (date) => isWorkDay(date) && date !== '2026-11-26',
+);
 
 interface DayPlan {
   /** Small Brown kits and revenue. */
@@ -49,8 +51,10 @@ function input(partial: Partial<ProgramRiskInput> = {}): ProgramRiskInput {
 }
 
 const KIT = { unitLabel: 'kit' } as const;
-const rules = (partial: Partial<ProgramRiskInput> = {}, options = KIT) => programAlerts(input(partial), options).map((alert) => alert.rule);
-const sentence = (rule: string, partial: Partial<ProgramRiskInput> = {}, options = KIT) => programAlerts(input(partial), options).find((alert) => alert.rule === rule)?.sentence;
+const rules = (partial: Partial<ProgramRiskInput> = {}, options = KIT) =>
+  programAlerts(input(partial), options).map((alert) => alert.rule);
+const sentence = (rule: string, partial: Partial<ProgramRiskInput> = {}, options = KIT) =>
+  programAlerts(input(partial), options).find((alert) => alert.rule === rule)?.sentence;
 
 describe('programAlerts', () => {
   it('a healthy month has no alerts', () => {
@@ -59,8 +63,18 @@ describe('programAlerts', () => {
 
   it('P1 fires when the forecast margin is more than the at risk gap under the target', () => {
     const alerts = programAlerts(input({ forecastMarginBp: 1800 }), KIT);
-    expect(alerts).toEqual([{ rule: 'P1', sentence: 'GLOVE is heading for an 18% margin this month. The target is 30%.', action: 'see_variants', actionLabel: 'See by variant', variantId: null }]);
-    expect(sentence('P1', { forecastMarginBp: 1500 })).toBe('GLOVE is heading for a 15% margin this month. The target is 30%.');
+    expect(alerts).toEqual([
+      {
+        rule: 'P1',
+        sentence: 'GLOVE is heading for an 18% margin this month. The target is 30%.',
+        action: 'see_variants',
+        actionLabel: 'See by variant',
+        variantId: null,
+      },
+    ]);
+    expect(sentence('P1', { forecastMarginBp: 1500 })).toBe(
+      'GLOVE is heading for a 15% margin this month. The target is 30%.',
+    );
   });
 
   it('P1 does not fire inside the gap, with no forecast, or before 3 work days with units', () => {
@@ -83,7 +97,15 @@ describe('programAlerts', () => {
   });
 
   it('P2 fires under the floor and takes the place of P1', () => {
-    expect(programAlerts(input({ forecastMarginBp: 900 }), KIT)).toEqual([{ rule: 'P2', sentence: 'GLOVE is heading below the 10% floor this month.', action: 'see_variants', actionLabel: 'See by variant', variantId: null }]);
+    expect(programAlerts(input({ forecastMarginBp: 900 }), KIT)).toEqual([
+      {
+        rule: 'P2',
+        sentence: 'GLOVE is heading below the 10% floor this month.',
+        action: 'see_variants',
+        actionLabel: 'See by variant',
+        variantId: null,
+      },
+    ]);
     expect(rules({ forecastMarginBp: -500 })).toEqual(['P2']);
     expect(rules({ forecastMarginBp: 1000 })).toEqual(['P1']);
   });
@@ -97,7 +119,15 @@ describe('programAlerts', () => {
       // older than the last 3: not read
       { month: '2026-07', units: '1000', costCents: b(10) },
     ];
-    expect(programAlerts(input({ closedMonths }), KIT)).toEqual([{ rule: 'P3', sentence: 'Each kit costs $1.00 this month, up from $0.90.', action: 'see_days', actionLabel: 'See days', variantId: null }]);
+    expect(programAlerts(input({ closedMonths }), KIT)).toEqual([
+      {
+        rule: 'P3',
+        sentence: 'Each kit costs $1.00 this month, up from $0.90.',
+        action: 'see_days',
+        actionLabel: 'See days',
+        variantId: null,
+      },
+    ]);
   });
 
   it('P3 does not fire at 10% or less, or with no closed months', () => {
@@ -109,11 +139,22 @@ describe('programAlerts', () => {
   it('P4 fires for a variant under the floor with at least 100 units, worst first', () => {
     // XL Yellow carries a quarter of the labor: $100.00 a day for 100 kits.
     const losing = month(() => ({ b: { units: '100', cents: 6900 } }));
-    expect(programAlerts(input({ figures: losing }), KIT)).toEqual([{ rule: 'P4', sentence: 'XL Yellow loses $0.31 a kit.', action: 'open_variant', actionLabel: 'Open variant', variantId: 'v-XL-YLW' }]);
+    expect(programAlerts(input({ figures: losing }), KIT)).toEqual([
+      {
+        rule: 'P4',
+        sentence: 'XL Yellow loses $0.31 a kit.',
+        action: 'open_variant',
+        actionLabel: 'Open variant',
+        variantId: 'v-XL-YLW',
+      },
+    ]);
     const thin = month(() => ({ b: { units: '100', cents: 10500 } }));
     expect(sentence('P4', { figures: thin })).toBe('XL Yellow makes $0.05 a kit, under the 10% floor.');
     const both = month(() => ({ a: { units: '300', cents: 31000 }, b: { units: '100', cents: 6900 } }));
-    expect(programAlerts(input({ figures: both }), KIT).map((alert) => alert.variantId)).toEqual(['v-XL-YLW', 'v-S-BRN']);
+    expect(programAlerts(input({ figures: both }), KIT).map((alert) => alert.variantId)).toEqual([
+      'v-XL-YLW',
+      'v-S-BRN',
+    ]);
     expect(sentence('P4', { figures: losing, variantNames: {} })).toBe('Removed variant loses $0.31 a kit.');
   });
 
@@ -132,8 +173,16 @@ describe('programAlerts', () => {
   });
 
   it('P5 fires when the forecast misses the monthly minimum', () => {
-    expect(programAlerts(input({ plan: { projectedGapCents: b(124000), minimumCents: b(290000) } }), KIT)).toEqual([
-      { rule: 'P5', sentence: 'May miss the $2,900 minimum by $1,240.00.', action: 'open_in_projects', actionLabel: 'Open program in Projects', variantId: null },
+    expect(
+      programAlerts(input({ plan: { projectedGapCents: b(124000), minimumCents: b(290000) } }), KIT),
+    ).toEqual([
+      {
+        rule: 'P5',
+        sentence: 'May miss the $2,900 minimum by $1,240.00.',
+        action: 'open_in_projects',
+        actionLabel: 'Open program in Projects',
+        variantId: null,
+      },
     ]);
   });
 
@@ -144,10 +193,22 @@ describe('programAlerts', () => {
 
   it('P6 fires for days with kits and no hours', () => {
     const one = month((date) => ({ job: date === '2026-11-10' ? null : undefined }));
-    expect(programAlerts(input({ figures: one }), KIT)).toEqual([{ rule: 'P6', sentence: '1 day has kits but no hours.', action: 'add_hours', actionLabel: 'Add hours', variantId: null }]);
-    const three = month((date) => ({ job: ['2026-11-09', '2026-11-10', '2026-11-11'].includes(date) ? null : undefined }));
+    expect(programAlerts(input({ figures: one }), KIT)).toEqual([
+      {
+        rule: 'P6',
+        sentence: '1 day has kits but no hours.',
+        action: 'add_hours',
+        actionLabel: 'Add hours',
+        variantId: null,
+      },
+    ]);
+    const three = month((date) => ({
+      job: ['2026-11-09', '2026-11-10', '2026-11-11'].includes(date) ? null : undefined,
+    }));
     expect(sentence('P6', { figures: three })).toBe('3 days have kits but no hours.');
-    expect(programAlerts(input({ figures: three })).find((alert) => alert.rule === 'P6')?.sentence).toBe('3 days have units but no hours.');
+    expect(programAlerts(input({ figures: three })).find((alert) => alert.rule === 'P6')?.sentence).toBe(
+      '3 days have units but no hours.',
+    );
   });
 
   it('P6 does not fire when every day with kits has hours', () => {
@@ -157,7 +218,15 @@ describe('programAlerts', () => {
   it('P7 fires when units per hour this week is 15% or more under the month', () => {
     const slow = month((date) => ({ job: date >= '2026-11-23' ? { hours: '25', cents: 50000 } : undefined }));
     // This week: 800 kits in 50 hours (16.0). Month: 6,800 kits in 350 hours (19.4).
-    expect(programAlerts(input({ figures: slow }), KIT)).toEqual([{ rule: 'P7', sentence: 'The crew is 18% slower this week.', action: 'see_days', actionLabel: 'See days', variantId: null }]);
+    expect(programAlerts(input({ figures: slow }), KIT)).toEqual([
+      {
+        rule: 'P7',
+        sentence: 'The crew is 18% slower this week.',
+        action: 'see_days',
+        actionLabel: 'See days',
+        variantId: null,
+      },
+    ]);
   });
 
   it('P7 does not fire for a small slowdown or with no hours this week', () => {
@@ -167,9 +236,17 @@ describe('programAlerts', () => {
   });
 
   it('lists alerts in rule order', () => {
-    const figures = month((date) => ({ b: { units: '100', cents: 6900 }, job: date === '2026-11-03' ? null : date >= '2026-11-23' ? { hours: '25', cents: 50000 } : undefined }));
+    const figures = month((date) => ({
+      b: { units: '100', cents: 6900 },
+      job: date === '2026-11-03' ? null : date >= '2026-11-23' ? { hours: '25', cents: 50000 } : undefined,
+    }));
     const alerts = programAlerts(
-      input({ figures, forecastMarginBp: 1500, plan: { projectedGapCents: b(50000), minimumCents: b(3000000) }, closedMonths: [{ month: '2026-10', units: '1000', costCents: b(50000) }] }),
+      input({
+        figures,
+        forecastMarginBp: 1500,
+        plan: { projectedGapCents: b(50000), minimumCents: b(3000000) },
+        closedMonths: [{ month: '2026-10', units: '1000', costCents: b(50000) }],
+      }),
       KIT,
     );
     expect(alerts.map((alert) => alert.rule)).toEqual(['P1', 'P3', 'P4', 'P5', 'P6', 'P7']);
@@ -177,8 +254,18 @@ describe('programAlerts', () => {
   });
 
   it('gives a reader who cannot see money only the rules with no money in them', () => {
-    const figures = month((date) => ({ b: { units: '100', cents: 6900 }, job: date === '2026-11-03' ? null : date >= '2026-11-23' ? { hours: '25', cents: 50000 } : undefined }));
-    const alerts = programAlerts(input({ figures, forecastMarginBp: 500, plan: { projectedGapCents: b(50000), minimumCents: b(3000000) } }), { ...KIT, seesMoney: false });
+    const figures = month((date) => ({
+      b: { units: '100', cents: 6900 },
+      job: date === '2026-11-03' ? null : date >= '2026-11-23' ? { hours: '25', cents: 50000 } : undefined,
+    }));
+    const alerts = programAlerts(
+      input({
+        figures,
+        forecastMarginBp: 500,
+        plan: { projectedGapCents: b(50000), minimumCents: b(3000000) },
+      }),
+      { ...KIT, seesMoney: false },
+    );
     expect(alerts.map((alert) => alert.rule)).toEqual(['P6', 'P7']);
     for (const alert of alerts) expect(alert.sentence).not.toMatch(/\$|%\smargin/);
   });

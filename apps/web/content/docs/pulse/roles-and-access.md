@@ -14,26 +14,26 @@ Pulse has five roles. Seeing money is opt in: owners, admins and managers see mo
 
 ## The roles
 
-| Role | What it can do | Sees money |
-| --- | --- | --- |
-| **Owner** | Everything, including deleting all data and reopening a closed month. | Yes, with wages. |
-| **Admin** | Rates, settings, roles and month close, plus all a manager can do. | Yes, with wages. |
-| **Manager** | Jobs, plans, costs, revenue, imports and reviewing days. | Yes. The real cost of an hour, never the wage. |
-| **Supervisor** | Logs work for the last 7 days. Sees units, hours and pace. | No, unless you turn it on. |
-| **Viewer** | Reads every screen. | No, unless you turn it on. |
-| **No access** | Cannot open Pulse. | No. |
+| Role           | What it can do                                                        | Sees money                                     |
+| -------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
+| **Owner**      | Everything, including deleting all data and reopening a closed month. | Yes, with wages.                               |
+| **Admin**      | Rates, settings, roles and month close, plus all a manager can do.    | Yes, with wages.                               |
+| **Manager**    | Jobs, plans, costs, revenue, imports and reviewing days.              | Yes. The real cost of an hour, never the wage. |
+| **Supervisor** | Logs work for the last 7 days. Sees units, hours and pace.            | No, unless you turn it on.                     |
+| **Viewer**     | Reads every screen.                                                   | No, unless you turn it on.                     |
+| **No access**  | Cannot open Pulse.                                                    | No.                                            |
 
 ## What each action needs
 
-| Action | Lowest role |
-| --- | --- |
-| Read Pulse, export what you can see | Viewer |
-| Log production, other time and material usage | Supervisor |
-| Import production, other time, time punches and materials | Supervisor |
-| Edit anyone's entries, review days | Manager |
-| Jobs, plans, costs, revenue, extra services, target pace, goals, alerts, other imports, device links | Manager |
-| Labor rates, settings, roles, month close, sample data | Admin |
-| Reopen a closed month, delete all data | Owner |
+| Action                                                                                               | Lowest role |
+| ---------------------------------------------------------------------------------------------------- | ----------- |
+| Read Pulse, export what you can see                                                                  | Viewer      |
+| Log production, other time and material usage                                                        | Supervisor  |
+| Import production, other time, time punches and materials                                            | Supervisor  |
+| Edit anyone's entries, review days                                                                   | Manager     |
+| Jobs, plans, costs, revenue, extra services, target pace, goals, alerts, other imports, device links | Manager     |
+| Labor rates, settings, roles, month close, sample data                                               | Admin       |
+| Reopen a closed month, delete all data                                                               | Owner       |
 
 A supervisor can log and edit days that are not marked complete, in the last 7 days. A page that is not part of a role says **This page is not part of your role**.
 

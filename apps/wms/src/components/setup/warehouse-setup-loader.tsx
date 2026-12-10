@@ -46,7 +46,10 @@ export function WarehouseSetupLoader({ warehouseName, stage = 'building' }: Ware
   React.useEffect(() => {
     const [opener = '', ...rest] = SETUP_MESSAGES;
     const order = [opener, ...shuffled(rest)];
-    const step = window.setInterval(() => setStep((s) => ({ tick: s.tick + 1, messages: order })), SETUP_STEP_MS);
+    const step = window.setInterval(
+      () => setStep((s) => ({ tick: s.tick + 1, messages: order })),
+      SETUP_STEP_MS,
+    );
     const late = window.setTimeout(() => setSlow(true), SETUP_SLOW_MS);
     return () => {
       window.clearInterval(step);

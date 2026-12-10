@@ -106,30 +106,26 @@ async function seedUpsTest(tx: Tx, warehouseId: Id): Promise<Id> {
     ['01', 'UPS Next Day Air', 1, false],
     ['65', 'UPS Worldwide Saver', 4, true],
   ] as const;
-  await tx
-    .insert(schema.carrierServices)
-    .values(
-      ups.map(([serviceCode, name, transitDays, isInternational]) => ({
-        connectionId: id,
-        carrierCode: 'UPS',
-        serviceCode,
-        name,
-        transitDays,
-        isInternational,
-      })),
-    );
+  await tx.insert(schema.carrierServices).values(
+    ups.map(([serviceCode, name, transitDays, isInternational]) => ({
+      connectionId: id,
+      carrierCode: 'UPS',
+      serviceCode,
+      name,
+      transitDays,
+      isInternational,
+    })),
+  );
   await tx.insert(schema.carrierPackages).values([
     { connectionId: id, name: 'Customer Supplied Package', code: '02' },
     { connectionId: id, name: 'UPS Pak', code: '04' },
   ]);
-  await tx
-    .insert(schema.carrierThirdPartyAccounts)
-    .values({
-      connectionId: id,
-      accountNumber: '9W2X44',
-      billingCountry: 'United States',
-      billingZip: '60607',
-    });
+  await tx.insert(schema.carrierThirdPartyAccounts).values({
+    connectionId: id,
+    accountNumber: '9W2X44',
+    billingCountry: 'United States',
+    billingZip: '60607',
+  });
   return id;
 }
 
@@ -250,14 +246,12 @@ export async function seedChannels(tx: Tx, org: OrgRefs, catalog: CatalogRefs): 
         })
         .returning({ id: schema.channelConnections.id })
     )[0].id;
-    await tx
-      .insert(schema.channelLocationMappings)
-      .values({
-        connectionId: id,
-        channelLocationId: `gid://loc/${71_200 + ci}`,
-        channelLocationName: 'Louisville Fulfillment Center',
-        warehouseId: org.mlt1,
-      });
+    await tx.insert(schema.channelLocationMappings).values({
+      connectionId: id,
+      channelLocationId: `gid://loc/${71_200 + ci}`,
+      channelLocationName: 'Louisville Fulfillment Center',
+      warehouseId: org.mlt1,
+    });
     const methods = new Map(
       await mapSeq(CHANNEL_METHODS, async (method) => {
         const interval = method === 'Download Orders' ? spec.interval : METHOD_INTERVALS[method];

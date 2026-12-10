@@ -168,10 +168,7 @@ async function clearRemovedLabels(
       .update(items)
       .set({ values: sql`${items.values} - ${key}::text` })
       .where(
-        and(
-          eq(items.boardId, boardId),
-          sql`(${items.values} -> ${key}::text ->> 'labelId') in ${removed}`,
-        ),
+        and(eq(items.boardId, boardId), sql`(${items.values} -> ${key}::text ->> 'labelId') in ${removed}`),
       );
   } else {
     const rows = await ctx.db

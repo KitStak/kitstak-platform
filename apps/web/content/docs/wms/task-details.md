@@ -21,32 +21,32 @@ Each page opens filtered to tasks whose job status is **Pending** or **Started**
 
 ## The three pages
 
-| Page | What it lists | Actions |
-| --- | --- | --- |
-| **Order operations task details** | Picking, packing, sorting and loading tasks of shipment orders and work orders. | **Task operations** (**Execute**, **Update**, **Cancel**) and **User actions** (**Assign**, **Unassign**) |
-| **Count task details** | One row per location and SKU of each count task. A row opens its count plan. | **Cancel**, **Assign**, **Unassign** and **Recount** |
-| **Replenishment task details** | Replenishment tasks with their phase, such as **Replenishment Pick Phase**, **Replenishment Put Phase** or **Direct Put**. | **Cancel task** |
+| Page                              | What it lists                                                                                                              | Actions                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Order operations task details** | Picking, packing, sorting and loading tasks of shipment orders and work orders.                                            | **Task operations** (**Execute**, **Update**, **Cancel**) and **User actions** (**Assign**, **Unassign**) |
+| **Count task details**            | One row per location and SKU of each count task. A row opens its count plan.                                               | **Cancel**, **Assign**, **Unassign** and **Recount**                                                      |
+| **Replenishment task details**    | Replenishment tasks with their phase, such as **Replenishment Pick Phase**, **Replenishment Put Phase** or **Direct Put**. | **Cancel task**                                                                                           |
 
 Tasks of an AI job show an AI marker next to the job code with the AI job description.
 
 ## Task statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Pending** | Not started. Can be updated, assigned or cancelled. |
-| **Started** | A user is working on it. Can still be executed or assigned. |
-| **Completed** | Done. Can't change. |
-| **Cancelled** | Stopped. Can't change. |
+| Status        | Meaning                                                     |
+| ------------- | ----------------------------------------------------------- |
+| **Pending**   | Not started. Can be updated, assigned or cancelled.         |
+| **Started**   | A user is working on it. Can still be executed or assigned. |
+| **Completed** | Done. Can't change.                                         |
+| **Cancelled** | Stopped. Can't change.                                      |
 
 Task types are **Picking**, **Packing**, **Sorting**, **Loading**, **Count**, **Replenishment** and **Kitting**.
 
 ## Useful columns
 
-| Page | Columns |
-| --- | --- |
+| Page                              | Columns                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Order operations task details** | **Wave ID**, **Task ID**, **Job code**, **Job type**, **Order code**, **PO number**, **Store order number**, **Task type**, **Task status**, **Pick short status**, **Pack short status**, **Task priority**, **Work order code**, **Task UOM qty**, **Actual qty**, **Planned qty**, **Channel**, **Carrier** and **Customer** |
-| **Count** | **Task ID**, **Count plan**, **Source location**, **Task status**, **Job code**, **Job type**, **Initial task pack qty**, **Initial task UOM qty**, **Approved task UOM qty** and **Approved pack qty** |
-| **Replenishment** | **Task ID**, **Job code**, **Task type**, **Task status**, **Replenishment phase**, **LP swap**, **Pack type conversion applied**, **Task qty**, **Task UOM qty**, **Target location**, **Target LPN** and **LP auto removed** |
+| **Count**                         | **Task ID**, **Count plan**, **Source location**, **Task status**, **Job code**, **Job type**, **Initial task pack qty**, **Initial task UOM qty**, **Approved task UOM qty** and **Approved pack qty**                                                                                                                         |
+| **Replenishment**                 | **Task ID**, **Job code**, **Task type**, **Task status**, **Replenishment phase**, **LP swap**, **Pack type conversion applied**, **Task qty**, **Task UOM qty**, **Target location**, **Target LPN** and **LP auto removed**                                                                                                  |
 
 Use **Columns** to show more, and **Export as Excel** to download the grid.
 

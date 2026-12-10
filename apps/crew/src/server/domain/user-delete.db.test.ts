@@ -27,8 +27,20 @@ describe.skipIf(!ready)('deleting a person who acted in Crew (0001_crew_user_del
     await ensureSetup(owner.orgId);
     const person = await createPerson(actor, { number: '7001', firstName: 'Made', lastName: 'ByActor' });
     const siteId = (await ensureSetup(owner.orgId)).defaultSite.id;
-    const template = await createTemplate(actor, { siteId, code: 'FIRST', name: 'First', startTime: '06:00', endTime: '14:30', isDefault: true });
-    await assignPeopleToTemplate(actor, { siteId, weekStart: '2027-01-04', templateId: template.id, personIds: [person.id] });
+    const template = await createTemplate(actor, {
+      siteId,
+      code: 'FIRST',
+      name: 'First',
+      startTime: '06:00',
+      endTime: '14:30',
+      isDefault: true,
+    });
+    await assignPeopleToTemplate(actor, {
+      siteId,
+      weekStart: '2027-01-04',
+      templateId: template.id,
+      personIds: [person.id],
+    });
     await publishWeek(actor, { siteId, weekStart: '2027-01-04' });
   }, 60_000);
 
@@ -37,16 +49,30 @@ describe.skipIf(!ready)('deleting a person who acted in Crew (0001_crew_user_del
   });
 
   it('refuses any other change to an activity row, and blanking plus another change in one statement', async () => {
-    const [row] = await org.query<{ id: string }>('select id from crew.activity where org_id = $1 and actor_id = $2 limit 1', [org.orgId, actor.userId]);
+    const [row] = await org.query<{ id: string }>(
+      'select id from crew.activity where org_id = $1 and actor_id = $2 limit 1',
+      [org.orgId, actor.userId],
+    );
     expect(row).toBeDefined();
-    await expect(org.query("update crew.activity set verb = 'changed' where id = $1", [row!.id])).rejects.toMatchObject({ code: 'KC002' });
-    await expect(org.query("update crew.activity set actor_id = null, verb = 'changed' where id = $1", [row!.id])).rejects.toMatchObject({ code: 'KC002' });
-    await expect(org.query('update crew.activity set actor_id = $2 where id = $1', [row!.id, owner.userId])).rejects.toMatchObject({ code: 'KC002' });
-    await expect(org.query("update crew.activity set after = '{}'::jsonb where id = $1", [row!.id])).rejects.toMatchObject({ code: 'KC002' });
+    await expect(
+      org.query("update crew.activity set verb = 'changed' where id = $1", [row!.id]),
+    ).rejects.toMatchObject({ code: 'KC002' });
+    await expect(
+      org.query("update crew.activity set actor_id = null, verb = 'changed' where id = $1", [row!.id]),
+    ).rejects.toMatchObject({ code: 'KC002' });
+    await expect(
+      org.query('update crew.activity set actor_id = $2 where id = $1', [row!.id, owner.userId]),
+    ).rejects.toMatchObject({ code: 'KC002' });
+    await expect(
+      org.query("update crew.activity set after = '{}'::jsonb where id = $1", [row!.id]),
+    ).rejects.toMatchObject({ code: 'KC002' });
   });
 
   it('lets the member be deleted: their activity stays with actor_id null', async () => {
-    const before = await org.query<{ n: number }>('select count(*)::int as n from crew.activity where org_id = $1 and actor_id = $2', [org.orgId, actor.userId]);
+    const before = await org.query<{ n: number }>(
+      'select count(*)::int as n from crew.activity where org_id = $1 and actor_id = $2',
+      [org.orgId, actor.userId],
+    );
     expect(before[0]!.n).toBeGreaterThan(0);
     await org.query('delete from core."user" where id = $1', [actor.userId]);
     const after = await org.query<{ blank: number; mine: number }>(
@@ -57,15 +83,24 @@ describe.skipIf(!ready)('deleting a person who acted in Crew (0001_crew_user_del
   });
 
   it('keeps the schedule they built, with their name blank (0002)', async () => {
-    const [week] = await org.query<{ status: string; published_by: string | null }>('select status, published_by from crew.schedule_weeks where org_id = $1', [org.orgId]);
+    const [week] = await org.query<{ status: string; published_by: string | null }>(
+      'select status, published_by from crew.schedule_weeks where org_id = $1',
+      [org.orgId],
+    );
     expect(week).toEqual({ status: 'published', published_by: null });
-    const [assigned] = await org.query<{ n: number; mine: number }>('select count(*)::int n, count(assigned_by)::int mine from crew.shift_assignments where org_id = $1', [org.orgId]);
+    const [assigned] = await org.query<{ n: number; mine: number }>(
+      'select count(*)::int n, count(assigned_by)::int mine from crew.shift_assignments where org_id = $1',
+      [org.orgId],
+    );
     expect(assigned).toEqual({ n: 5, mine: 0 });
   });
 
   it('lets a whole workspace with a schedule be deleted in one statement', async () => {
     await org.query('delete from core.organization where id = $1', [org.orgId]);
-    const [left] = await org.query<{ n: number }>('select count(*)::int n from crew.shifts where org_id = $1', [org.orgId]);
+    const [left] = await org.query<{ n: number }>(
+      'select count(*)::int n from crew.shifts where org_id = $1',
+      [org.orgId],
+    );
     expect(left!.n).toBe(0);
   });
 });

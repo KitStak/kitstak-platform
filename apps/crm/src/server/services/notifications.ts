@@ -112,7 +112,11 @@ export async function listNotifications(
 ): Promise<Page<NotificationDto> & { unreadCount: number }> {
   const userId = requireUser(ctx);
   const cursor = decodeCursor(query.cursor, timeIdCursorSchema);
-  const conditions: SQL[] = [eq(notifications.orgId, ctx.orgId), eq(notifications.userId, userId), notDangling];
+  const conditions: SQL[] = [
+    eq(notifications.orgId, ctx.orgId),
+    eq(notifications.userId, userId),
+    notDangling,
+  ];
   if (query.filter === 'unread') conditions.push(isNull(notifications.readAt));
   if (query.filter === 'mentions') conditions.push(eq(notifications.kind, 'mention'));
   if (query.filter === 'assigned') conditions.push(eq(notifications.kind, 'assigned'));

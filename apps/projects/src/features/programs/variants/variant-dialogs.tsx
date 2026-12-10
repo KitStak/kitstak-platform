@@ -8,13 +8,34 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClipboardPaste, Grid3x3, Link2, Pencil, Plus, Search, Tag } from 'lucide-react';
 import { formatUnitPrice, shortDate } from '@kitstak/programs-engine';
-import { Button, ColorPicker, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, ToggleGroup, cn, toast } from '@/components/ui';
+import {
+  Button,
+  ColorPicker,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  IsoDatePicker,
+  Select,
+  ToggleGroup,
+  cn,
+  toast,
+} from '@/components/ui';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useAttributes } from '@/lib/hooks/use-programs';
 import { qk } from '@/lib/query-keys';
 import { LABEL_COLORS, type LabelColor } from '@/lib/constants';
 import type { AttributeDTO, VariantDTO } from '@/lib/program-types';
-import { createVariantsAction, linkVariantKitAction, saveAttributesAction, setVariantRateAction, updateVariantAction } from '@/server/actions/variants';
+import {
+  createVariantsAction,
+  linkVariantKitAction,
+  saveAttributesAction,
+  setVariantRateAction,
+  updateVariantAction,
+} from '@/server/actions/variants';
 import { unwrap } from '@/lib/hooks/use-action';
 import { PasteList, VariantGenerator, buildRows, readPrice, type VariantGeneratorValue } from '../editors';
 import { useCurrentProgram } from '../program-context';
@@ -37,7 +58,9 @@ import {
 } from './variants-model';
 
 function DialogIcon({ children }: { readonly children: React.ReactNode }) {
-  return <span className="flex size-9 items-center justify-center rounded-lg bg-sunken text-icon">{children}</span>;
+  return (
+    <span className="flex size-9 items-center justify-center rounded-lg bg-sunken text-icon">{children}</span>
+  );
 }
 
 function useRefreshVariants() {
@@ -55,7 +78,15 @@ function useRefreshVariants() {
 
 export type MatrixMode = 'matrix' | 'paste' | 'edit';
 
-export function VariantMatrixDialog({ mode, open, onOpenChange }: { readonly mode: MatrixMode; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function VariantMatrixDialog({
+  mode,
+  open,
+  onOpenChange,
+}: {
+  readonly mode: MatrixMode;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { key, unit, variants, program } = useCurrentProgram();
   const attributesQuery = useAttributes(key);
   const attributes = useMemo(() => attributesQuery.data ?? [], [attributesQuery.data]);
@@ -69,16 +100,51 @@ export function VariantMatrixDialog({ mode, open, onOpenChange }: { readonly mod
       </Dialog>
     );
   }
-  return <MatrixBody mode={mode} open={open} onOpenChange={onOpenChange} attributes={attributes} programKey={key} unitPlural={unit.plural} variantsCount={variants.filter((v) => v.status === 'active').length} cardRate={program.currentVersion?.lines.find((line) => line.kind === 'per_unit' && line.variantId === null)?.unitPrice ?? null} />;
+  return (
+    <MatrixBody
+      mode={mode}
+      open={open}
+      onOpenChange={onOpenChange}
+      attributes={attributes}
+      programKey={key}
+      unitPlural={unit.plural}
+      variantsCount={variants.filter((v) => v.status === 'active').length}
+      cardRate={
+        program.currentVersion?.lines.find((line) => line.kind === 'per_unit' && line.variantId === null)
+          ?.unitPrice ?? null
+      }
+    />
+  );
 }
 
-function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variantsCount, cardRate }: { readonly mode: MatrixMode; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly attributes: readonly AttributeDTO[]; readonly programKey: string; readonly unitPlural: string; readonly variantsCount: number; readonly cardRate: string | null }) {
+function MatrixBody({
+  mode,
+  open,
+  onOpenChange,
+  attributes,
+  programKey,
+  variantsCount,
+  cardRate,
+}: {
+  readonly mode: MatrixMode;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly attributes: readonly AttributeDTO[];
+  readonly programKey: string;
+  readonly unitPlural: string;
+  readonly variantsCount: number;
+  readonly cardRate: string | null;
+}) {
   const { unit, variants } = useCurrentProgram();
   const refresh = useRefreshVariants();
   const [value, setValue] = useState<VariantGeneratorValue>(() => {
     // Variants the program has start unchecked, so they read as "already made", not as clashes.
     const seeded = generatorFromAttributes(attributes);
-    const overrides = Object.fromEntries(buildRows(seeded, programKey).rows.filter((row) => isExistingRow(row, variants)).map((row) => [row.comboKey, { include: false }]));
+    const overrides = Object.fromEntries(
+      buildRows(seeded, programKey)
+        .rows.filter((row) => isExistingRow(row, variants))
+        .map((row) => [row.comboKey, { include: false }]),
+    );
     return { ...seeded, overrides };
   });
   const [pasting, setPasting] = useState(mode === 'paste');
@@ -86,30 +152,67 @@ function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variants
   const [saving, setSaving] = useState(false);
   const replace = mode === 'edit';
   const result = useMemo(() => buildRows(value, programKey), [value, programKey]);
-  const fromSaved = pasting ? false : value.axes.every((axis) => attributes.some((attribute) => attribute.id === axis.id) || !attributes.some((attribute) => attribute.name.trim().toLowerCase() === axis.name.trim().toLowerCase()));
-  const merged = useMemo(() => mergeForSave(attributes, value.axes, replace), [attributes, value.axes, replace]);
+  const fromSaved = pasting
+    ? false
+    : value.axes.every(
+        (axis) =>
+          attributes.some((attribute) => attribute.id === axis.id) ||
+          !attributes.some(
+            (attribute) => attribute.name.trim().toLowerCase() === axis.name.trim().toLowerCase(),
+          ),
+      );
+  const merged = useMemo(
+    () => mergeForSave(attributes, value.axes, replace),
+    [attributes, value.axes, replace],
+  );
   const added = useMemo(() => newAxes(merged, attributes), [merged, attributes]);
   const removed = replace ? removedAttributes(value.axes, attributes) : [];
-  const removal = removalConflict(variants, removed.map((attribute) => attribute.id));
-  const usedRemoved = removed.filter((attribute) => variants.some((variant) => variant.attributes[attribute.id]));
-  const newRows = result.rows.filter((row) => row.include && !rowExistsByCodes(row, value.axes, attributes, variants));
+  const removal = removalConflict(
+    variants,
+    removed.map((attribute) => attribute.id),
+  );
+  const usedRemoved = removed.filter((attribute) =>
+    variants.some((variant) => variant.attributes[attribute.id]),
+  );
+  const newRows = result.rows.filter(
+    (row) => row.include && !rowExistsByCodes(row, value.axes, attributes, variants),
+  );
   const needsValue = variantsCount > 0 ? added.filter((axis) => !forExisting[axis.name]) : [];
   const changed = attributesChanged(merged, attributes);
-  const canSave = !saving && !result.error && !removal && needsValue.length === 0 && (newRows.length > 0 || changed);
+  const canSave =
+    !saving && !result.error && !removal && needsValue.length === 0 && (newRows.length > 0 || changed);
   const save = async () => {
     setSaving(true);
     try {
       let saved: readonly AttributeDTO[] = attributes;
       if (changed) {
-        saved = await unwrap(saveAttributesAction({ key: programKey, axes: toSaveInputs(merged, attributes), valuesForExisting: variantsCount > 0 && added.length ? forExisting : undefined }));
+        saved = await unwrap(
+          saveAttributesAction({
+            key: programKey,
+            axes: toSaveInputs(merged, attributes),
+            valuesForExisting: variantsCount > 0 && added.length ? forExisting : undefined,
+          }),
+        );
       }
       if (newRows.length > 0) {
         const rows = newRows.map((row) => {
           const attributesForRow = mapRowAttributes(row, value.axes, saved);
-          return { name: row.name, key: row.key, sku: row.sku, attributes: attributesForRow ?? undefined, defaultQty: row.defaultQty ? row.defaultQty.replace(/,/g, '') : null, unitPrice: row.unitPrice ? row.unitPrice.replace('$', '') : null };
+          return {
+            name: row.name,
+            key: row.key,
+            sku: row.sku,
+            attributes: attributesForRow ?? undefined,
+            defaultQty: row.defaultQty ? row.defaultQty.replace(/,/g, '') : null,
+            unitPrice: row.unitPrice ? row.unitPrice.replace('$', '') : null,
+          };
         });
         const created = await unwrap(createVariantsAction({ key: programKey, rows }));
-        toast.success(`Added ${created.length === 1 ? '1 variant' : `${created.length} variants`}.`, rows.some((row) => row.unitPrice) ? 'Typed rates wait as pending changes on the price card.' : undefined);
+        toast.success(
+          `Added ${created.length === 1 ? '1 variant' : `${created.length} variants`}.`,
+          rows.some((row) => row.unitPrice)
+            ? 'Typed rates wait as pending changes on the price card.'
+            : undefined,
+        );
       } else {
         toast.success('Attributes saved.');
       }
@@ -130,8 +233,24 @@ function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variants
         : 'Pick attributes like Size and Color. Every combination is a variant. Ones you already have are marked.';
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" className="w-[min(1080px,calc(100vw-24px))]" data-testid="variant-matrix-dialog">
-        <DialogHeader icon={<DialogIcon>{pasting ? <ClipboardPaste aria-hidden className="size-4" /> : <Grid3x3 aria-hidden className="size-4" />}</DialogIcon>} title={title} description={description} />
+      <DialogContent
+        size="xl"
+        className="w-[min(1080px,calc(100vw-24px))]"
+        data-testid="variant-matrix-dialog"
+      >
+        <DialogHeader
+          icon={
+            <DialogIcon>
+              {pasting ? (
+                <ClipboardPaste aria-hidden className="size-4" />
+              ) : (
+                <Grid3x3 aria-hidden className="size-4" />
+              )}
+            </DialogIcon>
+          }
+          title={title}
+          description={description}
+        />
         <DialogBody className="flex max-h-[68dvh] flex-col gap-4 overflow-y-auto">
           {pasting ? (
             <PasteList
@@ -143,17 +262,37 @@ function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variants
             />
           ) : (
             <>
-              {variantsCount > 0 ? <p className="rounded-md bg-sunken px-3 py-2 text-xs text-fg-secondary">{`The ${variantsCount} ${variantsCount === 1 ? 'variant' : 'variants'} you have start unchecked. Check a new combination to add it.`}</p> : null}
-              <VariantGenerator value={value} onChange={setValue} programKey={programKey} unit={unit} cardRate={cardRate} existing={fromSaved ? existingForGenerator(variants) : []} showRules={false} />
+              {variantsCount > 0 ? (
+                <p className="rounded-md bg-sunken px-3 py-2 text-xs text-fg-secondary">{`The ${variantsCount} ${variantsCount === 1 ? 'variant' : 'variants'} you have start unchecked. Check a new combination to add it.`}</p>
+              ) : null}
+              <VariantGenerator
+                value={value}
+                onChange={setValue}
+                programKey={programKey}
+                unit={unit}
+                cardRate={cardRate}
+                existing={fromSaved ? existingForGenerator(variants) : []}
+                showRules={false}
+              />
               {variantsCount > 0 && added.length > 0 ? (
-                <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning-subtle/40 p-3" data-testid="new-axis-prompt">
+                <div
+                  className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning-subtle/40 p-3"
+                  data-testid="new-axis-prompt"
+                >
                   {added.map((axis) => (
-                    <Field key={axis.id} label={`${axis.name || 'New attribute'}: value for the ${variantsCount} existing ${variantsCount === 1 ? 'variant' : 'variants'}`} required hint="Your current variants get this value, so every variant has every attribute.">
+                    <Field
+                      key={axis.id}
+                      label={`${axis.name || 'New attribute'}: value for the ${variantsCount} existing ${variantsCount === 1 ? 'variant' : 'variants'}`}
+                      required
+                      hint="Your current variants get this value, so every variant has every attribute."
+                    >
                       {({ inputId }) => (
                         <Select
                           id={inputId}
                           value={forExisting[axis.name]}
-                          onValueChange={(code) => setForExisting((current) => ({ ...current, [axis.name]: code }))}
+                          onValueChange={(code) =>
+                            setForExisting((current) => ({ ...current, [axis.name]: code }))
+                          }
                           placeholder="Pick a value"
                           options={axis.values.map((entry) => ({ value: entry.code, label: entry.label }))}
                           className="max-w-xs"
@@ -163,21 +302,30 @@ function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variants
                   ))}
                 </div>
               ) : null}
-              {removal ? <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-text">{removal}</p> : null}
-              {!removal && usedRemoved.length > 0 ? <p className="rounded-md bg-sunken px-3 py-2 text-sm text-fg-secondary">{`${usedRemoved.map((attribute) => attribute.name).join(' and ')} will be removed from every variant. Names and keys stay the same.`}</p> : null}
+              {removal ? (
+                <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-text">{removal}</p>
+              ) : null}
+              {!removal && usedRemoved.length > 0 ? (
+                <p className="rounded-md bg-sunken px-3 py-2 text-sm text-fg-secondary">{`${usedRemoved.map((attribute) => attribute.name).join(' and ')} will be removed from every variant. Names and keys stay the same.`}</p>
+              ) : null}
             </>
           )}
         </DialogBody>
         <DialogFooter className="justify-between">
           <span className="text-sm text-fg-secondary" data-testid="matrix-new-count">
-            {pasting ? 'Paste, then check the result.' : result.error ?? newCountText(newRows.length)}
+            {pasting ? 'Paste, then check the result.' : (result.error ?? newCountText(newRows.length))}
           </span>
           <span className="flex gap-2">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             {pasting ? null : (
-              <Button onClick={() => void save()} disabled={!canSave} loading={saving} data-testid="matrix-save">
+              <Button
+                onClick={() => void save()}
+                disabled={!canSave}
+                loading={saving}
+                data-testid="matrix-save"
+              >
                 {newRows.length > 0 ? `Add ${newCountText(newRows.length).toLowerCase()}` : 'Save attributes'}
               </Button>
             )}
@@ -192,7 +340,13 @@ function MatrixBody({ mode, open, onOpenChange, attributes, programKey, variants
 /* Add one                                                                                        */
 /* ---------------------------------------------------------------------------------------------- */
 
-export function AddOneDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function AddOneDialog({
+  open,
+  onOpenChange,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { key, unit, variants } = useCurrentProgram();
   const attributesQuery = useAttributes(key);
   const refresh = useRefreshVariants();
@@ -218,27 +372,72 @@ export function AddOneDialog({ open, onOpenChange }: { readonly open: boolean; r
     },
   });
   const errors = {
-    name: name.trim() ? (variants.some((variant) => variant.name.toLowerCase() === name.trim().toLowerCase()) ? 'A variant already has this name.' : null) : 'Name the variant.',
-    key: /^[A-Z0-9][A-Z0-9-]{0,15}$/.test(finalKey) ? (taken.has(finalKey) ? 'Another variant uses this key.' : null) : 'Use up to 16 letters, numbers or dashes.',
+    name: name.trim()
+      ? variants.some((variant) => variant.name.toLowerCase() === name.trim().toLowerCase())
+        ? 'A variant already has this name.'
+        : null
+      : 'Name the variant.',
+    key: /^[A-Z0-9][A-Z0-9-]{0,15}$/.test(finalKey)
+      ? taken.has(finalKey)
+        ? 'Another variant uses this key.'
+        : null
+      : 'Use up to 16 letters, numbers or dashes.',
     qty: qtyRead.ok ? null : qtyRead.message,
     rate: rateRead && !rateRead.ok ? rateRead.message : null,
   };
   const submit = () => {
     setTried(true);
     if (Object.values(errors).some(Boolean)) return;
-    const attributes = Object.fromEntries(Object.entries(picked).filter(([, value]) => value && value !== 'none'));
-    void create.run({ key, rows: [{ name: name.trim(), key: finalKey, sku: sku.trim() || null, attributes, defaultQty: qtyRead.ok ? (qtyRead.qty ?? null) : null, unitPrice: rateRead && rateRead.ok ? rateRead.price : null }] });
+    const attributes = Object.fromEntries(
+      Object.entries(picked).filter(([, value]) => value && value !== 'none'),
+    );
+    void create.run({
+      key,
+      rows: [
+        {
+          name: name.trim(),
+          key: finalKey,
+          sku: sku.trim() || null,
+          attributes,
+          defaultQty: qtyRead.ok ? (qtyRead.qty ?? null) : null,
+          unitPrice: rateRead && rateRead.ok ? rateRead.price : null,
+        },
+      ],
+    });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="add-one-dialog">
-        <DialogHeader icon={<DialogIcon><Plus aria-hidden className="size-4" /></DialogIcon>} title="Add a variant" description={`One more kit this program makes. Builds of it count toward the same price card.`} />
+        <DialogHeader
+          icon={
+            <DialogIcon>
+              <Plus aria-hidden className="size-4" />
+            </DialogIcon>
+          }
+          title="Add a variant"
+          description={`One more kit this program makes. Builds of it count toward the same price card.`}
+        />
         <DialogBody className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Field label="Name" required error={tried ? errors.name : null}>
-              {({ inputId, invalid }) => <Input id={inputId} autoFocus value={name} onChange={(event) => setName(event.target.value)} maxLength={80} invalid={invalid} placeholder="XXL Brown" />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  autoFocus
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={80}
+                  invalid={invalid}
+                  placeholder="XXL Brown"
+                />
+              )}
             </Field>
-            <Field label="Key" required error={tried ? errors.key : null} hint="Short code used in build titles.">
+            <Field
+              label="Key"
+              required
+              error={tried ? errors.key : null}
+              hint="Short code used in build titles."
+            >
               {({ inputId, invalid }) => (
                 <Input
                   id={inputId}
@@ -262,8 +461,13 @@ export function AddOneDialog({ open, onOpenChange }: { readonly open: boolean; r
                     <Select
                       id={inputId}
                       value={picked[attribute.id] ?? 'none'}
-                      onValueChange={(value) => setPicked((current) => ({ ...current, [attribute.id]: value }))}
-                      options={[{ value: 'none', label: 'None' }, ...attribute.values.map((value) => ({ value: value.id, label: value.label }))]}
+                      onValueChange={(value) =>
+                        setPicked((current) => ({ ...current, [attribute.id]: value }))
+                      }
+                      options={[
+                        { value: 'none', label: 'None' },
+                        ...attribute.values.map((value) => ({ value: value.id, label: value.label })),
+                      ]}
                     />
                   )}
                 </Field>
@@ -272,13 +476,40 @@ export function AddOneDialog({ open, onOpenChange }: { readonly open: boolean; r
           ) : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="SKU">
-              {({ inputId }) => <Input id={inputId} value={sku} onChange={(event) => setSku(event.target.value)} maxLength={64} className="font-key" placeholder={`${key}-${finalKey || 'KEY'}`} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={sku}
+                  onChange={(event) => setSku(event.target.value)}
+                  maxLength={64}
+                  className="font-key"
+                  placeholder={`${key}-${finalKey || 'KEY'}`}
+                />
+              )}
             </Field>
             <Field label={`Default ${unit.plural}`} error={tried ? errors.qty : null}>
-              {({ inputId, invalid }) => <Input id={inputId} value={qty} onChange={(event) => setQty(event.target.value)} inputMode="decimal" invalid={invalid} placeholder="100" />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  value={qty}
+                  onChange={(event) => setQty(event.target.value)}
+                  inputMode="decimal"
+                  invalid={invalid}
+                  placeholder="100"
+                />
+              )}
             </Field>
             <Field label="Rate" error={tried ? errors.rate : null} hint="Blank uses the card rate.">
-              {({ inputId, invalid }) => <Input id={inputId} value={rate} onChange={(event) => setRate(event.target.value)} inputMode="decimal" invalid={invalid} leadingIcon={<span className="text-sm text-fg-muted">$</span>} />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  value={rate}
+                  onChange={(event) => setRate(event.target.value)}
+                  inputMode="decimal"
+                  invalid={invalid}
+                  leadingIcon={<span className="text-sm text-fg-muted">$</span>}
+                />
+              )}
             </Field>
           </div>
         </DialogBody>
@@ -299,7 +530,15 @@ export function AddOneDialog({ open, onOpenChange }: { readonly open: boolean; r
 /* Change rate                                                                                    */
 /* ---------------------------------------------------------------------------------------------- */
 
-export function ChangeRateDialog({ variant, open, onOpenChange }: { readonly variant: VariantDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function ChangeRateDialog({
+  variant,
+  open,
+  onOpenChange,
+}: {
+  readonly variant: VariantDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { today, program, unit } = useCurrentProgram();
   const refresh = useRefreshVariants();
   const [useCard, setUseCard] = useState(false);
@@ -316,11 +555,21 @@ export function ChangeRateDialog({ variant, open, onOpenChange }: { readonly var
     },
   });
   const error = !useCard && !read.ok ? read.message : null;
-  const cardRate = program.currentVersion?.lines.find((line) => line.kind === 'per_unit' && line.variantId === null)?.unitPrice ?? null;
+  const cardRate =
+    program.currentVersion?.lines.find((line) => line.kind === 'per_unit' && line.variantId === null)
+      ?.unitPrice ?? null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" data-testid="change-rate-dialog">
-        <DialogHeader icon={<DialogIcon><Tag aria-hidden className="size-4" /></DialogIcon>} title={`Change rate for ${variant.name}`} description={`Now ${formatUnitPrice(variant.currentRate?.unitPrice ?? null)}${variant.currentRate?.ruleText ? ` from "${variant.currentRate.ruleText}"` : ''}. Changes wait in one draft until they are published.`} />
+        <DialogHeader
+          icon={
+            <DialogIcon>
+              <Tag aria-hidden className="size-4" />
+            </DialogIcon>
+          }
+          title={`Change rate for ${variant.name}`}
+          description={`Now ${formatUnitPrice(variant.currentRate?.unitPrice ?? null)}${variant.currentRate?.ruleText ? ` from "${variant.currentRate.ruleText}"` : ''}. Changes wait in one draft until they are published.`}
+        />
         <DialogBody className="flex flex-col gap-4">
           <ToggleGroup
             label="Rate"
@@ -332,14 +581,35 @@ export function ChangeRateDialog({ variant, open, onOpenChange }: { readonly var
             ]}
           />
           {useCard ? (
-            <p className="rounded-md bg-sunken px-3 py-2 text-sm text-fg-secondary">{cardRate ? `${variant.name} will use the card rate of ${formatUnitPrice(cardRate)}, plus any rate rule that fits it.` : 'No card rate is set yet, so this variant will have no price until one is.'}</p>
+            <p className="rounded-md bg-sunken px-3 py-2 text-sm text-fg-secondary">
+              {cardRate
+                ? `${variant.name} will use the card rate of ${formatUnitPrice(cardRate)}, plus any rate rule that fits it.`
+                : 'No card rate is set yet, so this variant will have no price until one is.'}
+            </p>
           ) : (
             <Field label="Amount" required error={tried ? error : null}>
-              {({ inputId, invalid }) => <Input id={inputId} autoFocus value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" invalid={invalid} leadingIcon={<span className="text-sm text-fg-muted">$</span>} trailing={<span className="pr-2 text-xs text-fg-muted">per {unit.singular}</span>} />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  autoFocus
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  inputMode="decimal"
+                  invalid={invalid}
+                  leadingIcon={<span className="text-sm text-fg-muted">$</span>}
+                  trailing={<span className="pr-2 text-xs text-fg-muted">per {unit.singular}</span>}
+                />
+              )}
             </Field>
           )}
           <Field label="Starting" required hint="Days before this keep their old price.">
-            {({ inputId }) => <IsoDatePicker id={inputId} value={starting} onChange={(value) => value && setStarting(value)} />}
+            {({ inputId }) => (
+              <IsoDatePicker
+                id={inputId}
+                value={starting}
+                onChange={(value) => value && setStarting(value)}
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>
@@ -351,7 +621,11 @@ export function ChangeRateDialog({ variant, open, onOpenChange }: { readonly var
             onClick={() => {
               setTried(true);
               if (error) return;
-              void change.run({ variantId: variant.id, unitPrice: useCard ? null : read.ok ? read.price : null, startsOn: starting });
+              void change.run({
+                variantId: variant.id,
+                unitPrice: useCard ? null : read.ok ? read.price : null,
+                startsOn: starting,
+              });
             }}
             data-testid="change-rate-save"
           >
@@ -381,12 +655,25 @@ export interface KitClient {
 }
 
 function emptyKitText(client: KitClient | null, total: number): string {
-  if (!client) return 'This program has no client mapped, so there are no kits to pick. Link a client, or a CRM account linked to a WMS client, on the Linked tab.';
+  if (!client)
+    return 'This program has no client mapped, so there are no kits to pick. Link a client, or a CRM account linked to a WMS client, on the Linked tab.';
   if (total === 0) return `No kit items for ${client.name} yet. Add kits to the client's items list first.`;
   return 'No kits match that search.';
 }
 
-export function LinkKitDialog({ variant, items, client, open, onOpenChange }: { readonly variant: VariantDTO; readonly items: readonly KitItem[]; readonly client: KitClient | null; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function LinkKitDialog({
+  variant,
+  items,
+  client,
+  open,
+  onOpenChange,
+}: {
+  readonly variant: VariantDTO;
+  readonly items: readonly KitItem[];
+  readonly client: KitClient | null;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const refresh = useRefreshVariants();
   const [query, setQuery] = useState('');
   const link = useServerAction(linkVariantKitAction, {
@@ -399,26 +686,59 @@ export function LinkKitDialog({ variant, items, client, open, onOpenChange }: { 
   });
   const needle = query.trim().toLowerCase();
   const shown = items
-    .filter((item) => !needle || item.sku.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle))
+    .filter(
+      (item) =>
+        !needle || item.sku.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle),
+    )
     .slice(0, 60);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="link-kit-dialog">
-        <DialogHeader icon={<DialogIcon><Link2 aria-hidden className="size-4" /></DialogIcon>} title={`Link a kit to ${variant.name}`} description="Pick the kit item this variant builds. KitStak reads parts and stock from it. Nothing in the warehouse changes." />
+        <DialogHeader
+          icon={
+            <DialogIcon>
+              <Link2 aria-hidden className="size-4" />
+            </DialogIcon>
+          }
+          title={`Link a kit to ${variant.name}`}
+          description="Pick the kit item this variant builds. KitStak reads parts and stock from it. Nothing in the warehouse changes."
+        />
         <DialogBody className="flex flex-col gap-3">
-          <Input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} leadingIcon={<Search aria-hidden className="size-4" />} placeholder="Search kits by SKU or name" aria-label="Search kits" />
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            leadingIcon={<Search aria-hidden className="size-4" />}
+            placeholder="Search kits by SKU or name"
+            aria-label="Search kits"
+          />
           {client ? <p className="text-xs text-fg-muted">Kits for {client.name}</p> : null}
-          <ul className="flex max-h-[44dvh] flex-col overflow-y-auto rounded-lg border border-border-subtle" role="listbox" aria-label="Kits">
-            {shown.length === 0 ? <li className="px-3 py-6 text-center text-sm text-fg-muted">{emptyKitText(client, items.length)}</li> : null}
+          <ul
+            className="flex max-h-[44dvh] flex-col overflow-y-auto rounded-lg border border-border-subtle"
+            role="listbox"
+            aria-label="Kits"
+          >
+            {shown.length === 0 ? (
+              <li className="px-3 py-6 text-center text-sm text-fg-muted">
+                {emptyKitText(client, items.length)}
+              </li>
+            ) : null}
             {shown.map((item) => (
               <li key={item.id} role="option" aria-selected={variant.coreItem?.id === item.id}>
                 <button
                   type="button"
                   disabled={link.pending}
-                  onClick={() => void link.run({ id: variant.id, coreItemId: item.id, title: item.name, sku: item.sku })}
-                  className={cn('flex w-full items-center gap-3 border-b border-border-subtle px-3 py-2 text-left text-sm last:border-b-0 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none', variant.coreItem?.id === item.id && 'bg-selected')}
+                  onClick={() =>
+                    void link.run({ id: variant.id, coreItemId: item.id, title: item.name, sku: item.sku })
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-3 border-b border-border-subtle px-3 py-2 text-left text-sm last:border-b-0 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none',
+                    variant.coreItem?.id === item.id && 'bg-selected',
+                  )}
                 >
-                  <span className="w-32 shrink-0 truncate font-key text-xs text-fg-secondary">{item.sku}</span>
+                  <span className="w-32 shrink-0 truncate font-key text-xs text-fg-secondary">
+                    {item.sku}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-fg">{item.name}</span>
                 </button>
               </li>
@@ -439,7 +759,15 @@ export function LinkKitDialog({ variant, items, client, open, onOpenChange }: { 
 /* Edit                                                                                           */
 /* ---------------------------------------------------------------------------------------------- */
 
-export function EditVariantDialog({ variant, open, onOpenChange }: { readonly variant: VariantDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function EditVariantDialog({
+  variant,
+  open,
+  onOpenChange,
+}: {
+  readonly variant: VariantDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { unit, moneyHidden } = useCurrentProgram();
   const refresh = useRefreshVariants();
   const [form, setForm] = useState({
@@ -449,7 +777,9 @@ export function EditVariantDialog({ variant, open, onOpenChange }: { readonly va
     packQty: trimQty(variant.packQty ?? ''),
     stdMinutesPerUnit: trimQty(variant.stdMinutesPerUnit ?? ''),
     materialCostPerUnit: variant.materialCostPerUnit ? trimQty(variant.materialCostPerUnit) : '',
-    color: (variant.color && (LABEL_COLORS as readonly string[]).includes(variant.color) ? variant.color : 'gray') as LabelColor,
+    color: (variant.color && (LABEL_COLORS as readonly string[]).includes(variant.color)
+      ? variant.color
+      : 'gray') as LabelColor,
   });
   const update = useServerAction(updateVariantAction, {
     errorTitle: "Couldn't save the variant",
@@ -464,31 +794,83 @@ export function EditVariantDialog({ variant, open, onOpenChange }: { readonly va
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="edit-variant-dialog">
-        <DialogHeader icon={<DialogIcon><Pencil aria-hidden className="size-4" /></DialogIcon>} title={`Edit ${variant.name}`} description={`Key ${variant.key}. The key stays the same so old builds keep their names.`} />
+        <DialogHeader
+          icon={
+            <DialogIcon>
+              <Pencil aria-hidden className="size-4" />
+            </DialogIcon>
+          }
+          title={`Edit ${variant.name}`}
+          description={`Key ${variant.key}. The key stays the same so old builds keep their names.`}
+        />
         <DialogBody className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Field label="Name" required>
-              {({ inputId }) => <Input id={inputId} value={form.name} onChange={(event) => set({ name: event.target.value })} maxLength={80} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={form.name}
+                  onChange={(event) => set({ name: event.target.value })}
+                  maxLength={80}
+                />
+              )}
             </Field>
             <Field label="SKU">
-              {({ inputId }) => <Input id={inputId} value={form.sku} onChange={(event) => set({ sku: event.target.value })} maxLength={64} className="font-key" />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={form.sku}
+                  onChange={(event) => set({ sku: event.target.value })}
+                  maxLength={64}
+                  className="font-key"
+                />
+              )}
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={`Default ${unit.plural}`}>
-              {({ inputId }) => <Input id={inputId} value={form.defaultQty} onChange={(event) => set({ defaultQty: event.target.value })} inputMode="decimal" />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={form.defaultQty}
+                  onChange={(event) => set({ defaultQty: event.target.value })}
+                  inputMode="decimal"
+                />
+              )}
             </Field>
             <Field label="Pack qty" hint="Units per scan.">
-              {({ inputId }) => <Input id={inputId} value={form.packQty} onChange={(event) => set({ packQty: event.target.value })} inputMode="decimal" />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={form.packQty}
+                  onChange={(event) => set({ packQty: event.target.value })}
+                  inputMode="decimal"
+                />
+              )}
             </Field>
             <Field label="Standard minutes" hint={`Per ${unit.singular}, for Workload.`}>
-              {({ inputId }) => <Input id={inputId} value={form.stdMinutesPerUnit} onChange={(event) => set({ stdMinutesPerUnit: event.target.value })} inputMode="decimal" />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={form.stdMinutesPerUnit}
+                  onChange={(event) => set({ stdMinutesPerUnit: event.target.value })}
+                  inputMode="decimal"
+                />
+              )}
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {moneyHidden ? null : (
               <Field label="Material cost" hint={`Per ${unit.singular}. Pulse uses it for margin.`}>
-                {({ inputId }) => <Input id={inputId} value={form.materialCostPerUnit} onChange={(event) => set({ materialCostPerUnit: event.target.value })} inputMode="decimal" leadingIcon={<span className="text-sm text-fg-muted">$</span>} />}
+                {({ inputId }) => (
+                  <Input
+                    id={inputId}
+                    value={form.materialCostPerUnit}
+                    onChange={(event) => set({ materialCostPerUnit: event.target.value })}
+                    inputMode="decimal"
+                    leadingIcon={<span className="text-sm text-fg-muted">$</span>}
+                  />
+                )}
               </Field>
             )}
             <Field label="Color">
@@ -513,7 +895,13 @@ export function EditVariantDialog({ variant, open, onOpenChange }: { readonly va
                   defaultQty: qty(form.defaultQty),
                   packQty: qty(form.packQty),
                   stdMinutesPerUnit: qty(form.stdMinutesPerUnit),
-                  ...(moneyHidden ? {} : { materialCostPerUnit: form.materialCostPerUnit.trim() ? form.materialCostPerUnit.trim().replace('$', '') : null }),
+                  ...(moneyHidden
+                    ? {}
+                    : {
+                        materialCostPerUnit: form.materialCostPerUnit.trim()
+                          ? form.materialCostPerUnit.trim().replace('$', '')
+                          : null,
+                      }),
                   color: form.color,
                 },
               })

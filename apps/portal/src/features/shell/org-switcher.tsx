@@ -73,7 +73,9 @@ export function OrgSwitcher({
           {orgInitials(active.name)}
         </span>
         <span className="sr-only sm:hidden">{active.name}</span>
-        <span className="hidden truncate sm:block" title={active.name}>{active.name}</span>
+        <span className="hidden truncate sm:block" title={active.name}>
+          {active.name}
+        </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-icon" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

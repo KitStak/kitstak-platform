@@ -12,7 +12,20 @@ import { one, resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const label = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 async function tickAll(page: Page, boxes: () => Locator) {
@@ -38,7 +51,9 @@ test.beforeEach(async () => {
   await resetToSeed();
 });
 
-test('flow 10: last month is blocked by unmatched lines; a closed month is locked; reopen with a reason; close it again', async ({ browser }, info) => {
+test('flow 10: last month is blocked by unmatched lines; a closed month is locked; reopen with a reason; close it again', async ({
+  browser,
+}, info) => {
   const context = await signedIn(browser, info, 'admin@kitstak.io');
   const page = await context.newPage();
   try {
@@ -53,7 +68,10 @@ test('flow 10: last month is blocked by unmatched lines; a closed month is locke
     // 1. Close: last month is next; the earlier months are closed with a lock.
     await page.goto('/close');
     await expect(page.getByTestId('close-next')).toContainText(label(last));
-    await expect(page.locator(`[data-testid="close-month-row"][data-month="${closed}"]`)).toHaveAttribute('data-state', 'closed');
+    await expect(page.locator(`[data-testid="close-month-row"][data-month="${closed}"]`)).toHaveAttribute(
+      'data-state',
+      'closed',
+    );
     await shot(page, info, 'close-overview');
     await expectNoPageScroll(page);
 
@@ -92,7 +110,9 @@ test('flow 10: last month is blocked by unmatched lines; a closed month is locke
     await page.getByTestId('reopen-month').click();
     await page.getByTestId('reopen-reason').fill('A packaging bill for the month came in late');
     await page.getByTestId('confirm-reopen').click();
-    await expect(page.getByTestId('reopened-note')).toContainText('A packaging bill for the month came in late');
+    await expect(page.getByTestId('reopened-note')).toContainText(
+      'A packaging bill for the month came in late',
+    );
     await expect(page.getByTestId('close-month')).toBeVisible();
     await shot(page, info, 'reopened');
 
@@ -115,7 +135,10 @@ test('flow 10: last month is blocked by unmatched lines; a closed month is locke
     // Clear it the way the step says: open each draft from the step and delete it (a draft has no number).
     const drafts = page.locator('[data-testid="close-step"][data-step="invoices_sent"]');
     for (let left = 0; left < 10 && (await drafts.getAttribute('data-status')) === 'blocked'; left += 1) {
-      await drafts.getByRole('link', { name: /draft for/ }).first().click();
+      await drafts
+        .getByRole('link', { name: /draft for/ })
+        .first()
+        .click();
       await page.getByRole('button', { name: 'Delete draft' }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Delete draft' }).click();
       await expect(page).not.toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);

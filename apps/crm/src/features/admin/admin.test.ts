@@ -97,14 +97,23 @@ describe('filters', () => {
   ];
   it('filters users by text, role and status', () => {
     expect(filterUsers(people, { q: '', role: 'all', status: 'all' })).toHaveLength(3);
-    expect(filterUsers(people, { q: 'engineer', role: 'all', status: 'all' }).map((u) => u.memberId)).toEqual(['3']);
-    expect(filterUsers(people, { q: '', role: 'admin', status: 'all' }).map((u) => u.memberId)).toEqual(['1']);
-    expect(filterUsers(people, { q: '', role: 'all', status: 'deactivated' }).map((u) => u.memberId)).toEqual(['2']);
+    expect(filterUsers(people, { q: 'engineer', role: 'all', status: 'all' }).map((u) => u.memberId)).toEqual(
+      ['3'],
+    );
+    expect(filterUsers(people, { q: '', role: 'admin', status: 'all' }).map((u) => u.memberId)).toEqual([
+      '1',
+    ]);
+    expect(filterUsers(people, { q: '', role: 'all', status: 'deactivated' }).map((u) => u.memberId)).toEqual(
+      ['2'],
+    );
     expect(filterUsers(people, { q: '', role: 'all', status: 'invited' })).toHaveLength(0);
   });
 
   it('parses pasted email lists', () => {
-    expect(parseEmailList('A@x.io, b@y.io;b@y.io\nnope')).toEqual({ valid: ['a@x.io', 'b@y.io'], invalid: ['nope'] });
+    expect(parseEmailList('A@x.io, b@y.io;b@y.io\nnope')).toEqual({
+      valid: ['a@x.io', 'b@y.io'],
+      invalid: ['nope'],
+    });
   });
 
   it('filters trash and lists its boards', () => {

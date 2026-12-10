@@ -7,10 +7,21 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { LayoutDashboard, Plus } from 'lucide-react';
 import { Button, ConfirmDialog, EmptyState, cn, toast } from '@/components/ui';
-import { useDashboard, useFavorites, useOrgId, useRecordVisit, useToggleFavorite, useWorkspaces } from '@/lib/hooks';
+import {
+  useDashboard,
+  useFavorites,
+  useOrgId,
+  useRecordVisit,
+  useToggleFavorite,
+  useWorkspaces,
+} from '@/lib/hooks';
 import { useOrg } from '@/features/shell/org-context';
 import type { DashboardWidgetDto } from '@/server/services/contracts/dto';
-import { widgetTypeForKind, type DashboardSettings, type WidgetKind } from '@/server/services/contracts/dashboard-insights';
+import {
+  widgetTypeForKind,
+  type DashboardSettings,
+  type WidgetKind,
+} from '@/server/services/contracts/dashboard-insights';
 import { AddWidgetDialog, type NewWidget } from './components/add-widget-dialog';
 import { DashboardGrid, type GridSlotProps } from './components/dashboard-grid';
 import { DashboardHeader } from './components/dashboard-header';
@@ -21,7 +32,15 @@ import { ShareDialog } from './components/share-dialog';
 import { WidgetCard, type WidgetActions } from './components/widget-card';
 import { WidgetFullscreen } from './components/widget-fullscreen';
 import { WidgetSettingsPanel } from './components/widget-settings-panel';
-import { isPendingWidgetId, seedWidgetInsight, useDashboardActions, useDashboardSources, useDeleteDashboard, useDuplicateDashboard, useRefreshWidgets } from './hooks';
+import {
+  isPendingWidgetId,
+  seedWidgetInsight,
+  useDashboardActions,
+  useDashboardSources,
+  useDeleteDashboard,
+  useDuplicateDashboard,
+  useRefreshWidgets,
+} from './hooks';
 import { defaultWidget, presetSize, widgetDefinition } from './lib/catalog';
 import {
   EMPTY_FILTERS,
@@ -41,14 +60,21 @@ import './dashboards.css';
 function focusWidget(widgetId: string | null): boolean {
   if (!widgetId) return false;
   const card = document.querySelector<HTMLElement>(`[data-widget-id="${widgetId}"]`);
-  const target = card?.querySelector<HTMLElement>('[aria-label="Widget settings"]') ?? card?.querySelector<HTMLElement>('header[tabindex]') ?? card;
+  const target =
+    card?.querySelector<HTMLElement>('[aria-label="Widget settings"]') ??
+    card?.querySelector<HTMLElement>('header[tabindex]') ??
+    card;
   if (!target) return false;
   target.focus({ preventScroll: true });
   return true;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]') !== null;
+  return (
+    target instanceof HTMLElement &&
+    target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]') !==
+      null
+  );
 }
 
 export function DashboardPage({ dashboardId }: { readonly dashboardId: string }) {
@@ -72,7 +98,9 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
 
   // Filters and present mode live in React state (instant) and are mirrored to the URL so a
   // filtered view can be shared or reloaded.
-  const [filterState, setFilterState] = useState(() => parseFilterParams(new URLSearchParams(searchParams.toString())));
+  const [filterState, setFilterState] = useState(() =>
+    parseFilterParams(new URLSearchParams(searchParams.toString())),
+  );
   const [presenting, setPresentingState] = useState(() => searchParams.get('present') === '1');
   const filters = useMemo(() => toInsightFilters(filterState), [filterState]);
   const writeUrl = useCallback(
@@ -148,7 +176,13 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     autoRefreshSec: config.autoRefreshSec ?? 0,
     lockLayout: config.lockLayout ?? false,
   } as const;
-  const connected = useMemo(() => (Array.isArray(config.boardIds) ? config.boardIds.filter((id): id is string => typeof id === 'string') : []), [config.boardIds]);
+  const connected = useMemo(
+    () =>
+      Array.isArray(config.boardIds)
+        ? config.boardIds.filter((id): id is string => typeof id === 'string')
+        : [],
+    [config.boardIds],
+  );
   const widgets = useMemo(() => dashboard.data?.widgets ?? [], [dashboard.data?.widgets]);
   // Live updates: the dashboard's own boards plus any board a widget reads from.
   const streamBoardIds = useMemo(() => {
@@ -159,7 +193,10 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     }
     return [...ids];
   }, [connected, widgets]);
-  const peopleById = useMemo(() => new Map((sources.data?.users ?? []).map((person) => [person.id, person.name])), [sources.data?.users]);
+  const peopleById = useMemo(
+    () => new Map((sources.data?.users ?? []).map((person) => [person.id, person.name])),
+    [sources.data?.users],
+  );
   const remoteChanges = useDashboardRealtime({
     orgId,
     dashboardId,
@@ -167,9 +204,15 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     boardIds: streamBoardIds,
     nameOf: (id) => (id ? (peopleById.get(id) ?? 'a teammate') : 'an automation'),
   });
-  const refetchInterval = presenting ? Math.max(settings.autoRefreshSec, 60) * 1000 : settings.autoRefreshSec > 0 ? settings.autoRefreshSec * 1000 : false;
+  const refetchInterval = presenting
+    ? Math.max(settings.autoRefreshSec, 60) * 1000
+    : settings.autoRefreshSec > 0
+      ? settings.autoRefreshSec * 1000
+      : false;
   const fetchingWidgets = useIsFetching({ queryKey: ['org', orgId, 'widget'] });
-  const widgetQueries = queryClient.getQueryCache().findAll({ queryKey: ['org', orgId, 'widget'], type: 'active' });
+  const widgetQueries = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: ['org', orgId, 'widget'], type: 'active' });
   const lastUpdated = widgetQueries.reduce((latest, query) => Math.max(latest, query.state.dataUpdatedAt), 0);
   const failedCount = widgetQueries.filter((query) => query.state.status === 'error').length;
   const refreshAll = useCallback(async () => {
@@ -179,7 +222,10 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
       .findAll({ queryKey: ['org', orgId, 'widget'], type: 'active' })
       .filter((query) => query.state.status === 'error').length;
     if (failed > 0) {
-      toast.error("Couldn't refresh every widget", `${failed} widget${failed === 1 ? '' : 's'} still show older data. Try again in a moment.`);
+      toast.error(
+        "Couldn't refresh every widget",
+        `${failed} widget${failed === 1 ? '' : 's'} still show older data. Try again in a moment.`,
+      );
     }
   }, [orgId, queryClient, refreshWidgets]);
 
@@ -187,7 +233,9 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
   const saveLayout = actions.saveLayout;
   const applyLayout = useCallback(
     (changes: GridItem[], options: { undoable: boolean; message?: string }) => {
-      const before = widgets.filter((widget) => changes.some((change) => change.id === widget.id)).map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
+      const before = widgets
+        .filter((widget) => changes.some((change) => change.id === widget.id))
+        .map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
       saveLayout.mutate(changes);
       if (!options.undoable) return;
       layoutUndo.current = before;
@@ -201,7 +249,10 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     },
     [saveLayout, widgets],
   );
-  const commitLayout = useCallback((changes: GridItem[]) => applyLayout(changes, { undoable: true }), [applyLayout]);
+  const commitLayout = useCallback(
+    (changes: GridItem[]) => applyLayout(changes, { undoable: true }),
+    [applyLayout],
+  );
   const tidy = useCallback(() => {
     const current = widgets.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
     const changes = changedItems(current, tidyLayout(current));
@@ -215,7 +266,12 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && layoutUndo.current) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'z' &&
+        layoutUndo.current
+      ) {
         event.preventDefault();
         const previous = layoutUndo.current;
         layoutUndo.current = null;
@@ -255,7 +311,15 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
         const slot = firstFreeSlot(latest.current.widgets, widget.w, widget.h);
         duplicating.current.add(widget.id);
         latest.current.actions.addWidget.mutate(
-          { type: widget.type, title: `${widget.title} (copy)`, config: widget.config, x: slot.x, y: slot.y, w: widget.w, h: widget.h },
+          {
+            type: widget.type,
+            title: `${widget.title} (copy)`,
+            config: widget.config,
+            x: slot.x,
+            y: slot.y,
+            w: widget.w,
+            h: widget.h,
+          },
           {
             onSuccess: (created) => {
               setHighlightId(created.id);
@@ -270,8 +334,10 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
         if (latest.current.settingsId === widget.id) setSettingsId(null);
         latest.current.actions.deleteWidget(widget);
       },
-      onRename: (widget, title) => latest.current.actions.updateWidget.mutate({ widgetId: widget.id, input: { title } }),
-      onUpdateConfig: (widget, nextConfig) => latest.current.actions.updateWidget.mutate({ widgetId: widget.id, input: { config: nextConfig } }),
+      onRename: (widget, title) =>
+        latest.current.actions.updateWidget.mutate({ widgetId: widget.id, input: { title } }),
+      onUpdateConfig: (widget, nextConfig) =>
+        latest.current.actions.updateWidget.mutate({ widgetId: widget.id, input: { config: nextConfig } }),
     }),
     [],
   );
@@ -311,7 +377,18 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
         actions={widgetActions}
       />
     ),
-    [canEdit, dashboardId, filtered, filters, highlightId, org.slug, refetchInterval, remoteChanges, settingsId, widgetActions],
+    [
+      canEdit,
+      dashboardId,
+      filtered,
+      filters,
+      highlightId,
+      org.slug,
+      refetchInterval,
+      remoteChanges,
+      settingsId,
+      widgetActions,
+    ],
   );
 
   if (dashboard.isPending) return <DashboardSkeleton />;
@@ -327,7 +404,10 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
               <Button variant="secondary" onClick={() => void dashboard.refetch()}>
                 Try again
               </Button>
-              <Link href={`/${org.slug}/dashboards`} className="inline-flex h-8 items-center rounded-sm bg-primary px-3 text-base font-medium text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <Link
+                href={`/${org.slug}/dashboards`}
+                className="inline-flex h-8 items-center rounded-sm bg-primary px-3 text-base font-medium text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
                 All dashboards
               </Link>
             </>
@@ -338,7 +418,9 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
   }
 
   const data = dashboard.data;
-  const isFavorite = (favorites.data ?? []).some((entry) => entry.entityType === 'dashboard' && entry.entityId === dashboardId);
+  const isFavorite = (favorites.data ?? []).some(
+    (entry) => entry.entityType === 'dashboard' && entry.entityId === dashboardId,
+  );
   const users = sources.data?.users ?? [];
   const workspaceName = workspaces.data?.find((workspace) => workspace.id === data.workspaceId)?.name ?? null;
   const settingsWidget = widgets.find((widget) => widget.id === settingsId) ?? null;
@@ -355,14 +437,25 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     const size = definition.chromeless ? definition.size : presetSize(input.kind, input.size);
     const slot = firstFreeSlot(widgets, size.w, size.h);
     actions.addWidget.mutate(
-      { type: widgetTypeForKind(input.kind), title: input.title.trim() || definition.label, config: { ...input.config, kind: input.kind }, ...slot, ...size },
+      {
+        type: widgetTypeForKind(input.kind),
+        title: input.title.trim() || definition.label,
+        config: { ...input.config, kind: input.kind },
+        ...slot,
+        ...size,
+      },
       {
         onSuccess: (widget) => {
           // The preview already computed this widget's data: show it immediately.
           if (input.preview) seedWidgetInsight(queryClient, orgId, widget, filters, input.preview);
           after?.();
           setHighlightId(widget.id);
-          if (definition.needsBoards && connected.length === 0 && !(input.config.boardIds as string[] | undefined)?.length) setSettingsId(widget.id);
+          if (
+            definition.needsBoards &&
+            connected.length === 0 &&
+            !(input.config.boardIds as string[] | undefined)?.length
+          )
+            setSettingsId(widget.id);
         },
       },
     );
@@ -392,7 +485,14 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
             settings={settings}
             onRename={(name) => actions.update.mutate({ name })}
             onDescribe={(description) => actions.update.mutate({ description })}
-            onToggleFavorite={() => toggleFavorite.mutate({ entityType: 'dashboard', entityId: dashboardId, favorite: !isFavorite, name: data.name })}
+            onToggleFavorite={() =>
+              toggleFavorite.mutate({
+                entityType: 'dashboard',
+                entityId: dashboardId,
+                favorite: !isFavorite,
+                name: data.name,
+              })
+            }
             onShare={() => {
               setSettingsId(null);
               setShareOpen(true);
@@ -415,7 +515,8 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
             }}
             onCopyLink={() => {
               void navigator.clipboard.writeText(filteredUrl).then(
-                () => toast.success('Link copied', filtered ? 'The link keeps your current filters.' : undefined),
+                () =>
+                  toast.success('Link copied', filtered ? 'The link keeps your current filters.' : undefined),
                 () => toast.error("Couldn't copy the link"),
               );
             }}
@@ -458,7 +559,11 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
                   </span>
                 }
                 title="No widgets yet"
-                description={connected.length === 0 ? 'Connect a board, then add numbers, charts, a forecast or a leaderboard.' : 'Add numbers, charts, a forecast or a leaderboard. They update as your boards change.'}
+                description={
+                  connected.length === 0
+                    ? 'Connect a board, then add numbers, charts, a forecast or a leaderboard.'
+                    : 'Add numbers, charts, a forecast or a leaderboard. They update as your boards change.'
+                }
                 actions={
                   canEdit ? (
                     <>
@@ -469,7 +574,9 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
                         <Button
                           variant="secondary"
                           onClick={() => {
-                            const boards = (sources.data?.boards ?? []).filter((board) => connected.includes(board.id));
+                            const boards = (sources.data?.boards ?? []).filter((board) =>
+                              connected.includes(board.id),
+                            );
                             const numbers = defaultWidget('numbers', boards);
                             placeWidget({ kind: 'numbers', title: numbers.title, config: numbers.config });
                           }}
@@ -483,7 +590,12 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
               />
             </div>
           ) : (
-            <DashboardGrid widgets={widgets} canMove={canMove} onCommit={commitLayout} renderWidget={renderWidget} />
+            <DashboardGrid
+              widgets={widgets}
+              canMove={canMove}
+              onCommit={commitLayout}
+              renderWidget={renderWidget}
+            />
           )}
         </div>
 
@@ -502,7 +614,9 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
             // The split button / quick-add menu item that opened the dialog may be gone.
             event.preventDefault();
             const trigger = addTrigger.current;
-            const fallback = document.querySelector<HTMLElement>('[data-testid="add-widget"]')?.closest('button');
+            const fallback = document
+              .querySelector<HTMLElement>('[data-testid="add-widget"]')
+              ?.closest('button');
             (trigger?.isConnected ? trigger : fallback)?.focus({ preventScroll: true });
           }}
         />
@@ -557,7 +671,14 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
           }}
         />
         {presenting ? (
-          <PresentMode dashboard={data} filters={filters} orgSlug={org.slug} refetchInterval={refetchInterval} actions={widgetActions} onExit={exitPresent} />
+          <PresentMode
+            dashboard={data}
+            filters={filters}
+            orgSlug={org.slug}
+            refetchInterval={refetchInterval}
+            actions={widgetActions}
+            onExit={exitPresent}
+          />
         ) : null}
       </div>
     </DashboardFilterContext.Provider>

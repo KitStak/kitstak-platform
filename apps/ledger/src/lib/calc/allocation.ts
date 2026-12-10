@@ -24,7 +24,9 @@ export interface Allocation {
 const min = (a: Cents, b: Cents): Cents => (a < b ? a : b);
 
 /** Oldest due date first (no due date last), then the lowest number in natural order. */
-export function allocationOrder<T extends Pick<AllocationInvoice, 'dueDate' | 'number'>>(invoices: readonly T[]): T[] {
+export function allocationOrder<T extends Pick<AllocationInvoice, 'dueDate' | 'number'>>(
+  invoices: readonly T[],
+): T[] {
   return [...invoices].sort((a, b) => {
     const dueA = a.dueDate ?? '9999-12-31';
     const dueB = b.dueDate ?? '9999-12-31';
@@ -58,13 +60,19 @@ export function suggestAllocation(amountCents: Cents, invoices: readonly Allocat
     }
   }
   return {
-    applications: ordered.filter((invoice) => applied.has(invoice.id)).map((invoice) => ({ invoiceId: invoice.id, amountCents: applied.get(invoice.id)! })),
+    applications: ordered
+      .filter((invoice) => applied.has(invoice.id))
+      .map((invoice) => ({ invoiceId: invoice.id, amountCents: applied.get(invoice.id)! })),
     unappliedCents: left,
   };
 }
 
 /** Checks a typed split: each line above zero and at most its balance, the sum at most the payment. A plain sentence, or null. */
-export function allocationProblem(amountCents: Cents, applications: readonly { readonly invoiceId: string; readonly amountCents: Cents }[], balances: ReadonlyMap<string, Cents>): string | null {
+export function allocationProblem(
+  amountCents: Cents,
+  applications: readonly { readonly invoiceId: string; readonly amountCents: Cents }[],
+  balances: ReadonlyMap<string, Cents>,
+): string | null {
   let sum = ZERO;
   const seen = new Set<string>();
   for (const app of applications) {

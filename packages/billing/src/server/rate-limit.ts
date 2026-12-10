@@ -69,7 +69,9 @@ export async function enforceSpacedLimit(
     RETURNING "count"
   `);
   if (rows<{ count: number | string }>(result).length > 0) return { allowed: true, retryAfterSeconds: 0 };
-  const held = await db.execute(sql`SELECT "count", "last_request" FROM "core"."rate_limit" WHERE "key" = ${key}`);
+  const held = await db.execute(
+    sql`SELECT "count", "last_request" FROM "core"."rate_limit" WHERE "key" = ${key}`,
+  );
   const row = rows<{ count: number | string; last_request: number | string }>(held)[0];
   // The row went away between the two statements (a cleanup). The next call starts fresh.
   if (!row) return { allowed: false, retryAfterSeconds: 1 };

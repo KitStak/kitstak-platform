@@ -21,7 +21,9 @@ export interface Phase8Summary {
 export const seedPhase8 = scoped(async function seedPhase8(ctx: DomainContext): Promise<Phase8Summary> {
   if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
   const results = await syncNow(ctx, 'all');
-  const apps = Object.fromEntries(results.map((result) => [result.app, `${result.status}: ${result.message}`]));
+  const apps = Object.fromEntries(
+    results.map((result) => [result.app, `${result.status}: ${result.message}`]),
+  );
   const [linked] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(sites)
@@ -30,6 +32,10 @@ export const seedPhase8 = scoped(async function seedPhase8(ctx: DomainContext): 
   return {
     apps,
     linkedSites: linked?.count ?? 0,
-    checks: [failed.length === 0 ? 'ok: no app failed to sync' : `failed: ${failed.map((result) => result.app).join(', ')}`],
+    checks: [
+      failed.length === 0
+        ? 'ok: no app failed to sync'
+        : `failed: ${failed.map((result) => result.app).join(', ')}`,
+    ],
   };
 });

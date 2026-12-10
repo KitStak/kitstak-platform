@@ -70,7 +70,13 @@ async function conversionMarker(ctx: ServiceContext, itemId: string) {
   const [row] = await ctx.db
     .select({ after: activityLog.after, at: activityLog.createdAt })
     .from(activityLog)
-    .where(and(eq(activityLog.orgId, ctx.orgId), eq(activityLog.itemId, itemId), eq(activityLog.action, LEAD_CONVERTED_ACTION)))
+    .where(
+      and(
+        eq(activityLog.orgId, ctx.orgId),
+        eq(activityLog.itemId, itemId),
+        eq(activityLog.action, LEAD_CONVERTED_ACTION),
+      ),
+    )
     .orderBy(desc(activityLog.createdAt))
     .limit(1);
   if (!row) return null;
@@ -95,7 +101,10 @@ function ref(board: CrmBoard | null) {
   return board?.ref ?? null;
 }
 
-export async function getConversionPreview(ctx: ServiceContext, itemId: string): Promise<ConversionPreviewDto> {
+export async function getConversionPreview(
+  ctx: ServiceContext,
+  itemId: string,
+): Promise<ConversionPreviewDto> {
   const lead = await loadLead(ctx, itemId);
   const resolved = await resolveCrmBoards(ctx);
   const [accounts, contacts, deals, users, converted] = await Promise.all([
@@ -197,7 +206,14 @@ async function qualifiedGroup(ctx: ServiceContext, boardId: string): Promise<str
   const rows = await ctx.db
     .select({ id: groups.id, title: groups.title })
     .from(groups)
-    .where(and(eq(groups.boardId, boardId), eq(groups.orgId, ctx.orgId), isNull(groups.deletedAt), isNull(groups.archivedAt)))
+    .where(
+      and(
+        eq(groups.boardId, boardId),
+        eq(groups.orgId, ctx.orgId),
+        isNull(groups.deletedAt),
+        isNull(groups.archivedAt),
+      ),
+    )
     .orderBy(asc(groups.position));
   return rows.find((row) => /convert|qualif/i.test(row.title) && !/dis|un/i.test(row.title))?.id ?? null;
 }
@@ -207,11 +223,17 @@ function paragraph(text: string) {
 }
 
 /** Matching label id on another status column (by id, then by name). */
-function sameLabel(from: ColumnRow | undefined, to: ColumnRow | undefined, labelId: string | null): string | null {
+function sameLabel(
+  from: ColumnRow | undefined,
+  to: ColumnRow | undefined,
+  labelId: string | null,
+): string | null {
   if (!labelId || !from || !to) return null;
   const target = labelsOf(to).filter((label) => !label.isDefault);
   if (target.some((label) => label.id === labelId)) return labelId;
-  const name = labelsOf(from).find((label) => label.id === labelId)?.name.toLowerCase();
+  const name = labelsOf(from)
+    .find((label) => label.id === labelId)
+    ?.name.toLowerCase();
   return target.find((label) => label.name.toLowerCase() === name)?.id ?? null;
 }
 
@@ -289,7 +311,8 @@ export async function convertLead(
       if (!row) throw new BadRequestError('The selected contact no longer exists');
       const patch: Record<string, unknown> = {};
       const fill = (column: ColumnRow | undefined, value: unknown) => {
-        if (column && value !== undefined && value !== null && row.values[column.key] === undefined) patch[column.key] = value;
+        if (column && value !== undefined && value !== null && row.values[column.key] === undefined)
+          patch[column.key] = value;
       };
       if (input.contact.fillEmpty) {
         fill(cc.email, leadValues[lc.email?.key ?? ''] ?? undefined);
@@ -299,7 +322,9 @@ export async function convertLead(
       }
       if (cc.account && !readConnect(row.values, cc.account).includes(account.id)) {
         const allowMultiple = (cc.account.settings as { allowMultiple?: boolean }).allowMultiple !== false;
-        patch[cc.account.key] = { itemIds: allowMultiple ? [...readConnect(row.values, cc.account), account.id] : [account.id] };
+        patch[cc.account.key] = {
+          itemIds: allowMultiple ? [...readConnect(row.values, cc.account), account.id] : [account.id],
+        };
       }
       if (Object.keys(patch).length > 0) await updateItem(tx, row.id, { values: patch as never });
       contact = { id: row.id, name: row.name, boardId: row.boardId, created: false };
@@ -337,7 +362,9 @@ export async function convertLead(
           ...(dc.value &&
             input.deal.amount !== undefined && {
               [dc.value.key]:
-                dc.value.type === 'currency' ? { amount: input.deal.amount, currency: currencyOf(dc.value) } : input.deal.amount,
+                dc.value.type === 'currency'
+                  ? { amount: input.deal.amount, currency: currencyOf(dc.value) }
+                  : input.deal.amount,
             }),
           ...(dc.probability && probability !== undefined && { [dc.probability.key]: probability }),
           ...(dc.closeDate && input.deal.closeDate && { [dc.closeDate.key]: { date: input.deal.closeDate } }),
@@ -356,7 +383,9 @@ export async function convertLead(
     const statusColumn = statusColumnFor(lead.board.row, lead.board.columns, ['status', 'lead_status']);
     const doneLabel = labelsOf(statusColumn).find((label) => label.isDone);
     if (statusColumn && doneLabel) {
-      await updateItem(tx, lead.item.id, { values: { [statusColumn.key]: { labelId: doneLabel.id } } as never });
+      await updateItem(tx, lead.item.id, {
+        values: { [statusColumn.key]: { labelId: doneLabel.id } } as never,
+      });
     }
     const groupId = await qualifiedGroup(tx, lead.board.row.id);
     if (groupId && groupId !== lead.item.groupId) {
@@ -368,7 +397,11 @@ export async function convertLead(
       action: LEAD_CONVERTED_ACTION,
       after: { accountId: account.id, contactId: contact.id, dealId: deal?.id ?? null },
     });
-    const summary = [`Converted to contact “${contact.name}”`, `account “${account.name}”`, deal ? `deal “${deal.name}”` : null]
+    const summary = [
+      `Converted to contact “${contact.name}”`,
+      `account “${account.name}”`,
+      deal ? `deal “${deal.name}”` : null,
+    ]
       .filter(Boolean)
       .join(', ');
     await createSystemUpdate(tx, lead.item.id, paragraph(`${summary}.`) as never);

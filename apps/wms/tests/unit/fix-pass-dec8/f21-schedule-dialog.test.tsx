@@ -28,7 +28,13 @@ vi.mock('@/lib/permissions-client', () => ({
   useCan: () => ({ allowed: true }),
 }));
 vi.mock('@/lib/query-client', () => ({
-  useApiQuery: () => ({ data: SCHEDULES, error: null, isPending: false, isFetching: false, refetch: vi.fn() }),
+  useApiQuery: () => ({
+    data: SCHEDULES,
+    error: null,
+    isPending: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
 }));
 const apiRequest = vi.fn(async (..._args: unknown[]) => ({ data: {} }));
 vi.mock('@/lib/api-client', () => ({
@@ -41,7 +47,13 @@ import { ScheduleReportButton } from '@/components/reports/report-schedules';
 describe('F-21: schedule dialog', () => {
   it('starts with no recipients, offers "Add me", and saves the client', async () => {
     const user = userEvent.setup();
-    render(<ScheduleReportButton gridKey="report-transaction-history" title="Transaction history" queryString="" />);
+    render(
+      <ScheduleReportButton
+        gridKey="report-transaction-history"
+        title="Transaction history"
+        queryString=""
+      />,
+    );
     await user.click(screen.getByRole('button', { name: 'Schedule' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).not.toContain('operator@gmail.com');

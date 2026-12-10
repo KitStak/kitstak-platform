@@ -17,7 +17,8 @@ function starterPreviews(): StarterPreviews {
   const previews: Record<string, StarterPreviews[string]> = {};
   for (const entry of buildTemplateGallery()) {
     const board = entry.boards[0];
-    if (entry.type === 'board' && board && STARTER_PREVIEW_IDS.includes(entry.id)) previews[entry.id] = { board, accent: entry.accent };
+    if (entry.type === 'board' && board && STARTER_PREVIEW_IDS.includes(entry.id))
+      previews[entry.id] = { board, accent: entry.accent };
   }
   return previews;
 }
@@ -34,7 +35,12 @@ async function wasInOrganization(userId: string, email: string): Promise<boolean
       db
         .select({ id: invitation.id })
         .from(invitation)
-        .where(and(eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()), eq(invitation.status, 'accepted')))
+        .where(
+          and(
+            eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
+            eq(invitation.status, 'accepted'),
+          ),
+        )
         .limit(1),
       db
         .select({ id: signupIntents.id })
@@ -74,11 +80,17 @@ export default async function WelcomePage({
   if (portal && params.local !== '1') {
     const former = await wasInOrganization(session.user.id, session.user.email);
     return (
-      <div className="text-center" data-testid="crm-no-organization" data-former={former ? 'true' : undefined}>
+      <div
+        className="text-center"
+        data-testid="crm-no-organization"
+        data-former={former ? 'true' : undefined}
+      >
         <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-sunken">
           <Building2 aria-hidden className="size-6 text-icon" />
         </div>
-        <h1 className="mt-4 text-xl font-semibold text-fg">{former ? 'You are no longer in an organization' : 'You are not in an organization yet'}</h1>
+        <h1 className="mt-4 text-xl font-semibold text-fg">
+          {former ? 'You are no longer in an organization' : 'You are not in an organization yet'}
+        </h1>
         <p className="mt-2 text-base text-fg-secondary">
           {former
             ? 'Your account still works, but you are not on a team right now. Ask a teammate to invite you again. Or start your own organization in the Portal.'

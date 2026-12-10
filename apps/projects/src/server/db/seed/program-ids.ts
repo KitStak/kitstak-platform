@@ -43,7 +43,9 @@ interface IdRow {
 /** The old to new map for every seeded row of the given programs. */
 async function mapFor(orgId: string, programIds: readonly string[]): Promise<IdRow[]> {
   const ids = `{${programIds.join(',')}}`;
-  const programs = await db.execute<{ id: string; key: string }>(sql`select id::text, key from pm.projects where org_id = ${orgId}::uuid and id = any(${ids}::uuid[])`);
+  const programs = await db.execute<{ id: string; key: string }>(
+    sql`select id::text, key from pm.projects where org_id = ${orgId}::uuid and id = any(${ids}::uuid[])`,
+  );
   const out: IdRow[] = [];
   const programNew = new Map<string, string>();
   for (const row of programs.rows) {
@@ -59,7 +61,13 @@ async function mapFor(orgId: string, programIds: readonly string[]): Promise<IdR
     variantKey.set(row.id, row.key);
     out.push({ old: row.id, new: seedUuid('variant', programNew.get(row.program_id)!, row.key) });
   }
-  const builds = await db.execute<{ id: string; program_id: string; variant_id: string | null; build_date: string; title: string }>(
+  const builds = await db.execute<{
+    id: string;
+    program_id: string;
+    variant_id: string | null;
+    build_date: string;
+    title: string;
+  }>(
     sql`select b.task_id::text as id, b.program_id::text, b.variant_id::text, b.build_date::text, t.title
           from pm.builds b join pm.tasks t on t.id = b.task_id
          where b.program_id = any(${ids}::uuid[]) order by b.program_id, b.build_date, b.variant_id nulls last, t.number`,
@@ -107,7 +115,10 @@ async function mapFor(orgId: string, programIds: readonly string[]): Promise<IdR
     const base = `${row.build_id}|${row.work_date}`;
     const n = (outSeen.get(base) ?? 0) + 1;
     outSeen.set(base, n);
-    out.push({ old: row.id, new: seedUuid('output', buildNew.get(row.build_id) ?? row.build_id, row.work_date, String(n)) });
+    out.push({
+      old: row.id,
+      new: seedUuid('output', buildNew.get(row.build_id) ?? row.build_id, row.work_date, String(n)),
+    });
   }
   const charges = await db.execute<{ id: string; program_id: string; label: string; charge_on: string }>(
     sql`select id::text, program_id::text, label, charge_on::text from pm.program_one_time_charges where program_id = any(${ids}::uuid[]) order by created_at, id`,
@@ -117,7 +128,16 @@ async function mapFor(orgId: string, programIds: readonly string[]): Promise<IdR
     const base = `${row.program_id}|${row.label}|${row.charge_on}`;
     const n = (chargeSeen.get(base) ?? 0) + 1;
     chargeSeen.set(base, n);
-    out.push({ old: row.id, new: seedUuid('charge', programNew.get(row.program_id)!, row.label, row.charge_on, ...(n > 1 ? [String(n)] : [])) });
+    out.push({
+      old: row.id,
+      new: seedUuid(
+        'charge',
+        programNew.get(row.program_id)!,
+        row.label,
+        row.charge_on,
+        ...(n > 1 ? [String(n)] : []),
+      ),
+    });
   }
   return out.filter((row) => row.old !== row.new);
 }
@@ -129,19 +149,27 @@ const UUID_RE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * set `session_replication_role` (the local superuser); elsewhere it reports the reason and
  * leaves the random ids in place.
  */
-export async function stabilizeProgramIds(orgId: string, programIds: readonly string[]): Promise<{ moved: number; skipped?: string }> {
+export async function stabilizeProgramIds(
+  orgId: string,
+  programIds: readonly string[],
+): Promise<{ moved: number; skipped?: string }> {
   if (programIds.length === 0) return { moved: 0 };
   const rows = await mapFor(orgId, programIds);
   if (rows.length === 0) return { moved: 0 };
   try {
     await db.transaction(async (tx) => {
       await tx.execute(sql`set local session_replication_role = replica`);
-      await tx.execute(sql`create temp table seed_id_map (old uuid primary key, new uuid not null) on commit drop`);
+      await tx.execute(
+        sql`create temp table seed_id_map (old uuid primary key, new uuid not null) on commit drop`,
+      );
       for (let start = 0; start < rows.length; start += 2000) {
         const chunk = rows.slice(start, start + 2000);
-        await tx.execute(sql`insert into seed_id_map (old, new) select * from unnest(${`{${chunk.map((r) => r.old).join(',')}}`}::uuid[], ${`{${chunk.map((r) => r.new).join(',')}}`}::uuid[])`);
+        await tx.execute(
+          sql`insert into seed_id_map (old, new) select * from unnest(${`{${chunk.map((r) => r.old).join(',')}}`}::uuid[], ${`{${chunk.map((r) => r.new).join(',')}}`}::uuid[])`,
+        );
       }
-      await tx.execute(sql.raw(`
+      await tx.execute(
+        sql.raw(`
         create or replace function pg_temp.seed_remap(input text) returns text language plpgsql as $$
         declare hit record; output text := input; mapped uuid;
         begin
@@ -151,8 +179,14 @@ export async function stabilizeProgramIds(orgId: string, programIds: readonly st
             if found then output := replace(output, hit.u, mapped::text); end if;
           end loop;
           return output;
-        end $$`));
-      const columns = await tx.execute<{ table_name: string; column_name: string; data_type: string; has_org: boolean }>(sql`
+        end $$`),
+      );
+      const columns = await tx.execute<{
+        table_name: string;
+        column_name: string;
+        data_type: string;
+        has_org: boolean;
+      }>(sql`
         select c.table_name, c.column_name, c.data_type,
                exists (select 1 from information_schema.columns o where o.table_schema = c.table_schema and o.table_name = c.table_name and o.column_name = 'org_id') as has_org
           from information_schema.columns c join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
@@ -163,16 +197,30 @@ export async function stabilizeProgramIds(orgId: string, programIds: readonly st
         const col = `"${column.column_name}"`;
         const scope = column.has_org ? `t.org_id = '${orgId}'::uuid and ` : '';
         if (column.data_type === 'uuid') {
-          await tx.execute(sql.raw(`update ${table} t set ${col} = m.new from seed_id_map m where ${scope}t.${col} = m.old`));
+          await tx.execute(
+            sql.raw(`update ${table} t set ${col} = m.new from seed_id_map m where ${scope}t.${col} = m.old`),
+          );
         } else if (column.data_type === 'text') {
-          await tx.execute(sql.raw(`update ${table} t set ${col} = pg_temp.seed_remap(t.${col}) where ${scope}t.${col} ~ '${UUID_RE}'`));
+          await tx.execute(
+            sql.raw(
+              `update ${table} t set ${col} = pg_temp.seed_remap(t.${col}) where ${scope}t.${col} ~ '${UUID_RE}'`,
+            ),
+          );
         } else if (column.data_type === 'jsonb') {
-          await tx.execute(sql.raw(`update ${table} t set ${col} = pg_temp.seed_remap(t.${col}::text)::jsonb where ${scope}t.${col}::text ~ '${UUID_RE}'`));
+          await tx.execute(
+            sql.raw(
+              `update ${table} t set ${col} = pg_temp.seed_remap(t.${col}::text)::jsonb where ${scope}t.${col}::text ~ '${UUID_RE}'`,
+            ),
+          );
         }
       }
       // Record links live in core; ids are text there.
-      await tx.execute(sql`update core.record_links set from_id = pg_temp.seed_remap(from_id::text)::text where org_id = ${orgId}::uuid and from_type like 'pm\_%'`);
-      await tx.execute(sql`update core.record_links set to_id = pg_temp.seed_remap(to_id::text)::text where org_id = ${orgId}::uuid and to_type like 'pm\_%'`);
+      await tx.execute(
+        sql`update core.record_links set from_id = pg_temp.seed_remap(from_id::text)::text where org_id = ${orgId}::uuid and from_type like 'pm\_%'`,
+      );
+      await tx.execute(
+        sql`update core.record_links set to_id = pg_temp.seed_remap(to_id::text)::text where org_id = ${orgId}::uuid and to_type like 'pm\_%'`,
+      );
     });
   } catch (error) {
     return { moved: 0, skipped: error instanceof Error ? error.message : String(error) };

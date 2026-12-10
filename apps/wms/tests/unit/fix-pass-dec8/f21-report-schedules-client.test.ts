@@ -94,7 +94,11 @@ describe('F-21: billing lines report', () => {
     const other = await billClient(w.otherClientId, 1);
     const all = await listBillingLines(w.db, auth, q());
     expect(all.total).toBe(3);
-    expect(all.rows[0]).toMatchObject({ periodStart: '2026-11-01', periodEnd: '2026-11-30', billStatus: 'Draft' });
+    expect(all.rows[0]).toMatchObject({
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      billStatus: 'Draft',
+    });
     const mine = await listBillingLines(w.db, auth, q(`f.clientId=in:${w.clientId}`));
     expect(mine.rows.map((r) => r.feeName).sort()).toEqual(['Fee 1', 'Fee 2']);
     expect(mine.rows.reduce((n, r) => n + Number(r.amount), 0)).toBe(30);

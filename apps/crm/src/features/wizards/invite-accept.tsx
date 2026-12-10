@@ -21,11 +21,25 @@ export interface InviteAcceptProps {
   readonly roleLabel?: string;
 }
 
-const PROBLEMS: Readonly<Record<Exclude<InviteAcceptState, 'ready' | 'member'>, { title: string; body: string }>> = {
-  invalid: { title: 'This invite link isn’t valid', body: 'Check that you copied the whole link, or ask your teammate to send a new one.' },
-  revoked: { title: 'This invitation was withdrawn', body: 'Ask the person who invited you to send a new invitation.' },
-  accepted: { title: 'This invitation was already used', body: 'If that was you, open KitStak to find your team.' },
-  expired: { title: 'This invitation has expired', body: 'Invitations last 7 days. Ask the person who invited you for a new one.' },
+const PROBLEMS: Readonly<
+  Record<Exclude<InviteAcceptState, 'ready' | 'member'>, { title: string; body: string }>
+> = {
+  invalid: {
+    title: 'This invite link isn’t valid',
+    body: 'Check that you copied the whole link, or ask your teammate to send a new one.',
+  },
+  revoked: {
+    title: 'This invitation was withdrawn',
+    body: 'Ask the person who invited you to send a new invitation.',
+  },
+  accepted: {
+    title: 'This invitation was already used',
+    body: 'If that was you, open KitStak to find your team.',
+  },
+  expired: {
+    title: 'This invitation has expired',
+    body: 'Invitations last 7 days. Ask the person who invited you for a new one.',
+  },
   mismatch: { title: 'This invitation is for another address', body: '' },
 };
 
@@ -69,11 +83,20 @@ export function InviteAccept({
         </div>
         <div className="flex flex-wrap gap-2">
           {state === 'mismatch' ? (
-            <Button size="lg" leadingIcon={<LogOut aria-hidden />} loading={busy === 'switch'} onClick={() => void switchAccount()}>
+            <Button
+              size="lg"
+              leadingIcon={<LogOut aria-hidden />}
+              loading={busy === 'switch'}
+              onClick={() => void switchAccount()}
+            >
               Use a different account
             </Button>
           ) : null}
-          <Button size="lg" variant={state === 'mismatch' ? 'secondary' : 'primary'} onClick={() => router.push('/')}>
+          <Button
+            size="lg"
+            variant={state === 'mismatch' ? 'secondary' : 'primary'}
+            onClick={() => router.push('/')}
+          >
             Open KitStak
           </Button>
         </div>
@@ -119,8 +142,10 @@ export function InviteAccept({
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold text-fg [text-wrap:balance]">Join {org.name} on KitStak</h1>
         <p className="text-md text-fg-secondary [text-wrap:pretty]">
-          {inviterName ? `${inviterName} invited you` : 'You’ve been invited'} to join as {roleLabel?.toLowerCase().startsWith('a') ? 'an' : 'a'}{' '}
-          <strong className="font-semibold text-fg">{roleLabel ?? 'Member'}</strong>. You’re signed in as {sessionEmail}.
+          {inviterName ? `${inviterName} invited you` : 'You’ve been invited'} to join as{' '}
+          {roleLabel?.toLowerCase().startsWith('a') ? 'an' : 'a'}{' '}
+          <strong className="font-semibold text-fg">{roleLabel ?? 'Member'}</strong>. You’re signed in as{' '}
+          {sessionEmail}.
         </p>
       </div>
       {error ? <InlineError onRetry={() => void join()}>{error}</InlineError> : null}

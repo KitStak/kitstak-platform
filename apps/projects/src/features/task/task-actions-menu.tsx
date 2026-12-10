@@ -83,7 +83,13 @@ export function useTaskActions() {
     toggleDone: async () => {
       const target = isClosed ? todoStatus : doneStatus;
       if (!target) return;
-      await toggleDoneWithUndo({ taskKey: task.key, closing: !isClosed, target: target.id, previous: task.statusId, save: (statusId) => patch({ statusId }) });
+      await toggleDoneWithUndo({
+        taskKey: task.key,
+        closing: !isClosed,
+        target: target.id,
+        previous: task.statusId,
+        save: (statusId) => patch({ statusId }),
+      });
     },
     wontDo: async () => {
       if (!cancelledStatus) return;

@@ -215,7 +215,10 @@ function askWorkerToKeepPage(registration: ServiceWorkerRegistration): void {
     .filter((href) => {
       try {
         const url = new URL(href);
-        return url.origin === origin && (url.pathname.startsWith('/_next/static/') || /\.(?:png|svg|ico|woff2?)$/.test(url.pathname));
+        return (
+          url.origin === origin &&
+          (url.pathname.startsWith('/_next/static/') || /\.(?:png|svg|ico|woff2?)$/.test(url.pathname))
+        );
       } catch {
         return false;
       }
@@ -934,9 +937,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
                       timeZone: 'UTC',
                     }).format(new Date(`${shift.date}T12:00:00Z`))}
                   </span>
-                  <span>
-                    {t.range(shift.start, shift.end)}
-                  </span>
+                  <span>{t.range(shift.start, shift.end)}</span>
                 </li>
               ))}
             </ul>

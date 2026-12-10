@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { cleanCode, companyIssue, emailIssue, firstNameOf, nameIssue, signupIssues, SIGNUP_FIELDS } from './fields';
+import {
+  cleanCode,
+  companyIssue,
+  emailIssue,
+  firstNameOf,
+  nameIssue,
+  signupIssues,
+  SIGNUP_FIELDS,
+} from './fields';
 
 describe('signup fields', () => {
   test('there are four fields, in the order the form shows them', () => {
@@ -19,20 +27,38 @@ describe('signup fields', () => {
     expect(emailIssue(' maya@northwind.example ')).toBeNull();
     expect(companyIssue('Northwind Robotics')).toBeNull();
     expect(
-      signupIssues({ name: 'Maya Chen', email: 'maya@northwind.example', password: 'Brave-Lantern-1', company: 'Northwind' }),
+      signupIssues({
+        name: 'Maya Chen',
+        email: 'maya@northwind.example',
+        password: 'Brave-Lantern-1',
+        company: 'Northwind',
+      }),
     ).toEqual({});
     // A password built around the company name is refused, and the line says why (review round 4).
     expect(
-      signupIssues({ name: 'Maya Chen', email: 'maya@northwind.example', password: 'Northwind-Rocks-2026!', company: 'Northwind' }),
+      signupIssues({
+        name: 'Maya Chen',
+        email: 'maya@northwind.example',
+        password: 'Northwind-Rocks-2026!',
+        company: 'Northwind',
+      }),
     ).toEqual({ password: 'Do not use your company name in your password.' });
   });
 
   test('an empty form flags every field', () => {
-    expect(Object.keys(signupIssues({ name: '', email: '', password: '', company: '' }))).toEqual([...SIGNUP_FIELDS]);
+    expect(Object.keys(signupIssues({ name: '', email: '', password: '', company: '' }))).toEqual([
+      ...SIGNUP_FIELDS,
+    ]);
   });
 
   test('emails with spaces, no dot or two at signs are refused', () => {
-    for (const bad of ['maya', 'maya@northwind', 'ma ya@northwind.example', 'maya@@northwind.example', '@northwind.example']) {
+    for (const bad of [
+      'maya',
+      'maya@northwind',
+      'ma ya@northwind.example',
+      'maya@@northwind.example',
+      '@northwind.example',
+    ]) {
       expect(emailIssue(bad)).not.toBeNull();
     }
   });

@@ -21,21 +21,21 @@ A return order, or RMA, records what a customer is sending back: which shipped o
 
 ## RMA statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Pending** | Created; waiting for the customer to ship it back. |
-| **In Transit** | The return label was scanned by the carrier. |
-| **Started** | Receiving began at the return station. |
-| **Completed** | Every line was received, or the return was closed short. |
-| **Cancelled** | Closed without receiving. Can't be received. |
+| Status         | Meaning                                                  |
+| -------------- | -------------------------------------------------------- |
+| **Pending**    | Created; waiting for the customer to ship it back.       |
+| **In Transit** | The return label was scanned by the carrier.             |
+| **Started**    | Receiving began at the return station.                   |
+| **Completed**  | Every line was received, or the return was closed short. |
+| **Cancelled**  | Closed without receiving. Can't be received.             |
 
-| From | Can move to |
-| --- | --- |
-| **Pending** | **Started**, **In Transit**, **Cancelled** |
-| **In Transit** | **Started**, **Completed**, **Cancelled** |
-| **Started** | **Completed**, **Cancelled** |
-| **Completed** | **Started**, only when the return was closed short |
-| **Cancelled** | Nothing |
+| From           | Can move to                                        |
+| -------------- | -------------------------------------------------- |
+| **Pending**    | **Started**, **In Transit**, **Cancelled**         |
+| **In Transit** | **Started**, **Completed**, **Cancelled**          |
+| **Started**    | **Completed**, **Cancelled**                       |
+| **Completed**  | **Started**, only when the return was closed short |
+| **Cancelled**  | Nothing                                            |
 
 ## Change the status
 

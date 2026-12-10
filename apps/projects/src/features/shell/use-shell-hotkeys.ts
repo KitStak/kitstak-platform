@@ -19,20 +19,32 @@ import { useShellStore } from './store';
 export function useShellHotkeys(): void {
   const router = useRouter();
   const store = useShellStore;
-  useHotkey('mod+k', () => {
-    const state = store.getState();
-    if (state.paletteOpen) state.closePalette();
-    else {
-      // Letters typed before the palette input has focus land in it, never on the page.
-      catchTypeAhead(PALETTE_INPUT);
-      state.openPalette();
-    }
-  }, { allowInInputs: true, allowInDialogs: true });
+  useHotkey(
+    'mod+k',
+    () => {
+      const state = store.getState();
+      if (state.paletteOpen) state.closePalette();
+      else {
+        // Letters typed before the palette input has focus land in it, never on the page.
+        catchTypeAhead(PALETTE_INPUT);
+        state.openPalette();
+      }
+    },
+    { allowInInputs: true, allowInDialogs: true },
+  );
   useHotkey('/', () => {
     // List, Board, Table and the other project views own a "Search tasks" field (also Ctrl/Cmd+F).
     // Hand '/' to it so it filters the view in place; elsewhere it opens the palette.
     if (document.querySelector('[data-testid="view-toolbar"]')) {
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, metaKey: false, bubbles: true, cancelable: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'f',
+          ctrlKey: true,
+          metaKey: false,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
       return;
     }
     catchTypeAhead(PALETTE_INPUT);
@@ -60,7 +72,8 @@ export function useShellHotkeys(): void {
   useHotkey(
     'mod+z',
     () => {
-      if (!toast.undoLast()) toast.info('Nothing to undo', 'Changes you can take back show an Undo button when you make them.');
+      if (!toast.undoLast())
+        toast.info('Nothing to undo', 'Changes you can take back show an Undo button when you make them.');
     },
     { allowInDialogs: true },
   );
@@ -75,7 +88,8 @@ export function useShellHotkeys(): void {
       // Let the rest of the page finish hydrating before the modal hides it from screen readers.
       const openNow = () => useShellStore.getState().openQuickAdd();
       // Not cancelled on cleanup: the keys were already taken, so the open must still happen.
-      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(openNow, { timeout: 600 });
+      if (typeof window.requestIdleCallback === 'function')
+        window.requestIdleCallback(openNow, { timeout: 600 });
       else window.setTimeout(openNow, 100);
     }
     const onKeyDown = (event: KeyboardEvent) => {

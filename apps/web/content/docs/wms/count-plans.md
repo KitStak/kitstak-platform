@@ -24,11 +24,11 @@ For one location you need to check right now, use **Quick count**. See [Run a qu
 
 ## Kinds of count
 
-| Kind | What it counts |
-| --- | --- |
-| **Location Count** | Everything in the chosen locations. |
-| **SKU Count** | The chosen SKUs wherever they are stocked. Each SKU expands to one line per stocked location when the job is created. |
-| **LP Count** | The contents of the chosen license plates. |
+| Kind               | What it counts                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **Location Count** | Everything in the chosen locations.                                                                                   |
+| **SKU Count**      | The chosen SKUs wherever they are stocked. Each SKU expands to one line per stocked location when the job is created. |
+| **LP Count**       | The contents of the chosen license plates.                                                                            |
 
 Each plan also has a **Count Operation Type**: **Cycle Count** for planned counts, or **Instant Count** for quick counts. Only Cycle Count plans can be recounted.
 
@@ -36,14 +36,14 @@ A count job whose job type is set as a blind count hides the system quantity fro
 
 ## Count plan statuses
 
-| Status | Meaning | What moves it |
-| --- | --- | --- |
-| **Pending** | Created, no job yet. Only pending plans can be edited or deleted. | Saving the plan. |
-| **Ready to Count** | Jobs exist. Counters can start. | **Create job**. |
-| **Count Started** | At least one line is counted. | The first submitted count. |
-| **Count Completed** | Every line is counted. | The last submitted count. |
-| **Inventory Updated** | Differences are posted. The plan is locked for the audit trail. | **Update Inv.**, or automatically for lines with no difference when the count job type is set to auto-update them. |
-| **Cancelled** | Stopped. | **Cancel**. |
+| Status                | Meaning                                                           | What moves it                                                                                                      |
+| --------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Pending**           | Created, no job yet. Only pending plans can be edited or deleted. | Saving the plan.                                                                                                   |
+| **Ready to Count**    | Jobs exist. Counters can start.                                   | **Create job**.                                                                                                    |
+| **Count Started**     | At least one line is counted.                                     | The first submitted count.                                                                                         |
+| **Count Completed**   | Every line is counted.                                            | The last submitted count.                                                                                          |
+| **Inventory Updated** | Differences are posted. The plan is locked for the audit trail.   | **Update Inv.**, or automatically for lines with no difference when the count job type is set to auto-update them. |
+| **Cancelled**         | Stopped.                                                          | **Cancel**.                                                                                                        |
 
 Lines have the same statuses, plus **Recount Created** for a line replaced by a recount.
 
@@ -73,12 +73,12 @@ The header shows the status, the schedule and buttons for **Edit**, **Cancel** a
 
 Summary figures: **Counted**, **Counted vs system**, **Unit variance** and **Exact lines**.
 
-| Tab | What it shows |
-| --- | --- |
-| **Lines** | Each line with **SKU**, **Location**, **Lot / LP**, **System**, **Counted**, **Diff** and **Counted by**. |
-| **Count sheet** | The web count entry. See [Enter counts on the count sheet](/docs/wms/count-sheet). |
-| **Jobs** | Count jobs with **Job code**, **Job type**, **Status**, **Assignee**, **Tasks** and **Created**. |
-| **Timeline** | Every event on the plan. |
+| Tab             | What it shows                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| **Lines**       | Each line with **SKU**, **Location**, **Lot / LP**, **System**, **Counted**, **Diff** and **Counted by**. |
+| **Count sheet** | The web count entry. See [Enter counts on the count sheet](/docs/wms/count-sheet).                        |
+| **Jobs**        | Count jobs with **Job code**, **Job type**, **Status**, **Assignee**, **Tasks** and **Created**.          |
+| **Timeline**    | Every event on the plan.                                                                                  |
 
 ## Count location details and count SKU details
 

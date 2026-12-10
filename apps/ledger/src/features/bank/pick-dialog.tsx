@@ -7,7 +7,20 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
-import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, GridSelect, Input, Spinner, toast } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  GridSelect,
+  Input,
+  Spinner,
+  toast,
+} from '@/components/ui';
 import { confirmMatchAction, lineOptionsAction } from '@/server/actions/bank';
 import type { BankLineDto, LineOptions } from '@/server/domain/bank-reads';
 import { formatIsoDate } from '@/lib/dates';
@@ -52,10 +65,32 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
   }, [line.id]);
 
   const needle = q.trim().toLowerCase();
-  const shownRecords = useMemo(() => (data?.records ?? []).filter((row) => !needle || row.label.toLowerCase().includes(needle) || centsToInput(row.amountCents).includes(needle)), [data, needle]);
-  const shownWaiting = useMemo(() => (data?.waiting ?? []).filter((row) => !needle || row.label.toLowerCase().includes(needle) || centsToInput(row.amountCents).includes(needle)), [data, needle]);
-  const recordSum = (data?.records ?? []).filter((row) => records.has(`${row.type}:${row.id}`)).reduce((sum, row) => sum + BigInt(row.amountCents), BigInt(0));
-  const paymentSum = (data?.waiting ?? []).filter((row) => payments.has(row.id)).reduce((sum, row) => sum + BigInt(row.amountCents), BigInt(0));
+  const shownRecords = useMemo(
+    () =>
+      (data?.records ?? []).filter(
+        (row) =>
+          !needle ||
+          row.label.toLowerCase().includes(needle) ||
+          centsToInput(row.amountCents).includes(needle),
+      ),
+    [data, needle],
+  );
+  const shownWaiting = useMemo(
+    () =>
+      (data?.waiting ?? []).filter(
+        (row) =>
+          !needle ||
+          row.label.toLowerCase().includes(needle) ||
+          centsToInput(row.amountCents).includes(needle),
+      ),
+    [data, needle],
+  );
+  const recordSum = (data?.records ?? [])
+    .filter((row) => records.has(`${row.type}:${row.id}`))
+    .reduce((sum, row) => sum + BigInt(row.amountCents), BigInt(0));
+  const paymentSum = (data?.waiting ?? [])
+    .filter((row) => payments.has(row.id))
+    .reduce((sum, row) => sum + BigInt(row.amountCents), BigInt(0));
   const fee = paymentSum - target;
 
   const done = (message: string) => {
@@ -99,7 +134,11 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                   <h3 className="mb-2 text-sm font-semibold text-fg">Same amount</h3>
                   <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                     {data.suggestions.map((suggestion) => (
-                      <li key={suggestion.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm" data-testid="pick-suggestion">
+                      <li
+                        key={suggestion.key}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                        data-testid="pick-suggestion"
+                      >
                         <span className="min-w-0">
                           <span className="block font-medium text-fg">{suggestion.title}</span>
                           {suggestion.parts.map((part) => (
@@ -107,9 +146,16 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                               {part}
                             </span>
                           ))}
-                          <span className="block text-2xs text-fg-muted">{suggestion.reasons.join(', ')}</span>
+                          <span className="block text-2xs text-fg-muted">
+                            {suggestion.reasons.join(', ')}
+                          </span>
                         </span>
-                        <Button size="sm" leadingIcon={<Check aria-hidden />} loading={pending} onClick={() => run(choiceInput(suggestion.choice), `Matched: ${suggestion.title}`)}>
+                        <Button
+                          size="sm"
+                          leadingIcon={<Check aria-hidden />}
+                          loading={pending}
+                          onClick={() => run(choiceInput(suggestion.choice), `Matched: ${suggestion.title}`)}
+                        >
                           Match
                         </Button>
                       </li>
@@ -117,13 +163,25 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                   </ul>
                 </section>
               ) : (
-                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-fg-secondary">Nothing in Ledger has exactly this amount near this date. Pick records below that add up to it, or close this and create it from the line.</p>
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-fg-secondary">
+                  Nothing in Ledger has exactly this amount near this date. Pick records below that add up to
+                  it, or close this and create it from the line.
+                </p>
               )}
               <Field label="Find a record">
-                {({ inputId }) => <Input id={inputId} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Number, name or amount" />}
+                {({ inputId }) => (
+                  <Input
+                    id={inputId}
+                    value={q}
+                    onChange={(event) => setQ(event.target.value)}
+                    placeholder="Number, name or amount"
+                  />
+                )}
               </Field>
               <section aria-label="Records near this date">
-                <h3 className="mb-2 text-sm font-semibold text-fg">{target > BigInt(0) ? 'Money in' : 'Money out'} recorded in Ledger, 30 days either side</h3>
+                <h3 className="mb-2 text-sm font-semibold text-fg">
+                  {target > BigInt(0) ? 'Money in' : 'Money out'} recorded in Ledger, 30 days either side
+                </h3>
                 {shownRecords.length === 0 ? (
                   <p className="text-sm text-fg-muted">None that is not matched already.</p>
                 ) : (
@@ -133,7 +191,13 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                       return (
                         <li key={key}>
                           <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-hover">
-                            <Checkbox checked={records.has(key)} onCheckedChange={(value) => setRecords((current) => toggle(current, key, value === true))} aria-label={`Pick ${row.label}`} />
+                            <Checkbox
+                              checked={records.has(key)}
+                              onCheckedChange={(value) =>
+                                setRecords((current) => toggle(current, key, value === true))
+                              }
+                              aria-label={`Pick ${row.label}`}
+                            />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-fg">{row.label}</span>
                               <span className="text-xs text-fg-muted">
@@ -148,18 +212,28 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                   </ul>
                 )}
                 {records.size > 0 ? (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm" aria-live="polite">
+                  <div
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"
+                    aria-live="polite"
+                  >
                     <span className={recordSum === target ? 'text-success-text' : 'text-fg-secondary'}>
                       Picked {lineAmount(recordSum)} of {lineAmount(target)}
-                      {recordSum !== target ? `, ${formatCents(recordSum > target ? recordSum - target : target - recordSum)} ${(recordSum > target) === (target > BigInt(0)) ? 'too much' : 'to go'}` : ', the same'}
+                      {recordSum !== target
+                        ? `, ${formatCents(recordSum > target ? recordSum - target : target - recordSum)} ${recordSum > target === target > BigInt(0) ? 'too much' : 'to go'}`
+                        : ', the same'}
                     </span>
                     <Button
                       size="sm"
                       disabled={recordSum !== target}
                       loading={pending}
                       onClick={() => {
-                        const items = (data.records ?? []).filter((row) => records.has(`${row.type}:${row.id}`)).map((row) => ({ type: row.type, id: row.id }));
-                        run({ kind: 'records', items }, `Matched ${items.length} ${items.length === 1 ? 'record' : 'records'}`);
+                        const items = (data.records ?? [])
+                          .filter((row) => records.has(`${row.type}:${row.id}`))
+                          .map((row) => ({ type: row.type, id: row.id }));
+                        run(
+                          { kind: 'records', items },
+                          `Matched ${items.length} ${items.length === 1 ? 'record' : 'records'}`,
+                        );
                       }}
                     >
                       Match these
@@ -170,7 +244,10 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
               {data.line.accountKind === 'bank' && target > BigInt(0) ? (
                 <section aria-label="Payments waiting to be deposited">
                   <h3 className="mb-1 text-sm font-semibold text-fg">Payments waiting to be deposited</h3>
-                  <p className="mb-2 text-xs text-fg-muted">Pick the payments that went to the bank together. If the bank got less, the difference is the card or bank fee.</p>
+                  <p className="mb-2 text-xs text-fg-muted">
+                    Pick the payments that went to the bank together. If the bank got less, the difference is
+                    the card or bank fee.
+                  </p>
                   {shownWaiting.length === 0 ? (
                     <p className="text-sm text-fg-muted">No payment is waiting to be deposited.</p>
                   ) : (
@@ -178,7 +255,13 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                       {shownWaiting.map((row) => (
                         <li key={row.id}>
                           <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-hover">
-                            <Checkbox checked={payments.has(row.id)} onCheckedChange={(value) => setPayments((current) => toggle(current, row.id, value === true))} aria-label={`Pick ${row.label}`} />
+                            <Checkbox
+                              checked={payments.has(row.id)}
+                              onCheckedChange={(value) =>
+                                setPayments((current) => toggle(current, row.id, value === true))
+                              }
+                              aria-label={`Pick ${row.label}`}
+                            />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-fg">{row.label}</span>
                               <span className="text-xs text-fg-muted">{formatIsoDate(row.date)}</span>
@@ -193,11 +276,26 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                     <div className="mt-2 flex flex-col gap-2 text-sm" aria-live="polite">
                       <span className={fee >= BigInt(0) ? 'text-fg' : 'text-fg-secondary'}>
                         Payments {formatCents(paymentSum)}. The bank got {formatCents(target)}.{' '}
-                        {fee > BigInt(0) ? `The ${formatCents(fee)} gap is recorded as a fee.` : fee === BigInt(0) ? 'Exactly the same.' : `Pick ${formatCents(-fee)} more.`}
+                        {fee > BigInt(0)
+                          ? `The ${formatCents(fee)} gap is recorded as a fee.`
+                          : fee === BigInt(0)
+                            ? 'Exactly the same.'
+                            : `Pick ${formatCents(-fee)} more.`}
                       </span>
                       {fee > BigInt(0) ? (
                         <Field label="Fee account">
-                          {({ inputId }) => <GridSelect id={inputId} value={feeAccountId} onValueChange={setFeeAccountId} options={data.expenseAccounts.map((row) => ({ value: row.id, label: row.label }))} aria-label="Fee account" />}
+                          {({ inputId }) => (
+                            <GridSelect
+                              id={inputId}
+                              value={feeAccountId}
+                              onValueChange={setFeeAccountId}
+                              options={data.expenseAccounts.map((row) => ({
+                                value: row.id,
+                                label: row.label,
+                              }))}
+                              aria-label="Fee account"
+                            />
+                          )}
                         </Field>
                       ) : null}
                       <Button
@@ -205,9 +303,21 @@ export function PickDialog({ line, onClose }: { readonly line: BankLineDto; read
                         className="self-end"
                         disabled={fee < BigInt(0)}
                         loading={pending}
-                        onClick={() => run({ kind: 'payments', paymentIds: [...payments], fee: centsToInput(fee), feeAccountId: fee > BigInt(0) ? (feeAccountId ?? null) : null }, 'Deposit made and matched')}
+                        onClick={() =>
+                          run(
+                            {
+                              kind: 'payments',
+                              paymentIds: [...payments],
+                              fee: centsToInput(fee),
+                              feeAccountId: fee > BigInt(0) ? (feeAccountId ?? null) : null,
+                            },
+                            'Deposit made and matched',
+                          )
+                        }
                       >
-                        {fee > BigInt(0) ? `Deposit them with a ${formatCents(fee)} fee` : 'Deposit them and match'}
+                        {fee > BigInt(0)
+                          ? `Deposit them with a ${formatCents(fee)} fee`
+                          : 'Deposit them and match'}
                       </Button>
                     </div>
                   ) : null}

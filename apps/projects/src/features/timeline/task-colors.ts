@@ -13,7 +13,11 @@ export const PRIORITY_LABEL_COLORS: Readonly<Record<Priority, LabelColor>> = {
   none: 'gray',
 };
 
-export function taskColor(task: Pick<TaskSummary, 'statusId' | 'priority'>, colorBy: ColorBy, statusById: ReadonlyMap<string, StatusDTO>): LabelColor {
+export function taskColor(
+  task: Pick<TaskSummary, 'statusId' | 'priority'>,
+  colorBy: ColorBy,
+  statusById: ReadonlyMap<string, StatusDTO>,
+): LabelColor {
   if (colorBy === 'priority') return PRIORITY_LABEL_COLORS[task.priority];
   return toLabelColor(statusById.get(task.statusId)?.color, 'blue');
 }

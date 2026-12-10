@@ -56,13 +56,19 @@ export function refusalWords(refusal: Exclude<ApprovalRefusal, null>): string {
 
 /** The line shown on the approvals screens about the rule. */
 export function approvalRuleWords(facts: Pick<ApprovalFacts, 'separateApproval' | 'approverCount'>): string {
-  if (!facts.separateApproval) return 'Anyone who can approve bills may approve their own, and pay what they approved.';
+  if (!facts.separateApproval)
+    return 'Anyone who can approve bills may approve their own, and pay what they approved.';
   if (facts.approverCount <= 1) return 'You are the only approver. Ledger lets you approve your own bills.';
   return `${facts.approverCount} people can approve bills, so the person who enters a bill never approves it, and the person who approves it never pays it alone.`;
 }
 
 /** True when the auto approve rule approves this bill on entry (4.7.1). Vendor credits never auto approve. */
-export function autoApproves(input: { readonly kind: BillKind; readonly totalCents: Cents; readonly limitCents: Cents | null; readonly vendorAutoApprove: boolean }): boolean {
+export function autoApproves(input: {
+  readonly kind: BillKind;
+  readonly totalCents: Cents;
+  readonly limitCents: Cents | null;
+  readonly vendorAutoApprove: boolean;
+}): boolean {
   if (input.kind !== 'bill' || !input.vendorAutoApprove || input.limitCents === null) return false;
   return input.totalCents > ZERO && input.totalCents < input.limitCents;
 }
@@ -90,14 +96,22 @@ export function billLineAmount(line: BillLineAmountInput): Cents | null {
 }
 
 /** The status of a posted bill or vendor credit from its stored amounts (4.7.1). Drafts and voids stay as they are. */
-export function billStatusFor(input: { readonly status: BillStatus; readonly balanceCents: Cents; readonly payOn: string | null }): BillStatus {
+export function billStatusFor(input: {
+  readonly status: BillStatus;
+  readonly balanceCents: Cents;
+  readonly payOn: string | null;
+}): BillStatus {
   if (input.status === 'draft' || input.status === 'void') return input.status;
   if (input.balanceCents <= ZERO) return 'paid';
   return input.payOn ? 'scheduled' : 'approved';
 }
 
 /** The date a bill should be paid by: its pay date, else its due date, else its bill date. */
-export function payDateOf(bill: { readonly payOn: string | null; readonly dueDate: string | null; readonly billDate: string }): string {
+export function payDateOf(bill: {
+  readonly payOn: string | null;
+  readonly dueDate: string | null;
+  readonly billDate: string;
+}): string {
   return bill.payOn ?? bill.dueDate ?? bill.billDate;
 }
 
@@ -105,7 +119,9 @@ export function payDateOf(bill: { readonly payOn: string | null; readonly dueDat
  * One bill payment per vendor per pay date (SPEC 6 `/bills/pay`): picked bills grouped by vendor,
  * in the order the vendors first appear.
  */
-export function groupForPayRun<T extends { readonly vendorId: string }>(picked: readonly T[]): { readonly vendorId: string; readonly bills: readonly T[] }[] {
+export function groupForPayRun<T extends { readonly vendorId: string }>(
+  picked: readonly T[],
+): { readonly vendorId: string; readonly bills: readonly T[] }[] {
   const groups = new Map<string, T[]>();
   for (const row of picked) {
     const found = groups.get(row.vendorId);

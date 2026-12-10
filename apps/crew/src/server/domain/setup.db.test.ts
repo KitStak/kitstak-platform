@@ -30,9 +30,20 @@ describe.skipIf(!ready)('Crew setup rows', () => {
   it('makes settings and one default Main site, once', async () => {
     const first = await ensureSetup(admin.orgId, { timezone: 'America/Denver' });
     const again = await ensureSetup(admin.orgId, { timezone: 'Europe/Paris' });
-    expect(first.defaultSite).toMatchObject({ code: 'MAIN', name: 'Main site', timezone: 'America/Denver', isDefault: true, weekStart: 0 });
+    expect(first.defaultSite).toMatchObject({
+      code: 'MAIN',
+      name: 'Main site',
+      timezone: 'America/Denver',
+      isDefault: true,
+      weekStart: 0,
+    });
     expect(again.defaultSite.id).toBe(first.defaultSite.id);
-    expect(first.settings).toMatchObject({ defaultMemberRole: 'none', pinLength: 4, fenceMode: 'flag', numberPrefixTemp: 'T-' });
+    expect(first.settings).toMatchObject({
+      defaultMemberRole: 'none',
+      pinLength: 4,
+      fenceMode: 'flag',
+      numberPrefixTemp: 'T-',
+    });
     expect(await listSites(admin.orgId)).toHaveLength(1);
   });
 
@@ -41,20 +52,40 @@ describe.skipIf(!ready)('Crew setup rows', () => {
     expect(await whoRunsCrew(admin)).toMatchObject({ hasOwner: false, canClaim: true });
     await expect(claimCrewOwnership(member)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await claimCrewOwnership(admin)).role).toBe('owner');
-    expect(await freshCrewAccess(admin)).toMatchObject({ role: 'owner', source: 'explicit', canSeePay: true });
-    expect(await whoRunsCrew(member)).toMatchObject({ hasOwner: true, canClaim: false, ownerNames: ['Setup Admin'] });
-    const log = await org.query<{ verb: string }>("select verb from crew.activity where org_id = $1 and entity_type = 'member_role'", [org.orgId]);
+    expect(await freshCrewAccess(admin)).toMatchObject({
+      role: 'owner',
+      source: 'explicit',
+      canSeePay: true,
+    });
+    expect(await whoRunsCrew(member)).toMatchObject({
+      hasOwner: true,
+      canClaim: false,
+      ownerNames: ['Setup Admin'],
+    });
+    const log = await org.query<{ verb: string }>(
+      "select verb from crew.activity where org_id = $1 and entity_type = 'member_role'",
+      [org.orgId],
+    );
     expect(log.map((row) => row.verb)).toEqual(['role.changed']);
   });
 
   it('adds temp_agency to a vendor that already exists instead of making a second one', async () => {
-    await org.query("insert into core.vendors (org_id, name, kinds) values ($1, 'Brightway Staffing', '{supplier}')", [org.orgId]);
-    const result = await withOrg(admin.orgId, () => inTx((tx) => upsertVendorKind(tx, admin, { name: '  brightway staffing ', kind: 'temp_agency' })));
+    await org.query(
+      "insert into core.vendors (org_id, name, kinds) values ($1, 'Brightway Staffing', '{supplier}')",
+      [org.orgId],
+    );
+    const result = await withOrg(admin.orgId, () =>
+      inTx((tx) => upsertVendorKind(tx, admin, { name: '  brightway staffing ', kind: 'temp_agency' })),
+    );
     expect(result.created).toBe(false);
     expect(result.vendor.kinds).toEqual(['supplier', 'temp_agency']);
-    const again = await withOrg(admin.orgId, () => inTx((tx) => upsertVendorKind(tx, admin, { name: 'Brightway Staffing', kind: 'temp_agency' })));
+    const again = await withOrg(admin.orgId, () =>
+      inTx((tx) => upsertVendorKind(tx, admin, { name: 'Brightway Staffing', kind: 'temp_agency' })),
+    );
     expect(again.created).toBe(false);
-    const made = await withOrg(admin.orgId, () => inTx((tx) => upsertVendorKind(tx, admin, { name: 'Coastline Staffing', kind: 'temp_agency' })));
+    const made = await withOrg(admin.orgId, () =>
+      inTx((tx) => upsertVendorKind(tx, admin, { name: 'Coastline Staffing', kind: 'temp_agency' })),
+    );
     expect(made).toMatchObject({ created: true, vendor: { kinds: ['temp_agency'] } });
     expect(await org.query('select 1 from core.vendors where org_id = $1', [org.orgId])).toHaveLength(2);
   });
@@ -69,7 +100,10 @@ describe.skipIf(!ready)('Crew setup rows', () => {
       ['KS2', false],
       ['MAIN', false],
     ]);
-    const counts = await org.query<{ areas: number; rules: number }>('select (select count(*)::int from crew.areas where org_id = $1) as areas, (select count(*)::int from crew.site_rules where org_id = $1) as rules', [org.orgId]);
+    const counts = await org.query<{ areas: number; rules: number }>(
+      'select (select count(*)::int from crew.areas where org_id = $1) as areas, (select count(*)::int from crew.site_rules where org_id = $1) as rules',
+      [org.orgId],
+    );
     expect(counts[0]).toEqual({ areas: 10, rules: 2 });
   });
 });

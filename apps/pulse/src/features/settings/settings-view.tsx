@@ -15,7 +15,13 @@ import type { SettingsDTO } from '@/lib/types';
 import type { SampleStateDTO } from '@/server/domain/sample';
 import { CostRulesSection, GeneralSection, LaborDefaultsSection } from './sections/forms';
 import { CatalogsSection, JobTypesSection, SitesSection } from './sections/lists';
-import { DangerSection, DevicesSection, MathSection, NotificationsSection, SampleDataSection } from './sections/more';
+import {
+  DangerSection,
+  DevicesSection,
+  MathSection,
+  NotificationsSection,
+  SampleDataSection,
+} from './sections/more';
 import { PeopleSection } from './sections/people';
 import { SETTINGS_SECTIONS, SettingsFrame } from './settings-frame';
 
@@ -43,47 +49,57 @@ export function SettingsView({
 
   return (
     <SettingsFrame active={active}>
-        {active === 'general' ? <GeneralSection settings={settings} canEdit={canEdit} /> : null}
-        {active === 'sites' ? <SitesSection canEdit={canEdit} /> : null}
-        {active === 'job-types' ? <JobTypesSection canEdit={shell.can('job:manage')} /> : null}
-        {active === 'labor' ? <LaborDefaultsSection settings={settings} canEdit={canEdit} /> : null}
-        {active === 'cost-rules' ? <CostRulesSection settings={settings} canEdit={canEdit} /> : null}
-        {active === 'people' ? (
-          canRoles ? (
-            <div className="flex flex-col gap-4">
-              {PULSE_SEATS ? (
-                <p className="rounded-lg border border-border-subtle bg-sunken px-4 py-3 text-sm text-fg-secondary" data-testid="pulse-seat-rule">
-                  Pulse is one flat price for up to {PULSE_SEATS} seats. A seat is one person on your team who can sign in.{' '}
-                  <Link href={routes.settings('plan')} className="font-medium text-fg underline underline-offset-2 hover:text-primary">
-                    See your plan
-                  </Link>
-                </p>
-              ) : null}
-              <PeopleSection settings={settings} canEdit={canRoles} />
-            </div>
-          ) : (
-            <Panel title="People and roles">
-              <p className="text-sm text-fg-secondary" data-testid="people-admin-only">
-                Only an admin or the owner of this workspace can see who uses Pulse and change roles. Ask one of them if you need a different role or need to see money.
+      {active === 'general' ? <GeneralSection settings={settings} canEdit={canEdit} /> : null}
+      {active === 'sites' ? <SitesSection canEdit={canEdit} /> : null}
+      {active === 'job-types' ? <JobTypesSection canEdit={shell.can('job:manage')} /> : null}
+      {active === 'labor' ? <LaborDefaultsSection settings={settings} canEdit={canEdit} /> : null}
+      {active === 'cost-rules' ? <CostRulesSection settings={settings} canEdit={canEdit} /> : null}
+      {active === 'people' ? (
+        canRoles ? (
+          <div className="flex flex-col gap-4">
+            {PULSE_SEATS ? (
+              <p
+                className="rounded-lg border border-border-subtle bg-sunken px-4 py-3 text-sm text-fg-secondary"
+                data-testid="pulse-seat-rule"
+              >
+                Pulse is one flat price for up to {PULSE_SEATS} seats. A seat is one person on your team who
+                can sign in.{' '}
+                <Link
+                  href={routes.settings('plan')}
+                  className="font-medium text-fg underline underline-offset-2 hover:text-primary"
+                >
+                  See your plan
+                </Link>
               </p>
-            </Panel>
-          )
-        ) : null}
-        {active === 'plan' ? (
-          planCard ?? (
+            ) : null}
+            <PeopleSection settings={settings} canEdit={canRoles} />
+          </div>
+        ) : (
+          <Panel title="People and roles">
+            <p className="text-sm text-fg-secondary" data-testid="people-admin-only">
+              Only an admin or the owner of this workspace can see who uses Pulse and change roles. Ask one of
+              them if you need a different role or need to see money.
+            </p>
+          </Panel>
+        )
+      ) : null}
+      {active === 'plan'
+        ? (planCard ?? (
             <Panel title="Plan and payment">
               <p className="text-sm text-fg-secondary" data-testid="plan-unavailable">
                 We could not load your plan right now. Open Billing in the Portal to see it.
               </p>
             </Panel>
-          )
-        ) : null}
-        {active === 'catalogs' ? <CatalogsSection canEdit={shell.can('job:manage')} seesMoney={shell.seesMoney} /> : null}
-        {active === 'notifications' ? <NotificationsSection /> : null}
-        {active === 'devices' ? <DevicesSection /> : null}
-        {active === 'sample-data' ? <SampleDataSection initial={initialSample} canManage={canSample} /> : null}
-        {active === 'danger' ? <DangerSection sample={initialSample} canManageSample={canSample} /> : null}
-        {active === 'math' ? <MathSection /> : null}
+          ))
+        : null}
+      {active === 'catalogs' ? (
+        <CatalogsSection canEdit={shell.can('job:manage')} seesMoney={shell.seesMoney} />
+      ) : null}
+      {active === 'notifications' ? <NotificationsSection /> : null}
+      {active === 'devices' ? <DevicesSection /> : null}
+      {active === 'sample-data' ? <SampleDataSection initial={initialSample} canManage={canSample} /> : null}
+      {active === 'danger' ? <DangerSection sample={initialSample} canManageSample={canSample} /> : null}
+      {active === 'math' ? <MathSection /> : null}
     </SettingsFrame>
   );
 }

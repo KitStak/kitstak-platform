@@ -26,27 +26,27 @@ Setup hours and time not on a job count the same way they do in Pulse, so the pl
 
 ## An example
 
-| Line | Value |
-| --- | --- |
-| Units planned | 1,200 kits |
-| Target pace | 20 kits per person per hour |
-| Direct hours | 60 |
-| Setup and time not on a job | 8 |
-| Hours needed | 68 |
-| Shift length | 8 hours |
-| People needed | 9 |
-| People scheduled | 7 |
-| Gap | 2 people short |
+| Line                        | Value                       |
+| --------------------------- | --------------------------- |
+| Units planned               | 1,200 kits                  |
+| Target pace                 | 20 kits per person per hour |
+| Direct hours                | 60                          |
+| Setup and time not on a job | 8                           |
+| Hours needed                | 68                          |
+| Shift length                | 8 hours                     |
+| People needed               | 9                           |
+| People scheduled            | 7                           |
+| Gap                         | 2 people short              |
 
 ## Where the numbers come from
 
-| Number | Source |
-| --- | --- |
-| Planned units and due dates | Projects programs and builds. |
-| Warehouse work | WMS work orders, inbound receipts and order volume due. |
-| Target pace and setup | Pulse target pace and actual units per person per hour. |
-| Early warning | CRM won deals with a start date, like three new programs in January. |
-| People scheduled | The Crew schedule. |
+| Number                      | Source                                                               |
+| --------------------------- | -------------------------------------------------------------------- |
+| Planned units and due dates | Projects programs and builds.                                        |
+| Warehouse work              | WMS work orders, inbound receipts and order volume due.              |
+| Target pace and setup       | Pulse target pace and actual units per person per hour.              |
+| Early warning               | CRM won deals with a start date, like three new programs in January. |
+| People scheduled            | The Crew schedule.                                                   |
 
 Each source is optional. With none of them, you type the planned units yourself.
 

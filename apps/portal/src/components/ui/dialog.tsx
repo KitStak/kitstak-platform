@@ -70,11 +70,25 @@ export const DialogDescription = forwardRef<
   ElementRef<typeof DialogPrimitive.Description>,
   ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
 >(function DialogDescription({ className, ...props }, ref) {
-  return <DialogPrimitive.Description ref={ref} className={cn('mt-1 text-sm text-fg-secondary', className)} {...props} />;
+  return (
+    <DialogPrimitive.Description
+      ref={ref}
+      className={cn('mt-1 text-sm text-fg-secondary', className)}
+      {...props}
+    />
+  );
 });
 
-export function DialogFooter({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DialogFooter({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <div className={cn('mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}>{children}</div>
+    <div className={cn('mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}>
+      {children}
+    </div>
   );
 }

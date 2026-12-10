@@ -18,13 +18,13 @@ Open **CRM > Duplicates** in the top bar. Pick the **Contacts** or **Accounts** 
 
 ## How matches are found
 
-| Board | Reason | Confidence |
-| --- | --- | --- |
-| Contacts | **Same email address** | **High confidence** |
+| Board    | Reason                                            | Confidence          |
+| -------- | ------------------------------------------------- | ------------------- |
+| Contacts | **Same email address**                            | **High confidence** |
 | Contacts | **Same name** at the same account or email domain | **High confidence** |
-| Contacts | **Same name** only | **Possible** |
-| Accounts | **Same website domain** | **High confidence** |
-| Accounts | **Same name** | **High confidence** |
+| Contacts | **Same name** only                                | **Possible**        |
+| Accounts | **Same website domain**                           | **High confidence** |
+| Accounts | **Same name**                                     | **High confidence** |
 
 Name matches are not suggested when other details clearly disagree. For a **Possible** match, only the name matches. Nothing is selected for merging until you tick a duplicate.
 

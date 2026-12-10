@@ -61,7 +61,10 @@ export function invalidateCrmCache(orgId: string): void {
 }
 
 /** Cheap change stamp for a set of boards: live item count + latest item update. */
-export async function boardsVersion(ctx: ServiceContext, boardIds: readonly (string | null | undefined)[]): Promise<string> {
+export async function boardsVersion(
+  ctx: ServiceContext,
+  boardIds: readonly (string | null | undefined)[],
+): Promise<string> {
   const ids = [...new Set(boardIds.filter((id): id is string => Boolean(id)))];
   if (ids.length === 0) return 'none';
   const rows = await ctx.db

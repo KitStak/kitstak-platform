@@ -11,7 +11,11 @@ export async function syncNowAction(input: z.input<typeof syncSchema>) {
 }
 
 const linkSiteSchema = z
-  .object({ siteId: z.string().uuid(), pulseSiteId: z.string().uuid().nullable(), wmsWarehouseId: z.string().min(1).max(64).nullable() })
+  .object({
+    siteId: z.string().uuid(),
+    pulseSiteId: z.string().uuid().nullable(),
+    wmsWarehouseId: z.string().min(1).max(64).nullable(),
+  })
   .strict();
 export async function linkSiteAction(input: z.input<typeof linkSiteSchema>) {
   return runAction(linkSiteSchema, input, async (data, ctx) => {
@@ -20,7 +24,9 @@ export async function linkSiteAction(input: z.input<typeof linkSiteSchema>) {
   });
 }
 
-const linkPersonSchema = z.object({ personId: z.string().uuid(), wmsUserId: z.string().min(1).max(64).nullable() }).strict();
+const linkPersonSchema = z
+  .object({ personId: z.string().uuid(), wmsUserId: z.string().min(1).max(64).nullable() })
+  .strict();
 export async function linkPersonToWmsAction(input: z.input<typeof linkPersonSchema>) {
   return runAction(linkPersonSchema, input, async (data, ctx) => {
     await linkPersonToWms(ctx, data);

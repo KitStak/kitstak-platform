@@ -59,10 +59,7 @@ async function Hub() {
 
   return (
     <div className="pb-8">
-      <PageHeader
-        breadcrumbs={[{ label: 'Data import' }]}
-        title="Data import"
-      />
+      <PageHeader breadcrumbs={[{ label: 'Data import' }]} title="Data import" />
       <div className="grid gap-6 px-6 pt-4 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section aria-labelledby="entities" className="space-y-4">
           <h2 id="entities" className="text-sm font-semibold text-foreground">

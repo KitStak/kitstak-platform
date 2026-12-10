@@ -1,5 +1,5 @@
 ---
-title: "Open an item: updates, files and activity"
+title: 'Open an item: updates, files and activity'
 description: Use the item panel to post updates with mentions, reply and react, attach and preview files, see every field and read the item's activity log.
 section: Items and columns
 order: 70
@@ -18,12 +18,12 @@ The header shows the board and group the item is in. Select the group name to ju
 
 ## Panel tabs
 
-| Tab | What it holds |
-| --- | --- |
-| **Updates** | The conversation, with replies, reactions and pinned updates. The tab shows how many there are, when there are any |
-| **Files** | Every file on the item, from updates and file columns |
-| **Activity log** | Every change to the item, who made it and when |
-| Item card (for example **Deal card**) | Every field of the item, its subitems and the items that link to it |
+| Tab                                    | What it holds                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Updates**                            | The conversation, with replies, reactions and pinned updates. The tab shows how many there are, when there are any                       |
+| **Files**                              | Every file on the item, from updates and file columns                                                                                    |
+| **Activity log**                       | Every change to the item, who made it and when                                                                                           |
+| Item card (for example **Deal card**)  | Every field of the item, its subitems and the items that link to it                                                                      |
 | **Projects**, **Programs**, **Profit** | Work in other KitStak apps, when your plan includes them. See [Link CRM records to other KitStak apps](/docs/crm/connected-kitstak-apps) |
 
 ## Post an update
@@ -78,15 +78,15 @@ Subscribers are the people who follow the item: those in its people columns, its
 
 ## The item menu
 
-| Item | What it does |
-| --- | --- |
-| **Copy link** | Copies a link to the item |
-| **Open in new tab** | Opens the item in a new tab |
-| **Print** | Prints the item |
-| **Expand to full page** | Shows the panel full width |
-| **Duplicate** (for example **Duplicate deal**) | Copies the item |
-| **Move to group**, **Move to board** | Moves the item |
-| **Archive**, **Delete** | Takes the item off the board |
+| Item                                           | What it does                 |
+| ---------------------------------------------- | ---------------------------- |
+| **Copy link**                                  | Copies a link to the item    |
+| **Open in new tab**                            | Opens the item in a new tab  |
+| **Print**                                      | Prints the item              |
+| **Expand to full page**                        | Shows the panel full width   |
+| **Duplicate** (for example **Duplicate deal**) | Copies the item              |
+| **Move to group**, **Move to board**           | Moves the item               |
+| **Archive**, **Delete**                        | Takes the item off the board |
 
 On CRM boards, the header also shows **Convert** on leads, **Open 360 view** on contacts and accounts, and **Log activity** on contacts, accounts and deals. See [Convert a lead](/docs/crm/convert-a-lead) and [Account and contact 360 pages](/docs/crm/account-and-contact-pages).
 

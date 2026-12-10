@@ -20,7 +20,14 @@ import { logActivity } from '../activity';
 import { applyTaskUpdate } from '../tasks';
 import { calendarFor, centsOut, loadOrgCalendar, todayInZone } from './_program';
 import { requireProgram, seesMoneyFor } from './access';
-import { cancelBuilds, closeShortIn, copyDay, requireContainer, splitBuildIn, type BuildContainer } from './builds';
+import {
+  cancelBuilds,
+  closeShortIn,
+  copyDay,
+  requireContainer,
+  splitBuildIn,
+  type BuildContainer,
+} from './builds';
 import { emitProgramsChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, programLocks } from './locks';
@@ -39,9 +46,18 @@ interface RunRaw {
   std_minutes: string | null;
 }
 
-async function runBuilds(executor: Executor, ctx: DomainContext, containerIds: readonly string[], from: IsoDate, to: IsoDate): Promise<RunRaw[]> {
+async function runBuilds(
+  executor: Executor,
+  ctx: DomainContext,
+  containerIds: readonly string[],
+  from: IsoDate,
+  to: IsoDate,
+): Promise<RunRaw[]> {
   if (containerIds.length === 0) return [];
-  const list = sql.join(containerIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    containerIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const result = await executor.execute(
     sql`select b.task_id::text as id, b.container_id::text as container_id, b.build_date::text as build_date, b.schedule_id::text as schedule_id,
                sc.name as schedule_name, s.category, b.planned_qty::text as planned_qty, b.built_qty::text as built_qty, b.closed_short,
@@ -84,19 +100,36 @@ function toRuns(programKey: string, rows: readonly RunRaw[], hidden: boolean): R
     cancelled: run.cancelled,
     plannedUnits: run.plannedUnits,
     builtUnits: run.builtUnits,
-    revenueCents: centsOut(run.buildIds.reduce((sum, id) => sum + (revenue.get(id) ?? ZERO), ZERO), hidden),
+    revenueCents: centsOut(
+      run.buildIds.reduce((sum, id) => sum + (revenue.get(id) ?? ZERO), ZERO),
+      hidden,
+    ),
     buildIds: run.buildIds,
   }));
 }
 
 /** Runs of one container over a range with money hidden (the sweep's run triggers read these). */
-export async function runsOfContainer(executor: Executor, ctx: DomainContext, container: { readonly id: string; readonly key: string }, from: IsoDate, to: IsoDate): Promise<RunDTO[]> {
+export async function runsOfContainer(
+  executor: Executor,
+  ctx: DomainContext,
+  container: { readonly id: string; readonly key: string },
+  from: IsoDate,
+  to: IsoDate,
+): Promise<RunDTO[]> {
   return toRuns(container.key, await runBuilds(executor, ctx, [container.id], from, to), true);
 }
 
-export async function listRuns(ctx: DomainContext, key: string, range: { readonly from: IsoDate; readonly to: IsoDate }): Promise<RunDTO[]> {
+export async function listRuns(
+  ctx: DomainContext,
+  key: string,
+  range: { readonly from: IsoDate; readonly to: IsoDate },
+): Promise<RunDTO[]> {
   const container = await requireContainer(ctx, key);
-  return toRuns(container.project.key, await runBuilds(db, ctx, [container.project.id], range.from, range.to), !container.seesMoney);
+  return toRuns(
+    container.project.key,
+    await runBuilds(db, ctx, [container.project.id], range.from, range.to),
+    !container.seesMoney,
+  );
 }
 
 function parse(runId: string): { scheduleId: string | null; date: IsoDate } {
@@ -105,7 +138,12 @@ function parse(runId: string): { scheduleId: string | null; date: IsoDate } {
   return parsed;
 }
 
-async function runTaskIds(executor: Executor, containerId: string, runId: string, options: { readonly openOnly?: boolean } = {}): Promise<string[]> {
+async function runTaskIds(
+  executor: Executor,
+  containerId: string,
+  runId: string,
+  options: { readonly openOnly?: boolean } = {},
+): Promise<string[]> {
   const { scheduleId, date } = parse(runId);
   const schedule = scheduleId ? sql`b.schedule_id = ${scheduleId}::uuid` : sql`b.schedule_id is null`;
   const open = options.openOnly ? sql` and s.category in ('todo', 'in_progress')` : sql``;
@@ -121,7 +159,10 @@ async function containerOfRun(ctx: DomainContext, runId: string, key?: string): 
   const { scheduleId } = parse(runId);
   if (key) return requireContainer(ctx, key, 'build:plan');
   if (scheduleId) {
-    const [schedule] = await db.select({ programId: buildSchedules.programId }).from(buildSchedules).where(and(eq(buildSchedules.id, scheduleId), eq(buildSchedules.orgId, ctx.orgId)));
+    const [schedule] = await db
+      .select({ programId: buildSchedules.programId })
+      .from(buildSchedules)
+      .where(and(eq(buildSchedules.id, scheduleId), eq(buildSchedules.orgId, ctx.orgId)));
     if (!schedule) throw notFound('That run');
     return requireContainer(ctx, schedule.programId, 'build:plan');
   }
@@ -131,13 +172,21 @@ async function containerOfRun(ctx: DomainContext, runId: string, key?: string): 
 export async function getRun(ctx: DomainContext, runId: string, key?: string): Promise<RunDTO> {
   const container = await containerOfRun(ctx, runId, key);
   const { date } = parse(runId);
-  const run = toRuns(container.project.key, await runBuilds(db, ctx, [container.project.id], date, date), !container.seesMoney).find((r) => r.id === runId);
+  const run = toRuns(
+    container.project.key,
+    await runBuilds(db, ctx, [container.project.id], date, date),
+    !container.seesMoney,
+  ).find((r) => r.id === runId);
   if (!run) throw notFound('That run');
   return run;
 }
 
 /** Moves every open build of a run to another day. */
-export async function moveRun(ctx: DomainContext, runId: string, input: { readonly toDate: IsoDate; readonly key?: string }): Promise<{ changed: number }> {
+export async function moveRun(
+  ctx: DomainContext,
+  runId: string,
+  input: { readonly toDate: IsoDate; readonly key?: string },
+): Promise<{ changed: number }> {
   const container = await containerOfRun(ctx, runId, input.key);
   const changed = await db.transaction(async (tx) => {
     const ids = await runTaskIds(tx, container.project.id, runId, { openOnly: true });
@@ -148,28 +197,67 @@ export async function moveRun(ctx: DomainContext, runId: string, input: { readon
     }
     for (const id of ids) {
       const [task] = await tx.select().from(tasks).where(eq(tasks.id, id));
-      if (task) await applyTaskUpdate(tx, ctx, container.project, task, { startDate: input.toDate, dueDate: input.toDate });
+      if (task)
+        await applyTaskUpdate(tx, ctx, container.project, task, {
+          startDate: input.toDate,
+          dueDate: input.toDate,
+        });
     }
-    await logActivity(tx, ctx, { verb: 'run.moved', entityType: 'project', entityId: container.project.id, projectId: container.project.id, before: { runId }, after: { toDate: input.toDate, builds: ids.length } });
+    await logActivity(tx, ctx, {
+      verb: 'run.moved',
+      entityType: 'project',
+      entityId: container.project.id,
+      projectId: container.project.id,
+      before: { runId },
+      after: { toDate: input.toDate, builds: ids.length },
+    });
     return ids.length;
   });
   await emitProgramsChanged(ctx, [container.programId]);
   return { changed };
 }
 
-export async function cancelRun(ctx: DomainContext, runId: string, input: { readonly key?: string } = {}): Promise<{ changed: number }> {
+export async function cancelRun(
+  ctx: DomainContext,
+  runId: string,
+  input: { readonly key?: string } = {},
+): Promise<{ changed: number }> {
   const container = await containerOfRun(ctx, runId, input.key);
   const ids = await runTaskIds(db, container.project.id, runId, { openOnly: true });
   const result = await cancelBuilds(ctx, ids);
-  await db.transaction((tx) => logActivity(tx, ctx, { verb: 'run.cancelled', entityType: 'project', entityId: container.project.id, projectId: container.project.id, after: { runId, builds: result.changed } }));
+  await db.transaction((tx) =>
+    logActivity(tx, ctx, {
+      verb: 'run.cancelled',
+      entityType: 'project',
+      entityId: container.project.id,
+      projectId: container.project.id,
+      after: { runId, builds: result.changed },
+    }),
+  );
   return result;
 }
 
-export async function copyRun(ctx: DomainContext, runId: string, input: { readonly toDates: readonly IsoDate[]; readonly key?: string }): Promise<{ changed: number; createdIds: string[] }> {
+export async function copyRun(
+  ctx: DomainContext,
+  runId: string,
+  input: { readonly toDates: readonly IsoDate[]; readonly key?: string },
+): Promise<{ changed: number; createdIds: string[] }> {
   const container = await containerOfRun(ctx, runId, input.key);
   const { date } = parse(runId);
-  const created = await copyDay(ctx, container.project.key, { fromDate: date, toDates: input.toDates, mode: 'planned' });
-  await db.transaction((tx) => logActivity(tx, ctx, { verb: 'run.copied', entityType: 'project', entityId: container.project.id, projectId: container.project.id, after: { runId, toDates: input.toDates, builds: created.createdIds.length } }));
+  const created = await copyDay(ctx, container.project.key, {
+    fromDate: date,
+    toDates: input.toDates,
+    mode: 'planned',
+  });
+  await db.transaction((tx) =>
+    logActivity(tx, ctx, {
+      verb: 'run.copied',
+      entityType: 'project',
+      entityId: container.project.id,
+      projectId: container.project.id,
+      after: { runId, toDates: input.toDates, builds: created.createdIds.length },
+    }),
+  );
   return { changed: created.createdIds.length, createdIds: created.createdIds };
 }
 
@@ -177,24 +265,50 @@ export async function copyRun(ctx: DomainContext, runId: string, input: { readon
 export async function closeRun(
   ctx: DomainContext,
   runId: string,
-  input: { readonly key?: string; readonly decisions: readonly { readonly buildId: string; readonly action: 'close_short' | 'move_rest' | 'leave_open'; readonly reason?: string; readonly toDate?: IsoDate }[] },
+  input: {
+    readonly key?: string;
+    readonly decisions: readonly {
+      readonly buildId: string;
+      readonly action: 'close_short' | 'move_rest' | 'leave_open';
+      readonly reason?: string;
+      readonly toDate?: IsoDate;
+    }[];
+  },
 ): Promise<{ changed: number; createdIds: string[] }> {
   const container = await containerOfRun(ctx, runId, input.key);
   const { date } = parse(runId);
   const result = await db.transaction(async (tx) => {
     const ids = new Set(await runTaskIds(tx, container.project.id, runId));
-    const calendar = container.programId ? await calendarFor(tx, ctx, container.project, container.settings ?? undefined) : null;
+    const calendar = container.programId
+      ? await calendarFor(tx, ctx, container.project, container.settings ?? undefined)
+      : null;
     const createdIds: string[] = [];
     let changed = 0;
     for (const decision of input.decisions) {
       if (!ids.has(decision.buildId)) throw invalid('That build is not part of this run.');
       if (decision.action === 'leave_open') continue;
-      if (decision.action === 'close_short') await closeShortIn(tx, ctx, container, decision.buildId, decision.reason ?? '');
-      else createdIds.push(await splitBuildIn(tx, ctx, container, decision.buildId, { toDate: decision.toDate ?? (calendar ? nextWorkDay(calendar, date) : date) }));
+      if (decision.action === 'close_short')
+        await closeShortIn(tx, ctx, container, decision.buildId, decision.reason ?? '');
+      else
+        createdIds.push(
+          await splitBuildIn(tx, ctx, container, decision.buildId, {
+            toDate: decision.toDate ?? (calendar ? nextWorkDay(calendar, date) : date),
+          }),
+        );
       changed += 1;
     }
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [date, todayInZone(container.timezone)] });
-    await logActivity(tx, ctx, { verb: 'run.closed', entityType: 'project', entityId: container.project.id, projectId: container.project.id, after: { runId, changed } });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [date, todayInZone(container.timezone)],
+      });
+    await logActivity(tx, ctx, {
+      verb: 'run.closed',
+      entityType: 'project',
+      entityId: container.project.id,
+      projectId: container.project.id,
+      after: { runId, changed },
+    });
     return { changed, createdIds };
   });
   await emitProgramsChanged(ctx, [container.programId]);
@@ -202,7 +316,10 @@ export async function closeRun(
 }
 
 /** Every program's runs for a day, the org capacity, units and estimated hours (Floor today). */
-export async function floorToday(ctx: DomainContext, options: { readonly date?: IsoDate } = {}): Promise<FloorTodayDTO> {
+export async function floorToday(
+  ctx: DomainContext,
+  options: { readonly date?: IsoDate } = {},
+): Promise<FloorTodayDTO> {
   const org = await loadOrgCalendar(db, ctx.orgId);
   const date = options.date ?? todayInZone(org.timezone);
   const rows = await db
@@ -216,10 +333,28 @@ export async function floorToday(ctx: DomainContext, options: { readonly date?: 
     ? await db
         .select()
         .from(projects)
-        .where(and(visibleProjectsWhere(ctx, { kind: 'program' }), sql`${projects.id} in (${sql.join(containerIds.map((id) => sql`${id}::uuid`), sql`, `)})`, isNull(projects.archivedAt)))
+        .where(
+          and(
+            visibleProjectsWhere(ctx, { kind: 'program' }),
+            sql`${projects.id} in (${sql.join(
+              containerIds.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`,
+            isNull(projects.archivedAt),
+          ),
+        )
     : [];
-  const money = await seesMoneyFor(ctx, visible.map((p) => p.id));
-  const raw = await runBuilds(db, ctx, visible.map((p) => p.id), date, date);
+  const money = await seesMoneyFor(
+    ctx,
+    visible.map((p) => p.id),
+  );
+  const raw = await runBuilds(
+    db,
+    ctx,
+    visible.map((p) => p.id),
+    date,
+    date,
+  );
   const unitTotals = new Map<string, bigint>();
   let totalBuilds = 0;
   let totalDone = 0;
@@ -264,7 +399,10 @@ export async function floorToday(ctx: DomainContext, options: { readonly date?: 
     totals: {
       builds: totalBuilds,
       done: totalDone,
-      plannedUnitsByUnit: [...unitTotals.entries()].map(([unit, units]) => ({ unit, units: fromScaled(units, 3) })),
+      plannedUnitsByUnit: [...unitTotals.entries()].map(([unit, units]) => ({
+        unit,
+        units: fromScaled(units, 3),
+      })),
       estHours: anyMinutes ? fromScaled((totalMinutes * BigInt(100)) / BigInt(60000), 2) : null,
     },
   };

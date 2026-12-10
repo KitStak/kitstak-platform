@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { healthHint, healthProgressTone, projectHealth, type HealthSubject } from './health';
 
-const base: HealthSubject = { health: 'on_track', status: 'active', startDate: '2026-11-01', dueDate: '2026-12-01', progress: { percent: 0 } };
+const base: HealthSubject = {
+  health: 'on_track',
+  status: 'active',
+  startDate: '2026-11-01',
+  dueDate: '2026-12-01',
+  progress: { percent: 0 },
+};
 
 describe('projectHealth', () => {
   it('is the owner health, with no hint when the numbers agree', () => {
@@ -25,13 +31,19 @@ describe('projectHealth', () => {
   });
 
   it('has nothing to compare before the start date, without dates, or once finished', () => {
-    expect(projectHealth({ ...base, startDate: '2026-12-01', dueDate: '2027-01-01' }, '2026-11-13').expected).toBeNull();
+    expect(
+      projectHealth({ ...base, startDate: '2026-12-01', dueDate: '2027-01-01' }, '2026-11-13').expected,
+    ).toBeNull();
     expect(projectHealth({ ...base, startDate: null }, '2026-11-13').suggested).toBeNull();
-    expect(projectHealth({ ...base, status: 'completed', progress: { percent: 0 } }, '2026-11-30').suggested).toBeNull();
+    expect(
+      projectHealth({ ...base, status: 'completed', progress: { percent: 0 } }, '2026-11-30').suggested,
+    ).toBeNull();
   });
 
   it('suggests a better health too when the owner is more cautious than the numbers', () => {
-    expect(projectHealth({ ...base, health: 'at_risk', progress: { percent: 60 } }, '2026-11-13').suggested).toBe('on_track');
+    expect(
+      projectHealth({ ...base, health: 'at_risk', progress: { percent: 60 } }, '2026-11-13').suggested,
+    ).toBe('on_track');
   });
 });
 

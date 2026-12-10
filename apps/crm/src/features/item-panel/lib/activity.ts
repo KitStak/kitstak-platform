@@ -89,7 +89,11 @@ export function distinctActors(entries: readonly ActivityDto[]): ActorOption[] {
   const seen = new Map<string, ActorOption>();
   for (const entry of entries) {
     if (entry.actorId && !seen.has(entry.actorId)) {
-      seen.set(entry.actorId, { id: entry.actorId, name: entry.actorName ?? 'Unknown user', image: entry.actorImage });
+      seen.set(entry.actorId, {
+        id: entry.actorId,
+        name: entry.actorName ?? 'Unknown user',
+        image: entry.actorImage,
+      });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -156,7 +160,9 @@ export function describeActivity(
 /** Value-change entries render before → after with real cell displays. */
 export function isValueChange(entry: ActivityDto): boolean {
   return (
-    (entry.action === 'item.value_changed' || entry.action === 'item.status_changed' || entry.action === 'item.updated') &&
+    (entry.action === 'item.value_changed' ||
+      entry.action === 'item.status_changed' ||
+      entry.action === 'item.updated') &&
     entry.columnKey !== null
   );
 }

@@ -53,7 +53,12 @@ interface StepRowProps {
   readonly onUnskip: (key: string) => void;
 }
 
-function StepStatusIcon({ step, index, isNext, justDone }: Omit<StepRowProps, 'canManage' | 'pending' | 'onSkip' | 'onUnskip'>) {
+function StepStatusIcon({
+  step,
+  index,
+  isNext,
+  justDone,
+}: Omit<StepRowProps, 'canManage' | 'pending' | 'onSkip' | 'onUnskip'>) {
   if (step.status === 'done') {
     return (
       <span
@@ -105,19 +110,24 @@ function StepRow({ step, index, isNext, justDone, canManage, pending, onSkip, on
   // On a phone a row with a link is two lines: the title on the first, the link under it. A title
   // such as "Create your CRM workspace" then has the whole width and never wraps beside its link.
   const stacked = isNext || (actionable && canShowCta);
-  const ctaClass = cn(buttonVariants({ variant: isNext ? 'secondary' : 'ghost', size: isNext ? 'md' : 'sm' }), 'shrink-0', !isNext && 'max-sm:-ml-2.5');
-  const cta = actionable && canShowCta ? (
-    step.external ? (
-      <a href={step.href} className={ctaClass}>
-        {step.cta}
-        <ArrowUpRight aria-hidden className="size-3.5" />
-      </a>
-    ) : (
-      <Link href={step.href} className={ctaClass}>
-        {step.cta}
-      </Link>
-    )
-  ) : null;
+  const ctaClass = cn(
+    buttonVariants({ variant: isNext ? 'secondary' : 'ghost', size: isNext ? 'md' : 'sm' }),
+    'shrink-0',
+    !isNext && 'max-sm:-ml-2.5',
+  );
+  const cta =
+    actionable && canShowCta ? (
+      step.external ? (
+        <a href={step.href} className={ctaClass}>
+          {step.cta}
+          <ArrowUpRight aria-hidden className="size-3.5" />
+        </a>
+      ) : (
+        <Link href={step.href} className={ctaClass}>
+          {step.cta}
+        </Link>
+      )
+    ) : null;
   const skip =
     actionable && canManage && step.key !== 'profile' ? (
       <Button
@@ -132,7 +142,8 @@ function StepRow({ step, index, isNext, justDone, canManage, pending, onSkip, on
           // On a narrow screen the row is stacked and Skip comes after the link, so the link starts
           // where the step title starts, exactly like the outline button of the open step. (Before,
           // the unseen Skip button still took its room and pushed the link about 54 px right.)
-          !isNext && 'opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden max-sm:order-last',
+          !isNext &&
+            'opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden max-sm:order-last',
         )}
       >
         Skip
@@ -164,7 +175,9 @@ function StepRow({ step, index, isNext, justDone, canManage, pending, onSkip, on
             {step.title}
           </span>
           {isNext ? <span className="shrink-0 text-2xs font-medium text-fg-secondary">Next step</span> : null}
-          {step.status === 'todo' && !locked ? <span className="shrink-0 text-2xs text-fg-muted tabular-nums">{step.minutes} min</span> : null}
+          {step.status === 'todo' && !locked ? (
+            <span className="shrink-0 text-2xs text-fg-muted tabular-nums">{step.minutes} min</span>
+          ) : null}
         </p>
         {/* Text wraps. It never ends in an ellipsis, so a promise is never cut mid sentence. */}
         {isNext ? <p className="mt-0.5 text-sm text-fg-secondary">{step.description}</p> : null}
@@ -174,7 +187,12 @@ function StepRow({ step, index, isNext, justDone, canManage, pending, onSkip, on
           </p>
         ) : null}
       </div>
-      <div className={cn('flex items-center justify-end gap-1.5', stacked && 'max-sm:col-start-2 max-sm:justify-start')}>
+      <div
+        className={cn(
+          'flex items-center justify-end gap-1.5',
+          stacked && 'max-sm:col-start-2 max-sm:justify-start',
+        )}
+      >
         {step.status === 'done' ? <Badge tone="success">Done</Badge> : null}
         {step.status === 'skipped' && canManage ? (
           <Button
@@ -233,16 +251,34 @@ function MoreSteps({
         className="flex min-h-11 w-full items-center justify-between gap-3 px-5 text-left text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <span>{open ? 'Hide the steps for later' : moreStepsLabel(steps.length)}</span>
-        <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform duration-[var(--duration-fast)] motion-reduce:transition-none', open && 'rotate-180')} />
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 transition-transform duration-[var(--duration-fast)] motion-reduce:transition-none',
+            open && 'rotate-180',
+          )}
+        />
       </button>
       {open ? (
         <div id="setup-more-steps">
           <p className="border-t border-border-subtle bg-sunken/40 px-5 py-2 text-xs text-fg-muted">
-            Do these when you are ready. They do not count toward your first steps, and each app shows them in its own guide too.
+            Do these when you are ready. They do not count toward your first steps, and each app shows them in
+            its own guide too.
           </p>
-          <ol start={offset + 1} className="divide-y divide-border-subtle border-t border-border-subtle" data-testid="setup-more-list">
+          <ol
+            start={offset + 1}
+            className="divide-y divide-border-subtle border-t border-border-subtle"
+            data-testid="setup-more-list"
+          >
             {steps.map((step, index) => (
-              <StepRow key={step.key} step={step} index={offset + index} isNext={false} justDone={false} {...rowProps} />
+              <StepRow
+                key={step.key}
+                step={step}
+                index={offset + index}
+                isNext={false}
+                justDone={false}
+                {...rowProps}
+              />
             ))}
           </ol>
         </div>
@@ -349,16 +385,22 @@ export function SetupGuide({ orgName, state, canManage }: SetupGuideProps) {
             <PartyPopper aria-hidden className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-md font-semibold text-fg">
-              {orgName} is ready for business
-            </h2>
+            <h2 className="text-md font-semibold text-fg">{orgName} is ready for business</h2>
             <p className="mt-0.5 text-sm text-fg-secondary">
-              {moreSteps.some((step) => step.status === 'todo') ? 'Your first steps are done.' : 'Every setup step is done.'}
+              {moreSteps.some((step) => step.status === 'todo')
+                ? 'Your first steps are done.'
+                : 'Every setup step is done.'}
             </p>
           </div>
         </div>
         {error ? <div className="px-6 pb-4">{errorLine}</div> : null}
-        <MoreSteps steps={moreSteps} open={moreOpen} onToggle={() => setMoreOpen((current) => !current)} rowProps={rowProps} offset={steps.length} />
+        <MoreSteps
+          steps={moreSteps}
+          open={moreOpen}
+          onToggle={() => setMoreOpen((current) => !current)}
+          rowProps={rowProps}
+          offset={steps.length}
+        />
       </section>
     );
   }
@@ -377,8 +419,7 @@ export function SetupGuide({ orgName, state, canManage }: SetupGuideProps) {
             <h2 className="text-md font-semibold text-fg">Setup wrapped up</h2>
             <p className="mt-0.5 text-sm text-fg-secondary">
               {summary.doneCount} of {summary.totalCount} done ·{' '}
-              {skipped.map((step) => step.title).join(', ')}{' '}
-              {skipped.length === 1 ? 'was' : 'were'} skipped.
+              {skipped.map((step) => step.title).join(', ')} {skipped.length === 1 ? 'was' : 'were'} skipped.
             </p>
           </div>
           {canManage ? (
@@ -420,12 +461,13 @@ export function SetupGuide({ orgName, state, canManage }: SetupGuideProps) {
         <div className="min-w-0 flex-1 max-sm:contents">
           {/* The name wraps on a phone. It is never cut with an ellipsis. */}
           <h2 className="min-w-0 text-md font-semibold text-balance break-words text-fg">Set up {orgName}</h2>
-          <p className="mt-0.5 text-sm text-fg-muted max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2" data-testid="setup-progress">
+          <p
+            className="mt-0.5 text-sm text-fg-muted max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2"
+            data-testid="setup-progress"
+          >
             {summary.doneCount} of {summary.totalCount} done
             {summary.skippedCount > 0 ? <> · {summary.skippedCount} skipped</> : null}
-            {summary.remainingMinutes > 0 ? (
-              <> · about {summary.remainingMinutes} min left</>
-            ) : null}
+            {summary.remainingMinutes > 0 ? <> · about {summary.remainingMinutes} min left</> : null}
           </p>
         </div>
         <button
@@ -447,7 +489,10 @@ export function SetupGuide({ orgName, state, canManage }: SetupGuideProps) {
       {error ? <div className="px-5 pb-3">{errorLine}</div> : null}
       {collapsed ? null : (
         <>
-          <ol className="divide-y divide-border-subtle border-t border-border-subtle" data-testid="setup-steps">
+          <ol
+            className="divide-y divide-border-subtle border-t border-border-subtle"
+            data-testid="setup-steps"
+          >
             {steps.map((step, index) => (
               <StepRow
                 key={step.key}

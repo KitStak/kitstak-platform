@@ -25,7 +25,9 @@ async function fetchWindow(key: string, from: IsoDate, to: IsoDate): Promise<Tas
   const out: TaskSummary[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const data = await apiGet<BuildsPageDTO>(apiPath(`programs/${encodeURIComponent(key)}/builds`, { from, to, limit: 500, cursor }));
+    const data = await apiGet<BuildsPageDTO>(
+      apiPath(`programs/${encodeURIComponent(key)}/builds`, { from, to, limit: 500, cursor }),
+    );
     out.push(...(data.items as unknown as TaskSummary[]));
     if (!data.nextCursor) break;
     cursor = data.nextCursor;
@@ -33,7 +35,11 @@ async function fetchWindow(key: string, from: IsoDate, to: IsoDate): Promise<Tas
   return out;
 }
 
-export function useBuildTasks(key: string, window: { readonly from: IsoDate; readonly to: IsoDate }, options: { readonly workKind?: WorkKind; readonly initial?: readonly TaskSummary[] } = {}) {
+export function useBuildTasks(
+  key: string,
+  window: { readonly from: IsoDate; readonly to: IsoDate },
+  options: { readonly workKind?: WorkKind; readonly initial?: readonly TaskSummary[] } = {},
+) {
   const query = useQuery({
     queryKey: buildTasksKey(key, window.from, window.to),
     queryFn: () => fetchWindow(key, window.from, window.to),
@@ -51,7 +57,14 @@ export function useBuildTasks(key: string, window: { readonly from: IsoDate; rea
     return [...builds, ...extra];
   }, [projectTasks.data, query.data, workKind]);
   const source: TaskSourceValue = useMemo(
-    () => ({ tasks, isLoading: query.isPending, error: query.error, queryKey: buildTasksKey(key, window.from, window.to), workKind, refetch: () => void query.refetch() }),
+    () => ({
+      tasks,
+      isLoading: query.isPending,
+      error: query.error,
+      queryKey: buildTasksKey(key, window.from, window.to),
+      workKind,
+      refetch: () => void query.refetch(),
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tasks, query.isPending, query.error, key, window.from, window.to, workKind],
   );

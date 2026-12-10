@@ -9,21 +9,23 @@ export interface ScrollAreaProps extends ComponentPropsWithoutRef<typeof ScrollP
 }
 
 /** Overlay scrollbars that appear on hover/scroll, consistent across platforms. */
-export const ScrollArea = forwardRef<ElementRef<typeof ScrollPrimitive.Viewport>, ScrollAreaProps>(function ScrollArea(
-  { className, viewportClassName, orientation = 'vertical', children, type = 'hover', ...props },
-  ref,
-) {
-  return (
-    <ScrollPrimitive.Root type={type} className={cn('relative overflow-hidden', className)} {...props}>
-      <ScrollPrimitive.Viewport ref={ref} className={cn('size-full rounded-[inherit]', viewportClassName)}>
-        {children}
-      </ScrollPrimitive.Viewport>
-      {orientation !== 'horizontal' ? <ScrollBar orientation="vertical" /> : null}
-      {orientation !== 'vertical' ? <ScrollBar orientation="horizontal" /> : null}
-      <ScrollPrimitive.Corner />
-    </ScrollPrimitive.Root>
-  );
-});
+export const ScrollArea = forwardRef<ElementRef<typeof ScrollPrimitive.Viewport>, ScrollAreaProps>(
+  function ScrollArea(
+    { className, viewportClassName, orientation = 'vertical', children, type = 'hover', ...props },
+    ref,
+  ) {
+    return (
+      <ScrollPrimitive.Root type={type} className={cn('relative overflow-hidden', className)} {...props}>
+        <ScrollPrimitive.Viewport ref={ref} className={cn('size-full rounded-[inherit]', viewportClassName)}>
+          {children}
+        </ScrollPrimitive.Viewport>
+        {orientation !== 'horizontal' ? <ScrollBar orientation="vertical" /> : null}
+        {orientation !== 'vertical' ? <ScrollBar orientation="horizontal" /> : null}
+        <ScrollPrimitive.Corner />
+      </ScrollPrimitive.Root>
+    );
+  },
+);
 
 function ScrollBar({ orientation }: { readonly orientation: 'vertical' | 'horizontal' }) {
   return (

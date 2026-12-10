@@ -100,9 +100,16 @@ function InlineText({
           setEditing(false);
         }
       },
-      className: cn(className, 'w-full rounded-sm border border-primary bg-panel px-1.5 outline-none shadow-[0_0_0_3px_var(--focus-ring-soft)]'),
+      className: cn(
+        className,
+        'w-full rounded-sm border border-primary bg-panel px-1.5 outline-none shadow-[0_0_0_3px_var(--focus-ring-soft)]',
+      ),
     };
-    return multiline ? <textarea rows={2} maxLength={2000} {...common} /> : <input maxLength={255} {...common} />;
+    return multiline ? (
+      <textarea rows={2} maxLength={2000} {...common} />
+    ) : (
+      <input maxLength={255} {...common} />
+    );
   }
   if (!editable) {
     return value ? <span className={className}>{value}</span> : null;
@@ -128,7 +135,11 @@ function InlineText({
 }
 
 /** The dashboard's own description: one click away instead of a line under every title. */
-function DashboardInfo({ dashboard, canEdit, onDescribe }: Pick<DashboardHeaderProps, 'dashboard' | 'canEdit' | 'onDescribe'>) {
+function DashboardInfo({
+  dashboard,
+  canEdit,
+  onDescribe,
+}: Pick<DashboardHeaderProps, 'dashboard' | 'canEdit' | 'onDescribe'>) {
   if (!canEdit && !dashboard.description) return null;
   return (
     <Popover>
@@ -155,7 +166,10 @@ export function DashboardHeader(props: DashboardHeaderProps) {
   const { dashboard, canEdit, favorite, settings } = props;
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <span aria-hidden className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text sm:flex [&_svg]:size-5">
+      <span
+        aria-hidden
+        className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text sm:flex [&_svg]:size-5"
+      >
         <LayoutDashboard />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -180,7 +194,13 @@ export function DashboardHeader(props: DashboardHeaderProps) {
               data-testid="dashboard-favorite"
               className="flex size-8 shrink-0 items-center justify-center rounded-sm outline-none transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus active:scale-90"
             >
-              <Star aria-hidden className={cn('size-[18px]', favorite ? 'fill-[var(--warning-accent)] text-[var(--warning-accent)]' : 'text-icon')} />
+              <Star
+                aria-hidden
+                className={cn(
+                  'size-[18px]',
+                  favorite ? 'fill-[var(--warning-accent)] text-[var(--warning-accent)]' : 'text-icon',
+                )}
+              />
             </button>
           </Tooltip>
           {settings.privacy === 'private' ? (
@@ -191,7 +211,12 @@ export function DashboardHeader(props: DashboardHeaderProps) {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" leadingIcon={<Share2 />} onClick={props.onShare} data-testid="dashboard-share">
+        <Button
+          variant="secondary"
+          leadingIcon={<Share2 />}
+          onClick={props.onShare}
+          data-testid="dashboard-share"
+        >
           <span className="hidden sm:inline">Share</span>
         </Button>
         <DashboardMenu {...props} />
@@ -200,11 +225,25 @@ export function DashboardHeader(props: DashboardHeaderProps) {
   );
 }
 
-function DashboardMenu({ canEdit, settings, onDuplicate, onPresent, onDelete, onCopyLink, onSettings, onTidy }: DashboardHeaderProps) {
+function DashboardMenu({
+  canEdit,
+  settings,
+  onDuplicate,
+  onPresent,
+  onDelete,
+  onCopyLink,
+  onSettings,
+  onTidy,
+}: DashboardHeaderProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="Dashboard options" icon={<MoreHorizontal />} variant="outline" data-testid="dashboard-menu" />
+        <IconButton
+          label="Dashboard options"
+          icon={<MoreHorizontal />}
+          variant="outline"
+          data-testid="dashboard-menu"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[232px]">
         <DropdownMenuItem icon={<Tv />} onSelect={onPresent} shortcut="P" data-testid="dashboard-present">
@@ -227,16 +266,28 @@ function DashboardMenu({ canEdit, settings, onDuplicate, onPresent, onDelete, on
                 Tidy up layout
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuCheckboxItem checked={settings.lockLayout} onCheckedChange={(value) => onSettings({ lockLayout: value === true })}>
+            <DropdownMenuCheckboxItem
+              checked={settings.lockLayout}
+              onCheckedChange={(value) => onSettings({ lockLayout: value === true })}
+            >
               <span className="flex items-center gap-2">
-                {settings.lockLayout ? <Lock aria-hidden className="size-4 text-icon" /> : <LockOpen aria-hidden className="size-4 text-icon" />}
+                {settings.lockLayout ? (
+                  <Lock aria-hidden className="size-4 text-icon" />
+                ) : (
+                  <LockOpen aria-hidden className="size-4 text-icon" />
+                )}
                 Lock layout
               </span>
             </DropdownMenuCheckboxItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger icon={<RefreshCw />}>Auto refresh</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={String(settings.autoRefreshSec)} onValueChange={(value) => onSettings({ autoRefreshSec: Number(value) as 0 | 60 | 300 | 900 })}>
+                <DropdownMenuRadioGroup
+                  value={String(settings.autoRefreshSec)}
+                  onValueChange={(value) =>
+                    onSettings({ autoRefreshSec: Number(value) as 0 | 60 | 300 | 900 })
+                  }
+                >
                   <DropdownMenuRadioItem value="0">Off</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="60">Every minute</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="300">Every 5 minutes</DropdownMenuRadioItem>
@@ -245,10 +296,17 @@ function DashboardMenu({ canEdit, settings, onDuplicate, onPresent, onDelete, on
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger icon={settings.privacy === 'private' ? <Lock /> : <Globe2 />}>Privacy</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger icon={settings.privacy === 'private' ? <Lock /> : <Globe2 />}>
+                Privacy
+              </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={settings.privacy} onValueChange={(value) => onSettings({ privacy: value === 'private' ? 'private' : 'main' })}>
-                  <DropdownMenuRadioItem value="main">Workspace: everyone in the workspace</DropdownMenuRadioItem>
+                <DropdownMenuRadioGroup
+                  value={settings.privacy}
+                  onValueChange={(value) => onSettings({ privacy: value === 'private' ? 'private' : 'main' })}
+                >
+                  <DropdownMenuRadioItem value="main">
+                    Workspace: everyone in the workspace
+                  </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="private">Private: only me and admins</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>

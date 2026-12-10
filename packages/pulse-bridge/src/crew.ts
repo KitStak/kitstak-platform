@@ -27,16 +27,36 @@ export interface PulseLaborClassRef {
 }
 
 /** Pulse labor classes of an org (no money). Archived classes are listed with `archived: true`. */
-export async function listLaborClasses(db: BridgeExecutor, input: { readonly orgId: string }): Promise<{ readonly available: true; readonly rows: readonly PulseLaborClassRef[] } | PulseUnavailable> {
+export async function listLaborClasses(
+  db: BridgeExecutor,
+  input: { readonly orgId: string },
+): Promise<{ readonly available: true; readonly rows: readonly PulseLaborClassRef[] } | PulseUnavailable> {
   if (!isUuid(input.orgId)) return NO_ACCESS;
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
-    const found = await query<{ id: string; code: string; name: string; kind: string; is_default: boolean; archived: boolean }>(
+    const found = await query<{
+      id: string;
+      code: string;
+      name: string;
+      kind: string;
+      is_default: boolean;
+      archived: boolean;
+    }>(
       db,
       sql`select id::text as id, code, name, kind, is_default, archived_at is not null as archived
             from pulse.labor_classes where org_id = ${input.orgId} and deleted_at is null order by name`,
     );
-    return { available: true, rows: found.map((row) => ({ id: row.id, code: row.code, name: row.name, kind: row.kind, isDefault: Boolean(row.is_default), archived: Boolean(row.archived) })) };
+    return {
+      available: true,
+      rows: found.map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        kind: row.kind,
+        isDefault: Boolean(row.is_default),
+        archived: Boolean(row.archived),
+      })),
+    };
   } catch {
     return NOT_INSTALLED;
   }
@@ -60,7 +80,11 @@ export async function getLoadedRate(
   input: { readonly laborClassId: string | null; readonly pulseSiteId: string | null; readonly date: string },
 ): Promise<({ readonly available: true } & PulseLoadedRate) | PulseUnavailable> {
   if (!isUuid(who.orgId) || !isUuid(who.userId) || !ISO_DATE.test(input.date)) return NO_ACCESS;
-  if ((input.laborClassId && !isUuid(input.laborClassId)) || (input.pulseSiteId && !isUuid(input.pulseSiteId))) return NO_ACCESS;
+  if (
+    (input.laborClassId && !isUuid(input.laborClassId)) ||
+    (input.pulseSiteId && !isUuid(input.pulseSiteId))
+  )
+    return NO_ACCESS;
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
     const access = await resolvePulseAccess(db, who);
@@ -71,7 +95,12 @@ export async function getLoadedRate(
     );
     if (!row) return { available: true, loadedRateCents: 0, wageCents: 0, source: 'none' };
     const source = row.source === 'class' || row.source === 'default' ? row.source : 'none';
-    return { available: true, loadedRateCents: toInt(row.rate_cents) ?? 0, wageCents: toInt(row.wage_cents) ?? 0, source };
+    return {
+      available: true,
+      loadedRateCents: toInt(row.rate_cents) ?? 0,
+      wageCents: toInt(row.wage_cents) ?? 0,
+      source,
+    };
   } catch {
     return NOT_INSTALLED;
   }
@@ -91,13 +120,23 @@ export interface PulseTargetPace {
  * Target pace of Pulse jobs (SPEC 8.2 flow in): the job's own standard, else the standard Pulse worked
  * out for it (`job_stats`). Several jobs at once; unknown ids are left out. No money.
  */
-export async function getTargetPace(db: BridgeExecutor, input: { readonly orgId: string; readonly pulseJobIds: readonly string[] }): Promise<{ readonly available: true; readonly rows: readonly PulseTargetPace[] } | PulseUnavailable> {
+export async function getTargetPace(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly pulseJobIds: readonly string[] },
+): Promise<{ readonly available: true; readonly rows: readonly PulseTargetPace[] } | PulseUnavailable> {
   const ids = [...new Set(input.pulseJobIds.filter(isUuid))].slice(0, 500);
   if (!isUuid(input.orgId)) return NO_ACCESS;
   if (ids.length === 0) return { available: true, rows: [] };
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
-    const found = await query<{ id: string; number: string; name: string; unit_label: string | null; uph: string | null; site_id: string | null }>(
+    const found = await query<{
+      id: string;
+      number: string;
+      name: string;
+      unit_label: string | null;
+      uph: string | null;
+      site_id: string | null;
+    }>(
       db,
       sql`select j.id::text as id, j.number, j.name, j.unit_label, nullif(coalesce(j.standard_uph, st.standard_uph), 0)::text as uph, j.site_id::text as site_id
             from pulse.jobs j left join pulse.job_stats st on st.job_id = j.id
@@ -106,7 +145,17 @@ export async function getTargetPace(db: BridgeExecutor, input: { readonly orgId:
              sql`, `,
            )})`,
     );
-    return { available: true, rows: found.map((row) => ({ jobId: row.id, number: row.number, name: row.name, unitLabel: row.unit_label || 'units', unitsPerLaborHour: row.uph, siteId: row.site_id })) };
+    return {
+      available: true,
+      rows: found.map((row) => ({
+        jobId: row.id,
+        number: row.number,
+        name: row.name,
+        unitLabel: row.unit_label || 'units',
+        unitsPerLaborHour: row.uph,
+        siteId: row.site_id,
+      })),
+    };
   } catch {
     return NOT_INSTALLED;
   }
@@ -119,7 +168,10 @@ export interface PulseFloorJob {
 }
 
 /** Active jobs at a Pulse site for the time clock (SPEC 8.2): number and name only. Up to 60. */
-export async function listFloorJobs(db: BridgeExecutor, input: { readonly orgId: string; readonly pulseSiteId: string }): Promise<{ readonly available: true; readonly rows: readonly PulseFloorJob[] } | PulseUnavailable> {
+export async function listFloorJobs(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly pulseSiteId: string },
+): Promise<{ readonly available: true; readonly rows: readonly PulseFloorJob[] } | PulseUnavailable> {
   if (!isUuid(input.orgId) || !isUuid(input.pulseSiteId)) return NO_ACCESS;
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
@@ -130,7 +182,10 @@ export async function listFloorJobs(db: BridgeExecutor, input: { readonly orgId:
              and status = 'active' and is_sample = false
            order by number limit 60`,
     );
-    return { available: true, rows: found.map((row) => ({ id: row.id, number: row.number, name: row.name })) };
+    return {
+      available: true,
+      rows: found.map((row) => ({ id: row.id, number: row.number, name: row.name })),
+    };
   } catch {
     return NOT_INSTALLED;
   }
@@ -149,9 +204,20 @@ export interface PulseIndirectShare {
  */
 export async function getIndirectShare(
   db: BridgeExecutor,
-  input: { readonly orgId: string; readonly from: string; readonly to: string; readonly pulseSiteId?: string | null },
+  input: {
+    readonly orgId: string;
+    readonly from: string;
+    readonly to: string;
+    readonly pulseSiteId?: string | null;
+  },
 ): Promise<({ readonly available: true } & PulseIndirectShare) | PulseUnavailable> {
-  if (!isUuid(input.orgId) || !ISO_DATE.test(input.from) || !ISO_DATE.test(input.to) || (input.pulseSiteId && !isUuid(input.pulseSiteId))) return NO_ACCESS;
+  if (
+    !isUuid(input.orgId) ||
+    !ISO_DATE.test(input.from) ||
+    !ISO_DATE.test(input.to) ||
+    (input.pulseSiteId && !isUuid(input.pulseSiteId))
+  )
+    return NO_ACCESS;
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
     const site = input.pulseSiteId ? sql`and site_id = ${input.pulseSiteId}` : sql``;

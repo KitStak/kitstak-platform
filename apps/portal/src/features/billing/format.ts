@@ -61,8 +61,13 @@ export function unitPriceWords(product: ProductId, interval: BillingInterval, bu
  * A yearly price is shown per month only when it divides into 12 without a rest (every number on
  * screen is exact). If it ever does not, both lines switch to "each year" instead.
  */
-export function pickerPriceWords(product: ProductId, interval: BillingInterval, bundle: boolean): { readonly list: string; readonly yours: string } {
-  if (interval !== 'yearly') return { list: listPriceWords(product), yours: unitPriceWords(product, 'monthly', bundle) };
+export function pickerPriceWords(
+  product: ProductId,
+  interval: BillingInterval,
+  bundle: boolean,
+): { readonly list: string; readonly yours: string } {
+  if (interval !== 'yearly')
+    return { list: listPriceWords(product), yours: unitPriceWords(product, 'monthly', bundle) };
   const yearly = unitCents(product, 'yearly', bundle);
   if (yearly % 12 === 0) {
     return {
@@ -88,7 +93,10 @@ export function listPriceWords(product: ProductId): string {
 export function addAppDeltaCents(selection: PlanSelection, product: ProductId): number {
   const without = toStack(selection.products.filter((id) => id !== product));
   const withIt = toStack([...without, product]);
-  return quote({ ...selection, products: withIt }).totalCents - quote({ ...selection, products: without }).totalCents;
+  return (
+    quote({ ...selection, products: withIt }).totalCents -
+    quote({ ...selection, products: without }).totalCents
+  );
 }
 
 /** True when adding this app would give the plan the bundle discount it does not have yet. */
@@ -106,7 +114,9 @@ export function oneSeatSavingCents(selection: PlanSelection): number {
 /** What one warehouse fewer would save per period, from two quotes. */
 export function oneWarehouseSavingCents(selection: PlanSelection): number {
   if (selection.warehouses <= 1) return 0;
-  return quote(selection).totalCents - quote({ ...selection, warehouses: selection.warehouses - 1 }).totalCents;
+  return (
+    quote(selection).totalCents - quote({ ...selection, warehouses: selection.warehouses - 1 }).totalCents
+  );
 }
 
 /** What one person fewer on the floor would save per period, from two quotes. */
@@ -128,14 +138,29 @@ export function onePersonSavingCents(selection: PlanSelection): number {
 export function planToShow(state: {
   readonly phase: string;
   readonly selection: PlanSelection;
-  readonly usage: { readonly seatFloor: number; readonly warehousesUsed: number | null; readonly peopleUsed?: number | null };
+  readonly usage: {
+    readonly seatFloor: number;
+    readonly warehousesUsed: number | null;
+    readonly peopleUsed?: number | null;
+  };
 }): PlanSelection {
-  const cartOnly = state.phase === 'none' || state.phase === 'trial' || state.phase === 'trial_ended' || state.phase === 'ended';
+  const cartOnly =
+    state.phase === 'none' ||
+    state.phase === 'trial' ||
+    state.phase === 'trial_ended' ||
+    state.phase === 'ended';
   if (!cartOnly) return state.selection;
   const seats = Math.min(Math.max(state.selection.seats, state.usage.seatFloor, 1), MAX_SEATS);
-  const warehouses = Math.min(Math.max(state.selection.warehouses, state.usage.warehousesUsed ?? 0, 1), MAX_WAREHOUSES);
+  const warehouses = Math.min(
+    Math.max(state.selection.warehouses, state.usage.warehousesUsed ?? 0, 1),
+    MAX_WAREHOUSES,
+  );
   const people = Math.min(Math.max(state.selection.people, state.usage.peopleUsed ?? 0, 1), MAX_PEOPLE);
-  if (seats === state.selection.seats && warehouses === state.selection.warehouses && people === state.selection.people) {
+  if (
+    seats === state.selection.seats &&
+    warehouses === state.selection.warehouses &&
+    people === state.selection.people
+  ) {
     return state.selection;
   }
   return { ...state.selection, seats, warehouses, people };
@@ -164,7 +189,10 @@ export function flatSeatApps(selection: PlanSelection): {
   readonly covers: 'covers' | 'cover';
 } {
   const products = toStack(selection.products).filter((id) => CATALOG.products[id].includedSeats !== null);
-  const seats = products.reduce((low, id) => Math.min(low, CATALOG.products[id].includedSeats ?? low), Number.POSITIVE_INFINITY);
+  const seats = products.reduce(
+    (low, id) => Math.min(low, CATALOG.products[id].includedSeats ?? low),
+    Number.POSITIVE_INFINITY,
+  );
   return {
     products,
     names: productListLabel(products),
@@ -191,19 +219,30 @@ export function describeChange(before: PlanSelection, after: PlanSelection): str
   for (const id of removed) parts.push(`remove ${CATALOG.products[id].shortName}`);
   if (usesSeats(before) && usesSeats(after) && after.seats !== before.seats) {
     const diff = after.seats - before.seats;
-    parts.push(diff > 0 ? `add ${plural(diff, 'seat', 'seats')}` : `remove ${plural(-diff, 'seat', 'seats')}`);
+    parts.push(
+      diff > 0 ? `add ${plural(diff, 'seat', 'seats')}` : `remove ${plural(-diff, 'seat', 'seats')}`,
+    );
   }
   if (usesWarehouses(before) && usesWarehouses(after) && after.warehouses !== before.warehouses) {
     const diff = after.warehouses - before.warehouses;
-    parts.push(diff > 0 ? `add ${plural(diff, 'warehouse', 'warehouses')}` : `remove ${plural(-diff, 'warehouse', 'warehouses')}`);
+    parts.push(
+      diff > 0
+        ? `add ${plural(diff, 'warehouse', 'warehouses')}`
+        : `remove ${plural(-diff, 'warehouse', 'warehouses')}`,
+    );
   }
   if (usesPeople(before) && usesPeople(after) && after.people !== before.people) {
     const diff = after.people - before.people;
-    parts.push(diff > 0 ? `add ${plural(diff, 'person', 'people')}` : `remove ${plural(-diff, 'person', 'people')}`);
+    parts.push(
+      diff > 0 ? `add ${plural(diff, 'person', 'people')}` : `remove ${plural(-diff, 'person', 'people')}`,
+    );
   }
   if (after.interval !== before.interval) parts.push(`switch to ${after.interval}`);
   if (parts.length === 0) return 'No change';
-  const sentence = parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const sentence =
+    parts.length <= 2
+      ? parts.join(' and ')
+      : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
@@ -217,7 +256,11 @@ export function describeChange(before: PlanSelection, after: PlanSelection): str
  *   result: 8 seats yearly. The title stays "Switch to yearly".
  * PURE.
  */
-export function rebaseSelection(base: PlanSelection, fresh: PlanSelection, cart: PlanSelection): PlanSelection {
+export function rebaseSelection(
+  base: PlanSelection,
+  fresh: PlanSelection,
+  cart: PlanSelection,
+): PlanSelection {
   const added = cart.products.filter((id) => !base.products.includes(id));
   const removed = base.products.filter((id) => !cart.products.includes(id));
   const products = toStack([...fresh.products.filter((id) => !removed.includes(id)), ...added]);
@@ -261,14 +304,19 @@ export function addMonthsUtc(date: Date, months: number): Date {
  */
 export function addAppPriceNote(state: PlanState, product: ProductId): string {
   const period = perPeriod(state.selection.interval);
-  if (state.phase === 'none' && state.trialEligible) return `Free for ${trialDaysFor([product])} days. No card needed.`;
+  if (state.phase === 'none' && state.trialEligible)
+    return `Free for ${trialDaysFor([product])} days. No card needed.`;
   const lead = state.phase === 'trial' ? 'Free during your trial. Then adds' : 'Adds';
   const bundle = addingStartsBundle(state.selection, product) ? ' with the bundle discount' : '';
   // Crew is priced per person on the floor, and the plan does not know how many yet: name the unit price.
   if (CATALOG.products[product].quantityFrom === 'people') {
     const withIt = toStack([...state.selection.products, product]);
     const pricing = CATALOG.products[product];
-    const unit = unitCents(product, state.selection.interval, isBundledLine(product, { ...state.selection, products: withIt }));
+    const unit = unitCents(
+      product,
+      state.selection.interval,
+      isBundledLine(product, { ...state.selection, products: withIt }),
+    );
     const floor = pricing.minQuantity > 1 ? `, ${pricing.minQuantity} ${pricing.unitPlural} minimum` : '';
     return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${bundle}${floor}.`;
   }

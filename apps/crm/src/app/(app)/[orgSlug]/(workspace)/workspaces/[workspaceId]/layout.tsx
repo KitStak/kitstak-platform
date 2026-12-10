@@ -23,7 +23,10 @@ export default async function WorkspaceLayout({ children, params }: WorkspaceLay
   const result = await getPageOrgMembership(orgSlug);
   if (!result) notFound();
   try {
-    await requireWorkspace(serviceContext({ org: result.membership, user: result.session.user }), workspaceId);
+    await requireWorkspace(
+      serviceContext({ org: result.membership, user: result.session.user }),
+      workspaceId,
+    );
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;

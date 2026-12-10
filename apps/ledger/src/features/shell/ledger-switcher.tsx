@@ -4,12 +4,5 @@ import { AppSwitcher } from '@kitstak/ui/app-switcher';
 import type { ShellSwitcherProps } from './shell-context';
 
 export function LedgerAppSwitcher({ urls, modules, planBadges }: ShellSwitcherProps) {
-  return (
-    <AppSwitcher
-      current="ledger"
-      urls={urls}
-      entitled={modules}
-      planBadges={planBadges}
-    />
-  );
+  return <AppSwitcher current="ledger" urls={urls} entitled={modules} planBadges={planBadges} />;
 }

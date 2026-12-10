@@ -22,13 +22,13 @@ People who see money can turn on **Show money** to add what was earned today. It
 
 ## The panels
 
-| Panel | What it shows |
-| --- | --- |
-| **Units against the goal** | Each job's units today against today's goal. |
-| **Pace against the target** | Each job's units per person per hour against its target pace. |
-| **The day's totals** | **Units done**, **People on jobs**, **Jobs with work logged** and, with money on, **Earned**. |
-| **Due this week** | Jobs due this week. |
-| **Nice work** | Jobs beating their target pace. A job with missing hours never shows here. |
+| Panel                       | What it shows                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| **Units against the goal**  | Each job's units today against today's goal.                                                  |
+| **Pace against the target** | Each job's units per person per hour against its target pace.                                 |
+| **The day's totals**        | **Units done**, **People on jobs**, **Jobs with work logged** and, with money on, **Earned**. |
+| **Due this week**           | Jobs due this week.                                                                           |
+| **Nice work**               | Jobs beating their target pace. A job with missing hours never shows here.                    |
 
 Each job gets a word: **On pace**, **A bit slow**, **Behind** or **Waiting** (nothing logged yet). The lines are the same as on the log grid, from **Settings > Cost rules**. Use **Screen before**, **Next screen** and **Stop rotating** to move by hand.
 

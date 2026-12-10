@@ -13,23 +13,34 @@ import { canReadItem, linkedCustomer, wmsBase } from './wms-activity';
 
 export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Promise<DealWmsClientDto> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
-  if (board.kind !== 'deals' || item.parentItemId !== null || item.deletedAt !== null) return HIDDEN_DEAL_WMS_CLIENT;
+  if (board.kind !== 'deals' || item.parentItemId !== null || item.deletedAt !== null)
+    return HIDDEN_DEAL_WMS_CLIENT;
   if (!(await orgModuleFlags(ctx.orgId)).wms) return HIDDEN_DEAL_WMS_CLIENT;
   const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null);
   if (!facts?.won) return HIDDEN_DEAL_WMS_CLIENT;
   // An account the caller cannot read is treated as no account, so its existence does not leak.
-  const accountId = facts.accountItemId && (await canReadItem(ctx, facts.accountItemId)) ? facts.accountItemId : null;
+  const accountId =
+    facts.accountItemId && (await canReadItem(ctx, facts.accountItemId)) ? facts.accountItemId : null;
   const base = wmsBase();
   const client = accountId ? await linkedCustomer(ctx, accountId) : null;
   if (client) {
     return {
       show: true,
-      client: { code: client.code, name: client.name, url: `${base}/clients/${encodeURIComponent(client.id)}` },
+      client: {
+        code: client.code,
+        name: client.name,
+        url: `${base}/clients/${encodeURIComponent(client.id)}`,
+      },
       accountName: facts.accountName,
       newClientUrl: null,
     };
   }
   // With no account there is nothing to start the client from: the account comes first.
   if (!accountId) return HIDDEN_DEAL_WMS_CLIENT;
-  return { show: true, client: null, accountName: facts.accountName, newClientUrl: newWmsClientUrl(base, accountId) };
+  return {
+    show: true,
+    client: null,
+    accountName: facts.accountName,
+    newClientUrl: newWmsClientUrl(base, accountId),
+  };
 }

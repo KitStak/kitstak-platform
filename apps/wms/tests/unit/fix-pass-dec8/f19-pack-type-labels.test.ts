@@ -14,7 +14,12 @@ import { locationCapacityLabel } from '@/lib/grid-defs/facility/locations';
 import { formatPackQty, formatPackTotals, packBreakdown, sumByPack, unitTotalsByPack } from '@/lib/pack-qty';
 import { parseGridQuery } from '@/server/query/grid-query';
 import { areaTypeMappingNote } from '@/server/repositories/locations-import';
-import { bulkPutaway, confirmPutaway, confirmPutawaySchema, listPutawayTasks } from '@/server/repositories/putaway-worklist';
+import {
+  bulkPutaway,
+  confirmPutaway,
+  confirmPutawaySchema,
+  listPutawayTasks,
+} from '@/server/repositories/putaway-worklist';
 import { and, eq } from 'drizzle-orm';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
@@ -118,14 +123,19 @@ describe('F-19 putaway counts cases', () => {
     expect(await stockAt(w.loc.storageA)).toBe(12);
     expect(await stockAt(w.loc.receiving)).toBe(18);
     // Bulk putaway used to send the 18 units as 18 cases (216 units) and failed.
-    const res = await bulkPutaway(w.db, auth, w.ctx, { items: [{ inventoryId: id }], locationCode: 'A-01-01' });
+    const res = await bulkPutaway(w.db, auth, w.ctx, {
+      items: [{ inventoryId: id }],
+      locationCode: 'A-01-01',
+    });
     expect(res.failed).toEqual([]);
     expect(await stockAt(w.loc.receiving)).toBe(0);
     expect(await stockAt(w.loc.storageA)).toBe(30);
   });
 
   it('the Put away dialog can ask for the whole bucket', () => {
-    expect(confirmPutawaySchema.safeParse({ inventoryId: 'x', locationCode: 'A', all: true }).success).toBe(true);
+    expect(confirmPutawaySchema.safeParse({ inventoryId: 'x', locationCode: 'A', all: true }).success).toBe(
+      true,
+    );
     expect(confirmPutawaySchema.safeParse({ inventoryId: 'x', locationCode: 'A' }).success).toBe(false);
   });
 });

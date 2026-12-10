@@ -88,16 +88,16 @@ cancel did not happen.
 
 Say this out loud before go live, so nobody assumes more than is true.
 
-| Part | State |
-|:-|:-|
-| Prices, quotes, discounts | Proven by unit tests to the cent, for 9 reference carts. |
-| Test gateway, webhooks, sync, access rows | Proven by unit tests and by the browser tests in `TESTING.md`. |
-| Emails, reminders, the one minute job | Proven by unit tests and the browser tests, with the dev outbox. |
-| Stripe adapter | **Run against the real Stripe sandbox on 2026-11-24** (`STRIPE-SANDBOX-RUN.md`), with test cards and test clocks. Six defects were found and fixed. The suite is in `packages/billing/tests/stripe-sandbox` and is rerun with `deploy/dev/stripe-sandbox-test.sh`. Not run: the two flows that end a subscription at once (the key needs approval for that call), and anything that needs a page Stripe hosts. |
-| Credit, the real next charge, the one plan rule, whole day proration | Proven on the test gateway by database tests and browser tests, and now on real Stripe: the preview equals the charge to the cent for seats, warehouses, the bundle and monthly to yearly, and Stripe takes a proration date up to one day ahead. `creditNotes.create` with a refund was run for one cent. The refund of a second payment was not run (see the key note above). |
-| Stripe hosted pages (pay page, Billing Portal, invoice page, PDF) | **Not seen.** The app makes the real sessions and links, and Stripe accepts them. No person or browser has opened them yet. Open item 1 lists the pass. |
-| Stripe setup script | Run against the real sandbox: 4 products, 16 prices, 1 portal configuration, and `check` says ok. |
-| Sending with Resend | Proven with a fake HTTP layer only. Step 3 is its first real test. |
+| Part                                                                 | State                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prices, quotes, discounts                                            | Proven by unit tests to the cent, for 9 reference carts.                                                                                                                                                                                                                                                                                                                                                       |
+| Test gateway, webhooks, sync, access rows                            | Proven by unit tests and by the browser tests in `TESTING.md`.                                                                                                                                                                                                                                                                                                                                                 |
+| Emails, reminders, the one minute job                                | Proven by unit tests and the browser tests, with the dev outbox.                                                                                                                                                                                                                                                                                                                                               |
+| Stripe adapter                                                       | **Run against the real Stripe sandbox on 2026-11-24** (`STRIPE-SANDBOX-RUN.md`), with test cards and test clocks. Six defects were found and fixed. The suite is in `packages/billing/tests/stripe-sandbox` and is rerun with `deploy/dev/stripe-sandbox-test.sh`. Not run: the two flows that end a subscription at once (the key needs approval for that call), and anything that needs a page Stripe hosts. |
+| Credit, the real next charge, the one plan rule, whole day proration | Proven on the test gateway by database tests and browser tests, and now on real Stripe: the preview equals the charge to the cent for seats, warehouses, the bundle and monthly to yearly, and Stripe takes a proration date up to one day ahead. `creditNotes.create` with a refund was run for one cent. The refund of a second payment was not run (see the key note above).                                |
+| Stripe hosted pages (pay page, Billing Portal, invoice page, PDF)    | **Not seen.** The app makes the real sessions and links, and Stripe accepts them. No person or browser has opened them yet. Open item 1 lists the pass.                                                                                                                                                                                                                                                        |
+| Stripe setup script                                                  | Run against the real sandbox: 4 products, 16 prices, 1 portal configuration, and `check` says ok.                                                                                                                                                                                                                                                                                                              |
+| Sending with Resend                                                  | Proven with a fake HTTP layer only. Step 3 is its first real test.                                                                                                                                                                                                                                                                                                                                             |
 
 The sandbox "KitStak LLC sandbox" (`acct_1TYwSo3PaLKIRZri`) now exists. Use it for every trial run. Run
 steps 1, 8 and 9 there with test keys before you touch live mode. Nothing in the build, the dev scripts or
@@ -111,27 +111,27 @@ new. No value ever goes in the repo. Put them in `deploy/secrets.env` (untracked
 `node deploy/push-env.mjs`, which sends the payment, mail and sign in secrets to the **production** target
 only and removes them from preview and development, so a preview build can never charge a card.
 
-| Variable | Needed | What it is |
-|:-|:-|:-|
-| `STRIPE_SECRET_KEY` | yes, for billing | The Stripe secret key (`sk_live_...`, or a restricted key `rk_live_...`). With no key, production billing is off. The key must be allowed to cancel a subscription with no approval step (Open item 1, "The Stripe key"). |
-| `STRIPE_WEBHOOK_SECRET` | yes, with the key | The signing secret (`whsec_...`) of the portal webhook endpoint from step 8. A key with no secret keeps billing off. |
-| `STRIPE_PORTAL_CONFIGURATION_ID` | recommended | The Billing Portal configuration id (`bpc_...`) that step 1 prints. Card updates only. |
-| `STRIPE_AUTOMATIC_TAX` | optional | `1` turns Stripe Tax on. Leave it out until tax registrations are set in Stripe. |
-| `CRON_SECRET` | yes | A long random value. Vercel Cron sends it to `/api/billing/jobs/tick` every minute. With no value the job answers 503 and no email goes out. |
-| `RESEND_API_KEY` | yes | The Resend key. With no key, production mail stays queued. |
-| `EMAIL_FROM` | yes, with the key | The sender, for example `KitStak <billing@your-domain>`. The domain must be verified in Resend. |
-| `EMAIL_REPLY_TO` | optional | Where replies go. |
-| `EMAIL_PROVIDER` | optional | Leave it out. `resend` is chosen by itself when the key is set. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Google sign in. The button shows only when both are set. |
-| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | optional | Microsoft sign in. Tenant defaults to `common`. |
-| `NEXT_PUBLIC_SITE_URL` | optional | The marketing site. Default `https://kitstak.com` in production. In local dev the default is the local site on port 3600. |
-| `BILLING_SUPPORT_EMAIL` | optional | The billing help address at the foot of every billing page. Default `hello@kitstak.com`, the address on the marketing site. |
-| `BILLING_SUPPORT_REPLY_TIME` | set before launch | How fast you answer, for example `1 business day`. The page then says "We reply within 1 business day." Until it is set, no reply time is promised. Set only a time you can keep. |
-| `BILLING_SELLER_NAME` | optional | The company name in the "From" block of every invoice. Default `KitStak LLC`, the name on the Stripe account. |
-| `BILLING_SELLER_ADDRESS` | set before launch | The seller address on invoices. Split the lines with a bar, like `1 Main St\|Austin, TX 78701\|US`. Not printed until it is set. |
-| `BILLING_SELLER_TAX_ID` | optional | The seller tax ID on invoices. Not printed until it is set. |
-| `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL` | optional | Legal links. Default: the pages the CRM serves. |
-| `ENTITLEMENTS_DEV_ALLOW_ALL` | set to `1` until step 11 | Every organization can open every app. `push-env.mjs` keeps it at `1` in all five product projects until `ENFORCE_ENTITLEMENTS=1` is in `deploy/secrets.env`. |
+| Variable                                                                | Needed                   | What it is                                                                                                                                                                                                                |
+| :---------------------------------------------------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STRIPE_SECRET_KEY`                                                     | yes, for billing         | The Stripe secret key (`sk_live_...`, or a restricted key `rk_live_...`). With no key, production billing is off. The key must be allowed to cancel a subscription with no approval step (Open item 1, "The Stripe key"). |
+| `STRIPE_WEBHOOK_SECRET`                                                 | yes, with the key        | The signing secret (`whsec_...`) of the portal webhook endpoint from step 8. A key with no secret keeps billing off.                                                                                                      |
+| `STRIPE_PORTAL_CONFIGURATION_ID`                                        | recommended              | The Billing Portal configuration id (`bpc_...`) that step 1 prints. Card updates only.                                                                                                                                    |
+| `STRIPE_AUTOMATIC_TAX`                                                  | optional                 | `1` turns Stripe Tax on. Leave it out until tax registrations are set in Stripe.                                                                                                                                          |
+| `CRON_SECRET`                                                           | yes                      | A long random value. Vercel Cron sends it to `/api/billing/jobs/tick` every minute. With no value the job answers 503 and no email goes out.                                                                              |
+| `RESEND_API_KEY`                                                        | yes                      | The Resend key. With no key, production mail stays queued.                                                                                                                                                                |
+| `EMAIL_FROM`                                                            | yes, with the key        | The sender, for example `KitStak <billing@your-domain>`. The domain must be verified in Resend.                                                                                                                           |
+| `EMAIL_REPLY_TO`                                                        | optional                 | Where replies go.                                                                                                                                                                                                         |
+| `EMAIL_PROVIDER`                                                        | optional                 | Leave it out. `resend` is chosen by itself when the key is set.                                                                                                                                                           |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                              | optional                 | Google sign in. The button shows only when both are set.                                                                                                                                                                  |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | optional                 | Microsoft sign in. Tenant defaults to `common`.                                                                                                                                                                           |
+| `NEXT_PUBLIC_SITE_URL`                                                  | optional                 | The marketing site. Default `https://kitstak.com` in production. In local dev the default is the local site on port 3600.                                                                                                 |
+| `BILLING_SUPPORT_EMAIL`                                                 | optional                 | The billing help address at the foot of every billing page. Default `hello@kitstak.com`, the address on the marketing site.                                                                                               |
+| `BILLING_SUPPORT_REPLY_TIME`                                            | set before launch        | How fast you answer, for example `1 business day`. The page then says "We reply within 1 business day." Until it is set, no reply time is promised. Set only a time you can keep.                                         |
+| `BILLING_SELLER_NAME`                                                   | optional                 | The company name in the "From" block of every invoice. Default `KitStak LLC`, the name on the Stripe account.                                                                                                             |
+| `BILLING_SELLER_ADDRESS`                                                | set before launch        | The seller address on invoices. Split the lines with a bar, like `1 Main St\|Austin, TX 78701\|US`. Not printed until it is set.                                                                                          |
+| `BILLING_SELLER_TAX_ID`                                                 | optional                 | The seller tax ID on invoices. Not printed until it is set.                                                                                                                                                               |
+| `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL`                      | optional                 | Legal links. Default: the pages the CRM serves.                                                                                                                                                                           |
+| `ENTITLEMENTS_DEV_ALLOW_ALL`                                            | set to `1` until step 11 | Every organization can open every app. `push-env.mjs` keeps it at `1` in all five product projects until `ENFORCE_ENTITLEMENTS=1` is in `deploy/secrets.env`.                                                             |
 
 Make a `CRON_SECRET` like this, and paste it into `deploy/secrets.env` without showing it on screen:
 
@@ -537,13 +537,13 @@ server log lines for billing start with `[kitstak-billing]`.
 
 Pick the smallest step that fixes the problem.
 
-| Problem | Do this | What it does |
-|:-|:-|:-|
-| People are locked out who should not be | Remove `ENFORCE_ENTITLEMENTS=1` from `deploy/secrets.env`, run `push-env.mjs`, redeploy | Sets `ENTITLEMENTS_DEV_ALLOW_ALL=1` again. Every app opens for everyone. Billing keeps running. |
-| One organization has wrong access | `pnpm -F @kitstak/entitlements grant grant <org-slug> <app>` with `deploy/with-prod-db.mjs` | A manual grant. It wins over billing and is never billed. |
-| Checkout or plan changes misbehave | Remove `STRIPE_SECRET_KEY` from `deploy/secrets.env`, run `push-env.mjs`, redeploy the portal | Billing is off and says so. Nobody can be charged. Trials and reading still work. |
-| Billing state must stop moving | Disable the portal webhook endpoint in Stripe. Enable the old endpoint again only if the old function is still needed | Stripe stops delivering. When you enable it again, the one minute job asks Stripe about every late, unfinished or overdue plan and repairs our copy. Single events can be sent again from the Stripe dashboard. |
-| Emails are wrong | Remove `RESEND_API_KEY`, push env, redeploy | Mail stays queued, nothing is lost, and it goes out when the key is back. Rows older than you want can be marked `skipped` by hand first. |
+| Problem                                 | Do this                                                                                                               | What it does                                                                                                                                                                                                    |
+| :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| People are locked out who should not be | Remove `ENFORCE_ENTITLEMENTS=1` from `deploy/secrets.env`, run `push-env.mjs`, redeploy                               | Sets `ENTITLEMENTS_DEV_ALLOW_ALL=1` again. Every app opens for everyone. Billing keeps running.                                                                                                                 |
+| One organization has wrong access       | `pnpm -F @kitstak/entitlements grant grant <org-slug> <app>` with `deploy/with-prod-db.mjs`                           | A manual grant. It wins over billing and is never billed.                                                                                                                                                       |
+| Checkout or plan changes misbehave      | Remove `STRIPE_SECRET_KEY` from `deploy/secrets.env`, run `push-env.mjs`, redeploy the portal                         | Billing is off and says so. Nobody can be charged. Trials and reading still work.                                                                                                                               |
+| Billing state must stop moving          | Disable the portal webhook endpoint in Stripe. Enable the old endpoint again only if the old function is still needed | Stripe stops delivering. When you enable it again, the one minute job asks Stripe about every late, unfinished or overdue plan and repairs our copy. Single events can be sent again from the Stripe dashboard. |
+| Emails are wrong                        | Remove `RESEND_API_KEY`, push env, redeploy                                                                           | Mail stays queued, nothing is lost, and it goes out when the key is back. Rows older than you want can be marked `skipped` by hand first.                                                                       |
 
 Nothing in a roll back deletes customer data. A trial ending, a failed payment, a pause and a cancel never
 delete anything either.
@@ -607,13 +607,10 @@ together: the three fixes below span them.
       account that is not verified yet, both work as before.
 - [ ] **DECISION FOR YOU: WMS accounts that exist today.** Every account the WMS made before this release
       has `email_verified = true`, because it was born that way. This release does not touch them. What that
-      means:
-      1. They keep working. Nobody is signed out, no password changes, invites work as before.
-      2. Their warehouse admin can no longer reset their password. The person uses "Forgot password" on
-         the sign in page, which mails a code.
-      3. A person whose address cannot receive mail (a made up address for a shared scanner login) can no
-         longer get a new password from anyone. For those accounts run the statement below. It marks them
-         unverified, and the admin reset works again. It is safe to run more than once.
+      means: 1. They keep working. Nobody is signed out, no password changes, invites work as before. 2. Their warehouse admin can no longer reset their password. The person uses "Forgot password" on
+      the sign in page, which mails a code. 3. A person whose address cannot receive mail (a made up address for a shared scanner login) can no
+      longer get a new password from anyone. For those accounts run the statement below. It marks them
+      unverified, and the admin reset works again. It is safe to run more than once.
       Look first:
       `select u.email, o.slug from core."user" u join core.member m on m.user_id = u.id join core.organization o on o.id = m.organization_id where u.email_verified and o.slug = '<organization slug>' order by 1;`
       Then, for the addresses that cannot receive mail:

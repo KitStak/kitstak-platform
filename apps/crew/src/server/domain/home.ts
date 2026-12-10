@@ -37,7 +37,11 @@ export interface HomeSite {
 
 export interface HomeDto {
   readonly sites: readonly HomeSite[];
-  readonly needsFix: { readonly total: number; readonly blocking: number; readonly rows: readonly NeedsFixRow[] };
+  readonly needsFix: {
+    readonly total: number;
+    readonly blocking: number;
+    readonly rows: readonly NeedsFixRow[];
+  };
   readonly steps: readonly SetupStepState[];
   readonly setupDone: boolean;
   readonly isLead: boolean;
@@ -48,7 +52,12 @@ export interface HomeDto {
   /** Time off waiting for a decision in the reader's sites (supervisors and up). */
   readonly timeOffWaiting: Awaited<ReturnType<typeof countTimeOffWaiting>>;
   /** Unexcused attendance events of the last 14 days (supervisors and up), or null for readers who do not see attendance. */
-  readonly attendanceWeek: { readonly late: number; readonly earlyOut: number; readonly noShow: number; readonly calledOut: number } | null;
+  readonly attendanceWeek: {
+    readonly late: number;
+    readonly earlyOut: number;
+    readonly noShow: number;
+    readonly calledOut: number;
+  } | null;
   /** Cards ending in the next 30 days or already ended (readers who manage skills), or null. */
   readonly certsEnding: Awaited<ReturnType<typeof countCertsEnding>>;
   /** Days of the next 3 that are people short or extra ("Tuesday: 3 people short"), or null for readers without the plan. */
@@ -57,24 +66,89 @@ export interface HomeDto {
 
 export const readHome = scoped(async function readHome(ctx: DomainContext): Promise<HomeDto> {
   const access = await crewAccessFor(ctx);
-  const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }).catch(() => null), readWeeksToApprove(ctx), countTimeOffWaiting(ctx)]);
-  const attendanceWeek = canCrew(access.role, 'attendance:read') ? await readAttendance(ctx, {}).then((dto) => ({ late: dto.totals.late, earlyOut: dto.totals.early_out, noShow: dto.totals.no_call_no_show, calledOut: dto.totals.called_out })).catch(() => null) : null;
+  const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([
+    readTodayBoard(ctx),
+    readNeedsFix(ctx, { limit: 6 }),
+    getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }).catch(
+      () => null,
+    ),
+    readWeeksToApprove(ctx),
+    countTimeOffWaiting(ctx),
+  ]);
+  const attendanceWeek = canCrew(access.role, 'attendance:read')
+    ? await readAttendance(ctx, {})
+        .then((dto) => ({
+          late: dto.totals.late,
+          earlyOut: dto.totals.early_out,
+          noShow: dto.totals.no_call_no_show,
+          calledOut: dto.totals.called_out,
+        }))
+        .catch(() => null)
+    : null;
   const certsEnding = await countCertsEnding(ctx).catch(() => null);
   const planGaps = await readHomePlan(ctx).catch(() => null);
-  const siteRows = boards.length > 0 ? await db.select({ id: sites.id, weekStart: sites.weekStart }).from(sites).where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, boards.map((board) => board.siteId)))) : [];
+  const siteRows =
+    boards.length > 0
+      ? await db
+          .select({ id: sites.id, weekStart: sites.weekStart })
+          .from(sites)
+          .where(
+            and(
+              eq(sites.orgId, ctx.orgId),
+              inArray(
+                sites.id,
+                boards.map((board) => board.siteId),
+              ),
+            ),
+          )
+      : [];
   const out: HomeSite[] = [];
   for (const board of boards) {
     const weekStartDay = siteRows.find((row) => row.id === board.siteId)?.weekStart ?? 0;
     const weekStart = weekStartOf(board.today, weekStartDay);
     const end = addDays(weekStart, 7);
-    const visibleIds = new Set(board.areas.flatMap((area) => [...area.here, ...area.notHere, ...area.done].map((person) => person.personId)));
+    const visibleIds = new Set(
+      board.areas.flatMap((area) =>
+        [...area.here, ...area.notHere, ...area.done].map((person) => person.personId),
+      ),
+    );
     const [days, shifts] = await Promise.all([
-      db.select({ personId: timeDays.personId, worked: timeDays.workedMinutes }).from(timeDays).where(and(eq(timeDays.orgId, ctx.orgId), eq(timeDays.siteId, board.siteId), gte(timeDays.workDate, weekStart), lt(timeDays.workDate, end))),
       db
-        .select({ personId: publishedAssignments.personId, workDate: publishedShifts.workDate, startAt: publishedShifts.startAt, endAt: publishedShifts.endAt, unpaid: publishedShifts.unpaidBreakMinutes })
+        .select({ personId: timeDays.personId, worked: timeDays.workedMinutes })
+        .from(timeDays)
+        .where(
+          and(
+            eq(timeDays.orgId, ctx.orgId),
+            eq(timeDays.siteId, board.siteId),
+            gte(timeDays.workDate, weekStart),
+            lt(timeDays.workDate, end),
+          ),
+        ),
+      db
+        .select({
+          personId: publishedAssignments.personId,
+          workDate: publishedShifts.workDate,
+          startAt: publishedShifts.startAt,
+          endAt: publishedShifts.endAt,
+          unpaid: publishedShifts.unpaidBreakMinutes,
+        })
         .from(publishedAssignments)
-        .innerJoin(publishedShifts, and(eq(publishedShifts.orgId, publishedAssignments.orgId), eq(publishedShifts.shiftId, publishedAssignments.shiftId)))
-        .where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedShifts.siteId, board.siteId), eq(publishedShifts.status, 'active'), gte(publishedShifts.workDate, weekStart), lt(publishedShifts.workDate, end))),
+        .innerJoin(
+          publishedShifts,
+          and(
+            eq(publishedShifts.orgId, publishedAssignments.orgId),
+            eq(publishedShifts.shiftId, publishedAssignments.shiftId),
+          ),
+        )
+        .where(
+          and(
+            eq(publishedAssignments.orgId, ctx.orgId),
+            eq(publishedShifts.siteId, board.siteId),
+            eq(publishedShifts.status, 'active'),
+            gte(publishedShifts.workDate, weekStart),
+            lt(publishedShifts.workDate, end),
+          ),
+        ),
     ]);
     const lead = access.role === 'lead';
     const keep = (personId: string) => !lead || visibleIds.has(personId);
@@ -82,10 +156,26 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
       board,
       weekStart,
       workedMinutes: days.filter((row) => keep(row.personId)).reduce((sum, row) => sum + row.worked, 0),
-      scheduledMinutes: shifts.filter((row) => keep(row.personId)).reduce((sum, row) => sum + paidMinutes(row.startAt, row.endAt, row.unpaid), 0),
-      scheduledSoFarMinutes: shifts.filter((row) => keep(row.personId) && row.workDate <= board.today).reduce((sum, row) => sum + paidMinutes(row.startAt, row.endAt, row.unpaid), 0),
+      scheduledMinutes: shifts
+        .filter((row) => keep(row.personId))
+        .reduce((sum, row) => sum + paidMinutes(row.startAt, row.endAt, row.unpaid), 0),
+      scheduledSoFarMinutes: shifts
+        .filter((row) => keep(row.personId) && row.workDate <= board.today)
+        .reduce((sum, row) => sum + paidMinutes(row.startAt, row.endAt, row.unpaid), 0),
     });
   }
   const steps = setupChecklist(signals);
-  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', seesTimeCards: access.role !== 'viewer', weeksToApprove, timeOffWaiting, attendanceWeek, certsEnding, planGaps };
+  return {
+    sites: out,
+    needsFix,
+    steps,
+    setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'),
+    isLead: access.role === 'lead',
+    seesTimeCards: access.role !== 'viewer',
+    weeksToApprove,
+    timeOffWaiting,
+    attendanceWeek,
+    certsEnding,
+    planGaps,
+  };
 });

@@ -88,7 +88,12 @@ export type AttachmentStorage = (typeof ATTACHMENT_STORAGES)[number];
 export const AUTOMATION_RUN_STATUSES = ['success', 'skipped', 'failed'] as const;
 export type AutomationRunStatus = (typeof AUTOMATION_RUN_STATUSES)[number];
 
-export const DEPENDENCY_KINDS = ['finish_to_start', 'start_to_start', 'finish_to_finish', 'start_to_finish'] as const;
+export const DEPENDENCY_KINDS = [
+  'finish_to_start',
+  'start_to_start',
+  'finish_to_finish',
+  'start_to_finish',
+] as const;
 export type DependencyKind = (typeof DEPENDENCY_KINDS)[number];
 
 /** Named colors from the shared token palette (`--label-<name>-*` in @kitstak/ui tokens.css; same set as CRM). */
@@ -229,10 +234,23 @@ export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 export const VIEW_SURFACES = ['work', 'programs', 'floor'] as const;
 export type ViewSurface = (typeof VIEW_SURFACES)[number];
 
-export const PRICE_LINE_KINDS = ['per_unit', 'per_order', 'per_hour', 'flat_monthly', 'monthly_minimum'] as const;
+export const PRICE_LINE_KINDS = [
+  'per_unit',
+  'per_order',
+  'per_hour',
+  'flat_monthly',
+  'monthly_minimum',
+] as const;
 export type PriceLineKind = (typeof PRICE_LINE_KINDS)[number];
 
-export const LEDGER_KINDS = ['per_order', 'per_hour', 'flat_monthly', 'setup', 'adjustment', 'minimum_top_up'] as const;
+export const LEDGER_KINDS = [
+  'per_order',
+  'per_hour',
+  'flat_monthly',
+  'setup',
+  'adjustment',
+  'minimum_top_up',
+] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
 export const ONE_TIME_KINDS = ['setup', 'adjustment'] as const;
@@ -248,7 +266,16 @@ export type Posting = (typeof POSTINGS)[number];
 export const LEDGER_POSTINGS = ['program', 'program_job'] as const;
 export type LedgerPosting = (typeof LEDGER_POSTINGS)[number];
 
-export const PLANNED_FROM = ['manual', 'schedule', 'variant_default', 'planner', 'unplanned', 'split', 'import', 'form'] as const;
+export const PLANNED_FROM = [
+  'manual',
+  'schedule',
+  'variant_default',
+  'planner',
+  'unplanned',
+  'split',
+  'import',
+  'form',
+] as const;
 export type PlannedFrom = (typeof PLANNED_FROM)[number];
 
 export const OUTPUT_SOURCES = ['manual', 'scan', 'import', 'form'] as const;
@@ -389,7 +416,12 @@ export const HOURLY_TIME_BASIS_LABELS: Readonly<Record<HourlyTimeBasis, string>>
 };
 
 /** Default workflow for a new program (inserted instead of DEFAULT_STATUSES when kind is program). */
-export const DEFAULT_PROGRAM_STATUSES: readonly { name: string; category: StatusCategory; color: LabelColor; isDefault?: boolean }[] = [
+export const DEFAULT_PROGRAM_STATUSES: readonly {
+  name: string;
+  category: StatusCategory;
+  color: LabelColor;
+  isDefault?: boolean;
+}[] = [
   { name: 'Planned', category: 'todo', color: 'gray', isDefault: true },
   { name: 'Staged', category: 'todo', color: 'sky' },
   { name: 'Building', category: 'in_progress', color: 'blue' },

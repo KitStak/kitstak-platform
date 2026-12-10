@@ -16,9 +16,17 @@ function mockDb(returned: readonly { id: string }[]) {
   const insert = vi.fn().mockReturnValue({ values });
   // Reads of `core.entitlements`. The billing stamp read is answered apart and not counted here.
   const reads = vi.fn().mockResolvedValue([]);
-  const from = vi.fn((table: unknown) => ({ where: table === billingStamps ? vi.fn().mockResolvedValue([{ version: 1 }]) : reads }));
+  const from = vi.fn((table: unknown) => ({
+    where: table === billingStamps ? vi.fn().mockResolvedValue([{ version: 1 }]) : reads,
+  }));
   const select = vi.fn().mockReturnValue({ from });
-  return { db: { insert, select } as unknown as EntitlementsDb, insert, values, onConflictDoUpdate, select: reads };
+  return {
+    db: { insert, select } as unknown as EntitlementsDb,
+    insert,
+    values,
+    onConflictDoUpdate,
+    select: reads,
+  };
 }
 
 const TRIAL_WRITE: EntitlementWrite = {
@@ -84,7 +92,13 @@ describe('setEntitlement', () => {
   it('a manual write has no guard (a manual write may replace anything)', async () => {
     const { db, onConflictDoUpdate } = mockDb([{ id: 'row' }]);
 
-    await setEntitlement(db, { ...TRIAL_WRITE, status: 'active', source: 'manual', periodEnd: null, seats: null });
+    await setEntitlement(db, {
+      ...TRIAL_WRITE,
+      status: 'active',
+      source: 'manual',
+      periodEnd: null,
+      seats: null,
+    });
 
     const conflict = onConflictDoUpdate.mock.calls[0][0] as { setWhere: unknown };
     expect(conflict.setWhere).toBeUndefined();

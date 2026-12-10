@@ -44,23 +44,38 @@ export function suggestAccount(local: LocalAccount, remote: readonly RemoteAccou
   const live = remote.filter((row) => row.active);
   const role = local.systemKey ? ROLE[local.systemKey] : undefined;
   // Customer credits and receivables both live in Accounts Receivable in QuickBooks.
-  if (role && (local.systemKey === 'ar' || local.systemKey === 'customer_credit' || local.systemKey === 'ap' || local.systemKey === 'undeposited')) {
-    const byRole = live.find((row) => row.type === role.type && (!role.subtype || row.subtype === role.subtype));
+  if (
+    role &&
+    (local.systemKey === 'ar' ||
+      local.systemKey === 'customer_credit' ||
+      local.systemKey === 'ap' ||
+      local.systemKey === 'undeposited')
+  ) {
+    const byRole = live.find(
+      (row) => row.type === role.type && (!role.subtype || row.subtype === role.subtype),
+    );
     if (byRole) return { kind: 'match', remoteId: byRole.id, by: 'role' };
   }
-  const byNumber = live.find((row) => row.number !== null && row.number.trim() !== '' && row.number.trim() === local.number.trim());
+  const byNumber = live.find(
+    (row) => row.number !== null && row.number.trim() !== '' && row.number.trim() === local.number.trim(),
+  );
   if (byNumber) return { kind: 'match', remoteId: byNumber.id, by: 'number' };
   const byName = live.find((row) => norm(row.name) === norm(local.name));
   if (byName) return { kind: 'match', remoteId: byName.id, by: 'name' };
   if (role) {
-    const byRole = live.find((row) => row.type === role.type && (!role.subtype || row.subtype === role.subtype));
+    const byRole = live.find(
+      (row) => row.type === role.type && (!role.subtype || row.subtype === role.subtype),
+    );
     if (byRole) return { kind: 'match', remoteId: byRole.id, by: 'role' };
   }
   return { kind: 'create' };
 }
 
 /** The QuickBooks account type and detail to create for a Ledger account. */
-export function remoteAccountKind(local: Pick<LocalAccount, 'type' | 'subtype'>): { readonly type: string; readonly subtype: string } {
+export function remoteAccountKind(local: Pick<LocalAccount, 'type' | 'subtype'>): {
+  readonly type: string;
+  readonly subtype: string;
+} {
   const sub = local.subtype;
   switch (local.type) {
     case 'asset':
@@ -92,11 +107,19 @@ export interface LocalParty {
   readonly email: string | null;
 }
 
-export type PartySuggestion = { readonly kind: 'match'; readonly remoteId: string; readonly by: 'name' | 'email' } | { readonly kind: 'create' };
+export type PartySuggestion =
+  | { readonly kind: 'match'; readonly remoteId: string; readonly by: 'name' | 'email' }
+  | { readonly kind: 'create' };
 
-export function suggestParty(local: LocalParty, remote: readonly RemoteParty[], displayName = local.name): PartySuggestion {
+export function suggestParty(
+  local: LocalParty,
+  remote: readonly RemoteParty[],
+  displayName = local.name,
+): PartySuggestion {
   const live = remote.filter((row) => row.active);
-  const byName = live.find((row) => norm(row.name) === norm(displayName)) ?? live.find((row) => norm(row.name) === norm(local.name));
+  const byName =
+    live.find((row) => norm(row.name) === norm(displayName)) ??
+    live.find((row) => norm(row.name) === norm(local.name));
   if (byName) return { kind: 'match', remoteId: byName.id, by: 'name' };
   const email = norm(local.email);
   if (email !== '') {
@@ -113,7 +136,9 @@ export function vendorDisplayName(vendorName: string, customerNames: Iterable<st
 }
 
 /** What to do when QuickBooks says the number or name of an account Ledger is creating is taken. */
-export type ClashOutcome = { readonly kind: 'match'; readonly remoteId: string; readonly by: 'number' | 'name' } | { readonly kind: 'park'; readonly message: string };
+export type ClashOutcome =
+  | { readonly kind: 'match'; readonly remoteId: string; readonly by: 'number' | 'name' }
+  | { readonly kind: 'park'; readonly message: string };
 
 export interface NewAccount {
   /** Ledger's number, or "" for an account Ledger names but does not number (Sales tax clearing). */
@@ -138,15 +163,31 @@ export function accountClash(local: NewAccount, remote: readonly RemoteAccount[]
   const byName = remote.find((row) => norm(row.name) === norm(local.name));
   const hit = byNumber ?? byName;
   const label = number === '' ? local.name : `${number} ${local.name}`;
-  if (!hit) return { kind: 'park', message: `QuickBooks says the number or name of ${label} is already used there, but Ledger could not find which account. Check the chart of accounts in QuickBooks, then save again.` };
+  if (!hit)
+    return {
+      kind: 'park',
+      message: `QuickBooks says the number or name of ${label} is already used there, but Ledger could not find which account. Check the chart of accounts in QuickBooks, then save again.`,
+    };
   const sameName = norm(hit.name) === norm(local.name);
   const sameType = hit.type === local.type;
   const numberFits = numberOf(hit) === '' || numberOf(hit) === number;
-  if (hit.active && sameName && sameType && numberFits) return { kind: 'match', remoteId: hit.id, by: hit === byNumber ? 'number' : 'name' };
+  if (hit.active && sameName && sameType && numberFits)
+    return { kind: 'match', remoteId: hit.id, by: hit === byNumber ? 'number' : 'name' };
   const what = hit === byNumber ? `account ${number} named ${hit.name}` : `an account named ${hit.name}`;
-  if (!sameType) return { kind: 'park', message: `QuickBooks already has ${what}, and it is ${article(hit.type)} account, not ${article(local.type)} account. Change the ${hit === byNumber ? 'number' : 'name'} of one of them, in QuickBooks or in Ledger's chart of accounts, then save again.` };
-  if (!hit.active) return { kind: 'park', message: `QuickBooks already has ${what}, and it is inactive there. Make it active in QuickBooks and map Ledger's ${local.name} to it in Settings, Accounting, or change the ${hit === byNumber ? 'number' : 'name'} in QuickBooks.` };
-  return { kind: 'park', message: `QuickBooks already has ${what}. Map Ledger's ${local.name} to it in Settings, Accounting, or change the ${hit === byNumber ? 'number' : 'name'} in QuickBooks.` };
+  if (!sameType)
+    return {
+      kind: 'park',
+      message: `QuickBooks already has ${what}, and it is ${article(hit.type)} account, not ${article(local.type)} account. Change the ${hit === byNumber ? 'number' : 'name'} of one of them, in QuickBooks or in Ledger's chart of accounts, then save again.`,
+    };
+  if (!hit.active)
+    return {
+      kind: 'park',
+      message: `QuickBooks already has ${what}, and it is inactive there. Make it active in QuickBooks and map Ledger's ${local.name} to it in Settings, Accounting, or change the ${hit === byNumber ? 'number' : 'name'} in QuickBooks.`,
+    };
+  return {
+    kind: 'park',
+    message: `QuickBooks already has ${what}. Map Ledger's ${local.name} to it in Settings, Accounting, or change the ${hit === byNumber ? 'number' : 'name'} in QuickBooks.`,
+  };
 }
 
 /**
@@ -154,7 +195,11 @@ export function accountClash(local: NewAccount, remote: readonly RemoteAccount[]
  * kind with that exact name, active, is the match SPEC 8.2 makes by name; a name held by the other
  * kind (or an employee, which Ledger cannot see) parks with the fix.
  */
-export function partyClash(kind: 'customer' | 'vendor', displayName: string, sameKind: readonly RemoteParty[]): ClashOutcome {
+export function partyClash(
+  kind: 'customer' | 'vendor',
+  displayName: string,
+  sameKind: readonly RemoteParty[],
+): ClashOutcome {
   const hit = sameKind.find((row) => row.active && norm(row.name) === norm(displayName));
   if (hit) return { kind: 'match', remoteId: hit.id, by: 'name' };
   return {

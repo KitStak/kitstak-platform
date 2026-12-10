@@ -11,7 +11,13 @@ import { currencyFromCompanion, detectExportHelpers } from './lib/export-headers
 import { buildHeaders, memberMatcher, profileColumns } from './lib/infer';
 import { autoMap, validateMapping, type MappingProblem } from './lib/mapping';
 import { buildColumnPlan, buildRows, type BuiltRows, type ColumnPlan } from './lib/plan';
-import { IMPORT_LIMITS, type ColumnProfile, type DedupeConfig, type MemberRef, type TargetColumn } from './lib/types';
+import {
+  IMPORT_LIMITS,
+  type ColumnProfile,
+  type DedupeConfig,
+  type MemberRef,
+  type TargetColumn,
+} from './lib/types';
 import { useDraftStore, type ImportDraft } from './store';
 import { pluralFor } from '@/lib/plural';
 
@@ -90,7 +96,12 @@ export function useImportModel(scope: string): ImportModel {
   );
 
   const members = useMemo<MemberRef[]>(
-    () => (membersQuery.data ?? []).map((member) => ({ userId: member.userId, name: member.name, email: member.email })),
+    () =>
+      (membersQuery.data ?? []).map((member) => ({
+        userId: member.userId,
+        name: member.name,
+        email: member.email,
+      })),
     [membersQuery.data],
   );
   const users = useMemo<UserSummaryDto[]>(
@@ -112,14 +123,23 @@ export function useImportModel(scope: string): ImportModel {
     () => rows.slice(draft.headerRow + 1, draft.headerRow + 1 + IMPORT_LIMITS.maxRows),
     [rows, draft.headerRow],
   );
-  const profiles = useMemo(() => profileColumns(headers, dataRows, { members }), [headers, dataRows, members]);
+  const profiles = useMemo(
+    () => profileColumns(headers, dataRows, { members }),
+    [headers, dataRows, members],
+  );
 
   const boardColumns = useMemo(
     () => (boardId && board.data ? board.data.columns.filter((column) => column.scope === 'item') : []),
     [boardId, board.data],
   );
   const targetColumns = useMemo<TargetColumn[]>(
-    () => boardColumns.map((column) => ({ key: column.key, title: column.title, type: column.type, settings: column.settings })),
+    () =>
+      boardColumns.map((column) => ({
+        key: column.key,
+        title: column.title,
+        type: column.type,
+        settings: column.settings,
+      })),
     [boardColumns],
   );
   const savedMapping = useMemo(() => {
@@ -134,18 +154,28 @@ export function useImportModel(scope: string): ImportModel {
   const boardReady = (!boardId || Boolean(board.data)) && !membersQuery.isPending;
   useEffect(() => {
     if (!signature || !boardReady || draft.mappingFor === signature) return;
-    update(scope, { mappings: autoMap(profiles, targetColumns, savedMapping), mappingFor: signature, overrides: {}, excludedRows: [] });
+    update(scope, {
+      mappings: autoMap(profiles, targetColumns, savedMapping),
+      mappingFor: signature,
+      overrides: {},
+      excludedRows: [],
+    });
   }, [signature, boardReady, draft.mappingFor, profiles, targetColumns, savedMapping, scope, update]);
 
   const plan = useMemo(
-    () => buildColumnPlan(draft.mappings, profiles, targetColumns, dataRows, { maxLabels: IMPORT_LIMITS.maxStatusLabels }),
+    () =>
+      buildColumnPlan(draft.mappings, profiles, targetColumns, dataRows, {
+        maxLabels: IMPORT_LIMITS.maxStatusLabels,
+      }),
     [draft.mappings, profiles, targetColumns, dataRows],
   );
   const matchMember = useMemo(() => memberMatcher(members), [members]);
   const currencyCompanions = useMemo(() => detectExportHelpers(headers).currencyCodes, [headers]);
   const keyColumns = useMemo(() => {
     const mappedKeys = new Set(
-      draft.mappings.flatMap((mapping) => (mapping.target.kind === 'existing' ? [mapping.target.columnKey] : [])),
+      draft.mappings.flatMap((mapping) =>
+        mapping.target.kind === 'existing' ? [mapping.target.columnKey] : [],
+      ),
     );
     const rank: Record<string, number> = { email: 0, phone: 1, link: 2, text: 3 };
     return targetColumns
@@ -180,21 +210,49 @@ export function useImportModel(scope: string): ImportModel {
         const profile = dateOrders.get(sourceIndex);
         const companion = currencyCompanions.get(sourceIndex);
         const rowCurrency = companion === undefined ? null : currencyFromCompanion(source[companion]);
-        return { dateOrder: profile?.dateOrder ?? 'mdy', currency: profile?.currency ?? 'USD', rowCurrency, matchMember };
+        return {
+          dateOrder: profile?.dateOrder ?? 'mdy',
+          currency: profile?.currency ?? 'USD',
+          rowCurrency,
+          matchMember,
+        };
       },
     });
     return perColumn;
-  }, [dataRows, firstRowNumber, plan, headers, matchMember, draft.overrides, draft.excludedRows, draft.skipRowsWithIssues, dedupe, dateOrders, currencyCompanions]);
+  }, [
+    dataRows,
+    firstRowNumber,
+    plan,
+    headers,
+    matchMember,
+    draft.overrides,
+    draft.excludedRows,
+    draft.skipRowsWithIssues,
+    dedupe,
+    dateOrders,
+    currencyCompanions,
+  ]);
 
   const orgId = useOrgId();
   const keys = useMemo(() => built.rows.map((row) => row.key ?? '').filter(Boolean), [built.rows]);
   // The check runs in the background as soon as an existing board is mapped (even while the mode is
   // still "always create"), so switching to skip / update on Review is instant.
-  const matchFetchable = draft.destination.type === 'existing' && Boolean(boardId) && Boolean(dedupe.key) && keys.length > 0;
+  const matchFetchable =
+    draft.destination.type === 'existing' && Boolean(boardId) && Boolean(dedupe.key) && keys.length > 0;
   const matchEnabled = matchFetchable && dedupe.mode !== 'create';
   const matchQuery = useQuery({
-    queryKey: ['org', orgId, 'import-match', boardId, dedupe.key, keys.length, keys.slice(0, 3).join('|'), keys.at(-1)],
-    queryFn: () => importApi(orgId).match({ boardId: boardId as string, key: dedupe.key as string, values: keys }),
+    queryKey: [
+      'org',
+      orgId,
+      'import-match',
+      boardId,
+      dedupe.key,
+      keys.length,
+      keys.slice(0, 3).join('|'),
+      keys.at(-1),
+    ],
+    queryFn: () =>
+      importApi(orgId).match({ boardId: boardId as string, key: dedupe.key as string, values: keys }),
     enabled: matchFetchable && draft.mappingFor !== null,
     staleTime: 60_000,
   });
@@ -211,10 +269,20 @@ export function useImportModel(scope: string): ImportModel {
       else create += 1;
       if (key) seen.add(key);
     }
-    return { enabled: matchEnabled, pending: matchEnabled && matchQuery.isPending, error: matchQuery.error, matched, repeats, create };
+    return {
+      enabled: matchEnabled,
+      pending: matchEnabled && matchQuery.isPending,
+      error: matchQuery.error,
+      matched,
+      repeats,
+      create,
+    };
   }, [matchQuery.data, matchQuery.isPending, matchQuery.error, built.rows, matchEnabled, dedupe.mode]);
 
-  const mappingProblems = useMemo(() => validateMapping(draft.mappings, targetColumns), [draft.mappings, targetColumns]);
+  const mappingProblems = useMemo(
+    () => validateMapping(draft.mappings, targetColumns),
+    [draft.mappings, targetColumns],
+  );
   const kindTerm = draft.destination.type === 'new' ? (KIND_TERMS[draft.destination.kind] ?? 'Item') : 'Item';
 
   return {
@@ -230,7 +298,9 @@ export function useImportModel(scope: string): ImportModel {
     dataRows,
     firstRowNumber,
     totalRows: Math.min(sheet ? sheet.totalRows - (draft.headerRow + 1) : 0, IMPORT_LIMITS.maxRows),
-    truncated: Boolean(sheet && (sheet.truncated || sheet.totalRows - (draft.headerRow + 1) > IMPORT_LIMITS.maxRows)),
+    truncated: Boolean(
+      sheet && (sheet.truncated || sheet.totalRows - (draft.headerRow + 1) > IMPORT_LIMITS.maxRows),
+    ),
     profiles,
     boardId,
     boardLoading: Boolean(boardId) && board.isPending,

@@ -85,15 +85,22 @@ export function formatBytes(bytes: number): string {
   return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
-export type PanelFileKind = 'image' | 'pdf' | 'sheet' | 'doc' | 'slides' | 'archive' | 'media' | 'text' | 'other';
+export type PanelFileKind =
+  'image' | 'pdf' | 'sheet' | 'doc' | 'slides' | 'archive' | 'media' | 'text' | 'other';
 
 export function panelFileKind(mime: string, name = ''): PanelFileKind {
   const ext = name.toLowerCase().split('.').pop() ?? '';
   if (mime.startsWith('image/')) return 'image';
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
-  if (mime.includes('spreadsheet') || mime.includes('excel') || mime === 'text/csv' || ['xls', 'xlsx', 'csv'].includes(ext))
+  if (
+    mime.includes('spreadsheet') ||
+    mime.includes('excel') ||
+    mime === 'text/csv' ||
+    ['xls', 'xlsx', 'csv'].includes(ext)
+  )
     return 'sheet';
-  if (mime.includes('presentation') || mime.includes('powerpoint') || ['ppt', 'pptx'].includes(ext)) return 'slides';
+  if (mime.includes('presentation') || mime.includes('powerpoint') || ['ppt', 'pptx'].includes(ext))
+    return 'slides';
   if (mime.includes('word') || ['doc', 'docx'].includes(ext)) return 'doc';
   if (mime.includes('zip') || ['zip', 'rar', '7z'].includes(ext)) return 'archive';
   if (mime.startsWith('video/') || mime.startsWith('audio/')) return 'media';

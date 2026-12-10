@@ -4,6 +4,11 @@ import { listDeliveriesQuerySchema } from '@/server/services/contracts/automatio
 import { paged, svc, uuidParams } from '../../../../_lib/route-helpers';
 
 export const GET = withApi(
-  { permission: 'webhook:manage', params: uuidParams('webhookId'), query: listDeliveriesQuerySchema, rateLimit: 'default' },
+  {
+    permission: 'webhook:manage',
+    params: uuidParams('webhookId'),
+    query: listDeliveriesQuerySchema,
+    rateLimit: 'default',
+  },
   async (ctx) => paged(await listWebhookDeliveries(svc(ctx), ctx.params.webhookId, ctx.query)),
 );

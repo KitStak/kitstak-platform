@@ -21,7 +21,8 @@ export function mealsOf(segments: readonly Segment[]): MealTaken[] {
   const meals: MealTaken[] = [];
   let worked = 0;
   for (const segment of [...segments].sort((a, b) => a.startAt.getTime() - b.startAt.getTime())) {
-    if (segment.breakKind === 'meal' && segment.kind !== 'work') meals.push({ startedAtWorkedSeconds: worked, seconds: segment.seconds });
+    if (segment.breakKind === 'meal' && segment.kind !== 'work')
+      meals.push({ startedAtWorkedSeconds: worked, seconds: segment.seconds });
     if (segment.kind === 'work' || segment.kind === 'paid_break') worked += segment.seconds;
   }
   return meals;
@@ -34,17 +35,32 @@ export interface BreakCheck {
   readonly text: string;
 }
 
-export function checkBreaks(rules: readonly BreakRule[], segments: readonly Segment[], workedMinutes: number): BreakCheck[] {
+export function checkBreaks(
+  rules: readonly BreakRule[],
+  segments: readonly Segment[],
+  workedMinutes: number,
+): BreakCheck[] {
   const meals = mealsOf(segments);
   const out: BreakCheck[] = [];
-  for (const rule of rules.filter((entry) => entry.checked && entry.kind === 'meal').sort((a, b) => a.nth - b.nth)) {
+  for (const rule of rules
+    .filter((entry) => entry.checked && entry.kind === 'meal')
+    .sort((a, b) => a.nth - b.nth)) {
     if (workedMinutes <= rule.afterWorkedMinutes) continue;
     const meal = meals[rule.nth - 1];
     if (!meal || meal.startedAtWorkedSeconds > rule.afterWorkedMinutes * 60) {
-      out.push({ flag: 'meal_missed', nth: rule.nth, text: `Meal ${rule.nth} did not start by ${Math.round(rule.afterWorkedMinutes / 60 * 10) / 10} hours worked.` });
+      out.push({
+        flag: 'meal_missed',
+        nth: rule.nth,
+        text: `Meal ${rule.nth} did not start by ${Math.round((rule.afterWorkedMinutes / 60) * 10) / 10} hours worked.`,
+      });
       continue;
     }
-    if (meal.seconds < rule.minMinutes * 60) out.push({ flag: 'meal_short', nth: rule.nth, text: `Meal ${rule.nth} was ${Math.floor(meal.seconds / 60)} minutes, under ${rule.minMinutes}.` });
+    if (meal.seconds < rule.minMinutes * 60)
+      out.push({
+        flag: 'meal_short',
+        nth: rule.nth,
+        text: `Meal ${rule.nth} was ${Math.floor(meal.seconds / 60)} minutes, under ${rule.minMinutes}.`,
+      });
   }
   return out;
 }

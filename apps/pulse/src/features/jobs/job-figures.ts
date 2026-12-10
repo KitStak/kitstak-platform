@@ -13,12 +13,24 @@ import { planFigures, planHasCosts, type PlanTotals } from '@/lib/profit';
 import { sentenceNumber } from '@/lib/profit/words';
 import type { JobStatsDTO, RiskReasonDTO } from '@/lib/types';
 
-type Stats = Pick<JobStatsDTO, 'unitsGood' | 'uph' | 'standardUph' | 'paceUph' | 'costCents' | 'costAtFinishCents' | 'projectedProfitCents' | 'mode' | 'riskReasons'>;
+type Stats = Pick<
+  JobStatsDTO,
+  | 'unitsGood'
+  | 'uph'
+  | 'standardUph'
+  | 'paceUph'
+  | 'costCents'
+  | 'costAtFinishCents'
+  | 'projectedProfitCents'
+  | 'mode'
+  | 'riskReasons'
+>;
 
 const reasonOf = (reasons: readonly Pick<RiskReasonDTO, 'rule' | 'params'>[], rules: readonly string[]) =>
   reasons.find((reason) => rules.includes(reason.rule)) ?? null;
 
-const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+const num = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 /** A pace to one decimal for a sentence or a card: 27.63 is "27.6", 46 is "46". */
 export function paceWords(uph: number | string | null | undefined): string | null {
@@ -69,10 +81,13 @@ export function jobHeadlineFigures(stats: Stats, plannedUnits: string | number |
     loss: lossCents === null ? null : headlineMoney(lossCents),
     lossCents,
     paceWholeJob: paceWords(stats.uph),
-    paceRecent: recentUph === null ? null : { text: paceWords(recentUph) ?? '', days: num(pace?.params.days) },
+    paceRecent:
+      recentUph === null ? null : { text: paceWords(recentUph) ?? '', days: num(pace?.params.days) },
     paceRestOfJob: paceWords(stats.paceUph),
     costPerUnitSoFarCents:
-      stats.costCents !== null && Number(stats.unitsGood) > 0 ? perUnitCents(toCents(stats.costCents), stats.unitsGood) : null,
+      stats.costCents !== null && Number(stats.unitsGood) > 0
+        ? perUnitCents(toCents(stats.costCents), stats.unitsGood)
+        : null,
     costPerUnitAtFinishCents: atFinish,
   };
 }

@@ -11,7 +11,13 @@ import type { PlanSelection } from '@kitstak/billing/catalog';
  * Needs the CRM running with ENTITLEMENTS_DEV_ALLOW_ALL=0 (docs/billing/DEV.md). Pulse is checked
  * too when it is up.
  */
-const CART: PlanSelection = { products: ['crm', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
+const CART: PlanSelection = {
+  products: ['crm', 'pulse'],
+  seats: 2,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
 
 async function banner(page: Page, url: string, kind: string): Promise<{ shown: boolean; ms: number }> {
   const started = Date.now();
@@ -22,7 +28,9 @@ async function banner(page: Page, url: string, kind: string): Promise<{ shown: b
 }
 
 test.describe('app banners follow the Portal at once', () => {
-  test('cancel, then the CRM: the banner is there. "Keep my plan", then the CRM: it is gone', async ({ page }) => {
+  test('cancel, then the CRM: the banner is there. "Keep my plan", then the CRM: it is gone', async ({
+    page,
+  }) => {
     test.setTimeout(420_000);
     await holdDevReloads(page.context());
     const { orgId } = await paidAccount(page, 'fresh', CART);
@@ -50,8 +58,13 @@ test.describe('app banners follow the Portal at once', () => {
     const canceledAt = Date.now();
     for (const [app, url] of apps) {
       const seen = await banner(page, url, 'cancel_scheduled');
-      expect(seen.shown, `${app}: the "plan ends" banner right after the cancel (${Date.now() - canceledAt} ms after it)`).toBe(true);
-      await expect(page.getByTestId('plan-notice-cancel_scheduled')).toContainText('You keep everything until then.');
+      expect(
+        seen.shown,
+        `${app}: the "plan ends" banner right after the cancel (${Date.now() - canceledAt} ms after it)`,
+      ).toBe(true);
+      await expect(page.getByTestId('plan-notice-cancel_scheduled')).toContainText(
+        'You keep everything until then.',
+      );
     }
 
     // "Keep my plan", then the apps at once: no banner, no "Keep my plan" button for a thing already done.
@@ -65,7 +78,10 @@ test.describe('app banners follow the Portal at once', () => {
       expect(seen.shown, `${app}: no "plan ends" banner ${waited} ms after "Keep my plan"`).toBe(false);
       // Far inside the 60 seconds an app keeps its copy: the stamp did this, not the clock.
       expect(waited).toBeLessThan(30_000);
-      test.info().annotations.push({ type: 'measured', description: `${app}: banner gone ${waited} ms after "Keep my plan"` });
+      test.info().annotations.push({
+        type: 'measured',
+        description: `${app}: banner gone ${waited} ms after "Keep my plan"`,
+      });
     }
   });
 });

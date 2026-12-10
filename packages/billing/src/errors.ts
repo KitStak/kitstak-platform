@@ -44,8 +44,7 @@ export interface BillingError {
 }
 
 export type BillingResult<T> =
-  | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly error: BillingError };
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: BillingError };
 
 /** Plain UI sentence per code. SPEC section 12.6 lists the exact copy. */
 export const BILLING_ERROR_COPY: Readonly<Record<BillingErrorCode, string>> = {
@@ -72,7 +71,8 @@ export const BILLING_ERROR_COPY: Readonly<Record<BillingErrorCode, string>> = {
   not_found: 'We could not find that.',
   busy: 'Another billing change is still running. Nothing was charged. Wait a moment and try again.',
   org_changed: 'You switched organizations. Reload this page.',
-  payment_needs_approval: 'Your bank wants you to approve this payment. Nothing was charged yet. Use another card, or call your bank.',
+  payment_needs_approval:
+    'Your bank wants you to approve this payment. Nothing was charged yet. Use another card, or call your bank.',
 };
 
 /** An error result. With no message, the plain sentence for the code is used. */

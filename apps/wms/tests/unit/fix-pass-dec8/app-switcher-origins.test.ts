@@ -16,14 +16,18 @@ afterEach(() => {
 });
 
 describe('WMS app switcher origins (F-70)', () => {
-  it.each(SWITCHER_FILES)('%s takes its origins from the shared helper, with no localhost fallback', (file) => {
-    const source = readFileSync(path.join(ROOT, file), 'utf8');
-    expect(source).toContain('appOriginsFromEnv()');
-    expect(source).not.toMatch(/\?\?\s*'http:\/\/localhost/);
-  });
+  it.each(SWITCHER_FILES)(
+    '%s takes its origins from the shared helper, with no localhost fallback',
+    (file) => {
+      const source = readFileSync(path.join(ROOT, file), 'utf8');
+      expect(source).toContain('appOriginsFromEnv()');
+      expect(source).not.toMatch(/\?\?\s*'http:\/\/localhost/);
+    },
+  );
 
   it('a production build with no URL variables links to wms.kitstak.app and crm.kitstak.app', async () => {
-    for (const name of ['NEXT_PUBLIC_WMS_URL', 'NEXT_PUBLIC_CRM_URL', 'NEXT_PUBLIC_VERCEL_ENV', 'VERCEL_ENV']) vi.stubEnv(name, '');
+    for (const name of ['NEXT_PUBLIC_WMS_URL', 'NEXT_PUBLIC_CRM_URL', 'NEXT_PUBLIC_VERCEL_ENV', 'VERCEL_ENV'])
+      vi.stubEnv(name, '');
     vi.stubEnv('NODE_ENV', 'production');
     const { appOriginsFromEnv } = await import('@kitstak/ui/app-urls');
     const urls = appOriginsFromEnv();

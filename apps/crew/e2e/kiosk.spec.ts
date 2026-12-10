@@ -63,7 +63,9 @@ test('number and PIN, clock in, switch area, meal break, clock out (English)', a
   expect(new Set(punches.map((row) => row.clientRef)).size).toBe(5);
 });
 
-test('Spanish: the idle screen switches language, and a Spanish speaker clocks in and out in Spanish', async ({ page }) => {
+test('Spanish: the idle screen switches language, and a Spanish speaker clocks in and out in Spanish', async ({
+  page,
+}) => {
   await page.getByTestId('kiosk-language').click();
   await expect(page.getByTestId('kiosk-idle')).toContainText('Escriba su número');
   await expect(page.getByTestId('kiosk-online')).toHaveText(/En línea/);
@@ -94,10 +96,17 @@ test('Spanish: the idle screen switches language, and a Spanish speaker clocks i
   // Back at the idle screen the tablet speaks its own language again.
   await expect(page.getByTestId('kiosk-idle')).toContainText('Type your number');
 
-  expect((await punchesOf(KIOSK_ES)).map((row) => row.kind)).toEqual(['in', 'break_start', 'break_end', 'out']);
+  expect((await punchesOf(KIOSK_ES)).map((row) => row.kind)).toEqual([
+    'in',
+    'break_start',
+    'break_end',
+    'out',
+  ]);
 });
 
-test('idle lock: an open person screen goes back to the clock after the idle time, with no punch', async ({ page }) => {
+test('idle lock: an open person screen goes back to the clock after the idle time, with no punch', async ({
+  page,
+}) => {
   await identify(page, KIOSK_EN.number);
   await expect(page.getByTestId('kiosk-person')).toBeVisible();
   // The seeded tablet locks after 20 seconds with no touch.
@@ -106,7 +115,9 @@ test('idle lock: an open person screen goes back to the clock after the idle tim
   expect(await punchesOf(KIOSK_EN)).toHaveLength(0);
 });
 
-test('5 wrong PINs lock the person, and the right PIN does not open them until the lock ends', async ({ page }) => {
+test('5 wrong PINs lock the person, and the right PIN does not open them until the lock ends', async ({
+  page,
+}) => {
   await identify(page, KIOSK_LOCK.number, '1111');
   for (let left = 4; left >= 1; left -= 1) {
     if (left < 4) {

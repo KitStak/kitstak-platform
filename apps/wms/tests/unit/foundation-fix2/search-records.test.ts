@@ -32,31 +32,27 @@ async function seedRecords(testDb: SeededDb): Promise<void> {
       waveNumber: 'W-005259',
     },
   ]);
-  await db
-    .insert(locations)
-    .values({
-      id: 'l-1',
-      warehouseId: ids.wh1,
-      code: 'A-01-01-1',
-      zone: 'A',
-      aisle: '01',
-      bay: '01',
-      level: '1',
-      type: 'Picking',
-      capacityUnits: 100,
-    });
-  await db
-    .insert(purchaseOrders)
-    .values({
-      id: 'po-1',
-      code: 'PO002210',
-      warehouseId: ids.wh1,
-      clientId: ids.c1,
-      vendorName: 'Acme Supply',
-      status: 'Pending',
-      totalQuantity: 10,
-      purchasePrice: 100,
-    });
+  await db.insert(locations).values({
+    id: 'l-1',
+    warehouseId: ids.wh1,
+    code: 'A-01-01-1',
+    zone: 'A',
+    aisle: '01',
+    bay: '01',
+    level: '1',
+    type: 'Picking',
+    capacityUnits: 100,
+  });
+  await db.insert(purchaseOrders).values({
+    id: 'po-1',
+    code: 'PO002210',
+    warehouseId: ids.wh1,
+    clientId: ids.c1,
+    vendorName: 'Acme Supply',
+    status: 'Pending',
+    totalQuantity: 10,
+    purchasePrice: 100,
+  });
 }
 
 describe('record search providers (fix2)', () => {

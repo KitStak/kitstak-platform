@@ -6,7 +6,15 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { JOB_TABS, PULSE_STATUSES, type JobTab, type PulseStatus } from '@/lib/constants';
 import { routes } from '@/lib/routes';
 import type { ClientDTO, JobListItemDTO, JobTypeDTO, SiteDTO } from '@/lib/types';
-import { countTrackedPrograms, listClients, listJobTypes, listJobs, listProgramJobLinks, listSites, todayInZone } from '@/server/domain';
+import {
+  countTrackedPrograms,
+  listClients,
+  listJobTypes,
+  listJobs,
+  listProgramJobLinks,
+  listSites,
+  todayInZone,
+} from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { JobsView } from './jobs-view';
 
@@ -93,9 +101,7 @@ export async function JobsPage({
           </>
         ) : null
       }
-      tabs={
-        <RouteTabs label="Job lists" active={tab} tabs={jobListTabs(canManage)} />
-      }
+      tabs={<RouteTabs label="Job lists" active={tab} tabs={jobListTabs(canManage)} />}
     >
       <JobsView
         key={tab}

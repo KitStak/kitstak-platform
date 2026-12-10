@@ -34,14 +34,19 @@ test.beforeEach(async ({ context }) => {
   await context.grantPermissions(['geolocation']);
 });
 
-test('flag mode: outside the fence the punch is saved and flagged, inside it is plain', async ({ page, context }) => {
+test('flag mode: outside the fence the punch is saved and flagged, inside it is plain', async ({
+  page,
+  context,
+}) => {
   await setFenceMode('flag');
   await placePhone(context, 'outside');
   await openClock(page);
   await expect(page.getByTestId('phone-state')).toContainText('You are not clocked in.');
   await page.getByTestId('phone-clock-in').click();
   const notice = page.getByTestId('phone-notice');
-  await expect(notice).toContainText(/^Clocked in at .*You are 2\.2 km from .*Your supervisor will see this\./);
+  await expect(notice).toContainText(
+    /^Clocked in at .*You are 2\.2 km from .*Your supervisor will see this\./,
+  );
   await expect(page.getByTestId('phone-clock-out')).toBeVisible();
 
   await placePhone(context, 'inside');

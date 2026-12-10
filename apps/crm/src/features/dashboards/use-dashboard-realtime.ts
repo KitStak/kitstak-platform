@@ -81,14 +81,22 @@ export function useDashboardRealtime(options: {
     };
 
     const handle = (event: RealtimeEvent) => {
-      const plan = planRealtimeRefresh(event, { dashboardId, userId, boardIds: boardsKey ? boardsKey.split(',') : [] });
-      if (plan.dashboard && dashboardTimer === null) dashboardTimer = window.setTimeout(refreshDashboard, DASHBOARD_DEBOUNCE_MS);
+      const plan = planRealtimeRefresh(event, {
+        dashboardId,
+        userId,
+        boardIds: boardsKey ? boardsKey.split(',') : [],
+      });
+      if (plan.dashboard && dashboardTimer === null)
+        dashboardTimer = window.setTimeout(refreshDashboard, DASHBOARD_DEBOUNCE_MS);
       if (plan.data && dataTimer === null) dataTimer = window.setTimeout(refreshData, DATA_DEBOUNCE_MS);
       if (plan.pulseWidgetIds.length) pulse(plan.pulseWidgetIds, nameRef.current(event.actorId));
     };
 
     const connect = () => {
-      const url = buildApiUrl(`/dashboard-stream/${orgId}/${dashboardId}`, boardsKey ? { boardIds: boardsKey } : undefined);
+      const url = buildApiUrl(
+        `/dashboard-stream/${orgId}/${dashboardId}`,
+        boardsKey ? { boardIds: boardsKey } : undefined,
+      );
       const next = new EventSource(url, { withCredentials: true });
       source = next;
       next.addEventListener('change', (message) => {
@@ -99,7 +107,8 @@ export function useDashboardRealtime(options: {
         }
       });
       next.addEventListener('resync', () => {
-        if (dashboardTimer === null) dashboardTimer = window.setTimeout(refreshDashboard, DASHBOARD_DEBOUNCE_MS);
+        if (dashboardTimer === null)
+          dashboardTimer = window.setTimeout(refreshDashboard, DASHBOARD_DEBOUNCE_MS);
         if (dataTimer === null) dataTimer = window.setTimeout(refreshData, DATA_DEBOUNCE_MS);
       });
       next.addEventListener('error', () => {
@@ -114,7 +123,8 @@ export function useDashboardRealtime(options: {
     return () => {
       closed = true;
       source?.close();
-      for (const timer of [dashboardTimer, dataTimer, retryTimer]) if (timer !== null) window.clearTimeout(timer);
+      for (const timer of [dashboardTimer, dataTimer, retryTimer])
+        if (timer !== null) window.clearTimeout(timer);
       for (const timer of pulseTimers) window.clearTimeout(timer);
     };
   }, [orgId, dashboardId, userId, boardsKey, queryClient]);

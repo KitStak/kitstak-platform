@@ -76,8 +76,20 @@ const nextConfig: NextConfig = {
       // own servers). Never cache API responses.
       { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
       // Kiosk device links and agency links carry a token in the path: never leak it in a Referer.
-      { source: '/kiosk/t/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-      { source: '/join/a/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      {
+        source: '/kiosk/t/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/join/a/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ];
   },
 };

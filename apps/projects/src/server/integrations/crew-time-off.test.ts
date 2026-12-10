@@ -36,8 +36,17 @@ describe('readCrewTimeOff', () => {
   });
 
   it('passes on the days of linked people only', async () => {
-    mocks.answer = { available: true, rows: [{ personId: 'p1', userId: USER, date: '2026-12-08', fullDay: true }, { personId: 'p2', userId: null, date: '2026-12-09', fullDay: true }] };
-    expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({ available: true, days: [{ userId: USER, date: '2026-12-08', fullDay: true }] });
+    mocks.answer = {
+      available: true,
+      rows: [
+        { personId: 'p1', userId: USER, date: '2026-12-08', fullDay: true },
+        { personId: 'p2', userId: null, date: '2026-12-09', fullDay: true },
+      ],
+    };
+    expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({
+      available: true,
+      days: [{ userId: USER, date: '2026-12-08', fullDay: true }],
+    });
   });
 
   it('answers no days, without reading, for an org without Crew in its plan', async () => {
@@ -56,7 +65,10 @@ describe('readCrewTimeOff', () => {
   });
 
   it('ignores ids that are not user ids', async () => {
-    expect(await readCrewTimeOff({ orgId: ORG }, { ...RANGE, userIds: ['nope', ''] })).toEqual({ available: false, days: [] });
+    expect(await readCrewTimeOff({ orgId: ORG }, { ...RANGE, userIds: ['nope', ''] })).toEqual({
+      available: false,
+      days: [],
+    });
     expect(mocks.calls).toBe(0);
   });
 });

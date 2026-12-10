@@ -8,14 +8,41 @@ import { Badge } from '@/components/ui';
 import type { DomainContext } from '@/server/domain/_shared';
 import { syncChipFor } from '@/server/domain/sync-reads';
 
-const TONE = { synced: 'success', waiting: 'info', failed: 'danger', conflict: 'warning', stopped: 'neutral', skipped: 'neutral' } as const;
-const ANCHOR = { synced: '', waiting: '', failed: '#problems', conflict: '#conflicts', stopped: '', skipped: '' } as const;
+const TONE = {
+  synced: 'success',
+  waiting: 'info',
+  failed: 'danger',
+  conflict: 'warning',
+  stopped: 'neutral',
+  skipped: 'neutral',
+} as const;
+const ANCHOR = {
+  synced: '',
+  waiting: '',
+  failed: '#problems',
+  conflict: '#conflicts',
+  stopped: '',
+  skipped: '',
+} as const;
 
-export async function SyncChip({ ctx, localType, localId }: { readonly ctx: DomainContext; readonly localType: string; readonly localId: string }) {
+export async function SyncChip({
+  ctx,
+  localType,
+  localId,
+}: {
+  readonly ctx: DomainContext;
+  readonly localType: string;
+  readonly localId: string;
+}) {
   const chip = await syncChipFor(ctx, localType, localId);
   if (!chip) return null;
   return (
-    <Link href={`/settings/accounting${ANCHOR[chip.status]}`} className="rounded-full focus-visible:outline-2 focus-visible:outline-focus" data-testid="sync-chip" title="Open Accounting tool">
+    <Link
+      href={`/settings/accounting${ANCHOR[chip.status]}`}
+      className="rounded-full focus-visible:outline-2 focus-visible:outline-focus"
+      data-testid="sync-chip"
+      title="Open Accounting tool"
+    >
       <Badge tone={TONE[chip.status]}>{chip.words}</Badge>
     </Link>
   );

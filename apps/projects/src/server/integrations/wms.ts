@@ -24,12 +24,15 @@ export interface WmsRecordRef {
   readonly url: string;
 }
 
-const SOURCES: Readonly<Record<WmsTargetType, { table: string; path: string; label: SQL; search: (term: string) => SQL }>> = {
+const SOURCES: Readonly<
+  Record<WmsTargetType, { table: string; path: string; label: SQL; search: (term: string) => SQL }>
+> = {
   wms_order: {
     table: 'shipment_orders',
     path: '/orders/',
     label: sql`coalesce(nullif(customer_name, ''), store_name, 'Order')`,
-    search: (term) => sql`(code ilike ${term} or customer_name ilike ${term} or store_order_number ilike ${term})`,
+    search: (term) =>
+      sql`(code ilike ${term} or customer_name ilike ${term} or store_order_number ilike ${term})`,
   },
   wms_work_order: {
     table: 'work_orders',
@@ -73,12 +76,19 @@ async function schemaFor(ctx: DomainContext, type: WmsTargetType): Promise<strin
   return schema && (await wmsTableExists(schema, SOURCES[type].table)) ? schema : null;
 }
 
-export async function searchWms(ctx: DomainContext, type: WmsTargetType, text = '', limit = 20): Promise<WmsRecordRef[]> {
+export async function searchWms(
+  ctx: DomainContext,
+  type: WmsTargetType,
+  text = '',
+  limit = 20,
+): Promise<WmsRecordRef[]> {
   const schema = await schemaFor(ctx, type);
   if (!schema) return [];
   const term = `%${text.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
   try {
-    const result = await db.execute<Row>(query(schema, type, SOURCES[type].search(term), Math.min(limit, 50)));
+    const result = await db.execute<Row>(
+      query(schema, type, SOURCES[type].search(term), Math.min(limit, 50)),
+    );
     return result.rows.map((row) => toRef(type, row));
   } catch (error) {
     console.error('[projects] WMS search failed', error);
@@ -87,15 +97,28 @@ export async function searchWms(ctx: DomainContext, type: WmsTargetType, text = 
 }
 
 function toRef(type: WmsTargetType, row: Row): WmsRecordRef {
-  return { type, id: row.id, code: row.code, title: `${row.code} · ${row.label}`, status: row.status, url: wmsUrl(type, row.id) };
+  return {
+    type,
+    id: row.id,
+    code: row.code,
+    title: `${row.code} · ${row.label}`,
+    status: row.status,
+    url: wmsUrl(type, row.id),
+  };
 }
 
-export async function getWmsRecords(ctx: DomainContext, type: WmsTargetType, ids: readonly string[]): Promise<Map<string, WmsRecordRef>> {
+export async function getWmsRecords(
+  ctx: DomainContext,
+  type: WmsTargetType,
+  ids: readonly string[],
+): Promise<Map<string, WmsRecordRef>> {
   if (ids.length === 0) return new Map();
   const schema = await schemaFor(ctx, type);
   if (!schema) return new Map();
   try {
-    const result = await db.execute<Row>(query(schema, type, sql`id = any(${sql.param([...ids])}::text[])`, ids.length));
+    const result = await db.execute<Row>(
+      query(schema, type, sql`id = any(${sql.param([...ids])}::text[])`, ids.length),
+    );
     return new Map(result.rows.map((row) => [row.id, toRef(type, row)]));
   } catch (error) {
     console.error('[projects] WMS lookup failed', error);
@@ -107,12 +130,18 @@ export async function getWmsRecords(ctx: DomainContext, type: WmsTargetType, ids
  * Records whose code is exactly one of `codes` (codes as WMS writes them: SO000001). Used to link
  * codes typed into form answers. Never throws: no warehouse or a failed read answers an empty map.
  */
-export async function findWmsRecordsByCode(ctx: DomainContext, type: WmsTargetType, codes: readonly string[]): Promise<Map<string, WmsRecordRef>> {
+export async function findWmsRecordsByCode(
+  ctx: DomainContext,
+  type: WmsTargetType,
+  codes: readonly string[],
+): Promise<Map<string, WmsRecordRef>> {
   if (codes.length === 0) return new Map();
   const schema = await schemaFor(ctx, type);
   if (!schema) return new Map();
   try {
-    const result = await db.execute<Row>(query(schema, type, sql`code = any(${sql.param([...codes])}::text[])`, codes.length));
+    const result = await db.execute<Row>(
+      query(schema, type, sql`code = any(${sql.param([...codes])}::text[])`, codes.length),
+    );
     return new Map(result.rows.map((row) => [row.code, toRef(type, row)]));
   } catch (error) {
     console.error('[projects] WMS code lookup failed', error);

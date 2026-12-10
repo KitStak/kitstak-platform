@@ -38,7 +38,8 @@ import type { ColumnDto } from './contracts/dto';
 import type { ServiceContext } from './context';
 import { BadRequestError, ConflictError } from '@/server/http/errors';
 
-export type ItemLedgerReason = 'not_applicable' | 'locked' | 'not_installed' | 'no_access' | 'not_linked' | 'error';
+export type ItemLedgerReason =
+  'not_applicable' | 'locked' | 'not_installed' | 'no_access' | 'not_linked' | 'error';
 
 export interface ItemLedgerInvoice {
   readonly number: string;
@@ -81,19 +82,25 @@ export function ledgerBase(): string {
  * the org's `ledger` entitlement, the same flag the app switcher uses, and the ledger schema being here.
  * Never throws.
  */
-export async function ledgerOpen(ctx: Pick<ServiceContext, 'db' | 'orgId'>): Promise<{ readonly open: boolean; readonly reason: 'open' | 'locked' | 'not_installed' | 'error' }> {
+export async function ledgerOpen(
+  ctx: Pick<ServiceContext, 'db' | 'orgId'>,
+): Promise<{ readonly open: boolean; readonly reason: 'open' | 'locked' | 'not_installed' | 'error' }> {
   if (!UUID.test(ctx.orgId)) return { open: false, reason: 'error' };
   try {
     const availability = await ledgerAvailability(bridgeDb(ctx));
     if (!availability.available) return { open: false, reason: availability.reason };
-    const entitled = entitlementsAllowAll() || (await hasModule(appDb as unknown as EntitlementsDb, ctx.orgId, 'ledger'));
+    const entitled =
+      entitlementsAllowAll() || (await hasModule(appDb as unknown as EntitlementsDb, ctx.orgId, 'ledger'));
     return entitled ? { open: true, reason: 'open' } : { open: false, reason: 'locked' };
   } catch {
     return { open: false, reason: 'error' };
   }
 }
 
-function unavailable(reason: ItemLedgerReason, balanceColumn: ItemLedgerDto['balanceColumn'] = { exists: false, canAdd: false }): ItemLedgerDto {
+function unavailable(
+  reason: ItemLedgerReason,
+  balanceColumn: ItemLedgerDto['balanceColumn'] = { exists: false, canAdd: false },
+): ItemLedgerDto {
   return {
     available: false,
     reason,
@@ -110,7 +117,11 @@ function unavailable(reason: ItemLedgerReason, balanceColumn: ItemLedgerDto['bal
 }
 
 /** Does the board already have the Balance column, and may this person add one? */
-async function balanceColumnState(ctx: ServiceContext, boardId: string, canEdit: boolean): Promise<ItemLedgerDto['balanceColumn']> {
+async function balanceColumnState(
+  ctx: ServiceContext,
+  boardId: string,
+  canEdit: boolean,
+): Promise<ItemLedgerDto['balanceColumn']> {
   const rows = rowsOf<{ n: number }>(
     await ctx.db.execute(
       sql`select count(*)::int as n from crm.columns c
@@ -129,15 +140,29 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
   const gate = await ledgerOpen(ctx);
   if (!gate.open) return unavailable(gate.reason === 'open' ? 'error' : gate.reason);
   if (!ctx.userId) return unavailable('no_access');
-  const canEdit = await requireBoard(ctx, board.id, 'write').then(() => true, () => false);
+  const canEdit = await requireBoard(ctx, board.id, 'write').then(
+    () => true,
+    () => false,
+  );
   const columnState = await balanceColumnState(ctx, board.id, canEdit);
   const who = { orgId: ctx.orgId, userId: ctx.userId };
   const balance = await getCustomerBalance(bridgeDb(ctx), who, { crmAccountItemId: item.id });
-  if (!balance.available) return unavailable(balance.reason, balance.reason === 'not_linked' ? columnState : undefined);
-  const open = await listOpenInvoices(bridgeDb(ctx), who, { coreCustomerId: balance.coreCustomerId, limit: 10 });
+  if (!balance.available)
+    return unavailable(balance.reason, balance.reason === 'not_linked' ? columnState : undefined);
+  const open = await listOpenInvoices(bridgeDb(ctx), who, {
+    coreCustomerId: balance.coreCustomerId,
+    limit: 10,
+  });
   const urls = ledgerUrls(ledgerBase());
   const { coreCustomerId, moneyHidden } = balance;
-  const facts = { balanceCents: balance.balanceCents, pastDueCents: balance.pastDueCents, inDisputeCents: balance.inDisputeCents, openCount: balance.openCount, oldestOpen: balance.oldestOpen, promise: balance.promise };
+  const facts = {
+    balanceCents: balance.balanceCents,
+    pastDueCents: balance.pastDueCents,
+    inDisputeCents: balance.inDisputeCents,
+    openCount: balance.openCount,
+    oldestOpen: balance.oldestOpen,
+    promise: balance.promise,
+  };
   return {
     available: true,
     reason: null,
@@ -163,7 +188,9 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
         }))
       : [],
     customerUrl: urls.customer(coreCustomerId),
-    newInvoiceUrl: moneyHidden ? null : `${ledgerBase()}/invoices/new?${new URLSearchParams({ customer: coreCustomerId }).toString()}`,
+    newInvoiceUrl: moneyHidden
+      ? null
+      : `${ledgerBase()}/invoices/new?${new URLSearchParams({ customer: coreCustomerId }).toString()}`,
     customersUrl: `${ledgerBase()}/customers`,
     balanceColumn: columnState,
   };
@@ -172,7 +199,8 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
 /** Adds the read only "Balance" column to the account board this item is on. */
 export async function addLedgerBalanceColumn(ctx: ServiceContext, itemId: string): Promise<ColumnDto> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
-  if (board.kind !== 'accounts' || item.parentItemId !== null) throw new BadRequestError('Only account boards can show a Ledger balance');
+  if (board.kind !== 'accounts' || item.parentItemId !== null)
+    throw new BadRequestError('Only account boards can show a Ledger balance');
   const gate = await ledgerOpen(ctx);
   if (!gate.open) throw new BadRequestError('KitStak Ledger is not open for this workspace');
   const state = await balanceColumnState(ctx, board.id, true);
@@ -189,12 +217,16 @@ export async function addLedgerBalanceColumn(ctx: ServiceContext, itemId: string
  * CRM account item → Ledger customer: the CRM's own `crm.customer_links` first, else Ledger's own
  * pointer read through the bridge (`customersForCrmItems`), never Ledger's tables directly.
  */
-async function customersForItems(ctx: Pick<ServiceContext, 'db' | 'orgId'>, itemIds: readonly string[]): Promise<Map<string, string>> {
+async function customersForItems(
+  ctx: Pick<ServiceContext, 'db' | 'orgId'>,
+  itemIds: readonly string[],
+): Promise<Map<string, string>> {
   const ids = [...new Set(itemIds.filter((id) => UUID.test(id)))];
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
   const own = await customersForCrmItems(bridgeDb(ctx), ctx.orgId, { itemIds: ids });
-  if (own.available) for (const [itemId, customerId] of Object.entries(own.byItem)) out.set(itemId, customerId);
+  if (own.available)
+    for (const [itemId, customerId] of Object.entries(own.byItem)) out.set(itemId, customerId);
   const list = sql.join(
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
@@ -230,7 +262,11 @@ export async function ledgerBalanceValues(
       return out;
     }
     const byItem = await customersForItems(ctx, itemIds);
-    const balances = await getCustomerBalances(bridgeDb(ctx), { orgId: ctx.orgId, userId: ctx.userId }, { coreCustomerIds: [...new Set(byItem.values())] });
+    const balances = await getCustomerBalances(
+      bridgeDb(ctx),
+      { orgId: ctx.orgId, userId: ctx.userId },
+      { coreCustomerIds: [...new Set(byItem.values())] },
+    );
     for (const id of itemIds) {
       const customer = byItem.get(id);
       const found = customer && balances.available ? balances.byCustomer[customer] : undefined;
@@ -239,7 +275,9 @@ export async function ledgerBalanceValues(
       out.set(id, Object.fromEntries(keys.map((key) => [key, value])));
     }
   } catch (error: unknown) {
-    logger.warn('ledger.balance_column_failed', { error: error instanceof Error ? error.message : String(error) });
+    logger.warn('ledger.balance_column_failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
     itemIds.forEach(blank);
   }
   return out;
@@ -261,7 +299,10 @@ export interface PastDueScanSummary {
  * each, at most once per account and day. Reads Ledger as the system (days only, never amounts).
  * Does nothing when Ledger is not open for this org.
  */
-export async function runLedgerPastDueScan(ctx: ServiceContext, today = new Date().toISOString().slice(0, 10)): Promise<PastDueScanSummary> {
+export async function runLedgerPastDueScan(
+  ctx: ServiceContext,
+  today = new Date().toISOString().slice(0, 10),
+): Promise<PastDueScanSummary> {
   const rows = await ctx.db
     .select()
     .from(automations)
@@ -285,7 +326,9 @@ export async function runLedgerPastDueScan(ctx: ServiceContext, today = new Date
     const { days } = automation.trigger.config;
     const late = await getPastDueCustomers(bridgeDb(ctx), ctx.orgId, { minDays: days });
     if (!late.available || late.customers.length === 0) continue;
-    const daysByCustomer = new Map(late.customers.map((customer) => [customer.coreCustomerId, customer.daysPastDue]));
+    const daysByCustomer = new Map(
+      late.customers.map((customer) => [customer.coreCustomerId, customer.daysPastDue]),
+    );
     const board = rowsOf<{ id: string }>(
       await ctx.db.execute(
         sql`select i.id::text as id from ${items} i
@@ -296,7 +339,10 @@ export async function runLedgerPastDueScan(ctx: ServiceContext, today = new Date
              limit ${MAX_BOARD_ITEMS}`,
       ),
     );
-    const customerOf = await customersForItems(ctx, board.map((item) => item.id));
+    const customerOf = await customersForItems(
+      ctx,
+      board.map((item) => item.id),
+    );
     const due = board
       .map((item) => ({ id: item.id, customer_id: customerOf.get(item.id) ?? '' }))
       .filter((item) => daysByCustomer.has(item.customer_id))
@@ -317,7 +363,10 @@ export async function runLedgerPastDueScan(ctx: ServiceContext, today = new Date
 }
 
 /** The scan for every org with a past due automation (CRM's cron). One org failing never stops the rest. */
-export async function runLedgerPastDueScanAllOrgs(db: ServiceContext['db'], today?: string): Promise<{ readonly orgs: number; readonly runs: number }> {
+export async function runLedgerPastDueScanAllOrgs(
+  db: ServiceContext['db'],
+  today?: string,
+): Promise<{ readonly orgs: number; readonly runs: number }> {
   const orgs = rowsOf<{ org_id: string }>(
     await db.execute(
       sql`select distinct a.org_id::text as org_id from ${automations} a
@@ -330,7 +379,10 @@ export async function runLedgerPastDueScanAllOrgs(db: ServiceContext['db'], toda
       const summary = await runLedgerPastDueScan({ db, orgId, userId: null, roles: ['owner'] }, today);
       runs += summary.runs.length;
     } catch (error: unknown) {
-      logger.error('ledger.past_due_scan_failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+      logger.error('ledger.past_due_scan_failed', {
+        orgId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   return { orgs: orgs.length, runs };

@@ -13,7 +13,11 @@ export async function RulesPage() {
   if (!can('punch:edit')) return <BlockedPage title="Labor rules" role={access.role} />;
   const sites = await listLaborRules(ctx);
   return (
-    <Page title="Labor rules" icon={<Scale aria-hidden className="size-6 text-icon" />} subtitle="Overtime, rounding, grace times and break checks, per site. Rounding never goes against the worker.">
+    <Page
+      title="Labor rules"
+      icon={<Scale aria-hidden className="size-6 text-icon" />}
+      subtitle="Overtime, rounding, grace times and break checks, per site. Rounding never goes against the worker."
+    >
       <RulesView sites={sites} canEdit={can('rules:manage')} />
     </Page>
   );

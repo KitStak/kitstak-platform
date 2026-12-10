@@ -13,7 +13,13 @@
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
-const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member: 3, viewer: 2, guest: 1 };
+const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = {
+  owner: 5,
+  admin: 4,
+  member: 3,
+  viewer: 2,
+  guest: 1,
+};
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
@@ -31,7 +37,14 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
 export const PULSE_ROLES = ['owner', 'admin', 'manager', 'supervisor', 'viewer', 'none'] as const;
 export type PulseRole = (typeof PULSE_ROLES)[number];
 
-const PULSE_ROLE_RANK: Readonly<Record<PulseRole, number>> = { owner: 5, admin: 4, manager: 3, supervisor: 2, viewer: 1, none: 0 };
+const PULSE_ROLE_RANK: Readonly<Record<PulseRole, number>> = {
+  owner: 5,
+  admin: 4,
+  manager: 3,
+  supervisor: 2,
+  viewer: 1,
+  none: 0,
+};
 
 export const PULSE_ROLE_LABELS: Readonly<Record<PulseRole, string>> = {
   owner: 'Owner',
@@ -104,7 +117,12 @@ export function canPulse(role: PulseRole | null | undefined, action: PulseAction
 }
 
 /** Import streams a supervisor may run even though `import:run` needs a manager. */
-export const SUPERVISOR_IMPORT_STREAMS = ['production', 'indirect_time', 'time_punches', 'materials'] as const;
+export const SUPERVISOR_IMPORT_STREAMS = [
+  'production',
+  'indirect_time',
+  'time_punches',
+  'materials',
+] as const;
 
 export function canImportStream(role: PulseRole | null | undefined, stream: string): boolean {
   if (canPulse(role, 'import:run')) return true;
@@ -126,7 +144,10 @@ export function canSeeWages(role: PulseRole | null | undefined): boolean {
  * Last step of the role resolver: the org role alone. Owners own Pulse, admins administer it,
  * members get the workspace default (none unless an admin changes it), viewers and guests get none.
  */
-export function pulseRoleFromOrgRole(orgRole: OrgRole | null | undefined, defaultMemberRole: PulseRole = 'none'): PulseRole {
+export function pulseRoleFromOrgRole(
+  orgRole: OrgRole | null | undefined,
+  defaultMemberRole: PulseRole = 'none',
+): PulseRole {
   if (orgRole === 'owner') return 'owner';
   if (orgRole === 'admin') return 'admin';
   if (orgRole === 'member') return defaultMemberRole;

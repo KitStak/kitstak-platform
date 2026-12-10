@@ -32,7 +32,10 @@ export async function getAccountFacts(userId: string): Promise<AccountFacts | nu
     name: person.name,
     email: person.email,
     emailVerified: person.emailVerified === true,
-    hasPassword: logins.some((login) => login.providerId === 'credential' && typeof login.password === 'string' && login.password !== ''),
+    hasPassword: logins.some(
+      (login) =>
+        login.providerId === 'credential' && typeof login.password === 'string' && login.password !== '',
+    ),
     providers: logins.filter((login) => login.providerId !== 'credential').map((login) => login.providerId),
   };
 }

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { invoiceSeller, renderInvoicePdf } from './test-pdf';
 import type { GatewayInvoice, GatewayInvoiceLine } from './types';
 
-const line = (description: string, product: GatewayInvoiceLine['product'], quantity: number, unitCents: number, amountCents: number, proration = false): GatewayInvoiceLine => ({
+const line = (
+  description: string,
+  product: GatewayInvoiceLine['product'],
+  quantity: number,
+  unitCents: number,
+  amountCents: number,
+  proration = false,
+): GatewayInvoiceLine => ({
   description,
   product,
   quantity,
@@ -46,18 +53,33 @@ const PROMO_INVOICE: GatewayInvoice = {
   refundedCents: 0,
 };
 
-const SELLER = { name: 'KitStak LLC', address: ['1 Example Way', 'Austin, TX 78701'], taxId: '98-7654321', site: 'kitstak.com' };
+const SELLER = {
+  name: 'KitStak LLC',
+  address: ['1 Example Way', 'Austin, TX 78701'],
+  taxId: '98-7654321',
+  site: 'kitstak.com',
+};
 
 /** Every piece of text on the page, in drawing order. */
 function textOf(bytes: Uint8Array): string[] {
   const body = Buffer.from(bytes).toString('latin1');
-  return [...body.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((match) => (match[1] ?? '').replace(/\\([\\()])/g, '$1'));
+  return [...body.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((match) =>
+    (match[1] ?? '').replace(/\\([\\()])/g, '$1'),
+  );
 }
-const count = (texts: readonly string[], needle: string) => texts.filter((entry) => entry.includes(needle)).length;
+const count = (texts: readonly string[], needle: string) =>
+  texts.filter((entry) => entry.includes(needle)).length;
 
 describe('the test gateway invoice PDF', () => {
   it('repeats the picker lines, lists the promo code once, and every total is the rows above it', () => {
-    const texts = textOf(renderInvoicePdf({ invoice: PROMO_INVOICE, orgName: 'Fixer Freight', billTo: ['maya@fixer.example'], seller: SELLER }));
+    const texts = textOf(
+      renderInvoicePdf({
+        invoice: PROMO_INVOICE,
+        orgName: 'Fixer Freight',
+        billTo: ['maya@fixer.example'],
+        seller: SELLER,
+      }),
+    );
     expect(texts).toContain('CRM: 5 users x $49 = $245 per month');
     expect(texts).toContain('WMS: 1 warehouse x $1,329 = $1,329 per month');
     // In order: list price ($245 + $1,329 = $1,574), bundle discount (20% of the CRM's $245 = $49, the WMS
@@ -105,8 +127,17 @@ describe('the test gateway invoice PDF', () => {
     expect(texts[0]).toBe('KITSTAK');
     expect(texts).toContain('Invoice TEST-0001');
     expect(texts).toContain('Test mode. No real money moved.');
-    for (const want of ['FROM', 'KitStak LLC', '1 Example Way', 'Austin, TX 78701', 'Tax ID: 98-7654321', 'kitstak.com']) expect(texts).toContain(want);
-    for (const want of ['BILLED TO', 'Fixer Freight', '100 Dock Street', 'Tax ID: 12-3456789']) expect(texts).toContain(want);
+    for (const want of [
+      'FROM',
+      'KitStak LLC',
+      '1 Example Way',
+      'Austin, TX 78701',
+      'Tax ID: 98-7654321',
+      'kitstak.com',
+    ])
+      expect(texts).toContain(want);
+    for (const want of ['BILLED TO', 'Fixer Freight', '100 Dock Street', 'Tax ID: 12-3456789'])
+      expect(texts).toContain(want);
     expect(texts).toContain('Monthly plan, first payment');
     // The two bars of the mark are drawn, not typed: two filled boxes before any text.
     const body = Buffer.from(bytes).toString('latin1');
@@ -142,7 +173,8 @@ describe('the test gateway invoice PDF', () => {
     const texts = textOf(
       renderInvoicePdf({
         invoice: PROMO_INVOICE,
-        orgName: 'Northwind Robotics International Holdings and Partners of the Greater Midwest Region (Main)',
+        orgName:
+          'Northwind Robotics International Holdings and Partners of the Greater Midwest Region (Main)',
         billTo: ['北风机器人'],
         seller: SELLER,
       }),
@@ -153,9 +185,25 @@ describe('the test gateway invoice PDF', () => {
   });
 
   it('prints only the seller facts that are set', () => {
-    expect(invoiceSeller({ NODE_ENV: 'test' })).toEqual({ name: 'KitStak LLC', address: [], taxId: null, site: 'kitstak.com' });
+    expect(invoiceSeller({ NODE_ENV: 'test' })).toEqual({
+      name: 'KitStak LLC',
+      address: [],
+      taxId: null,
+      site: 'kitstak.com',
+    });
     expect(
-      invoiceSeller({ NODE_ENV: 'test', BILLING_SELLER_NAME: ' Acme Tools Inc ', BILLING_SELLER_ADDRESS: '1 Main St | Austin, TX', BILLING_SELLER_TAX_ID: '12-345', NEXT_PUBLIC_SITE_URL: 'https://acme.example/' }),
-    ).toEqual({ name: 'Acme Tools Inc', address: ['1 Main St', 'Austin, TX'], taxId: '12-345', site: 'acme.example' });
+      invoiceSeller({
+        NODE_ENV: 'test',
+        BILLING_SELLER_NAME: ' Acme Tools Inc ',
+        BILLING_SELLER_ADDRESS: '1 Main St | Austin, TX',
+        BILLING_SELLER_TAX_ID: '12-345',
+        NEXT_PUBLIC_SITE_URL: 'https://acme.example/',
+      }),
+    ).toEqual({
+      name: 'Acme Tools Inc',
+      address: ['1 Main St', 'Austin, TX'],
+      taxId: '12-345',
+      site: 'acme.example',
+    });
   });
 });

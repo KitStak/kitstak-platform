@@ -34,8 +34,12 @@ export interface UsageDay {
  */
 export function usageDays(ledger: readonly UsageDay[], consumed: bigint, fallbackDate: string): UsageDay[] {
   const byDate = new Map<string, bigint>();
-  for (const day of ledger) if (day.qty !== BigInt(0)) byDate.set(day.date, (byDate.get(day.date) ?? BigInt(0)) + day.qty);
-  const days = [...byDate.entries()].filter(([, qty]) => qty > BigInt(0)).map(([date, qty]) => ({ date, qty })).sort((a, b) => a.date.localeCompare(b.date));
+  for (const day of ledger)
+    if (day.qty !== BigInt(0)) byDate.set(day.date, (byDate.get(day.date) ?? BigInt(0)) + day.qty);
+  const days = [...byDate.entries()]
+    .filter(([, qty]) => qty > BigInt(0))
+    .map(([date, qty]) => ({ date, qty }))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const total = days.reduce((sum, day) => sum + day.qty, BigInt(0));
   const target = consumed > BigInt(0) ? consumed : BigInt(0);
   if (total < target) {
@@ -80,7 +84,13 @@ export interface UsagePlan {
  *   data). They are counted, never changed: the same day first, then the earliest days.
  * - Rows in a closed month are never changed and count as already there.
  */
-export function planUsage(componentId: string, wanted: readonly UsageDay[], own: readonly ExistingUsageRow[], other: readonly UsageDay[], isClosed: (date: string) => boolean): UsagePlan {
+export function planUsage(
+  componentId: string,
+  wanted: readonly UsageDay[],
+  own: readonly ExistingUsageRow[],
+  other: readonly UsageDay[],
+  isClosed: (date: string) => boolean,
+): UsagePlan {
   const need = new Map<string, bigint>();
   for (const day of wanted) need.set(day.date, (need.get(day.date) ?? BigInt(0)) + day.qty);
   const dates = () => [...need.keys()].sort();
@@ -90,7 +100,10 @@ export function planUsage(componentId: string, wanted: readonly UsageDay[], own:
     if (used > BigInt(0)) need.set(date, have - used);
     return qty - used;
   };
-  const fixed: UsageDay[] = [...other, ...own.filter((row) => isClosed(row.date)).map((row) => ({ date: row.date, qty: row.qty }))];
+  const fixed: UsageDay[] = [
+    ...other,
+    ...own.filter((row) => isClosed(row.date)).map((row) => ({ date: row.date, qty: row.qty })),
+  ];
   for (const row of fixed) {
     let left = take(row.date, row.qty);
     for (const date of dates()) {
@@ -113,7 +126,11 @@ export function planUsage(componentId: string, wanted: readonly UsageDay[], own:
       continue;
     }
     const ref = wmsUsageRef(componentId, date);
-    const row = movable.find((item) => !used.has(item.id) && item.ref === ref) ?? movable.find((item) => !used.has(item.id) && item.date === date && refDate(item.ref, componentId) !== null);
+    const row =
+      movable.find((item) => !used.has(item.id) && item.ref === ref) ??
+      movable.find(
+        (item) => !used.has(item.id) && item.date === date && refDate(item.ref, componentId) !== null,
+      );
     if (!row) {
       pending.push(date);
       continue;

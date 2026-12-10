@@ -36,8 +36,18 @@ export interface AppShellProps {
 }
 
 /** Seeds the people cache before any page renders (notifyOnChangeProps: [] so it never re-renders). */
-function SeedPeople({ people, loadedAt }: { readonly people?: readonly OrgPerson[]; readonly loadedAt?: number }) {
-  usePeople({ initialData: people ? [...people] : undefined, initialDataUpdatedAt: loadedAt, notifyOnChangeProps: [] });
+function SeedPeople({
+  people,
+  loadedAt,
+}: {
+  readonly people?: readonly OrgPerson[];
+  readonly loadedAt?: number;
+}) {
+  usePeople({
+    initialData: people ? [...people] : undefined,
+    initialDataUpdatedAt: loadedAt,
+    notifyOnChangeProps: [],
+  });
   return null;
 }
 
@@ -52,7 +62,9 @@ function Hotkeys() {
  * instead of asking for data that cannot come.
  */
 function LockedQueries({ locked, children }: { readonly locked: boolean; readonly children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } }));
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } }),
+  );
   if (!locked) return <>{children}</>;
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
@@ -67,14 +79,29 @@ const PROJECTS_WRITE_PATHS: readonly (string | RegExp)[] = [/^\/projects\/new$/]
  */
 function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
   const pathname = usePathname();
-  return <ViewOnlyGuard active={plan?.access === 'read_only'} notice={plan?.notice ?? null} pathname={pathname} writePaths={PROJECTS_WRITE_PATHS} writePage="inline" homeHref="/" />;
+  return (
+    <ViewOnlyGuard
+      active={plan?.access === 'read_only'}
+      notice={plan?.notice ?? null}
+      pathname={pathname}
+      writePaths={PROJECTS_WRITE_PATHS}
+      writePage="inline"
+      homeHref="/"
+    />
+  );
 }
 
 /**
  * A create screen opened by its address while the plan is view only: the message takes the place
  * of the form, inside the app frame. The top bar, the sidebar and the banner stay.
  */
-function PlanPage({ plan, children }: { readonly plan: ShellContextValue['plan']; readonly children: ReactNode }) {
+function PlanPage({
+  plan,
+  children,
+}: {
+  readonly plan: ShellContextValue['plan'];
+  readonly children: ReactNode;
+}) {
   const pathname = usePathname();
   if (plan?.access === 'read_only' && isWritePath(pathname, PROJECTS_WRITE_PATHS)) {
     return (
@@ -96,7 +123,15 @@ export function AppShell(props: AppShellProps) {
   );
 }
 
-function ShellBody({ context, initialProjects, initialSpaces, initialUnread, initialPeople, peopleLoadedAt, children }: AppShellProps) {
+function ShellBody({
+  context,
+  initialProjects,
+  initialSpaces,
+  initialUnread,
+  initialPeople,
+  peopleLoadedAt,
+  children,
+}: AppShellProps) {
   return (
     <ShellProvider value={context}>
       <SeedPeople people={initialPeople} loadedAt={peopleLoadedAt} />
@@ -113,9 +148,17 @@ function ShellBody({ context, initialProjects, initialSpaces, initialUnread, ini
         <PlanBanner notice={context.plan?.notice ?? null} dismissible />
         <div className="flex min-h-0 flex-1">
           <div className="hidden md:flex">
-            <Sidebar initialProjects={initialProjects} initialSpaces={initialSpaces} initialUnread={initialUnread} />
+            <Sidebar
+              initialProjects={initialProjects}
+              initialSpaces={initialSpaces}
+              initialUnread={initialUnread}
+            />
           </div>
-          <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none"
+          >
             <div className="h-full overflow-auto">
               <PlanPage plan={context.plan}>{children}</PlanPage>
             </div>

@@ -12,7 +12,14 @@ export default async function RoutePage() {
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Settings" role={page.access.role} />;
   return (
-    <Page title="Settings" subtitle={page.can('settings:manage') ? 'How Ledger works for your workspace.' : 'How Ledger is set up. Only an owner or admin can change it.'}>
+    <Page
+      title="Settings"
+      subtitle={
+        page.can('settings:manage')
+          ? 'How Ledger works for your workspace.'
+          : 'How Ledger is set up. Only an owner or admin can change it.'
+      }
+    >
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-sections">
         {SETTINGS_SECTIONS.map((section) => (
           <li key={section.slug}>

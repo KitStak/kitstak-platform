@@ -5,7 +5,15 @@ import { DownloadLink } from '@/components/ledger/download-link';
 import { routes } from '@/lib/routes';
 
 /** Active and Archived as two links (`?show=archived`). */
-export function ShowTabs({ path, archived, labels = ['Active', 'Archived'] }: { readonly path: string; readonly archived: boolean; readonly labels?: readonly [string, string] }) {
+export function ShowTabs({
+  path,
+  archived,
+  labels = ['Active', 'Archived'],
+}: {
+  readonly path: string;
+  readonly archived: boolean;
+  readonly labels?: readonly [string, string];
+}) {
   const tabs = [
     { label: labels[0], href: path, current: !archived },
     { label: labels[1], href: `${path}${path.includes('?') ? '&' : '?'}show=archived`, current: archived },
@@ -27,16 +35,35 @@ export function ShowTabs({ path, archived, labels = ['Active', 'Archived'] }: { 
 }
 
 /** Import and export links for one setup stream (SPEC 7.1). */
-export function CsvLinks({ stream, file, canImport, canExport }: { readonly stream: string; readonly file: string; readonly canImport: boolean; readonly canExport: boolean }) {
+export function CsvLinks({
+  stream,
+  file,
+  canImport,
+  canExport,
+}: {
+  readonly stream: string;
+  readonly file: string;
+  readonly canImport: boolean;
+  readonly canExport: boolean;
+}) {
   return (
     <>
       {canImport ? (
-        <ButtonLink href={routes.newImport(stream)} variant="secondary" icon={<Upload aria-hidden className="size-4" />} testId={`import-${stream}`}>
+        <ButtonLink
+          href={routes.newImport(stream)}
+          variant="secondary"
+          icon={<Upload aria-hidden className="size-4" />}
+          testId={`import-${stream}`}
+        >
           Import
         </ButtonLink>
       ) : null}
       {canExport ? (
-        <DownloadLink href={routes.exportFile(file)} icon={<Download aria-hidden className="size-4" />} testId={`export-${stream}`}>
+        <DownloadLink
+          href={routes.exportFile(file)}
+          icon={<Download aria-hidden className="size-4" />}
+          testId={`export-${stream}`}
+        >
           Export
         </DownloadLink>
       ) : null}
@@ -45,7 +72,13 @@ export function CsvLinks({ stream, file, canImport, canExport }: { readonly stre
 }
 
 /** A label and its value on a detail page. Blank values read "Not set". */
-export function Fact({ label, value }: { readonly label: string; readonly value: string | null | undefined }) {
+export function Fact({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string | null | undefined;
+}) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs font-medium text-fg-muted">{label}</dt>
@@ -54,9 +87,19 @@ export function Fact({ label, value }: { readonly label: string; readonly value:
   );
 }
 
-export function addressText(address: { readonly line1?: string; readonly city?: string; readonly region?: string; readonly postalCode?: string; readonly country?: string } | null): string | null {
+export function addressText(
+  address: {
+    readonly line1?: string;
+    readonly city?: string;
+    readonly region?: string;
+    readonly postalCode?: string;
+    readonly country?: string;
+  } | null,
+): string | null {
   if (!address) return null;
-  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(', ');
   const text = [address.line1, place, address.country].filter(Boolean).join(', ');
   return text || null;
 }

@@ -73,16 +73,14 @@ describe('wave run lock', () => {
 
   it('refuses while the latest wave is still Started', async () => {
     const r = await rule();
-    await w.db
-      .insert(schema.waves)
-      .values({
-        waveNo: 'X-1',
-        waveRuleId: r.id,
-        warehouseId: w.warehouseId,
-        status: 'Started',
-        runBy: 'Admin',
-        runAt: '2020-01-01T00:00:00.000Z',
-      });
+    await w.db.insert(schema.waves).values({
+      waveNo: 'X-1',
+      waveRuleId: r.id,
+      warehouseId: w.warehouseId,
+      status: 'Started',
+      runBy: 'Admin',
+      runAt: '2020-01-01T00:00:00.000Z',
+    });
     await expect(async () => await assertRuleRunnable(w.db, r.id)).rejects.toThrow(/still running/);
   });
 });

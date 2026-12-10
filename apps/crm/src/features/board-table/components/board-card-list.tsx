@@ -9,7 +9,11 @@
 import { useMemo } from 'react';
 import { AvatarGroup, Button, cn } from '@/components/ui';
 import { LabelChip, labelsFromSettings, useMediaQuery } from '@/features/cells';
-import { formatCurrencyValue, formatNumberValue, type NumberFormatSettings } from '@/features/cells/lib/format';
+import {
+  formatCurrencyValue,
+  formatNumberValue,
+  type NumberFormatSettings,
+} from '@/features/cells/lib/format';
 import { readCurrency, readNumber } from '@/features/cells/lib/values';
 import type { Label } from '@/server/db/schema/column-types';
 import type { BoardPayloadDto, ColumnDto, ItemDto, ViewDto } from '@/server/services/contracts/dto';
@@ -133,10 +137,7 @@ export function BoardCardList({ boardId, payload, items, view, onOpenItem }: Boa
       value: columns.find((column) => column.type === 'currency' || column.type === 'number') ?? null,
     };
   }, [columns]);
-  const usersById = useMemo(
-    () => new Map(payload.users.map((user) => [user.id, user])),
-    [payload.users],
-  );
+  const usersById = useMemo(() => new Map(payload.users.map((user) => [user.id, user])), [payload.users]);
   const buckets = useMemo(
     () =>
       itemsByGroup(
@@ -158,7 +159,10 @@ export function BoardCardList({ boardId, payload, items, view, onOpenItem }: Boa
       data-testid="board-card-list"
     >
       {visibleTotal === 0 ? (
-        <div role="status" className="flex flex-col items-center gap-3 px-1 py-10 text-center text-base text-fg-secondary">
+        <div
+          role="status"
+          className="flex flex-col items-center gap-3 px-1 py-10 text-center text-base text-fg-secondary"
+        >
           <p>
             {hasFilters
               ? `No ${pluralOf(terminology.toLowerCase())} match this view.`
@@ -245,9 +249,7 @@ function ItemCard({
           <span className="flex min-w-0 items-center gap-2">
             {label ? <LabelChip label={label} className="h-5 max-w-36 text-xs" /> : null}
             {date ? <span className="shrink-0 text-sm text-fg-secondary tabular-nums">{date}</span> : null}
-            {people.length > 0 ? (
-              <AvatarGroup people={people} max={3} size="xs" className="ml-auto" />
-            ) : null}
+            {people.length > 0 ? <AvatarGroup people={people} max={3} size="xs" className="ml-auto" /> : null}
             {value ? (
               <span
                 data-testid="board-card-value"

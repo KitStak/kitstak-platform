@@ -31,7 +31,9 @@ async function main(): Promise<void> {
     .where(eq(user.email, email))
     .limit(1);
   if (!credential?.hash) throw new Error(`No core.account credential for ${email} — run db:seed.`);
-  out(`auth:verify-login - ${email} credential is ${isBcryptHash(credential.hash) ? 'bcrypt (legacy format, compat verifier path)' : 'scrypt (Better Auth default)'}`);
+  out(
+    `auth:verify-login - ${email} credential is ${isBcryptHash(credential.hash) ? 'bcrypt (legacy format, compat verifier path)' : 'scrypt (Better Auth default)'}`,
+  );
 
   const auth = await getWmsAuth();
   const response = await auth.api.signInEmail({

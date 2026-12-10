@@ -185,16 +185,14 @@ describe('dashboard progress and jobs', () => {
       warehouseId: string,
       extra: Record<string, unknown> = {},
     ) =>
-      await w.db
-        .insert(schema.jobs)
-        .values({
-          id: crypto.randomUUID(),
-          code,
-          warehouseId,
-          jobType: 'Picking',
-          status: status as 'Pending',
-          ...extra,
-        });
+      await w.db.insert(schema.jobs).values({
+        id: crypto.randomUUID(),
+        code,
+        warehouseId,
+        jobType: 'Picking',
+        status: status as 'Pending',
+        ...extra,
+      });
     await job('J1', 'Pending', w.warehouseId);
     await job('J2', 'In Progress', w2);
     await job('J3', 'Cancelled', w.warehouseId);
@@ -270,16 +268,14 @@ describe('Channel Sales: unsold listings', () => {
         .values({ provider: 'shopify', storeName: 'Main store', clientId: w.clientId, settings: {} as never })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.productListings)
-      .values({
-        channelConnectionId: cc.id,
-        clientId: w.clientId,
-        productId: w.productId,
-        sellerSku: 'S1',
-        channelProductId: '1',
-        name: 'Listing',
-      });
+    await w.db.insert(schema.productListings).values({
+      channelConnectionId: cc.id,
+      clientId: w.clientId,
+      productId: w.productId,
+      sellerSku: 'S1',
+      channelProductId: '1',
+      name: 'Listing',
+    });
     const all = (await listChannelSales(w.db, auth, q())).rows;
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({

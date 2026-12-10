@@ -6,7 +6,17 @@
  */
 import { sql } from 'drizzle-orm';
 import { crewAvailability, isUuid, query, tableExists, type BridgeExecutor } from './executor';
-import { BAD_INPUT, FAILED, ISO_DATE, NOT_INSTALLED, cleanIds, daysBetween, inList, isoOf, personName } from './shared';
+import {
+  BAD_INPUT,
+  FAILED,
+  ISO_DATE,
+  NOT_INSTALLED,
+  cleanIds,
+  daysBetween,
+  inList,
+  isoOf,
+  personName,
+} from './shared';
 import type { CrewCertStatus, CrewClearance, CrewOnSitePerson, CrewRows, CrewTimeOffDay } from './types';
 
 /** A clock in older than this with no clock out is a forgotten clock out, not someone on site (SPEC 4.2). */
@@ -18,15 +28,30 @@ const OPEN_RUN_HOURS = 16;
  */
 export async function getWhoIsOnSite(
   db: BridgeExecutor,
-  input: { readonly orgId: string; readonly siteId?: string | null; readonly wmsWarehouseId?: string | null; readonly now?: Date },
+  input: {
+    readonly orgId: string;
+    readonly siteId?: string | null;
+    readonly wmsWarehouseId?: string | null;
+    readonly now?: Date;
+  },
 ): Promise<CrewRows<CrewOnSitePerson>> {
   const { orgId } = input;
-  if (!isUuid(orgId) || (input.siteId && !isUuid(input.siteId)) || (input.wmsWarehouseId && input.wmsWarehouseId.length > 120)) return BAD_INPUT;
+  if (
+    !isUuid(orgId) ||
+    (input.siteId && !isUuid(input.siteId)) ||
+    (input.wmsWarehouseId && input.wmsWarehouseId.length > 120)
+  )
+    return BAD_INPUT;
   const now = input.now ?? new Date();
   const after = new Date(now.getTime() - OPEN_RUN_HOURS * 3_600_000).toISOString();
   try {
-    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.punches'))) return NOT_INSTALLED;
-    const site = input.siteId ? sql`and s.id = ${input.siteId}` : input.wmsWarehouseId ? sql`and s.wms_warehouse_id = ${input.wmsWarehouseId}` : sql``;
+    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.punches')))
+      return NOT_INSTALLED;
+    const site = input.siteId
+      ? sql`and s.id = ${input.siteId}`
+      : input.wmsWarehouseId
+        ? sql`and s.wms_warehouse_id = ${input.wmsWarehouseId}`
+        : sql``;
     const found = await query<{
       person_id: string;
       number: string;
@@ -105,17 +130,35 @@ export function certStatusOn(expiresOn: string | null, onDate: string, warnDays:
  */
 export async function getClearances(
   db: BridgeExecutor,
-  input: { readonly orgId: string; readonly personIds?: readonly string[]; readonly wmsUserIds?: readonly string[]; readonly certCodes?: readonly string[]; readonly onDate: string },
+  input: {
+    readonly orgId: string;
+    readonly personIds?: readonly string[];
+    readonly wmsUserIds?: readonly string[];
+    readonly certCodes?: readonly string[];
+    readonly onDate: string;
+  },
 ): Promise<CrewRows<CrewClearance>> {
   const { orgId, onDate } = input;
   const personIds = cleanIds(input.personIds).filter(isUuid);
   const wmsUserIds = cleanIds(input.wmsUserIds);
   const codes = cleanIds(input.certCodes, 50).map((code) => code.toUpperCase());
-  if (!isUuid(orgId) || !ISO_DATE.test(onDate) || (personIds.length === 0 && wmsUserIds.length === 0)) return BAD_INPUT;
+  if (!isUuid(orgId) || !ISO_DATE.test(onDate) || (personIds.length === 0 && wmsUserIds.length === 0))
+    return BAD_INPUT;
   try {
-    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.person_certifications'))) return NOT_INSTALLED;
-    const who = personIds.length > 0 ? sql`p.id in (${inList(personIds)})` : sql`p.wms_user_id in (${inList(wmsUserIds)})`;
-    const people = await query<{ person_id: string; number: string; first_name: string; last_name: string; preferred_name: string | null; wms_user_id: string | null }>(
+    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.person_certifications')))
+      return NOT_INSTALLED;
+    const who =
+      personIds.length > 0
+        ? sql`p.id in (${inList(personIds)})`
+        : sql`p.wms_user_id in (${inList(wmsUserIds)})`;
+    const people = await query<{
+      person_id: string;
+      number: string;
+      first_name: string;
+      last_name: string;
+      preferred_name: string | null;
+      wms_user_id: string | null;
+    }>(
       db,
       sql`select p.id::text as person_id, p.number, p.first_name, p.last_name, p.preferred_name, p.wms_user_id
             from crew.people p where p.org_id = ${orgId} and p.deleted_at is null and ${who}
@@ -123,7 +166,13 @@ export async function getClearances(
     );
     if (people.length === 0) return { available: true, rows: [] };
     const ids = people.map((row) => row.person_id);
-    const certs = await query<{ person_id: string; code: string; name: string; warn_days: number; expires_on: string | null }>(
+    const certs = await query<{
+      person_id: string;
+      code: string;
+      name: string;
+      warn_days: number;
+      expires_on: string | null;
+    }>(
       db,
       sql`select distinct on (pc.person_id, pc.type_id) pc.person_id::text as person_id, t.code, t.name, t.warn_days, to_char(pc.expires_on, 'YYYY-MM-DD') as expires_on
             from crew.person_certifications pc
@@ -148,8 +197,15 @@ export async function getClearances(
       wmsUserId: person.wms_user_id,
       certs: certs
         .filter((cert) => cert.person_id === person.person_id)
-        .map((cert) => ({ code: cert.code, name: cert.name, status: certStatusOn(cert.expires_on, onDate, Number(cert.warn_days) || 0), expiresOn: cert.expires_on })),
-      skills: skills.filter((skill) => skill.person_id === person.person_id).map((skill) => ({ name: skill.name, kind: skill.kind, level: Number(skill.level) })),
+        .map((cert) => ({
+          code: cert.code,
+          name: cert.name,
+          status: certStatusOn(cert.expires_on, onDate, Number(cert.warn_days) || 0),
+          expiresOn: cert.expires_on,
+        })),
+      skills: skills
+        .filter((skill) => skill.person_id === person.person_id)
+        .map((skill) => ({ name: skill.name, kind: skill.kind, level: Number(skill.level) })),
     }));
     return { available: true, rows };
   } catch {
@@ -163,16 +219,37 @@ export async function getClearances(
  */
 export async function getTimeOff(
   db: BridgeExecutor,
-  input: { readonly orgId: string; readonly userIds?: readonly string[]; readonly personIds?: readonly string[]; readonly from: string; readonly to: string },
+  input: {
+    readonly orgId: string;
+    readonly userIds?: readonly string[];
+    readonly personIds?: readonly string[];
+    readonly from: string;
+    readonly to: string;
+  },
 ): Promise<CrewRows<CrewTimeOffDay>> {
   const { orgId, from, to } = input;
   const userIds = cleanIds(input.userIds).filter(isUuid);
   const personIds = cleanIds(input.personIds).filter(isUuid);
-  if (!isUuid(orgId) || !ISO_DATE.test(from) || !ISO_DATE.test(to) || to < from || daysBetween(from, to) > 120 || (userIds.length === 0 && personIds.length === 0)) return BAD_INPUT;
+  if (
+    !isUuid(orgId) ||
+    !ISO_DATE.test(from) ||
+    !ISO_DATE.test(to) ||
+    to < from ||
+    daysBetween(from, to) > 120 ||
+    (userIds.length === 0 && personIds.length === 0)
+  )
+    return BAD_INPUT;
   try {
-    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.time_off_requests'))) return NOT_INSTALLED;
-    const who = userIds.length > 0 ? sql`p.user_id in (${inList(userIds)})` : sql`p.id in (${inList(personIds)})`;
-    const found = await query<{ person_id: string; user_id: string | null; minutes_per_day: number | null; days: unknown }>(
+    if (!(await crewAvailability(db)).installed || !(await tableExists(db, 'crew.time_off_requests')))
+      return NOT_INSTALLED;
+    const who =
+      userIds.length > 0 ? sql`p.user_id in (${inList(userIds)})` : sql`p.id in (${inList(personIds)})`;
+    const found = await query<{
+      person_id: string;
+      user_id: string | null;
+      minutes_per_day: number | null;
+      days: unknown;
+    }>(
       db,
       sql`select r.person_id::text as person_id, p.user_id::text as user_id, r.minutes_per_day, r.days
             from crew.time_off_requests r
@@ -181,17 +258,28 @@ export async function getTimeOff(
     );
     const seen = new Map<string, CrewTimeOffDay>();
     for (const row of found) {
-      const days = Array.isArray(row.days) ? (row.days as { date?: unknown }[]) : typeof row.days === 'string' ? (JSON.parse(row.days) as { date?: unknown }[]) : [];
+      const days = Array.isArray(row.days)
+        ? (row.days as { date?: unknown }[])
+        : typeof row.days === 'string'
+          ? (JSON.parse(row.days) as { date?: unknown }[])
+          : [];
       for (const day of days) {
         const date = typeof day.date === 'string' ? day.date : null;
         if (!date || date < from || date > to) continue;
         const key = `${row.person_id}:${date}`;
         const fullDay = row.minutes_per_day === null;
         const before = seen.get(key);
-        seen.set(key, { personId: row.person_id, userId: row.user_id, date, fullDay: fullDay || Boolean(before?.fullDay) });
+        seen.set(key, {
+          personId: row.person_id,
+          userId: row.user_id,
+          date,
+          fullDay: fullDay || Boolean(before?.fullDay),
+        });
       }
     }
-    const rows = [...seen.values()].sort((a, b) => a.date.localeCompare(b.date) || a.personId.localeCompare(b.personId));
+    const rows = [...seen.values()].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.personId.localeCompare(b.personId),
+    );
     return { available: true, rows };
   } catch {
     return FAILED;

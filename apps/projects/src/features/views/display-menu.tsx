@@ -49,7 +49,14 @@ export function DisplayMenu({
 }) {
   const trigger = (
     <DropdownMenuTrigger asChild>
-      <ToolbarButton icon={<SlidersHorizontal aria-hidden />} label="Display options" text={summary ?? 'Display'} iconOnly={iconOnly} active={Boolean(summary)} data-testid="display-menu" />
+      <ToolbarButton
+        icon={<SlidersHorizontal aria-hidden />}
+        label="Display options"
+        text={summary ?? 'Display'}
+        iconOnly={iconOnly}
+        active={Boolean(summary)}
+        data-testid="display-menu"
+      />
     </DropdownMenuTrigger>
   );
   return (
@@ -68,7 +75,12 @@ export function DisplayMenu({
             <DropdownMenuLabel>{choice.label}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={choice.value} onValueChange={choice.onChange}>
               {choice.options.map((option) => (
-                <DropdownMenuRadioItem key={option.value} value={option.value} icon={option.icon} data-testid={choice.testId ? `${choice.testId}-${option.value}` : undefined}>
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  icon={option.icon}
+                  data-testid={choice.testId ? `${choice.testId}-${option.value}` : undefined}
+                >
                   {option.label}
                 </DropdownMenuRadioItem>
               ))}

@@ -16,7 +16,12 @@
  * a source edit). The flows never edit source, and production has no such socket, so nothing a flow
  * checks depends on them.
  */
-import { test as base, type Browser, type BrowserContext, type BrowserContextOptions } from '@playwright/test';
+import {
+  test as base,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+} from '@playwright/test';
 
 /** The dev servers' live reload socket (Ledger and WMS run `next dev`). */
 const DEV_RELOAD_SOCKET = /\/_next\/(hmr|webpack-hmr)(\?|$)/;
@@ -46,7 +51,10 @@ export async function withoutDevReloads(context: BrowserContext): Promise<Browse
 }
 
 /** `browser.newContext` for flows that sign in as someone else, with the same dev socket rule. */
-export async function newFlowContext(browser: Browser, options: BrowserContextOptions): Promise<BrowserContext> {
+export async function newFlowContext(
+  browser: Browser,
+  options: BrowserContextOptions,
+): Promise<BrowserContext> {
   return withoutDevReloads(await browser.newContext(options));
 }
 

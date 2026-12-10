@@ -67,7 +67,12 @@ const VARIANTS: Readonly<
   danger: { band: 'bg-danger text-white', Icon: Trash2, button: 'danger' },
   attention: { band: 'bg-warning text-white', Icon: AlertTriangle, button: 'primary' },
   info: { band: 'bg-primary text-white', Icon: Info, button: 'primary' },
-  offer: { band: 'items-center bg-surface pb-0 pt-5 text-foreground', Icon: PackagePlus, button: 'primary', iconWrap: 'bg-info-soft text-info' },
+  offer: {
+    band: 'items-center bg-surface pb-0 pt-5 text-foreground',
+    Icon: PackagePlus,
+    button: 'primary',
+    iconWrap: 'bg-info-soft text-info',
+  },
 };
 
 const DEFAULT_MAX_ROWS = 50;
@@ -176,7 +181,12 @@ export function ConfirmDialog({
         >
           <div className={cn('flex items-start gap-2.5 px-5 py-3.5', style.band)}>
             {style.iconWrap ? (
-              <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', style.iconWrap)}>
+              <span
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
+                  style.iconWrap,
+                )}
+              >
                 <Icon className="h-[18px] w-[18px]" aria-hidden />
               </span>
             ) : (

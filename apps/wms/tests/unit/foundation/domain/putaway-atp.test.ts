@@ -231,17 +231,15 @@ describe('putaway', () => {
     await w.db
       .insert(schema.jobs)
       .values({ id: jobId, code: 'J1', warehouseId: w.warehouseId, jobType: 'R', status: 'Pending' });
-    await w.db
-      .insert(schema.tasks)
-      .values({
-        taskNo: 1,
-        jobId,
-        warehouseId: w.warehouseId,
-        taskType: 'Replenishment',
-        productId: w.productId,
-        plannedQty: 4,
-        actualQty: 1,
-      });
+    await w.db.insert(schema.tasks).values({
+      taskNo: 1,
+      jobId,
+      warehouseId: w.warehouseId,
+      taskType: 'Replenishment',
+      productId: w.productId,
+      plannedQty: 4,
+      actualQty: 1,
+    });
     const rows = await dynamicReplenishmentTargets(w.db, w.warehouseId);
     const widget = rows.find((r) => r.productId === w.productId);
     expect(widget).toMatchObject({

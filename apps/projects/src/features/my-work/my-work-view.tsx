@@ -69,7 +69,8 @@ const SCOPES: readonly { value: Scope; label: string }[] = [
 ];
 const SORTS = Object.keys(SORT_LABELS) as MyWorkSort[];
 
-const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
+const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
 
 export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummary[] }) {
   const router = useRouter();
@@ -84,7 +85,11 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   const scope = pick(params.get('scope'), ['assigned', 'created', 'watching'] as const, 'assigned');
   const grouping = pick(params.get('group'), ['when', 'project'] as const, 'when');
   const sort = pick(params.get('sort'), SORTS, 'due');
-  const whenFilter = pick(params.get('when'), WHEN_FILTERS.map((entry) => entry.value), 'all');
+  const whenFilter = pick(
+    params.get('when'),
+    WHEN_FILTERS.map((entry) => entry.value),
+    'all',
+  );
   const showDone = params.get('done') === '1' || whenFilter === 'done';
   const projectFilter = params.get('project');
 
@@ -101,7 +106,9 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
     [params, pathname, router],
   );
 
-  const tasks = useMyTasks(scope, undefined, { initialData: scope === 'assigned' ? initialTasks : undefined });
+  const tasks = useMyTasks(scope, undefined, {
+    initialData: scope === 'assigned' ? initialTasks : undefined,
+  });
   const projects = useProjects();
   const projectMap = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p])), [projects.data]);
   const projectName = useCallback((id: string) => projectMap.get(id)?.name ?? '', [projectMap]);
@@ -120,16 +127,24 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   const showBuilds = params.get('builds') !== '0';
   const programs = usePrograms({}, { staleTime: 60_000 });
   const hydrated = useHydrated();
-  const runsPrograms = hydrated && (programs.data ?? []).some((program) => !program.archivedAt && program.status === 'active');
+  const runsPrograms =
+    hydrated && (programs.data ?? []).some((program) => !program.archivedAt && program.status === 'active');
   const keepIds = useMemo(
-    () => new Set(all.filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt >= sessionStart).map((t) => t.id)),
+    () =>
+      new Set(
+        all
+          .filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt >= sessionStart)
+          .map((t) => t.id),
+      ),
     [all, sessionStart],
   );
   const filtered = useMemo(
     () =>
       all.filter(
         (task) =>
-          (!projectFilter || task.projectId === projectFilter) && matchesText(task, text, projectName) && matchesWhen(task, whenFilter, today, keepIds),
+          (!projectFilter || task.projectId === projectFilter) &&
+          matchesText(task, text, projectName) &&
+          matchesWhen(task, whenFilter, today, keepIds),
       ),
     [all, projectFilter, text, projectName, whenFilter, today, keepIds],
   );
@@ -143,9 +158,15 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
     }
     return list;
   }, [grouping, filtered, projectName, sort, showDone, keepIds, today, whenFilter]);
-  const visibleTasks = useMemo(() => groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.tasks)), [groups, collapsed]);
+  const visibleTasks = useMemo(
+    () => groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.tasks)),
+    [groups, collapsed],
+  );
   const openCount = all.filter((t) => t.statusCategory !== 'done' && t.statusCategory !== 'cancelled').length;
-  const queue = useMemo(() => focusQueue(scope === 'assigned' ? all : all.filter((t) => t.assigneeId === user.id), today), [all, scope, today, user.id]);
+  const queue = useMemo(
+    () => focusQueue(scope === 'assigned' ? all : all.filter((t) => t.assigneeId === user.id), today),
+    [all, scope, today, user.id],
+  );
   const active = visibleTasks.find((t) => t.id === activeId) ?? null;
 
   const reschedule = useCallback(
@@ -153,7 +174,12 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
       if (date === task.dueDate) return;
       // Same rule as the drawer and List: a due date before the start moves the start along, with
       // Undo, instead of failing on save; a refused save turns this toast into the error.
-      await setDateWithUndo({ task, field: 'dueDate', value: date, save: (patch, options) => updateTask(task.id, patch, options) });
+      await setDateWithUndo({
+        task,
+        field: 'dueDate',
+        value: date,
+        save: (patch, options) => updateTask(task.id, patch, options),
+      });
     },
     [updateTask],
   );
@@ -181,27 +207,42 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   // The shared task key map (task-keys.ts): D due date, T today, Shift+T tomorrow,
   // Ctrl/Cmd+Enter done or reopen, Ctrl/Cmd+. copy link, I assign to me. Same keys as List and Board.
   const keysOn = Boolean(active) && !focusOpen;
-  useHotkey('mod+Enter', () => active && void complete(active, active.statusCategory !== 'done'), { enabled: keysOn });
+  useHotkey('mod+Enter', () => active && void complete(active, active.statusCategory !== 'done'), {
+    enabled: keysOn,
+  });
   useHotkey('mod+.', () => active && void copyTaskLink(active), { enabled: keysOn });
-  useHotkey('d', () => {
-    const row = listRef.current?.querySelector<HTMLElement>(`[data-task-id="${active?.id ?? ''}"]`);
-    row?.querySelector<HTMLButtonElement>('[data-testid="my-work-due"]:not(:disabled)')?.click();
-  }, { enabled: keysOn });
+  useHotkey(
+    'd',
+    () => {
+      const row = listRef.current?.querySelector<HTMLElement>(`[data-task-id="${active?.id ?? ''}"]`);
+      row?.querySelector<HTMLButtonElement>('[data-testid="my-work-due"]:not(:disabled)')?.click();
+    },
+    { enabled: keysOn },
+  );
   // Keyboard writes wait for the previous one to save and for a closing dialog to settle.
-  useHotkey('t', () => active && !letterKeysPaused({ writes: true }) && void reschedule(active, today), { enabled: keysOn });
-  useHotkey('shift+t', () => active && !letterKeysPaused({ writes: true }) && void reschedule(active, addDaysIso(today, 1)), { enabled: keysOn });
-  useHotkey('i', () => {
-    if (!active || active.assigneeId === user.id || letterKeysPaused({ writes: true })) return;
-    void writeWithUndo({
-      taskKey: active.key,
-      message: `Assigned ${active.key} to you`,
-      patch: { assigneeId: user.id },
-      undo: { assigneeId: active.assigneeId },
-      save: (patch, options) => updateTask(active.id, patch, options),
-    });
-  }, { enabled: keysOn });
+  useHotkey('t', () => active && !letterKeysPaused({ writes: true }) && void reschedule(active, today), {
+    enabled: keysOn,
+  });
+  useHotkey(
+    'shift+t',
+    () => active && !letterKeysPaused({ writes: true }) && void reschedule(active, addDaysIso(today, 1)),
+    { enabled: keysOn },
+  );
+  useHotkey(
+    'i',
+    () => {
+      if (!active || active.assigneeId === user.id || letterKeysPaused({ writes: true })) return;
+      void writeWithUndo({
+        taskKey: active.key,
+        message: `Assigned ${active.key} to you`,
+        patch: { assigneeId: user.id },
+        undo: { assigneeId: active.assigneeId },
+        save: (patch, options) => updateTask(active.id, patch, options),
+      });
+    },
+    { enabled: keysOn },
+  );
   useHotkey('f', () => startFocus(), { enabled: queue.length > 0 && !focusOpen });
-
 
   // --- Drag to reschedule -----------------------------------------------------------------------
   const dropHandlers = (group: string) => {
@@ -215,7 +256,8 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
         if (dropTarget !== when) setDropTarget(when);
       },
       onDragLeave: (event: DragEvent) => {
-        if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) setDropTarget(null);
+        if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
+          setDropTarget(null);
       },
       onDrop: (event: DragEvent) => {
         event.preventDefault();
@@ -247,9 +289,16 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
       title="My work"
       actions={
         queue.length > 0 ? (
-          <Tooltip content={`Work through ${countOf(queue.length, 'task', 'tasks')} due today or overdue (F)`}>
+          <Tooltip
+            content={`Work through ${countOf(queue.length, 'task', 'tasks')} due today or overdue (F)`}
+          >
             <span>
-              <Button variant="secondary" leadingIcon={<Crosshair aria-hidden />} onClick={startFocus} data-testid="focus-start">
+              <Button
+                variant="secondary"
+                leadingIcon={<Crosshair aria-hidden />}
+                onClick={startFocus}
+                data-testid="focus-start"
+              >
                 Focus mode
               </Button>
             </span>
@@ -257,10 +306,18 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
         ) : undefined
       }
       tabs={
-        <Tabs value={scope} onValueChange={(value) => setParam({ scope: value === 'assigned' ? null : value })}>
+        <Tabs
+          value={scope}
+          onValueChange={(value) => setParam({ scope: value === 'assigned' ? null : value })}
+        >
           <TabsList aria-label="Which tasks">
             {SCOPES.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value} data-testid={`my-work-scope-${entry.value}`} count={entry.value === scope && tasks.data ? openCount : undefined}>
+              <TabsTrigger
+                key={entry.value}
+                value={entry.value}
+                data-testid={`my-work-scope-${entry.value}`}
+                count={entry.value === scope && tasks.data ? openCount : undefined}
+              >
                 {entry.label}
               </TabsTrigger>
             ))}
@@ -272,7 +329,13 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
         <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="my-work-toolbar">
           {filterRow ? (
             <>
-              <SearchInput value={text} onValueChange={setText} placeholder="Filter tasks" aria-label="Filter tasks" containerClassName="w-full sm:w-56" />
+              <SearchInput
+                value={text}
+                onValueChange={setText}
+                placeholder="Filter tasks"
+                aria-label="Filter tasks"
+                containerClassName="w-full sm:w-56"
+              />
               <Select
                 aria-label="Project"
                 className="w-full sm:w-52"
@@ -280,7 +343,11 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
                 onValueChange={(value) => setParam({ project: value === 'all' ? null : value })}
                 options={[
                   { value: 'all', label: 'All projects' },
-                  ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name, icon: <EntityIcon icon={p.icon} color={p.color} size={16} /> })),
+                  ...(projects.data ?? []).map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    icon: <EntityIcon icon={p.icon} color={p.color} size={16} />,
+                  })),
                 ]}
               />
               <Select
@@ -309,8 +376,20 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
               />
             </>
           ) : null}
-          <Checkbox label="Show done" checked={showDone} onCheckedChange={(value) => setParam({ done: value === true ? '1' : null })} className="ml-1" />
-          {buildsToggle ? <Checkbox label="Show builds" checked={showBuilds} onCheckedChange={(value) => setParam({ builds: value === true ? null : '0' })} className="ml-1" /> : null}
+          <Checkbox
+            label="Show done"
+            checked={showDone}
+            onCheckedChange={(value) => setParam({ done: value === true ? '1' : null })}
+            className="ml-1"
+          />
+          {buildsToggle ? (
+            <Checkbox
+              label="Show builds"
+              checked={showBuilds}
+              onCheckedChange={(value) => setParam({ builds: value === true ? null : '0' })}
+              className="ml-1"
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -323,23 +402,43 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
       ) : all.length === 0 ? (
         <EmptyState
           illustration="board"
-          title={scope === 'assigned' ? 'You’re all clear' : scope === 'created' ? 'You haven’t created any tasks yet' : 'You’re not following any tasks'}
+          title={
+            scope === 'assigned'
+              ? 'You’re all clear'
+              : scope === 'created'
+                ? 'You haven’t created any tasks yet'
+                : 'You’re not following any tasks'
+          }
           description={
             scope === 'watching'
               ? 'Follow a task from its details panel to keep an eye on it here.'
               : 'Add a task and it shows up here. Try typing “Call the supplier tomorrow !high”.'
           }
-          actions={<Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })}>New task</Button>}
+          actions={
+            <Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })}>
+              New task
+            </Button>
+          }
         />
       ) : groups.length === 0 ? (
         <EmptyState
           size="sm"
           illustration="search"
           title={filtersActive ? 'No tasks match' : 'Nothing open right now'}
-          description={filtersActive ? 'Try a different word, project or due date.' : 'Turn on “Show done” to see what you finished this week.'}
+          description={
+            filtersActive
+              ? 'Try a different word, project or due date.'
+              : 'Turn on “Show done” to see what you finished this week.'
+          }
           actions={
             filtersActive ? (
-              <Button variant="secondary" onClick={() => { setText(''); setParam({ project: null, when: null }); }}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setText('');
+                  setParam({ project: null, when: null });
+                }}
+              >
                 Clear filters
               </Button>
             ) : null
@@ -353,7 +452,12 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
             const handlers = dropHandlers(group.key);
             const droppable = 'onDrop' in handlers;
             return (
-              <section key={group.key} aria-labelledby={`group-${group.key}`} data-testid={`my-work-group-${group.key}`} {...handlers}>
+              <section
+                key={group.key}
+                aria-labelledby={`group-${group.key}`}
+                data-testid={`my-work-group-${group.key}`}
+                {...handlers}
+              >
                 <h2 id={`group-${group.key}`} className="mb-1 flex items-center gap-2 px-1">
                   <button
                     type="button"
@@ -361,10 +465,17 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
                     aria-expanded={!isCollapsed}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-sm text-xs font-semibold tracking-[0.06em] uppercase outline-none focus-visible:ring-2 focus-visible:ring-focus',
-                      group.key === 'overdue' ? 'text-danger-text' : group.key === 'today' ? 'text-warning-text' : 'text-fg-muted',
+                      group.key === 'overdue'
+                        ? 'text-danger-text'
+                        : group.key === 'today'
+                          ? 'text-warning-text'
+                          : 'text-fg-muted',
                     )}
                   >
-                    <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', isCollapsed && '-rotate-90')} />
+                    <ChevronDown
+                      aria-hidden
+                      className={cn('size-3.5 transition-transform', isCollapsed && '-rotate-90')}
+                    />
                     {project ? <EntityIcon icon={project.icon} color={project.color} size={16} /> : null}
                     {group.label}
                     <span className="font-normal tabular-nums">{group.tasks.length}</span>
@@ -374,12 +485,17 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
                   <ul
                     className={cn(
                       'overflow-hidden rounded-xl border bg-panel shadow-xs transition-[border-color,box-shadow]',
-                      droppable && dropTarget === group.key ? 'border-border-strong ring-2 ring-[var(--focus-ring-soft)]' : 'border-border-subtle',
+                      droppable && dropTarget === group.key
+                        ? 'border-border-strong ring-2 ring-[var(--focus-ring-soft)]'
+                        : 'border-border-subtle',
                     )}
                   >
                     {group.tasks.length === 0 ? (
                       <li className="flex min-h-11 items-center gap-2 px-4 py-2 text-sm text-fg-muted">
-                        Nothing due today. <span className="hidden sm:inline">Drag a task here, or press T on one, to do it today.</span>
+                        Nothing due today.{' '}
+                        <span className="hidden sm:inline">
+                          Drag a task here, or press T on one, to do it today.
+                        </span>
                       </li>
                     ) : null}
                     {group.tasks.map((task) => (
@@ -401,7 +517,13 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
               </section>
             );
           })}
-          {showBuilds && scope === 'assigned' ? <MyWorkBuilds userId={user.id} collapsed={collapsed.has('builds')} onToggle={() => toggleGroup('builds')} /> : null}
+          {showBuilds && scope === 'assigned' ? (
+            <MyWorkBuilds
+              userId={user.id}
+              collapsed={collapsed.has('builds')}
+              onToggle={() => toggleGroup('builds')}
+            />
+          ) : null}
         </div>
       )}
 

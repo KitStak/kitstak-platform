@@ -118,21 +118,19 @@ describe('two-phase paging keeps the sort order', () => {
 
   it('products sorted by SKU desc, page 2', async () => {
     for (const s of ['A1', 'A2', 'A3', 'A4', 'A5'])
-      await w.db
-        .insert(schema.products)
-        .values({
-          clientId: w.clientId,
-          sku: s,
-          barcode: s,
-          name: s,
-          category: 'General',
-          weightOz: 1,
-          lengthIn: 1,
-          widthIn: 1,
-          heightIn: 1,
-          price: 1,
-          status: 'Active',
-        });
+      await w.db.insert(schema.products).values({
+        clientId: w.clientId,
+        sku: s,
+        barcode: s,
+        name: s,
+        category: 'General',
+        weightOz: 1,
+        lengthIn: 1,
+        widthIn: 1,
+        heightIn: 1,
+        price: 1,
+        status: 'Active',
+      });
     const all = (
       await listProducts(w.db, scope, q({ pageSize: 100, sort: [{ field: 'sku', dir: 'desc' }] }))
     ).rows.map((r) => r.sku);
@@ -150,15 +148,13 @@ describe('two-phase paging keeps the sort order', () => {
     )[0].id;
     const sku = (await w.db.select().from(schema.products))[0]?.sku ?? '';
     for (const [i, s] of [sku, 'X2', 'X3'].entries())
-      await w.db
-        .insert(schema.productListings)
-        .values({
-          channelConnectionId: ch,
-          clientId: w.clientId,
-          sellerSku: s,
-          channelProductId: `g${i}`,
-          name: `L${i}`,
-        });
+      await w.db.insert(schema.productListings).values({
+        channelConnectionId: ch,
+        clientId: w.clientId,
+        sellerSku: s,
+        channelProductId: `g${i}`,
+        name: `L${i}`,
+      });
     const res = await listListings(
       w.db,
       scope,

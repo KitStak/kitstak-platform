@@ -12,14 +12,22 @@ async function signIn(page: Page, person: Person): Promise<void> {
 }
 
 test.describe('a signed out link keeps where it was going', () => {
-  test('the "Update card" button of the failed payment email: sign in, land on the card form', async ({ page, context }) => {
+  test('the "Update card" button of the failed payment email: sign in, land on the card form', async ({
+    page,
+    context,
+  }) => {
     const { person } = await paidAccount(page, 'returnto', CART_PULSE);
 
     // The session ends (the email is opened days later, or on another device).
     await context.clearCookies();
 
     // 1. The redirect itself carries the page and the query for each link the emails use.
-    const targets = ['/billing?fix=payment', '/billing/plan?add=projects', '/billing/invoices', '/settings/organization'];
+    const targets = [
+      '/billing?fix=payment',
+      '/billing/plan?add=projects',
+      '/billing/invoices',
+      '/settings/organization',
+    ];
     for (const target of targets) {
       const response = await page.request.get(`${BASE_URL}${target}`, { maxRedirects: 0 });
       expect(response.status(), target).toBe(307);
@@ -41,13 +49,17 @@ test.describe('a signed out link keeps where it was going', () => {
     await page.goto('/billing?fix=payment');
     await page.waitForURL(/\/test-gateway\/card\//, { timeout: 90_000 });
     await page.goBack();
-    await page.waitForURL((url) => url.pathname === '/billing' && !url.searchParams.has('fix'), { timeout: 90_000 });
+    await page.waitForURL((url) => url.pathname === '/billing' && !url.searchParams.has('fix'), {
+      timeout: 90_000,
+    });
     await expect(page.getByTestId('billing-home')).toBeVisible();
     await page.waitForTimeout(3_000);
     expect(new URL(page.url()).pathname, 'Back does not open the card form a second time').toBe('/billing');
     // "Pay the bill instead" (focus=payment) keeps the old way: the card in view, its button in focus.
     await page.goto('/billing?focus=payment');
-    await expect(page.getByTestId('billing-payment-method').getByRole('button', { name: 'Update card' })).toBeFocused();
+    await expect(
+      page.getByTestId('billing-payment-method').getByRole('button', { name: 'Update card' }),
+    ).toBeFocused();
 
     // 3. And for "Pick a plan" style links with their own query.
     await context.clearCookies();
@@ -65,7 +77,10 @@ test.describe('a signed out link keeps where it was going', () => {
   });
 
   test('an address that points outside is never used as the place to return to', async ({ page }) => {
-    const response = await page.request.get(`${BASE_URL}/billing`, { maxRedirects: 0, headers: { 'x-kitstak-return-to': 'https://evil.example/' } });
+    const response = await page.request.get(`${BASE_URL}/billing`, {
+      maxRedirects: 0,
+      headers: { 'x-kitstak-return-to': 'https://evil.example/' },
+    });
     expect(response.status()).toBe(307);
     expect(response.headers().location).toBe('/login?next=%2Fbilling');
   });

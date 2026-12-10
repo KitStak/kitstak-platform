@@ -28,7 +28,11 @@ export function suggestProjectKey(name: string, taken: ReadonlySet<string> = new
     .split(/\s+/)
     .filter(Boolean);
   let base: string;
-  if (words.length >= 2) base = words.map((word) => word[0]).join('').slice(0, 4);
+  if (words.length >= 2)
+    base = words
+      .map((word) => word[0])
+      .join('')
+      .slice(0, 4);
   else base = (words[0] ?? 'PRJ').slice(0, 4);
   base = base.toUpperCase().replace(/^[^A-Z]+/, '');
   if (base.length < 2) base = `${base}PRJ`.slice(0, 3);

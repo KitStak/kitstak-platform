@@ -35,7 +35,8 @@ export function fieldChoicesToSend(
   const out: Record<string, string> = {};
   for (const field of cluster.fields) {
     const winner = choices[field.key];
-    if (field.conflict && winner && winner !== primaryId && mergeIds.includes(winner)) out[field.key] = winner;
+    if (field.conflict && winner && winner !== primaryId && mergeIds.includes(winner))
+      out[field.key] = winner;
   }
   return out;
 }

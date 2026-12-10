@@ -59,7 +59,11 @@ describe('bearer header', () => {
 
 describe('scopes', () => {
   it('keeps known scopes once, in catalog order, and adds read under write', () => {
-    expect(normalizeScopes(['pulse:write', 'crm:read', 'crm:read'])).toEqual(['crm:read', 'pulse:read', 'pulse:write']);
+    expect(normalizeScopes(['pulse:write', 'crm:read', 'crm:read'])).toEqual([
+      'crm:read',
+      'pulse:read',
+      'pulse:write',
+    ]);
   });
 
   it('refuses unknown or empty scope lists', () => {
@@ -85,7 +89,8 @@ describe('expiry and names', () => {
   });
 
   it('refuses 0, fractions and more than 90 days', () => {
-    for (const days of [0, -1, 1.5, 91, Number.NaN]) expect(() => expiresAtFor(days, now)).toThrow(ApiTokenError);
+    for (const days of [0, -1, 1.5, 91, Number.NaN])
+      expect(() => expiresAtFor(days, now)).toThrow(ApiTokenError);
   });
 
   it('wants a name of 1 to 80 characters', () => {
@@ -97,7 +102,11 @@ describe('expiry and names', () => {
   it('says whether a token is active, expired or revoked', () => {
     const later = new Date('2026-12-01T00:00:00.000Z');
     expect(tokenState({ expiresAt: later, revokedAt: null }, now)).toBe('active');
-    expect(tokenState({ expiresAt: new Date('2026-11-01T00:00:00.000Z'), revokedAt: null }, now)).toBe('expired');
-    expect(tokenState({ expiresAt: later, revokedAt: new Date('2026-11-20T00:00:00.000Z') }, now)).toBe('revoked');
+    expect(tokenState({ expiresAt: new Date('2026-11-01T00:00:00.000Z'), revokedAt: null }, now)).toBe(
+      'expired',
+    );
+    expect(tokenState({ expiresAt: later, revokedAt: new Date('2026-11-20T00:00:00.000Z') }, now)).toBe(
+      'revoked',
+    );
   });
 });

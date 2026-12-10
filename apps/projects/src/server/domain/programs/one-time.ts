@@ -31,7 +31,12 @@ export interface OneTimeInput {
   readonly countsTowardMinimum?: boolean;
 }
 
-export function toOneTimeDTO(row: ProgramOneTimeCharge, hidden: boolean, locks: ProgramLocks | null, goesToJob: boolean): OneTimeChargeDTO {
+export function toOneTimeDTO(
+  row: ProgramOneTimeCharge,
+  hidden: boolean,
+  locks: ProgramLocks | null,
+  goesToJob: boolean,
+): OneTimeChargeDTO {
   return {
     id: row.id,
     kind: row.kind,
@@ -46,33 +51,60 @@ export function toOneTimeDTO(row: ProgramOneTimeCharge, hidden: boolean, locks: 
   };
 }
 
-export async function listOneTimeCharges(ctx: DomainContext, key: string, options: { readonly month?: IsoMonth } = {}): Promise<OneTimeChargeDTO[]> {
+export async function listOneTimeCharges(
+  ctx: DomainContext,
+  key: string,
+  options: { readonly month?: IsoMonth } = {},
+): Promise<OneTimeChargeDTO[]> {
   const access = await requireProgram(ctx, key);
-  const conditions = [eq(programOneTimeCharges.programId, access.program.id), isNull(programOneTimeCharges.deletedAt)];
-  if (options.month) conditions.push(sql`${programOneTimeCharges.chargeOn} between ${firstDayOfMonth(options.month)}::date and ${lastDayOfMonth(options.month)}::date`);
-  const rows = await db.select().from(programOneTimeCharges).where(and(...conditions)).orderBy(asc(programOneTimeCharges.chargeOn));
+  const conditions = [
+    eq(programOneTimeCharges.programId, access.program.id),
+    isNull(programOneTimeCharges.deletedAt),
+  ];
+  if (options.month)
+    conditions.push(
+      sql`${programOneTimeCharges.chargeOn} between ${firstDayOfMonth(options.month)}::date and ${lastDayOfMonth(options.month)}::date`,
+    );
+  const rows = await db
+    .select()
+    .from(programOneTimeCharges)
+    .where(and(...conditions))
+    .orderBy(asc(programOneTimeCharges.chargeOn));
   const locks = await programLocks(ctx, access.program);
   const goesToJob = Boolean(await programJobId(db, ctx, access.program.id));
   return rows.map((row) => toOneTimeDTO(row, !access.caps.seesMoney, locks, goesToJob));
 }
 
 function assertInput(input: OneTimeInput): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.chargeOn)) throw invalid('Pick a valid date.', { chargeOn: 'Pick a valid date.' });
-  if (!CENTS.test(input.amountCents) || input.amountCents === '0' || input.amountCents === '-0') throw invalid('Enter an amount.', { amountCents: 'Enter an amount.' });
-  if (input.kind === 'setup' && input.amountCents.startsWith('-')) throw invalid('A setup fee cannot be below $0. Add an adjustment for a credit.', { amountCents: 'Use a positive amount.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.chargeOn))
+    throw invalid('Pick a valid date.', { chargeOn: 'Pick a valid date.' });
+  if (!CENTS.test(input.amountCents) || input.amountCents === '0' || input.amountCents === '-0')
+    throw invalid('Enter an amount.', { amountCents: 'Enter an amount.' });
+  if (input.kind === 'setup' && input.amountCents.startsWith('-'))
+    throw invalid('A setup fee cannot be below $0. Add an adjustment for a credit.', {
+      amountCents: 'Use a positive amount.',
+    });
   if (!input.label.trim()) throw invalid('Give the charge a name.', { label: 'Give the charge a name.' });
-  if (input.label.trim().length > 80) throw invalid('Use up to 80 characters for the name.', { label: 'Use up to 80 characters.' });
-  if (input.kind === 'adjustment' && !input.reason?.trim()) throw invalid('Say why you are adjusting the bill.', { reason: 'Say why you are adjusting the bill.' });
-  if ((input.reason?.trim().length ?? 0) > 500) throw invalid('Use up to 500 characters for the reason.', { reason: 'Use up to 500 characters.' });
+  if (input.label.trim().length > 80)
+    throw invalid('Use up to 80 characters for the name.', { label: 'Use up to 80 characters.' });
+  if (input.kind === 'adjustment' && !input.reason?.trim())
+    throw invalid('Say why you are adjusting the bill.', { reason: 'Say why you are adjusting the bill.' });
+  if ((input.reason?.trim().length ?? 0) > 500)
+    throw invalid('Use up to 500 characters for the reason.', { reason: 'Use up to 500 characters.' });
   if (input.kind === 'setup' && input.variantId) throw invalid('Only adjustments can name a variant.');
 }
 
 function assertPermission(access: ProgramAccess, kind: 'setup' | 'adjustment'): void {
   if (kind === 'setup' && !access.caps.canPrice) throw forbidden('Only program owners can add setup fees.');
-  if (kind === 'adjustment' && !access.caps.canPropose) throw forbidden('Only program editors can add adjustments.');
+  if (kind === 'adjustment' && !access.caps.canPropose)
+    throw forbidden('Only program editors can add adjustments.');
 }
 
-export async function addOneTimeCharge(ctx: DomainContext, key: string, input: OneTimeInput): Promise<OneTimeChargeDTO> {
+export async function addOneTimeCharge(
+  ctx: DomainContext,
+  key: string,
+  input: OneTimeInput,
+): Promise<OneTimeChargeDTO> {
   const access = await requireProgram(ctx, key, 'pricing:propose');
   assertPermission(access, input.kind);
   assertInput(input);
@@ -97,7 +129,18 @@ export async function addOneTimeCharge(ctx: DomainContext, key: string, input: O
       })
       .returning();
     await refreshLedgerFor(tx, ctx, { programIds: [access.program.id], dates: [input.chargeOn] });
-    await logActivity(tx, ctx, { verb: 'one_time.added', entityType: 'one_time_charge', entityId: created!.id, projectId: access.program.id, after: { kind: input.kind, label: created!.label, chargeOn: input.chargeOn, money: { amountCents: input.amountCents } } });
+    await logActivity(tx, ctx, {
+      verb: 'one_time.added',
+      entityType: 'one_time_charge',
+      entityId: created!.id,
+      projectId: access.program.id,
+      after: {
+        kind: input.kind,
+        label: created!.label,
+        chargeOn: input.chargeOn,
+        money: { amountCents: input.amountCents },
+      },
+    });
     await emitProgramChanged(tx, ctx, access.program.id);
     return created!;
   });
@@ -105,14 +148,28 @@ export async function addOneTimeCharge(ctx: DomainContext, key: string, input: O
 }
 
 async function loadCharge(ctx: DomainContext, id: string) {
-  const [row] = await db.select().from(programOneTimeCharges).where(and(eq(programOneTimeCharges.id, id), eq(programOneTimeCharges.orgId, ctx.orgId), isNull(programOneTimeCharges.deletedAt)));
+  const [row] = await db
+    .select()
+    .from(programOneTimeCharges)
+    .where(
+      and(
+        eq(programOneTimeCharges.id, id),
+        eq(programOneTimeCharges.orgId, ctx.orgId),
+        isNull(programOneTimeCharges.deletedAt),
+      ),
+    );
   if (!row) throw notFound('That charge');
   const access = await requireProgram(ctx, { id: row.programId }, 'pricing:propose');
   assertPermission(access, row.kind);
   return { row, access };
 }
 
-export async function updateOneTimeCharge(ctx: DomainContext, id: string, patch: Partial<OneTimeInput>, expectedVersion: number): Promise<OneTimeChargeDTO> {
+export async function updateOneTimeCharge(
+  ctx: DomainContext,
+  id: string,
+  patch: Partial<OneTimeInput>,
+  expectedVersion: number,
+): Promise<OneTimeChargeDTO> {
   const { row, access } = await loadCharge(ctx, id);
   if (row.version !== expectedVersion) throw versionConflict();
   const next: OneTimeInput = {
@@ -146,8 +203,18 @@ export async function updateOneTimeCharge(ctx: DomainContext, id: string, patch:
       .where(and(eq(programOneTimeCharges.id, id), eq(programOneTimeCharges.version, expectedVersion)))
       .returning();
     if (rows.length === 0) throw versionConflict();
-    await refreshLedgerFor(tx, ctx, { programIds: [access.program.id], months: [monthOf(row.chargeOn), monthOf(next.chargeOn)] });
-    await logActivity(tx, ctx, { verb: 'one_time.updated', entityType: 'one_time_charge', entityId: id, projectId: access.program.id, before: { chargeOn: row.chargeOn, money: { amountCents: row.amountCents.toString() } }, after: { chargeOn: next.chargeOn, money: { amountCents: next.amountCents } } });
+    await refreshLedgerFor(tx, ctx, {
+      programIds: [access.program.id],
+      months: [monthOf(row.chargeOn), monthOf(next.chargeOn)],
+    });
+    await logActivity(tx, ctx, {
+      verb: 'one_time.updated',
+      entityType: 'one_time_charge',
+      entityId: id,
+      projectId: access.program.id,
+      before: { chargeOn: row.chargeOn, money: { amountCents: row.amountCents.toString() } },
+      after: { chargeOn: next.chargeOn, money: { amountCents: next.amountCents } },
+    });
     await emitProgramChanged(tx, ctx, access.program.id);
     return rows[0]!;
   });
@@ -160,9 +227,22 @@ export async function deleteOneTimeCharge(ctx: DomainContext, id: string): Promi
     await lockSettings(tx, [access.program.id], 'update');
     const locks = await programLocks(ctx, access.program, tx);
     assertOpen(locks, row.chargeOn, { goesToJob: Boolean(await programJobId(tx, ctx, access.program.id)) });
-    await tx.update(programOneTimeCharges).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(programOneTimeCharges.id, id));
+    await tx
+      .update(programOneTimeCharges)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(programOneTimeCharges.id, id));
     await refreshLedgerFor(tx, ctx, { programIds: [access.program.id], dates: [row.chargeOn] });
-    await logActivity(tx, ctx, { verb: 'one_time.deleted', entityType: 'one_time_charge', entityId: id, projectId: access.program.id, before: { label: row.label, chargeOn: row.chargeOn, money: { amountCents: row.amountCents.toString() } } });
+    await logActivity(tx, ctx, {
+      verb: 'one_time.deleted',
+      entityType: 'one_time_charge',
+      entityId: id,
+      projectId: access.program.id,
+      before: {
+        label: row.label,
+        chargeOn: row.chargeOn,
+        money: { amountCents: row.amountCents.toString() },
+      },
+    });
     await emitProgramChanged(tx, ctx, access.program.id);
   });
 }

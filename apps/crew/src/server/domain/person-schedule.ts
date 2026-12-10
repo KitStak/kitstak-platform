@@ -8,7 +8,16 @@ import 'server-only';
 import { and, asc, eq, gte, inArray, isNull, lt, lte } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { areas, people, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, sites, timeOffRequests } from '@/server/db/schema';
+import {
+  areas,
+  people,
+  scheduleWeeks,
+  shiftAssignments,
+  shiftTemplates,
+  shifts,
+  sites,
+  timeOffRequests,
+} from '@/server/db/schema';
 import { notFound } from '@/server/errors';
 import { addDays } from '@/lib/dates';
 import { paidMinutes } from '@/lib/schedule';
@@ -60,26 +69,51 @@ function datesBetween(from: string, to: string): string[] {
   return out;
 }
 
-export const readPersonSchedule = scoped(async function readPersonSchedule(ctx: DomainContext, personId: string, now: Date = new Date()): Promise<PersonScheduleDto> {
+export const readPersonSchedule = scoped(async function readPersonSchedule(
+  ctx: DomainContext,
+  personId: string,
+  now: Date = new Date(),
+): Promise<PersonScheduleDto> {
   const access = await requireCrew(ctx, 'schedule:read');
   if (!isUuid(personId)) throw notFound('That person');
   const [person] = await db
-    .select({ id: people.id, homeSiteId: people.homeSiteId, timezone: sites.timezone, weekStart: sites.weekStart })
+    .select({
+      id: people.id,
+      homeSiteId: people.homeSiteId,
+      timezone: sites.timezone,
+      weekStart: sites.weekStart,
+    })
     .from(people)
     .innerJoin(sites, and(eq(sites.orgId, people.orgId), eq(sites.id, people.homeSiteId)))
-    .where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt), peopleScope(access)));
+    .where(
+      and(
+        eq(people.orgId, ctx.orgId),
+        eq(people.id, personId),
+        isNull(people.deletedAt),
+        peopleScope(access),
+      ),
+    );
   if (!person) throw notFound('That person');
   const today = todayInZone(person.timezone, now);
   const first = weekStartOf(today, person.weekStart);
   const end = addDays(first, PERSON_SCHEDULE_WEEKS * 7);
 
   const shiftRows = await db
-    .select({ shift: shifts, siteName: sites.name, timezone: sites.timezone, areaName: areas.name, templateName: shiftTemplates.name })
+    .select({
+      shift: shifts,
+      siteName: sites.name,
+      timezone: sites.timezone,
+      areaName: areas.name,
+      templateName: shiftTemplates.name,
+    })
     .from(shiftAssignments)
     .innerJoin(shifts, and(eq(shifts.orgId, shiftAssignments.orgId), eq(shifts.id, shiftAssignments.shiftId)))
     .innerJoin(sites, and(eq(sites.orgId, shifts.orgId), eq(sites.id, shifts.siteId)))
     .leftJoin(areas, and(eq(areas.orgId, shifts.orgId), eq(areas.id, shifts.areaId)))
-    .leftJoin(shiftTemplates, and(eq(shiftTemplates.orgId, shifts.orgId), eq(shiftTemplates.id, shifts.templateId)))
+    .leftJoin(
+      shiftTemplates,
+      and(eq(shiftTemplates.orgId, shifts.orgId), eq(shiftTemplates.id, shifts.templateId)),
+    )
     .where(
       and(
         eq(shiftAssignments.orgId, ctx.orgId),
@@ -95,15 +129,42 @@ export const readPersonSchedule = scoped(async function readPersonSchedule(ctx: 
 
   const siteIds = [...new Set([person.homeSiteId, ...shiftRows.map((row) => row.shift.siteId)])];
   const weekRows = await db
-    .select({ siteId: scheduleWeeks.siteId, weekStart: scheduleWeeks.weekStart, status: scheduleWeeks.status, changed: scheduleWeeks.changedSincePublish })
+    .select({
+      siteId: scheduleWeeks.siteId,
+      weekStart: scheduleWeeks.weekStart,
+      status: scheduleWeeks.status,
+      changed: scheduleWeeks.changedSincePublish,
+    })
     .from(scheduleWeeks)
-    .where(and(eq(scheduleWeeks.orgId, ctx.orgId), inArray(scheduleWeeks.siteId, siteIds), gte(scheduleWeeks.weekStart, first), lt(scheduleWeeks.weekStart, end)));
+    .where(
+      and(
+        eq(scheduleWeeks.orgId, ctx.orgId),
+        inArray(scheduleWeeks.siteId, siteIds),
+        gte(scheduleWeeks.weekStart, first),
+        lt(scheduleWeeks.weekStart, end),
+      ),
+    );
 
   const offRows = await db
     .select({ startDate: timeOffRequests.startDate, endDate: timeOffRequests.endDate })
     .from(timeOffRequests)
-    .where(and(eq(timeOffRequests.orgId, ctx.orgId), eq(timeOffRequests.personId, person.id), eq(timeOffRequests.status, 'approved'), lte(timeOffRequests.startDate, addDays(end, -1)), gte(timeOffRequests.endDate, first)));
-  const outDays = new Set(offRows.flatMap((row) => datesBetween(row.startDate < first ? first : row.startDate, row.endDate >= end ? addDays(end, -1) : row.endDate)));
+    .where(
+      and(
+        eq(timeOffRequests.orgId, ctx.orgId),
+        eq(timeOffRequests.personId, person.id),
+        eq(timeOffRequests.status, 'approved'),
+        lte(timeOffRequests.startDate, addDays(end, -1)),
+        gte(timeOffRequests.endDate, first),
+      ),
+    );
+  const outDays = new Set(
+    offRows.flatMap((row) =>
+      datesBetween(
+        row.startDate < first ? first : row.startDate,
+        row.endDate >= end ? addDays(end, -1) : row.endDate,
+      ),
+    ),
+  );
 
   const weeks: PersonScheduleWeekDto[] = [];
   for (let index = 0; index < PERSON_SCHEDULE_WEEKS; index += 1) {
@@ -123,7 +184,14 @@ export const readPersonSchedule = scoped(async function readPersonSchedule(ctx: 
       }));
     const home = weekRows.find((row) => row.siteId === person.homeSiteId && row.weekStart === weekStart);
     const anyPublished = weekRows.some((row) => row.weekStart === weekStart && row.status === 'published');
-    const status: PersonScheduleWeekDto['status'] = home?.status === 'published' || anyPublished ? 'published' : home ? 'draft' : mine.length > 0 ? 'draft' : 'none';
+    const status: PersonScheduleWeekDto['status'] =
+      home?.status === 'published' || anyPublished
+        ? 'published'
+        : home
+          ? 'draft'
+          : mine.length > 0
+            ? 'draft'
+            : 'none';
     weeks.push({
       weekStart,
       status,

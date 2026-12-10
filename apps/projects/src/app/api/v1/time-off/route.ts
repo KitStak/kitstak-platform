@@ -10,7 +10,10 @@ export const GET = apiRoute(
     readCrewTimeOff(ctx, {
       from: searchParams.get('from') ?? '',
       to: searchParams.get('to') ?? '',
-      userIds: (searchParams.get('users') ?? '').split(',').map((id) => id.trim()).filter(Boolean),
+      userIds: (searchParams.get('users') ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
     }),
   { planRead: true },
 );

@@ -42,7 +42,15 @@ export interface BoardInfoProps {
   readonly onOpenSettings: () => void;
 }
 
-export function BoardInfoButton({ orgSlug, board, users, location, totalItems, onSaveDescription, onOpenSettings }: BoardInfoProps) {
+export function BoardInfoButton({
+  orgSlug,
+  board,
+  users,
+  location,
+  totalItems,
+  onSaveDescription,
+  onOpenSettings,
+}: BoardInfoProps) {
   const [editing, setEditing] = useState(false);
   const folders = folderPath(location.folders, board.folderId);
   const owners = board.members
@@ -127,7 +135,10 @@ export function BoardInfoButton({ orgSlug, board, users, location, totalItems, o
             <dt className="text-fg-muted">Workspace</dt>
             <dd className="truncate text-fg">
               {location.workspace ? (
-                <Link href={routes.workspace(orgSlug, location.workspace.id)} className="hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                <Link
+                  href={routes.workspace(orgSlug, location.workspace.id)}
+                  className="hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                >
                   {location.workspace.name}
                 </Link>
               ) : (
@@ -141,10 +152,18 @@ export function BoardInfoButton({ orgSlug, board, users, location, totalItems, o
               </>
             ) : null}
             <dt className="text-fg-muted">Privacy</dt>
-            <dd className="text-fg capitalize">{board.privacy === 'main' ? 'Main (everyone in the workspace)' : board.privacy}</dd>
+            <dd className="text-fg capitalize">
+              {board.privacy === 'main' ? 'Main (everyone in the workspace)' : board.privacy}
+            </dd>
           </dl>
           <Separator />
-          <Button variant="ghost" size="sm" leadingIcon={<Settings2 />} onClick={onOpenSettings} className="justify-start">
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={<Settings2 />}
+            onClick={onOpenSettings}
+            className="justify-start"
+          >
             Board settings
           </Button>
         </div>

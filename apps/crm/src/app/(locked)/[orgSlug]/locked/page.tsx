@@ -3,7 +3,12 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { PlanLockFrame, PlanLockScreen, billingOnlyLock, warehouseOnlyLock } from '@kitstak/ui/plan-lock';
 import { Logo } from '@/features/shell/logo';
-import { findBillingOnlyOrg, findOrgMembership, findWarehouseOnlyOrg, getSession } from '@/server/auth/session';
+import {
+  findBillingOnlyOrg,
+  findOrgMembership,
+  findWarehouseOnlyOrg,
+  getSession,
+} from '@/server/auth/session';
 import { getPlanView, portalUrl } from '@/server/plan';
 import { LockedSwitcher } from './locked-switcher';
 
@@ -29,7 +34,11 @@ export default async function LockedPage({ params }: LockedPageProps) {
     // frame, with a way back to their apps in the Portal.
     const warehouseOrg = await findWarehouseOnlyOrg(session.user.id, orgSlug);
     if (warehouseOrg) {
-      const plan = await getPlanView({ orgId: warehouseOrg.id, userId: session.user.id, role: 'warehouse' }).catch(() => null);
+      const plan = await getPlanView({
+        orgId: warehouseOrg.id,
+        userId: session.user.id,
+        role: 'warehouse',
+      }).catch(() => null);
       return (
         <PlanLockFrame
           logo={

@@ -26,20 +26,20 @@ catalog (`packages/billing/src/catalog.ts`) and CONTRACTS.md section 4 hold the 
 
 Words we use on screen (use these, not the code words):
 
-| On screen | Means | Code word |
-|:-|:-|:-|
-| app | CRM, WMS, Projects or Pulse | product, module |
-| plan | the apps you pay for, with how many seats and warehouses | subscription |
-| free trial | 14 days with full access and no card | trial |
-| seat | one person on your team who can sign in | seats |
-| warehouse | one building in the WMS | warehouses |
-| monthly, yearly | how often you pay | interval |
-| bundle discount | 20% off every app when you have 2 or more | bundle |
-| view only | you can open and read everything, but not change it | read_only |
-| not in your plan | an app you have not added | locked |
-| payment due | a payment failed and we are trying again | past_due |
-| billing manager | a person who can pay and change the plan | billing manager |
-| Test mode | no real money moves | stripe_test, test_gateway |
+| On screen        | Means                                                    | Code word                 |
+| :--------------- | :------------------------------------------------------- | :------------------------ |
+| app              | CRM, WMS, Projects or Pulse                              | product, module           |
+| plan             | the apps you pay for, with how many seats and warehouses | subscription              |
+| free trial       | 14 days with full access and no card                     | trial                     |
+| seat             | one person on your team who can sign in                  | seats                     |
+| warehouse        | one building in the WMS                                  | warehouses                |
+| monthly, yearly  | how often you pay                                        | interval                  |
+| bundle discount  | 20% off every app when you have 2 or more                | bundle                    |
+| view only        | you can open and read everything, but not change it      | read_only                 |
+| not in your plan | an app you have not added                                | locked                    |
+| payment due      | a payment failed and we are trying again                 | past_due                  |
+| billing manager  | a person who can pay and change the plan                 | billing manager           |
+| Test mode        | no real money moves                                      | stripe_test, test_gateway |
 
 Dates read "Dec 7, 2026". Money reads "$395.20". List prices with no cents may read "$29".
 
@@ -63,12 +63,12 @@ These rules are the product. Every screen and every test follows them.
 
 **P1. Prices.** Per app, from the one catalog (`CONTRACTS.md` 4.1):
 
-| App | Price | You pay for |
-|:-|:-|:-|
-| CRM | $29 per user each month | seats |
-| Projects | $12 per user each month | seats (the same count as CRM) |
-| WMS | $349 per warehouse each month | warehouses |
-| Pulse | $29 each month for your whole team | one flat price, up to 5 seats |
+| App      | Price                              | You pay for                   |
+| :------- | :--------------------------------- | :---------------------------- |
+| CRM      | $29 per user each month            | seats                         |
+| Projects | $12 per user each month            | seats (the same count as CRM) |
+| WMS      | $349 per warehouse each month      | warehouses                    |
+| Pulse    | $29 each month for your whole team | one flat price, up to 5 seats |
 
 **P2. Bundle discount.** 2 or more apps: 20% off every app. It starts the moment the second app is added and
 stops the moment you are back to one.
@@ -128,24 +128,24 @@ opens everything.
 
 ## 3. Journey map
 
-| Step | Where | What happens | Lane |
-|:-|:-|:-|:-|
-| See prices | marketing `/pricing`, `/products`, app pages | Live calculator from the catalog | web |
-| Build a stack | marketing `/get-started` wizard | Picks apps, seats, warehouses, period, business answers | web |
-| Hand off | link to portal `/signup?...#...` | Cart and answers ride in the link; name, email, company ride after the `#` | web, signup |
-| Create account | portal `/signup` | 4 fields, account and organization made | signup |
-| Pick apps | portal `/signup/plan` | Prefilled picker with live price; "Start my free trial" | signup, billing-ui |
-| Verify email | portal `/verify-email` | 6 digit code; can skip for now | signup |
-| Welcome | portal `/welcome` then `/` | Wizard already answered, setup guide with 3 to 5 steps | signup |
-| Use the apps | CRM, WMS, Projects, Pulse | Trial banner with the end date and one button | apps |
-| Pick a plan | portal `/billing/plan`, then `/billing/checkout`, then Stripe Checkout | The picker to pay (one filled button), the review step with three facts, then the pay page | billing-ui, foundation |
-| Come back | portal `/billing/checkout/success` | Access confirmed in seconds | billing-ui |
-| Run the plan | portal `/billing` | Plan, cost, next charge, card, invoices, usage | billing-ui |
-| Change it | portal `/billing/plan` | Preview, confirm, done | billing-ui |
-| Hit a limit | any app | Price shown, confirm in the portal, back to work | apps, billing-ui |
-| Payment fails | every app and email | Banner with amount, card, retry date, access date; one click fix | all |
-| Leave or pause | portal `/billing/cancel` | Two clicks, undo any time before the end | billing-ui |
-| Look back | portal `/billing/activity`, `/billing/invoices` | Every billing event in plain words; every invoice as a PDF | lifecycle, billing-ui |
+| Step           | Where                                                                  | What happens                                                                               | Lane                   |
+| :------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :--------------------- |
+| See prices     | marketing `/pricing`, `/products`, app pages                           | Live calculator from the catalog                                                           | web                    |
+| Build a stack  | marketing `/get-started` wizard                                        | Picks apps, seats, warehouses, period, business answers                                    | web                    |
+| Hand off       | link to portal `/signup?...#...`                                       | Cart and answers ride in the link; name, email, company ride after the `#`                 | web, signup            |
+| Create account | portal `/signup`                                                       | 4 fields, account and organization made                                                    | signup                 |
+| Pick apps      | portal `/signup/plan`                                                  | Prefilled picker with live price; "Start my free trial"                                    | signup, billing-ui     |
+| Verify email   | portal `/verify-email`                                                 | 6 digit code; can skip for now                                                             | signup                 |
+| Welcome        | portal `/welcome` then `/`                                             | Wizard already answered, setup guide with 3 to 5 steps                                     | signup                 |
+| Use the apps   | CRM, WMS, Projects, Pulse                                              | Trial banner with the end date and one button                                              | apps                   |
+| Pick a plan    | portal `/billing/plan`, then `/billing/checkout`, then Stripe Checkout | The picker to pay (one filled button), the review step with three facts, then the pay page | billing-ui, foundation |
+| Come back      | portal `/billing/checkout/success`                                     | Access confirmed in seconds                                                                | billing-ui             |
+| Run the plan   | portal `/billing`                                                      | Plan, cost, next charge, card, invoices, usage                                             | billing-ui             |
+| Change it      | portal `/billing/plan`                                                 | Preview, confirm, done                                                                     | billing-ui             |
+| Hit a limit    | any app                                                                | Price shown, confirm in the portal, back to work                                           | apps, billing-ui       |
+| Payment fails  | every app and email                                                    | Banner with amount, card, retry date, access date; one click fix                           | all                    |
+| Leave or pause | portal `/billing/cancel`                                               | Two clicks, undo any time before the end                                                   | billing-ui             |
+| Look back      | portal `/billing/activity`, `/billing/invoices`                        | Every billing event in plain words; every invoice as a PDF                                 | lifecycle, billing-ui  |
 
 ## 4. Marketing site (`apps/web`)
 
@@ -204,12 +204,12 @@ if you add a card.", and "14 days free. No card needed."
   "or use your email". With no keys, the buttons are not rendered at all.
 - Four fields, in this order, all required:
 
-| Field | Label | Rules | Browser hints |
-|:-|:-|:-|:-|
-| name | Full name | 2 to 100 characters | `autocomplete="name"`, `enterkeyhint="next"` |
-| email | Work email | valid email | `type="email"`, `autocomplete="email"`, `inputmode="email"`, no auto capitals, no spell check |
-| password | Password | 10 to 72 characters, plus the shared password policy | `autocomplete="new-password"`, show and hide button, strength meter, hint "At least 10 characters." |
-| company | Company or team | 2 to 80 characters | `autocomplete="organization"`, `enterkeyhint="go"` |
+| Field    | Label           | Rules                                                | Browser hints                                                                                       |
+| :------- | :-------------- | :--------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| name     | Full name       | 2 to 100 characters                                  | `autocomplete="name"`, `enterkeyhint="next"`                                                        |
+| email    | Work email      | valid email                                          | `type="email"`, `autocomplete="email"`, `inputmode="email"`, no auto capitals, no spell check       |
+| password | Password        | 10 to 72 characters, plus the shared password policy | `autocomplete="new-password"`, show and hide button, strength meter, hint "At least 10 characters." |
+| company  | Company or team | 2 to 80 characters                                   | `autocomplete="organization"`, `enterkeyhint="go"`                                                  |
 
 - Name, email and company are prefilled from the link fragment, and the fragment is then removed from the
   address bar. The first empty field gets focus on desktop only (no keyboard pop up on phones).
@@ -227,17 +227,17 @@ slug), makes it active, and stores the signup intent with the cart and answers. 
 
 Errors (exact copy):
 
-| Case | Message |
-|:-|:-|
-| Name too short | Enter your full name. |
-| Bad email | Enter a valid work email. |
-| Password too short | Use at least 10 characters. |
-| Password too long | Use 72 characters or fewer. |
-| Password policy | The message from the shared password policy, shown as is (it is already plain). |
-| Company missing | Enter your company or team name. |
-| Email already used | An account with this email already exists. Sign in to keep going. (with a "Sign in" link that keeps the cart) |
-| Too many tries | Too many tries. Wait a few minutes and try again. |
-| No network | We could not reach KitStak. Check your connection and try again. |
+| Case                     | Message                                                                                                                 |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| Name too short           | Enter your full name.                                                                                                   |
+| Bad email                | Enter a valid work email.                                                                                               |
+| Password too short       | Use at least 10 characters.                                                                                             |
+| Password too long        | Use 72 characters or fewer.                                                                                             |
+| Password policy          | The message from the shared password policy, shown as is (it is already plain).                                         |
+| Company missing          | Enter your company or team name.                                                                                        |
+| Email already used       | An account with this email already exists. Sign in to keep going. (with a "Sign in" link that keeps the cart)           |
+| Too many tries           | Too many tries. Wait a few minutes and try again.                                                                       |
+| No network               | We could not reach KitStak. Check your connection and try again.                                                        |
 | Organization step failed | Your account is ready, but we could not set up your workspace. Try again. (the form becomes the one field company step) |
 
 A signed in visitor who opens `/signup` is never bounced to the launcher with the cart lost. The cart from
@@ -273,8 +273,9 @@ Due today                          $0.00
 Your free trial ends on Dec 7, 2026.
 ```
 
-  Yearly adds the lines "12 months" and "Yearly discount (15%)" and ends with "After your trial: $4,031.04
-  per year. That is $335.92 per month."
+Yearly adds the lines "12 months" and "Yearly discount (15%)" and ends with "After your trial: $4,031.04
+per year. That is $335.92 per month."
+
 - Button: "Start my free trial". Disabled with the hint "Pick at least one app." when nothing is on.
 - Under the button, three short lines: "No charge today." "Cancel any time in Billing." "Your data stays
   yours."
@@ -364,14 +365,14 @@ email is not verified yet, else `/welcome`.
 
 `getSignupResume` decides the step from real data, so closing the tab at any point loses nothing.
 
-| What is true | Go to |
-|:-|:-|
-| Signed out | `/signup` (the cart stays in the link) |
-| Signed in, no organization | `/signup/company` |
-| Organization, owner or admin, no trial and no plan yet, open signup intent | `/signup/plan` (cart from the intent) |
-| Trial started, email not verified, not skipped yet | `/verify-email?next=/welcome` |
-| Setup profile not saved yet | `/welcome` |
-| Otherwise | `/` (the launcher) |
+| What is true                                                               | Go to                                  |
+| :------------------------------------------------------------------------- | :------------------------------------- |
+| Signed out                                                                 | `/signup` (the cart stays in the link) |
+| Signed in, no organization                                                 | `/signup/company`                      |
+| Organization, owner or admin, no trial and no plan yet, open signup intent | `/signup/plan` (cart from the intent)  |
+| Trial started, email not verified, not skipped yet                         | `/verify-email?next=/welcome`          |
+| Setup profile not saved yet                                                | `/welcome`                             |
+| Otherwise                                                                  | `/` (the launcher)                     |
 
 The same check runs when a signed in person opens `/login`, `/signup` or `/welcome`.
 
@@ -411,12 +412,12 @@ When is the next charge? What card? Where are my invoices?
 Layout (desktop): a page title "Billing" with the phase badge and, in test modes, the "Test mode" label. Then
 one row of four cards, then two columns.
 
-| Card | Shows | Action |
-|:-|:-|:-|
-| Plan | App chips, seats and warehouses, monthly or yearly, the phase line from the table below | Change plan |
-| Cost | "$395.20 per month" (or per year with the per month view), "Includes your 20% bundle discount." when true | See the math (opens the lines) |
-| Next charge | "Dec 7, 2026" and what the card will really be charged (the price, less a promo code, less credit, each named); in a trial with no card: "No charge planned. Pick a plan to keep your apps after Dec 7." | none |
-| Payment method | "Visa ending 4242, expires 08/28" or "No card yet. You add it when you pick a plan." | Update card (when a card is on file) |
+| Card           | Shows                                                                                                                                                                                                    | Action                               |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------- |
+| Plan           | App chips, seats and warehouses, monthly or yearly, the phase line from the table below                                                                                                                  | Change plan                          |
+| Cost           | "$395.20 per month" (or per year with the per month view), "Includes your 20% bundle discount." when true                                                                                                | See the math (opens the lines)       |
+| Next charge    | "Dec 7, 2026" and what the card will really be charged (the price, less a promo code, less credit, each named); in a trial with no card: "No charge planned. Pick a plan to keep your apps after Dec 7." | none                                 |
+| Payment method | "Visa ending 4242, expires 08/28" or "No card yet. You add it when you pick a plan."                                                                                                                     | Update card (when a card is on file) |
 
 One name for the paying step everywhere: "Pick a plan" (the banner, the emails, the setup guide, billing home).
 The card row has one filled button, on the Plan card.
@@ -433,19 +434,19 @@ On a phone the four cards stack in the same order, then usage, apps, invoices, d
 
 What the Plan card and the main button say in each phase:
 
-| Phase | Line on the Plan card | Main button | Other actions |
-|:-|:-|:-|:-|
-| `none` | You have no plan yet. Try any app free for 14 days. | Start free trial | |
-| `trial` | Free trial. 9 days left. Ends Dec 7, 2026. | Pick a plan | Change trial apps |
-| `active`, first charge still ahead | Free trial. Your first payment is on Dec 7, 2026. | Change plan | Update card, Cancel plan |
-| `trial_ended` | Your free trial ended on Dec 7, 2026. Your apps are view only. Your data is safe. | Pick a plan | |
-| `active` | Your plan is active. | Change plan | Update card, Cancel plan |
-| `past_due` | We could not charge your Visa ending 4242 for $395.20. We will try again on Dec 10. | Update card | Pay now |
-| `unpaid` | Your payment is late, so your apps are view only. | Update card | Pay now, Cancel plan |
-| `cancel_scheduled` | Your plan ends on Dec 23, 2026. You keep everything until then. | Keep my plan | |
-| `pause_scheduled` | Your plan pauses on Dec 23, 2026 and starts again on Feb 23, 2027. | Undo pause | |
-| `paused` | Your plan is paused. It starts again on Feb 23, 2027. | Start again now | Cancel plan |
-| `ended` | Your plan ended on Dec 23, 2026. Your apps are view only. Your data is safe. | Pick a plan | |
+| Phase                              | Line on the Plan card                                                               | Main button      | Other actions            |
+| :--------------------------------- | :---------------------------------------------------------------------------------- | :--------------- | :----------------------- |
+| `none`                             | You have no plan yet. Try any app free for 14 days.                                 | Start free trial |                          |
+| `trial`                            | Free trial. 9 days left. Ends Dec 7, 2026.                                          | Pick a plan      | Change trial apps        |
+| `active`, first charge still ahead | Free trial. Your first payment is on Dec 7, 2026.                                   | Change plan      | Update card, Cancel plan |
+| `trial_ended`                      | Your free trial ended on Dec 7, 2026. Your apps are view only. Your data is safe.   | Pick a plan      |                          |
+| `active`                           | Your plan is active.                                                                | Change plan      | Update card, Cancel plan |
+| `past_due`                         | We could not charge your Visa ending 4242 for $395.20. We will try again on Dec 10. | Update card      | Pay now                  |
+| `unpaid`                           | Your payment is late, so your apps are view only.                                   | Update card      | Pay now, Cancel plan     |
+| `cancel_scheduled`                 | Your plan ends on Dec 23, 2026. You keep everything until then.                     | Keep my plan     |                          |
+| `pause_scheduled`                  | Your plan pauses on Dec 23, 2026 and starts again on Feb 23, 2027.                  | Undo pause       |                          |
+| `paused`                           | Your plan is paused. It starts again on Feb 23, 2027.                               | Start again now  | Cancel plan              |
+| `ended`                            | Your plan ended on Dec 23, 2026. Your apps are view only. Your data is safe.        | Pick a plan      |                          |
 
 Other states of the page:
 
@@ -468,13 +469,13 @@ Other states of the page:
 
 The same `PlanPicker` as signup, inside the billing shell. It opens in the right mode by itself:
 
-| Situation | Mode | Main button |
-|:-|:-|:-|
-| No trial yet and eligible | `trial` | Start my free trial |
-| In a free trial, no card, opened from "Pick a plan" | `checkout` | Continue to secure checkout (and a quiet link: Change your trial apps) |
-| In a free trial, no card, opened from "Change trial apps" (`?apps=1`) or "Add <app>" (`?add=`), or by a person who cannot pay | `trial_change` | Save my apps (and a quiet link: Pick a plan) |
-| Trial over, or plan ended | `checkout` | Continue to secure checkout |
-| Paid plan | `change` | Review change |
+| Situation                                                                                                                     | Mode           | Main button                                                            |
+| :---------------------------------------------------------------------------------------------------------------------------- | :------------- | :--------------------------------------------------------------------- |
+| No trial yet and eligible                                                                                                     | `trial`        | Start my free trial                                                    |
+| In a free trial, no card, opened from "Pick a plan"                                                                           | `checkout`     | Continue to secure checkout (and a quiet link: Change your trial apps) |
+| In a free trial, no card, opened from "Change trial apps" (`?apps=1`) or "Add <app>" (`?add=`), or by a person who cannot pay | `trial_change` | Save my apps (and a quiet link: Pick a plan)                           |
+| Trial over, or plan ended                                                                                                     | `checkout`     | Continue to secure checkout                                            |
+| Paid plan                                                                                                                     | `change`       | Review change                                                          |
 
 "Pick a plan" is two clicks to the card field (review round 2). In `checkout` mode the picker is the last
 step before the pay page. Its summary shows the three facts: the plan lines, **Due today**, and **First
@@ -663,29 +664,29 @@ that were never in it are "not in your plan".
 
 ### 8.2 The free trial, day by day
 
-| Day | What happens |
-|:-|:-|
-| 0 | Trial starts. Welcome email. Banner in every app: "Free trial. 14 days left. Ends Dec 7." |
-| 7 | Email "Your KitStak trial ends in 7 days" with the price and "Pick a plan". |
-| 11 | Email "3 days". The banner turns to the warning color: "Your free trial ends in 3 days, on Dec 7." |
-| 13 | Email "tomorrow". |
-| 14 | Trial ends at the same time of day it began. With a card: the first charge runs and the plan is active. With no card: email "Your trial has ended. Your data is safe." and the apps are view only. |
-| any later day | "Pick a plan" pays and turns full access back on at once. |
+| Day           | What happens                                                                                                                                                                                       |
+| :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0             | Trial starts. Welcome email. Banner in every app: "Free trial. 14 days left. Ends Dec 7."                                                                                                          |
+| 7             | Email "Your KitStak trial ends in 7 days" with the price and "Pick a plan".                                                                                                                        |
+| 11            | Email "3 days". The banner turns to the warning color: "Your free trial ends in 3 days, on Dec 7."                                                                                                 |
+| 13            | Email "tomorrow".                                                                                                                                                                                  |
+| 14            | Trial ends at the same time of day it began. With a card: the first charge runs and the plan is active. With no card: email "Your trial has ended. Your data is safe." and the apps are view only. |
+| any later day | "Pick a plan" pays and turns full access back on at once.                                                                                                                                          |
 
 Trial end needs no cron: access is worked out from the end date every time it is read. The emails come from
 the one minute job.
 
 ### 8.3 A failed payment
 
-| When | What happens |
-|:-|:-|
-| The renewal charge fails | Phase `past_due`. Email and banner for owners and billing managers: the amount, the card's last 4, the next retry date, and the date access changes (7 days after the invoice). Full access continues. |
-| Each retry that fails | A new email (one per attempt). The banner updates the retry date. |
-| The bank asks for approval | Email "Your bank needs you to approve a KitStak payment" with a link to billing home and "Pay now". |
-| 1 day before the 7 days end | Email "Last day to fix your KitStak payment". |
-| Day 7 | Phase `unpaid`. Apps are view only. Banner: "Your payment is late, so your apps are view only. Update your card to turn them back on." |
-| Card updated, or "Pay now" | The open invoice is paid at once. Access is full again within 5 seconds. The banner goes away. Receipt email. |
-| The gateway closes the plan after its last retry | Phase `ended`. Still view only. "Pick a plan" starts fresh. |
+| When                                             | What happens                                                                                                                                                                                           |
+| :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The renewal charge fails                         | Phase `past_due`. Email and banner for owners and billing managers: the amount, the card's last 4, the next retry date, and the date access changes (7 days after the invoice). Full access continues. |
+| Each retry that fails                            | A new email (one per attempt). The banner updates the retry date.                                                                                                                                      |
+| The bank asks for approval                       | Email "Your bank needs you to approve a KitStak payment" with a link to billing home and "Pay now".                                                                                                    |
+| 1 day before the 7 days end                      | Email "Last day to fix your KitStak payment".                                                                                                                                                          |
+| Day 7                                            | Phase `unpaid`. Apps are view only. Banner: "Your payment is late, so your apps are view only. Update your card to turn them back on."                                                                 |
+| Card updated, or "Pay now"                       | The open invoice is paid at once. Access is full again within 5 seconds. The banner goes away. Receipt email.                                                                                          |
+| The gateway closes the plan after its last retry | Phase `ended`. Still view only. "Pick a plan" starts fresh.                                                                                                                                            |
 
 Stripe's Smart Retries decide the retry dates. We show the date Stripe gives us.
 
@@ -728,19 +729,19 @@ words, with the same button.
 
 Shown at the top of the app shell, above the page, never over content.
 
-| Kind | Tone | Text | Button |
-|:-|:-|:-|:-|
-| `trial` (more than 3 days left, from the second day on) | info | Free trial. 9 days left. Ends Dec 7. | Pick a plan |
-| `trial_ending` (3 days or less) | warning | Your free trial ends in 2 days, on Dec 7. | Pick a plan |
-| `trial_ending` (last day) | warning | Your free trial ends today. | Pick a plan |
-| `trial_with_card` | info | Free trial. Your first payment of $395.20 is on Dec 7. | See my plan |
-| `trial_ended` | danger | Your free trial ended on Dec 7. Your data is safe. Pick a plan to keep working. | Pick a plan |
-| `payment_failed` | warning | We could not charge your Visa ending 4242 for $395.20. We will try again on Dec 10. Update your card by Dec 14 to keep full access. | Update card |
-| `unpaid` | danger | Your payment is late, so your apps are view only. Update your card to turn them back on. | Update card |
-| `cancel_scheduled` | info | Your plan ends on Dec 23. You keep everything until then. | Keep my plan |
-| `pause_scheduled` | info | Your plan pauses on Dec 23 and starts again on Feb 23. | Undo pause |
-| `paused` | danger | Your plan is paused, so your apps are view only. It starts again on Feb 23. | Start again now |
-| `ended` | danger | Your plan ended on Dec 23. Your data is safe. Pick a plan to keep working. | Pick a plan |
+| Kind                                                    | Tone    | Text                                                                                                                                | Button          |
+| :------------------------------------------------------ | :------ | :---------------------------------------------------------------------------------------------------------------------------------- | :-------------- |
+| `trial` (more than 3 days left, from the second day on) | info    | Free trial. 9 days left. Ends Dec 7.                                                                                                | Pick a plan     |
+| `trial_ending` (3 days or less)                         | warning | Your free trial ends in 2 days, on Dec 7.                                                                                           | Pick a plan     |
+| `trial_ending` (last day)                               | warning | Your free trial ends today.                                                                                                         | Pick a plan     |
+| `trial_with_card`                                       | info    | Free trial. Your first payment of $395.20 is on Dec 7.                                                                              | See my plan     |
+| `trial_ended`                                           | danger  | Your free trial ended on Dec 7. Your data is safe. Pick a plan to keep working.                                                     | Pick a plan     |
+| `payment_failed`                                        | warning | We could not charge your Visa ending 4242 for $395.20. We will try again on Dec 10. Update your card by Dec 14 to keep full access. | Update card     |
+| `unpaid`                                                | danger  | Your payment is late, so your apps are view only. Update your card to turn them back on.                                            | Update card     |
+| `cancel_scheduled`                                      | info    | Your plan ends on Dec 23. You keep everything until then.                                                                           | Keep my plan    |
+| `pause_scheduled`                                       | info    | Your plan pauses on Dec 23 and starts again on Feb 23.                                                                              | Undo pause      |
+| `paused`                                                | danger  | Your plan is paused, so your apps are view only. It starts again on Feb 23.                                                         | Start again now |
+| `ended`                                                 | danger  | Your plan ended on Dec 23. Your data is safe. Pick a plan to keep working.                                                          | Pick a plan     |
 
 The table is for a person who can pay (an owner or a billing manager). A person who can see billing but
 cannot pay (an admin) reads the same facts, then who to ask, and never gets a pay button (review round 4):
@@ -767,12 +768,12 @@ trial or plan.
 
 Inside the app frame, with the app's icon. Example for CRM:
 
-| Viewer and state | Title | Text | Main button | Second button |
-|:-|:-|:-|:-|:-|
-| Can manage, free trial still open to them | CRM is not in your plan yet | Try it free for 14 days. No card needed. | Start free trial | Back to Portal |
-| Can manage, in a free trial | CRM is not in your trial yet | Add it now. It is free until Dec 7. | Add CRM to my trial | Back to Portal |
-| Can manage, paid plan | CRM is not in your plan yet | Add CRM for $23.20 per user each month. That price includes your bundle discount. | Add CRM to my plan | Back to Portal |
-| Cannot manage | CRM is not in your plan yet | Ask Maya Chen to add it. | Back to Portal | |
+| Viewer and state                          | Title                        | Text                                                                              | Main button         | Second button  |
+| :---------------------------------------- | :--------------------------- | :-------------------------------------------------------------------------------- | :------------------ | :------------- |
+| Can manage, free trial still open to them | CRM is not in your plan yet  | Try it free for 14 days. No card needed.                                          | Start free trial    | Back to Portal |
+| Can manage, in a free trial               | CRM is not in your trial yet | Add it now. It is free until Dec 7.                                               | Add CRM to my trial | Back to Portal |
+| Can manage, paid plan                     | CRM is not in your plan yet  | Add CRM for $23.20 per user each month. That price includes your bundle discount. | Add CRM to my plan  | Back to Portal |
+| Cannot manage                             | CRM is not in your plan yet  | Ask Maya Chen to add it.                                                          | Back to Portal      |                |
 
 The main button is `billingLink(portal, { to: 'add', product: 'crm' }, 'crm')`. Adding WMS from inside the
 CRM is 3 clicks: the WMS row in the app switcher, "Add WMS to my plan", "Confirm change". The price line shows
@@ -823,22 +824,22 @@ All come from the small sender in `@kitstak/billing/emails`: Resend when its key
 go live checklist catches it. Every email is plain, short, has one button, and has a text version. Billing
 mail goes to the billing email (if set), every owner and every billing manager.
 
-| Template | When | Subject | Says | Button |
-|:-|:-|:-|:-|:-|
-| `verify_email` | Signup, or "Send a new code" | Your KitStak code: 123456 | The code and "It works for 10 minutes." | none |
-| `reset_password` | Forgot password | Reset your KitStak password | The code and "If you did not ask for this, ignore this email." | none |
-| `invitation` | Any invite, from any app | Maya Chen invited you to Northwind Robotics on KitStak | Who invited you, when it expires | Accept invite |
-| `welcome` | Trial started | Welcome to KitStak. Your free trial has started. | Your apps, the end date, "No card needed." | Open KitStak |
-| `trial_ending` | 7, 3 and 1 days before the end, only with no card | Your KitStak trial ends in 3 days | The end date, the price after it, "Nothing is deleted if you wait." | Pick a plan |
-| `trial_ended` | The trial ended with no card | Your KitStak trial has ended. Your data is safe. | Apps are view only, how to get back | Pick a plan |
-| `plan_started` | First checkout finished | Your KitStak plan is set | The plan, the amount, the first charge date | See my plan |
-| `receipt` | Every payment above $0 | Your KitStak receipt for $395.20 | Lines, tax line, total, card last 4, next charge date | View invoice |
-| `payment_failed` | Each failed attempt | We could not charge your card for KitStak | Amount, card last 4, next retry date, the date access changes | Update card |
-| `payment_action_required` | The bank wants approval | Your bank needs you to approve a KitStak payment | Amount, what to do | Approve payment |
-| `grace_ending` | 1 day before view only | Last day to fix your KitStak payment | Amount, tomorrow's date, "Nothing is deleted." | Update card |
-| `cancel_scheduled` | Cancel confirmed | Your KitStak plan will end on Dec 23 | Keep access until then, how to undo | Keep my plan |
-| `paused` | Pause confirmed (it is planned, not running yet) | Your KitStak plan will pause on Dec 23 | Pause start, the date it starts again | See my plan |
-| `plan_ended` | The plan's last day passed | Your KitStak plan has ended. Your data is safe. | Apps are view only, how to come back | Pick a plan |
+| Template                  | When                                              | Subject                                                | Says                                                                | Button          |
+| :------------------------ | :------------------------------------------------ | :----------------------------------------------------- | :------------------------------------------------------------------ | :-------------- |
+| `verify_email`            | Signup, or "Send a new code"                      | Your KitStak code: 123456                              | The code and "It works for 10 minutes."                             | none            |
+| `reset_password`          | Forgot password                                   | Reset your KitStak password                            | The code and "If you did not ask for this, ignore this email."      | none            |
+| `invitation`              | Any invite, from any app                          | Maya Chen invited you to Northwind Robotics on KitStak | Who invited you, when it expires                                    | Accept invite   |
+| `welcome`                 | Trial started                                     | Welcome to KitStak. Your free trial has started.       | Your apps, the end date, "No card needed."                          | Open KitStak    |
+| `trial_ending`            | 7, 3 and 1 days before the end, only with no card | Your KitStak trial ends in 3 days                      | The end date, the price after it, "Nothing is deleted if you wait." | Pick a plan     |
+| `trial_ended`             | The trial ended with no card                      | Your KitStak trial has ended. Your data is safe.       | Apps are view only, how to get back                                 | Pick a plan     |
+| `plan_started`            | First checkout finished                           | Your KitStak plan is set                               | The plan, the amount, the first charge date                         | See my plan     |
+| `receipt`                 | Every payment above $0                            | Your KitStak receipt for $395.20                       | Lines, tax line, total, card last 4, next charge date               | View invoice    |
+| `payment_failed`          | Each failed attempt                               | We could not charge your card for KitStak              | Amount, card last 4, next retry date, the date access changes       | Update card     |
+| `payment_action_required` | The bank wants approval                           | Your bank needs you to approve a KitStak payment       | Amount, what to do                                                  | Approve payment |
+| `grace_ending`            | 1 day before view only                            | Last day to fix your KitStak payment                   | Amount, tomorrow's date, "Nothing is deleted."                      | Update card     |
+| `cancel_scheduled`        | Cancel confirmed                                  | Your KitStak plan will end on Dec 23                   | Keep access until then, how to undo                                 | Keep my plan    |
+| `paused`                  | Pause confirmed (it is planned, not running yet)  | Your KitStak plan will pause on Dec 23                 | Pause start, the date it starts again                               | See my plan     |
+| `plan_ended`              | The plan's last day passed                        | Your KitStak plan has ended. Your data is safe.        | Apps are view only, how to come back                                | Pick a plan     |
 
 Each email is sent once (a unique key per email in the outbox table). The dev outbox page lists every email
 with its rendered HTML and text, newest first, so a person can read the code or click the button locally.
@@ -847,20 +848,20 @@ with its rendered HTML and text, newest first, so a person can read the code or 
 
 `CONTRACTS.md` section 9 has the SQL. In short, migration `0007_core_billing`:
 
-| Table | Holds |
-|:-|:-|
-| `core.entitlements` (existing) | The gate every app reads. Now written with period end, seats and gateway ids. The module CHECK is set to all four apps again and the Drizzle mirror is fixed. |
-| `core.stripe_customers` (existing) | Organization to gateway customer. |
-| `core.billing_events` (existing, widened) | The webhook ledger: one row per event id, with organization, gateway, status and error. |
-| `core.billing_accounts` (new) | One per organization: the saved cart, the trial dates and who started it, and the billing profile (email, company, address, tax ID). |
-| `core.billing_subscriptions` (new) | One per organization: the current plan as the gateway sees it (status, period, items, card summary, cancel, pause and late payment dates). |
-| `core.billing_invoices` (new) | A cache of invoices for the list and the receipts. |
-| `core.billing_audit_log` (new) | The activity page. |
-| `core.billing_managers` (new) | Who holds the billing role. |
-| `core.billing_cancel_feedback` (new) | The optional "why" answers. |
-| `core.billing_emails` (new) | The email outbox and send log. |
-| `core.billing_test_objects` (new) | The test gateway's own state. Never used in production. |
-| `core.signup_intents` (new) | The cart and answers from the marketing site, and the signup step, per person. |
+| Table                                     | Holds                                                                                                                                                         |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core.entitlements` (existing)            | The gate every app reads. Now written with period end, seats and gateway ids. The module CHECK is set to all four apps again and the Drizzle mirror is fixed. |
+| `core.stripe_customers` (existing)        | Organization to gateway customer.                                                                                                                             |
+| `core.billing_events` (existing, widened) | The webhook ledger: one row per event id, with organization, gateway, status and error.                                                                       |
+| `core.billing_accounts` (new)             | One per organization: the saved cart, the trial dates and who started it, and the billing profile (email, company, address, tax ID).                          |
+| `core.billing_subscriptions` (new)        | One per organization: the current plan as the gateway sees it (status, period, items, card summary, cancel, pause and late payment dates).                    |
+| `core.billing_invoices` (new)             | A cache of invoices for the list and the receipts.                                                                                                            |
+| `core.billing_audit_log` (new)            | The activity page.                                                                                                                                            |
+| `core.billing_managers` (new)             | Who holds the billing role.                                                                                                                                   |
+| `core.billing_cancel_feedback` (new)      | The optional "why" answers.                                                                                                                                   |
+| `core.billing_emails` (new)               | The email outbox and send log.                                                                                                                                |
+| `core.billing_test_objects` (new)         | The test gateway's own state. Never used in production.                                                                                                       |
+| `core.signup_intents` (new)               | The cart and answers from the marketing site, and the signup step, per person.                                                                                |
 
 ## 12. Security and correctness
 
@@ -901,28 +902,28 @@ with its rendered HTML and text, newest first, so a person can read the code or 
 
 ### 12.6 Error copy (the text of `BILLING_ERROR_COPY`)
 
-| Code | Message |
-|:-|:-|
-| `not_signed_in` | Please sign in again. |
-| `no_org` | Create your organization first. |
-| `forbidden` | Only an owner or a billing manager can do this. |
-| `email_unverified` | Verify your email first. It takes one minute. |
-| `billing_unavailable` | Billing is not available right now. Nothing was charged. Please try again later. |
-| `invalid_selection` | Pick at least one app. |
-| `below_usage` | You use more than that today. Pick a bigger number, or remove people or warehouses first. |
-| `trial_used` | You already used your free trial. You can still pick a plan. |
-| `already_subscribed` | You already have a plan. You can change it on the plan page. |
-| `no_subscription` | You do not have a paid plan yet. |
-| `card_declined` | That card was declined. Try another card or call your bank. |
-| `payment_failed` | The payment did not go through. Nothing changed. Try again or use another card. |
-| `price_changed` | The amount changed while you were looking. Check the new amount and confirm again. |
-| `rate_limited` | Too many tries. Wait a few minutes and try again. |
-| `seat_limit` | All your seats are in use. Add a seat first. |
-| `warehouse_limit` | Your plan covers the warehouses you have now. Add one to your plan first. |
-| `yearly_no_pause` | Yearly plans cannot be paused. You are paid up until your renewal date. |
-| `gateway_error` | Something went wrong on our side. Nothing was charged. Please try again. |
+| Code                     | Message                                                                                                                                                                                                                                                                                                           |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_signed_in`          | Please sign in again.                                                                                                                                                                                                                                                                                             |
+| `no_org`                 | Create your organization first.                                                                                                                                                                                                                                                                                   |
+| `forbidden`              | Only an owner or a billing manager can do this.                                                                                                                                                                                                                                                                   |
+| `email_unverified`       | Verify your email first. It takes one minute.                                                                                                                                                                                                                                                                     |
+| `billing_unavailable`    | Billing is not available right now. Nothing was charged. Please try again later.                                                                                                                                                                                                                                  |
+| `invalid_selection`      | Pick at least one app.                                                                                                                                                                                                                                                                                            |
+| `below_usage`            | You use more than that today. Pick a bigger number, or remove people or warehouses first.                                                                                                                                                                                                                         |
+| `trial_used`             | You already used your free trial. You can still pick a plan.                                                                                                                                                                                                                                                      |
+| `already_subscribed`     | You already have a plan. You can change it on the plan page.                                                                                                                                                                                                                                                      |
+| `no_subscription`        | You do not have a paid plan yet.                                                                                                                                                                                                                                                                                  |
+| `card_declined`          | That card was declined. Try another card or call your bank.                                                                                                                                                                                                                                                       |
+| `payment_failed`         | The payment did not go through. Nothing changed. Try again or use another card.                                                                                                                                                                                                                                   |
+| `price_changed`          | The amount changed while you were looking. Check the new amount and confirm again.                                                                                                                                                                                                                                |
+| `rate_limited`           | Too many tries. Wait a few minutes and try again.                                                                                                                                                                                                                                                                 |
+| `seat_limit`             | All your seats are in use. Add a seat first.                                                                                                                                                                                                                                                                      |
+| `warehouse_limit`        | Your plan covers the warehouses you have now. Add one to your plan first.                                                                                                                                                                                                                                         |
+| `yearly_no_pause`        | Yearly plans cannot be paused. You are paid up until your renewal date.                                                                                                                                                                                                                                           |
+| `gateway_error`          | Something went wrong on our side. Nothing was charged. Please try again.                                                                                                                                                                                                                                          |
 | `payment_needs_approval` | Your bank wants you to approve this payment. Nothing was charged yet. Use another card, or call your bank. (With Stripe's page for the bill at hand, "Pay now" says: "Your bank wants you to approve this payment. We are taking you to a secure Stripe page to do that. Nothing was charged yet." and opens it.) |
-| `not_found` | We could not find that. |
+| `not_found`              | We could not find that.                                                                                                                                                                                                                                                                                           |
 
 Functions may return a more exact sentence for a case (for example with the real numbers), following the same
 rules.
@@ -956,23 +957,23 @@ rules.
 
 ### 14.1 Unit tests (vitest)
 
-| Area | File | Asserts |
-|:-|:-|:-|
-| Catalog | `packages/billing/src/catalog.test.ts` | The four price columns relate as in CONTRACTS 4.1. `formatMoney` never rounds. `normalizeSelection` clamps and drops junk. `seatLimitFor` cases. Grace days equal `GRACE_DAYS`. |
-| Quote | `packages/billing/src/quote.test.ts` | The 9 reference carts to the cent. The identity list minus discounts equals total. Math lines read as specified. |
-| Handoff | `packages/billing/src/handoff.test.ts` | Round trip for every valid input. Junk, huge numbers and unknown apps are dropped. Legacy `focus` and `annual` are read. |
-| Plan state | `packages/billing/src/plan-state.test.ts` | Every phase from table driven rows. Notice text and buttons per kind and viewer. Every sentence is 20 words or fewer. |
-| Access rule | `packages/entitlements/src/read.test.ts` | The `moduleAccess` table, row by row. A trial past its end is not entitled. A "not full" cache entry is read again. |
-| Writer | `packages/entitlements/src/write.test.ts` | Writes every column. Never overwrites a live manual grant. |
-| Sync | `packages/billing/src/server/sync.test.ts` | Each gateway status writes the rows in CONTRACTS section 8. `incomplete` grants nothing. Removed apps are canceled. Manual grants are untouched. |
-| Webhook | `packages/billing/src/server/webhook.test.ts` | Bad signature: 400 and zero writes. Same event twice: one ledger row, second answer `duplicate`. Handler error: rolled back, row `failed`, a retry then succeeds. Unknown customer: `ignored`. |
-| Test gateway | `packages/billing/src/gateway/test.test.ts` | Each test card outcome. Proration to the cent (1 CRM seat at the half way point of a 30 day period is 1450). Renewal and failed renewal events. |
-| Stripe adapter | `packages/billing/src/gateway/stripe.test.ts` | With a mocked SDK: Checkout params (lookup key prices, quantities, trial end rule, promo codes on), item list for bundle swaps, pause and cancel params. No network. |
-| Trial and usage | `packages/billing/src/server/trial.test.ts`, `usage.test.ts` | One trial per organization and per person. Seat counting ignores guests and deactivated members. Limit checks. |
-| Emails | `packages/billing/src/emails/render.test.ts` | Every template renders with a sample payload, has a subject, a text version and at most one button, and passes the copy rules. |
-| Parity | `packages/billing/tests/price-parity.test.ts` | Quote total equals Stripe mapping total equals first test gateway invoice total for the 9 carts. |
-| Copy rules | `packages/billing/tests/copy-rules.test.ts`, `apps/portal/src/lib/copy-rules.test.ts` | No em dash, en dash, double dash, "coming soon" or lorem in UI strings. |
-| Web | `apps/web/src/lib/pricing.test.ts`, `stak.test.ts` | The site uses the shared catalog. The handoff link round trips. |
+| Area            | File                                                                                  | Asserts                                                                                                                                                                                        |
+| :-------------- | :------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalog         | `packages/billing/src/catalog.test.ts`                                                | The four price columns relate as in CONTRACTS 4.1. `formatMoney` never rounds. `normalizeSelection` clamps and drops junk. `seatLimitFor` cases. Grace days equal `GRACE_DAYS`.                |
+| Quote           | `packages/billing/src/quote.test.ts`                                                  | The 9 reference carts to the cent. The identity list minus discounts equals total. Math lines read as specified.                                                                               |
+| Handoff         | `packages/billing/src/handoff.test.ts`                                                | Round trip for every valid input. Junk, huge numbers and unknown apps are dropped. Legacy `focus` and `annual` are read.                                                                       |
+| Plan state      | `packages/billing/src/plan-state.test.ts`                                             | Every phase from table driven rows. Notice text and buttons per kind and viewer. Every sentence is 20 words or fewer.                                                                          |
+| Access rule     | `packages/entitlements/src/read.test.ts`                                              | The `moduleAccess` table, row by row. A trial past its end is not entitled. A "not full" cache entry is read again.                                                                            |
+| Writer          | `packages/entitlements/src/write.test.ts`                                             | Writes every column. Never overwrites a live manual grant.                                                                                                                                     |
+| Sync            | `packages/billing/src/server/sync.test.ts`                                            | Each gateway status writes the rows in CONTRACTS section 8. `incomplete` grants nothing. Removed apps are canceled. Manual grants are untouched.                                               |
+| Webhook         | `packages/billing/src/server/webhook.test.ts`                                         | Bad signature: 400 and zero writes. Same event twice: one ledger row, second answer `duplicate`. Handler error: rolled back, row `failed`, a retry then succeeds. Unknown customer: `ignored`. |
+| Test gateway    | `packages/billing/src/gateway/test.test.ts`                                           | Each test card outcome. Proration to the cent (1 CRM seat at the half way point of a 30 day period is 1450). Renewal and failed renewal events.                                                |
+| Stripe adapter  | `packages/billing/src/gateway/stripe.test.ts`                                         | With a mocked SDK: Checkout params (lookup key prices, quantities, trial end rule, promo codes on), item list for bundle swaps, pause and cancel params. No network.                           |
+| Trial and usage | `packages/billing/src/server/trial.test.ts`, `usage.test.ts`                          | One trial per organization and per person. Seat counting ignores guests and deactivated members. Limit checks.                                                                                 |
+| Emails          | `packages/billing/src/emails/render.test.ts`                                          | Every template renders with a sample payload, has a subject, a text version and at most one button, and passes the copy rules.                                                                 |
+| Parity          | `packages/billing/tests/price-parity.test.ts`                                         | Quote total equals Stripe mapping total equals first test gateway invoice total for the 9 carts.                                                                                               |
+| Copy rules      | `packages/billing/tests/copy-rules.test.ts`, `apps/portal/src/lib/copy-rules.test.ts` | No em dash, en dash, double dash, "coming soon" or lorem in UI strings.                                                                                                                        |
+| Web             | `apps/web/src/lib/pricing.test.ts`, `stak.test.ts`                                    | The site uses the shared catalog. The handoff link round trips.                                                                                                                                |
 
 Database tests run against the local Postgres from DEV.md, like the bridge packages' `*.db.test.ts` files.
 
@@ -988,25 +989,25 @@ no Stripe key gives 503. `/api/billing/jobs/tick` without the bearer secret give
 Run with `ENTITLEMENTS_DEV_ALLOW_ALL=0` in the portal and the product apps. Each spec makes a fresh account
 (the signup rate limit is reset with the script in DEV.md).
 
-| Spec | Journey |
-|:-|:-|
-| `signup-trial.spec.ts` | Open a handoff link for CRM (5 seats) and WMS (1 warehouse), monthly. Name, email and company are prefilled. Create the account. The picker shows $395.20. Start the trial. Skip verification. Land on the welcome plan, then the launcher. The database has two trial rows that end 14 days out. Count of required fields is 4. |
-| `signup-resume.spec.ts` | Create the account, close the page at the picker, sign in again: back at the picker with the same cart. |
-| `verify-email.spec.ts` | Read the code from `/dev/outbox`, enter it, banner gone. Wrong code shows the message. |
-| `checkout-success.spec.ts` | From a trial: review shows "Due today $0.00" and the first charge date. Pay with the working test card. Success page within 5 seconds. Billing home shows the card and the next charge. Launcher tiles say Trial with a first payment date. One invoice count as expected. |
-| `checkout-decline.spec.ts` | Declined card: message shown, still on the pay page, no access row changed. Back: the canceled page, the cart is kept. |
-| `checkout-3ds.spec.ts` | "Needs bank approval": approve gives success; fail gives the decline message. |
-| `plan-change.spec.ts` | On a paid plan (after shifting past the trial): add 1 seat, the preview amount equals the new invoice line to the cent. Remove it: credit shown. Add Projects: bundle prices apply to every line. Switch to yearly. |
-| `seat-limit.spec.ts` | With 2 seats paid and 2 people: inviting a third shows the price and asks. Yes adds the seat and sends the invite (the invite email is in the outbox). |
-| `trial-end.spec.ts` | Shift 14 days with no card: the apps are view only, the banner says so, a write is refused with the plain message, reading works. Pay: full access within 5 seconds. |
-| `payment-failed.spec.ts` | Card that fails at renewal, shift to renewal: banner and email with amount, last 4, retry date and access date. Update the card: banner gone, access full, receipt in the outbox. Shift 8 days without fixing: view only. |
-| `cancel-undo.spec.ts` | Cancel in two clicks with a reason. Billing home shows the end date. "Keep my plan" restores it. Cancel again, shift past the end: view only, data still there, "Pick a plan" works. |
-| `pause.spec.ts` | Pause 2 months: dates shown. Shift past the start: view only, no invoice made. Shift past the end: active again and billed. |
-| `roles.spec.ts` | A billing manager who is a plain member can pay, change and download. A member sees the small card only. An admin can read but not change. |
-| `webhook-replay.spec.ts` | Post the same signed test event twice and a bad signature once (CONTRACTS 12.2 results). |
-| `apps-integration.spec.ts` | In CRM, WMS, Projects and Pulse: the trial banner text matches the portal's; an app not in the plan shows the lock screen with the price; adding WMS from the CRM takes 3 clicks. In a view only CRM, "New board", "Invite" and "Import" open the view only dialog and no form, and nothing is created. |
-| `a11y-mobile.spec.ts` | At 360 px: no sideways scroll on signup, picker, review, billing home, cancel. Keyboard only run of signup to trial. Reduced motion: nothing on the success page is animated. |
-| `billing-off.spec.ts` | Portal started in production mode with no key (a second run config): pay buttons are disabled with the plain message; trial start still works. |
+| Spec                       | Journey                                                                                                                                                                                                                                                                                                                          |
+| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signup-trial.spec.ts`     | Open a handoff link for CRM (5 seats) and WMS (1 warehouse), monthly. Name, email and company are prefilled. Create the account. The picker shows $395.20. Start the trial. Skip verification. Land on the welcome plan, then the launcher. The database has two trial rows that end 14 days out. Count of required fields is 4. |
+| `signup-resume.spec.ts`    | Create the account, close the page at the picker, sign in again: back at the picker with the same cart.                                                                                                                                                                                                                          |
+| `verify-email.spec.ts`     | Read the code from `/dev/outbox`, enter it, banner gone. Wrong code shows the message.                                                                                                                                                                                                                                           |
+| `checkout-success.spec.ts` | From a trial: review shows "Due today $0.00" and the first charge date. Pay with the working test card. Success page within 5 seconds. Billing home shows the card and the next charge. Launcher tiles say Trial with a first payment date. One invoice count as expected.                                                       |
+| `checkout-decline.spec.ts` | Declined card: message shown, still on the pay page, no access row changed. Back: the canceled page, the cart is kept.                                                                                                                                                                                                           |
+| `checkout-3ds.spec.ts`     | "Needs bank approval": approve gives success; fail gives the decline message.                                                                                                                                                                                                                                                    |
+| `plan-change.spec.ts`      | On a paid plan (after shifting past the trial): add 1 seat, the preview amount equals the new invoice line to the cent. Remove it: credit shown. Add Projects: bundle prices apply to every line. Switch to yearly.                                                                                                              |
+| `seat-limit.spec.ts`       | With 2 seats paid and 2 people: inviting a third shows the price and asks. Yes adds the seat and sends the invite (the invite email is in the outbox).                                                                                                                                                                           |
+| `trial-end.spec.ts`        | Shift 14 days with no card: the apps are view only, the banner says so, a write is refused with the plain message, reading works. Pay: full access within 5 seconds.                                                                                                                                                             |
+| `payment-failed.spec.ts`   | Card that fails at renewal, shift to renewal: banner and email with amount, last 4, retry date and access date. Update the card: banner gone, access full, receipt in the outbox. Shift 8 days without fixing: view only.                                                                                                        |
+| `cancel-undo.spec.ts`      | Cancel in two clicks with a reason. Billing home shows the end date. "Keep my plan" restores it. Cancel again, shift past the end: view only, data still there, "Pick a plan" works.                                                                                                                                             |
+| `pause.spec.ts`            | Pause 2 months: dates shown. Shift past the start: view only, no invoice made. Shift past the end: active again and billed.                                                                                                                                                                                                      |
+| `roles.spec.ts`            | A billing manager who is a plain member can pay, change and download. A member sees the small card only. An admin can read but not change.                                                                                                                                                                                       |
+| `webhook-replay.spec.ts`   | Post the same signed test event twice and a bad signature once (CONTRACTS 12.2 results).                                                                                                                                                                                                                                         |
+| `apps-integration.spec.ts` | In CRM, WMS, Projects and Pulse: the trial banner text matches the portal's; an app not in the plan shows the lock screen with the price; adding WMS from the CRM takes 3 clicks. In a view only CRM, "New board", "Invite" and "Import" open the view only dialog and no form, and nothing is created.                          |
+| `a11y-mobile.spec.ts`      | At 360 px: no sideways scroll on signup, picker, review, billing home, cancel. Keyboard only run of signup to trial. Reduced motion: nothing on the success page is animated.                                                                                                                                                    |
+| `billing-off.spec.ts`      | Portal started in production mode with no key (a second run config): pay buttons are disabled with the plain message; trial start still works.                                                                                                                                                                                   |
 
 Visual checks: `deploy/dev/shot.mjs` for every new route in light and dark, desktop and phone.
 
@@ -1067,38 +1068,38 @@ billing is off by design.
 
 ## 16. Must haves: where each is built and tested
 
-| # | Must have | Built in | Proved by |
-|:-|:-|:-|:-|
-| 1 | In the product in 60 seconds, 4 fields | 5.1 to 5.3 | `signup-trial.spec.ts` |
-| 2 | Trial starts by itself, no card, real end date in words | 5.3, 8.2, 9.2 | `signup-trial.spec.ts`, `apps-integration.spec.ts` |
-| 3 | One price to the cent everywhere | 2, 4.1, CONTRACTS 4 and 5 | quote test, parity test, web pricing test |
-| 4 | Math in plain words, discounts as dollar lines, under 100 ms | 5.3, 6.2 | quote test, `signup-trial.spec.ts` |
-| 5 | Due today, next charge amount, next charge date | 6.4, 7.2 | `checkout-success.spec.ts` |
-| 6 | Checkout never strands anyone | 6.5, 7 | `checkout-decline.spec.ts`, `checkout-3ds.spec.ts` |
-| 7 | Access within 5 seconds, signed webhooks, safe replay | 6.5, 8.4 | webhook test, `webhook-replay.spec.ts`, `checkout-success.spec.ts` |
-| 8 | Fail closed in production, honest test mode | 7.3, 2 (P17) | config test, `billing-off.spec.ts` |
-| 9 | Cancel in two clicks, keep access, undo | 6.8 | `cancel-undo.spec.ts` |
-| 10 | Failed payment: email, banner in every app, one click fix, instant restore | 8.3, 9.2 | `payment-failed.spec.ts` |
-| 11 | One seat rule, cost before confirm, credit on removal | 2 (P9), 6.3 | gateway test, `plan-change.spec.ts` |
-| 12 | Nothing raises the bill without a confirm | 2 (P10), 6.9 | `seat-limit.spec.ts` |
-| 13 | Five answers on first paint, usage against paid | 6.1 | screenshot at 1280 by 800, `checkout-success.spec.ts` |
-| 14 | Invoices with PDF, receipts, self serve details and tax ID | 6.6, 6.7, 10 | `plan-change.spec.ts`, render test |
-| 15 | Billing manager role, two holders | 2 (P15), 6.7 | `roles.spec.ts` |
-| 16 | Trial end is a soft landing with reminders | 8.2, 9.4 | `trial-end.spec.ts`, jobs test |
-| 17 | Pause for 1, 2 or 3 months | 6.8 | `pause.spec.ts` |
-| 18 | One optional cancel question, stored | 6.8 | `cancel-undo.spec.ts` |
-| 19 | One account, one trial, one invoice; add WMS from CRM in 3 clicks; shared banner | 9 | `apps-integration.spec.ts` |
-| 20 | Self serve WMS purchase with a public price | 4.2, 6.9 | `plan-change.spec.ts` |
-| 21 | Google and Microsoft sign in only when keys are set | 5.1, 5.5 | unit test on the provider list |
-| 22 | Verification never blocks the first session | 5.4 | `signup-trial.spec.ts`, `verify-email.spec.ts` |
-| 23 | Autocomplete, password managers, paste friendly code, keyboard path | 5.1, 5.4, 13 | `a11y-mobile.spec.ts` |
-| 24 | Errors name the problem and the fix, input never lost | 5.1, 12.6 | copy test, `checkout-decline.spec.ts` |
-| 25 | 360 px, 44 px targets, busy state, reduced motion | 13 | `a11y-mobile.spec.ts` |
-| 26 | Light and dark with tokens only | 0, 13 | screenshots in both themes |
-| 27 | Setup checklist of 3 to 5 steps tied to the apps | 5.7 | setup model test |
-| 28 | Grade 8 reading, 20 word sentences, no dashes or placeholders | 0 | copy rules tests |
-| 29 | Trust lines under the pay button, 3 question FAQ | 5.3, 6.4 | `signup-trial.spec.ts` |
-| 30 | Promo code and tax as their own lines, tax ID on the invoice | 6.4, 7.1, 7.2 | gateway test (`TEST10`), adapter test |
+| #   | Must have                                                                        | Built in                  | Proved by                                                          |
+| :-- | :------------------------------------------------------------------------------- | :------------------------ | :----------------------------------------------------------------- |
+| 1   | In the product in 60 seconds, 4 fields                                           | 5.1 to 5.3                | `signup-trial.spec.ts`                                             |
+| 2   | Trial starts by itself, no card, real end date in words                          | 5.3, 8.2, 9.2             | `signup-trial.spec.ts`, `apps-integration.spec.ts`                 |
+| 3   | One price to the cent everywhere                                                 | 2, 4.1, CONTRACTS 4 and 5 | quote test, parity test, web pricing test                          |
+| 4   | Math in plain words, discounts as dollar lines, under 100 ms                     | 5.3, 6.2                  | quote test, `signup-trial.spec.ts`                                 |
+| 5   | Due today, next charge amount, next charge date                                  | 6.4, 7.2                  | `checkout-success.spec.ts`                                         |
+| 6   | Checkout never strands anyone                                                    | 6.5, 7                    | `checkout-decline.spec.ts`, `checkout-3ds.spec.ts`                 |
+| 7   | Access within 5 seconds, signed webhooks, safe replay                            | 6.5, 8.4                  | webhook test, `webhook-replay.spec.ts`, `checkout-success.spec.ts` |
+| 8   | Fail closed in production, honest test mode                                      | 7.3, 2 (P17)              | config test, `billing-off.spec.ts`                                 |
+| 9   | Cancel in two clicks, keep access, undo                                          | 6.8                       | `cancel-undo.spec.ts`                                              |
+| 10  | Failed payment: email, banner in every app, one click fix, instant restore       | 8.3, 9.2                  | `payment-failed.spec.ts`                                           |
+| 11  | One seat rule, cost before confirm, credit on removal                            | 2 (P9), 6.3               | gateway test, `plan-change.spec.ts`                                |
+| 12  | Nothing raises the bill without a confirm                                        | 2 (P10), 6.9              | `seat-limit.spec.ts`                                               |
+| 13  | Five answers on first paint, usage against paid                                  | 6.1                       | screenshot at 1280 by 800, `checkout-success.spec.ts`              |
+| 14  | Invoices with PDF, receipts, self serve details and tax ID                       | 6.6, 6.7, 10              | `plan-change.spec.ts`, render test                                 |
+| 15  | Billing manager role, two holders                                                | 2 (P15), 6.7              | `roles.spec.ts`                                                    |
+| 16  | Trial end is a soft landing with reminders                                       | 8.2, 9.4                  | `trial-end.spec.ts`, jobs test                                     |
+| 17  | Pause for 1, 2 or 3 months                                                       | 6.8                       | `pause.spec.ts`                                                    |
+| 18  | One optional cancel question, stored                                             | 6.8                       | `cancel-undo.spec.ts`                                              |
+| 19  | One account, one trial, one invoice; add WMS from CRM in 3 clicks; shared banner | 9                         | `apps-integration.spec.ts`                                         |
+| 20  | Self serve WMS purchase with a public price                                      | 4.2, 6.9                  | `plan-change.spec.ts`                                              |
+| 21  | Google and Microsoft sign in only when keys are set                              | 5.1, 5.5                  | unit test on the provider list                                     |
+| 22  | Verification never blocks the first session                                      | 5.4                       | `signup-trial.spec.ts`, `verify-email.spec.ts`                     |
+| 23  | Autocomplete, password managers, paste friendly code, keyboard path              | 5.1, 5.4, 13              | `a11y-mobile.spec.ts`                                              |
+| 24  | Errors name the problem and the fix, input never lost                            | 5.1, 12.6                 | copy test, `checkout-decline.spec.ts`                              |
+| 25  | 360 px, 44 px targets, busy state, reduced motion                                | 13                        | `a11y-mobile.spec.ts`                                              |
+| 26  | Light and dark with tokens only                                                  | 0, 13                     | screenshots in both themes                                         |
+| 27  | Setup checklist of 3 to 5 steps tied to the apps                                 | 5.7                       | setup model test                                                   |
+| 28  | Grade 8 reading, 20 word sentences, no dashes or placeholders                    | 0                         | copy rules tests                                                   |
+| 29  | Trust lines under the pay button, 3 question FAQ                                 | 5.3, 6.4                  | `signup-trial.spec.ts`                                             |
+| 30  | Promo code and tax as their own lines, tax ID on the invoice                     | 6.4, 7.1, 7.2             | gateway test (`TEST10`), adapter test                              |
 
 ## 17. Choices made here, and questions for the owner
 

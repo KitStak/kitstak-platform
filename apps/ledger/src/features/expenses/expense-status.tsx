@@ -14,7 +14,13 @@ const LOOK: Readonly<Record<ExpenseShown, { readonly tone: BadgeTone; readonly I
   void: { tone: 'neutral', Icon: Ban },
 };
 
-export function ExpenseStatusBadge({ kind, status }: { readonly kind: ExpenseKind; readonly status: ExpenseStatus }) {
+export function ExpenseStatusBadge({
+  kind,
+  status,
+}: {
+  readonly kind: ExpenseKind;
+  readonly status: ExpenseStatus;
+}) {
   const shown = expenseShown(kind, status);
   const look = LOOK[shown];
   return (
@@ -28,7 +34,11 @@ export function ExpenseStatusBadge({ kind, status }: { readonly kind: ExpenseKin
 export function ExpenseKindChip({ kind }: { readonly kind: ExpenseKind }) {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
-      {kind === 'card' ? <CreditCard aria-hidden className="size-3.5" /> : <Wallet aria-hidden className="size-3.5" />}
+      {kind === 'card' ? (
+        <CreditCard aria-hidden className="size-3.5" />
+      ) : (
+        <Wallet aria-hidden className="size-3.5" />
+      )}
       {kind === 'card' ? 'Company card' : 'Own money'}
     </span>
   );

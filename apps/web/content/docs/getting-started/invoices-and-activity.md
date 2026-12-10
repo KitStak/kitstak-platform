@@ -13,25 +13,25 @@ Every bill KitStak sends is kept on **Billing > Invoices**, each with a PDF for 
 2. The page reads **Every bill and receipt, newest first. Each one has a PDF you can save or send to your books.**
 3. Select an invoice date to see it on screen, or select its PDF link to download it.
 
-| Column | Meaning |
-| --- | --- |
-| **Date** | When the invoice was made. |
-| **Number** | The invoice number, or **Pending** until it has one. |
-| **For** | For example **Monthly plan**, **Yearly plan**, **Monthly plan, first payment** or **Plan change**. |
-| **Amount** | The total. |
-| **Status** | See the table below. |
+| Column     | Meaning                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| **Date**   | When the invoice was made.                                                                         |
+| **Number** | The invoice number, or **Pending** until it has one.                                               |
+| **For**    | For example **Monthly plan**, **Yearly plan**, **Monthly plan, first payment** or **Plan change**. |
+| **Amount** | The total.                                                                                         |
+| **Status** | See the table below.                                                                               |
 
 The newest invoices also show on the Billing overview, with **See all invoices**. If you have none yet, the page says **No invoices yet.** and **Your first one arrives with your first payment.**
 
 ### Invoice status
 
-| Status | Meaning |
-| --- | --- |
-| **Paid** | The invoice was paid. |
-| **Due** | The invoice is not paid yet. Go to Billing to pay it or to update your card. |
-| **Void** | The invoice was canceled. Nothing is owed on it. |
-| **Not collected** | The invoice was closed without payment. |
-| **Credit** | A credit for a plan change. Nothing was charged. It comes off your next bills. |
+| Status            | Meaning                                                                        |
+| ----------------- | ------------------------------------------------------------------------------ |
+| **Paid**          | The invoice was paid.                                                          |
+| **Due**           | The invoice is not paid yet. Go to Billing to pay it or to update your card.   |
+| **Void**          | The invoice was canceled. Nothing is owed on it.                               |
+| **Not collected** | The invoice was closed without payment.                                        |
+| **Credit**        | A credit for a plan change. Nothing was charged. It comes off your next bills. |
 
 ## Read an invoice
 
@@ -56,12 +56,12 @@ A receipt email goes out for every payment, to the billing email and to every ow
 
 ### Filter the list
 
-| Filter | Shows |
-| --- | --- |
-| **All** | Everything. |
-| **Payments** | Payments, failed tries and card changes. |
+| Filter           | Shows                                     |
+| ---------------- | ----------------------------------------- |
+| **All**          | Everything.                               |
+| **Payments**     | Payments, failed tries and card changes.  |
 | **Plan changes** | Trials, plan changes, pauses and cancels. |
-| **Emails** | Every billing email KitStak sent. |
+| **Emails**       | Every billing email KitStak sent.         |
 
 Each filter shows its count.
 

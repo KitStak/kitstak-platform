@@ -19,7 +19,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const stripComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'`])\/\/.*$/gm, '$1');
+const stripComments = (source: string): string =>
+  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'`])\/\/.*$/gm, '$1');
 
 const NATIVE: readonly { readonly what: string; readonly pattern: RegExp }[] = [
   { what: 'a native <select>', pattern: /<select[\s>]/ },
@@ -32,7 +33,8 @@ describe('native pickers', () => {
     const found: string[] = [];
     for (const file of ['features', 'components', 'app'].flatMap((dir) => walk(path.join(ROOT, dir)))) {
       const source = stripComments(readFileSync(file, 'utf8'));
-      for (const { what, pattern } of NATIVE) if (pattern.test(source)) found.push(`${path.relative(ROOT, file)}: ${what}`);
+      for (const { what, pattern } of NATIVE)
+        if (pattern.test(source)) found.push(`${path.relative(ROOT, file)}: ${what}`);
     }
     expect(found).toEqual([]);
   });

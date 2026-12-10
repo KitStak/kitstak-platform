@@ -11,7 +11,8 @@ export function walk(dir: string, out: string[] = []): string[] {
     if (name === 'node_modules' || name.startsWith('.')) continue;
     const full = path.join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith('.d.ts')) out.push(full);
+    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith('.d.ts'))
+      out.push(full);
   }
   return out;
 }
@@ -51,13 +52,18 @@ export function scanFiles(files: readonly string[], root: string): SourceProblem
     const source = readFileSync(file, 'utf8');
     const shown = path.relative(root, file);
     const code = stripComments(source);
-    if (code.includes(EM_DASH)) problems.push({ file: shown, rule: 'em dash', sample: sampleAround(code, EM_DASH) });
-    if (code.includes(EN_DASH)) problems.push({ file: shown, rule: 'en dash', sample: sampleAround(code, EN_DASH) });
+    if (code.includes(EM_DASH))
+      problems.push({ file: shown, rule: 'em dash', sample: sampleAround(code, EM_DASH) });
+    if (code.includes(EN_DASH))
+      problems.push({ file: shown, rule: 'en dash', sample: sampleAround(code, EN_DASH) });
     for (const text of readableText(source)) {
       for (const line of text.split('\n')) {
-        if (DOUBLE_DASH_IN_COPY.test(withoutCssVariables(line))) problems.push({ file: shown, rule: 'double dash', sample: line.trim().slice(0, 120) });
-        if (/coming soon/i.test(line)) problems.push({ file: shown, rule: 'coming soon', sample: line.trim().slice(0, 120) });
-        if (/\blorem\b/i.test(line)) problems.push({ file: shown, rule: 'lorem', sample: line.trim().slice(0, 120) });
+        if (DOUBLE_DASH_IN_COPY.test(withoutCssVariables(line)))
+          problems.push({ file: shown, rule: 'double dash', sample: line.trim().slice(0, 120) });
+        if (/coming soon/i.test(line))
+          problems.push({ file: shown, rule: 'coming soon', sample: line.trim().slice(0, 120) });
+        if (/\blorem\b/i.test(line))
+          problems.push({ file: shown, rule: 'lorem', sample: line.trim().slice(0, 120) });
       }
     }
   }
@@ -66,5 +72,8 @@ export function scanFiles(files: readonly string[], root: string): SourceProblem
 
 function sampleAround(text: string, needle: string): string {
   const index = text.indexOf(needle);
-  return text.slice(Math.max(0, index - 40), index + 40).replace(/\s+/g, ' ').trim();
+  return text
+    .slice(Math.max(0, index - 40), index + 40)
+    .replace(/\s+/g, ' ')
+    .trim();
 }

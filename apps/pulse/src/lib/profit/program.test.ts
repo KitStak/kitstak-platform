@@ -3,7 +3,14 @@ import { forecastMonth, type ForecastResult } from '@kitstak/programs-engine/for
 import { monthCharges } from '@kitstak/programs-engine/month';
 import { resolveOrderCharge, resolveUnitPrice } from '@kitstak/programs-engine/price';
 import type { CardVersion, IsoDate, OneTimeCharge, ProgramCalendar } from '@kitstak/programs-engine/types';
-import { CALENDAR, PROGRAM_ID, VARIANTS, VERSIONS, outputFor, seeded } from '../../../../../packages/programs-engine/src/glove.fixture';
+import {
+  CALENDAR,
+  PROGRAM_ID,
+  VARIANTS,
+  VERSIONS,
+  outputFor,
+  seeded,
+} from '../../../../../packages/programs-engine/src/glove.fixture';
 import { fromScaled, maxCents, quantityToScaled, ratioBp, ZERO } from '../money';
 import { addDays, eachDay, firstDayOfMonth, isPlannableDay, isWorkDay, workDaysInMonth } from './calendar';
 import {
@@ -21,14 +28,21 @@ import {
 const b = (value: number | string): bigint => BigInt(value);
 const qty = (value: string): bigint => quantityToScaled(value);
 
-function line(date: IsoDate, variantId: string | null, units: string, revenueCents: number, extra: Partial<ProgramLine> = {}): ProgramLine {
+function line(
+  date: IsoDate,
+  variantId: string | null,
+  units: string,
+  revenueCents: number,
+  extra: Partial<ProgramLine> = {},
+): ProgramLine {
   return { date, variantId, units, revenueCents: b(revenueCents), ...extra };
 }
 
 /** Every column of the variant rows plus the not tied row equals the totals. */
 function expectRowsAddUp(month: ProgramMonth): void {
   const rows = [...month.byVariant, month.notTiedToVariant];
-  const sum = (pick: (row: (typeof rows)[number]) => bigint): bigint => rows.reduce((acc, row) => acc + pick(row), ZERO);
+  const sum = (pick: (row: (typeof rows)[number]) => bigint): bigint =>
+    rows.reduce((acc, row) => acc + pick(row), ZERO);
   expect(sum((row) => row.laborCents)).toBe(month.totals.laborCents);
   expect(sum((row) => row.materialCents)).toBe(month.totals.materialCents);
   expect(sum((row) => row.otherCents)).toBe(month.totals.otherCents);
@@ -45,10 +59,13 @@ function expectRowsAddUp(month: ProgramMonth): void {
 }
 
 describe('programMonthFigures', () => {
-  it('splits a day of job cost by each variant\'s good units that day (60% Small Brown gets 60%)', () => {
+  it("splits a day of job cost by each variant's good units that day (60% Small Brown gets 60%)", () => {
     const month = programMonthFigures({
       month: '2026-11',
-      lines: [line('2026-11-24', 'v-S-BRN', '600', 117000, { scrap: '12' }), line('2026-11-24', 'v-M-BRN', '400', 78000)],
+      lines: [
+        line('2026-11-24', 'v-S-BRN', '600', 117000, { scrap: '12' }),
+        line('2026-11-24', 'v-M-BRN', '400', 78000),
+      ],
       fees: [],
       jobCosts: [{ date: '2026-11-24', hours: '40', laborCents: b(88000) }],
     });
@@ -67,10 +84,21 @@ describe('programMonthFigures', () => {
   it('splits add up to the cent when the shares do not divide evenly', () => {
     const month = programMonthFigures({
       month: '2026-11',
-      lines: [line('2026-11-24', 'a', '1', 195), line('2026-11-24', 'b', '1', 195), line('2026-11-24', 'c', '1', 195)],
+      lines: [
+        line('2026-11-24', 'a', '1', 195),
+        line('2026-11-24', 'b', '1', 195),
+        line('2026-11-24', 'c', '1', 195),
+      ],
       fees: [],
       jobCosts: [
-        { date: '2026-11-24', hours: '1', laborCents: b(100), materialCents: b(11), otherCents: b(2), sharedCents: b(1) },
+        {
+          date: '2026-11-24',
+          hours: '1',
+          laborCents: b(100),
+          materialCents: b(11),
+          otherCents: b(2),
+          sharedCents: b(1),
+        },
         { date: '2026-11-24', hours: '0.01', laborCents: b(1) },
       ],
     });
@@ -101,14 +129,24 @@ describe('programMonthFigures', () => {
     expect(month.notTiedToVariant.revenueCents).toBe(ZERO);
     expect(month.byVariant[0]?.laborCents).toBe(b(8800));
     const prep = month.days.find((day) => day.date === '2026-11-23');
-    expect(prep).toMatchObject({ units: '0.000', hours: '6.00', costCents: b(13700), revenueCents: ZERO, missingHours: false });
+    expect(prep).toMatchObject({
+      units: '0.000',
+      hours: '6.00',
+      costCents: b(13700),
+      revenueCents: ZERO,
+      missingHours: false,
+    });
     expectRowsAddUp(month);
   });
 
-  it('a day with one variant gives that variant all of the day\'s job cost', () => {
+  it("a day with one variant gives that variant all of the day's job cost", () => {
     const month = programMonthFigures({
       month: '2026-11',
-      lines: [line('2026-11-23', 'v-S-BRN', '300', 58500), line('2026-11-24', 'v-XL-YLW', '200', 44000), line('2026-11-24', 'v-S-BRN', '200', 39000)],
+      lines: [
+        line('2026-11-23', 'v-S-BRN', '300', 58500),
+        line('2026-11-24', 'v-XL-YLW', '200', 44000),
+        line('2026-11-24', 'v-S-BRN', '200', 39000),
+      ],
       fees: [],
       jobCosts: [
         { date: '2026-11-23', hours: '15', laborCents: b(33000), sharedCents: b(1500) },
@@ -128,7 +166,10 @@ describe('programMonthFigures', () => {
   it('keeps build lines with no variant in Not tied to a variant, with their share of the split', () => {
     const month = programMonthFigures({
       month: '2026-11',
-      lines: [line('2026-11-24', 'v-S-BRN', '300', 58500), line('2026-11-24', null, '100', 19500, { laborCents: b(1000), hours: '0.50' })],
+      lines: [
+        line('2026-11-24', 'v-S-BRN', '300', 58500),
+        line('2026-11-24', null, '100', 19500, { laborCents: b(1000), hours: '0.50' }),
+      ],
       fees: [],
       jobCosts: [{ date: '2026-11-24', hours: '8', laborCents: b(17600) }],
     });
@@ -144,7 +185,11 @@ describe('programMonthFigures', () => {
     const month = programMonthFigures({
       month: '2026-11',
       lines: [
-        line('2026-11-02', 'v-S-BRN', '400', 78000, { laborCents: b(4000), hours: '2', materialCents: b(8000) }),
+        line('2026-11-02', 'v-S-BRN', '400', 78000, {
+          laborCents: b(4000),
+          hours: '2',
+          materialCents: b(8000),
+        }),
         line('2026-11-02', 'v-XL-BRN', '100', 22000, { materialCents: b(2500), otherCents: b(300) }),
       ],
       fees: [
@@ -170,11 +215,19 @@ describe('programMonthFigures', () => {
     expect(totals.costPerUnitCents).toBe(b(109));
     expect(totals.profitPerUnitCents).toBe(b(381));
     expect(totals.daysWithUnits).toBe(1);
-    expect(month.fees).toEqual({ totalCents: b(145000), byKind: [{ kind: 'adjustment', cents: b(-5000) }, { kind: 'fee', cents: b(150000) }] });
-    expect(month.days.map((day) => [day.date, day.workRevenueCents, day.feeCents, day.revenueCents])).toEqual([
-      ['2026-11-01', ZERO, b(150000), b(150000)],
-      ['2026-11-02', b(100000), b(-5000), b(95000)],
-    ]);
+    expect(month.fees).toEqual({
+      totalCents: b(145000),
+      byKind: [
+        { kind: 'adjustment', cents: b(-5000) },
+        { kind: 'fee', cents: b(150000) },
+      ],
+    });
+    expect(month.days.map((day) => [day.date, day.workRevenueCents, day.feeCents, day.revenueCents])).toEqual(
+      [
+        ['2026-11-01', ZERO, b(150000), b(150000)],
+        ['2026-11-02', b(100000), b(-5000), b(95000)],
+      ],
+    );
     // Variant rows: most revenue first, share of all revenue.
     expect(month.byVariant.map((row) => row.variantId)).toEqual(['v-S-BRN', 'v-XL-BRN']);
     expect(month.byVariant[0]?.revenueShareBp).toBe(3184);
@@ -196,16 +249,41 @@ describe('programMonthFigures', () => {
 
   it('an empty month has zeros and no margin', () => {
     const month = programMonthFigures({ month: '2026-11', lines: [], fees: [], jobCosts: [] });
-    expect(month.totals).toMatchObject({ revenueCents: ZERO, costCents: ZERO, marginBp: null, unitsPerHour: null, costPerUnitCents: null, daysWithUnits: 0 });
+    expect(month.totals).toMatchObject({
+      revenueCents: ZERO,
+      costCents: ZERO,
+      marginBp: null,
+      unitsPerHour: null,
+      costPerUnitCents: null,
+      daysWithUnits: 0,
+    });
     expect(month.byVariant).toEqual([]);
     expect(month.days).toEqual([]);
   });
 
   it('refuses rows dated outside the month', () => {
-    expect(() => programMonthFigures({ month: '2026-11', lines: [line('2026-12-01', 'a', '1', 1)], fees: [], jobCosts: [] })).toThrow(RangeError);
-    expect(() => programMonthFigures({ month: '2026-11', lines: [], fees: [{ date: '2026-10-31', kind: 'fee', amountCents: b(1) }], jobCosts: [] })).toThrow(RangeError);
-    expect(() => programMonthFigures({ month: '2026-11', lines: [], fees: [], jobCosts: [{ date: '2026-11-31' }] })).toThrow(RangeError);
-    expect(() => programMonthFigures({ month: '2026-13', lines: [], fees: [], jobCosts: [] })).toThrow(RangeError);
+    expect(() =>
+      programMonthFigures({
+        month: '2026-11',
+        lines: [line('2026-12-01', 'a', '1', 1)],
+        fees: [],
+        jobCosts: [],
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      programMonthFigures({
+        month: '2026-11',
+        lines: [],
+        fees: [{ date: '2026-10-31', kind: 'fee', amountCents: b(1) }],
+        jobCosts: [],
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      programMonthFigures({ month: '2026-11', lines: [], fees: [], jobCosts: [{ date: '2026-11-31' }] }),
+    ).toThrow(RangeError);
+    expect(() => programMonthFigures({ month: '2026-13', lines: [], fees: [], jobCosts: [] })).toThrow(
+      RangeError,
+    );
   });
 
   it('always adds up to the cent (300 random months)', () => {
@@ -218,11 +296,17 @@ describe('programMonthFigures', () => {
       const jobCosts: JobCostLine[] = [];
       for (let i = 0; i < 1 + pick(40); i += 1) {
         lines.push(
-          line(dates[pick(dates.length)] as IsoDate, variants[pick(variants.length)] ?? null, fromScaled(BigInt(pick(500000)), 3), pick(200000), {
-            laborCents: b(pick(5000)),
-            hours: fromScaled(BigInt(pick(800)), 2),
-            materialCents: b(pick(3000)),
-          }),
+          line(
+            dates[pick(dates.length)] as IsoDate,
+            variants[pick(variants.length)] ?? null,
+            fromScaled(BigInt(pick(500000)), 3),
+            pick(200000),
+            {
+              laborCents: b(pick(5000)),
+              hours: fromScaled(BigInt(pick(800)), 2),
+              materialCents: b(pick(3000)),
+            },
+          ),
         );
       }
       for (let i = 0; i < pick(30); i += 1) {
@@ -235,7 +319,12 @@ describe('programMonthFigures', () => {
           sharedCents: b(pick(2000)),
         });
       }
-      const month = programMonthFigures({ month: '2026-11', lines, fees: [{ date: '2026-11-01', kind: 'fee', amountCents: b(pick(200000)) }], jobCosts });
+      const month = programMonthFigures({
+        month: '2026-11',
+        lines,
+        fees: [{ date: '2026-11-01', kind: 'fee', amountCents: b(pick(200000)) }],
+        jobCosts,
+      });
       expectRowsAddUp(month);
     }
   });
@@ -262,30 +351,76 @@ interface ProjectsRead {
 function projectsForecast(read: ProjectsRead): ForecastResult {
   const from = firstDayOfMonth(read.month);
   const asOf = read.today < from ? from : read.today;
-  const inputs = { programId: PROGRAM_ID, month: read.month, calendar: read.calendar, versions: read.versions, output: read.output, finished: [], time: [], oneTime: read.oneTime };
+  const inputs = {
+    programId: PROGRAM_ID,
+    month: read.month,
+    calendar: read.calendar,
+    versions: read.versions,
+    output: read.output,
+    finished: [],
+    time: [],
+    oneTime: read.oneTime,
+  };
   const result = monthCharges({ ...inputs, asOf });
   const trailingFrom = addDays(asOf, -45);
   const trailing = read.trailing.filter((day) => day.date >= trailingFrom && day.date < asOf);
-  const plannedRows = read.builds.map((build) => ({ id: build.id, date: build.date, planned: build.planned, built: build.built, variant_id: build.variantId, rate: build.rate }));
+  const plannedRows = read.builds.map((build) => ({
+    id: build.id,
+    date: build.date,
+    planned: build.planned,
+    built: build.built,
+    variant_id: build.variantId,
+    rate: build.rate,
+  }));
   const planned = plannedRows
     .filter((row) => row.date >= asOf)
     .map((row) => {
       const remaining = maxCents(ZERO, quantityToScaled(row.planned) - quantityToScaled(row.built));
       let unitPrice = '0.0000';
       try {
-        unitPrice = resolveUnitPrice({ workDate: row.date, variantId: row.variant_id, buildOverride: row.rate, versions: inputs.versions }).unitPrice;
+        unitPrice = resolveUnitPrice({
+          workDate: row.date,
+          variantId: row.variant_id,
+          buildOverride: row.rate,
+          versions: inputs.versions,
+        }).unitPrice;
       } catch {
         unitPrice = '0.0000';
       }
       const order = remaining > ZERO ? resolveOrderCharge(inputs.versions, row.variant_id, row.date) : null;
-      return { buildId: row.id, date: row.date, remainingQty: fromScaled(remaining, 3), unitPrice, orderCents: order ? order.amountCents : null };
+      return {
+        buildId: row.id,
+        date: row.date,
+        remainingQty: fromScaled(remaining, 3),
+        unitPrice,
+        orderCents: order ? order.amountCents : null,
+      };
     })
     .filter((row) => quantityToScaled(row.remainingQty) > ZERO);
-  const trailingDaily = trailing.filter((day) => isPlannableDay(inputs.calendar, day.date)).slice(-20).map((day) => ({ date: day.date, workCents: BigInt(day.cents), units: day.units }));
-  const rawForecast = forecastMonth({ month: read.month, asOf, calendar: inputs.calendar, versions: inputs.versions, result, trailingDaily, planned, oneTime: read.oneTime, targetCents: read.monthlyTargetCents });
+  const trailingDaily = trailing
+    .filter((day) => isPlannableDay(inputs.calendar, day.date))
+    .slice(-20)
+    .map((day) => ({ date: day.date, workCents: BigInt(day.cents), units: day.units }));
+  const rawForecast = forecastMonth({
+    month: read.month,
+    asOf,
+    calendar: inputs.calendar,
+    versions: inputs.versions,
+    result,
+    trailingDaily,
+    planned,
+    oneTime: read.oneTime,
+    targetCents: read.monthlyTargetCents,
+  });
   const targetCents = read.monthlyTargetCents;
-  return rawForecast.targetBp !== null && targetCents !== null && targetCents > ZERO && rawForecast.projectedGapCents > ZERO
-    ? { ...rawForecast, targetBp: ratioBp(rawForecast.forecastCents - rawForecast.projectedGapCents, targetCents) }
+  return rawForecast.targetBp !== null &&
+    targetCents !== null &&
+    targetCents > ZERO &&
+    rawForecast.projectedGapCents > ZERO
+    ? {
+        ...rawForecast,
+        targetBp: ratioBp(rawForecast.forecastCents - rawForecast.projectedGapCents, targetCents),
+      }
     : rawForecast;
 }
 
@@ -293,7 +428,14 @@ function planFor(read: ProjectsRead) {
   return programMonthPlan({
     facts: { calendar: read.calendar },
     versions: read.versions,
-    monthInputs: { programId: PROGRAM_ID, month: read.month, output: read.output, finished: [], time: [], oneTime: read.oneTime },
+    monthInputs: {
+      programId: PROGRAM_ID,
+      month: read.month,
+      output: read.output,
+      finished: [],
+      time: [],
+      oneTime: read.oneTime,
+    },
     asOf: read.today,
     builds: read.builds,
     trailing: read.trailing,
@@ -303,7 +445,14 @@ function planFor(read: ProjectsRead) {
 
 /** Builds of one day, one per variant, `planned` each, `built` each. */
 function buildsOn(date: IsoDate, planned = '100', built = '0'): ProgramPlanBuild[] {
-  return VARIANTS.map((variant) => ({ id: `b-${variant.key}-${date}`, date, planned, built, variantId: variant.id, rate: null }));
+  return VARIANTS.map((variant) => ({
+    id: `b-${variant.key}-${date}`,
+    date,
+    planned,
+    built,
+    variantId: variant.id,
+    rate: null,
+  }));
 }
 
 /** The seed GLOVE November as the engine fixture has it: 100 kits a variant every work day through `today`. */
@@ -319,15 +468,22 @@ function gloveNovember(today: IsoDate, partial: Partial<ProjectsRead> = {}): Pro
     versions: VERSIONS,
     output: outputFor(done),
     oneTime: [],
-    builds: [...done.flatMap((date) => buildsOn(date, '100', '100')), ...ahead.flatMap((date) => buildsOn(date))],
-    trailing: trailingDays.map((date) => ({ date, units: '800.000', cents: date >= '2026-11-01' ? '161000' : '149000' })),
+    builds: [
+      ...done.flatMap((date) => buildsOn(date, '100', '100')),
+      ...ahead.flatMap((date) => buildsOn(date)),
+    ],
+    trailing: trailingDays.map((date) => ({
+      date,
+      units: '800.000',
+      cents: date >= '2026-11-01' ? '161000' : '149000',
+    })),
     monthlyTargetCents: BigInt(3200000),
     ...partial,
   };
 }
 
 describe('programMonthPlan', () => {
-  it('matches Projects\' forecast for the seed GLOVE November to the cent', () => {
+  it("matches Projects' forecast for the seed GLOVE November to the cent", () => {
     const read = gloveNovember('2026-11-24');
     const plan = planFor(read);
     const projects = projectsForecast(read);
@@ -357,10 +513,33 @@ describe('programMonthPlan', () => {
     const base = gloveNovember(today);
     const read: ProjectsRead = {
       ...base,
-      output: outputFor(workDaysInMonth(CALENDAR, '2026-11').filter((date) => date <= today), () => '20'),
+      output: outputFor(
+        workDaysInMonth(CALENDAR, '2026-11').filter((date) => date <= today),
+        () => '20',
+      ),
       trailing: base.trailing.map((day) => ({ ...day, cents: '32200', units: '160.000' })),
-      builds: [...buildsOn('2026-11-19', '20', '0'), { id: 'override', date: '2026-11-20', planned: '50', built: '10', variantId: 'v-S-BRN', rate: '2.5000' }],
-      oneTime: [{ id: 'setup-2', kind: 'setup', chargeOn: '2026-11-28', amountCents: '250000', label: 'Liner tooling', variantId: null, countsTowardMinimum: false }],
+      builds: [
+        ...buildsOn('2026-11-19', '20', '0'),
+        {
+          id: 'override',
+          date: '2026-11-20',
+          planned: '50',
+          built: '10',
+          variantId: 'v-S-BRN',
+          rate: '2.5000',
+        },
+      ],
+      oneTime: [
+        {
+          id: 'setup-2',
+          kind: 'setup',
+          chargeOn: '2026-11-28',
+          amountCents: '250000',
+          label: 'Liner tooling',
+          variantId: null,
+          countsTowardMinimum: false,
+        },
+      ],
     };
     const plan = planFor(read);
     const projects = projectsForecast(read);
@@ -369,13 +548,18 @@ describe('programMonthPlan', () => {
     expect(plan.projectedGapCents > ZERO).toBe(true);
     expect(plan.projectedGapCents).toBe(projects.projectedGapCents);
     // Percent of target leaves the top up out, as Projects does.
-    expect(plan.forecast.targetBp).toBe(ratioBp(projects.forecastCents - projects.projectedGapCents, b(3200000)));
+    expect(plan.forecast.targetBp).toBe(
+      ratioBp(projects.forecastCents - projects.projectedGapCents, b(3200000)),
+    );
   });
 
   it('counts planned units as built so far plus what open builds from today on still have to make, per variant', () => {
     const today = '2026-11-24';
     const read = gloveNovember(today, {
-      output: outputFor(workDaysInMonth(CALENDAR, '2026-11').filter((date) => date <= today), (date) => (date === today ? '70' : '100')),
+      output: outputFor(
+        workDaysInMonth(CALENDAR, '2026-11').filter((date) => date <= today),
+        (date) => (date === today ? '70' : '100'),
+      ),
       builds: [
         // past due and unfinished: left out, as Projects leaves it out
         ...buildsOn('2026-11-20', '120', '100'),
@@ -398,7 +582,13 @@ describe('programMonthPlan', () => {
   });
 
   it('reads a month that has not started as of its first day', () => {
-    const read: ProjectsRead = { ...gloveNovember('2026-11-24'), month: '2026-12', output: [], builds: buildsOn('2026-12-01'), trailing: [] };
+    const read: ProjectsRead = {
+      ...gloveNovember('2026-11-24'),
+      month: '2026-12',
+      output: [],
+      builds: buildsOn('2026-12-01'),
+      trailing: [],
+    };
     const plan = planFor(read);
     expect(plan.asOf).toBe('2026-12-01');
     expect(plan.forecast).toEqual(projectsForecast(read));
@@ -407,7 +597,10 @@ describe('programMonthPlan', () => {
   });
 
   it('has no minimum when the card has none, and no target when none is set', () => {
-    const versions = VERSIONS.map((version) => ({ ...version, lines: version.lines.filter((row) => row.kind !== 'monthly_minimum') }));
+    const versions = VERSIONS.map((version) => ({
+      ...version,
+      lines: version.lines.filter((row) => row.kind !== 'monthly_minimum'),
+    }));
     const read = gloveNovember('2026-11-24', { versions, monthlyTargetCents: null });
     const plan = planFor(read);
     expect(plan.minimumCents).toBeNull();
@@ -422,10 +615,11 @@ describe('programMonthPlan', () => {
 
 /* programCostForecast */
 
-const days = (rows: readonly [IsoDate, string, number][]) => rows.map(([date, units, costCents]) => ({ date, units, costCents: b(costCents) }));
+const days = (rows: readonly [IsoDate, string, number][]) =>
+  rows.map(([date, units, costCents]) => ({ date, units, costCents: b(costCents) }));
 
 describe('programCostForecast', () => {
-  it('uses this month\'s cost per unit with 3 or more work days', () => {
+  it("uses this month's cost per unit with 3 or more work days", () => {
     const month = days([
       ['2026-11-02', '500', 100000],
       ['2026-11-03', '500', 100000],
@@ -475,7 +669,14 @@ describe('programCostForecast', () => {
 
   it('prices the units left at the exact rate, not the rounded cent', () => {
     const forecast = programCostForecast({
-      figures: { totals: { units: '3', costCents: b(1000) }, days: days([['2026-11-02', '1', 333], ['2026-11-03', '1', 333], ['2026-11-04', '1', 334]]) },
+      figures: {
+        totals: { units: '3', costCents: b(1000) },
+        days: days([
+          ['2026-11-02', '1', 333],
+          ['2026-11-03', '1', 333],
+          ['2026-11-04', '1', 334],
+        ]),
+      },
       plannedUnits: '6',
       forecastRevenueCents: b(4000),
       priorDays: [],
@@ -486,7 +687,14 @@ describe('programCostForecast', () => {
 
   it('keeps cost so far when the plan is already built', () => {
     const forecast = programCostForecast({
-      figures: { totals: { units: '900', costCents: b(90000) }, days: days([['2026-11-02', '300', 30000], ['2026-11-03', '300', 30000], ['2026-11-04', '300', 30000]]) },
+      figures: {
+        totals: { units: '900', costCents: b(90000) },
+        days: days([
+          ['2026-11-02', '300', 30000],
+          ['2026-11-03', '300', 30000],
+          ['2026-11-04', '300', 30000],
+        ]),
+      },
       plannedUnits: '800',
       forecastRevenueCents: b(180000),
       priorDays: [],
@@ -523,9 +731,18 @@ describe('programCostForecast', () => {
 
 describe('programTargetMargin', () => {
   it('uses the client target, else the org default, else 30%', () => {
-    expect(programTargetMargin({ clientTargetMarginBp: 2500, orgDefaultBp: 3500 })).toEqual({ targetMarginBp: 2500, source: 'client' });
-    expect(programTargetMargin({ clientTargetMarginBp: 0, orgDefaultBp: 3500 })).toEqual({ targetMarginBp: 0, source: 'client' });
-    expect(programTargetMargin({ clientTargetMarginBp: null, orgDefaultBp: 3500 })).toEqual({ targetMarginBp: 3500, source: 'org' });
+    expect(programTargetMargin({ clientTargetMarginBp: 2500, orgDefaultBp: 3500 })).toEqual({
+      targetMarginBp: 2500,
+      source: 'client',
+    });
+    expect(programTargetMargin({ clientTargetMarginBp: 0, orgDefaultBp: 3500 })).toEqual({
+      targetMarginBp: 0,
+      source: 'client',
+    });
+    expect(programTargetMargin({ clientTargetMarginBp: null, orgDefaultBp: 3500 })).toEqual({
+      targetMarginBp: 3500,
+      source: 'org',
+    });
     expect(programTargetMargin({})).toEqual({ targetMarginBp: 3000, source: 'org' });
   });
 });

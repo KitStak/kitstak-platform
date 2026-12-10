@@ -3,28 +3,28 @@
 Benchmark: **Logiwa iO** (live sandbox captured in `references/`). Goal: win a blind
 side-by-side against Logiwa iO screenshots on visual quality and usability.
 
-KitStak is its own brand — we match Logiwa's *quality bar, density and IA patterns*,
+KitStak is its own brand — we match Logiwa's _quality bar, density and IA patterns_,
 not a pixel clone. Shell, grids, wizards and dashboard widgets follow the observed
 patterns in `references/LOGIWA_REFERENCE.md`, executed with tighter polish.
 
 ## Modules & routes
 
-| Route | Module |
-|---|---|
-| `/login` | Auth (split-panel login) |
-| `/dashboard` | Operations dashboard (Progress Today, Unfulfilled donut, status breakdown, rank cards, jobs) |
-| `/orders` | Shipment Orders grid (tabs: Backlog / Shipped & Canceled / Returns) |
-| `/orders/[id]` | Order detail — 6-step wizard + right-rail summary |
-| `/receiving` | Purchase Orders (tabs: POs / Vendors / Receiving History) |
-| `/receiving/[id]` | PO detail with receive progress |
-| `/inventory` | Tabs: Total Inventory / Inventory by Location / ATP |
-| `/jobs` | Job Management (tabs: Wave Rules / Job Management / Allocation Exceptions / Shortage) |
-| `/products` | Product master (tabs: Products / Product Listings) |
-| `/products/[id]` | Product detail |
-| `/locations` | Locations grid + zone structure |
-| `/clients` | 3PL clients (depositors) |
-| `/reports` | Report hub + Inventory Snapshot & Transaction History reports |
-| `/settings` | Users & roles, warehouses, carriers, audit log |
+| Route             | Module                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `/login`          | Auth (split-panel login)                                                                     |
+| `/dashboard`      | Operations dashboard (Progress Today, Unfulfilled donut, status breakdown, rank cards, jobs) |
+| `/orders`         | Shipment Orders grid (tabs: Backlog / Shipped & Canceled / Returns)                          |
+| `/orders/[id]`    | Order detail — 6-step wizard + right-rail summary                                            |
+| `/receiving`      | Purchase Orders (tabs: POs / Vendors / Receiving History)                                    |
+| `/receiving/[id]` | PO detail with receive progress                                                              |
+| `/inventory`      | Tabs: Total Inventory / Inventory by Location / ATP                                          |
+| `/jobs`           | Job Management (tabs: Wave Rules / Job Management / Allocation Exceptions / Shortage)        |
+| `/products`       | Product master (tabs: Products / Product Listings)                                           |
+| `/products/[id]`  | Product detail                                                                               |
+| `/locations`      | Locations grid + zone structure                                                              |
+| `/clients`        | 3PL clients (depositors)                                                                     |
+| `/reports`        | Report hub + Inventory Snapshot & Transaction History reports                                |
+| `/settings`       | Users & roles, warehouses, carriers, audit log                                               |
 
 ## Stack
 

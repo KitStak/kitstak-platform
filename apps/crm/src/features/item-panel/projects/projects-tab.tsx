@@ -137,7 +137,9 @@ function ProjectCard({
             >
               {displayText(project.name)}
             </a>
-            <span className="shrink-0 font-sans text-xs font-medium tabular-nums tracking-[0.01em] text-fg-muted">{project.key}</span>
+            <span className="shrink-0 font-sans text-xs font-medium tabular-nums tracking-[0.01em] text-fg-muted">
+              {project.key}
+            </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {finished ? (
@@ -228,7 +230,12 @@ function TaskRow({ task, onUnlink }: { readonly task: BridgeTask; readonly onUnl
   return (
     <li className="group/task flex min-h-11 items-center gap-2.5 px-3 py-2" data-testid="crm-linked-task">
       {/* Same glyph as KitStak Projects, tinted with the task's status color. */}
-      <StatusIcon category={task.status.category} color={task.status.color} size={16} label={task.status.name} />
+      <StatusIcon
+        category={task.status.category}
+        color={task.status.color}
+        size={16}
+        label={task.status.name}
+      />
       <div className="min-w-0 flex-1">
         <a
           href={task.url}
@@ -345,10 +352,7 @@ function LinkProjectDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader
-          title="Link a project"
-          description="Its progress shows up here."
-        />
+        <DialogHeader title="Link a project" description="Its progress shows up here." />
         <DialogBody className="pb-5">
           <Combobox
             aria-label="Project"

@@ -14,7 +14,8 @@ import type { PaymentMethodSummary } from '../plan-state';
 export const GATEWAY_CONTRACT_VERSION = 5;
 
 export type GatewayKind = 'stripe' | 'test';
-export type GatewaySubscriptionStatus = 'incomplete' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled';
+export type GatewaySubscriptionStatus =
+  'incomplete' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled';
 
 export interface BillingAddress {
   readonly line1?: string;
@@ -165,8 +166,7 @@ export interface ProfileInput {
 }
 
 export type GatewayInvoicePdf =
-  | { kind: 'redirect'; url: string }
-  | { kind: 'bytes'; bytes: Uint8Array; filename: string };
+  { kind: 'redirect'; url: string } | { kind: 'bytes'; bytes: Uint8Array; filename: string };
 
 export interface BillingGateway {
   readonly kind: GatewayKind;
@@ -243,7 +243,11 @@ export class WebhookSignatureError extends Error {
    * reload keeps the cached gateway, so its errors come from the older copy of the class.
    */
   static [Symbol.hasInstance](value: unknown): boolean {
-    return typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'WebhookSignatureError';
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      (value as { name?: unknown }).name === 'WebhookSignatureError'
+    );
   }
   constructor(message = 'Webhook signature check failed') {
     super(message);
@@ -260,9 +264,15 @@ export class GatewayCardError extends Error {
   readonly approveUrl: string | null;
   /** True for this error by name, also across copies of this module (see WebhookSignatureError). */
   static [Symbol.hasInstance](value: unknown): boolean {
-    return typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'GatewayCardError';
+    return (
+      typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'GatewayCardError'
+    );
   }
-  constructor(message = 'The card was declined', declineCode: string | null = null, approveUrl: string | null = null) {
+  constructor(
+    message = 'The card was declined',
+    declineCode: string | null = null,
+    approveUrl: string | null = null,
+  ) {
     super(message);
     this.name = 'GatewayCardError';
     this.declineCode = declineCode;
@@ -274,7 +284,11 @@ export class GatewayCardError extends Error {
 export class GatewayAmountChangedError extends Error {
   /** True for this error by name, also across copies of this module (see WebhookSignatureError). */
   static [Symbol.hasInstance](value: unknown): boolean {
-    return typeof value === 'object' && value !== null && (value as { name?: unknown }).name === 'GatewayAmountChangedError';
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      (value as { name?: unknown }).name === 'GatewayAmountChangedError'
+    );
   }
   constructor(message = 'The amount changed before the charge') {
     super(message);

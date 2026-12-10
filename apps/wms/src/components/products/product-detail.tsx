@@ -360,8 +360,8 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
         ) : (
           <>
             Built kits on hand − open kit order demand = {fmt.quantity(undamagedTotal)} −{' '}
-            {fmt.quantity(data.totals.openSo)}. Free component stock builds {fmt.quantity(buildableTotal)} more
-            kits. Per warehouse on the Inventory tab.
+            {fmt.quantity(data.totals.openSo)}. Free component stock builds {fmt.quantity(buildableTotal)}{' '}
+            more kits. Per warehouse on the Inventory tab.
           </>
         )
       ) : (

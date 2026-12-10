@@ -135,30 +135,26 @@ describe('Suggested listing demo fixture', () => {
   beforeEach(async () => {
     w = await createWorld();
     scope = { warehouseIds: [w.warehouseId], clientIds: 'all' };
-    await w.db
-      .insert(schema.channelConnections)
-      .values({
-        provider: 'shopify',
-        storeName: DEMO_LISTING_STORE,
-        clientId: w.clientId,
-        settings: {} as never,
-      });
+    await w.db.insert(schema.channelConnections).values({
+      provider: 'shopify',
+      storeName: DEMO_LISTING_STORE,
+      clientId: w.clientId,
+      settings: {} as never,
+    });
     for (const sku of ['BLB-HOOD-BLK-M', 'BLB-HOOD-GRY-L', 'BLB-CAP-OS-BLK', 'BLB-CAP-OS-KHK']) {
-      await w.db
-        .insert(schema.products)
-        .values({
-          clientId: w.clientId,
-          sku,
-          barcode: sku,
-          name: sku,
-          category: 'Apparel',
-          weightOz: 8,
-          lengthIn: 4,
-          widthIn: 4,
-          heightIn: 2,
-          price: 10,
-          status: 'Active',
-        });
+      await w.db.insert(schema.products).values({
+        clientId: w.clientId,
+        sku,
+        barcode: sku,
+        name: sku,
+        category: 'Apparel',
+        weightOz: 8,
+        lengthIn: 4,
+        widthIn: 4,
+        heightIn: 2,
+        price: 10,
+        status: 'Active',
+      });
     }
   });
   afterEach(() => w.close());

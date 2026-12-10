@@ -4,7 +4,13 @@ import { RotateCw, TriangleAlert } from 'lucide-react';
 import { Button, LinkButton } from '@/components/ui';
 
 /** A read error in the billing area. The rest of the portal keeps working. */
-export default function BillingError({ error, reset }: { readonly error: Error & { digest?: string }; readonly reset: () => void }) {
+export default function BillingError({
+  error,
+  reset,
+}: {
+  readonly error: Error & { digest?: string };
+  readonly reset: () => void;
+}) {
   useEffect(() => {
     console.error('[billing] page failed', error.digest ?? error.message);
   }, [error]);

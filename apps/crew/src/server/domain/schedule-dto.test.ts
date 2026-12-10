@@ -5,7 +5,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CREW_ROLES, resolveRole, type CrewRole } from '@kitstak/crew-bridge';
-import { scheduleSight, toWeekBody, type RawAssignment, type RawPerson, type RawShift, type WeekInput, type WeekState } from './schedule-dto';
+import {
+  scheduleSight,
+  toWeekBody,
+  type RawAssignment,
+  type RawPerson,
+  type RawShift,
+  type WeekInput,
+  type WeekState,
+} from './schedule-dto';
 import { canCrew } from '@/lib/permissions';
 
 const at = (iso: string) => new Date(iso);
@@ -29,10 +37,31 @@ const shift = (id: string, date: string, extra: Partial<RawShift> = {}): RawShif
   leadPersonId: null,
   ...extra,
 });
-const person = (id: string, leadPersonId: string | null): RawPerson => ({ id, number: id.toUpperCase(), firstName: id, lastName: 'Test', preferredName: null, kind: 'employee', status: 'active', homeSiteId: 's1', usualAreaId: 'a1', usualAreaName: 'Kitting line 1', leadPersonId });
+const person = (id: string, leadPersonId: string | null): RawPerson => ({
+  id,
+  number: id.toUpperCase(),
+  firstName: id,
+  lastName: 'Test',
+  preferredName: null,
+  kind: 'employee',
+  status: 'active',
+  homeSiteId: 's1',
+  usualAreaId: 'a1',
+  usualAreaName: 'Kitting line 1',
+  leadPersonId,
+});
 
-const PEOPLE = [person('lead', null), person('crew1', 'lead'), person('other', null), person('ledshift', null)];
-const SHIFTS = [shift('sh1', '2026-12-01'), shift('sh2', '2026-12-02', { headcount: 1 }), shift('sh3', '2026-12-03', { leadPersonId: 'lead', headcount: 1 })];
+const PEOPLE = [
+  person('lead', null),
+  person('crew1', 'lead'),
+  person('other', null),
+  person('ledshift', null),
+];
+const SHIFTS = [
+  shift('sh1', '2026-12-01'),
+  shift('sh2', '2026-12-02', { headcount: 1 }),
+  shift('sh3', '2026-12-03', { leadPersonId: 'lead', headcount: 1 }),
+];
 const ASSIGNED: RawAssignment[] = [
   { id: 'x1', shiftId: 'sh1', personId: 'crew1', overrideReason: 'Owner said yes' },
   { id: 'x2', shiftId: 'sh2', personId: 'other', overrideReason: null },
@@ -43,23 +72,40 @@ function input(status: WeekState['status']): WeekInput {
   return {
     timezone: 'America/New_York',
     dates: ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'],
-    state: { exists: true, status, version: 3, publishCount: status === 'published' ? 1 : 0, publishedAt: null, changedSincePublish: false },
+    state: {
+      exists: true,
+      status,
+      version: 3,
+      publishCount: status === 'published' ? 1 : 0,
+      publishedAt: null,
+      changedSincePublish: false,
+    },
     shifts: SHIFTS,
     assignments: ASSIGNED,
     people: PEOPLE,
-    warnings: new Map([['x1', [{ kind: 'over_hours' as const, text: 'Over 40 hours this week (41.00 scheduled).' }]]]),
+    warnings: new Map([
+      ['x1', [{ kind: 'over_hours' as const, text: 'Over 40 hours this week (41.00 scheduled).' }]],
+    ]),
   };
 }
 
 const sightFor = (role: CrewRole, linkedPersonId: string | null = role === 'lead' ? 'lead' : null) => {
-  const access = { ...resolveRole({ explicit: { role, siteIds: null }, orgRole: 'member', defaultMemberRole: 'none' }), linkedPersonId };
+  const access = {
+    ...resolveRole({ explicit: { role, siteIds: null }, orgRole: 'member', defaultMemberRole: 'none' }),
+    linkedPersonId,
+  };
   return scheduleSight(access, true, { draft: canCrew(role, 'schedule:draft') });
 };
 
-const FORBIDDEN_KEYS = /wage|salary|exempt|emergency|address|phone|email|private|attendance|^late|noCall|no_call|^pay(Type)?$/i;
+const FORBIDDEN_KEYS =
+  /wage|salary|exempt|emergency|address|phone|email|private|attendance|^late|noCall|no_call|^pay(Type)?$/i;
 const MONEY = /[$€£]\s?\d/;
 
-function walk(value: unknown, keys: string[] = [], strings: string[] = []): { keys: string[]; strings: string[] } {
+function walk(
+  value: unknown,
+  keys: string[] = [],
+  strings: string[] = [],
+): { keys: string[]; strings: string[] } {
   if (Array.isArray(value)) value.forEach((item) => walk(item, keys, strings));
   else if (value && typeof value === 'object') {
     for (const [key, inner] of Object.entries(value)) {
@@ -71,12 +117,16 @@ function walk(value: unknown, keys: string[] = [], strings: string[] = []): { ke
 }
 
 describe('schedule DTO sight (SPEC 3.2)', () => {
-  it.each(CREW_ROLES.filter((role) => role !== 'none'))('%s gets no pay, private or attendance field', (role) => {
-    const body = toWeekBody(input('published'), sightFor(role));
-    const { keys, strings } = walk(body);
-    expect(keys.filter((key) => FORBIDDEN_KEYS.test(key) && key !== 'paidMinutes')).toEqual([]);
-    if (role === 'lead' || role === 'viewer') expect(strings.filter((text) => MONEY.test(text))).toEqual([]);
-  });
+  it.each(CREW_ROLES.filter((role) => role !== 'none'))(
+    '%s gets no pay, private or attendance field',
+    (role) => {
+      const body = toWeekBody(input('published'), sightFor(role));
+      const { keys, strings } = walk(body);
+      expect(keys.filter((key) => FORBIDDEN_KEYS.test(key) && key !== 'paidMinutes')).toEqual([]);
+      if (role === 'lead' || role === 'viewer')
+        expect(strings.filter((text) => MONEY.test(text))).toEqual([]);
+    },
+  );
 
   it('hides a draft from leads and viewers, and shows it to builders', () => {
     for (const role of ['lead', 'viewer'] as const) {
@@ -85,7 +135,8 @@ describe('schedule DTO sight (SPEC 3.2)', () => {
       expect(body.shifts).toEqual([]);
       expect(body.people).toEqual([]);
     }
-    for (const role of ['owner', 'admin', 'payroll', 'supervisor'] as const) expect(toWeekBody(input('draft'), sightFor(role)).shifts).toHaveLength(3);
+    for (const role of ['owner', 'admin', 'payroll', 'supervisor'] as const)
+      expect(toWeekBody(input('draft'), sightFor(role)).shifts).toHaveLength(3);
   });
 
   it('gives builders warnings and reasons, and leads and viewers neither', () => {
@@ -111,8 +162,16 @@ describe('schedule DTO sight (SPEC 3.2)', () => {
     expect(seen).toEqual(['crew1', 'ledshift']);
     expect(body.people.map((row) => row.id).sort()).toEqual(['crew1', 'ledshift']);
     // On another day a person from a shift the lead leads is not theirs to see (the rule is per date).
-    const other = toWeekBody({ ...input('published'), assignments: [...ASSIGNED, { id: 'x4', shiftId: 'sh1', personId: 'ledshift', overrideReason: null }] }, sightFor('lead'));
-    expect(other.shifts.find((entry) => entry.id === 'sh1')!.assignments.map((chip) => chip.personId)).toEqual(['crew1']);
+    const other = toWeekBody(
+      {
+        ...input('published'),
+        assignments: [...ASSIGNED, { id: 'x4', shiftId: 'sh1', personId: 'ledshift', overrideReason: null }],
+      },
+      sightFor('lead'),
+    );
+    expect(
+      other.shifts.find((entry) => entry.id === 'sh1')!.assignments.map((chip) => chip.personId),
+    ).toEqual(['crew1']);
     expect(other.people.find((row) => row.id === 'ledshift')!.minutes).toBe(480);
     // sh2 is full with someone else: hidden. sh1 has open slots and crew1.
     expect(body.shifts.map((entry) => entry.id)).toEqual(['sh1', 'sh3']);

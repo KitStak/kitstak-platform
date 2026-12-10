@@ -211,7 +211,8 @@ export function quoteCalculator(input: QuoteInput): QuoteResult {
   let serviceCostCents = ZERO;
   for (const service of input.services ?? []) {
     serviceRevenueCents += mulQuantityPrice(service.quantity, service.unitPrice);
-    if (!blank(service.costPerUnit)) serviceCostCents += mulQuantityPrice(service.quantity, service.costPerUnit as Decimal);
+    if (!blank(service.costPerUnit))
+      serviceCostCents += mulQuantityPrice(service.quantity, service.costPerUnit as Decimal);
   }
   const sharedBp = input.sharedPctBp ?? 0;
   const sharedCents = mulBp(laborCents, sharedBp);
@@ -221,14 +222,20 @@ export function quoteCalculator(input: QuoteInput): QuoteResult {
   // fixed and variable parts, for breakeven units
   const fixedCostCents = setupLaborCents + mulBp(setupLaborCents, sharedBp) + otherCents;
   const laborPerUnit = fracDiv(frac(rate, HUNDRED), paceFrac);
-  const variablePerUnit = fracAdd(fracMul(laborPerUnit, frac(BP + BigInt(sharedBp), BP)), fracOf(materialPerUnit, 4));
+  const variablePerUnit = fracAdd(
+    fracMul(laborPerUnit, frac(BP + BigInt(sharedBp), BP)),
+    fracOf(materialPerUnit, 4),
+  );
   const variableText = fromScaled(divCeil(variablePerUnit.n * PRICE_UNIT, variablePerUnit.d), 4);
 
   const crew = blank(input.crewSize) ? frac(BigInt(1)) : fracOf(input.crewSize as Decimal, 2);
   const shift = blank(input.shiftHours) ? frac(BigInt(8)) : fracOf(input.shiftHours as Decimal, 2);
   const perDay = fracMul(crew, shift);
   const workDays = perDay.n > ZERO ? Number(fracCeil(fracDiv(laborHours, perDay))) : null;
-  const finishDate = input.startDate && workDays !== null ? addWorkDays(input.startDate, Math.max(0, workDays - 1), input.workingDays ?? DEFAULT_WORKING_DAYS) : null;
+  const finishDate =
+    input.startDate && workDays !== null
+      ? addWorkDays(input.startDate, Math.max(0, workDays - 1), input.workingDays ?? DEFAULT_WORKING_DAYS)
+      : null;
 
   const hasUnits = units > ZERO;
   const unitsText = fromScaled(units, 3);
@@ -243,7 +250,11 @@ export function quoteCalculator(input: QuoteInput): QuoteResult {
       marginBp: margin,
       marginBeforeSharedBp: marginBp(revenueCents - costBeforeSharedCents, revenueCents),
       profitPerUnitCents: hasUnits ? divRound(profitCents * BigInt(1000), units) : null,
-      breakevenUnits: breakevenUnits({ fixedCostCents, pricePerUnit: price, variableCostPerUnit: variableText }),
+      breakevenUnits: breakevenUnits({
+        fixedCostCents,
+        pricePerUnit: price,
+        variableCostPerUnit: variableText,
+      }),
       meetsTarget: margin !== null && margin >= input.targetMarginBp,
     };
   };
@@ -251,7 +262,8 @@ export function quoteCalculator(input: QuoteInput): QuoteResult {
   const priceForRevenue = (revenue: Cents): string => {
     let price = priceUp(frac((revenue - serviceRevenueCents) * BigInt(1000), units));
     // Rounding the product to a cent can land one cent short: step the price up until it does not.
-    for (let i = 0; i < 3 && mulQuantityPrice(unitsText, price) + serviceRevenueCents < revenue; i += 1) price = fromScaled(toScaled(price, 4) + BigInt(1), 4);
+    for (let i = 0; i < 3 && mulQuantityPrice(unitsText, price) + serviceRevenueCents < revenue; i += 1)
+      price = fromScaled(toScaled(price, 4) + BigInt(1), 4);
     return price;
   };
 
@@ -259,7 +271,10 @@ export function quoteCalculator(input: QuoteInput): QuoteResult {
   const target = hasUnits && targetRevenue !== null ? at(priceForRevenue(targetRevenue)) : null;
   const breakeven = hasUnits ? at(priceForRevenue(costCents)) : null;
   const lowest = hasUnits ? at(priceForRevenue(costBeforeSharedCents)) : null;
-  const atPrice = hasUnits && !blank(input.pricePerUnit) ? at(fromScaled(toScaled(input.pricePerUnit as Decimal, 4), 4)) : null;
+  const atPrice =
+    hasUnits && !blank(input.pricePerUnit)
+      ? at(fromScaled(toScaled(input.pricePerUnit as Decimal, 4), 4))
+      : null;
   const chosen = atPrice ?? target;
 
   return {
@@ -313,14 +328,24 @@ export interface QuoteSensitivityRow {
  * What happens to profit at one price when the crew runs slower or faster than the target pace.
  * Default steps: 70%, 80%, 90%, 100%, 110% and 120% of the target pace.
  */
-export function quoteSensitivity(input: QuoteInput, pricePerUnit: Decimal, paceStepsBp: readonly number[] = [7000, 8000, 9000, 10000, 11000, 12000]): QuoteSensitivityRow[] {
+export function quoteSensitivity(
+  input: QuoteInput,
+  pricePerUnit: Decimal,
+  paceStepsBp: readonly number[] = [7000, 8000, 9000, 10000, 11000, 12000],
+): QuoteSensitivityRow[] {
   const pace = toScaled(input.standardUph, 3);
   return paceStepsBp.map((paceBp) => {
     const stepped = divRound(pace * BigInt(paceBp), BP);
     const safe = stepped > ZERO ? stepped : BigInt(1);
     const result = quoteCalculator({ ...input, standardUph: fromScaled(safe, 3), pricePerUnit });
     const at = result.atPrice;
-    return { paceBp, uph: Number(fromScaled(safe, 3)), costCents: result.costCents, profitCents: at ? at.profitCents : -result.costCents, marginBp: at ? at.marginBp : null };
+    return {
+      paceBp,
+      uph: Number(fromScaled(safe, 3)),
+      costCents: result.costCents,
+      profitCents: at ? at.profitCents : -result.costCents,
+      marginBp: at ? at.marginBp : null,
+    };
   });
 }
 

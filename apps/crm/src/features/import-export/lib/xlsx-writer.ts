@@ -11,7 +11,11 @@ export type XlsxCell =
   | null
   | undefined
   | { readonly date: string } // ISO YYYY-MM-DD
-  | { readonly number: number; readonly format: 'currency' | 'percent' | 'decimal'; readonly symbol?: string };
+  | {
+      readonly number: number;
+      readonly format: 'currency' | 'percent' | 'decimal';
+      readonly symbol?: string;
+    };
 
 export interface XlsxSheet {
   readonly name: string;
@@ -133,7 +137,11 @@ export function excelSerial(isoDate: string): number | null {
 }
 
 export function safeSheetName(name: string, taken: ReadonlySet<string> = new Set()): string {
-  const base = name.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Sheet';
+  const base =
+    name
+      .replace(/[[\]:*?/\\]/g, ' ')
+      .trim()
+      .slice(0, 31) || 'Sheet';
   let candidate = base;
   let counter = 2;
   while (taken.has(candidate.toLowerCase())) {

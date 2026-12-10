@@ -3,6 +3,7 @@
 Owned paths: `src/server/{files,exports,imports,print,scheduler,search}/**`, `tests/unit/foundation-f6/**`.
 
 ## Checklist
+
 - [x] files: `.data/files/<id>` storage (`KITSTAK_FILES_DIR` override), sha256, magic-byte mime sniffing, per-purpose policies (10 MB uploads; attachments image/PDF; imports xlsx/csv), 7-day expiry for export/print/error files, `deleteExpired`
 - [x] exports: types, exceljs writer (styled frozen header, autofilter, auto widths, typed formats), 63 gridKeys in `grid-keys.ts`, per-grid stubs `providers/<gridKey>.ts` (null → generic), `providers.ts` registry, generic provider via injected `ListFetcher` (`createHttpListFetcher` forwards cookie in memory), `queueExport`/`runExport`/`listExportHistory`/`failStaleExports`
 - [x] imports: parser (xlsx + RFC4180 CSV, delimiter auto-detect), registry (29 keys = every 0.6 handler), 29 handler stubs, column defs (`columns/`), template generator (Template + Notes sheets, dropdown validation), validation preview, `runImport` (chunked tx, savepoint per row, `import_rows`, error xlsx, batch status), history/details queries
@@ -13,6 +14,7 @@ Owned paths: `src/server/{files,exports,imports,print,scheduler,search}/**`, `te
 - [x] tsc + eslint clean on owned paths
 
 ## Handoff notes
+
 - `tests/unit/foundation/instrumentation.test.tsx` (F0-owned) still asserts the old stub result
   `{ started:false, reason:"Scheduler not configured yet" }`. With the real scheduler it now returns
   `{ started:false, reason:"Scheduler disabled under test" }` under vitest. F0 owner must update that one assertion.
@@ -26,6 +28,7 @@ Owned paths: `src/server/{files,exports,imports,print,scheduler,search}/**`, `te
 - Recommend F1 adopt `scheduler_lease`/`scheduler_task_runs` into the Drizzle schema later (DDL in `src/server/scheduler/store.ts`).
 
 ## Attempt 2 (re-verification)
+
 - Re-ran `vitest tests/unit/foundation-f6` (62 pass), `tsc --noEmit` (0 errors on owned paths), eslint (clean). No code changes needed.
 - Still open, outside F6 ownership: F0 `tests/unit/foundation/instrumentation.test.tsx:35` must expect
   `{ started:false, reason:"Scheduler disabled under test" }`. `src/config/nav-config.ts` (F4) not present yet; Pages provider keeps the layout import.

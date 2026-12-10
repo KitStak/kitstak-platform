@@ -10,8 +10,25 @@ import type { AttendanceEventDto, PersonCount } from '@/server/domain/attendance
 import { CalledOutDialog, EventDialog, EventRow } from '@/features/attendance/event-bits';
 import { formatDate } from '@/lib/dates';
 
-export function PersonAttendance({ personId, personName, data }: { readonly personId: string; readonly personName: string; readonly data: { readonly events: readonly AttendanceEventDto[]; readonly counts: PersonCount | null; readonly from: string; readonly to: string; readonly canEdit: boolean } }) {
-  const [acting, setActing] = useState<{ event: AttendanceEventDto; act: 'excuse' | 'unexcuse' | 'void' } | null>(null);
+export function PersonAttendance({
+  personId,
+  personName,
+  data,
+}: {
+  readonly personId: string;
+  readonly personName: string;
+  readonly data: {
+    readonly events: readonly AttendanceEventDto[];
+    readonly counts: PersonCount | null;
+    readonly from: string;
+    readonly to: string;
+    readonly canEdit: boolean;
+  };
+}) {
+  const [acting, setActing] = useState<{
+    event: AttendanceEventDto;
+    act: 'excuse' | 'unexcuse' | 'void';
+  } | null>(null);
   const [calling, setCalling] = useState(false);
   const c = data.counts;
   return (
@@ -20,7 +37,12 @@ export function PersonAttendance({ personId, personName, data }: { readonly pers
         title={`Last 90 days, ${formatDate(data.from)} to ${formatDate(data.to)}`}
         action={
           data.canEdit ? (
-            <Button size="sm" variant="secondary" leadingIcon={<PhoneOff aria-hidden />} onClick={() => setCalling(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={<PhoneOff aria-hidden />}
+              onClick={() => setCalling(true)}
+            >
               Mark called out
             </Button>
           ) : null
@@ -41,24 +63,45 @@ export function PersonAttendance({ personId, personName, data }: { readonly pers
         </div>
         <p className="mt-2 text-xs text-fg-secondary">
           Excused and voided events do not count.{' '}
-          <Link href={`/attendance?person=${personId}&from=${data.from}&to=${data.to}&state=all`} className="text-fg-link hover:underline">
+          <Link
+            href={`/attendance?person=${personId}&from=${data.from}&to=${data.to}&state=all`}
+            className="text-fg-link hover:underline"
+          >
             Open in Attendance
           </Link>
         </p>
       </Panel>
       <section className="rounded-xl border border-border-subtle bg-panel shadow-xs">
         {data.events.length === 0 ? (
-          <Teach size="sm" icon={ListChecks} title={`${personName} has a clean record`} why="Lates, early outs and no call, no shows are found from the time clock each night and show here. Approved time off never counts." />
+          <Teach
+            size="sm"
+            icon={ListChecks}
+            title={`${personName} has a clean record`}
+            why="Lates, early outs and no call, no shows are found from the time clock each night and show here. Approved time off never counts."
+          />
         ) : (
           <ul className="divide-y divide-border-subtle">
             {data.events.map((event) => (
-              <EventRow key={event.id} event={event} canEdit={data.canEdit} showPerson={false} onAct={(item, act) => setActing({ event: item, act })} />
+              <EventRow
+                key={event.id}
+                event={event}
+                canEdit={data.canEdit}
+                showPerson={false}
+                onAct={(item, act) => setActing({ event: item, act })}
+              />
             ))}
           </ul>
         )}
       </section>
       {acting ? <EventDialog event={acting.event} act={acting.act} onClose={() => setActing(null)} /> : null}
-      {calling ? <CalledOutDialog today={data.to} personId={personId} personName={personName} onClose={() => setCalling(false)} /> : null}
+      {calling ? (
+        <CalledOutDialog
+          today={data.to}
+          personId={personId}
+          personName={personName}
+          onClose={() => setCalling(false)}
+        />
+      ) : null}
     </div>
   );
 }

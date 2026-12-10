@@ -32,7 +32,8 @@ export function useAddBalanceColumn(itemId: string, boardId: string) {
   const orgId = useOrgId();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => apiRequest<ColumnDto>(`/crm/items/${itemId}/ledger/balance-column`, { orgId, method: 'POST' }),
+    mutationFn: () =>
+      apiRequest<ColumnDto>(`/crm/items/${itemId}/ledger/balance-column`, { orgId, method: 'POST' }),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.board(orgId, boardId) }),

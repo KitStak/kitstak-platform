@@ -58,7 +58,9 @@ async function applyPending(client: pg.Client, folder: string): Promise<{ applie
       applied_at timestamptz NOT NULL DEFAULT now()
     )`,
   );
-  const { rows } = await client.query<{ tag: string; hash: string }>(`SELECT tag, hash FROM ${MIGRATIONS_TABLE}`);
+  const { rows } = await client.query<{ tag: string; hash: string }>(
+    `SELECT tag, hash FROM ${MIGRATIONS_TABLE}`,
+  );
   const applied = new Map(rows.map((row) => [row.tag, row.hash]));
   const entries = readJournal(folder);
   let appliedNow = 0;
@@ -94,7 +96,9 @@ export async function migrateUrl(url: string, folder: string = MIGRATIONS_FOLDER
   await client.connect();
   try {
     if (isTransactionPoolerUrl(url)) {
-      process.stderr.write('db:migrate: transaction-mode pooler detected; running without the advisory lock.\n');
+      process.stderr.write(
+        'db:migrate: transaction-mode pooler detected; running without the advisory lock.\n',
+      );
       return await applyPending(client, folder);
     }
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATE_LOCK_KEY]);
@@ -118,7 +122,9 @@ function isDirectRun(): boolean {
 if (isDirectRun()) {
   if (process.env.VERCEL_ENV === 'preview') {
     // Preview deploys share the production database. Unmerged branches must never change it.
-    process.stdout.write('db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n');
+    process.stdout.write(
+      'db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n',
+    );
     process.exit(0);
   }
   loadDotenv({ path: path.join(APP_ROOT, '.env.local'), quiet: true });

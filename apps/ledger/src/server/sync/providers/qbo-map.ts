@@ -21,7 +21,17 @@
 import { hashOf } from '../rules';
 import type { DocRef, SaleLine, SyncDoc, TaxMode } from '../types';
 
-export type QboEntity = 'Invoice' | 'CreditMemo' | 'Payment' | 'Deposit' | 'Bill' | 'VendorCredit' | 'BillPayment' | 'Purchase' | 'Transfer' | 'JournalEntry';
+export type QboEntity =
+  | 'Invoice'
+  | 'CreditMemo'
+  | 'Payment'
+  | 'Deposit'
+  | 'Bill'
+  | 'VendorCredit'
+  | 'BillPayment'
+  | 'Purchase'
+  | 'Transfer'
+  | 'JournalEntry';
 
 export type QboBody = Record<string, unknown>;
 
@@ -45,11 +55,16 @@ export const QBO_UPDATE_REQUIRED: Readonly<Record<QboEntity, readonly string[]>>
 };
 
 /** The pay type's own block a BillPayment needs with PayType. */
-const PAY_TYPE_BLOCK: Readonly<Record<string, string>> = { Check: 'CheckPayment', CreditCard: 'CreditCardPayment' };
+const PAY_TYPE_BLOCK: Readonly<Record<string, string>> = {
+  Check: 'CheckPayment',
+  CreditCard: 'CreditCardPayment',
+};
 
 /** The required update fields `body` lacks (BillPayment also needs the block its PayType names). */
 export function missingForUpdate(entity: QboEntity, body: QboBody): string[] {
-  const missing = QBO_UPDATE_REQUIRED[entity].filter((field) => body[field] === undefined || body[field] === null);
+  const missing = QBO_UPDATE_REQUIRED[entity].filter(
+    (field) => body[field] === undefined || body[field] === null,
+  );
   const block = entity === 'BillPayment' ? PAY_TYPE_BLOCK[String(body.PayType ?? '')] : undefined;
   if (block && (body[block] === undefined || body[block] === null)) missing.push(block);
   return missing;
@@ -59,7 +74,11 @@ export function missingForUpdate(entity: QboEntity, body: QboBody): string[] {
 export function updateCarry(entity: QboEntity, row: QboBody): QboBody {
   const block = entity === 'BillPayment' ? PAY_TYPE_BLOCK[String(row.PayType ?? '')] : undefined;
   const fields = block ? [...QBO_UPDATE_REQUIRED[entity], block] : QBO_UPDATE_REQUIRED[entity];
-  return Object.fromEntries(fields.filter((field) => row[field] !== undefined && row[field] !== null).map((field) => [field, row[field]]));
+  return Object.fromEntries(
+    fields
+      .filter((field) => row[field] !== undefined && row[field] !== null)
+      .map((field) => [field, row[field]]),
+  );
 }
 
 export interface QboLinked {
@@ -96,7 +115,11 @@ export interface QboWrite {
 export interface QboWritePlan {
   readonly main: QboWrite;
   /** Built once the main object has its id. */
-  readonly followups: readonly { readonly key: string; readonly entity: QboEntity; readonly build: (mainId: string) => QboBody | null }[];
+  readonly followups: readonly {
+    readonly key: string;
+    readonly entity: QboEntity;
+    readonly build: (mainId: string) => QboBody | null;
+  }[];
   /** QuickBooks can void these; the rest are deleted when the Ledger record is void. */
   readonly voidable: boolean;
 }
@@ -109,19 +132,34 @@ export const amountToCents = (amount: unknown): bigint => {
 const ZERO = BigInt(0);
 const ref = (value: string) => ({ value });
 const DOC_NUMBER_MAX = 21;
-const docNumber = (text: string | null | undefined): string | undefined => (text ? text.slice(0, DOC_NUMBER_MAX) : undefined);
+const docNumber = (text: string | null | undefined): string | undefined =>
+  text ? text.slice(0, DOC_NUMBER_MAX) : undefined;
 const note = (...parts: (string | null | undefined)[]): string | undefined => {
   const text = parts.filter((part) => part && part.trim() !== '').join(' | ');
   return text ? text.slice(0, 4000) : undefined;
 };
 
 /** A line whose quantity times price is not its amount (WMS lines) goes as 1 at the amount. */
-export function saleQuantity(line: SaleLine): { readonly qty: number; readonly unitPrice: number; readonly extra: string | null } {
+export function saleQuantity(line: SaleLine): {
+  readonly qty: number;
+  readonly unitPrice: number;
+  readonly extra: string | null;
+} {
   if (line.quantity && line.unitPrice) {
     const qty = Number(line.quantity);
     const price = Number(line.unitPrice);
-    if (Number.isFinite(qty) && Number.isFinite(price) && BigInt(Math.round(qty * price * 100)) === line.amountCents && qty !== 0) return { qty, unitPrice: price, extra: null };
-    return { qty: 1, unitPrice: centsToAmount(line.amountCents), extra: `${line.quantity} x $${Number(line.unitPrice).toFixed(4)}` };
+    if (
+      Number.isFinite(qty) &&
+      Number.isFinite(price) &&
+      BigInt(Math.round(qty * price * 100)) === line.amountCents &&
+      qty !== 0
+    )
+      return { qty, unitPrice: price, extra: null };
+    return {
+      qty: 1,
+      unitPrice: centsToAmount(line.amountCents),
+      extra: `${line.quantity} x $${Number(line.unitPrice).toFixed(4)}`,
+    };
   }
   return { qty: 1, unitPrice: centsToAmount(line.amountCents), extra: null };
 }
@@ -135,14 +173,30 @@ function saleLines(doc: Extract<SyncDoc, { kind: 'sale' }>, refs: QboRefs): QboB
         DetailType: 'SalesItemLineDetail',
         Amount: centsToAmount(line.amountCents),
         Description: note(line.description, q.extra)?.slice(0, 4000),
-        SalesItemLineDetail: { ItemRef: ref(refs.saleItem(line)), Qty: q.qty, UnitPrice: q.unitPrice, TaxCodeRef: ref('NON'), ...(line.serviceDate ? { ServiceDate: line.serviceDate } : {}) },
+        SalesItemLineDetail: {
+          ItemRef: ref(refs.saleItem(line)),
+          Qty: q.qty,
+          UnitPrice: q.unitPrice,
+          TaxCodeRef: ref('NON'),
+          ...(line.serviceDate ? { ServiceDate: line.serviceDate } : {}),
+        },
       };
     });
   for (const tax of doc.taxLines) {
     if (tax.amountCents === ZERO) continue;
     const item = refs.taxMode === 'clearing_journal' ? refs.clearingItem : refs.taxItem(tax.taxRateId);
     if (!item) throw new Error('The sales tax clearing item is not set up in QuickBooks yet.');
-    lines.push({ DetailType: 'SalesItemLineDetail', Amount: centsToAmount(tax.amountCents), Description: `Sales tax: ${tax.rateName}`, SalesItemLineDetail: { ItemRef: ref(item), Qty: 1, UnitPrice: centsToAmount(tax.amountCents), TaxCodeRef: ref('NON') } });
+    lines.push({
+      DetailType: 'SalesItemLineDetail',
+      Amount: centsToAmount(tax.amountCents),
+      Description: `Sales tax: ${tax.rateName}`,
+      SalesItemLineDetail: {
+        ItemRef: ref(item),
+        Qty: 1,
+        UnitPrice: centsToAmount(tax.amountCents),
+        TaxCodeRef: ref('NON'),
+      },
+    });
   }
   return lines;
 }
@@ -155,10 +209,31 @@ function taxClearingJournal(doc: Extract<SyncDoc, { kind: 'sale' }>, refs: QboRe
   const credit = doc.localType === 'credit_note';
   const total = taxes.reduce((sum, tax) => sum + tax.amountCents, ZERO);
   const lines: QboBody[] = [
-    { DetailType: 'JournalEntryLineDetail', Amount: centsToAmount(total), Description: `Sales tax on ${doc.label}`, JournalEntryLineDetail: { PostingType: credit ? 'Credit' : 'Debit', AccountRef: ref(refs.clearingAccount) } },
-    ...taxes.map((tax) => ({ DetailType: 'JournalEntryLineDetail', Amount: centsToAmount(tax.amountCents), Description: `Sales tax: ${tax.rateName}`, JournalEntryLineDetail: { PostingType: credit ? 'Debit' : 'Credit', AccountRef: ref(refs.account(tax.accountId)) } })),
+    {
+      DetailType: 'JournalEntryLineDetail',
+      Amount: centsToAmount(total),
+      Description: `Sales tax on ${doc.label}`,
+      JournalEntryLineDetail: {
+        PostingType: credit ? 'Credit' : 'Debit',
+        AccountRef: ref(refs.clearingAccount),
+      },
+    },
+    ...taxes.map((tax) => ({
+      DetailType: 'JournalEntryLineDetail',
+      Amount: centsToAmount(tax.amountCents),
+      Description: `Sales tax: ${tax.rateName}`,
+      JournalEntryLineDetail: {
+        PostingType: credit ? 'Debit' : 'Credit',
+        AccountRef: ref(refs.account(tax.accountId)),
+      },
+    })),
   ];
-  return { TxnDate: doc.date, DocNumber: docNumber(`${doc.label}T`), PrivateNote: `Sales tax of ${doc.label}, sent by KitStak Ledger`, Line: lines };
+  return {
+    TxnDate: doc.date,
+    DocNumber: docNumber(`${doc.label}T`),
+    PrivateNote: `Sales tax of ${doc.label}, sent by KitStak Ledger`,
+    Line: lines,
+  };
 }
 
 const linkLine = (refs: QboRefs, target: DocRef, cents: bigint) => {
@@ -175,17 +250,33 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
         TxnDate: doc.date,
         ...(doc.localType === 'invoice' && doc.dueDate ? { DueDate: doc.dueDate } : {}),
         CustomerRef: ref(refs.customer(doc.customerId)),
-        ...(doc.termsId && doc.localType === 'invoice' && refs.term(doc.termsId) ? { SalesTermRef: ref(refs.term(doc.termsId)!) } : {}),
+        ...(doc.termsId && doc.localType === 'invoice' && refs.term(doc.termsId)
+          ? { SalesTermRef: ref(refs.term(doc.termsId)!) }
+          : {}),
         GlobalTaxCalculation: 'NotApplicable',
         PrivateNote: note(doc.memo, doc.poNumber ? `PO ${doc.poNumber}` : null, 'Sent by KitStak Ledger'),
         Line: saleLines(doc, refs),
       };
-      return { main: { key: 'main', entity, body }, followups: [{ key: 'tax', entity: 'JournalEntry', build: () => taxClearingJournal(doc, refs) }], voidable: entity === 'Invoice' };
+      return {
+        main: { key: 'main', entity, body },
+        followups: [{ key: 'tax', entity: 'JournalEntry', build: () => taxClearingJournal(doc, refs) }],
+        voidable: entity === 'Invoice',
+      };
     }
     case 'customer_payment': {
       if (doc.localType === 'credit_application') {
         return {
-          main: { key: 'main', entity: 'Payment', body: { TxnDate: doc.date, CustomerRef: ref(refs.customer(doc.customerId)), TotalAmt: 0, PrivateNote: note(doc.memo, `Credit applied, ${doc.label}, sent by KitStak Ledger`), Line: doc.links.map((link) => linkLine(refs, link.target, link.amountCents)) } },
+          main: {
+            key: 'main',
+            entity: 'Payment',
+            body: {
+              TxnDate: doc.date,
+              CustomerRef: ref(refs.customer(doc.customerId)),
+              TotalAmt: 0,
+              PrivateNote: note(doc.memo, `Credit applied, ${doc.label}, sent by KitStak Ledger`),
+              Line: doc.links.map((link) => linkLine(refs, link.target, link.amountCents)),
+            },
+          },
           followups: [],
           voidable: false,
         };
@@ -199,9 +290,13 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             CustomerRef: ref(refs.customer(doc.customerId)),
             TotalAmt: centsToAmount(doc.amountCents),
             PaymentRefNum: docNumber(doc.reference ?? doc.label),
-            DepositToAccountRef: ref(doc.depositAccountId ? refs.account(doc.depositAccountId) : refs.undepositedAccount),
+            DepositToAccountRef: ref(
+              doc.depositAccountId ? refs.account(doc.depositAccountId) : refs.undepositedAccount,
+            ),
             PrivateNote: note(doc.memo, `${doc.label}, sent by KitStak Ledger`),
-            Line: doc.links.filter((link) => link.amountCents !== ZERO).map((link) => linkLine(refs, link.target, link.amountCents)),
+            Line: doc.links
+              .filter((link) => link.amountCents !== ZERO)
+              .map((link) => linkLine(refs, link.target, link.amountCents)),
           },
         },
         followups: [],
@@ -220,7 +315,19 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             CustomerRef: ref(refs.customer(doc.customerId)),
             GlobalTaxCalculation: 'NotApplicable',
             PrivateNote: note(doc.memo, `Write off, sent by KitStak Ledger`),
-            Line: [{ DetailType: 'SalesItemLineDetail', Amount: centsToAmount(doc.amountCents), Description: 'Bad debt', SalesItemLineDetail: { ItemRef: ref(refs.badDebtItem(doc.accountId)), Qty: 1, UnitPrice: centsToAmount(doc.amountCents), TaxCodeRef: ref('NON') } }],
+            Line: [
+              {
+                DetailType: 'SalesItemLineDetail',
+                Amount: centsToAmount(doc.amountCents),
+                Description: 'Bad debt',
+                SalesItemLineDetail: {
+                  ItemRef: ref(refs.badDebtItem(doc.accountId)),
+                  Qty: 1,
+                  UnitPrice: centsToAmount(doc.amountCents),
+                  TaxCodeRef: ref('NON'),
+                },
+              },
+            ],
           },
         },
         followups: [
@@ -233,8 +340,14 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
               TotalAmt: 0,
               PrivateNote: `Applies write off ${doc.label}, sent by KitStak Ledger`,
               Line: [
-                { Amount: centsToAmount(doc.amountCents), LinkedTxn: [{ TxnId: invoice.id, TxnType: invoice.type }] },
-                { Amount: centsToAmount(doc.amountCents), LinkedTxn: [{ TxnId: creditMemoId, TxnType: 'CreditMemo' }] },
+                {
+                  Amount: centsToAmount(doc.amountCents),
+                  LinkedTxn: [{ TxnId: invoice.id, TxnType: invoice.type }],
+                },
+                {
+                  Amount: centsToAmount(doc.amountCents),
+                  LinkedTxn: [{ TxnId: creditMemoId, TxnType: 'CreditMemo' }],
+                },
               ],
             }),
           },
@@ -254,9 +367,19 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             Line: [
               ...doc.payments.map((link) => {
                 const linked = refs.link(link.target);
-                return { Amount: centsToAmount(link.amountCents), LinkedTxn: [{ TxnId: linked.id, TxnType: linked.type, TxnLineId: '0' }] };
+                return {
+                  Amount: centsToAmount(link.amountCents),
+                  LinkedTxn: [{ TxnId: linked.id, TxnType: linked.type, TxnLineId: '0' }],
+                };
               }),
-              ...doc.fees.filter((fee) => fee.amountCents !== ZERO).map((fee) => ({ Amount: -centsToAmount(fee.amountCents), DetailType: 'DepositLineDetail', Description: 'Fee', DepositLineDetail: { AccountRef: ref(refs.account(fee.accountId)) } })),
+              ...doc.fees
+                .filter((fee) => fee.amountCents !== ZERO)
+                .map((fee) => ({
+                  Amount: -centsToAmount(fee.amountCents),
+                  DetailType: 'DepositLineDetail',
+                  Description: 'Fee',
+                  DepositLineDetail: { AccountRef: ref(refs.account(fee.accountId)) },
+                })),
             ],
           },
         },
@@ -273,7 +396,9 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             DocNumber: docNumber(doc.number),
             TxnDate: doc.date,
             ...(entity === 'Bill' && doc.dueDate ? { DueDate: doc.dueDate } : {}),
-            ...(entity === 'Bill' && doc.termsId && refs.term(doc.termsId) ? { SalesTermRef: ref(refs.term(doc.termsId)!) } : {}),
+            ...(entity === 'Bill' && doc.termsId && refs.term(doc.termsId)
+              ? { SalesTermRef: ref(refs.term(doc.termsId)!) }
+              : {}),
             VendorRef: ref(refs.vendor(doc.vendorId)),
             PrivateNote: note(doc.memo, `${doc.label}, sent by KitStak Ledger`),
             Line: doc.lines
@@ -282,7 +407,11 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
                 DetailType: 'AccountBasedExpenseLineDetail',
                 Amount: centsToAmount(line.amountCents),
                 Description: line.description?.slice(0, 4000),
-                AccountBasedExpenseLineDetail: { AccountRef: ref(refs.account(line.accountId)), BillableStatus: 'NotBillable', ...(line.customerId ? { CustomerRef: ref(refs.customer(line.customerId)) } : {}) },
+                AccountBasedExpenseLineDetail: {
+                  AccountRef: ref(refs.account(line.accountId)),
+                  BillableStatus: 'NotBillable',
+                  ...(line.customerId ? { CustomerRef: ref(refs.customer(line.customerId)) } : {}),
+                },
               })),
           },
         },
@@ -303,9 +432,13 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             TotalAmt: centsToAmount(doc.amountCents),
             DocNumber: docNumber(doc.reference ?? doc.label),
             PayType: card ? 'CreditCard' : 'Check',
-            ...(card ? { CreditCardPayment: { CCAccountRef: ref(bank) } } : { CheckPayment: { BankAccountRef: ref(bank), PrintStatus: 'NotSet' } }),
+            ...(card
+              ? { CreditCardPayment: { CCAccountRef: ref(bank) } }
+              : { CheckPayment: { BankAccountRef: ref(bank), PrintStatus: 'NotSet' } }),
             PrivateNote: note(doc.memo, `${doc.label}, sent by KitStak Ledger`),
-            Line: doc.links.filter((link) => link.amountCents !== ZERO).map((link) => linkLine(refs, link.target, link.amountCents)),
+            Line: doc.links
+              .filter((link) => link.amountCents !== ZERO)
+              .map((link) => linkLine(refs, link.target, link.amountCents)),
           },
         },
         followups: [],
@@ -329,7 +462,11 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
                 DetailType: 'AccountBasedExpenseLineDetail',
                 Amount: centsToAmount(line.amountCents),
                 Description: line.description?.slice(0, 4000),
-                AccountBasedExpenseLineDetail: { AccountRef: ref(refs.account(line.accountId)), BillableStatus: 'NotBillable', ...(line.customerId ? { CustomerRef: ref(refs.customer(line.customerId)) } : {}) },
+                AccountBasedExpenseLineDetail: {
+                  AccountRef: ref(refs.account(line.accountId)),
+                  BillableStatus: 'NotBillable',
+                  ...(line.customerId ? { CustomerRef: ref(refs.customer(line.customerId)) } : {}),
+                },
               })),
           },
         },
@@ -338,7 +475,17 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
       };
     case 'transfer':
       return {
-        main: { key: 'main', entity: 'Transfer', body: { TxnDate: doc.date, FromAccountRef: ref(refs.account(doc.fromAccountId)), ToAccountRef: ref(refs.account(doc.toAccountId)), Amount: centsToAmount(doc.amountCents), PrivateNote: note(doc.memo, 'Sent by KitStak Ledger') } },
+        main: {
+          key: 'main',
+          entity: 'Transfer',
+          body: {
+            TxnDate: doc.date,
+            FromAccountRef: ref(refs.account(doc.fromAccountId)),
+            ToAccountRef: ref(refs.account(doc.toAccountId)),
+            Amount: centsToAmount(doc.amountCents),
+            PrivateNote: note(doc.memo, 'Sent by KitStak Ledger'),
+          },
+        },
         followups: [],
         voidable: false,
       };
@@ -353,12 +500,20 @@ export function qboWrites(doc: SyncDoc, refs: QboRefs): QboWritePlan {
             PrivateNote: note(doc.memo, 'Sent by KitStak Ledger'),
             Line: doc.lines.map((line) => {
               const debit = line.debitCents > ZERO;
-              const entity = line.customerId ? { Type: 'Customer', EntityRef: ref(refs.customer(line.customerId)) } : line.vendorId ? { Type: 'Vendor', EntityRef: ref(refs.vendor(line.vendorId)) } : null;
+              const entity = line.customerId
+                ? { Type: 'Customer', EntityRef: ref(refs.customer(line.customerId)) }
+                : line.vendorId
+                  ? { Type: 'Vendor', EntityRef: ref(refs.vendor(line.vendorId)) }
+                  : null;
               return {
                 DetailType: 'JournalEntryLineDetail',
                 Amount: centsToAmount(debit ? line.debitCents : line.creditCents),
                 Description: line.memo?.slice(0, 4000),
-                JournalEntryLineDetail: { PostingType: debit ? 'Debit' : 'Credit', AccountRef: ref(refs.account(line.accountId)), ...(entity ? { Entity: entity } : {}) },
+                JournalEntryLineDetail: {
+                  PostingType: debit ? 'Debit' : 'Credit',
+                  AccountRef: ref(refs.account(line.accountId)),
+                  ...(entity ? { Entity: entity } : {}),
+                },
               };
             }),
           },
@@ -382,10 +537,15 @@ export interface EffectLookup {
 type Lines = readonly Record<string, unknown>[];
 const linesOf = (body: QboBody): Lines => (Array.isArray(body.Line) ? (body.Line as Lines) : []);
 const refValue = (value: unknown): string => String((value as { value?: unknown } | undefined)?.value ?? '');
-const detail = (line: Record<string, unknown>, name: string): Record<string, unknown> => (line[name] as Record<string, unknown> | undefined) ?? {};
+const detail = (line: Record<string, unknown>, name: string): Record<string, unknown> =>
+  (line[name] as Record<string, unknown> | undefined) ?? {};
 
 /** What one QuickBooks object does to each QuickBooks account, debits positive, in cents. */
-export function qboEffects(entity: QboEntity | string, body: QboBody, lookup: EffectLookup): Map<string, bigint> {
+export function qboEffects(
+  entity: QboEntity | string,
+  body: QboBody,
+  lookup: EffectLookup,
+): Map<string, bigint> {
   const out = new Map<string, bigint>();
   const add = (account: string, cents: bigint) => {
     if (cents === ZERO) return;
@@ -430,7 +590,8 @@ export function qboEffects(entity: QboEntity | string, body: QboBody, lookup: Ef
       for (const line of lines) {
         const cents = amountToCents(line.Amount);
         total += cents;
-        if (Array.isArray(line.LinkedTxn) && line.LinkedTxn.length > 0) add(lookup.undepositedAccount, -cents);
+        if (Array.isArray(line.LinkedTxn) && line.LinkedTxn.length > 0)
+          add(lookup.undepositedAccount, -cents);
         else add(refValue(detail(line, 'DepositLineDetail').AccountRef), -cents);
       }
       add(refValue(body.DepositToAccountRef), total);
@@ -444,7 +605,10 @@ export function qboEffects(entity: QboEntity | string, body: QboBody, lookup: Ef
       break;
     case 'BillPayment': {
       const total = amountToCents(body.TotalAmt);
-      const from = body.PayType === 'CreditCard' ? refValue(detail(body, 'CreditCardPayment').CCAccountRef) : refValue(detail(body, 'CheckPayment').BankAccountRef);
+      const from =
+        body.PayType === 'CreditCard'
+          ? refValue(detail(body, 'CreditCardPayment').CCAccountRef)
+          : refValue(detail(body, 'CheckPayment').BankAccountRef);
       add(lookup.apAccount, total);
       add(from, -total);
       break;
@@ -477,24 +641,41 @@ export function ownedFields(entity: string, body: QboBody): Record<string, unkno
   const lines = linesOf(body)
     .filter((line) => line.DetailType !== 'SubTotalLineDetail' && line.DetailType !== 'DiscountLineDetail')
     .map((line) => {
-      const linked = Array.isArray(line.LinkedTxn) ? (line.LinkedTxn as Record<string, unknown>[]).map((txn) => `${String(txn.TxnType)}#${String(txn.TxnId)}`).join('+') : '';
+      const linked = Array.isArray(line.LinkedTxn)
+        ? (line.LinkedTxn as Record<string, unknown>[])
+            .map((txn) => `${String(txn.TxnType)}#${String(txn.TxnId)}`)
+            .join('+')
+        : '';
       const sales = detail(line, 'SalesItemLineDetail');
       const cost = detail(line, 'AccountBasedExpenseLineDetail');
       const journal = detail(line, 'JournalEntryLineDetail');
       const deposit = detail(line, 'DepositLineDetail');
-      const target = refValue(sales.ItemRef) || refValue(cost.AccountRef) || (journal.PostingType ? `${String(journal.PostingType)}:${refValue(journal.AccountRef)}` : '') || refValue(deposit.AccountRef);
+      const target =
+        refValue(sales.ItemRef) ||
+        refValue(cost.AccountRef) ||
+        (journal.PostingType ? `${String(journal.PostingType)}:${refValue(journal.AccountRef)}` : '') ||
+        refValue(deposit.AccountRef);
       return `${target}${linked ? `@${linked}` : ''}=${amountToCents(line.Amount).toString()}`;
     })
     .sort();
   const party = refValue(body.CustomerRef) || refValue(body.VendorRef);
-  const total = body.TotalAmt !== undefined && (entity === 'Payment' || entity === 'BillPayment') ? amountToCents(body.TotalAmt).toString() : body.Amount !== undefined ? amountToCents(body.Amount).toString() : null;
+  const total =
+    body.TotalAmt !== undefined && (entity === 'Payment' || entity === 'BillPayment')
+      ? amountToCents(body.TotalAmt).toString()
+      : body.Amount !== undefined
+        ? amountToCents(body.Amount).toString()
+        : null;
   return {
     entity,
     date: typeof body.TxnDate === 'string' ? body.TxnDate : null,
     doc: typeof body.DocNumber === 'string' ? body.DocNumber : null,
     party: party || null,
     total,
-    from: refValue(body.FromAccountRef) || refValue(body.AccountRef) || refValue(body.DepositToAccountRef) || null,
+    from:
+      refValue(body.FromAccountRef) ||
+      refValue(body.AccountRef) ||
+      refValue(body.DepositToAccountRef) ||
+      null,
     to: refValue(body.ToAccountRef) || null,
     lines,
   };
@@ -503,10 +684,31 @@ export function ownedFields(entity: string, body: QboBody): Record<string, unkno
 export const ownedHash = (entity: string, body: QboBody): string => hashOf(ownedFields(entity, body));
 
 /** Plain words for a QuickBooks object people see in the lists ("Invoice 1042 for $1,250.00"). */
-export function remoteSummary(entity: string, body: QboBody): { label: string; date: string | null; amountCents: bigint | null; partyId: string | null; partyName: string | null } {
+export function remoteSummary(
+  entity: string,
+  body: QboBody,
+): {
+  label: string;
+  date: string | null;
+  amountCents: bigint | null;
+  partyId: string | null;
+  partyName: string | null;
+} {
   const total = body.TotalAmt ?? body.Amount;
-  const party = (body.CustomerRef ?? body.VendorRef ?? body.EntityRef) as { value?: string; name?: string } | undefined;
-  const words: Record<string, string> = { Invoice: 'Invoice', Bill: 'Bill', Payment: 'Payment', Purchase: 'Expense', CreditMemo: 'Credit memo', VendorCredit: 'Vendor credit', BillPayment: 'Bill payment', Deposit: 'Deposit', JournalEntry: 'Journal entry', Transfer: 'Transfer' };
+  const party = (body.CustomerRef ?? body.VendorRef ?? body.EntityRef) as
+    { value?: string; name?: string } | undefined;
+  const words: Record<string, string> = {
+    Invoice: 'Invoice',
+    Bill: 'Bill',
+    Payment: 'Payment',
+    Purchase: 'Expense',
+    CreditMemo: 'Credit memo',
+    VendorCredit: 'Vendor credit',
+    BillPayment: 'Bill payment',
+    Deposit: 'Deposit',
+    JournalEntry: 'Journal entry',
+    Transfer: 'Transfer',
+  };
   return {
     label: `${words[entity] ?? entity}${typeof body.DocNumber === 'string' && body.DocNumber ? ` ${body.DocNumber}` : ''}`,
     date: typeof body.TxnDate === 'string' ? body.TxnDate : null,

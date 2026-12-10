@@ -420,7 +420,8 @@ const BLUEPRINTS: readonly StepBlueprint[] = [
     key: 'pulse_connect',
     scope: 'pulse',
     title: 'Link a job to a deal or work order',
-    description: 'A linked job fills in its own client, quantity and price, and shows its profit on that record.',
+    description:
+      'A linked job fills in its own client, quantity and price, and shows its profit on that record.',
     cta: 'Link a job',
     minutes: 1,
     auto: true,
@@ -432,7 +433,8 @@ const BLUEPRINTS: readonly StepBlueprint[] = [
     key: 'crew_people',
     scope: 'crew',
     title: 'Add your people',
-    description: 'Add the people who work on your floor, temps included. Type them in or bring in a spreadsheet.',
+    description:
+      'Add the people who work on your floor, temps included. Type them in or bring in a spreadsheet.',
     cta: 'Add people',
     minutes: 3,
     auto: true,
@@ -628,7 +630,6 @@ export function readProgressRows(rows: readonly ProgressRow[]): ProgressState {
   return { profile, overrides, dismissed, seen };
 }
 
-
 export function buildSetupSteps(
   signals: SetupSignals,
   profile: SetupProfile | null,
@@ -648,8 +649,7 @@ export function buildSetupSteps(
   const statusOf = new Map<SetupStepKey, SetupStepStatus>();
   for (const blueprint of included) {
     const override = overrides[blueprint.key];
-    const detected =
-      blueprint.key === 'profile' ? profile !== null : blueprint.detect(signals, profile);
+    const detected = blueprint.key === 'profile' ? profile !== null : blueprint.detect(signals, profile);
     const status: SetupStepStatus =
       detected || override === 'completed' ? 'done' : override === 'skipped' ? 'skipped' : 'todo';
     statusOf.set(blueprint.key, status);
@@ -657,8 +657,7 @@ export function buildSetupSteps(
   return included.map((blueprint) => {
     const status = statusOf.get(blueprint.key) ?? 'todo';
     const requirement = blueprint.requires;
-    const blocked =
-      status === 'todo' && requirement !== undefined && statusOf.get(requirement) === 'todo';
+    const blocked = status === 'todo' && requirement !== undefined && statusOf.get(requirement) === 'todo';
     const lockedBy = blocked
       ? (BLUEPRINTS.find((candidate) => candidate.key === requirement)?.title ?? null)
       : null;
@@ -693,7 +692,9 @@ export function stepsForMember(steps: readonly SetupStep[]): readonly SetupStep[
   // Steps that wait on a step that is no longer listed go too, down the whole chain.
   for (;;) {
     const openTitles = new Set(kept.map((step) => step.title));
-    const next = kept.filter((step) => step.status !== 'todo' || step.lockedBy === null || openTitles.has(step.lockedBy));
+    const next = kept.filter(
+      (step) => step.status !== 'todo' || step.lockedBy === null || openTitles.has(step.lockedBy),
+    );
     if (next.length === kept.length) return next;
     kept = next;
   }
@@ -751,7 +752,10 @@ export const GUIDE_STEPS_MAX = 5;
  * done, so the list does not reshuffle as steps are ticked off. Every other step is one of the
  * "more steps" the guide folds away; each app's own guide carries those too.
  */
-export function pickGuideSteps(steps: readonly SetupStep[], max: number = GUIDE_STEPS_MAX): readonly SetupStep[] {
+export function pickGuideSteps(
+  steps: readonly SetupStep[],
+  max: number = GUIDE_STEPS_MAX,
+): readonly SetupStep[] {
   const opening = steps.filter((step) => step.key === 'profile');
   const closing = steps.filter((step) => LAST_STEPS.includes(step.key));
   const rest = steps.filter((step) => step.key !== 'profile' && !LAST_STEPS.includes(step.key));
@@ -781,7 +785,10 @@ export function pickGuideSteps(steps: readonly SetupStep[], max: number = GUIDE_
 }
 
 /** The steps the quick start leaves out, in plan order. */
-export function moreGuideSteps(steps: readonly SetupStep[], max: number = GUIDE_STEPS_MAX): readonly SetupStep[] {
+export function moreGuideSteps(
+  steps: readonly SetupStep[],
+  max: number = GUIDE_STEPS_MAX,
+): readonly SetupStep[] {
   const picked = new Set(pickGuideSteps(steps, max).map((step) => step.key));
   return steps.filter((step) => !picked.has(step.key));
 }

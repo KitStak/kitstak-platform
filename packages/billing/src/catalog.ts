@@ -301,7 +301,8 @@ export function normalizeSelection(input: unknown): PlanSelection {
       ? parseStack(rawProducts)
       : [];
   const rawInterval = input.interval;
-  const interval: BillingInterval = rawInterval === 'yearly' || rawInterval === 'annual' ? 'yearly' : 'monthly';
+  const interval: BillingInterval =
+    rawInterval === 'yearly' || rawInterval === 'annual' ? 'yearly' : 'monthly';
   return {
     products,
     seats: clampWhole(input.seats, 1, MAX_SEATS, 1),
@@ -375,8 +376,7 @@ export function seatLimitFor(selection: PlanSelection): number | null {
 }
 
 export type PriceKey =
-  | `kitstak_${ProductId}_${BillingInterval}`
-  | `kitstak_${ProductId}_${BillingInterval}_bundle`;
+  `kitstak_${ProductId}_${BillingInterval}` | `kitstak_${ProductId}_${BillingInterval}_bundle`;
 
 export function priceKey(product: ProductId, interval: BillingInterval, bundle: boolean): PriceKey {
   return bundle ? `kitstak_${product}_${interval}_bundle` : `kitstak_${product}_${interval}`;

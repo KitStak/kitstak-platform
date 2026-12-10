@@ -22,9 +22,14 @@ function writeUrl(state: WorkspaceUrlState): void {
   }
 }
 
-export function useWorkspaceUrlState(): readonly [WorkspaceUrlState, (patch: Partial<WorkspaceUrlState>) => void] {
+export function useWorkspaceUrlState(): readonly [
+  WorkspaceUrlState,
+  (patch: Partial<WorkspaceUrlState>) => void,
+] {
   const params = useSearchParams();
-  const [state, setState] = useState<WorkspaceUrlState>(() => parseWorkspaceParams((key) => params?.get(key) ?? null));
+  const [state, setState] = useState<WorkspaceUrlState>(() =>
+    parseWorkspaceParams((key) => params?.get(key) ?? null),
+  );
   const search = params?.toString() ?? '';
   // Follow external URL changes (a folder favorite link, back/forward) while mounted. Echoes of
   // our own replaceState parse to the same state and are ignored.

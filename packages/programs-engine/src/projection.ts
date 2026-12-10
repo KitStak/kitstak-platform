@@ -13,7 +13,15 @@ import { type MonthResult, monthCharges } from './month';
 import { quantityToScaled } from './money';
 import { resolveHourRate, resolveUnitPrice } from './price';
 import { type ScheduleLine, type ScheduleRule, occurrences, qtyFor } from './schedule';
-import type { CardVersion, FinishedBuild, IsoMonth, OneTimeCharge, OutputRow, ProgramCalendar, TimeDay } from './types';
+import type {
+  CardVersion,
+  FinishedBuild,
+  IsoMonth,
+  OneTimeCharge,
+  OutputRow,
+  ProgramCalendar,
+  TimeDay,
+} from './types';
 
 /** The program id the projection uses in its refs. */
 export const PROJECTION_PROGRAM_ID = 'projection';
@@ -26,7 +34,11 @@ export interface ProjectMonthInput {
    * `minutesPerOccurrence` (optional) is the floor time one occurrence of the schedule takes, in
    * whole minutes, for a card that charges per hour (MAHCO: 480 for an 8 hour day).
    */
-  readonly schedules: readonly { readonly rule: ScheduleRule; readonly lines: readonly ScheduleLine[]; readonly minutesPerOccurrence?: number }[];
+  readonly schedules: readonly {
+    readonly rule: ScheduleRule;
+    readonly lines: readonly ScheduleLine[];
+    readonly minutesPerOccurrence?: number;
+  }[];
   /** Setup fees and adjustments to include (dated in the month). */
   readonly oneTime?: readonly OneTimeCharge[];
 }
@@ -53,15 +65,22 @@ export function projectMonth(input: ProjectMonthInput): ProjectMonthResult {
   let hoursNotProjected = false;
   input.schedules.forEach((schedule, scheduleIndex) => {
     const minutes = schedule.minutesPerOccurrence;
-    if (minutes !== undefined && (!Number.isSafeInteger(minutes) || minutes < 0)) throw new RangeError('Minutes per occurrence must be a whole number of 0 or more.');
+    if (minutes !== undefined && (!Number.isSafeInteger(minutes) || minutes < 0))
+      throw new RangeError('Minutes per occurrence must be a whole number of 0 or more.');
     for (const date of occurrences(schedule.rule, input.calendar, from, to)) {
-      if (minutes !== undefined && minutes > 0) time.push({ workDate: date, buildId: null, variantId: null, minutes });
+      if (minutes !== undefined && minutes > 0)
+        time.push({ workDate: date, buildId: null, variantId: null, minutes });
       else if (minutes === undefined && resolveHourRate(input.versions, date)) hoursNotProjected = true;
       schedule.lines.forEach((line, lineIndex) => {
         const qty = qtyFor(line, date);
         if (quantityToScaled(qty) <= BigInt(0)) return;
         const buildId = `projection-${scheduleIndex + 1}-${lineIndex + 1}-${date}`;
-        const price = resolveUnitPrice({ workDate: date, variantId: line.variantId, buildOverride: null, versions: input.versions });
+        const price = resolveUnitPrice({
+          workDate: date,
+          variantId: line.variantId,
+          buildOverride: null,
+          versions: input.versions,
+        });
         output.push({
           buildId,
           variantId: line.variantId,
@@ -75,7 +94,13 @@ export function projectMonth(input: ProjectMonthInput): ProjectMonthResult {
           posting: 'program',
           pulseJobId: null,
         });
-        finished.push({ buildId, buildKey: `${scheduleIndex + 1}.${lineIndex + 1}`, variantId: line.variantId, finishedOn: date, builtQty: qty });
+        finished.push({
+          buildId,
+          buildKey: `${scheduleIndex + 1}.${lineIndex + 1}`,
+          variantId: line.variantId,
+          finishedOn: date,
+          builtQty: qty,
+        });
       });
     }
   });

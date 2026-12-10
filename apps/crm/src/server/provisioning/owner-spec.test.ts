@@ -1,7 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import { onboardingRows, parseOwnerSpec, passwordProblems } from './owner-spec';
 
-const BASE = ['--email', 'Dana.Reyes@Example.com', '--name', 'Dana Reyes', '--org', 'Northwind Supply', '--slug', 'northwind', '--modules', 'crm'];
+const BASE = [
+  '--email',
+  'Dana.Reyes@Example.com',
+  '--name',
+  'Dana Reyes',
+  '--org',
+  'Northwind Supply',
+  '--slug',
+  'northwind',
+  '--modules',
+  'crm',
+];
 
 describe('parseOwnerSpec', () => {
   test('accepts a complete spec and lowercases the email', () => {
@@ -26,7 +37,11 @@ describe('parseOwnerSpec', () => {
   test('reads the opt-out switches', () => {
     const result = parseOwnerSpec([...BASE, '--keep-onboarding', '--no-password-change', '--dry-run']);
 
-    expect(result.ok && result.spec).toMatchObject({ skipOnboarding: false, requirePasswordChange: false, dryRun: true });
+    expect(result.ok && result.spec).toMatchObject({
+      skipOnboarding: false,
+      requirePasswordChange: false,
+      dryRun: true,
+    });
   });
 
   test('accepts several modules without repeats', () => {
@@ -38,7 +53,9 @@ describe('parseOwnerSpec', () => {
   test('refuses the WMS while a password change is required, because the WMS does not enforce it', () => {
     const result = parseOwnerSpec([...BASE.slice(0, -1), 'crm,wms']);
 
-    expect(!result.ok && result.errors.join(' ')).toContain('cannot be combined with a required password change');
+    expect(!result.ok && result.errors.join(' ')).toContain(
+      'cannot be combined with a required password change',
+    );
   });
 
   test('reads --yes', () => {
@@ -55,7 +72,18 @@ describe('parseOwnerSpec', () => {
   });
 
   test('rejects an unknown module, a bad slug and a bad email', () => {
-    const result = parseOwnerSpec(['--email', 'nope', '--name', 'A', '--org', 'B', '--slug', 'Bad Slug', '--modules', 'erp']);
+    const result = parseOwnerSpec([
+      '--email',
+      'nope',
+      '--name',
+      'A',
+      '--org',
+      'B',
+      '--slug',
+      'Bad Slug',
+      '--modules',
+      'erp',
+    ]);
 
     const errors = result.ok ? [] : result.errors;
     expect(errors).toEqual(
@@ -71,7 +99,11 @@ describe('parseOwnerSpec', () => {
     const result = parseOwnerSpec([...BASE, '--password', 'x', '--org']);
 
     expect(!result.ok && result.errors).toEqual(
-      expect.arrayContaining(["Unknown argument '--password'.", "Unknown argument 'x'.", '--org needs a value.']),
+      expect.arrayContaining([
+        "Unknown argument '--password'.",
+        "Unknown argument 'x'.",
+        '--org needs a value.',
+      ]),
     );
   });
 });
@@ -105,7 +137,12 @@ describe('onboardingRows', () => {
       'portal:guide:dismissed',
       'crm:guide:dismissed',
     ]);
-    expect(rows[0]?.payload).toEqual({ focus: 'crm', businessType: 'other', teamSize: 'solo', startMode: 'fresh' });
+    expect(rows[0]?.payload).toEqual({
+      focus: 'crm',
+      businessType: 'other',
+      teamSize: 'solo',
+      startMode: 'fresh',
+    });
   });
 
   test('sets the focus to both and closes the WMS guide when both modules are granted', () => {

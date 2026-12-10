@@ -381,7 +381,11 @@
     z-index: 9;
     width: 28px;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface-panel) 92%, transparent));
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--surface-panel) 92%, transparent)
+    );
     opacity: 0;
     transition: opacity var(--duration-fast) var(--ease-out);
   }

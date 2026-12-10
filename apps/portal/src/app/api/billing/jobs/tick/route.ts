@@ -40,7 +40,10 @@ async function tick(request: Request): Promise<Response> {
     return Response.json({ ok: report.errors.length === 0, ...report }, { status: 200, headers: NO_STORE });
   } catch (error) {
     console.error('[portal] billing tick failed', error);
-    return Response.json({ ok: false, message: 'The billing job failed. See the server log.' }, { status: 500, headers: NO_STORE });
+    return Response.json(
+      { ok: false, message: 'The billing job failed. See the server log.' },
+      { status: 500, headers: NO_STORE },
+    );
   }
 }
 

@@ -5,8 +5,22 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, RotateCcw, Search, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import {
@@ -81,7 +95,8 @@ export function ViewToolbar({
           ref={searchWrap}
           className={cn(!expanded && 'max-[640px]:hidden')}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !search) setSearchOpen(false);
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !search)
+              setSearchOpen(false);
           }}
         >
           <SearchInput
@@ -107,7 +122,12 @@ export function ViewToolbar({
         {settings ? (
           <Popover open={settingsOpen} onOpenChange={onSettingsOpenChange}>
             <PopoverTrigger asChild>
-              <Button variant="secondary" size="sm" leadingIcon={<SlidersHorizontal aria-hidden />} data-testid="view-settings-trigger">
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<SlidersHorizontal aria-hidden />}
+                data-testid="view-settings-trigger"
+              >
                 <span className="max-[480px]:sr-only">Customize</span>
               </Button>
             </PopoverTrigger>
@@ -134,7 +154,15 @@ export function ViewToolbar({
   return slot ? createPortal(toolbar, slot) : null;
 }
 
-export function SettingsSection({ title, children, hint }: { readonly title: string; readonly children: ReactNode; readonly hint?: ReactNode }) {
+export function SettingsSection({
+  title,
+  children,
+  hint,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+  readonly hint?: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-2 px-4 py-3">
       <h3 className="text-xs font-semibold text-fg-muted ">{title}</h3>
@@ -167,7 +195,10 @@ export function SettingsSelect({
   );
 }
 
-export function columnOptions(columns: readonly ColumnDto[], filter: (column: ColumnDto) => boolean): SelectOption[] {
+export function columnOptions(
+  columns: readonly ColumnDto[],
+  filter: (column: ColumnDto) => boolean,
+): SelectOption[] {
   return columns.filter(filter).map((column) => ({
     value: column.key,
     label: column.title,
@@ -175,8 +206,19 @@ export function columnOptions(columns: readonly ColumnDto[], filter: (column: Co
   }));
 }
 
-function SortableField({ column, checked, onToggle }: { readonly column: ColumnDto; readonly checked: boolean; readonly onToggle: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: column.key, disabled: !checked });
+function SortableField({
+  column,
+  checked,
+  onToggle,
+}: {
+  readonly column: ColumnDto;
+  readonly checked: boolean;
+  readonly onToggle: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: column.key,
+    disabled: !checked,
+  });
   return (
     <li
       ref={setNodeRef}
@@ -216,10 +258,15 @@ export function FieldPicker({
   readonly max?: number;
 }) {
   const [query, setQuery] = useState('');
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const selectedSet = new Set(selected);
   const ordered = [
-    ...selected.map((key) => columns.find((column) => column.key === key)).filter((column): column is ColumnDto => Boolean(column)),
+    ...selected
+      .map((key) => columns.find((column) => column.key === key))
+      .filter((column): column is ColumnDto => Boolean(column)),
     ...columns.filter((column) => !selectedSet.has(column.key)),
   ];
   const needle = query.trim().toLowerCase();
@@ -234,7 +281,14 @@ export function FieldPicker({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <SearchInput size="sm" value={query} onValueChange={setQuery} aria-label="Search fields" placeholder="Search fields" containerClassName="flex-1" />
+        <SearchInput
+          size="sm"
+          value={query}
+          onValueChange={setQuery}
+          aria-label="Search fields"
+          placeholder="Search fields"
+          containerClassName="flex-1"
+        />
         <Button
           variant="ghost"
           size="xs"
@@ -247,7 +301,10 @@ export function FieldPicker({
         {selected.length} of {columns.length} shown · drag to reorder
       </p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={selected.filter((key) => visible.some((column) => column.key === key))} strategy={verticalListSortingStrategy}>
+        <SortableContext
+          items={selected.filter((key) => visible.some((column) => column.key === key))}
+          strategy={verticalListSortingStrategy}
+        >
           <ul className="flex max-h-56 flex-col overflow-y-auto" aria-label="Fields">
             {visible.map((column) => (
               <SortableField
@@ -263,7 +320,9 @@ export function FieldPicker({
                 }
               />
             ))}
-            {visible.length === 0 ? <li className="px-2 py-3 text-sm text-fg-muted">No fields match “{query}”.</li> : null}
+            {visible.length === 0 ? (
+              <li className="px-2 py-3 text-sm text-fg-muted">No fields match “{query}”.</li>
+            ) : null}
           </ul>
         </SortableContext>
       </DndContext>
@@ -281,7 +340,13 @@ export function ResetSettings({ onReset }: { readonly onReset: () => void }) {
   );
 }
 
-export function ViewError({ onRetry, what = 'this view' }: { readonly onRetry: () => void; readonly what?: string }) {
+export function ViewError({
+  onRetry,
+  what = 'this view',
+}: {
+  readonly onRetry: () => void;
+  readonly what?: string;
+}) {
   return (
     <div role="alert" className="flex flex-1 items-center justify-center p-8">
       <EmptyState
@@ -331,7 +396,10 @@ export function ViewCanvas({
     <div
       data-testid={testId}
       aria-busy={busy || undefined}
-      className={cn('relative flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none', className)}
+      className={cn(
+        'relative flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none',
+        className,
+      )}
     >
       {children}
     </div>

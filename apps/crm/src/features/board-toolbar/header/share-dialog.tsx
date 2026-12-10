@@ -34,7 +34,12 @@ const ROLE_OPTIONS: { value: BoardRole; label: string; description: string }[] =
 const PRIVACY: { value: BoardPrivacy; label: string; description: string; icon: typeof Globe2 }[] = [
   { value: 'main', label: 'Main', description: 'Everyone in the workspace can see it', icon: Globe2 },
   { value: 'private', label: 'Private', description: 'Only board members can see it', icon: Lock },
-  { value: 'shareable', label: 'Shareable', description: 'Members can invite guests from outside', icon: Users },
+  {
+    value: 'shareable',
+    label: 'Shareable',
+    description: 'Members can invite guests from outside',
+    icon: Users,
+  },
 ];
 
 export interface ShareDialogProps {
@@ -76,10 +81,7 @@ export function ShareDialog({ open, onOpenChange, board, users }: ShareDialogPro
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="share-dialog">
-        <DialogHeader
-          title={`Share “${board.name}”`}
-          icon={<Users aria-hidden />}
-        />
+        <DialogHeader title={`Share “${board.name}”`} icon={<Users aria-hidden />} />
         <DialogBody className="flex flex-col gap-5">
           {canManage ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +121,10 @@ export function ShareDialog({ open, onOpenChange, board, users }: ShareDialogPro
                   const person = byId.get(member.userId);
                   const name = person?.name ?? 'Former member';
                   return (
-                    <li key={member.userId} className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-hover">
+                    <li
+                      key={member.userId}
+                      className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-hover"
+                    >
                       <Avatar name={name} src={person?.image} colorKey={member.userId} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-base text-fg">{name}</span>
@@ -133,7 +138,9 @@ export function ShareDialog({ open, onOpenChange, board, users }: ShareDialogPro
                             onValueChange={(value) =>
                               write(
                                 board.members.map((entry) =>
-                                  entry.userId === member.userId ? { ...entry, role: value as BoardRole } : entry,
+                                  entry.userId === member.userId
+                                    ? { ...entry, role: value as BoardRole }
+                                    : entry,
                                 ),
                                 `${name} is now ${value}`,
                               )

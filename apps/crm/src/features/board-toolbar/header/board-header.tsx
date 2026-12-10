@@ -35,7 +35,9 @@ export interface BoardHeaderProps {
 export function BoardHeader(props: BoardHeaderProps) {
   const { board, users, commands, collapsed } = props;
   const [pop, setPop] = useState(false);
-  const memberCount = board.members.filter((member) => users.some((user) => user.id === member.userId)).length;
+  const memberCount = board.members.filter((member) =>
+    users.some((user) => user.id === member.userId),
+  ).length;
   const canEdit = board.canEdit;
 
   const star = () => {
@@ -54,7 +56,10 @@ export function BoardHeader(props: BoardHeaderProps) {
     >
       <div className="group/title flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <span className="mr-1 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted max-sm:hidden" aria-hidden>
+          <span
+            className="mr-1 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted max-sm:hidden"
+            aria-hidden
+          >
             <EntityIcon type="board" boardKind={board.kind} className="size-[18px]" />
           </span>
           <h1 className="flex min-w-0 items-center text-xl font-medium text-fg" data-testid="board-title">
@@ -96,17 +101,29 @@ export function BoardHeader(props: BoardHeaderProps) {
             >
               <Star
                 aria-hidden
-                className={cn('size-[18px] transition-transform duration-[250ms] ease-[var(--ease-emphasized)] motion-reduce:transition-none', pop && 'scale-125')}
+                className={cn(
+                  'size-[18px] transition-transform duration-[250ms] ease-[var(--ease-emphasized)] motion-reduce:transition-none',
+                  pop && 'scale-125',
+                )}
                 fill={commands.isFavorite ? 'currentColor' : 'none'}
               />
             </button>
           </Tooltip>
         </div>
         <div className="flex shrink-0 items-center gap-2" data-testid="board-header-actions">
-          <Button variant="secondary" size="md" leadingIcon={<UserPlus aria-hidden />} onClick={props.onShare} data-testid="board-invite">
+          <Button
+            variant="secondary"
+            size="md"
+            leadingIcon={<UserPlus aria-hidden />}
+            onClick={props.onShare}
+            data-testid="board-invite"
+          >
             <span className="max-sm:sr-only">Invite</span>
             {memberCount ? (
-              <span className="text-fg-muted tabular-nums max-sm:hidden" aria-label={`${countOf(memberCount, 'member')} now`}>
+              <span
+                className="text-fg-muted tabular-nums max-sm:hidden"
+                aria-label={`${countOf(memberCount, 'member')} now`}
+              >
                 / {memberCount}
               </span>
             ) : null}

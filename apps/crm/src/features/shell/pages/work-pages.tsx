@@ -1,14 +1,7 @@
 'use client';
 /** My work, dashboard overview, import entry point and Trash. */
 import Link from 'next/link';
-import {
-  CalendarCheck,
-  FileSpreadsheet,
-  LayoutDashboard,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { CalendarCheck, FileSpreadsheet, LayoutDashboard, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, CountBadge, EmptyState, Skeleton, cn } from '@/components/ui';
 import { useBoardLifecycle, useBoards, useDashboard, useNotifications } from '@/lib/hooks';
 import { useOrg } from '@/features/shell/org-context';
@@ -69,7 +62,9 @@ export function MyWorkPage() {
                 >
                   <EntityIcon type="board" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-fg">{entry.itemName ?? 'Untitled item'}</span>
+                    <span className="block truncate font-medium text-fg">
+                      {entry.itemName ?? 'Untitled item'}
+                    </span>
                     <span className="block truncate text-sm text-fg-muted">
                       {entry.boardName ?? 'Board'} · assigned {formatRelativeTime(entry.createdAt)}
                       {entry.actor ? ` by ${entry.actor.name}` : ''}
@@ -125,7 +120,11 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
     >
       {ordered.length === 0 ? (
         <PageSection>
-          <EmptyState illustration="board" title="No widgets yet" description="Add widgets to summarize your boards." />
+          <EmptyState
+            illustration="board"
+            title="No widgets yet"
+            description="Add widgets to summarize your boards."
+          />
         </PageSection>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -139,9 +138,7 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
             >
               <header className="flex items-center justify-between gap-2">
                 <h2 className="truncate text-md font-semibold text-fg">{widget.title}</h2>
-                <Badge tone="outline">
-                  {WIDGET_LABEL[widget.type]}
-                </Badge>
+                <Badge tone="outline">{WIDGET_LABEL[widget.type]}</Badge>
               </header>
             </article>
           ))}
@@ -194,11 +191,18 @@ export function TrashPage() {
         ) : deleted.isError ? (
           <RetryState title="Couldn't load Trash" onRetry={() => void deleted.refetch()} />
         ) : boards.length === 0 ? (
-          <EmptyState illustration="board" title="Trash is empty" description="Boards you delete will appear here." />
+          <EmptyState
+            illustration="board"
+            title="Trash is empty"
+            description="Boards you delete will appear here."
+          />
         ) : (
           <ul>
             {boards.map((board) => (
-              <li key={board.id} className="flex items-center gap-3 border-b border-border-subtle px-5 py-3 last:border-b-0">
+              <li
+                key={board.id}
+                className="flex items-center gap-3 border-b border-border-subtle px-5 py-3 last:border-b-0"
+              >
                 <EntityIcon type="board" boardKind={board.kind} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-fg">{board.name}</span>

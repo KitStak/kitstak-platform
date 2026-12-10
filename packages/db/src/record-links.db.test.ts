@@ -79,13 +79,25 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
   it('links in the stored direction and refreshes the cache on a repeat', async () => {
     const p = program();
     const deal: RecordRef = { type: 'crm_deal', id: randomUUID() };
-    const first = await linkRecords(org.db, { orgId: org.orgId, from: deal, to: p, cache: { title: 'Winter liner add on', url: 'https://crm.example.com/items/9' }, createdBy: org.userId });
+    const first = await linkRecords(org.db, {
+      orgId: org.orgId,
+      from: deal,
+      to: p,
+      cache: { title: 'Winter liner add on', url: 'https://crm.example.com/items/9' },
+      createdBy: org.userId,
+    });
     expect(first.from).toEqual(p);
     expect(first.to).toEqual(deal);
     expect(first.relation).toBe('related');
     expect(first.cachedUrl).toBe('/items/9');
     expect(first.createdBy).toBe(org.userId);
-    const again = await linkRecords(org.db, { orgId: org.orgId, from: p, to: deal, cache: { status: 'Won' }, meta: { note: 'x' } });
+    const again = await linkRecords(org.db, {
+      orgId: org.orgId,
+      from: p,
+      to: deal,
+      cache: { status: 'Won' },
+      meta: { note: 'x' },
+    });
     expect(again.id).toBe(first.id);
     expect(again.cachedTitle).toBe('Winter liner add on');
     expect(again.cachedStatus).toBe('Won');
@@ -98,45 +110,96 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
     const j1 = job();
     const j2 = job();
     await linkRecords(org.db, { orgId: org.orgId, from: p1, to: j1, relation: 'bills_to' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: p1, to: j2, relation: 'bills_to' })).rejects.toMatchObject({
+    await expect(
+      linkRecords(org.db, { orgId: org.orgId, from: p1, to: j2, relation: 'bills_to' }),
+    ).rejects.toMatchObject({
       code: 'TAKEN',
       message: 'This program already bills to a Pulse job. Remove that link first.',
     });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: p2, to: j1, relation: 'bills_to' })).rejects.toMatchObject({
+    await expect(
+      linkRecords(org.db, { orgId: org.orgId, from: p2, to: j1, relation: 'bills_to' }),
+    ).rejects.toMatchObject({
       code: 'TAKEN',
       message: 'This Pulse job already takes revenue from another program.',
     });
     const build: RecordRef = { type: 'pm_build', id: randomUUID() };
     await linkRecords(org.db, { orgId: org.orgId, from: build, to: j1, relation: 'bills_to' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: build, to: j2, relation: 'bills_to' })).rejects.toMatchObject({
+    await expect(
+      linkRecords(org.db, { orgId: org.orgId, from: build, to: j2, relation: 'bills_to' }),
+    ).rejects.toMatchObject({
       code: 'TAKEN',
       message: 'This build already bills to a Pulse job.',
     });
     // The same edge again is not a refusal.
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: j1, to: p1, relation: 'bills_to' })).resolves.toMatchObject({ from: p1, to: j1 });
+    await expect(
+      linkRecords(org.db, { orgId: org.orgId, from: j1, to: p1, relation: 'bills_to' }),
+    ).resolves.toMatchObject({ from: p1, to: j1 });
     // Another org may use the same ids.
-    await expect(linkRecords(other.db, { orgId: other.orgId, from: p2, to: j1, relation: 'bills_to' })).resolves.toMatchObject({ relation: 'bills_to' });
+    await expect(
+      linkRecords(other.db, { orgId: other.orgId, from: p2, to: j1, relation: 'bills_to' }),
+    ).resolves.toMatchObject({ relation: 'bills_to' });
   });
 
   it('allows one kit of each kind per variant', async () => {
     const variant: RecordRef = { type: 'pm_variant', id: randomUUID() };
-    await linkRecords(org.db, { orgId: org.orgId, from: variant, to: { type: 'core_item', id: randomUUID() }, relation: 'uses_kit' });
-    await linkRecords(org.db, { orgId: org.orgId, from: variant, to: { type: 'wms_product', id: 'APX-KIT-TEE3' }, relation: 'uses_kit' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: variant, to: { type: 'core_item', id: randomUUID() }, relation: 'uses_kit' })).rejects.toMatchObject({ code: 'TAKEN' });
+    await linkRecords(org.db, {
+      orgId: org.orgId,
+      from: variant,
+      to: { type: 'core_item', id: randomUUID() },
+      relation: 'uses_kit',
+    });
+    await linkRecords(org.db, {
+      orgId: org.orgId,
+      from: variant,
+      to: { type: 'wms_product', id: 'APX-KIT-TEE3' },
+      relation: 'uses_kit',
+    });
+    await expect(
+      linkRecords(org.db, {
+        orgId: org.orgId,
+        from: variant,
+        to: { type: 'core_item', id: randomUUID() },
+        relation: 'uses_kit',
+      }),
+    ).rejects.toMatchObject({ code: 'TAKEN' });
   });
 
   it('refuses invalid edges before and inside the database', async () => {
     const p = program();
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: p, to: p })).rejects.toMatchObject({ code: 'INVALID' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: p, to: { type: 'crm_deal', id: 'd' }, relation: 'bills_to' })).rejects.toMatchObject({ code: 'INVALID' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: p, to: { type: 'core_item', id: 'i' }, relation: 'uses_kit' })).rejects.toMatchObject({ code: 'INVALID' });
-    await expect(linkRecords(org.db, { orgId: org.orgId, from: { type: 'nope' as never, id: 'x' }, to: p })).rejects.toBeInstanceOf(RecordLinkError);
+    await expect(linkRecords(org.db, { orgId: org.orgId, from: p, to: p })).rejects.toMatchObject({
+      code: 'INVALID',
+    });
+    await expect(
+      linkRecords(org.db, {
+        orgId: org.orgId,
+        from: p,
+        to: { type: 'crm_deal', id: 'd' },
+        relation: 'bills_to',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID' });
+    await expect(
+      linkRecords(org.db, {
+        orgId: org.orgId,
+        from: p,
+        to: { type: 'core_item', id: 'i' },
+        relation: 'uses_kit',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID' });
+    await expect(
+      linkRecords(org.db, { orgId: org.orgId, from: { type: 'nope' as never, id: 'x' }, to: p }),
+    ).rejects.toBeInstanceOf(RecordLinkError);
     // The SQL shape checks hold even without the helper.
     await expect(
-      org.query(`insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation) values ($1, 'crm_deal', 'd', 'pulse_job', 'j', 'bills_to')`, [org.orgId]),
+      org.query(
+        `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation) values ($1, 'crm_deal', 'd', 'pulse_job', 'j', 'bills_to')`,
+        [org.orgId],
+      ),
     ).rejects.toSatisfy((error) => pgCode(error) === '23514');
     await expect(
-      org.query(`insert into core.record_links (org_id, from_type, from_id, to_type, to_id, cached_url) values ($1, 'pm_program', 'p', 'crm_deal', 'd', '//evil')`, [org.orgId]),
+      org.query(
+        `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, cached_url) values ($1, 'pm_program', 'p', 'crm_deal', 'd', '//evil')`,
+        [org.orgId],
+      ),
     ).rejects.toSatisfy((error) => pgCode(error) === '23514');
   });
 
@@ -147,8 +210,15 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
     const j1 = job();
     const result = await db.transaction(async (tx) => {
       await linkRecords(tx, { orgId: org.orgId, from: p1, to: j1, relation: 'bills_to' });
-      await expect(linkRecords(tx, { orgId: org.orgId, from: p2, to: j1, relation: 'bills_to' })).rejects.toMatchObject({ code: 'TAKEN' });
-      return linkRecords(tx, { orgId: org.orgId, from: p2, to: { type: 'crm_account', id: 'acc-1' }, relation: 'belongs_to' });
+      await expect(
+        linkRecords(tx, { orgId: org.orgId, from: p2, to: j1, relation: 'bills_to' }),
+      ).rejects.toMatchObject({ code: 'TAKEN' });
+      return linkRecords(tx, {
+        orgId: org.orgId,
+        from: p2,
+        to: { type: 'crm_account', id: 'acc-1' },
+        relation: 'belongs_to',
+      });
     });
     expect(result.relation).toBe('belongs_to');
     expect(await listRecordLinks(db, org.orgId, p1)).toHaveLength(1);
@@ -166,11 +236,15 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
     expect(all.map((row) => row.relation)).toEqual(['bills_to', 'belongs_to', 'created_from']);
     expect((await listRecordLinks(org.db, org.orgId, j)).map((row) => row.from)).toEqual([p]);
     expect(await listRecordLinks(org.db, org.orgId, p, { relation: 'bills_to' })).toHaveLength(1);
-    expect((await listRecordLinks(org.db, org.orgId, p, { otherType: 'crm_account' })).map((row) => row.to)).toEqual([account]);
+    expect(
+      (await listRecordLinks(org.db, org.orgId, p, { otherType: 'crm_account' })).map((row) => row.to),
+    ).toEqual([account]);
     expect(await listRecordLinks(other.db, other.orgId, p)).toEqual([]);
     const many = await listRecordLinksMany(org.db, org.orgId, [deal, account, j]);
     expect(many).toHaveLength(3);
-    expect(await listRecordLinksMany(org.db, org.orgId, [deal, account], { relation: 'belongs_to' })).toHaveLength(1);
+    expect(
+      await listRecordLinksMany(org.db, org.orgId, [deal, account], { relation: 'belongs_to' }),
+    ).toHaveLength(1);
     expect(await listRecordLinksMany(org.db, org.orgId, [])).toEqual([]);
   });
 
@@ -178,10 +252,17 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
     const deal: RecordRef = { type: 'crm_deal', id: randomUUID() };
     const a = await linkRecords(org.db, { orgId: org.orgId, from: program(), to: deal });
     await linkRecords(org.db, { orgId: org.orgId, from: { type: 'pm_project', id: randomUUID() }, to: deal });
-    expect(await refreshLinkCache(org.db, org.orgId, deal, { title: 'Renamed deal', status: 'Negotiation' })).toBe(2);
+    expect(
+      await refreshLinkCache(org.db, org.orgId, deal, { title: 'Renamed deal', status: 'Negotiation' }),
+    ).toBe(2);
     expect(await refreshLinkCache(org.db, org.orgId, deal, {})).toBe(0);
     const rows = await listRecordLinks(org.db, org.orgId, deal);
-    expect(rows.every((row) => row.cachedTitle === 'Renamed deal' && row.cachedStatus === 'Negotiation' && row.cachedAt !== null)).toBe(true);
+    expect(
+      rows.every(
+        (row) =>
+          row.cachedTitle === 'Renamed deal' && row.cachedStatus === 'Negotiation' && row.cachedAt !== null,
+      ),
+    ).toBe(true);
     expect(await unlinkRecords(other.db, other.orgId, a.id)).toBe(false);
     expect(await unlinkRecords(org.db, org.orgId, a.id)).toBe(true);
     expect(await unlinkRecords(org.db, org.orgId, a.id)).toBe(false);
@@ -189,31 +270,65 @@ describe.skipIf(!ready)('core.record_links (database)', () => {
   });
 
   it('lets pulse_app read and write only the rows of the org in pulse.org_id', async () => {
-    const [role] = await org.query<{ ok: boolean }>(`select exists (select 1 from pg_roles where rolname = 'pulse_app') as ok`);
+    const [role] = await org.query<{ ok: boolean }>(
+      `select exists (select 1 from pg_roles where rolname = 'pulse_app') as ok`,
+    );
     if (!role?.ok) return;
-    const mine = await linkRecords(org.db, { orgId: org.orgId, from: program(), to: job(), relation: 'related' });
-    const theirs = await linkRecords(other.db, { orgId: other.orgId, from: program(), to: job(), relation: 'related' });
-    const rowsOf = (result: unknown) => (result as { rows: Record<string, unknown>[]; rowCount: number | null });
+    const mine = await linkRecords(org.db, {
+      orgId: org.orgId,
+      from: program(),
+      to: job(),
+      relation: 'related',
+    });
+    const theirs = await linkRecords(other.db, {
+      orgId: other.orgId,
+      from: program(),
+      to: job(),
+      relation: 'related',
+    });
+    const rowsOf = (result: unknown) =>
+      result as { rows: Record<string, unknown>[]; rowCount: number | null };
     const done = new Error('rollback');
     await expect(
       org.db.transaction(async (tx) => {
         await tx.execute(sql`set local role pulse_app`);
         await tx.execute(sql`select set_config('pulse.org_id', ${org.orgId}, true)`);
-        const seen = rowsOf(await tx.execute(sql`select id::text as id from core.record_links where id in (${mine.id}::uuid, ${theirs.id}::uuid)`));
+        const seen = rowsOf(
+          await tx.execute(
+            sql`select id::text as id from core.record_links where id in (${mine.id}::uuid, ${theirs.id}::uuid)`,
+          ),
+        );
         expect(seen.rows.map((row) => row.id)).toEqual([mine.id]);
-        const written = await linkRecords(tx, { orgId: org.orgId, from: program(), to: job(), relation: 'bills_to' });
+        const written = await linkRecords(tx, {
+          orgId: org.orgId,
+          from: program(),
+          to: job(),
+          relation: 'bills_to',
+        });
         expect(written.orgId).toBe(org.orgId);
-        expect(rowsOf(await tx.execute(sql`update core.record_links set cached_title = 'x' where id = ${theirs.id}::uuid`)).rowCount).toBe(0);
-        expect(rowsOf(await tx.execute(sql`delete from core.record_links where id = ${theirs.id}::uuid`)).rowCount).toBe(0);
+        expect(
+          rowsOf(
+            await tx.execute(
+              sql`update core.record_links set cached_title = 'x' where id = ${theirs.id}::uuid`,
+            ),
+          ).rowCount,
+        ).toBe(0);
+        expect(
+          rowsOf(await tx.execute(sql`delete from core.record_links where id = ${theirs.id}::uuid`)).rowCount,
+        ).toBe(0);
         await expect(
           tx.transaction(async (inner) =>
-            inner.execute(sql`insert into core.record_links (org_id, from_type, from_id, to_type, to_id) values (${other.orgId}::uuid, 'pm_program', ${randomUUID()}, 'crm_deal', 'd')`),
+            inner.execute(
+              sql`insert into core.record_links (org_id, from_type, from_id, to_type, to_id) values (${other.orgId}::uuid, 'pm_program', ${randomUUID()}, 'crm_deal', 'd')`,
+            ),
           ),
         ).rejects.toSatisfy((error) => pgCodeDeep(error) === '42501');
         throw done;
       }),
     ).rejects.toBe(done);
-    const still = await other.db.execute(sql`select count(*)::int as n from core.record_links where id = ${theirs.id}::uuid`);
+    const still = await other.db.execute(
+      sql`select count(*)::int as n from core.record_links where id = ${theirs.id}::uuid`,
+    );
     expect((still as unknown as { rows: { n: number }[] }).rows[0]?.n).toBe(1);
   });
 });

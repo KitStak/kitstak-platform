@@ -10,8 +10,17 @@ import { patchItemInCaches, toastError } from '@/lib/hooks/cache';
 import type { ItemDto } from '@/server/services/contracts/dto';
 
 /** Placeholder subitem appended after the parent's current last subitem. */
-export function tempSubitem(parent: ItemDto, name: string, siblings: readonly ItemDto[], now = new Date()): ItemDto {
-  const last = [...siblings].map((item) => item.position).sort().at(-1) ?? null;
+export function tempSubitem(
+  parent: ItemDto,
+  name: string,
+  siblings: readonly ItemDto[],
+  now = new Date(),
+): ItemDto {
+  const last =
+    [...siblings]
+      .map((item) => item.position)
+      .sort()
+      .at(-1) ?? null;
   const position = rankAfter(last);
   const stamp = now.toISOString();
   return {

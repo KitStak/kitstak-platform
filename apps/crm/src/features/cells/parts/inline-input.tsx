@@ -3,7 +3,10 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type Keyb
 import { cn } from '@/components/ui';
 import type { CellNavDirection } from '../types';
 
-export interface InlineInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'defaultValue' | 'onSubmit'> {
+export interface InlineInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'onChange' | 'value' | 'defaultValue' | 'onSubmit'
+> {
   readonly initial: string;
   /** Called with the draft; return an error message to keep editing, or null to accept. */
   readonly validate?: (draft: string) => string | null;

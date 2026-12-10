@@ -74,10 +74,33 @@ export interface ToolbarPopoverProps {
   readonly children: ReactNode;
 }
 
-export function ToolbarPopover({ icon, label, text, active, badge, iconOnly, width = 280, align = 'start', open, onOpenChange, onClear, testId, children }: ToolbarPopoverProps) {
+export function ToolbarPopover({
+  icon,
+  label,
+  text,
+  active,
+  badge,
+  iconOnly,
+  width = 280,
+  align = 'start',
+  open,
+  onOpenChange,
+  onClear,
+  testId,
+  children,
+}: ToolbarPopoverProps) {
   const trigger = (
     <PopoverTrigger asChild>
-      <ToolbarButton icon={icon} label={label} text={text} active={active} badge={badge} iconOnly={iconOnly} data-testid={testId} className={cn(onClear && active && 'rounded-r-none pr-2')} />
+      <ToolbarButton
+        icon={icon}
+        label={label}
+        text={text}
+        active={active}
+        badge={badge}
+        iconOnly={iconOnly}
+        data-testid={testId}
+        className={cn(onClear && active && 'rounded-r-none pr-2')}
+      />
     </PopoverTrigger>
   );
   return (

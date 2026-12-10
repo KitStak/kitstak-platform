@@ -30,15 +30,24 @@ const KEY_RE = /^[A-Z][A-Z0-9]{1,5}$/;
 
 /** Record ids (and project or program keys) the request names or the write returned. Never names, values or other text. */
 export function collectIds(params: Readonly<Record<string, unknown>>, data: unknown): EventIds {
-  const isKey = (name: string, value: string) => (name === 'key' || name === 'containerKey') && KEY_RE.test(value);
-  const madeKey = typeof data === 'object' && data !== null && 'key' in data ? { key: (data as { key: unknown }).key } : {};
+  const isKey = (name: string, value: string) =>
+    (name === 'key' || name === 'containerKey') && KEY_RE.test(value);
+  const madeKey =
+    typeof data === 'object' && data !== null && 'key' in data ? { key: (data as { key: unknown }).key } : {};
   const path = Object.fromEntries(
     Object.entries({ ...madeKey, ...params }).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string' && (UUID_RE.test(entry[1]) || isKey(entry[0], entry[1])),
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && (UUID_RE.test(entry[1]) || isKey(entry[0], entry[1])),
     ),
   );
   const rows: readonly unknown[] = Array.isArray(data) ? data : [data];
-  const returned = [...uuidsOf(rows, 'id'), ...uuidsOf([fieldOf(data, 'entry')], 'id'), ...uuidsOf(listIn(data, 'entries'), 'id'), ...uuidsIn(data, 'createdIds'), ...uuidsIn(data, 'createdBuildIds')];
+  const returned = [
+    ...uuidsOf(rows, 'id'),
+    ...uuidsOf([fieldOf(data, 'entry')], 'id'),
+    ...uuidsOf(listIn(data, 'entries'), 'id'),
+    ...uuidsIn(data, 'createdIds'),
+    ...uuidsIn(data, 'createdBuildIds'),
+  ];
   // A batch that names its records (cancel these, log output on those) often returns only a count.
   const named = [...uuidsIn(params, 'ids'), ...uuidsOf(listIn(params, 'entries'), 'buildId')];
   return { path, ids: [...new Set([...returned, ...named])] };
@@ -46,7 +55,8 @@ export function collectIds(params: Readonly<Record<string, unknown>>, data: unkn
 
 const isUuidText = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
 
-const fieldOf = (value: unknown, name: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined);
+const fieldOf = (value: unknown, name: string): unknown =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined;
 
 function listIn(value: unknown, name: string): readonly unknown[] {
   const list = fieldOf(value, name);
@@ -129,7 +139,9 @@ export class TokenRateLimiter {
     const key = `${kind}:${subject}`;
     const now = this.now();
     const last = this.buckets.get(key);
-    const tokens = last ? Math.min(capacity, last.tokens + ((now - last.at) / 1000) * refillPerSecond) : capacity;
+    const tokens = last
+      ? Math.min(capacity, last.tokens + ((now - last.at) / 1000) * refillPerSecond)
+      : capacity;
     if (tokens < cost) return Math.max(1, Math.ceil((Math.min(cost, capacity) - tokens) / refillPerSecond));
     // A full map is mostly idle callers; starting over only gives them a fresh burst.
     if (!last && this.buckets.size >= MAX_KEYS) this.buckets = new Map();

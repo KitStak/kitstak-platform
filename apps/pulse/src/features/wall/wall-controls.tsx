@@ -8,13 +8,32 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Copy, Maximize, Tv } from 'lucide-react';
-import { Badge, Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, Skeleton, Switch, toast } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  Select,
+  Skeleton,
+  Switch,
+  toast,
+} from '@/components/ui';
 import { keepOpenForToasts } from '@/features/calculator/toast-safe';
 import { apiGet, apiPath } from '@/lib/api-client';
 import { formatRelative } from '@/lib/dates';
 import { routes } from '@/lib/routes';
 import type { DeviceLinkDTO } from '@/lib/types';
-import { createDeviceLinkAction, renewDeviceLinkAction, revokeDeviceLinkAction } from '@/server/actions/floor';
+import {
+  createDeviceLinkAction,
+  renewDeviceLinkAction,
+  revokeDeviceLinkAction,
+} from '@/server/actions/floor';
 import { WALL_PANELS, WALL_PANEL_LABELS, type WallPanel } from './wall-math';
 
 export interface WallControlsProps {
@@ -47,8 +66,28 @@ export function WallControls({ sites, siteId, showMoney, canSeeMoney, canManageL
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="wall-controls">
-      {sites.length > 1 ? <Select size="sm" aria-label="Site on the wall" value={siteId ?? 'all'} onValueChange={(value) => go({ site: value === 'all' ? null : value })} options={[{ value: 'all', label: 'All sites' }, ...sites.map((site) => ({ value: site.id, label: site.name }))]} className="w-40" /> : null}
-      {canSeeMoney ? <Switch size="sm" checked={showMoney} onCheckedChange={(value) => go({ money: value })} label="Show money" data-testid="wall-money" /> : null}
+      {sites.length > 1 ? (
+        <Select
+          size="sm"
+          aria-label="Site on the wall"
+          value={siteId ?? 'all'}
+          onValueChange={(value) => go({ site: value === 'all' ? null : value })}
+          options={[
+            { value: 'all', label: 'All sites' },
+            ...sites.map((site) => ({ value: site.id, label: site.name })),
+          ]}
+          className="w-40"
+        />
+      ) : null}
+      {canSeeMoney ? (
+        <Switch
+          size="sm"
+          checked={showMoney}
+          onCheckedChange={(value) => go({ money: value })}
+          label="Show money"
+          data-testid="wall-money"
+        />
+      ) : null}
       {
         <Button
           size="sm"
@@ -56,19 +95,34 @@ export function WallControls({ sites, siteId, showMoney, canSeeMoney, canManageL
           leadingIcon={<Maximize aria-hidden />}
           onClick={() => {
             if (document.fullscreenElement) void document.exitFullscreen();
-            else if (!document.documentElement.requestFullscreen) toast.error("Couldn't go full screen", 'This browser cannot do it. Try the F11 key.');
-            else void document.documentElement.requestFullscreen().catch(() => toast.error("Couldn't go full screen", 'Your browser blocked it. Try the F11 key.'));
+            else if (!document.documentElement.requestFullscreen)
+              toast.error("Couldn't go full screen", 'This browser cannot do it. Try the F11 key.');
+            else
+              void document.documentElement
+                .requestFullscreen()
+                .catch(() =>
+                  toast.error("Couldn't go full screen", 'Your browser blocked it. Try the F11 key.'),
+                );
           }}
         >
           Full screen
         </Button>
       }
       {canManageLinks ? (
-        <Button size="sm" variant="secondary" leadingIcon={<Tv aria-hidden />} onClick={() => setSetup(true)} data-testid="wall-setup">
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Tv aria-hidden />}
+          onClick={() => setSetup(true)}
+          data-testid="wall-setup"
+        >
           TV link
         </Button>
       ) : null}
-      <Link href={routes.home()} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+      <Link
+        href={routes.home()}
+        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
         <ArrowLeft aria-hidden className="size-3.5" />
         Back to Pulse
       </Link>
@@ -77,9 +131,21 @@ export function WallControls({ sites, siteId, showMoney, canSeeMoney, canManageL
   );
 }
 
-function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControlsProps['sites']; readonly siteId: string | null; readonly onClose: () => void }) {
+function TvLinkDialog({
+  sites,
+  siteId,
+  onClose,
+}: {
+  readonly sites: WallControlsProps['sites'];
+  readonly siteId: string | null;
+  readonly onClose: () => void;
+}) {
   const queryClient = useQueryClient();
-  const links = useQuery({ queryKey: linkKey, queryFn: () => apiGet<DeviceLinkDTO[]>(apiPath('device-links', { kind: 'wall' })), staleTime: 10_000 });
+  const links = useQuery({
+    queryKey: linkKey,
+    queryFn: () => apiGet<DeviceLinkDTO[]>(apiPath('device-links', { kind: 'wall' })),
+    staleTime: 10_000,
+  });
   const [name, setName] = useState('');
   const [site, setSite] = useState(siteId ?? sites[0]?.id ?? '');
   const [allSites, setAllSites] = useState(false);
@@ -98,7 +164,17 @@ function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControls
     setSaving(true);
     setError(null);
     try {
-      const result = await createDeviceLinkAction({ kind: 'wall', name: name.trim(), siteId: site || null, config: { rotateSeconds: Number(rotate), panels: [...panels], hideClientNames: hideClients, allSites } });
+      const result = await createDeviceLinkAction({
+        kind: 'wall',
+        name: name.trim(),
+        siteId: site || null,
+        config: {
+          rotateSeconds: Number(rotate),
+          panels: [...panels],
+          hideClientNames: hideClients,
+          allSites,
+        },
+      });
       if (!result.ok) {
         setError({ field: result.error.fields?.name ? 'name' : 'form', message: result.error.message });
         return;
@@ -146,15 +222,35 @@ function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControls
   return (
     <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent size="lg" data-testid="wall-link-dialog" onInteractOutside={keepOpenForToasts}>
-        <DialogHeader title="Put the wall on a TV" description="A TV link opens the wall with no login. It never shows money, and you can turn it off at any time." />
+        <DialogHeader
+          title="Put the wall on a TV"
+          description="A TV link opens the wall with no login. It never shows money, and you can turn it off at any time."
+        />
         <DialogBody className="flex flex-col gap-5">
           {made ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-success-subtle p-3" data-testid="wall-link-made">
+            <div
+              className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-success-subtle p-3"
+              data-testid="wall-link-made"
+            >
               <p className="text-sm font-semibold text-success-text">The link for {made.name} is ready</p>
-              <p className="text-sm text-fg-secondary">Open it in the browser of the TV. For safety it is shown only this once: copy it now.</p>
+              <p className="text-sm text-fg-secondary">
+                Open it in the browser of the TV. For safety it is shown only this once: copy it now.
+              </p>
               <div className="flex items-center gap-2">
-                <Input readOnly value={made.url} aria-label="The TV link" onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1 font-mono text-xs" data-testid="wall-link-url" />
-                <Button variant="secondary" leadingIcon={copied ? <Check aria-hidden /> : <Copy aria-hidden />} onClick={() => void copy()} data-testid="wall-link-copy">
+                <Input
+                  readOnly
+                  value={made.url}
+                  aria-label="The TV link"
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="min-w-0 flex-1 font-mono text-xs"
+                  data-testid="wall-link-url"
+                />
+                <Button
+                  variant="secondary"
+                  leadingIcon={copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  onClick={() => void copy()}
+                  data-testid="wall-link-copy"
+                >
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               </div>
@@ -170,24 +266,77 @@ function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControls
           >
             <h3 className="text-sm font-semibold text-fg">Make a new link</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name of the screen" error={error?.field === 'name' ? error.message : null} required>
-                {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={name} maxLength={80} placeholder="Line 2 TV" onChange={(event) => (setName(event.target.value), setError(null))} data-testid="wall-link-name" />}
+              <Field
+                label="Name of the screen"
+                error={error?.field === 'name' ? error.message : null}
+                required
+              >
+                {({ inputId, describedBy, invalid }) => (
+                  <Input
+                    id={inputId}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    value={name}
+                    maxLength={80}
+                    placeholder="Line 2 TV"
+                    onChange={(event) => (setName(event.target.value), setError(null))}
+                    data-testid="wall-link-name"
+                  />
+                )}
               </Field>
               <Field label="Each screen stays up for">
-                {({ inputId }) => <Select id={inputId} value={rotate} onValueChange={setRotate} options={['10', '15', '20', '30', '60'].map((value) => ({ value, label: `${value} seconds` }))} />}
+                {({ inputId }) => (
+                  <Select
+                    id={inputId}
+                    value={rotate}
+                    onValueChange={setRotate}
+                    options={['10', '15', '20', '30', '60'].map((value) => ({
+                      value,
+                      label: `${value} seconds`,
+                    }))}
+                  />
+                )}
               </Field>
               {sites.length > 1 ? (
                 <Field label="Site">
-                  {({ inputId }) => <Select id={inputId} value={site} onValueChange={setSite} disabled={allSites} options={sites.map((item) => ({ value: item.id, label: item.name }))} />}
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      value={site}
+                      onValueChange={setSite}
+                      disabled={allSites}
+                      options={sites.map((item) => ({ value: item.id, label: item.name }))}
+                    />
+                  )}
                 </Field>
               ) : null}
             </div>
-            {sites.length > 1 ? <Checkbox size="sm" label="Show every site on this TV" checked={allSites} onCheckedChange={(value) => setAllSites(value === true)} /> : null}
+            {sites.length > 1 ? (
+              <Checkbox
+                size="sm"
+                label="Show every site on this TV"
+                checked={allSites}
+                onCheckedChange={(value) => setAllSites(value === true)}
+              />
+            ) : null}
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1.5 text-sm font-medium text-fg">Screens to rotate through</legend>
               <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
                 {WALL_PANELS.map((panel) => (
-                  <Checkbox key={panel} size="sm" label={WALL_PANEL_LABELS[panel]} checked={panels.includes(panel)} onCheckedChange={(value) => (setPanels(value === true ? WALL_PANELS.filter((item) => item === panel || panels.includes(item)) : panels.filter((item) => item !== panel)), setError(null))} />
+                  <Checkbox
+                    key={panel}
+                    size="sm"
+                    label={WALL_PANEL_LABELS[panel]}
+                    checked={panels.includes(panel)}
+                    onCheckedChange={(value) => (
+                      setPanels(
+                        value === true
+                          ? WALL_PANELS.filter((item) => item === panel || panels.includes(item))
+                          : panels.filter((item) => item !== panel),
+                      ),
+                      setError(null)
+                    )}
+                  />
                 ))}
               </div>
               {error?.field === 'panels' ? (
@@ -196,14 +345,25 @@ function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControls
                 </p>
               ) : null}
             </fieldset>
-            <Switch size="sm" checked={hideClients} onCheckedChange={setHideClients} label="Hide client names" description="For floors where visitors can see the screen." />
+            <Switch
+              size="sm"
+              checked={hideClients}
+              onCheckedChange={setHideClients}
+              label="Hide client names"
+              description="For floors where visitors can see the screen."
+            />
             {error?.field === 'form' ? (
               <p role="alert" className="text-sm text-danger-text">
                 {error.message}
               </p>
             ) : null}
             <div>
-              <Button type="submit" loading={saving} leadingIcon={<Tv aria-hidden />} data-testid="wall-link-create">
+              <Button
+                type="submit"
+                loading={saving}
+                leadingIcon={<Tv aria-hidden />}
+                data-testid="wall-link-create"
+              >
                 Make the link
               </Button>
             </div>
@@ -226,22 +386,40 @@ function TvLinkDialog({ sites, siteId, onClose }: { readonly sites: WallControls
                 </Button>
               </div>
             ) : active.length === 0 ? (
-              <p className="text-sm text-fg-secondary">No TV link is active. Make one above, open it on the TV, and the wall runs on its own.</p>
+              <p className="text-sm text-fg-secondary">
+                No TV link is active. Make one above, open it on the TV, and the wall runs on its own.
+              </p>
             ) : (
-              <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle" data-testid="wall-links">
+              <ul
+                className="divide-y divide-border-subtle rounded-lg border border-border-subtle"
+                data-testid="wall-links"
+              >
                 {active.map((link) => (
-                  <li key={link.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <li
+                    key={link.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                  >
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-fg">{link.name}</span>
                       <span className="block text-xs text-fg-muted">
-                        {link.config.allSites === true ? 'All sites' : link.siteName} · {link.lastSeenAt ? `last opened ${formatRelative(link.lastSeenAt)}` : 'not opened yet'} · works until {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(link.expiresAt))}
+                        {link.config.allSites === true ? 'All sites' : link.siteName} ·{' '}
+                        {link.lastSeenAt
+                          ? `last opened ${formatRelative(link.lastSeenAt)}`
+                          : 'not opened yet'}{' '}
+                        · works until{' '}
+                        {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+                          new Date(link.expiresAt),
+                        )}
                       </span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <Badge tone="success">
-                        Active
-                      </Badge>
-                      <Button size="sm" variant="secondary" onClick={() => void turnOff(link)} data-testid="wall-link-off">
+                      <Badge tone="success">Active</Badge>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void turnOff(link)}
+                        data-testid="wall-link-off"
+                      >
                         Turn off
                       </Button>
                     </span>

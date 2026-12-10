@@ -15,7 +15,14 @@ import type { SubNavSection } from '@/components/product/sub-nav';
 import { ComingSoon } from '@/components/products/coming-soon';
 import { Compare, Lineup, StackHero, StartSteps } from '@/components/products/products-sections';
 import { BundleCalculator } from '@/components/stak/bundle-calculator';
-import { COMING_SOON_APPS, ROUTES, announcedName, comingSoonNames, comingSoonSentence, isAppLive } from '@/components/site-links';
+import {
+  COMING_SOON_APPS,
+  ROUTES,
+  announcedName,
+  comingSoonNames,
+  comingSoonSentence,
+  isAppLive,
+} from '@/components/site-links';
 import { BUNDLE_RULE, TRIAL_LENGTH, YEARLY_OFF, includedSeatsLabel, priceInWords } from '@/lib/pricing';
 
 /** Crew and Ledger before launch have planned prices. Said once, the same way, in every answer that prices them. */
@@ -97,11 +104,7 @@ export default function ProductsPage() {
         <SubNav current="products" sections={SECTIONS} />
         <Lineup />
         <ComingSoon />
-        <Compare
-          visual={
-            <AppShot app="projects" product="KitStak Projects" slot={PROJECTS_SHOTS.stack} />
-          }
-        />
+        <Compare visual={<AppShot app="projects" product="KitStak Projects" slot={PROJECTS_SHOTS.stack} />} />
 
         <section id="pricing" className="section" aria-labelledby="pricing-heading">
           <span id="bundle" className={styles.anchor} />

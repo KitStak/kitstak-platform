@@ -5,8 +5,17 @@
 import { marginBp } from '@/lib/money';
 
 /** `null` when money is hidden or there is no revenue. */
-export function companyMarginBp(companyProfitCents: number | null | undefined, revenueCents: number | null | undefined): number | null {
-  if (companyProfitCents === null || companyProfitCents === undefined || revenueCents === null || revenueCents === undefined) return null;
+export function companyMarginBp(
+  companyProfitCents: number | null | undefined,
+  revenueCents: number | null | undefined,
+): number | null {
+  if (
+    companyProfitCents === null ||
+    companyProfitCents === undefined ||
+    revenueCents === null ||
+    revenueCents === undefined
+  )
+    return null;
   return marginBp(Math.round(companyProfitCents), Math.round(revenueCents));
 }
 
@@ -14,9 +23,16 @@ export function companyMarginBp(companyProfitCents: number | null | undefined, r
  * The words that sit beside a company number. Overhead is only named when company costs were
  * counted for these days (SPEC 4.9), so a screen never says "after overhead" with no overhead step.
  */
-export function companyWords(bridge: { readonly hasCompanyCosts: boolean; readonly companyCostNote: string | null }): { readonly lead: string; readonly tile: string; readonly note: string | null } {
+export function companyWords(bridge: {
+  readonly hasCompanyCosts: boolean;
+  readonly companyCostNote: string | null;
+}): { readonly lead: string; readonly tile: string; readonly note: string | null } {
   if (bridge.hasCompanyCosts) {
-    return { lead: 'After time not on a job and overhead', tile: 'After overhead and paid time not on any job', note: bridge.companyCostNote };
+    return {
+      lead: 'After time not on a job and overhead',
+      tile: 'After overhead and paid time not on any job',
+      note: bridge.companyCostNote,
+    };
   }
   return { lead: 'After time not on a job', tile: 'After paid time not on any job', note: null };
 }
@@ -69,7 +85,8 @@ export function companySentence(bridge: CompanySentenceInput): CompanySentence {
   let reason: string | null = null;
   if (more) {
     // Only the overhead step can add to profit: the hourly rates carried more than was spent.
-    reason = 'Your hourly rates covered more overhead than the company costs for these days, so overhead added to profit.';
+    reason =
+      'Your hourly rates covered more overhead than the company costs for these days, so overhead added to profit.';
     if (bridge.companyCostPartial && (bridge.companyCostSpread ?? 'calendar') === 'calendar') {
       reason = `${reason} Company costs are shared by calendar day, so days off carry a share and a work week carries less than its part of the month.`;
     }
@@ -81,5 +98,9 @@ export function companySentence(bridge: CompanySentenceInput): CompanySentence {
           ? 'The biggest step down is paid time not on any job.'
           : 'The biggest step down is time not on a job that no job carried.';
   }
-  return { lead: more ? 'The company made more than its jobs:' : `${words.lead}, the company made`, reason, note: words.note };
+  return {
+    lead: more ? 'The company made more than its jobs:' : `${words.lead}, the company made`,
+    reason,
+    note: words.note,
+  };
 }

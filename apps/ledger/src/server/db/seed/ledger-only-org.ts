@@ -34,11 +34,19 @@ export interface LedgerOnlyOrg {
   readonly made: { readonly org: boolean; readonly people: number; readonly customers: number };
 }
 
-async function ensurePerson(email: string, name: string, passwordHash: string): Promise<{ id: string; made: boolean }> {
-  const found = await db.execute<{ id: string }>(sql`select id from core."user" where lower(email) = ${email} limit 1`);
+async function ensurePerson(
+  email: string,
+  name: string,
+  passwordHash: string,
+): Promise<{ id: string; made: boolean }> {
+  const found = await db.execute<{ id: string }>(
+    sql`select id from core."user" where lower(email) = ${email} limit 1`,
+  );
   if (found.rows[0]) return { id: found.rows[0].id, made: false };
   const id = randomUUID();
-  await db.execute(sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${id}::uuid, ${name}, ${email}, true, now(), now())`);
+  await db.execute(
+    sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${id}::uuid, ${name}, ${email}, true, now(), now())`,
+  );
   await db.execute(
     sql`insert into core.account (id, account_id, provider_id, user_id, password, created_at, updated_at)
         values (${randomUUID()}::uuid, ${id}, 'credential', ${id}::uuid, ${passwordHash}, now(), now())`,
@@ -48,10 +56,13 @@ async function ensurePerson(email: string, name: string, passwordHash: string): 
 
 /** Makes (or finds) the org, its owner and bookkeeper, and its 4 customers. */
 export async function ensureLedgerOnlyOrg(): Promise<LedgerOnlyOrg> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The ledger-only seed is for local databases only.');
+  if (process.env.NODE_ENV === 'production')
+    throw new Error('The ledger-only seed is for local databases only.');
   const passwordHash = await hashPassword(process.env.SEED_PASSWORD || DEV_PASSWORD_FALLBACK);
   return asSystem('seed: make the ledger-only org, its people and customers', async () => {
-    const existing = await db.execute<{ id: string }>(sql`select id from core.organization where slug = ${LEDGER_ONLY_SLUG} limit 1`);
+    const existing = await db.execute<{ id: string }>(
+      sql`select id from core.organization where slug = ${LEDGER_ONLY_SLUG} limit 1`,
+    );
     let orgId = existing.rows[0]?.id ?? null;
     const madeOrg = orgId === null;
     if (!orgId) {

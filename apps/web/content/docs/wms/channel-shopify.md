@@ -44,14 +44,14 @@ If the install doesn't finish, the connection list shows **Shopify install didn'
 
 ## Fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Client** | Orders, products and inventory of this store belong to this client. | Yes |
-| **Your Shopify store name** | The store handle. Up to 60 characters. | Yes |
-| **Select authorization method** | **Access Token** or **Client ID & Secret**. | Custom App |
-| **Access token** | The Admin API access token. Stored encrypted; only the last 4 characters are ever shown. | With Access Token |
-| **Client ID**, **Client secret** | The app's credentials. | With Client ID & Secret |
-| **API version** | **Rest API** or **GraphQL**. | Yes |
+| Field                            | What it does                                                                             | Required                |
+| -------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------- |
+| **Client**                       | Orders, products and inventory of this store belong to this client.                      | Yes                     |
+| **Your Shopify store name**      | The store handle. Up to 60 characters.                                                   | Yes                     |
+| **Select authorization method**  | **Access Token** or **Client ID & Secret**.                                              | Custom App              |
+| **Access token**                 | The Admin API access token. Stored encrypted; only the last 4 characters are ever shown. | With Access Token       |
+| **Client ID**, **Client secret** | The app's credentials.                                                                   | With Client ID & Secret |
+| **API version**                  | **Rest API** or **GraphQL**.                                                             | Yes                     |
 
 ## After connecting
 
@@ -62,12 +62,12 @@ If the install doesn't finish, the connection list shows **Shopify install didn'
 
 ## What syncs
 
-| Direction | What | Default schedule |
-| --- | --- | --- |
+| Direction          | What                                                           | Default schedule |
+| ------------------ | -------------------------------------------------------------- | ---------------- |
 | Shopify to KitStak | Open, unfulfilled orders updated since the last successful run | Every 15 minutes |
-| Shopify to KitStak | Products and their listings | Once a day |
-| KitStak to Shopify | Available or on hand quantity per linked location | Every hour |
-| KitStak to Shopify | Fulfillments with tracking numbers | Every 30 minutes |
+| Shopify to KitStak | Products and their listings                                    | Once a day       |
+| KitStak to Shopify | Available or on hand quantity per linked location              | Every hour       |
+| KitStak to Shopify | Fulfillments with tracking numbers                             | Every 30 minutes |
 
 Orders whose SKUs don't exist go to **Missing shipment orders** with the reason, unless **Create nonexistent products when orders are downloaded** or **Partial orders** is on. See [Channel health and monitoring](/docs/wms/channel-health-and-monitoring).
 

@@ -24,7 +24,8 @@ function drawn(bytes: Buffer): string {
     } catch {
       content = match[1]!;
     }
-    for (const word of content.matchAll(/<([0-9A-Fa-f]+)> Tj/g)) out += `${Buffer.from(word[1]!, 'hex').toString('latin1')}\n`;
+    for (const word of content.matchAll(/<([0-9A-Fa-f]+)> Tj/g))
+      out += `${Buffer.from(word[1]!, 'hex').toString('latin1')}\n`;
   }
   return out;
 }
@@ -34,8 +35,14 @@ test.beforeEach(async () => {
   await resetToSeed();
 });
 
-test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds up on the PDF, and its view link opens with no login', async ({ page, context, browser }, info) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE_URL }).catch(() => undefined);
+test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds up on the PDF, and its view link opens with no login', async ({
+  page,
+  context,
+  browser,
+}, info) => {
+  await context
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE_URL })
+    .catch(() => undefined);
 
   // 1. Make it by hand.
   await page.goto('/invoices/new');
@@ -68,7 +75,9 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   // 2. Preview: the draft is saved and its PDF opens in a new tab.
   // Headless Chromium takes a PDF tab as a download, so the tab's own URL can stay blank: the request
   // the new tab makes is what proves the preview opened.
-  const pdfRequest = context.waitForEvent('request', (request) => /\/api\/v1\/invoices\/[0-9a-f-]{36}\/pdf$/.test(request.url()));
+  const pdfRequest = context.waitForEvent('request', (request) =>
+    /\/api\/v1\/invoices\/[0-9a-f-]{36}\/pdf$/.test(request.url()),
+  );
   await page.getByTestId('preview-pdf').click();
   const previewUrl = (await pdfRequest).url();
   for (const tab of context.pages()) if (tab !== page) await tab.close();
@@ -76,10 +85,14 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   expect(previewed.ok()).toBe(true);
   expect(previewed.headers()['content-type']).toContain('application/pdf');
   const draftText = drawn(await previewed.body());
-  for (const words of ['Copperline Coffee', 'Gift box assembly', '$470.63']) expect(draftText, `preview shows ${words}`).toContain(words);
+  for (const words of ['Copperline Coffee', 'Gift box assembly', '$470.63'])
+    expect(draftText, `preview shows ${words}`).toContain(words);
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
   const id = new URL(previewUrl).pathname.split('/')[4]!;
-  const draft = await one<{ status: string; total: string }>(`select status, total_cents::text as total from ledger.invoices where org_id = ${ORG} and id = $1`, [id]);
+  const draft = await one<{ status: string; total: string }>(
+    `select status, total_cents::text as total from ledger.invoices where org_id = ${ORG} and id = $1`,
+    [id],
+  );
   expect(draft).toEqual({ status: 'draft', total: '47063' });
 
   // 3. Send it (email with the PDF and a view link).
@@ -98,7 +111,13 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   await shot(page, info, 'sent');
 
   // The books: sent, posted with AR $470.63 and $20.63 of sales tax, and an email queued with the PDF.
-  const sent = await one<{ status: string; subtotal: string; tax: string; total: string; entry: string | null }>(
+  const sent = await one<{
+    status: string;
+    subtotal: string;
+    tax: string;
+    total: string;
+    entry: string | null;
+  }>(
     `select status, subtotal_cents::text as subtotal, tax_cents::text as tax, total_cents::text as total, last_entry_id::text as entry from ledger.invoices where org_id = ${ORG} and id = $1`,
     [id],
   );
@@ -110,14 +129,28 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
     [sent.entry],
   );
   expect(posted).toEqual({ ar: '47063', tax: '2063' });
-  const emails = await one<{ n: number }>(`select count(*)::int as n from ledger.emails where org_id = ${ORG} and entity_id = $1`, [id]);
+  const emails = await one<{ n: number }>(
+    `select count(*)::int as n from ledger.emails where org_id = ${ORG} and entity_id = $1`,
+    [id],
+  );
   expect(emails.n).toBeGreaterThanOrEqual(1);
 
   // 4. The PDF of the sent invoice: its number and the same totals.
   const pdf = await page.request.get(`/api/v1/invoices/${id}/pdf`);
   expect(pdf.ok()).toBe(true);
   const text = drawn(await pdf.body());
-  for (const words of [number, 'Copperline Coffee', 'Gift box assembly', 'Rush handling', '$250.00', '$200.00', '$450.00', '$20.63', '$470.63']) expect(text, `PDF shows ${words}`).toContain(words);
+  for (const words of [
+    number,
+    'Copperline Coffee',
+    'Gift box assembly',
+    'Rush handling',
+    '$250.00',
+    '$200.00',
+    '$450.00',
+    '$20.63',
+    '$470.63',
+  ])
+    expect(text, `PDF shows ${words}`).toContain(words);
 
   // 5. The view link opens with no login.
   let prompted: string | null = null;
@@ -126,10 +159,22 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
     void dialog.accept();
   });
   await page.getByTestId('copy-link').click();
-  await expect.poll(async () => prompted ?? (await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))), { timeout: 30_000 }).toMatch(/\/i\/[A-Za-z0-9_-]+$/);
+  await expect
+    .poll(
+      async () => prompted ?? (await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))),
+      { timeout: 30_000 },
+    )
+    .toMatch(/\/i\/[A-Za-z0-9_-]+$/);
   const link = prompted ?? (await page.evaluate(() => navigator.clipboard.readText()));
   const use = info.project.use;
-  const stranger = await newFlowContext(browser, { storageState: { cookies: [], origins: [] }, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
+  const stranger = await newFlowContext(browser, {
+    storageState: { cookies: [], origins: [] },
+    viewport: use.viewport ?? undefined,
+    colorScheme: use.colorScheme ?? undefined,
+    isMobile: use.isMobile,
+    hasTouch: use.hasTouch,
+    userAgent: use.userAgent,
+  });
   try {
     const outside = await stranger.newPage();
     await outside.goto(new URL(new URL(link).pathname, BASE_URL).toString());
@@ -140,7 +185,12 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
     await expect(outside.getByTestId('app-shell')).toHaveCount(0);
     await expectNoPageScroll(outside);
     await shot(outside, info, 'view-link-no-login');
-    const publicPdf = await outside.request.get(await outside.getByTestId('public-pdf').getAttribute('href').then((href) => new URL(href!, BASE_URL).toString()));
+    const publicPdf = await outside.request.get(
+      await outside
+        .getByTestId('public-pdf')
+        .getAttribute('href')
+        .then((href) => new URL(href!, BASE_URL).toString()),
+    );
     expect(publicPdf.ok()).toBe(true);
     expect(drawn(await publicPdf.body())).toContain('$470.63');
   } finally {

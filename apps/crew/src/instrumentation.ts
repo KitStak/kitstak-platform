@@ -8,7 +8,12 @@
  */
 
 export function shouldRunDemoDay(env: Readonly<Record<string, string | undefined>>): boolean {
-  return env.NEXT_RUNTIME === 'nodejs' && env.NODE_ENV === 'development' && env.CREW_DEMO_DAY !== '0' && !env.VERCEL;
+  return (
+    env.NEXT_RUNTIME === 'nodejs' &&
+    env.NODE_ENV === 'development' &&
+    env.CREW_DEMO_DAY !== '0' &&
+    !env.VERCEL
+  );
 }
 
 export async function register(): Promise<void> {

@@ -37,7 +37,10 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | null): Promise<T | null> {
+async function withStore<T>(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T> | null,
+): Promise<T | null> {
   const db = await openDb();
   try {
     return await new Promise<T | null>((resolve, reject) => {
@@ -56,7 +59,12 @@ async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectSto
 
 /** Every queued punch for one tablet link, oldest first. */
 export async function readQueue(device: string): Promise<QueuedPunch[]> {
-  const all = ((await withStore<(QueuedPunch & { device: string })[]>('readonly', (store) => store.getAll() as IDBRequest<(QueuedPunch & { device: string })[]>)) ?? []).filter((row) => row.device === device);
+  const all = (
+    (await withStore<(QueuedPunch & { device: string })[]>(
+      'readonly',
+      (store) => store.getAll() as IDBRequest<(QueuedPunch & { device: string })[]>,
+    )) ?? []
+  ).filter((row) => row.device === device);
   return all.sort((a, b) => a.createdAt - b.createdAt || a.deviceTime.localeCompare(b.deviceTime));
 }
 
@@ -106,7 +114,9 @@ export async function hashBadgeText(value: string): Promise<string> {
 /** The PIN sealed with the tablet's public key (RSA OAEP, SHA-256), base64. */
 export async function sealPin(publicKeyBase64: string, pin: string): Promise<string> {
   const der = Uint8Array.from(atob(publicKeyBase64), (char) => char.charCodeAt(0));
-  const key = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  const key = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, [
+    'encrypt',
+  ]);
   const sealed = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(pin));
   let text = '';
   for (const byte of new Uint8Array(sealed)) text += String.fromCharCode(byte);
@@ -135,8 +145,16 @@ export async function kioskPost<T>(token: string, path: string, body: unknown, t
       cache: 'no-store',
       signal: controller.signal,
     });
-    const json = (await response.json().catch(() => null)) as { data?: T; error?: { code: string; message: string } } | null;
-    if (!response.ok || !json || json.error) throw new KioskHttpError(response.status, json?.error?.code ?? 'INTERNAL', json?.error?.message ?? 'Something went wrong.');
+    const json = (await response.json().catch(() => null)) as {
+      data?: T;
+      error?: { code: string; message: string };
+    } | null;
+    if (!response.ok || !json || json.error)
+      throw new KioskHttpError(
+        response.status,
+        json?.error?.code ?? 'INTERNAL',
+        json?.error?.message ?? 'Something went wrong.',
+      );
     return json.data as T;
   } catch (error) {
     if (error instanceof KioskHttpError) throw error;

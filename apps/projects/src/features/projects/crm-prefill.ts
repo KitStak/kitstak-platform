@@ -24,7 +24,15 @@ export function crmPrefillPatch(
   return {
     ...(state.nameInput === null && name ? { name } : {}),
     ...(state.customer === null && prefill.customer
-      ? { customer: { type: 'core_customer', id: prefill.customer.id, title: prefill.customer.title, status: null, url: null } }
+      ? {
+          customer: {
+            type: 'core_customer',
+            id: prefill.customer.id,
+            title: prefill.customer.title,
+            status: null,
+            url: null,
+          },
+        }
       : {}),
   };
 }

@@ -3,7 +3,12 @@
  * label planning (new labels with semantic auto colors).
  */
 import { LABEL_COLORS, type LabelColor } from '@/server/db/schema/column-types';
-import { cellValueSchemaFor, type ColumnType, type Label, type StoredCellValue } from '@/server/db/schema/cell-values';
+import {
+  cellValueSchemaFor,
+  type ColumnType,
+  type Label,
+  type StoredCellValue,
+} from '@/server/db/schema/cell-values';
 import {
   parseBoolean,
   parseCurrency,
@@ -24,14 +29,37 @@ function labelsOf(settings: unknown): Label[] {
 }
 
 const SEMANTIC: readonly [RegExp, LabelColor, boolean][] = [
-  [/^(done|complete(d)?|won|closed won|finished|resolved|active|approved|paid|qualified|yes|customer|live|shipped)$/i, 'green', true],
-  [/^(stuck|blocked|lost|closed lost|failed|rejected|cancel(l)?ed|churned|overdue|high|critical|urgent)$/i, 'red', false],
-  [/^(working on it|in progress|working|pending|on hold|negotiation|medium|review|in review|contacted)$/i, 'orange', false],
+  [
+    /^(done|complete(d)?|won|closed won|finished|resolved|active|approved|paid|qualified|yes|customer|live|shipped)$/i,
+    'green',
+    true,
+  ],
+  [
+    /^(stuck|blocked|lost|closed lost|failed|rejected|cancel(l)?ed|churned|overdue|high|critical|urgent)$/i,
+    'red',
+    false,
+  ],
+  [
+    /^(working on it|in progress|working|pending|on hold|negotiation|medium|review|in review|contacted)$/i,
+    'orange',
+    false,
+  ],
   [/^(new|open|to do|todo|not started|lead|discovery|low|prospect|backlog)$/i, 'blue', false],
 ];
 
 const AUTO_ORDER: readonly LabelColor[] = [
-  'blue', 'purple', 'teal', 'pink', 'sky', 'indigo', 'lime', 'berry', 'peach', 'brown', 'dark-blue', 'yellow',
+  'blue',
+  'purple',
+  'teal',
+  'pink',
+  'sky',
+  'indigo',
+  'lime',
+  'berry',
+  'peach',
+  'brown',
+  'dark-blue',
+  'yellow',
 ];
 
 /** Deterministic short id (FNV-1a) so previews and the import agree on new label ids. */
@@ -60,7 +88,11 @@ export interface LabelPlan {
 export function planLabels(
   existingSettings: unknown,
   values: readonly string[],
-  options: { readonly isStatus: boolean; readonly max?: number; readonly idFactory?: (name: string) => string },
+  options: {
+    readonly isStatus: boolean;
+    readonly max?: number;
+    readonly idFactory?: (name: string) => string;
+  },
 ): LabelPlan {
   const existing = labelsOf(existingSettings);
   const byName = new Set(existing.map((label) => label.name.trim().toLowerCase()));
@@ -76,7 +108,9 @@ export function planLabels(
     const semantic = SEMANTIC.find(([pattern]) => pattern.test(name));
     let color: LabelColor | undefined = semantic?.[1];
     if (!color || (used.has(color) && !semantic)) {
-      color = AUTO_ORDER.find((candidate) => !used.has(candidate)) ?? LABEL_COLORS[(position * 5) % LABEL_COLORS.length];
+      color =
+        AUTO_ORDER.find((candidate) => !used.has(candidate)) ??
+        LABEL_COLORS[(position * 5) % LABEL_COLORS.length];
     }
     used.add(color);
     byName.add(name.toLowerCase());
@@ -129,7 +163,10 @@ function findLabel(column: TargetColumn, name: string): Label | undefined {
 /** The shared schema factory builds a new schema per call; reuse one per type (hot path). */
 const schemaCache = new Map<ColumnType, ReturnType<typeof cellValueSchemaFor>>();
 
-function validateCached(type: ColumnType, value: unknown): { ok: true; value: StoredCellValue | null } | { ok: false } {
+function validateCached(
+  type: ColumnType,
+  value: unknown,
+): { ok: true; value: StoredCellValue | null } | { ok: false } {
   let schema = schemaCache.get(type);
   if (!schema) {
     schema = cellValueSchemaFor(type);
@@ -161,7 +198,10 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
     }
     case 'people': {
       const ids: string[] = [];
-      for (const part of value.split(/[,;]/).map((entry) => entry.trim()).filter(Boolean)) {
+      for (const part of value
+        .split(/[,;]/)
+        .map((entry) => entry.trim())
+        .filter(Boolean)) {
         const id = ctx.matchMember(parseEmail(part)?.email ?? part);
         if (!id) return fail(`No teammate matches "${part}"`);
         if (!ids.includes(id)) ids.push(id);
@@ -177,7 +217,9 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
       const from = parseDate(parts[0] ?? '', ctx.dateOrder);
       const to = parseDate(parts[1] ?? parts[0] ?? '', ctx.dateOrder);
       if (!from || !to) return fail(`"${value}" isn't a date range we recognize`);
-      return from.date <= to.date ? ok({ from: from.date, to: to.date }) : ok({ from: to.date, to: from.date });
+      return from.date <= to.date
+        ? ok({ from: from.date, to: to.date })
+        : ok({ from: to.date, to: from.date });
     }
     case 'number': {
       const number = parseNumber(value) ?? parseCurrency(value)?.amount ?? null;
@@ -191,7 +233,8 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
     case 'currency': {
       const parsed = parseCurrency(value);
       if (!parsed) return fail(`"${value}" isn't an amount`);
-      const fallback = ctx.rowCurrency ?? (column.settings as { currency?: string } | null)?.currency ?? ctx.currency;
+      const fallback =
+        ctx.rowCurrency ?? (column.settings as { currency?: string } | null)?.currency ?? ctx.currency;
       return ok({ amount: parsed.amount, currency: parsed.currency ?? fallback });
     }
     case 'email': {
@@ -207,7 +250,10 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
       return url ? ok({ url }) : fail(`"${value}" isn't a web address`);
     }
     case 'tags': {
-      const tags = [...new Set(splitList(value).map((tag) => tag.replace(/^#/, '').slice(0, 64)))].slice(0, 100);
+      const tags = [...new Set(splitList(value).map((tag) => tag.replace(/^#/, '').slice(0, 64)))].slice(
+        0,
+        100,
+      );
       return ok({ tags });
     }
     case 'checkbox': {

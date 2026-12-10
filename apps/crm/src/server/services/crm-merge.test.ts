@@ -1,13 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { buildPrimaryPatch, isEmptyValue, type MergeColumn } from './crm-merge';
 
-const col = (key: string, type = 'text', settings: unknown = {}): MergeColumn => ({ key, title: key.toUpperCase(), type, scope: 'item', settings });
+const col = (key: string, type = 'text', settings: unknown = {}): MergeColumn => ({
+  key,
+  title: key.toUpperCase(),
+  type,
+  scope: 'item',
+  settings,
+});
 
-const columns = [col('name'), col('email', 'email'), col('title'), col('phone', 'phone'), col('deals', 'connect_boards'), col('formula', 'formula')];
+const columns = [
+  col('name'),
+  col('email', 'email'),
+  col('title'),
+  col('phone', 'phone'),
+  col('deals', 'connect_boards'),
+  col('formula', 'formula'),
+];
 
 describe('buildPrimaryPatch', () => {
-  const primary = { id: 'p', values: { email: { email: 'a@acme.com' }, title: 'CTO', deals: { itemIds: ['d1'] } } };
-  const dup = { id: 'x', values: { email: { email: 'ann@acme.com' }, title: 'VP', phone: { phone: '+1' }, deals: { itemIds: ['d2', 'p'] }, formula: 1 } };
+  const primary = {
+    id: 'p',
+    values: { email: { email: 'a@acme.com' }, title: 'CTO', deals: { itemIds: ['d1'] } },
+  };
+  const dup = {
+    id: 'x',
+    values: {
+      email: { email: 'ann@acme.com' },
+      title: 'VP',
+      phone: { phone: '+1' },
+      deals: { itemIds: ['d2', 'p'] },
+      formula: 1,
+    },
+  };
 
   it('keeps the primary values and fills only empty fields by default', () => {
     const { patch, filled } = buildPrimaryPatch(columns, primary, [dup]);
@@ -24,7 +49,9 @@ describe('buildPrimaryPatch', () => {
 
   it('never points relations at merged-away records and respects single-link columns', () => {
     const single = [col('account', 'connect_boards', { allowMultiple: false })];
-    const { patch } = buildPrimaryPatch(single, { id: 'p', values: {} }, [{ id: 'x', values: { account: { itemIds: ['a1', 'a2', 'x'] } } }]);
+    const { patch } = buildPrimaryPatch(single, { id: 'p', values: {} }, [
+      { id: 'x', values: { account: { itemIds: ['a1', 'a2', 'x'] } } },
+    ]);
     expect(patch).toEqual({ account: { itemIds: ['a1'] } });
   });
 

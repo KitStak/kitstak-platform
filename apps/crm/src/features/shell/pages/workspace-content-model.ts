@@ -5,9 +5,31 @@ export type ContentType = 'all' | 'board' | 'dashboard' | 'folder';
 export type ContentSort = 'updated' | 'name' | 'type';
 
 export type ContentRow =
-  | { readonly type: 'board'; readonly id: string; readonly name: string; readonly folderName: string | null; readonly updatedAt: string | null; readonly board: BoardSummaryDto }
-  | { readonly type: 'dashboard'; readonly id: string; readonly name: string; readonly folderName: null; readonly updatedAt: null; readonly dashboard: DashboardSummaryDto }
-  | { readonly type: 'folder'; readonly id: string; readonly name: string; readonly folderName: string | null; readonly updatedAt: null; readonly folder: FolderDto; readonly childCount: number };
+  | {
+      readonly type: 'board';
+      readonly id: string;
+      readonly name: string;
+      readonly folderName: string | null;
+      readonly updatedAt: string | null;
+      readonly board: BoardSummaryDto;
+    }
+  | {
+      readonly type: 'dashboard';
+      readonly id: string;
+      readonly name: string;
+      readonly folderName: null;
+      readonly updatedAt: null;
+      readonly dashboard: DashboardSummaryDto;
+    }
+  | {
+      readonly type: 'folder';
+      readonly id: string;
+      readonly name: string;
+      readonly folderName: string | null;
+      readonly updatedAt: null;
+      readonly folder: FolderDto;
+      readonly childCount: number;
+    };
 
 const TYPE_ORDER: Readonly<Record<ContentRow['type'], number>> = { folder: 0, board: 1, dashboard: 2 };
 
@@ -18,37 +40,31 @@ export function contentRows(tree: WorkspaceTreeDto): ContentRow[] {
     boards.filter((board) => board.folderId === folderId).length +
     tree.folders.filter((folder) => folder.parentId === folderId).length;
   return [
-    ...tree.folders.map(
-      (folder): ContentRow => ({
-        type: 'folder',
-        id: folder.id,
-        name: folder.name,
-        folderName: folder.parentId ? (folderName.get(folder.parentId) ?? null) : null,
-        updatedAt: null,
-        folder,
-        childCount: childCount(folder.id),
-      }),
-    ),
-    ...boards.map(
-      (board): ContentRow => ({
-        type: 'board',
-        id: board.id,
-        name: board.name,
-        folderName: board.folderId ? (folderName.get(board.folderId) ?? null) : null,
-        updatedAt: board.updatedAt,
-        board,
-      }),
-    ),
-    ...tree.dashboards.map(
-      (dashboard): ContentRow => ({
-        type: 'dashboard',
-        id: dashboard.id,
-        name: dashboard.name,
-        folderName: null,
-        updatedAt: null,
-        dashboard,
-      }),
-    ),
+    ...tree.folders.map((folder): ContentRow => ({
+      type: 'folder',
+      id: folder.id,
+      name: folder.name,
+      folderName: folder.parentId ? (folderName.get(folder.parentId) ?? null) : null,
+      updatedAt: null,
+      folder,
+      childCount: childCount(folder.id),
+    })),
+    ...boards.map((board): ContentRow => ({
+      type: 'board',
+      id: board.id,
+      name: board.name,
+      folderName: board.folderId ? (folderName.get(board.folderId) ?? null) : null,
+      updatedAt: board.updatedAt,
+      board,
+    })),
+    ...tree.dashboards.map((dashboard): ContentRow => ({
+      type: 'dashboard',
+      id: dashboard.id,
+      name: dashboard.name,
+      folderName: null,
+      updatedAt: null,
+      dashboard,
+    })),
   ];
 }
 
@@ -99,7 +115,8 @@ export function filterAndSort(
       (!q || row.name.toLowerCase().includes(q)) &&
       (!options.folderId || parentFolderId(row) === options.folderId),
   );
-  const byName = (a: ContentRow, b: ContentRow) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const byName = (a: ContentRow, b: ContentRow) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   return [...filtered].sort((a, b) => {
     if (options.sort === 'name') return byName(a, b);
     if (options.sort === 'type') return TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || byName(a, b);

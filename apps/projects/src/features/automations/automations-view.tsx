@@ -65,7 +65,15 @@ import { RecordRecipes } from './record-recipes';
 import { LocalTime } from '@/features/task/local-time';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
 import { AutomationBuilder, blankDraft, draftFromRule, type AutomationDraft } from './automation-builder';
-import { RECIPES, RECIPE_CATEGORIES, actsOnBuilds, buildWords, triggerOption, type Recipe, type RecipeCategory } from './catalog';
+import {
+  RECIPES,
+  RECIPE_CATEGORIES,
+  actsOnBuilds,
+  buildWords,
+  triggerOption,
+  type Recipe,
+  type RecipeCategory,
+} from './catalog';
 import { RunHistoryList, useRunHistory, type RunFilter } from './run-history';
 import { hasRunHistory } from './run-history-model';
 
@@ -78,7 +86,11 @@ type StateFilter = 'all' | 'on' | 'off';
 const STATE_FILTERS: readonly StateFilter[] = ['all', 'on', 'off'];
 const RUN_FILTERS: readonly RunFilter[] = ['all', 'success', 'failed'];
 
-function pickParam<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
+function pickParam<T extends string>(
+  value: string | null | undefined,
+  allowed: readonly T[],
+  fallback: T,
+): T {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
@@ -183,7 +195,12 @@ function RuleCard({
 }: {
   readonly rule: AutomationRow;
   /** The project or program the rule works in. */
-  readonly project?: { readonly name: string; readonly icon: string | null; readonly color: string | null; readonly isProgram?: boolean };
+  readonly project?: {
+    readonly name: string;
+    readonly icon: string | null;
+    readonly color: string | null;
+    readonly isProgram?: boolean;
+  };
   readonly lastRun?: AutomationRunRowDTO;
   readonly canEdit: boolean;
   readonly onToggle: (enabled: boolean) => void;
@@ -324,7 +341,10 @@ export function AutomationsView({
   const { can, integrations, user } = useShell();
   const { params, set } = useUrlState();
   const programsQuery = usePrograms();
-  const programs = useMemo(() => (programsQuery.data ?? []).filter((program) => !program.archivedAt), [programsQuery.data]);
+  const programs = useMemo(
+    () => (programsQuery.data ?? []).filter((program) => !program.archivedAt),
+    [programsQuery.data],
+  );
   const tab = (
     ['rules', 'recipes', 'apps', 'history'].includes(params?.get('tab') ?? '') ? params?.get('tab') : 'rules'
   ) as Tab;
@@ -353,7 +373,9 @@ export function AutomationsView({
     () =>
       new Map<string, { name: string; icon: string | null; color: string | null; isProgram?: boolean }>([
         ...projects.map((p) => [p.id, p] as const),
-        ...programs.map((p) => [p.id, { name: p.name, icon: p.icon, color: p.color, isProgram: true }] as const),
+        ...programs.map(
+          (p) => [p.id, { name: p.name, icon: p.icon, color: p.color, isProgram: true }] as const,
+        ),
       ]),
     [programs, projects],
   );
@@ -366,7 +388,8 @@ export function AutomationsView({
   const canEditRule = useCallback(
     (rule: AutomationDTO) =>
       rule.projectId
-        ? editableProjects.some((p) => p.id === rule.projectId) || editablePrograms.some((p) => p.id === rule.projectId)
+        ? editableProjects.some((p) => p.id === rule.projectId) ||
+          editablePrograms.some((p) => p.id === rule.projectId)
         : canManageGlobal,
     [canManageGlobal, editablePrograms, editableProjects],
   );
@@ -405,7 +428,8 @@ export function AutomationsView({
     if (
       projectFilter !== 'all' &&
       projectFilter !== 'workspace' &&
-      (editableProjects.some((p) => p.id === projectFilter) || editablePrograms.some((p) => p.id === projectFilter))
+      (editableProjects.some((p) => p.id === projectFilter) ||
+        editablePrograms.some((p) => p.id === projectFilter))
     )
       return projectFilter;
     if (canManageGlobal) return null;
@@ -578,7 +602,11 @@ export function AutomationsView({
         <Tabs value={tab} onValueChange={(value) => set({ tab: value === 'rules' ? null : value })}>
           <div className="-mx-1 overflow-x-auto px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]">
             <TabsList aria-label="Automations sections" className="min-w-max [&>button]:whitespace-nowrap">
-              <TabsTrigger value="rules" count={rulesEmpty ? undefined : list.length} data-testid="automations-tab-rules">
+              <TabsTrigger
+                value="rules"
+                count={rulesEmpty ? undefined : list.length}
+                data-testid="automations-tab-rules"
+              >
                 Your automations
               </TabsTrigger>
               <TabsTrigger value="recipes" data-testid="automations-tab-recipes">
@@ -647,8 +675,20 @@ export function AutomationsView({
           <div className="flex flex-col gap-4">
             {showRunsTile || stoppedThisWeek > 0 ? (
               <StatRow label="Automation totals">
-                {showRunsTile ? <StatTile label="Runs in the last 7 days" value={runsThisWeek.length} href={routes.automations({ tab: 'history' })} /> : null}
-                {stoppedThisWeek > 0 ? <StatTile label="Stopped with a problem" value={stoppedThisWeek} href={routes.automations({ tab: 'history', result: 'failed' })} /> : null}
+                {showRunsTile ? (
+                  <StatTile
+                    label="Runs in the last 7 days"
+                    value={runsThisWeek.length}
+                    href={routes.automations({ tab: 'history' })}
+                  />
+                ) : null}
+                {stoppedThisWeek > 0 ? (
+                  <StatTile
+                    label="Stopped with a problem"
+                    value={stoppedThisWeek}
+                    href={routes.automations({ tab: 'history', result: 'failed' })}
+                  />
+                ) : null}
               </StatRow>
             ) : null}
             {showFilters ? (

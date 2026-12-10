@@ -64,26 +64,22 @@ beforeAll(async () => {
         .returning({ id: schema.products.id })
     )[0].id;
     if (i % 3 === 0)
-      await w.db
-        .insert(schema.inventory)
-        .values({
-          warehouseId: w.warehouseId,
-          locationId: loc,
-          clientId: w.clientId,
-          productId: pid,
-          onHand: 5,
-          receivedAt: '2026-01-01',
-        });
-    await w.db
-      .insert(schema.productListings)
-      .values({
-        channelConnectionId: channelId,
+      await w.db.insert(schema.inventory).values({
+        warehouseId: w.warehouseId,
+        locationId: loc,
         clientId: w.clientId,
-        sellerSku: i % 2 ? sku : `SHOP-${i}`,
-        channelProductId: `gid-${i}`,
-        name: `Listing ${i}`,
-        productId: i % 2 ? pid : null,
+        productId: pid,
+        onHand: 5,
+        receivedAt: '2026-01-01',
       });
+    await w.db.insert(schema.productListings).values({
+      channelConnectionId: channelId,
+      clientId: w.clientId,
+      sellerSku: i % 2 ? sku : `SHOP-${i}`,
+      channelProductId: `gid-${i}`,
+      name: `Listing ${i}`,
+      productId: i % 2 ? pid : null,
+    });
   }
   await dbRun(w.db, sql`COMMIT`);
 }, 120_000);

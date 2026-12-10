@@ -19,30 +19,63 @@ const engineTask: EngineTask = {
   parentTaskId: null,
 };
 
-function link(taskId: string, targetType: IntegrationLinkDTO['targetType'], targetId: string, status: string | null, title = 'Record'): IntegrationLinkDTO {
-  return { id: `${taskId}-${targetId}`, projectId: null, taskId, targetType, targetId, title, status, url: null, cachedAt: null, meta: {} };
+function link(
+  taskId: string,
+  targetType: IntegrationLinkDTO['targetType'],
+  targetId: string,
+  status: string | null,
+  title = 'Record',
+): IntegrationLinkDTO {
+  return {
+    id: `${taskId}-${targetId}`,
+    projectId: null,
+    taskId,
+    targetType,
+    targetId,
+    title,
+    status,
+    url: null,
+    cachedAt: null,
+    meta: {},
+  };
 }
 
 const task = (id: string) => ({ id }) as TaskSummary;
 
 describe('automation inbox headline', () => {
   it('says what happened, not the rule name', () => {
-    expect(automationEventHeadline({ type: 'status_changed', task: engineTask }, 'QAA-3 Assign storage locations')).toBe('QAA-3 Assign storage locations was marked done');
-    expect(automationEventHeadline({ type: 'overdue', task: engineTask }, 'OPS-7 Fix the dock leveler')).toBe('OPS-7 Fix the dock leveler is overdue');
+    expect(
+      automationEventHeadline({ type: 'status_changed', task: engineTask }, 'QAA-3 Assign storage locations'),
+    ).toBe('QAA-3 Assign storage locations was marked done');
+    expect(automationEventHeadline({ type: 'overdue', task: engineTask }, 'OPS-7 Fix the dock leveler')).toBe(
+      'OPS-7 Fix the dock leveler is overdue',
+    );
   });
 });
 
 describe('cross-app recipes', () => {
   it('reads as a plain sentence', () => {
-    expect(describeRecordTrigger('crm_deal_won', { templateId: 'builtin:client-onboarding' }, { template: 'Client onboarding' })).toBe(
-      'When a CRM deal is won, create a project from Client onboarding',
-    );
-    expect(describeRecordTrigger('wms_receipt_discrepancy', { projectId: 'p' }, { project: 'Warehouse operations', person: 'Renata' })).toBe(
-      'When a WMS receipt has discrepancies, create an urgent task for Renata in Warehouse operations',
-    );
-    expect(describeRecordTrigger('wms_count_variance', { projectId: 'p', thresholdPercent: 1.5 }, { project: 'Ops' })).toBe(
-      'When a cycle count variance is over 1.5%, open a task in Ops',
-    );
+    expect(
+      describeRecordTrigger(
+        'crm_deal_won',
+        { templateId: 'builtin:client-onboarding' },
+        { template: 'Client onboarding' },
+      ),
+    ).toBe('When a CRM deal is won, create a project from Client onboarding');
+    expect(
+      describeRecordTrigger(
+        'wms_receipt_discrepancy',
+        { projectId: 'p' },
+        { project: 'Warehouse operations', person: 'Renata' },
+      ),
+    ).toBe('When a WMS receipt has discrepancies, create an urgent task for Renata in Warehouse operations');
+    expect(
+      describeRecordTrigger(
+        'wms_count_variance',
+        { projectId: 'p', thresholdPercent: 1.5 },
+        { project: 'Ops' },
+      ),
+    ).toBe('When a cycle count variance is over 1.5%, open a task in Ops');
   });
 
   it('library copy has no em dashes or double dashes', () => {

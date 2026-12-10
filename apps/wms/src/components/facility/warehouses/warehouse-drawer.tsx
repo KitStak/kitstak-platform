@@ -475,7 +475,11 @@ function Body({
           title="This warehouse is not in your plan yet"
           action={
             planLimit.href ? (
-              <Button size="sm" data-testid="plan-warehouse-add" onClick={() => window.location.assign(planLimit.href ?? '/')}>
+              <Button
+                size="sm"
+                data-testid="plan-warehouse-add"
+                onClick={() => window.location.assign(planLimit.href ?? '/')}
+              >
                 Add to my plan
               </Button>
             ) : undefined

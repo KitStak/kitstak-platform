@@ -4,4 +4,6 @@ import { apiRoute } from '@/server/http/api';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = apiRoute(async ({ ctx, searchParams }) => readTimesheet(ctx, { siteId: searchParams.get('site'), week: searchParams.get('week') }));
+export const GET = apiRoute(async ({ ctx, searchParams }) =>
+  readTimesheet(ctx, { siteId: searchParams.get('site'), week: searchParams.get('week') }),
+);

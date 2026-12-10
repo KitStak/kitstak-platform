@@ -5,7 +5,19 @@
  */
 
 /** Words that say what kind of company it is, not which one. They do not tell two clients apart. */
-const FILLER = new Set(['the', 'inc', 'incorporated', 'llc', 'ltd', 'limited', 'co', 'corp', 'corporation', 'company', 'and']);
+const FILLER = new Set([
+  'the',
+  'inc',
+  'incorporated',
+  'llc',
+  'ltd',
+  'limited',
+  'co',
+  'corp',
+  'corporation',
+  'company',
+  'and',
+]);
 
 /** The words of a name, lower case, with no marks and no company filler: "Acme Foods, Inc." gives ["acme", "foods"]. */
 export function clientNameWords(name: string): string[] {
@@ -53,7 +65,8 @@ function editDistance(a: string, b: string, max: number): number {
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       let value = Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, (before[j - 2] ?? 0) + 1);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        value = Math.min(value, (before[j - 2] ?? 0) + 1);
       current.push(value);
       if (value < best) best = value;
     }
@@ -97,7 +110,11 @@ function wordGap(word: NameWord, other: NameWord): number | null {
  * slip off one ("Harbr" for "Harbor").
  */
 function wordsInside(few: readonly NameWord[], many: readonly NameWord[]): boolean {
-  return few.every((word) => many.some((other) => wordGap(word, other) !== null || (word.stem.length >= 3 && other.stem.startsWith(word.stem))));
+  return few.every((word) =>
+    many.some(
+      (other) => wordGap(word, other) !== null || (word.stem.length >= 3 && other.stem.startsWith(word.stem)),
+    ),
+  );
 }
 
 /**
@@ -148,7 +165,10 @@ export interface ClientNameMatch<T extends ClientNameRef> {
 }
 
 /** Sorts typed text against the client list: the exact client, or the ones it looks like. */
-export function matchClientName<T extends ClientNameRef>(typed: string, clients: readonly T[]): ClientNameMatch<T> {
+export function matchClientName<T extends ClientNameRef>(
+  typed: string,
+  clients: readonly T[],
+): ClientNameMatch<T> {
   const text = typed.trim().toLowerCase();
   if (!text) return { exact: null, lookAlikes: [] };
   const exact =
@@ -184,13 +204,21 @@ export function clientNotPickedMessage(typed: string): string {
 }
 
 /** The message for the text in a client box, or null when it names a client or a confirmed new one. */
-export function clientBoxProblem<T extends ClientNameRef>(choice: { readonly text: string; readonly clientId: string | null; readonly createNew: boolean }, clients: readonly T[]): string | null {
+export function clientBoxProblem<T extends ClientNameRef>(
+  choice: { readonly text: string; readonly clientId: string | null; readonly createNew: boolean },
+  clients: readonly T[],
+): string | null {
   const typed = choice.text.trim();
   if (!typed) return CLIENT_NEEDED;
   if (choice.clientId || choice.createNew) return null;
   const found = matchClientName(typed, clients);
   if (found.exact) return null;
-  return found.lookAlikes.length > 0 ? clientLookAlikeMessage(typed, found.lookAlikes.map((item) => item.name)) : clientNotPickedMessage(typed);
+  return found.lookAlikes.length > 0
+    ? clientLookAlikeMessage(
+        typed,
+        found.lookAlikes.map((item) => item.name),
+      )
+    : clientNotPickedMessage(typed);
 }
 
 /** "A", "A or B", "A, B or C": the look-alikes as words for a message. At most three are named. */

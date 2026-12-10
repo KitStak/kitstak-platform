@@ -3,7 +3,17 @@
  * labels and custom field definitions.
  */
 import { sql } from 'drizzle-orm';
-import { boolean, date, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import {
   CUSTOM_FIELD_TYPES,
   PROJECT_HEALTHS,
@@ -66,7 +76,10 @@ export const projects = pmSchema.table(
     /** Last issued task number (tasks.number = ++task_seq, atomically). */
     taskSeq: integer('task_seq').notNull().default(0),
     position: text('position').notNull(),
-    settings: jsonb('settings').$type<ProjectSettings>().notNull().default(sql`'{}'::jsonb`),
+    settings: jsonb('settings')
+      .$type<ProjectSettings>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     completedAt: tstz('completed_at'),
     archivedAt: tstz('archived_at'),
     createdBy: uuid('created_by'),
@@ -75,12 +88,18 @@ export const projects = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    uniqueIndex('projects_org_key_live_unique').on(t.orgId, t.key).where(sql`${t.deletedAt} IS NULL`),
-    index('projects_org_idx').on(t.orgId).where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex('projects_org_key_live_unique')
+      .on(t.orgId, t.key)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('projects_org_idx')
+      .on(t.orgId)
+      .where(sql`${t.deletedAt} IS NULL`),
     index('projects_space_idx').on(t.spaceId),
     index('projects_crm_item_idx').on(t.crmItemId),
     index('projects_crm_customer_idx').on(t.crmCustomerId),
-    index('projects_org_kind_idx').on(t.orgId, t.kind).where(sql`${t.deletedAt} IS NULL`),
+    index('projects_org_kind_idx')
+      .on(t.orgId, t.kind)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -187,7 +206,10 @@ export const customFields = pmSchema.table(
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     type: text('type', { enum: CUSTOM_FIELD_TYPES }).notNull(),
-    config: jsonb('config').$type<CustomFieldConfig>().notNull().default(sql`'{}'::jsonb`),
+    config: jsonb('config')
+      .$type<CustomFieldConfig>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     description: text('description'),
     required: boolean('required').notNull().default(false),
     position: text('position').notNull(),

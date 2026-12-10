@@ -145,17 +145,15 @@ describe('honest live badges', () => {
         .values({ connectionId: demo.id, method: 'Download Orders', status: 'Active', intervalMinutes: 15 })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.channelRuns)
-      .values({
-        methodId: m.id,
-        connectionId: demo.id,
-        method: 'Download Orders',
-        status: 'Successful',
-        successCount: 3,
-        totalCount: 3,
-        startedAt: '2026-11-10T00:00:00Z',
-      });
+    await w.db.insert(schema.channelRuns).values({
+      methodId: m.id,
+      connectionId: demo.id,
+      method: 'Download Orders',
+      status: 'Successful',
+      successCount: 3,
+      totalCount: 3,
+      startedAt: '2026-11-10T00:00:00Z',
+    });
     expect((await verifiedLiveProviders(w.db)).channels.has('shopify')).toBe(false);
 
     const live = (
@@ -178,17 +176,15 @@ describe('honest live badges', () => {
         .values({ connectionId: live.id, method: 'Download Orders', status: 'Active', intervalMinutes: 15 })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.channelRuns)
-      .values({
-        methodId: m2.id,
-        connectionId: live.id,
-        method: 'Download Orders',
-        status: 'Successful',
-        successCount: 1,
-        totalCount: 1,
-        startedAt: '2026-11-10T00:00:00Z',
-      });
+    await w.db.insert(schema.channelRuns).values({
+      methodId: m2.id,
+      connectionId: live.id,
+      method: 'Download Orders',
+      status: 'Successful',
+      successCount: 1,
+      totalCount: 1,
+      startedAt: '2026-11-10T00:00:00Z',
+    });
     expect((await verifiedLiveProviders(w.db)).channels.has('shopify')).toBe(true);
     expect((await verifiedLiveProviders(w.db)).carriers.size).toBe(0);
   });

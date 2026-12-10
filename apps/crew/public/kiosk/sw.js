@@ -38,7 +38,8 @@ async function precache(urls) {
       jobs.push(
         (async () => {
           const fresh = await fetch(new Request(key, { credentials: 'same-origin', cache: 'reload' }));
-          if (fresh.ok && (fresh.headers.get('content-type') ?? '').includes('text/html')) await cache.put(key, fresh);
+          if (fresh.ok && (fresh.headers.get('content-type') ?? '').includes('text/html'))
+            await cache.put(key, fresh);
         })(),
       );
     } else if (isAppFile(url)) {
@@ -76,7 +77,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key.startsWith('crew-kiosk-') && key !== CACHE).map((key) => caches.delete(key)));
+      await Promise.all(
+        keys.filter((key) => key.startsWith('crew-kiosk-') && key !== CACHE).map((key) => caches.delete(key)),
+      );
       await self.clients.claim();
     })(),
   );
@@ -100,7 +103,10 @@ self.addEventListener('fetch', (event) => {
         } catch {
           const kept = await cache.match(request, { ignoreVary: true, ignoreSearch: false });
           if (kept) return kept;
-          return new Response('<!doctype html><meta charset="utf-8"><title>Time clock</title><body style="font:24px system-ui;padding:48px">No network yet. This tablet has not opened the time clock online before.</body>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+          return new Response(
+            '<!doctype html><meta charset="utf-8"><title>Time clock</title><body style="font:24px system-ui;padding:48px">No network yet. This tablet has not opened the time clock online before.</body>',
+            { headers: { 'content-type': 'text/html; charset=utf-8' } },
+          );
         }
       })(),
     );

@@ -101,7 +101,8 @@ function CreateTaskForm({
   const projects = useMemo(() => options.data?.projects ?? [], [options.data?.projects]);
   // Until the user picks: the project this record is linked to (if they can add tasks to it),
   // otherwise the most recently used project.
-  const linkedDefault = (linkedProjectIds ?? []).find((id) => projects.some((entry) => entry.id === id)) ?? null;
+  const linkedDefault =
+    (linkedProjectIds ?? []).find((id) => projects.some((entry) => entry.id === id)) ?? null;
   const projectId = chosenProjectId ?? linkedDefault ?? projects[0]?.id ?? null;
 
   const project: WritableProject | undefined = projects.find((entry) => entry.id === projectId);

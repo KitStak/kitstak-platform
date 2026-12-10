@@ -22,8 +22,18 @@ export interface Placement {
 }
 
 export type TreeMove =
-  | { readonly type: 'board'; readonly id: string; readonly folderId: string | null; readonly placement: Placement }
-  | { readonly type: 'folder'; readonly id: string; readonly parentId: string | null; readonly placement: Placement };
+  | {
+      readonly type: 'board';
+      readonly id: string;
+      readonly folderId: string | null;
+      readonly placement: Placement;
+    }
+  | {
+      readonly type: 'folder';
+      readonly id: string;
+      readonly parentId: string | null;
+      readonly placement: Placement;
+    };
 
 /** Folder rows: top quarter = before, bottom quarter = after, middle = inside. Others: halves. */
 export function dropPositionFor(
@@ -65,9 +75,18 @@ export function resolveDrop(
   position: DropPosition,
 ): TreeMove | null {
   if (active.id === over.id || active.type === 'dashboard') return null;
-  const targetParent = position === 'inside' && over.type === 'folder' ? over.id : over.type === 'dashboard' ? null : over.parentId;
+  const targetParent =
+    position === 'inside' && over.type === 'folder'
+      ? over.id
+      : over.type === 'dashboard'
+        ? null
+        : over.parentId;
   const sameKind = over.type === active.type && position !== 'inside';
-  const placement: Placement = sameKind ? (position === 'before' ? { beforeId: over.id } : { afterId: over.id }) : {};
+  const placement: Placement = sameKind
+    ? position === 'before'
+      ? { beforeId: over.id }
+      : { afterId: over.id }
+    : {};
 
   if (active.type === 'folder') {
     if (isInsideFolder(tree.folders, active.id, targetParent)) return null; // into itself / descendant
@@ -86,7 +105,9 @@ function positionFor(
   siblings: readonly { readonly id: string; readonly position: string }[],
   placement: Placement,
 ): string {
-  const sorted = [...siblings].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+  const sorted = [...siblings].sort((a, b) =>
+    a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
+  );
   const anchorId = placement.beforeId ?? placement.afterId;
   const index = anchorId ? sorted.findIndex((entry) => entry.id === anchorId) : -1;
   if (index < 0) return rankAfter(sorted.at(-1)?.position);
@@ -106,7 +127,9 @@ export function applyMove(tree: WorkspaceTreeDto, move: TreeMove): WorkspaceTree
       ),
     };
   }
-  const siblings = tree.folders.filter((folder) => folder.parentId === move.parentId && folder.id !== move.id);
+  const siblings = tree.folders.filter(
+    (folder) => folder.parentId === move.parentId && folder.id !== move.id,
+  );
   const position = positionFor(siblings, move.placement);
   return {
     ...tree,

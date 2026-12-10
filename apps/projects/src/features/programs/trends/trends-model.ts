@@ -85,7 +85,14 @@ interface ProgramInfo {
   readonly unit: UnitLabel;
 }
 
-function sumLines(id: string, name: string, kind: 'subtotal' | 'total', months: readonly IsoMonth[], lines: readonly TrendsLine[], unit: UnitLabel | null): TrendsLine {
+function sumLines(
+  id: string,
+  name: string,
+  kind: 'subtotal' | 'total',
+  months: readonly IsoMonth[],
+  lines: readonly TrendsLine[],
+  unit: UnitLabel | null,
+): TrendsLine {
   const hidden = lines.some((line) => line.moneyHidden);
   const cells = months.map((month, index) => {
     let units = BigInt(0);
@@ -103,8 +110,13 @@ function sumLines(id: string, name: string, kind: 'subtotal' | 'total', months: 
     name,
     unit,
     cells,
-    totalUnits: fromScaled(lines.reduce((total, line) => total + qty(line.totalUnits), BigInt(0)), 3),
-    totalCents: hidden ? null : lines.reduce((total, line) => total + cents(line.totalCents), BigInt(0)).toString(),
+    totalUnits: fromScaled(
+      lines.reduce((total, line) => total + qty(line.totalUnits), BigInt(0)),
+      3,
+    ),
+    totalCents: hidden
+      ? null
+      : lines.reduce((total, line) => total + cents(line.totalCents), BigInt(0)).toString(),
     moneyHidden: hidden,
   };
 }
@@ -122,7 +134,11 @@ export function trendsTable(data: TrendsDTO, info: ReadonlyMap<string, ProgramIn
       unit,
       cells: data.months.map((month) => {
         const cell = row.cells.find((entry) => entry.month === month);
-        return { month, units: cell?.units ?? '0.000', revenueCents: row.moneyHidden ? null : (cell?.revenueCents ?? '0') };
+        return {
+          month,
+          units: cell?.units ?? '0.000',
+          revenueCents: row.moneyHidden ? null : (cell?.revenueCents ?? '0'),
+        };
       }),
       totalUnits: row.totalUnits,
       totalCents: row.moneyHidden ? null : row.totalCents,
@@ -146,7 +162,17 @@ export function trendsTable(data: TrendsDTO, info: ReadonlyMap<string, ProgramIn
         id: group.id,
         name: group.name,
         programs,
-        subtotal: programs.length > 1 ? sumLines(`subtotal:${group.id}`, `${group.name} total`, 'subtotal', data.months, programs, units.size === 1 ? programs[0]!.unit : null) : null,
+        subtotal:
+          programs.length > 1
+            ? sumLines(
+                `subtotal:${group.id}`,
+                `${group.name} total`,
+                'subtotal',
+                data.months,
+                programs,
+                units.size === 1 ? programs[0]!.unit : null,
+              )
+            : null,
       };
     });
   const byUnit = new Map<string, TrendsLine[]>();
@@ -154,12 +180,25 @@ export function trendsTable(data: TrendsDTO, info: ReadonlyMap<string, ProgramIn
     const key = line.unit?.plural.toLowerCase() ?? '';
     byUnit.set(key, [...(byUnit.get(key) ?? []), line]);
   }
-  const totals = [...byUnit.values()].map((group) => sumLines(`total:${group[0]!.unit?.plural ?? ''}`, byUnit.size > 1 ? `Total ${group[0]!.unit?.plural ?? ''}` : 'Total', 'total', data.months, group, group[0]!.unit));
+  const totals = [...byUnit.values()].map((group) =>
+    sumLines(
+      `total:${group[0]!.unit?.plural ?? ''}`,
+      byUnit.size > 1 ? `Total ${group[0]!.unit?.plural ?? ''}` : 'Total',
+      'total',
+      data.months,
+      group,
+      group[0]!.unit,
+    ),
+  );
   return { months: data.months, groups, totals };
 }
 
 /** "14,172 kits · $29,970", the units or the money alone, by metric. */
-export function cellText(cell: TrendsCell, unit: UnitLabel | null, metric: TrendsMetric): { readonly units: string; readonly money: string | null } {
+export function cellText(
+  cell: TrendsCell,
+  unit: UnitLabel | null,
+  metric: TrendsMetric,
+): { readonly units: string; readonly money: string | null } {
   const units = unit ? unitLabel(cell.units, unit) : fromScaled(qty(cell.units), 0);
   const money = cell.revenueCents === null ? null : formatCents(cell.revenueCents);
   if (metric === 'units' || money === null) return { units, money: null };

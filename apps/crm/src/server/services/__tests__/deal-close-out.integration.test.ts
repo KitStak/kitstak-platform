@@ -26,7 +26,15 @@ describe.skipIf(!available)('a won deal leaves the pipeline (integration)', asyn
     org = fixture.orgs.closeout as TestOrg;
     const owner = await ctxFor(org, 'owner');
     const workspace = await createWorkspace(owner, { name: 'Sales', color: 'blue', kind: 'open' });
-    boardId = (await createBoard(owner, { workspaceId: workspace.id, name: 'Deals', templateId: 'crm-deals', privacy: 'main', withSampleData: false })).id;
+    boardId = (
+      await createBoard(owner, {
+        workspaceId: workspace.id,
+        name: 'Deals',
+        templateId: 'crm-deals',
+        privacy: 'main',
+        withSampleData: false,
+      })
+    ).id;
     const payload = await getBoardPayload(owner, boardId, { limit: 50 });
     groupByTitle = new Map(payload.groups.map((group) => [group.title, group.id]));
   });
@@ -38,8 +46,17 @@ describe.skipIf(!available)('a won deal leaves the pipeline (integration)', asyn
 
   it('goes to 100%, forecasts its full value and moves to Closed won', async () => {
     const owner = await ctxFor(org, 'owner');
-    const deal = await createItem(owner, boardId, { name: 'Glow Co. fulfillment', groupId: groupByTitle.get('This quarter') });
-    await updateItem(owner, deal.id, { values: { stage: { labelId: 'negotiation' }, probability: 80, deal_value: { amount: 22_018, currency: 'USD' } } });
+    const deal = await createItem(owner, boardId, {
+      name: 'Glow Co. fulfillment',
+      groupId: groupByTitle.get('This quarter'),
+    });
+    await updateItem(owner, deal.id, {
+      values: {
+        stage: { labelId: 'negotiation' },
+        probability: 80,
+        deal_value: { amount: 22_018, currency: 'USD' },
+      },
+    });
     const won = await updateItem(owner, deal.id, { values: { stage: { labelId: 'won' } } });
     expect(won.values.probability).toBe(100);
     expect(won.computed.forecast).toEqual({ result: 22_018 });
@@ -48,7 +65,10 @@ describe.skipIf(!available)('a won deal leaves the pipeline (integration)', asyn
 
   it('a lost deal goes to 0% and to Closed lost', async () => {
     const owner = await ctxFor(org, 'owner');
-    const deal = await createItem(owner, boardId, { name: 'Lost one', groupId: groupByTitle.get('This quarter') });
+    const deal = await createItem(owner, boardId, {
+      name: 'Lost one',
+      groupId: groupByTitle.get('This quarter'),
+    });
     await updateItem(owner, deal.id, { values: { probability: 60 } });
     const lost = await updateItem(owner, deal.id, { values: { stage: { labelId: 'lost' } } });
     expect(lost.values.probability).toBe(0);

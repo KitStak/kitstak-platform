@@ -19,7 +19,10 @@ export interface WorkspaceMemberDto {
   readonly role: 'owner' | 'member';
 }
 
-export async function listWorkspaceMembers(ctx: ServiceContext, workspaceId: string): Promise<WorkspaceMemberDto[]> {
+export async function listWorkspaceMembers(
+  ctx: ServiceContext,
+  workspaceId: string,
+): Promise<WorkspaceMemberDto[]> {
   await requireWorkspace(ctx, workspaceId);
   const rows = await ctx.db
     .select({
@@ -40,7 +43,10 @@ export async function listWorkspaceMembers(ctx: ServiceContext, workspaceId: str
 // ------------------------------------------------------------------ member writes (role-preserving)
 
 export const workspaceRoleSchema = z.enum(['owner', 'member']);
-export const addWorkspaceMemberSchema = z.object({ userId: z.uuid(), role: workspaceRoleSchema.default('member') });
+export const addWorkspaceMemberSchema = z.object({
+  userId: z.uuid(),
+  role: workspaceRoleSchema.default('member'),
+});
 export const updateWorkspaceMemberSchema = z.object({ role: workspaceRoleSchema });
 
 /** True when the caller may manage this workspace's members: an org admin/owner or a workspace owner. */
@@ -68,7 +74,12 @@ async function requireMemberManager(tx: ServiceContext, workspaceId: string): Pr
 }
 
 async function announce(tx: ServiceContext, workspaceId: string): Promise<void> {
-  await publish(tx.db, { type: 'workspace.changed', orgId: tx.orgId, ids: [workspaceId], actorId: tx.userId });
+  await publish(tx.db, {
+    type: 'workspace.changed',
+    orgId: tx.orgId,
+    ids: [workspaceId],
+    actorId: tx.userId,
+  });
 }
 
 /** Adds one org member to a workspace (idempotent; an existing row keeps its role). */
@@ -122,7 +133,11 @@ export async function updateWorkspaceMemberRole(
       eq(workspaceMembers.workspaceId, workspaceId),
       eq(workspaceMembers.userId, userId),
     );
-    const [current] = await tx.db.select({ role: workspaceMembers.role }).from(workspaceMembers).where(where).limit(1);
+    const [current] = await tx.db
+      .select({ role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .where(where)
+      .limit(1);
     if (!current) throw new NotFoundError('Workspace member');
     if (current.role === 'owner' && input.role === 'member' && (await ownerCount(tx, workspaceId)) <= 1) {
       throw new BadRequestError('A workspace needs at least one owner');

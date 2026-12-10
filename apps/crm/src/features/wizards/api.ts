@@ -110,7 +110,8 @@ export function useCreateWizardWorkspace(orgId: string) {
 export function useCreateWizardFolder(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateFolderInput) => apiRequest<FolderDto>('/folders', { method: 'POST', orgId, body: input }),
+    mutationFn: (input: CreateFolderInput) =>
+      apiRequest<FolderDto>('/folders', { method: 'POST', orgId, body: input }),
     onError: handledInline,
     onSuccess: (folder) => {
       void queryClient.invalidateQueries({ queryKey: shellKeys.workspaceTree(orgId, folder.workspaceId) });
@@ -136,7 +137,8 @@ export interface DescribedError {
 
 export function describeError(cause: unknown): DescribedError {
   if (cause instanceof ApiClientError) {
-    if (cause.code === 'NETWORK_ERROR') return { message: 'We couldn’t reach KitStak. Check your connection.', retryable: true };
+    if (cause.code === 'NETWORK_ERROR')
+      return { message: 'We couldn’t reach KitStak. Check your connection.', retryable: true };
     return { message: cause.message, retryable: cause.status >= 500 || cause.status === 429 };
   }
   return { message: 'Something went wrong. Please try again.', retryable: true };
@@ -190,7 +192,9 @@ export function useRevokeInvite(orgId: string) {
     onMutate: async (invitationId) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<InvitationDto[]>(key);
-      queryClient.setQueryData<InvitationDto[]>(key, (list = []) => list.filter((row) => row.id !== invitationId));
+      queryClient.setQueryData<InvitationDto[]>(key, (list = []) =>
+        list.filter((row) => row.id !== invitationId),
+      );
       return { previous };
     },
     onError: (_error, _id, context) => {

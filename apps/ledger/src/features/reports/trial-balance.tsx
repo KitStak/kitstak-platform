@@ -3,17 +3,38 @@ import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { Badge, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  Badge,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { trialBalance } from '@/server/domain/reports';
 import type { LedgerPage } from '@/server/page';
 import { formatIsoDate, isIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
-const TYPE_WORDS = { asset: 'Asset', liability: 'Liability', equity: 'Equity', revenue: 'Income', expense: 'Expense' } as const;
+const TYPE_WORDS = {
+  asset: 'Asset',
+  liability: 'Liability',
+  equity: 'Equity',
+  revenue: 'Income',
+  expense: 'Expense',
+} as const;
 
 /** `/reports/trial-balance?asOf=YYYY-MM-DD` (SPEC 4.13): every account with its balance as a debit or a credit. */
-export async function TrialBalancePage({ page, asOf }: { readonly page: LedgerPage; readonly asOf?: string }) {
+export async function TrialBalancePage({
+  page,
+  asOf,
+}: {
+  readonly page: LedgerPage;
+  readonly asOf?: string;
+}) {
   const report = await trialBalance(page.ctx, asOf && isIsoDate(asOf) ? asOf : null);
   return (
     <Page
@@ -25,24 +46,45 @@ export async function TrialBalancePage({ page, asOf }: { readonly page: LedgerPa
             All reports
           </ButtonLink>
           {page.can('export:run') ? (
-            <DownloadLink href={`/api/v1/reports/trial-balance.csv?asOf=${report.asOf}`} icon={<Download aria-hidden className="size-4" />} testId="export-trial-balance">
+            <DownloadLink
+              href={`/api/v1/reports/trial-balance.csv?asOf=${report.asOf}`}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="export-trial-balance"
+            >
               CSV
             </DownloadLink>
           ) : null}
         </div>
       }
     >
-      <form action="/reports/trial-balance" method="get" className="mb-4 flex flex-wrap items-end gap-2 text-sm">
+      <form
+        action="/reports/trial-balance"
+        method="get"
+        className="mb-4 flex flex-wrap items-end gap-2 text-sm"
+      >
         <label className="flex flex-col gap-1 text-xs text-fg-secondary">
           As of (YYYY-MM-DD)
-          <input name="asOf" defaultValue={report.asOf} inputMode="numeric" className="h-8 w-36 rounded-md border border-border-input bg-panel px-2 text-sm text-fg" data-testid="as-of" />
+          <input
+            name="asOf"
+            defaultValue={report.asOf}
+            inputMode="numeric"
+            className="h-8 w-36 rounded-md border border-border-input bg-panel px-2 text-sm text-fg"
+            data-testid="as-of"
+          />
         </label>
-        <button type="submit" className="h-8 rounded-md border border-border-input bg-panel px-3 font-medium text-fg hover:bg-hover">
+        <button
+          type="submit"
+          className="h-8 rounded-md border border-border-input bg-panel px-3 font-medium text-fg hover:bg-hover"
+        >
           Show
         </button>
       </form>
       {report.rows.length === 0 ? (
-        <EmptyState title="No balances yet" description="The trial balance fills in once invoices are sent or entries posted on or before this date." illustration="board" />
+        <EmptyState
+          title="No balances yet"
+          description="The trial balance fills in once invoices are sent or entries posted on or before this date."
+          illustration="board"
+        />
       ) : (
         <Panel bodyClassName="p-0">
           <Table aria-label="Trial balance" data-testid="trial-balance">
@@ -67,7 +109,13 @@ export async function TrialBalancePage({ page, asOf }: { readonly page: LedgerPa
               ))}
               <TableRow>
                 <TableCell className="font-semibold">Total</TableCell>
-                <TableCell>{report.balanced ? <Badge tone="success">Balanced</Badge> : <Badge tone="danger">Does not balance</Badge>}</TableCell>
+                <TableCell>
+                  {report.balanced ? (
+                    <Badge tone="success">Balanced</Badge>
+                  ) : (
+                    <Badge tone="danger">Does not balance</Badge>
+                  )}
+                </TableCell>
                 <TableCell numeric className="font-semibold" data-testid="tb-debit">
                   {formatCents(report.totalDebitCents)}
                 </TableCell>

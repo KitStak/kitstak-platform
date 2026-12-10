@@ -30,7 +30,12 @@ export const BILLING_LINES_DEF: ReportDef = {
     num('amount', 'Amount'),
   ],
   columns: [
-    col('billNumber', 'Bill Number', { width: 170, kind: 'strong', hrefKey: 'billHref', alwaysVisible: true }),
+    col('billNumber', 'Bill Number', {
+      width: 170,
+      kind: 'strong',
+      hrefKey: 'billHref',
+      alwaysVisible: true,
+    }),
     col('client', 'Client', { width: 170 }),
     col('contract', 'Contract', { width: 170 }),
     col('periodStart', 'Period Start', { kind: 'date', width: 130 }),

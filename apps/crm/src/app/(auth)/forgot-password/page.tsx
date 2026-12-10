@@ -13,7 +13,10 @@ export const metadata: Metadata = { title: 'Reset your password' };
  * with no Portal address set.
  */
 export default function ForgotPasswordPage() {
-  const door = portalForgotPasswordUrl(process.env.NEXT_PUBLIC_PORTAL_URL, env.NEXT_PUBLIC_APP_URL ?? env.BETTER_AUTH_URL);
+  const door = portalForgotPasswordUrl(
+    process.env.NEXT_PUBLIC_PORTAL_URL,
+    env.NEXT_PUBLIC_APP_URL ?? env.BETTER_AUTH_URL,
+  );
   if (door) redirect(door);
   return <ForgotForm />;
 }

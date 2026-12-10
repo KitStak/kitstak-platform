@@ -43,7 +43,8 @@ export default async function TemplatesPage({
         </Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-fg">Email templates</h1>
         <p className="mt-1.5 max-w-2xl text-md text-fg-secondary">
-          All {EMAIL_TEMPLATE_IDS.length} emails KitStak sends, with sample data. Nothing here is sent or saved.
+          All {EMAIL_TEMPLATE_IDS.length} emails KitStak sends, with sample data. Nothing here is sent or
+          saved.
         </p>
       </header>
 
@@ -76,11 +77,19 @@ export default async function TemplatesPage({
 
         <Card as="div" className="min-w-0 p-4 sm:p-6">
           <p className="text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase">Subject</p>
-          <h2 data-testid="outbox-subject" className="mt-1 text-lg font-semibold tracking-[-0.01em] break-words text-fg">
+          <h2
+            data-testid="outbox-subject"
+            className="mt-1 text-lg font-semibold tracking-[-0.01em] break-words text-fg"
+          >
             {email.subject}
           </h2>
           <div className="mt-5">
-            <EmailPreview key={template} html={email.html} text={email.text} code={codeIn(template, email.text)} />
+            <EmailPreview
+              key={template}
+              html={email.html}
+              text={email.text}
+              code={codeIn(template, email.text)}
+            />
           </div>
         </Card>
       </div>

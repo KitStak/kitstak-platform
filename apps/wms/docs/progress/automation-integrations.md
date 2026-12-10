@@ -3,6 +3,7 @@
 Round 1 builder log. Read this first when resuming.
 
 ## Decisions
+
 - Grid/scope/change-log helpers for every M12 repository live in `src/server/repositories/integration-logs-kit.ts`
   (an owned copy of the M10 pattern, so M12 never depends on another module's internals).
 - Client helpers live in `src/components/integrations/shared/*` (permissions, options, toasts, change-log drawer, JSON viewer).
@@ -20,10 +21,13 @@ Round 1 builder log. Read this first when resuming.
   savepoint that is always rolled back.
 
 ## Status
+
 See the bottom of this file (updated as work lands).
 
 ## Status (round 1, session 2)
+
 Done (server, verified via API against the live DB):
+
 - Workflow action executors (11) — `src/server/workflows/actions/*` (lazy registry to avoid the orders↔workflows import cycle).
 - Algorithms repo/API (list, editor save with dynamic-replenishment exclusivity, guarded delete, putaway Test on saved/draft, allocation Dry run) — verified create/test/passivate/restore/delete + change_log.
 - Rate shopping presets repo/API (services per client, CRUD, guarded delete).
@@ -32,45 +36,53 @@ Done (server, verified via API against the live DB):
 - Channels repo/API (catalog, connect w/ live validation, edit 4 tabs → methods, delete), integration-logs repo/API (methods + Run, history + run detail, call logs), monitoring repo/API (health, cards, setup details, missing + retry, recent errors + drilldown, workflow blocked + release, listing exceptions).
 - Carrier adapters UPS/FedEx/EasyPost/Shippo (Test env = validated simulation incl. UPS ship-from phone ≥ 10; Production = live HTTP) + carriers repo/API + call logs.
 - Verified: KS-TEST Sandbox store (Apex Threads, MLT1) → Download Orders created SO010857+ with store name + channel connection; unknown SKU APX-NEW-3 → Missing Orders with catalog code.
-UI done: algorithms (type picker, lists, editor w/ xyflow canvas, modals, test/dry run), rate shopping (grid + 3-step drawer), workflows (list + sequence dialog, builder + test + run history).
-Remaining: integrations UIs (catalog, channel/carrier connection pages, logs, monitoring, carrier errors), export providers for registered keys, unit tests, browser verification (browser tab cap reached — verified via HTTP).
-Decisions:
+  UI done: algorithms (type picker, lists, editor w/ xyflow canvas, modals, test/dry run), rate shopping (grid + 3-step drawer), workflows (list + sequence dialog, builder + test + run history).
+  Remaining: integrations UIs (catalog, channel/carrier connection pages, logs, monitoring, carrier errors), export providers for registered keys, unit tests, browser verification (browser tab cap reached — verified via HTTP).
+  Decisions:
 - Channel orders use trigger "Shipment Order Created" so the same workflows apply to channel and manual orders.
 - Delete of a store connection is blocked while it has open orders; otherwise its listings / missing orders / channel allocations are removed with it.
 - Carrier registry: `src/server/integrations/carriers/index.ts` registers on import; imported by the scheduler task (REQ-5 asks foundation to import it from `domain/carriers/index.ts`).
 
 ## Status (round 1, session 3 — resumed 13:27)
+
 - Integration UIs are present (catalog, channel/carrier connection pages + drawers, logs, monitoring overview + review, carrier errors). Typecheck of all owned paths: 0 errors. Unit tests: 23 passing.
 - Export providers: stubs return `null` → generic provider exports the list endpoint (acceptable per 0.6).
 - Now: browser verification of every route.
 
 ### Session 3 results (browser-verified on localhost:3000)
+
 Verified in the running app: catalog (channels 15 / carriers 14 cards), Shopify connections list + row menu, Edit store connection (4 tabs, save → change_log "Intervals is modified"), Connect Store validation, Channel Methods (Run → new run, countdown), Channel History + "Downloaded Order Details" (5 orders, SO010868 has Store = KS-TEST Sandbox / channel Shopify), Health Overview (cards + provider filter), Setup Details (6 cards), Missing Orders drawer (catalog entry + payload JSON + Download/Retry), Recent Errors drilldown, Workflow Blocked Release (SO010869 → None, change_log recorded), Listing Exceptions, UPS carrier setup (5 tabs), Carrier Errors grid, Putaway list/editor/Test Algorithm, Workflows list, Rate Shopping list.
 Acceptance evidence:
+
 - Putaway: Test on "KS-TEST Putaway" for MLT-WIDGET-01 with a Picking current location → MLT1-A-01 first, trace "Same SKU" (API). Without a current location the area-type condition can't match; the dialog now explains that.
 - SKU-not-found missing order (#21024, APX-NEW-3) is Resolved after retry; unit test covers download → missing → retry.
 - Carrier errors + rate shopping: `tests/unit/automation-integrations/carrier-errors.test.ts` (UPS short phone → LabelGeneration 400 with request/response; Cheapest preset picks min price and logs preset name).
-Fixes this session: section tabs active on sibling sub-pages (local adapter, REQ-6), "LogiwaIO" masked in UI (REQ-7), Integration step label, ship-from requirement copy, catalog helper per kind + no "0 shown" while loading, setup combobox loading text, rate-shopping column widths, change-log interval ordering.
-Open requests: REQ-6, REQ-7 (pending). REQ-5 confirmed applied.
+  Fixes this session: section tabs active on sibling sub-pages (local adapter, REQ-6), "LogiwaIO" masked in UI (REQ-7), Integration step label, ship-from requirement copy, catalog helper per kind + no "0 shown" while loading, setup combobox loading text, rate-shopping column widths, change-log interval ordering.
+  Open requests: REQ-6, REQ-7 (pending). REQ-5 confirmed applied.
 
 ## Status (F-patch wiring, 2026-11-06)
+
 All M12 requests are now applied. The local adapters have been replaced with the shared interfaces:
+
 - REQ-3: `importOrder` now passes `channelConnectionId` and `channelPaymentStatus` (capped at 50 chars) to `createOrder`. The update that ran after create is removed.
 - REQ-6: `src/components/integrations/shared/route-tabs.tsx` (`useSectionTabs`) is deleted. The catalog, logs and monitoring headers now use `tabs="integrations"` / `tabs="monitoring"`, and `match` comes from `page-tabs.ts`. Checked in the browser: Recent Errors turns on Items For Review, Channel History turns on Channel Logs, and Carrier Integrations turns on Plugin Integrations.
 - REQ-7: `channel-runtime.ts` now writes "…could not be created in KitStaks" and "…were not found in KitStaks". `repositories.test.ts` expects the new code. `errorCodeLabel()` is removed from `logos.tsx` and from every place that called it. A read-only scan of all `channel_*` text columns on the live DB found no "LogiwaIO" rows.
 - Verification: tc-queue reports 0 errors across all owned paths (0 in the project). `tests/unit/automation-integrations` passes 26/26.
-Remaining: none from requests. M12 has no pending requests.
+  Remaining: none from requests. M12 has no pending requests.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Compared against `references/logiwa-live/settings-shell.md` (Algorithms list/tabs, Automation menu re-verified) and `masterdata-reports.md` (Integrations route map, 13 analytics/monitoring pages). The live capture says Integrations is unchanged vs spec 06 §7–17. The algorithms grid (Name · Type · Warehouse · Active · Rule quantity · ⋯) and tabs already match. Workflows are still not accessible in Logiwa, so there is nothing new to compare.
+
 - Fix: bare section URLs `/integrations`, `/integrations/logs` and `/integrations/carrier-errors` returned 404. They now redirect (route handlers, 307) to Channel Integrations, Channel Methods and Label Generation. A page-level `redirect()` caused a dev "Could not validate `instant`" console error, so route handlers are used instead.
 - Verified headless (admin): 31 module routes return 200 with an h1 and no console errors (algorithms list/new ×2, workflows list/new, rate shopping, channel/carrier catalog, Shopify/UPS setup, logs ×4, monitoring ×7, carrier errors ×3).
 - Checks: owned paths typecheck clean; `tests/unit/automation-integrations` 26/26 pass.
-Remaining: none blocking. No new shared requests.
+  Remaining: none blocking. No new shared requests.
 
 ## Round 2 (parity loop) — 2026-11-09
 
 Fixes for the critic's round 1 verdict (6.5):
+
 - **Listing exceptions / missing orders 500 (blocker):** the cause was a compile error in catalog's `products/listings-page.tsx`, which the Turbopack dev overlay shows globally. M12 does not import it (the only importer is `/products/listings`), so there was no coupling to remove. The routes were re-walked headless (see below). Logged as REQ-AI-R2-2 so catalog keeps the file compiling.
 - **Health "no data" vs "failing" (major):** `successRateOf()` returns `null` when there were no calls, and `summarizeHealth()` in `lib/grid-defs/integrations/monitoring.ts` excludes no-data setups from the average and from the low-performing count and reports `noData`. Cards show "—" plus "N with no calls in 24h". The grid shows "— No data" in neutral grey. `HealthRow.lastCallAt` was added. Unit tests: `tests/unit/automation-integrations/monitoring-health.test.ts`.
 - **Channel Setup Details (major):** a new `GET /api/monitoring/setup` returns `defaultSetupId()`, the most recently called setup. The page auto-selects it (`router.replace`), and overview rows and setup names already deep-link with `?id=`. New cards: "Integration methods" (status, last call, last success, 14-day calls and failures, success rate per method, from `channel_methods` + `channel_runs`) and "Call results (14 days)" (stacked success/error bars). The empty state now appears only when no stores exist, with a CTA to Channel Integrations. The donut no longer shows a red 0% with no data.
@@ -83,9 +95,11 @@ Fixes for the critic's round 1 verdict (6.5):
 - Not done this round: an import wizard. There is no `/imports` route under M12 per BUILD_PLAN ownership, so it is left for the owning module.
 
 ## Round 1 (parity loop, builder pass B) — 2026-11-09
+
 A second builder pass that walked the wizards and drawers end to end in headless Chromium against localhost:3000. The scripts are in `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\automation-integrations\builder\`.
 
 Fixes:
+
 - `/automation` returned 404 (there was no section index). Added `src/app/(app)/automation/route.ts`, which sends a 307 to `/automation/algorithms`. It matches the `/integrations` route handlers.
 - Rate shopping drawer:
   - Step 1 showed the heading "General" twice, once from the wizard step and once from the section. The section is now "Preset details" with a one-line explanation.
@@ -97,6 +111,7 @@ Fixes:
 - "Shopify · Sandbox" was cut off in the Channel columns. Widened to 200px in Missing Orders, the Channel History/Orders/Products logs and Health Overview.
 
 Verified end to end (UI unless noted):
+
 - **Rate shopping:**
   - Create walks all 3 steps. Step 1 blocks Next with field errors. Cheapest In Time reveals Transit time.
   - Saved and listed. Edit changes Cheapest In Time to Fastest, and the change log records "Rate Calculation Method … Cheapest In Time --> Fastest" and the transit time clear.
@@ -114,7 +129,9 @@ Verified end to end (UI unless noted):
 The dev server was unstable during this pass. Other modules' in-progress compile errors (receiving, counts, admin, listings) made unrelated routes return 500 at times. Retrying the same M12 route then succeeded.
 
 ## Round 3 (parity loop) — 2026-11-09
+
 Fixes for the round 2 critic's verdict (7.3):
+
 - **Viewer could reach the create flows (major):**
   - `/automation/workflows/new`, `/automation/algorithms/putaway/new` and `/automation/algorithms/allocation/new` are now gated server-side with `requirePagePermission(...create)`. A viewer lands on `/forbidden?from=…`, verified with the viewer session.
   - On the Workflows list, Create Workflow and Change sequence are hidden, not just disabled, without create/edit. Bulk actions are removed entirely when the user has neither edit nor delete.
@@ -138,7 +155,9 @@ Fixes for the round 2 critic's verdict (7.3):
 - Checks: `npx tsc --noEmit` reports 0 errors in M12 paths. `npx vitest run tests/unit/automation-integrations` passes 34/34.
 
 ## Round 4 (parity loop) — 2026-11-09
+
 Fixes for the round 3 critic's verdict (7.6). A second agent was editing some of the same M12 files at the same time (column order on Workflows and Rate Shopping, pause-reason copy). Its changes were kept; these edits sit on top of them.
+
 - **Grids clipped at 1440 (major):** column widths were rebalanced so the key columns fit inside the 1392px grid. Long headers were shortened, with the full meaning kept in tooltips where they exist.
   - Workflows: "Blocking now" became "Blocking". Actions is 140px, Conditions 200px.
   - Rate Shopping: the headers are now "Calculation method", "All services", "Show errors", "Options" and "Transit". The total is about 1,300px, so the "Use all available services" / "Shipping options" collision is gone.
@@ -169,7 +188,9 @@ Fixes for the round 3 critic's verdict (7.6). A second agent was editing some of
 - **Not verified:** the full UI walk of the rate shopping drawer. The dev server answered API calls in 5–55 s under concurrent load, and other modules' compile errors (facility `custom-field-columns`) returned 500s during the session.
 
 ## Round 2 (parity loop, critic 7.1 fixes) — 2026-11-09
+
 A concurrent M12 builder (Round 4 above) touched some of the same files; its changes were kept and these sit on top.
+
 - **Order download code collision (major):**
   - `importOrder` runs through `importWithRetry`, up to 3 attempts. Transient failures (order-code collision, busy DB) are retried, and foundation's `nextFreeOrderCode()` now skips taken codes.
   - Every failure goes through `classifyImportError()` (`lib/grid-defs/integrations/import-errors.ts`), so no SQL or driver text reaches run items, missing orders or store notes. A collision maps to the catalog code "Shipment order code already in use" (catalog entry: REQ-AI-R5-2). `safeMessage()` sanitises the product, shipment and run-level errors.
@@ -208,6 +229,7 @@ A concurrent M12 builder (Round 4 above) touched some of the same files; its cha
 - **Checks:** `npx tsc --noEmit` reports 0 errors in M12 paths. `npx vitest run tests/unit/automation-integrations` passes 59/59, including the new `parity-r2.test.ts`. The headless crawl of 11 module routes showed 0 console errors.
 
 ## Round 5 (parity loop) — 2026-11-09
+
 - **Edit drawers open populated.** The channel and carrier connection lists now prefetch each row's detail with the drawer's query key (`usePrefetchDetails` in `components/integrations/shared/shared.tsx`, max 25 rows). The drawers use a 30s `DRAWER_DETAIL_STALE_MS` so opening Edit renders the tabs from cache, with no skeleton and no refetch that would remount the form. A save invalidates that connection's detail, so the next open is fresh. Version checks still guard against concurrent edits.
 - **Workflow Save.** Save stays disabled, with a reason tooltip, until the workflow has a name and at least one action ("Add at least one action"). After a successful create, the button reads "Opening workflow…" and stays disabled while `router.replace` runs in a transition, and the unsaved-changes guard is suppressed for that navigation.
 - **Warehouse tab with no credentials.** A live store with a pause reason (no stored credentials, or inactive) no longer calls `/api/channels/{id}/locations`, so there is no 409. It shows an inline "Connect credentials to load the store's locations" callout, and the picker placeholder reads "Connect credentials first".
@@ -218,6 +240,7 @@ A concurrent M12 builder (Round 4 above) touched some of the same files; its cha
 - **Checks:** `npx tsc --noEmit` reports 0 errors in M12 paths. `npx vitest run tests/unit/automation-integrations` passes 61/61, including the new `round5.test.ts`. A headless Playwright walk was not possible: the installed Chromium build doesn't match the Playwright package (REQ-AI-R6-4), and pinning it via executablePath failed with spawn UNKNOWN in the sandbox.
 
 ## Round 6 (parity loop) — 2026-11-09
+
 - **Data Import hub (`/imports`, new).** `src/app/(app)/imports/page.tsx` lists every import the user has permission for, grouped by area (products, locations, users...), with a link to each `/imports/<key>` page, a direct template download, a "Not configured" flag, and the 15 most recent import jobs (status pill, user, rows ok/errors). It has an empty state and a 403 redirect when the user can run no import. The helpers are in `src/components/integrations/imports-hub.ts`. SSR returns 200 with the hub content.
 - **`GET /api/imports/<key>` 500.** This is still a dev-server state problem, not M12 code. Turbopack reports `inventory-commands.ts ... module factory is not available` for the app-route bundle on every import key; it has logged 192 times since 02:55. Touching the files did not recover it. The same registry renders fine in the `/imports` page bundle. A dev-server restart (or the per-key lazy handler loading in REQ-AI-R6-1) is needed. Filed as REQ-AI-R7-1.
 - **Catalog permissions.** Without `integrations.integrations.create_setup` (viewer), Add is hidden and Connect is disabled with a permission tooltip. I verified `/api/me` for the viewer has no integrations permission.
@@ -256,6 +279,7 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
 - Left open (needs real partner credentials or OAuth apps, not in M12's control): live adapters for TikTok Shop, Magento, Loop Returns, CartRover, BigCommerce, Etsy, QuickBooks Online, Squarespace, Amazon FBA, Techship, Ehub, eShipper, Shipium, BUKU and iDrive, plus the Shopify Public App OAuth install. Allocation conditions Is Partial, Precartonization Type, Number of Boxes and the pack-type prioritization flags are also open: no order or bucket data backs them yet, so they would need schema work from M01/foundation first.
 
 ## Round 4 (parity loop, critic 7.3 fixes) — 2026-11-10
+
 - **Every workflow trigger now fires (major).** Each trigger is dispatched from its real command:
   - **Shipment Order Created:** every new order.
   - **Shipment Order Imported:** channel downloads (`channel-runtime`) and Excel/CSV order imports. These run before the Created workflows.
@@ -264,6 +288,7 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
   - **Order Shipped:** ship confirm (`shipOne`), for Shipped and Partially Shipped.
 
   The builder adds a per-trigger helper line ("Runs when: …", `TRIGGER_COPY`, also on the Help Center). Each trigger has its own action set: PO allows Notify Users only, and Order Shipped allows Add Tag and Notify Users. It also has its own condition catalog: PO triggers use the new `purchaseOrder` catalog (PO type, vendor, code, reference, dates, SKU, quantities, purchase price). Switching trigger drops the steps the new trigger can't use and shows a toast. The save schema rejects order fields on PO triggers. Test runs against the matching record: an open order, a shipped order (`kind=shipped`) or a purchase order (`kind=po`, rolled back). Notify Users links POs to `/receiving/{id}`. Shared-file edits are listed in requests (Round 4).
+
 - **Allocation fields (major).**
   - Order conditions gain **Is Partial**, **Precartonization Type** (None / Shipment Package / Own Box / Mixed) and **Number of Boxes** (the active label count, or an estimate from own-box pack types), plus **Order Status**. The facts come from `facts.ts` `cartonFacts`.
   - Inventory conditions gain **Prioritize Same Pack Type**, **Prioritize Higher Pack Type** (by pack-type UOM qty) and **Only Allocate Full LPs**. With full LPs on, an LP is taken only whole, when every unit on it is this SKU, is free and fits the need; otherwise the line stays short. See `domain/allocation-preferences.ts`.
@@ -275,6 +300,7 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
   - **Etsy** (`etsy.ts`): v3 receipts, tracking, and listing-inventory read-modify-write. Tokens refresh in memory.
 
   Token caches are keyed by connection and credential, and the validation draft is never cached. Credential profiles, with Partner/Seller-Center help, ask for the extra fields: store hash, keystring, shop ID, seller token, refresh token and shop cipher. They are stored encrypted. Without live credentials these adapters are verified by unit tests with mocked `fetch`.
+
 - **Shopify Public App OAuth install.**
   - `POST /api/channels/shopify/install` checks the client scope and the `.myshopify.com` domain, then returns the authorize URL with a signed, 10-minute state. It also sets an httpOnly nonce cookie.
   - `GET /api/channels/shopify/callback` verifies Shopify's HMAC, the state signature and expiry, the browser nonce, the user and the shop. It then exchanges the code, creates the Public App connection, and lands on the list with Warehouse mapping open. Errors come back as `?oauthError=` in a dismissible callout.
@@ -295,26 +321,29 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
   - `round8-adapters.test.ts`: TikTok signing and mapping, Magento, BigCommerce, Etsy, the credential schema, and the Shopify OAuth state, HMAC and domain checks.
 
   The M12 suite is 13 files and 111 tests, all green. `tsc` is clean for M12 paths. Failures in M05 `po-lifecycle` and foundation `orders.test` (messages and status rules) come from those modules' concurrent edits, not from M12.
+
 - Still open: there are no live adapters for Loop Returns, CartRover, QuickBooks Online, Squarespace, Amazon FBA, Techship, Ehub, eShipper, Shipium, BUKU or iDrive. Their cards and Help Center say so explicitly. The visual pass was limited because the dev server was answering in 30–90 s (REQ-AI-R9-1).
 
 ## Round 5 (parity loop, critic 6.8 fixes) — 2026-11-10
+
 - **Blocker (dev-server 500s on dynamic routes): environmental, filed as REQ-AI-R10-1.** The HTML error body from `GET /api/workflows/[id]` names `Jest worker encountered 2 child process exceptions` (`next/dist/server/dev/static-paths-worker`). In dev, Next forks a child for each dynamic pathname, and that fork fails on this saturated machine. Static M12 routes still answer 200. No M12 code is involved. `tsc --noEmit` is clean for M12 and for `facility/lp-numbers`; the only error is in `scripts/catalog-test-data.ts`. I proved the PATCH handler path against a copy of the live DB: `updateWorkflow` on KS-CRIT-WF-1 went from v2 to v3 in 7.0 ms and wrote the change-log row `Description is modified.  --> (edit check)`.
 - **Latency at Logiwa scale (major).** This is a repository-level benchmark: the list functions behind each API, run 5× against a copy of the live DB inflated to 30,341 run items, 30,025 missing orders, 30,509 carrier call logs and 3,063 runs. Script: `kitstak-critic/automation-integrations/bench.ts`. p50 times at 100 rows per page:
 
-  | API | Time | Notes |
-  |---|---|---|
-  | workflows | 0.5 ms | |
-  | rate-shopping | 0.3 ms | |
-  | algorithms | 0.3 ms | |
-  | missing-orders | 6.1 ms | page 200: 24 ms; filtered by error code: 10.5 ms |
-  | recent-errors | 2.9 ms | |
-  | health | 6.3 ms | |
-  | methods | 1.7 ms | |
-  | history | 4.0 ms | |
-  | Orders & Shipments log items | 15.2 ms | 30k rows |
-  | carrier call logs | 18.9 ms | |
+  | API                          | Time    | Notes                                            |
+  | ---------------------------- | ------- | ------------------------------------------------ |
+  | workflows                    | 0.5 ms  |                                                  |
+  | rate-shopping                | 0.3 ms  |                                                  |
+  | algorithms                   | 0.3 ms  |                                                  |
+  | missing-orders               | 6.1 ms  | page 200: 24 ms; filtered by error code: 10.5 ms |
+  | recent-errors                | 2.9 ms  |                                                  |
+  | health                       | 6.3 ms  |                                                  |
+  | methods                      | 1.7 ms  |                                                  |
+  | history                      | 4.0 ms  |                                                  |
+  | Orders & Shipments log items | 15.2 ms | 30k rows                                         |
+  | carrier call logs            | 18.9 ms |                                                  |
 
   On sandbox volumes every list is under 1.3 ms. The 49–178 s the critic measured is therefore all dev-server queueing: the same `GET /api/workflows` took 52–64 s over HTTP this round. A `next build && next start` measurement was not run, because a production build in the shared `.next` while 14 builders hot-edit would disrupt the running dev server. This is part of REQ-AI-R10-1.
+
 - **One client rule (minor).** Every M12 API now returns `clientName` as the full name and `clientCode` as the short code. This holds for workflows (list, detail, create, update) and rate-shopping (list, detail, create, update). The new `clientLabelsOf()` lives in `integration-logs-kit.ts`. Grids show the name with the tooltip "NVF · NovaForge Electronics" (`clientTitle()` in `grid-defs/integrations/common.ts`). On the DB copy, create and list both return `NovaForge Electronics / NVF`.
 - **Brand in stored codes (minor).**
   - `channel-runtime` now writes missing-order codes and run-item messages through `brandText()`. The two runtime codes read "…in KitStak".
@@ -336,6 +365,7 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
 - **Visual pass: not completed this round.** The headless 1440×900 run of `/integrations/logs/methods` and `/integrations/monitoring/missing-orders` (`shots5.mjs`, 10-minute goto timeout) never reached a screenshot. The methods page logged a 500 on a resource, and the browser closed while still waiting on fonts. That fits the dev-server saturation in REQ-AI-R10-1. The Simulate error control has been checked by `tsc` and eslint only; nobody has seen it rendered.
 
 ## Round 6 (parity loop, critic 7.4 fixes): 2026-11-10
+
 - **Dev server (blocker, environmental).** Dynamic routes on `:3000` still return 500 ("Jest worker encountered 2 child process exceptions"). `POST /api/integration-logs/methods/[id]/run` failed after 147–216 s, and static routes take about 60 s. I didn't restart `next dev`. Instead I built a clean production copy of the current source, as other modules do: `kitstak-critic/automation-integrations/pb6`, with junctions to the repo's `node_modules` and `.data` and the same DB. It is served by `next start -p 3206`, and every API there answers in 40–120 ms. The in-process scheduler belongs to whichever process holds `scheduler_lease`, currently the old `:3200` build, so it still runs pre-R6 code until restarted. Filed as REQ-AI-R11-1.
 - **Channel pipeline is operable (major).** Seeded stores of a live channel that have no credentials are now **demo-feed** stores.
   - Definition: `isDemoFeed()` in `channel-runtime`. Run, Simulate error and the scheduler use the deterministic KitStak feed against the client's real SKUs, and the live adapter takes over as soon as credentials are saved. A store connected through the wizard always has credentials, so a real store never falls back.
@@ -368,6 +398,7 @@ Every defect in the round 2 verdict was addressed. Each item below was verified 
   - `tsc --noEmit` is clean for M12 paths, and eslint shows 0 errors on the changed files.
 
 ## Blind-judge repair round 1 — 2026-11-10
+
 - **Live channel with real credentials: not fixed (blocked on the account owner).** No real Shopify or ShipStation credentials exist in this workspace. All 3 stores and 3 carrier setups have `credentials_enc IS NULL`, and I may not create provider accounts or enter credentials. The path is ready: Connect calls the provider before saving (`validateConnection`), and Run on Channel Methods writes real call logs. Once an owner pastes a token, the first successful run flips the card to **Live API** automatically (next item). The demo-feed callout on Channel Methods still tells buyers plainly which stores are simulated.
 - **Shopify Public App: partly fixed (needs the owner's Shopify Partner app).** The OAuth install (signed state, HMAC, shop-domain checks; `round8-adapters`) is gated on `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`. The Connect drawer no longer says "Contact your administrator". It explains exactly what to set and shows the redirect URL `<origin>/api/channels/shopify/callback`. Turning it on requires creating a Partner app, which is the account owner's step.
 - **Honest connector badges (fixed).** The new `verifiedLiveProviders(db)` in `repositories/channels.ts` returns the providers whose live adapter actually succeeded here: a channel run with successes on a credentialed, non-sandbox store, or a `Success` carrier call on a credentialed, non-sandbox carrier. `CatalogCard.liveVerified` uses it.

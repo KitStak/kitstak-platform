@@ -36,7 +36,8 @@ export async function integrationLinkSummary(ctx: DomainContext): Promise<Integr
         where org_id = ${ctx.orgId} and deleted_at is null and trigger ->> 'type' in ('crm_stage_changed', 'wms_order_shipped')`),
     ]);
     const byType: Partial<Record<IntegrationTargetType, number>> = {};
-    for (const row of links.rows as { type: IntegrationTargetType; n: number }[]) byType[row.type] = Number(row.n);
+    for (const row of links.rows as { type: IntegrationTargetType; n: number }[])
+      byType[row.type] = Number(row.n);
     const project = (projects.rows[0] ?? {}) as { clients?: number; deals?: number };
     return {
       links: byType,

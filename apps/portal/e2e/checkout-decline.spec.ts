@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { CART_CRM_WMS, entitlementsOf, expectPhase, openBilling, openTestCheckout, payWith, totalOf, trialAccount } from './support';
+import {
+  CART_CRM_WMS,
+  entitlementsOf,
+  expectPhase,
+  openBilling,
+  openTestCheckout,
+  payWith,
+  totalOf,
+  trialAccount,
+} from './support';
 
 test.describe('checkout: a card that does not work', () => {
   test('a declined card says so, keeps what was typed, and changes no access row', async ({ page }) => {
@@ -9,7 +18,9 @@ test.describe('checkout: a card that does not work', () => {
     await openTestCheckout(page);
     const payUrl = page.url();
     await payWith(page, 'declined');
-    await expect(page.getByTestId('test-error')).toHaveText('That card was declined. Try another card or call your bank.');
+    await expect(page.getByTestId('test-error')).toHaveText(
+      'That card was declined. Try another card or call your bank.',
+    );
     // Still on the pay page, and the typed card number is still there.
     expect(page.url()).toBe(payUrl);
     await expect(page.getByTestId('test-card-number')).toHaveValue('4000 0000 0000 0002');

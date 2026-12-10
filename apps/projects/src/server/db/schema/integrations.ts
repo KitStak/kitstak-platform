@@ -24,7 +24,10 @@ export const integrationLinks = pmSchema.table(
     cachedStatus: text('cached_status'),
     cachedUrl: text('cached_url'),
     cachedAt: tstz('cached_at'),
-    meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    meta: jsonb('meta')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdBy: uuid('created_by'),
     createdAt: createdAt(),
   },
@@ -65,14 +68,19 @@ export const integrationEvents = pmSchema.table(
     afterStatus: text('after_status'),
     url: text('url'),
     actorId: uuid('actor_id'),
-    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    payload: jsonb('payload')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     processedAt: tstz('processed_at'),
     attempts: integer('attempts').notNull().default(0),
     error: text('error'),
   },
   (t) => [
-    index('integration_events_pending_idx').on(t.orgId, t.createdAt).where(sql`${t.processedAt} IS NULL`),
+    index('integration_events_pending_idx')
+      .on(t.orgId, t.createdAt)
+      .where(sql`${t.processedAt} IS NULL`),
     index('integration_events_target_idx').on(t.orgId, t.targetType, t.targetId, t.createdAt),
   ],
 );

@@ -7,7 +7,15 @@ describe('rollups', () => {
     expect(keyResultProgress({ kind: 'percent', startValue: 10, targetValue: 2, currentValue: 6 })).toBe(50);
     expect(keyResultProgress({ kind: 'number', startValue: 0, targetValue: 10, currentValue: 20 })).toBe(100);
     expect(keyResultProgress({ kind: 'boolean', startValue: 0, targetValue: 1, currentValue: 1 })).toBe(100);
-    expect(keyResultProgress({ kind: 'project', startValue: 0, targetValue: 100, currentValue: 0, projectPercent: 64 })).toBe(64);
+    expect(
+      keyResultProgress({
+        kind: 'project',
+        startValue: 0,
+        targetValue: 100,
+        currentValue: 0,
+        projectPercent: 64,
+      }),
+    ).toBe(64);
   });
 
   it('rolls goals up by mode', () => {
@@ -15,10 +23,24 @@ describe('rollups', () => {
       { kind: 'number' as const, startValue: 0, targetValue: 100, currentValue: 50 },
       { kind: 'number' as const, startValue: 0, targetValue: 100, currentValue: 100 },
     ];
-    expect(goalProgress({ mode: 'key_results', manualProgress: 0, keyResults: krs, projectPercents: [] })).toBe(75);
-    expect(goalProgress({ mode: 'projects', manualProgress: 0, keyResults: [], projectPercents: [20, 40] })).toBe(30);
-    expect(goalProgress({ mode: 'manual', manualProgress: 140, keyResults: [], projectPercents: [] })).toBe(100);
-    expect(goalProgress({ mode: 'projects', manualProgress: 0, keyResults: [], projectPercents: [], childGoalPercents: [50] })).toBe(50);
+    expect(
+      goalProgress({ mode: 'key_results', manualProgress: 0, keyResults: krs, projectPercents: [] }),
+    ).toBe(75);
+    expect(
+      goalProgress({ mode: 'projects', manualProgress: 0, keyResults: [], projectPercents: [20, 40] }),
+    ).toBe(30);
+    expect(goalProgress({ mode: 'manual', manualProgress: 140, keyResults: [], projectPercents: [] })).toBe(
+      100,
+    );
+    expect(
+      goalProgress({
+        mode: 'projects',
+        manualProgress: 0,
+        keyResults: [],
+        projectPercents: [],
+        childGoalPercents: [50],
+      }),
+    ).toBe(50);
   });
 
   it('computes project percent and health suggestions', () => {

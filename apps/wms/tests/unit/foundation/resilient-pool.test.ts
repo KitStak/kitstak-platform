@@ -47,11 +47,10 @@ function factory(hangFirst = false) {
       ended: null,
       options: { parsers: {}, serializers: {} },
       unsafe: (sql) => fakeQuery(pool, sql),
-      begin: async (fn) => (pool.hang ? new Promise(() => {}) : fn({ unsafe: (sql) => fakeQuery(pool, sql) })),
+      begin: async (fn) =>
+        pool.hang ? new Promise(() => {}) : fn({ unsafe: (sql) => fakeQuery(pool, sql) }),
       reserve: async (): Promise<PgReservedLike> =>
-        pool.hang
-          ? new Promise(() => {})
-          : { unsafe: (sql) => fakeQuery(pool, sql), release: () => {} },
+        pool.hang ? new Promise(() => {}) : { unsafe: (sql) => fakeQuery(pool, sql), release: () => {} },
       end: async (opts) => {
         pool.ended = opts ?? {};
       },
@@ -188,7 +187,9 @@ describe('resilientDefaults', () => {
       slowMs: 3_000,
     });
     expect(resilientDefaults({ DATABASE_READ_STALL_MS: '2500' }).readStallMs).toBe(2_500);
-    expect(resilientDefaults({ DATABASE_STALL_MS: '5000', DATABASE_IDLE_RESET_MS: 'nope' }).stallMs).toBe(5_000);
+    expect(resilientDefaults({ DATABASE_STALL_MS: '5000', DATABASE_IDLE_RESET_MS: 'nope' }).stallMs).toBe(
+      5_000,
+    );
     expect(resilientDefaults({ DATABASE_IDLE_RESET_MS: 'nope' }).idleResetMs).toBe(15_000);
   });
 });

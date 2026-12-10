@@ -20,7 +20,8 @@ export function useItemActions(boardId: string, term: string) {
   const move = useMoveItem(boardId);
 
   const refreshBoard = () => queryClient.invalidateQueries({ queryKey: queryKeys.board(orgId, boardId) });
-  const refreshItem = (itemId: string) => queryClient.invalidateQueries({ queryKey: queryKeys.item(orgId, itemId) });
+  const refreshItem = (itemId: string) =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.item(orgId, itemId) });
 
   const lifecycle = useMutation({
     mutationFn: (vars: { itemId: string; mode: 'archive' | 'delete' }) =>
@@ -32,12 +33,18 @@ export function useItemActions(boardId: string, term: string) {
     },
     onError: (error, vars, context) => {
       restore(queryClient, context?.saved);
-      toastError(error, vars.mode === 'archive' ? `Could not archive the ${term.toLowerCase()}` : `Could not delete the ${term.toLowerCase()}`);
+      toastError(
+        error,
+        vars.mode === 'archive'
+          ? `Could not archive the ${term.toLowerCase()}`
+          : `Could not delete the ${term.toLowerCase()}`,
+      );
     },
     onSuccess: (_result, vars) => {
       void refreshItem(vars.itemId);
       toast.undo(vars.mode === 'archive' ? `${term} archived` : `${term} moved to trash`, {
-        description: vars.mode === 'delete' ? 'Items in trash are removed for good after 30 days.' : undefined,
+        description:
+          vars.mode === 'delete' ? 'Items in trash are removed for good after 30 days.' : undefined,
         onUndo: async () => {
           await api.items.lifecycle(vars.itemId, 'restore');
           await Promise.all([refreshBoard(), refreshItem(vars.itemId)]);

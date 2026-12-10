@@ -25,7 +25,10 @@ export interface HomeAction {
 }
 
 export interface PhaseCopy {
-  readonly badge: { readonly label: string; readonly tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' };
+  readonly badge: {
+    readonly label: string;
+    readonly tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+  };
   /** The line on the Plan card. */
   readonly line: string;
   readonly primary: HomeAction;
@@ -104,7 +107,12 @@ function basePhaseCopy(state: PlanState, timeZone: string, appsOpen: boolean): P
             primary: action('start_trial'),
             others: [],
           }
-        : { badge: BADGE.none, line: 'You have no plan yet. Pick the apps you need.', primary: action('pick_plan'), others: [] };
+        : {
+            badge: BADGE.none,
+            line: 'You have no plan yet. Pick the apps you need.',
+            primary: action('pick_plan'),
+            others: [],
+          };
     case 'trial': {
       const trial = state.trial;
       const left = trial ? `${plural(trial.daysLeft, 'day', 'days')} left. Ends ${day(trial.endsAt)}.` : '';
@@ -152,7 +160,12 @@ function basePhaseCopy(state: PlanState, timeZone: string, appsOpen: boolean): P
       if (due?.nextRetryAt) parts.push(`We will try again on ${short(due.nextRetryAt)}.`);
       // Cancel is offered here too, and the cancel page says what it does while a bill is open: the
       // plan ends today and the bill is dropped.
-      return { badge: BADGE.past_due, line: parts.join(' '), primary: action('update_card'), others: [action('pay_now'), action('cancel')] };
+      return {
+        badge: BADGE.past_due,
+        line: parts.join(' '),
+        primary: action('update_card'),
+        others: [action('pay_now'), action('cancel')],
+      };
     }
     case 'unpaid':
       return {
@@ -182,7 +195,9 @@ function basePhaseCopy(state: PlanState, timeZone: string, appsOpen: boolean): P
     case 'paused':
       return {
         badge: BADGE.paused,
-        line: state.pause ? `Your plan is paused. It starts again on ${day(state.pause.resumesAt)}.` : 'Your plan is paused.',
+        line: state.pause
+          ? `Your plan is paused. It starts again on ${day(state.pause.resumesAt)}.`
+          : 'Your plan is paused.',
         primary: action('resume_now'),
         others: [action('cancel')],
       };
@@ -201,26 +216,41 @@ function basePhaseCopy(state: PlanState, timeZone: string, appsOpen: boolean): P
 }
 
 /** The one sentence a member without billing rights sees (SPEC 6.1). No amounts. */
-export function memberLine(state: PlanState, orgName: string, timeZone: string, options: PhaseCopyOptions = {}): string {
+export function memberLine(
+  state: PlanState,
+  orgName: string,
+  timeZone: string,
+  options: PhaseCopyOptions = {},
+): string {
   const day = (date: Date) => formatDay(date, timeZone);
   const viewOnly = options.appsOpen === true ? '' : ' Your apps are view only.';
   switch (state.phase) {
     case 'none':
       return `${orgName} has no plan yet.`;
     case 'trial':
-      return state.trial ? `${orgName} is on a free trial that ends ${day(state.trial.endsAt)}.` : `${orgName} is on a free trial.`;
+      return state.trial
+        ? `${orgName} is on a free trial that ends ${day(state.trial.endsAt)}.`
+        : `${orgName} is on a free trial.`;
     case 'trial_ended':
       return `The free trial for ${orgName} has ended.${viewOnly} Your data is safe.`;
     case 'active':
-      return state.trial ? `${orgName} is on a free trial with a plan ready to start.` : `${orgName} has an active plan.`;
+      return state.trial
+        ? `${orgName} is on a free trial with a plan ready to start.`
+        : `${orgName} has an active plan.`;
     case 'past_due':
       return `${orgName} has a payment due. Your apps still work.`;
     case 'unpaid':
-      return options.appsOpen === true ? `A payment for ${orgName} is late.` : `A payment for ${orgName} is late, so your apps are view only.`;
+      return options.appsOpen === true
+        ? `A payment for ${orgName} is late.`
+        : `A payment for ${orgName} is late, so your apps are view only.`;
     case 'cancel_scheduled':
-      return state.cancelAt ? `The plan for ${orgName} ends on ${day(state.cancelAt)}.` : `The plan for ${orgName} is set to end.`;
+      return state.cancelAt
+        ? `The plan for ${orgName} ends on ${day(state.cancelAt)}.`
+        : `The plan for ${orgName} is set to end.`;
     case 'pause_scheduled':
-      return state.pause ? `The plan for ${orgName} pauses on ${day(state.pause.startsAt)}.` : `The plan for ${orgName} is set to pause.`;
+      return state.pause
+        ? `The plan for ${orgName} pauses on ${day(state.pause.startsAt)}.`
+        : `The plan for ${orgName} is set to pause.`;
     case 'paused':
       return state.pause
         ? `The plan for ${orgName} is paused until ${day(state.pause.resumesAt)}.${viewOnly}`
@@ -231,21 +261,33 @@ export function memberLine(state: PlanState, orgName: string, timeZone: string, 
 }
 
 /** The Next charge card: a headline and one supporting line. */
-export function nextChargeCopy(state: PlanState, timeZone: string, options: PhaseCopyOptions = {}): { readonly headline: string; readonly detail: string } {
-  const payNow = options.appsOpen === true ? 'Pay now to keep your apps open.' : 'Pay now to turn your apps back on.';
+export function nextChargeCopy(
+  state: PlanState,
+  timeZone: string,
+  options: PhaseCopyOptions = {},
+): { readonly headline: string; readonly detail: string } {
+  const payNow =
+    options.appsOpen === true ? 'Pay now to keep your apps open.' : 'Pay now to turn your apps back on.';
   const day = (date: Date) => formatDay(date, timeZone);
   const short = (date: Date) => formatDayShort(date, timeZone);
   switch (state.phase) {
     case 'trial':
       return {
         headline: 'No charge planned',
-        detail: state.trial ? `Pick a plan to keep your apps after ${short(state.trial.endsAt)}.` : 'Pick a plan to keep your apps.',
+        detail: state.trial
+          ? `Pick a plan to keep your apps after ${short(state.trial.endsAt)}.`
+          : 'Pick a plan to keep your apps.',
       };
     case 'active':
       // `nextChargeLine` names what the card will really be charged: the price, less a promo code,
       // less credit. The same sentence in every place that states the next charge.
       return state.nextCharge
-        ? { headline: day(state.nextCharge.at), detail: nextChargeLine(state) ?? `${formatMoney(state.nextCharge.amountCents)} to your ${cardLabel(state.paymentMethod)}.` }
+        ? {
+            headline: day(state.nextCharge.at),
+            detail:
+              nextChargeLine(state) ??
+              `${formatMoney(state.nextCharge.amountCents)} to your ${cardLabel(state.paymentMethod)}.`,
+          }
         : { headline: 'No charge planned', detail: 'Your plan has no charge coming up.' };
     case 'past_due':
       return {
@@ -260,11 +302,17 @@ export function nextChargeCopy(state: PlanState, timeZone: string, options: Phas
         detail: state.pastDue ? `${formatMoney(state.pastDue.amountDueCents)} is late. ${payNow}` : payNow,
       };
     case 'cancel_scheduled':
-      return { headline: 'No more charges', detail: state.cancelAt ? `Your plan ends on ${day(state.cancelAt)}.` : 'Your plan is set to end.' };
+      return {
+        headline: 'No more charges',
+        detail: state.cancelAt ? `Your plan ends on ${day(state.cancelAt)}.` : 'Your plan is set to end.',
+      };
     case 'pause_scheduled':
     case 'paused':
       return state.pause
-        ? { headline: day(state.pause.resumesAt), detail: `No bills while paused. Then ${formatMoney(state.quote.totalCents)}.` }
+        ? {
+            headline: day(state.pause.resumesAt),
+            detail: `No bills while paused. Then ${formatMoney(state.quote.totalCents)}.`,
+          }
         : { headline: 'No charge planned', detail: 'No bills while paused.' };
     case 'none':
     case 'trial_ended':

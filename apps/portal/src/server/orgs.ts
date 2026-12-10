@@ -66,8 +66,7 @@ export async function getOrgOwner(orgId: string): Promise<OrgOwner | null> {
     .orderBy(asc(member.createdAt));
   const owner = rows.find(
     (row) =>
-      !row.role.startsWith(DEACTIVATED_PREFIX) &&
-      row.role.split(',').some((part) => part.trim() === 'owner'),
+      !row.role.startsWith(DEACTIVATED_PREFIX) && row.role.split(',').some((part) => part.trim() === 'owner'),
   );
   return owner ? { name: owner.name, email: owner.email } : null;
 }

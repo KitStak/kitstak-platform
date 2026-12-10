@@ -22,5 +22,8 @@ export async function refreshLinksAction(input: z.input<typeof refreshSchema>) {
 const crmPrefillSchema = z.object({ itemId: uuid });
 /** The name and linked client of a CRM deal or account picked on a new project (F-29). Reads only. */
 export async function crmRecordPrefillAction(input: z.input<typeof crmPrefillSchema>) {
-  return runAction(crmPrefillSchema, input, (data, ctx) => crmRecordPrefill(ctx, data.itemId), { read: true, revalidate: false });
+  return runAction(crmPrefillSchema, input, (data, ctx) => crmRecordPrefill(ctx, data.itemId), {
+    read: true,
+    revalidate: false,
+  });
 }

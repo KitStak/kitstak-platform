@@ -8,7 +8,12 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ui';
 
 /** Same-origin, same-tab navigation target of a click, or null when the click should pass through. */
-export function interceptableHref(event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>, anchor: HTMLAnchorElement | null, origin: string, current: string): string | null {
+export function interceptableHref(
+  event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>,
+  anchor: HTMLAnchorElement | null,
+  origin: string,
+  current: string,
+): string | null {
   if (!anchor || event.defaultPrevented || event.button !== 0) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   if (anchor.target && anchor.target !== '_self') return null;
@@ -36,7 +41,12 @@ export function useUnsavedChangesGuard(dirty: boolean): ReactNode {
     };
     const onClick = (event: MouseEvent) => {
       const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-      const href = interceptableHref(event, anchor, window.location.origin, `${window.location.pathname}${window.location.search}`);
+      const href = interceptableHref(
+        event,
+        anchor,
+        window.location.origin,
+        `${window.location.pathname}${window.location.search}`,
+      );
       if (!href) return;
       event.preventDefault();
       event.stopPropagation();

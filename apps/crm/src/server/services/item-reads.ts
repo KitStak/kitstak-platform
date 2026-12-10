@@ -150,7 +150,9 @@ export async function hydrateItems(
   const computeAll = hasComputedColumns(boardColumns);
   // KitStak Ledger "Balance" column: read for this person at read time, never stored (SPEC 9.6).
   const ledger = boardColumns.some(isLedgerBalanceColumn)
-    ? await (await import('./ledger-bridge')).ledgerBalanceValues(
+    ? await (
+        await import('./ledger-bridge')
+      ).ledgerBalanceValues(
         ctx,
         rows.map((row) => row.id),
         boardColumns,
@@ -229,7 +231,9 @@ export async function listBoardItems(
     const byName = ilike(items.name, `%${query.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
     // The Item ID column shows the uuid's first 8 hex chars ("#3f9a01c2"); accept that as a query too.
     const idPrefix = /^#?([0-9a-f]{6,36})$/i.exec(query.q.trim())?.[1]?.toLowerCase();
-    conditions.push(idPrefix ? ((or(byName, sql`${items.id}::text like ${`${idPrefix}%`}`) ?? byName) as SQL) : byName);
+    conditions.push(
+      idPrefix ? ((or(byName, sql`${items.id}::text like ${`${idPrefix}%`}`) ?? byName) as SQL) : byName,
+    );
   }
   if (query.state === 'active') conditions.push(isNull(groups.archivedAt), isNull(groups.deletedAt));
 

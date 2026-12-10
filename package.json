@@ -2,7 +2,7 @@
   "name": "kitstak",
   "version": "0.1.0",
   "private": true,
-  "description": "KitStak platform monorepo — Portal, CRM, WMS, Projects and Pulse, deeply integrated, independently licensable.",
+  "description": "KitStak platform monorepo \u2014 Portal, CRM, WMS, Projects and Pulse, deeply integrated, independently licensable.",
   "packageManager": "pnpm@10.18.1",
   "engines": {
     "node": ">=22"
@@ -38,6 +38,10 @@
     ],
     "patchedDependencies": {
       "postgres@3.4.9": "patches/postgres@3.4.9.patch"
+    },
+    "overrides": {
+      "cross-spawn@>=7 <7.1.1": "^7.1.1",
+      "@vercel/cli-config>zod": "^4.6.7"
     }
   }
 }

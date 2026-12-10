@@ -23,18 +23,18 @@ The new PO is saved as **Pending**. After saving you can go to the purchase orde
 
 ## PO details step
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Warehouse** | Where the stock will arrive. Can't change after receiving starts. | Yes |
-| **Client** | Who owns the stock. Products and vendors are limited to this client. | Yes |
-| **PO number** | The order code, up to 50 characters: letters, numbers, spaces, dots, dashes or slashes. The wizard checks that it is unique and shows **Already exists** if not. | Yes |
-| **PO type** | **Purchase Order**, **Purchase Order- Non Crossdock**, **Transfer Order**, **Return Order** or **Open Order**. | Yes |
-| **PO date** | The order date. | Yes |
-| **Planned receiving date** | When you expect to receive it. | No |
-| **Actual receiving date** | Stamped automatically when the order is fully received. | No |
-| **Planned arrival date**, **Actual arrival date** | When the truck is due and when it came. | No |
-| **Reference number** | Your vendor's order or invoice number. Up to 100 characters. | No |
-| **Note** | Free text, up to 500 characters. | No |
+| Field                                             | What it does                                                                                                                                                     | Required |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Warehouse**                                     | Where the stock will arrive. Can't change after receiving starts.                                                                                                | Yes      |
+| **Client**                                        | Who owns the stock. Products and vendors are limited to this client.                                                                                             | Yes      |
+| **PO number**                                     | The order code, up to 50 characters: letters, numbers, spaces, dots, dashes or slashes. The wizard checks that it is unique and shows **Already exists** if not. | Yes      |
+| **PO type**                                       | **Purchase Order**, **Purchase Order- Non Crossdock**, **Transfer Order**, **Return Order** or **Open Order**.                                                   | Yes      |
+| **PO date**                                       | The order date.                                                                                                                                                  | Yes      |
+| **Planned receiving date**                        | When you expect to receive it.                                                                                                                                   | No       |
+| **Actual receiving date**                         | Stamped automatically when the order is fully received.                                                                                                          | No       |
+| **Planned arrival date**, **Actual arrival date** | When the truck is due and when it came.                                                                                                                          | No       |
+| **Reference number**                              | Your vendor's order or invoice number. Up to 100 characters.                                                                                                     | No       |
+| **Note**                                          | Free text, up to 500 characters.                                                                                                                                 | No       |
 
 PO types in short: **Purchase Order** is standard inbound, put away after receiving. **Purchase Order- Non Crossdock** is never routed to crossdock staging. **Transfer Order** is stock moving in from another warehouse. **Return Order** is customer returns. **Open Order** is a blanket order received in several deliveries.
 

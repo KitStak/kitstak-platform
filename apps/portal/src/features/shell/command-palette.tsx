@@ -377,7 +377,9 @@ export function CommandPalette({
                   <PaletteItem
                     value="pulse-jobs-at-risk"
                     keywords={['at risk', 'losing money', 'jobs', 'pulse', 'attention']}
-                    onSelect={() => openApp(`${pulseUrl.replace(/\/+$/, '')}/jobs?tab=open&risk=losing,at_risk`)}
+                    onSelect={() =>
+                      openApp(`${pulseUrl.replace(/\/+$/, '')}/jobs?tab=open&risk=losing,at_risk`)
+                    }
                     icon={<ArrowUpRight aria-hidden className="size-4" />}
                     meta="Jobs that may lose money, worst first"
                     external
@@ -389,9 +391,25 @@ export function CommandPalette({
               {crewUrl ? (
                 <PaletteItem
                   value="open-crew"
-                  keywords={['crew', 'people', 'shifts', 'schedule', 'time clock', 'timesheets', 'staff', 'hours', 'time off']}
+                  keywords={[
+                    'crew',
+                    'people',
+                    'shifts',
+                    'schedule',
+                    'time clock',
+                    'timesheets',
+                    'staff',
+                    'hours',
+                    'time off',
+                  ]}
                   onSelect={() => (entitled.crew ? openApp(crewUrl) : go('/billing?module=crew'))}
-                  icon={entitled.crew ? <AppIcon app="crew" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  icon={
+                    entitled.crew ? (
+                      <AppIcon app="crew" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
                   meta={entitled.crew ? 'People, shifts and the time clock' : 'Locked. View billing'}
                   external={entitled.crew}
                 >
@@ -401,9 +419,25 @@ export function CommandPalette({
               {ledgerUrl ? (
                 <PaletteItem
                   value="open-ledger"
-                  keywords={['ledger', 'invoices', 'bills', 'accounting', 'payments', 'close', 'books', 'money', 'bank']}
+                  keywords={[
+                    'ledger',
+                    'invoices',
+                    'bills',
+                    'accounting',
+                    'payments',
+                    'close',
+                    'books',
+                    'money',
+                    'bank',
+                  ]}
                   onSelect={() => (entitled.ledger ? openApp(ledgerUrl) : go('/billing?module=ledger'))}
-                  icon={entitled.ledger ? <AppIcon app="ledger" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  icon={
+                    entitled.ledger ? (
+                      <AppIcon app="ledger" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
                   meta={entitled.ledger ? 'Invoices, bills and month end close' : 'Locked. View billing'}
                   external={entitled.ledger}
                 >

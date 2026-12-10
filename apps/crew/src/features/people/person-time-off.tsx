@@ -25,7 +25,19 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
         action={
           <span className="flex gap-2">
             {data.can.balance && balanceTypes.length > 0 ? (
-              <Button size="sm" variant="secondary" leadingIcon={<Pencil aria-hidden />} onClick={() => setEditing({ personId: data.personId, name: data.name, typeId: balanceTypes[0]!.id, minutes })}>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={<Pencil aria-hidden />}
+                onClick={() =>
+                  setEditing({
+                    personId: data.personId,
+                    name: data.name,
+                    typeId: balanceTypes[0]!.id,
+                    minutes,
+                  })
+                }
+              >
                 Change a balance
               </Button>
             ) : null}
@@ -42,8 +54,19 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {data.balances.map((balance) => (
-              <div key={balance.typeId} className="rounded-lg border border-border-subtle bg-sunken px-3 py-2">
-                <p className={balance.minutes < 0 ? 'text-xl font-semibold text-warning-text tabular-nums' : 'text-xl font-semibold text-fg tabular-nums'}>{balanceText(balance.minutes)}</p>
+              <div
+                key={balance.typeId}
+                className="rounded-lg border border-border-subtle bg-sunken px-3 py-2"
+              >
+                <p
+                  className={
+                    balance.minutes < 0
+                      ? 'text-xl font-semibold text-warning-text tabular-nums'
+                      : 'text-xl font-semibold text-fg tabular-nums'
+                  }
+                >
+                  {balanceText(balance.minutes)}
+                </p>
                 <p className="text-xs text-fg-secondary">{balance.typeName}</p>
               </div>
             ))}
@@ -52,11 +75,20 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
       </Panel>
       <Panel title="Requests" bodyClassName="p-0">
         {data.requests.length === 0 ? (
-          <Teach size="sm" icon={CalendarOff} title="No time off yet" why="Time off they ask for in My work, or that you enter here, shows with its hours and who decided it." />
+          <Teach
+            size="sm"
+            icon={CalendarOff}
+            title="No time off yet"
+            why="Time off they ask for in My work, or that you enter here, shows with its hours and who decided it."
+          />
         ) : (
           <ul className="divide-y divide-border-subtle">
             {data.requests.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm" data-testid="person-time-off-request">
+              <li
+                key={request.id}
+                className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm"
+                data-testid="person-time-off-request"
+              >
                 <StatusBadge status={request.status} />
                 <span className="inline-flex items-center gap-1.5 font-medium text-fg">
                   <TypeDot color={request.color} />
@@ -70,7 +102,12 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
                   {request.declineReason ? `. Note: ${request.declineReason}` : ''}
                 </span>
                 {data.can.decide && (request.status === 'pending' || request.status === 'approved') ? (
-                  <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setCancelling(request)}>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="ml-auto"
+                    onClick={() => setCancelling(request)}
+                  >
                     Cancel
                   </Button>
                 ) : null}
@@ -81,7 +118,9 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
       </Panel>
       <Panel title="Balance ledger" bodyClassName="p-0">
         {data.ledger.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-fg-muted">Nothing yet. Every balance change shows here with who made it.</p>
+          <p className="px-4 py-3 text-sm text-fg-muted">
+            Nothing yet. Every balance change shows here with who made it.
+          </p>
         ) : (
           <Table data-testid="person-ledger">
             <TableHead>
@@ -100,9 +139,13 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
                   <TableCell>{entry.typeName}</TableCell>
                   <TableCell>
                     {entry.reasonLabel}
-                    {entry.note ? <span className="block text-xs text-fg-secondary">{entry.note}</span> : null}
+                    {entry.note ? (
+                      <span className="block text-xs text-fg-secondary">{entry.note}</span>
+                    ) : null}
                   </TableCell>
-                  <TableCell numeric className={entry.minutes < 0 ? 'text-fg-secondary' : 'text-fg'}>{entry.minutes > 0 ? `+${balanceText(entry.minutes)}` : balanceText(entry.minutes)}</TableCell>
+                  <TableCell numeric className={entry.minutes < 0 ? 'text-fg-secondary' : 'text-fg'}>
+                    {entry.minutes > 0 ? `+${balanceText(entry.minutes)}` : balanceText(entry.minutes)}
+                  </TableCell>
                   <TableCell className="text-xs text-fg-secondary">{entry.by ?? ''}</TableCell>
                 </TableRow>
               ))}
@@ -110,9 +153,22 @@ export function PersonTimeOff({ data }: { readonly data: PersonTimeOffDto }) {
           </Table>
         )}
       </Panel>
-      {asking ? <AskDialog types={data.types} today={data.today} personId={data.personId} personName={data.name} forSomeone onClose={() => setAsking(false)} /> : null}
-      {cancelling ? <CancelDialog request={cancelling} own={false} onClose={() => setCancelling(null)} /> : null}
-      {editing ? <BalanceDialog target={editing} types={balanceTypes} onClose={() => setEditing(null)} /> : null}
+      {asking ? (
+        <AskDialog
+          types={data.types}
+          today={data.today}
+          personId={data.personId}
+          personName={data.name}
+          forSomeone
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
+      {cancelling ? (
+        <CancelDialog request={cancelling} own={false} onClose={() => setCancelling(null)} />
+      ) : null}
+      {editing ? (
+        <BalanceDialog target={editing} types={balanceTypes} onClose={() => setEditing(null)} />
+      ) : null}
     </div>
   );
 }

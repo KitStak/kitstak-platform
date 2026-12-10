@@ -18,7 +18,11 @@ import { after } from 'next/server';
 import { db } from '@/server/db';
 import { automations, integrationLinks, tasks } from '@/server/db/schema';
 import type { TaskEvent } from '@/server/automations/engine';
-import { SCHEDULED_TRIGGER_TYPES, WMS_SHIPPED_STATUSES, type AutomationTrigger } from '@/lib/automation-types';
+import {
+  SCHEDULED_TRIGGER_TYPES,
+  WMS_SHIPPED_STATUSES,
+  type AutomationTrigger,
+} from '@/lib/automation-types';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { addDaysIso, diffDays, todayIso } from '@/lib/dates';
 import type { TaskSummary } from '@/lib/types';
@@ -101,7 +105,10 @@ async function dueDateEvents(ctx: DomainContext, rules: readonly ScheduledRule[]
   const overdueRules = rules.filter((rule) => rule.trigger.type === 'task_overdue');
   if (soonRules.length === 0 && overdueRules.length === 0) return [];
   const today = todayIso();
-  const maxDays = Math.max(0, ...soonRules.map((rule) => (rule.trigger.type === 'due_date_approaching' ? rule.trigger.days : 0)));
+  const maxDays = Math.max(
+    0,
+    ...soonRules.map((rule) => (rule.trigger.type === 'due_date_approaching' ? rule.trigger.days : 0)),
+  );
   const scope = scopeOf([...soonRules, ...overdueRules]);
   const from = overdueRules.length ? addDaysIso(today, -60) : today;
   const to = soonRules.length ? addDaysIso(today, Math.min(maxDays, 60)) : addDaysIso(today, -1);
@@ -122,9 +129,19 @@ async function dueDateEvents(ctx: DomainContext, rules: readonly ScheduledRule[]
     if (!summary.dueDate) continue;
     const days = diffDays(today, summary.dueDate);
     if (days < 0) {
-      if (overdueRules.length) events.push({ type: 'overdue', task: engineTaskFromSummary(summary), dedupeKey: `overdue:${summary.dueDate}` });
+      if (overdueRules.length)
+        events.push({
+          type: 'overdue',
+          task: engineTaskFromSummary(summary),
+          dedupeKey: `overdue:${summary.dueDate}`,
+        });
     } else if (soonRules.length) {
-      events.push({ type: 'due_soon', task: engineTaskFromSummary(summary), daysUntilDue: days, dedupeKey: `due_soon:${summary.dueDate}` });
+      events.push({
+        type: 'due_soon',
+        task: engineTaskFromSummary(summary),
+        daysUntilDue: days,
+        dedupeKey: `due_soon:${summary.dueDate}`,
+      });
     }
   }
   return events;
@@ -142,11 +159,18 @@ export interface LinkStatusChange {
 const norm = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase();
 
 /** Turns linked-record status changes into automation events and runs them. */
-export async function runLinkStatusAutomations(ctx: DomainContext, changes: readonly LinkStatusChange[]): Promise<void> {
+export async function runLinkStatusAutomations(
+  ctx: DomainContext,
+  changes: readonly LinkStatusChange[],
+): Promise<void> {
   const relevant = changes.filter((change) => norm(change.before) !== norm(change.after));
   if (relevant.length === 0) return;
   const summaries = await selectTaskSummaries(
-    and(eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt), inArray(tasks.id, [...new Set(relevant.map((c) => c.taskId))])),
+    and(
+      eq(tasks.orgId, ctx.orgId),
+      isNull(tasks.deletedAt),
+      inArray(tasks.id, [...new Set(relevant.map((c) => c.taskId))]),
+    ),
   );
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   const today = todayIso();
@@ -164,7 +188,11 @@ export async function runLinkStatusAutomations(ctx: DomainContext, changes: read
         dedupeKey: `crm:${change.targetId}:${norm(change.before)}>${norm(change.after)}:${today}`,
       });
     }
-    if (change.targetType === 'wms_order' && WMS_SHIPPED_STATUSES.includes(norm(change.after)) && !WMS_SHIPPED_STATUSES.includes(norm(change.before))) {
+    if (
+      change.targetType === 'wms_order' &&
+      WMS_SHIPPED_STATUSES.includes(norm(change.after)) &&
+      !WMS_SHIPPED_STATUSES.includes(norm(change.before))
+    ) {
       events.push({
         type: 'wms_order_shipped',
         task: engineTaskFromSummary(summary),
@@ -178,12 +206,22 @@ export async function runLinkStatusAutomations(ctx: DomainContext, changes: read
   if (events.length) await runAutomationsForEvents(sweepContext(ctx), events);
 }
 
-async function linkedRecordChanges(ctx: DomainContext, rules: readonly ScheduledRule[]): Promise<LinkStatusChange[]> {
+async function linkedRecordChanges(
+  ctx: DomainContext,
+  rules: readonly ScheduledRule[],
+): Promise<LinkStatusChange[]> {
   const wantCrm = rules.some((rule) => rule.trigger.type === 'crm_stage_changed');
   const wantWms = rules.some((rule) => rule.trigger.type === 'wms_order_shipped');
-  const types: IntegrationTargetType[] = [...(wantCrm ? CRM_TYPES : []), ...(wantWms ? (['wms_order'] as const) : [])];
+  const types: IntegrationTargetType[] = [
+    ...(wantCrm ? CRM_TYPES : []),
+    ...(wantWms ? (['wms_order'] as const) : []),
+  ];
   if (types.length === 0) return [];
-  const scope = scopeOf(rules.filter((rule) => rule.trigger.type === 'crm_stage_changed' || rule.trigger.type === 'wms_order_shipped'));
+  const scope = scopeOf(
+    rules.filter(
+      (rule) => rule.trigger.type === 'crm_stage_changed' || rule.trigger.type === 'wms_order_shipped',
+    ),
+  );
   const links = await db
     .select({
       id: integrationLinks.id,
@@ -216,7 +254,12 @@ async function linkedRecordChanges(ctx: DomainContext, rules: readonly Scheduled
       if (!target || norm(target.status) === norm(link.cachedStatus)) continue;
       await db
         .update(integrationLinks)
-        .set({ cachedTitle: undash(target.title), cachedStatus: target.status, cachedUrl: linkPathOf(target.url), cachedAt: new Date() })
+        .set({
+          cachedTitle: undash(target.title),
+          cachedStatus: target.status,
+          cachedUrl: linkPathOf(target.url),
+          cachedAt: new Date(),
+        })
         .where(eq(integrationLinks.id, link.id));
       changes.push({
         taskId: link.taskId as string,
@@ -236,7 +279,10 @@ async function linkedRecordChanges(ctx: DomainContext, rules: readonly Scheduled
  * `force`. Never throws: a failing sweep must not break the request that started it.
  * Returns how many events were checked.
  */
-export async function sweepAutomations(ctx: DomainContext, options: { readonly force?: boolean } = {}): Promise<number> {
+export async function sweepAutomations(
+  ctx: DomainContext,
+  options: { readonly force?: boolean } = {},
+): Promise<number> {
   const now = Date.now();
   if (!options.force && now - (lastSweep.get(ctx.orgId) ?? 0) < THROTTLE_MS) return 0;
   lastSweep.set(ctx.orgId, now);

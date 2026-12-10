@@ -58,7 +58,10 @@ export type DraftResult =
   | { readonly kind: 'skipped'; readonly reason: string };
 
 function siblingRead<T extends Record<string, unknown>>(query: SQL) {
-  return asSystem('sibling read: this workspace own warehouse bills, drafted as invoices (WMS schemas have no Ledger policy)', () => db.execute<T>(query));
+  return asSystem(
+    'sibling read: this workspace own warehouse bills, drafted as invoices (WMS schemas have no Ledger policy)',
+    () => db.execute<T>(query),
+  );
 }
 
 /** The workspace's warehouse schema when it has the WMS module and bills, else null. Never throws. */
@@ -66,9 +69,14 @@ export const wmsBillSchema = scoped(async function wmsBillSchema(ctx: DomainCont
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     if (!flags.wms) return null;
-    const exists = await siblingRead<{ ok: boolean }>(sql`select to_regclass('core.wms_tenants') is not null as ok`);
+    const exists = await siblingRead<{ ok: boolean }>(
+      sql`select to_regclass('core.wms_tenants') is not null as ok`,
+    );
     if (!exists.rows[0]?.ok) return null;
-    const schema = await asSystem('sibling read: this workspace own warehouse bills, drafted as invoices (WMS schemas have no Ledger policy)', () => findWmsTenantSchema(db, ctx.orgId));
+    const schema = await asSystem(
+      'sibling read: this workspace own warehouse bills, drafted as invoices (WMS schemas have no Ledger policy)',
+      () => findWmsTenantSchema(db, ctx.orgId),
+    );
     if (!schema || !isWmsSchemaName(schema)) return null;
     const tables = await siblingRead<{ ok: boolean }>(
       sql`select (to_regclass(${`"${schema}"."billing_reports"`}) is not null and to_regclass(${`"${schema}"."billing_report_lines"`}) is not null) as ok`,
@@ -81,12 +89,23 @@ export const wmsBillSchema = scoped(async function wmsBillSchema(ctx: DomainCont
 });
 
 /** One warehouse bill with its consolidated lines, or null. Never throws. */
-export const readWmsBill = scoped(async function readWmsBill(ctx: DomainContext, billId: string): Promise<WmsBill | null> {
+export const readWmsBill = scoped(async function readWmsBill(
+  ctx: DomainContext,
+  billId: string,
+): Promise<WmsBill | null> {
   if (!isUuid(billId)) return null;
   const schema = await wmsBillSchema(ctx);
   if (!schema) return null;
   try {
-    const head = await siblingRead<{ id: string; bill_number: string | null; customer_id: string | null; period_start: string | null; period_end: string; approved: boolean; total: string }>(
+    const head = await siblingRead<{
+      id: string;
+      bill_number: string | null;
+      customer_id: string | null;
+      period_start: string | null;
+      period_end: string;
+      approved: boolean;
+      total: string;
+    }>(
       sql`select r.id::text as id, r.bill_number, c.id::text as customer_id,
                  nullif(left(r.period_start::text, 10), '') as period_start,
                  nullif(left(r.period_end::text, 10), '') as period_end,
@@ -98,7 +117,12 @@ export const readWmsBill = scoped(async function readWmsBill(ctx: DomainContext,
     );
     const bill = head.rows[0];
     if (!bill || !bill.period_end) return null;
-    const lines = await siblingRead<{ id: string; operation_type: string | null; fee_name: string | null; price: string }>(
+    const lines = await siblingRead<{
+      id: string;
+      operation_type: string | null;
+      fee_name: string | null;
+      price: string;
+    }>(
       sql`select l.id::text as id, l.operation_type, l.fee_name,
                  round(coalesce(nullif(l.adjusted_price::text, '')::numeric, nullif(l.total_price::text, '')::numeric, 0), 2)::text as price
             from ${wmsTable(schema, 'billing_report_lines')} l
@@ -115,7 +139,12 @@ export const readWmsBill = scoped(async function readWmsBill(ctx: DomainContext,
       totalCents: BigInt(bill.total),
       lines: lines.rows
         .filter((line) => Number(line.price) !== 0)
-        .map((line) => ({ id: line.id, operationType: (line.operation_type ?? '').trim() || 'Warehouse', feeName: (line.fee_name ?? '').trim(), priceText: line.price })),
+        .map((line) => ({
+          id: line.id,
+          operationType: (line.operation_type ?? '').trim() || 'Warehouse',
+          feeName: (line.fee_name ?? '').trim(),
+          priceText: line.price,
+        })),
     };
   } catch (error) {
     console.error('[ledger] WMS bill read failed', error instanceof Error ? error.message : error);
@@ -124,13 +153,19 @@ export const readWmsBill = scoped(async function readWmsBill(ctx: DomainContext,
 });
 
 /** WMS writes "Pick & Pack"; the mapping keys say "Pick and Pack". */
-const mappingKey = (operationType: string): string => operationType.replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim();
+const mappingKey = (operationType: string): string =>
+  operationType
+    .replace(/\s*&\s*/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const billRef = (billId: string) => `wms:bill:${billId}`;
 const lineRef = (lineId: string) => `wms:line:${lineId}`;
 
 async function linesFor(tx: Transaction, ctx: DomainContext, bill: WmsBill): Promise<InvoiceLineInput[]> {
-  const mapped = await tx.execute<{ key: string; item_id: string }>(sql`select key, item_id from ledger.source_mappings where org_id = ${ctx.orgId}::uuid and source = 'wms_operation'`);
+  const mapped = await tx.execute<{ key: string; item_id: string }>(
+    sql`select key, item_id from ledger.source_mappings where org_id = ${ctx.orgId}::uuid and source = 'wms_operation'`,
+  );
   const itemByKey = new Map(mapped.rows.map((row) => [row.key.toLowerCase(), row.item_id]));
   const fallback = await tx.execute<{ id: string }>(
     sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and type = 'revenue' and archived_at is null order by number nulls last, name limit 1`,
@@ -154,12 +189,21 @@ async function linesFor(tx: Transaction, ctx: DomainContext, bill: WmsBill): Pro
 }
 
 function memoFor(bill: WmsBill): string {
-  const period = bill.periodStart ? `${bill.periodStart} through ${bill.periodEnd}` : `through ${bill.periodEnd}`;
+  const period = bill.periodStart
+    ? `${bill.periodStart} through ${bill.periodEnd}`
+    : `through ${bill.periodEnd}`;
   return `Warehouse services ${period}${bill.billNumber ? `, WMS bill ${bill.billNumber}` : ''}.`;
 }
 
-async function writeSources(tx: Transaction, ctx: DomainContext, invoiceId: string, bill: WmsBill): Promise<void> {
-  await tx.execute(sql`update ledger.invoice_sources set active = false, updated_at = now() where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid and active`);
+async function writeSources(
+  tx: Transaction,
+  ctx: DomainContext,
+  invoiceId: string,
+  bill: WmsBill,
+): Promise<void> {
+  await tx.execute(
+    sql`update ledger.invoice_sources set active = false, updated_at = now() where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid and active`,
+  );
   await tx.execute(
     sql`insert into ledger.invoice_sources (org_id, invoice_id, source_type, source_ref, meta)
         values (${ctx.orgId}::uuid, ${invoiceId}::uuid, 'wms_bill', ${billRef(bill.id)}, ${JSON.stringify({ billNumber: bill.billNumber, periodEnd: bill.periodEnd, totalCents: bill.totalCents.toString() })}::jsonb)`,
@@ -180,7 +224,11 @@ interface LiveInvoice {
   readonly version: number;
 }
 
-async function liveInvoiceFor(tx: Transaction, ctx: DomainContext, billId: string): Promise<LiveInvoice | null> {
+async function liveInvoiceFor(
+  tx: Transaction,
+  ctx: DomainContext,
+  billId: string,
+): Promise<LiveInvoice | null> {
   const result = await tx.execute<{ id: string; status: string; version: number }>(
     sql`select id, status, version from ledger.invoices
          where org_id = ${ctx.orgId}::uuid and source = 'wms' and source_ref = ${billRef(billId)} and deleted_at is null and status <> 'void'
@@ -193,7 +241,11 @@ async function liveInvoiceFor(tx: Transaction, ctx: DomainContext, billId: strin
  * Drafts, redraws, flags or removes the invoice for one warehouse bill, in one transaction with its
  * activity row. No rights check: callers check (`draftWmsBillNow`) or run as the automation.
  */
-export const applyWmsBill = scoped(async function applyWmsBill(ctx: DomainContext, billId: string, change: 'sent' | 'changed'): Promise<DraftResult> {
+export const applyWmsBill = scoped(async function applyWmsBill(
+  ctx: DomainContext,
+  billId: string,
+  change: 'sent' | 'changed',
+): Promise<DraftResult> {
   const bill = await readWmsBill(ctx, billId);
   if (!bill) return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' };
   return db.transaction(async (tx) => {
@@ -201,20 +253,53 @@ export const applyWmsBill = scoped(async function applyWmsBill(ctx: DomainContex
     if (!bill.approved) {
       if (!live) return { kind: 'skipped', reason: 'The warehouse bill is not approved.' } as const;
       if (live.status === 'draft') {
-        await tx.execute(sql`update ledger.invoices set deleted_at = now(), updated_at = now(), version = version + 1 where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`);
-        await tx.execute(sql`update ledger.invoice_sources set active = false, updated_at = now() where org_id = ${ctx.orgId}::uuid and invoice_id = ${live.id}::uuid`);
-        await logActivity(tx, ctx, { verb: 'invoice.deleted', entityType: 'invoice', entityId: live.id, meta: { source: 'wms', reason: 'The warehouse bill was taken back out of Approved.' } });
+        await tx.execute(
+          sql`update ledger.invoices set deleted_at = now(), updated_at = now(), version = version + 1 where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`,
+        );
+        await tx.execute(
+          sql`update ledger.invoice_sources set active = false, updated_at = now() where org_id = ${ctx.orgId}::uuid and invoice_id = ${live.id}::uuid`,
+        );
+        await logActivity(tx, ctx, {
+          verb: 'invoice.deleted',
+          entityType: 'invoice',
+          entityId: live.id,
+          meta: { source: 'wms', reason: 'The warehouse bill was taken back out of Approved.' },
+        });
         return { kind: 'removed', invoiceId: live.id } as const;
       }
-      await flagSent(tx, ctx, live.id, 'The warehouse bill for this invoice was taken back out of Approved in WMS. Check it and void or credit this invoice if needed.');
+      await flagSent(
+        tx,
+        ctx,
+        live.id,
+        'The warehouse bill for this invoice was taken back out of Approved in WMS. Check it and void or credit this invoice if needed.',
+      );
       return { kind: 'flagged', invoiceId: live.id } as const;
     }
-    if (!bill.customerId) return { kind: 'skipped', reason: 'The warehouse client is not a customer in this workspace.' } as const;
-    if (bill.lines.length === 0) return { kind: 'skipped', reason: 'The warehouse bill has no lines.' } as const;
-    const input = { customerId: bill.customerId, issueDate: bill.periodEnd, termsId: null, dueDate: null, poNumber: null, memo: memoFor(bill), internalNote: null, lines: await linesFor(tx, ctx, bill) };
+    if (!bill.customerId)
+      return {
+        kind: 'skipped',
+        reason: 'The warehouse client is not a customer in this workspace.',
+      } as const;
+    if (bill.lines.length === 0)
+      return { kind: 'skipped', reason: 'The warehouse bill has no lines.' } as const;
+    const input = {
+      customerId: bill.customerId,
+      issueDate: bill.periodEnd,
+      termsId: null,
+      dueDate: null,
+      poNumber: null,
+      memo: memoFor(bill),
+      internalNote: null,
+      lines: await linesFor(tx, ctx, bill),
+    };
     if (live && live.status !== 'draft') {
       if (change === 'changed') {
-        await flagSent(tx, ctx, live.id, 'The warehouse bill changed in WMS after this invoice was sent. Check the amounts and send a credit note or a new invoice for the difference.');
+        await flagSent(
+          tx,
+          ctx,
+          live.id,
+          'The warehouse bill changed in WMS after this invoice was sent. Check the amounts and send a credit note or a new invoice for the difference.',
+        );
         return { kind: 'flagged', invoiceId: live.id } as const;
       }
       return { kind: 'already', invoiceId: live.id } as const;
@@ -224,13 +309,23 @@ export const applyWmsBill = scoped(async function applyWmsBill(ctx: DomainContex
       await writeHeader(tx, ctx, live.id, doc, null);
       await writeLines(tx, ctx, live.id, doc.lines);
       await writeSources(tx, ctx, live.id, bill);
-      await logActivity(tx, ctx, { verb: 'invoice.edited', entityType: 'invoice', entityId: live.id, meta: { draft: true, source: 'wms', billNumber: bill.billNumber } });
+      await logActivity(tx, ctx, {
+        verb: 'invoice.edited',
+        entityType: 'invoice',
+        entityId: live.id,
+        meta: { draft: true, source: 'wms', billNumber: bill.billNumber },
+      });
       return { kind: 'redrawn', invoiceId: live.id } as const;
     }
     const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'wms', sourceRef: billRef(bill.id) });
     if (!id) return { kind: 'skipped', reason: 'This warehouse bill is already on an invoice.' } as const;
     await writeSources(tx, ctx, id, bill);
-    await logActivity(tx, ctx, { verb: 'invoice.created', entityType: 'invoice', entityId: id, meta: { source: 'wms', billNumber: bill.billNumber, totalCents: bill.totalCents.toString() } });
+    await logActivity(tx, ctx, {
+      verb: 'invoice.created',
+      entityType: 'invoice',
+      entityId: id,
+      meta: { source: 'wms', billNumber: bill.billNumber, totalCents: bill.totalCents.toString() },
+    });
     return { kind: 'drafted', invoiceId: id } as const;
   });
 });
@@ -240,11 +335,19 @@ async function flagSent(tx: Transaction, ctx: DomainContext, invoiceId: string, 
     sql`update ledger.invoices set source_flag = ${text}, source_flagged_at = now(), source_flag_cleared_at = null, source_flag_cleared_by = null, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid`,
   );
-  await logActivity(tx, ctx, { verb: 'invoice.source_flagged', entityType: 'invoice', entityId: invoiceId, meta: { source: 'wms', flag: text } });
+  await logActivity(tx, ctx, {
+    verb: 'invoice.source_flagged',
+    entityType: 'invoice',
+    entityId: invoiceId,
+    meta: { source: 'wms', flag: text },
+  });
 }
 
 /** "Draft invoice" on one approved bill (the Ledger "From WMS" picker). */
-export const draftWmsBillNow = scoped(async function draftWmsBillNow(ctx: DomainContext, billId: string): Promise<DraftResult> {
+export const draftWmsBillNow = scoped(async function draftWmsBillNow(
+  ctx: DomainContext,
+  billId: string,
+): Promise<DraftResult> {
   await requireRight(ctx, 'invoice:write');
   return applyWmsBill(ctx, billId, 'sent');
 });
@@ -281,7 +384,9 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
   for (const event of events.rows) {
     try {
       count(await applyWmsBill(ctx, event.target_id, event.kind === 'wms_bill_changed' ? 'changed' : 'sent'));
-      await db.execute(sql`update ledger.bridge_events set processed_at = now(), last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid`);
+      await db.execute(
+        sql`update ledger.bridge_events set processed_at = now(), last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid`,
+      );
     } catch (error) {
       tally.failed += 1;
       const message = error instanceof Error ? error.message.slice(0, 500) : 'Unknown error';
@@ -291,14 +396,20 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
       );
     }
   }
-  const auto = await db.execute<{ wms_auto_draft: boolean }>(sql`select wms_auto_draft from ledger.settings where org_id = ${ctx.orgId}::uuid`);
+  const auto = await db.execute<{ wms_auto_draft: boolean }>(
+    sql`select wms_auto_draft from ledger.settings where org_id = ${ctx.orgId}::uuid`,
+  );
   if (auto.rows[0]?.wms_auto_draft) {
     for (const billId of await approvedBillsNotDrafted(ctx)) {
       try {
         count(await applyWmsBill(ctx, billId, 'sent'));
       } catch (error) {
         tally.failed += 1;
-        console.error('[ledger] WMS auto draft failed', { orgId: ctx.orgId, billId, error: error instanceof Error ? error.message : error });
+        console.error('[ledger] WMS auto draft failed', {
+          orgId: ctx.orgId,
+          billId,
+          error: error instanceof Error ? error.message : error,
+        });
       }
     }
   }
@@ -306,7 +417,9 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
 });
 
 /** Approved bills of this workspace with no live Ledger invoice. Empty without WMS. */
-export const approvedBillsNotDrafted = scoped(async function approvedBillsNotDrafted(ctx: DomainContext): Promise<readonly string[]> {
+export const approvedBillsNotDrafted = scoped(async function approvedBillsNotDrafted(
+  ctx: DomainContext,
+): Promise<readonly string[]> {
   const schema = await wmsBillSchema(ctx);
   if (!schema) return [];
   try {
@@ -332,12 +445,20 @@ export interface WmsBillToDraft {
 }
 
 /** Approved warehouse bills on no live invoice, newest first, for the "From WMS" picker. Null without WMS. */
-export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(ctx: DomainContext): Promise<readonly WmsBillToDraft[] | null> {
+export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
+  ctx: DomainContext,
+): Promise<readonly WmsBillToDraft[] | null> {
   await requireRight(ctx, 'invoice:write');
   const schema = await wmsBillSchema(ctx);
   if (!schema) return null;
   try {
-    const bills = await siblingRead<{ id: string; bill_number: string | null; client: string | null; period_end: string; total: string }>(
+    const bills = await siblingRead<{
+      id: string;
+      bill_number: string | null;
+      client: string | null;
+      period_end: string;
+      total: string;
+    }>(
       sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
                  round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
             from ${wmsTable(schema, 'billing_reports')} r
@@ -346,7 +467,13 @@ export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(ctx
              and not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || r.id::text and i.deleted_at is null and i.status <> 'void')
            order by r.period_end desc, r.bill_number limit 200`,
     );
-    return bills.rows.map((row) => ({ id: row.id, billNumber: row.bill_number, clientName: row.client, periodEnd: row.period_end, totalCents: row.total }));
+    return bills.rows.map((row) => ({
+      id: row.id,
+      billNumber: row.bill_number,
+      clientName: row.client,
+      periodEnd: row.period_end,
+      totalCents: row.total,
+    }));
   } catch (error) {
     console.error('[ledger] WMS bills read failed', error instanceof Error ? error.message : error);
     return null;

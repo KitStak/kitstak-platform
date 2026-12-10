@@ -44,7 +44,13 @@ export interface TaskSourceResult {
 
 const TaskSourceContext = createContext<TaskSourceValue | null>(null);
 
-export function TaskSourceProvider({ source, children }: { readonly source: TaskSourceValue; readonly children: ReactNode }) {
+export function TaskSourceProvider({
+  source,
+  children,
+}: {
+  readonly source: TaskSourceValue;
+  readonly children: ReactNode;
+}) {
   return <TaskSourceContext.Provider value={source}>{children}</TaskSourceContext.Provider>;
 }
 

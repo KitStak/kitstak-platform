@@ -2,7 +2,26 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
-import { Bell, BookOpen, Boxes, ChevronDown, CircleHelp, ClipboardList, Compass, FolderKanban, Keyboard, LayoutGrid, LifeBuoy, Menu, Plus, Repeat2, Rocket, Search, UserPlus, Workflow } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  Boxes,
+  ChevronDown,
+  CircleHelp,
+  ClipboardList,
+  Compass,
+  FolderKanban,
+  Keyboard,
+  LayoutGrid,
+  LifeBuoy,
+  Menu,
+  Plus,
+  Repeat2,
+  Rocket,
+  Search,
+  UserPlus,
+  Workflow,
+} from 'lucide-react';
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
 import {
   Button,
@@ -39,26 +58,44 @@ function HelpMenu() {
         <IconButton label="Help" icon={<CircleHelp aria-hidden />} data-testid="help-menu" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem icon={<Rocket aria-hidden />} description="Your first-steps checklist" onSelect={() => router.push('/?tour=1')}>
+        <DropdownMenuItem
+          icon={<Rocket aria-hidden />}
+          description="Your first-steps checklist"
+          onSelect={() => router.push('/?tour=1')}
+        >
           Getting started
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Compass aria-hidden />} description="A 1-minute spotlight tour" onSelect={() => useOnboardingStore.getState().startTour(0)} data-testid="help-tour">
+        <DropdownMenuItem
+          icon={<Compass aria-hidden />}
+          description="A 1-minute spotlight tour"
+          onSelect={() => useOnboardingStore.getState().startTour(0)}
+          data-testid="help-tour"
+        >
           Take the tour
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<BookOpen aria-hidden />} description="Templates for common projects" onSelect={() => router.push(routes.templates())}>
+        <DropdownMenuItem
+          icon={<BookOpen aria-hidden />}
+          description="Templates for common projects"
+          onSelect={() => router.push(routes.templates())}
+        >
           Browse templates
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           icon={<LifeBuoy aria-hidden />}
-          onSelect={() => window.open('mailto:support@kitstak.com?subject=KitStak%20Projects%20support', '_self')}
+          onSelect={() =>
+            window.open('mailto:support@kitstak.com?subject=KitStak%20Projects%20support', '_self')
+          }
         >
           Contact support
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           KitStak Portal
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -85,7 +122,12 @@ export function TopBar() {
       data-testid="top-bar"
       className="relative z-[var(--z-header)] flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border-subtle bg-panel px-3 lg:px-4"
     >
-      <IconButton label="Open navigation" icon={<Menu aria-hidden />} className="md:hidden" onClick={() => setMobileNavOpen(true)} />
+      <IconButton
+        label="Open navigation"
+        icon={<Menu aria-hidden />}
+        className="md:hidden"
+        onClick={() => setMobileNavOpen(true)}
+      />
       <Link
         href={routes.home()}
         className="mr-1 flex h-9 shrink-0 items-center rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
@@ -129,7 +171,13 @@ export function TopBar() {
           </button>
         </Tooltip>
         <div role="group" aria-label="Create" className="inline-flex items-stretch">
-          <Tooltip content={<span className="flex items-center gap-1.5">New task <Kbd>C</Kbd></span>}>
+          <Tooltip
+            content={
+              <span className="flex items-center gap-1.5">
+                New task <Kbd>C</Kbd>
+              </span>
+            }
+          >
             <Button
               size="sm"
               // App chrome is never the crimson button: the page keeps its one primary (UI-NOISE.md rule 3).
@@ -146,35 +194,71 @@ export function TopBar() {
           </Tooltip>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="secondary" aria-label="More ways to create" className="-ml-px hidden h-8 rounded-l-none px-1.5 sm:inline-flex" data-testid="topbar-create-menu">
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label="More ways to create"
+                className="-ml-px hidden h-8 rounded-l-none px-1.5 sm:inline-flex"
+                data-testid="topbar-create-menu"
+              >
                 <ChevronDown aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuItem icon={<Plus aria-hidden />} shortcut="C" description="One thing to do, with an owner" onSelect={() => openQuickAdd()}>
+              <DropdownMenuItem
+                icon={<Plus aria-hidden />}
+                shortcut="C"
+                description="One thing to do, with an owner"
+                onSelect={() => openQuickAdd()}
+              >
                 New task
               </DropdownMenuItem>
               {newBuildLive() ? (
-                <DropdownMenuItem icon={<Boxes aria-hidden />} description="A batch of one kit for one day" onSelect={() => openQuickAdd({ mode: 'build' })} data-testid="topbar-new-build">
+                <DropdownMenuItem
+                  icon={<Boxes aria-hidden />}
+                  description="A batch of one kit for one day"
+                  onSelect={() => openQuickAdd({ mode: 'build' })}
+                  data-testid="topbar-new-build"
+                >
                   New build
                 </DropdownMenuItem>
               ) : null}
               {can('project:create') ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem icon={<FolderKanban aria-hidden />} description="Work with a start and a finish" onSelect={() => router.push(routes.newProject())} data-testid="topbar-new-project">
+                  <DropdownMenuItem
+                    icon={<FolderKanban aria-hidden />}
+                    description="Work with a start and a finish"
+                    onSelect={() => router.push(routes.newProject())}
+                    data-testid="topbar-new-project"
+                  >
                     New project
                   </DropdownMenuItem>
                   {newProgram ? (
-                    <DropdownMenuItem icon={<Repeat2 aria-hidden />} description="Repeat kitting for one client" onSelect={() => router.push(newProgram)} data-testid="topbar-new-program">
+                    <DropdownMenuItem
+                      icon={<Repeat2 aria-hidden />}
+                      description="Repeat kitting for one client"
+                      onSelect={() => router.push(newProgram)}
+                      data-testid="topbar-new-program"
+                    >
                       New program
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem icon={<ClipboardList aria-hidden />} description="Collect requests as tasks" onSelect={() => router.push(`${routes.forms()}?new=1`)} data-testid="topbar-new-form">
+                  <DropdownMenuItem
+                    icon={<ClipboardList aria-hidden />}
+                    description="Collect requests as tasks"
+                    onSelect={() => router.push(`${routes.forms()}?new=1`)}
+                    data-testid="topbar-new-form"
+                  >
                     New form
                   </DropdownMenuItem>
-                  <DropdownMenuItem icon={<Workflow aria-hidden />} description="Let routine steps run on their own" onSelect={() => router.push(`${routes.automations()}?new=1`)} data-testid="topbar-new-automation">
+                  <DropdownMenuItem
+                    icon={<Workflow aria-hidden />}
+                    description="Let routine steps run on their own"
+                    onSelect={() => router.push(`${routes.automations()}?new=1`)}
+                    data-testid="topbar-new-automation"
+                  >
                     New automation
                   </DropdownMenuItem>
                 </>
@@ -185,7 +269,13 @@ export function TopBar() {
                   <DropdownMenuItem
                     icon={<UserPlus aria-hidden />}
                     description="Add teammates in the KitStak Portal"
-                    onSelect={() => window.open(withThemeParam(`${appUrls.portal}/settings/organization`), '_blank', 'noopener')}
+                    onSelect={() =>
+                      window.open(
+                        withThemeParam(`${appUrls.portal}/settings/organization`),
+                        '_blank',
+                        'noopener',
+                      )
+                    }
                     data-testid="topbar-invite"
                   >
                     Invite people

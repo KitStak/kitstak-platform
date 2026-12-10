@@ -40,23 +40,23 @@ Switch the app off in the picker and confirm. The unused part becomes credit. Yo
 
 ## Seats and warehouses
 
-| You want to | How | Limit |
-| --- | --- | --- |
-| Add seats | Raise **People on your team**. | Up to 500. |
-| Remove seats | Lower **People on your team**. | Not below the people you have plus open invites. |
-| Add warehouses | Raise **Warehouses**. | Up to 50. |
-| Remove warehouses | Lower **Warehouses**. | Not below the warehouses you have in the WMS. |
+| You want to       | How                            | Limit                                            |
+| ----------------- | ------------------------------ | ------------------------------------------------ |
+| Add seats         | Raise **People on your team**. | Up to 500.                                       |
+| Remove seats      | Lower **People on your team**. | Not below the people you have plus open invites. |
+| Add warehouses    | Raise **Warehouses**.          | Up to 50.                                        |
+| Remove warehouses | Lower **Warehouses**.          | Not below the warehouses you have in the WMS.    |
 
 Billing shows your usage. If you pay for more than you use, the **Usage** section says how many you pay for and use, and what removing them would save.
 
 ### When you hit a limit
 
-| Where | What happens |
-| --- | --- |
-| Inviting in the Portal with every seat used | Owners and billing managers see the price and **Add seat and send invite**. See [Invite people](/docs/getting-started/invite-people). |
-| Inviting from another app with every seat used | The app says **Add a seat in Billing, then invite again.** with a link to the plan picker. |
-| Creating a warehouse in the WMS past your plan | The WMS shows the price first, with **Add to my plan**. You confirm in the Portal and go back to the WMS. |
-| A member who cannot pay | The screen names who can add a seat. |
+| Where                                          | What happens                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Inviting in the Portal with every seat used    | Owners and billing managers see the price and **Add seat and send invite**. See [Invite people](/docs/getting-started/invite-people). |
+| Inviting from another app with every seat used | The app says **Add a seat in Billing, then invite again.** with a link to the plan picker.                                            |
+| Creating a warehouse in the WMS past your plan | The WMS shows the price first, with **Add to my plan**. You confirm in the Portal and go back to the WMS.                             |
+| A member who cannot pay                        | The screen names who can add a seat.                                                                                                  |
 
 During a free trial there are no seat or warehouse limits.
 
@@ -66,13 +66,13 @@ Switch **How often you pay** and confirm. When you move from monthly to yearly, 
 
 ## Messages you may see
 
-| Message | What it means |
-| --- | --- |
-| The amount changed while you were looking. Check the new amount and confirm again. | Someone else changed the plan. Check the new amount. |
-| Your plan already has this change. Nothing was charged. | The same change already went through. |
-| That card was declined. Try another card or call your bank. | Nothing changed. Use **Update card**. |
-| Another billing change is still running. Nothing was charged. Wait a moment and try again. | Wait and try again. |
-| You use more than that today. Pick a bigger number, or remove people or warehouses first. | Raise the number. |
+| Message                                                                                    | What it means                                        |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| The amount changed while you were looking. Check the new amount and confirm again.         | Someone else changed the plan. Check the new amount. |
+| Your plan already has this change. Nothing was charged.                                    | The same change already went through.                |
+| That card was declined. Try another card or call your bank.                                | Nothing changed. Use **Update card**.                |
+| Another billing change is still running. Nothing was charged. Wait a moment and try again. | Wait and try again.                                  |
+| You use more than that today. Pick a bigger number, or remove people or warehouses first.  | Raise the number.                                    |
 
 If someone else changed the plan while you looked, the panel keeps their change and only applies yours, so a second confirm never undoes theirs.
 

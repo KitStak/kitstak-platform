@@ -31,7 +31,11 @@ export function useLinkDealPulseJob(itemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (jobId: string) =>
-      apiRequest<{ linkId: string; jobNumber: string }>(`/crm/items/${itemId}/pulse/links`, { orgId, method: 'POST', body: { jobId } }),
+      apiRequest<{ linkId: string; jobNumber: string }>(`/crm/items/${itemId}/pulse/links`, {
+        orgId,
+        method: 'POST',
+        body: { jobId },
+      }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: pulseKeys.item(orgId, itemId) }),
   });
 }

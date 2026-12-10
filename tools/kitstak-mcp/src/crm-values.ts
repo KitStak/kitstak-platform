@@ -29,7 +29,15 @@ export interface Converted {
   readonly problems: readonly string[];
 }
 
-const READ_ONLY_TYPES = new Set(['progress', 'mirror', 'formula', 'last_updated', 'creation_log', 'item_id', 'button']);
+const READ_ONLY_TYPES = new Set([
+  'progress',
+  'mirror',
+  'formula',
+  'last_updated',
+  'creation_log',
+  'item_id',
+  'button',
+]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})[ T]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)$/;
 /** 1250, -3.5, $1,250.50. A comma only between groups of three, so "1,5" is refused, never read as 15. */
@@ -43,7 +51,8 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 function listOf(value: unknown): string[] {
   const list = Array.isArray(value) ? value : [value];
   return list.map((entry) => {
-    if (typeof entry !== 'string' || entry.trim() === '') throw new ValueProblem('give text, or a list of texts');
+    if (typeof entry !== 'string' || entry.trim() === '')
+      throw new ValueProblem('give text, or a list of texts');
     return entry.trim();
   });
 }
@@ -56,7 +65,8 @@ function textOf(value: unknown): string {
 
 function numberOf(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && NUMBER_RE.test(value.trim())) return Number(value.trim().replace(/[$,]/g, ''));
+  if (typeof value === 'string' && NUMBER_RE.test(value.trim()))
+    return Number(value.trim().replace(/[$,]/g, ''));
   throw new ValueProblem('give a number like 1250.50');
 }
 
@@ -76,7 +86,8 @@ function personIds(members: readonly CrmMember[], names: readonly string[]): str
   return names.map((name) => {
     const byEmail = members.filter((member) => same(member.email, name));
     const matches = byEmail.length > 0 ? byEmail : members.filter((member) => same(member.name, name));
-    if (matches.length > 1) throw new ValueProblem(`more than one person is called "${name}". Use their email`);
+    if (matches.length > 1)
+      throw new ValueProblem(`more than one person is called "${name}". Use their email`);
     const found = matches[0];
     if (!found) throw new ValueProblem(`"${name}" is not a member of this organization`);
     return found.userId;
@@ -100,9 +111,12 @@ function dateValue(value: unknown): unknown {
 
 function timelineValue(value: unknown): unknown {
   const pair =
-    typeof value === 'string' ? value.split(/\s+to\s+/i) : [(value as { from?: unknown })?.from, (value as { to?: unknown })?.to];
+    typeof value === 'string'
+      ? value.split(/\s+to\s+/i)
+      : [(value as { from?: unknown })?.from, (value as { to?: unknown })?.to];
   const [from, to] = pair;
-  if (pair.length !== 2 || typeof from !== 'string' || typeof to !== 'string') throw new ValueProblem('use "YYYY-MM-DD to YYYY-MM-DD"');
+  if (pair.length !== 2 || typeof from !== 'string' || typeof to !== 'string')
+    throw new ValueProblem('use "YYYY-MM-DD to YYYY-MM-DD"');
   const range = { from: isoDate(from.trim()), to: isoDate(to.trim()) };
   if (range.from > range.to) throw new ValueProblem('the start is after the end');
   return range;
@@ -111,7 +125,10 @@ function timelineValue(value: unknown): unknown {
 function currencyValue(column: CrmColumn, value: unknown): unknown {
   if (typeof value === 'object' && value !== null) {
     const { amount, currency } = value as { amount?: unknown; currency?: unknown };
-    return { amount: numberOf(amount), currency: typeof currency === 'string' ? currency.toUpperCase() : (column.settings?.currency ?? 'USD') };
+    return {
+      amount: numberOf(amount),
+      currency: typeof currency === 'string' ? currency.toUpperCase() : (column.settings?.currency ?? 'USD'),
+    };
   }
   return { amount: numberOf(value), currency: column.settings?.currency ?? 'USD' };
 }
@@ -172,7 +189,11 @@ function cell(column: CrmColumn, value: unknown, members: readonly CrmMember[]):
     case 'files':
       throw new ValueProblem('files cannot be added here');
     default:
-      throw new ValueProblem(READ_ONLY_TYPES.has(column.type) ? 'this column is worked out by KitStak' : `a ${column.type} column cannot be set here`);
+      throw new ValueProblem(
+        READ_ONLY_TYPES.has(column.type)
+          ? 'this column is worked out by KitStak'
+          : `a ${column.type} column cannot be set here`,
+      );
   }
 }
 
@@ -212,7 +233,10 @@ export function convertFields(
     }
     try {
       // Null clears a cell, but not one KitStak works out.
-      values.set(column.key, value === null && !READ_ONLY_TYPES.has(column.type) ? null : cell(column, value, members));
+      values.set(
+        column.key,
+        value === null && !READ_ONLY_TYPES.has(column.type) ? null : cell(column, value, members),
+      );
     } catch (error: unknown) {
       if (!(error instanceof ValueProblem)) throw error;
       problems.push(`${field}: ${error.message}.`);

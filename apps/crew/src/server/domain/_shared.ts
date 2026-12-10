@@ -23,7 +23,14 @@ export interface DomainContext {
 }
 
 export function toDomainContext(ctx: CrewContext): DomainContext {
-  return { orgId: ctx.org.id, orgSlug: ctx.org.slug, userId: ctx.user.id, userName: ctx.user.name, orgRole: ctx.orgRole, actorKind: 'user' };
+  return {
+    orgId: ctx.org.id,
+    orgSlug: ctx.org.slug,
+    userId: ctx.user.id,
+    userName: ctx.user.name,
+    orgRole: ctx.orgRole,
+    actorKind: 'user',
+  };
 }
 
 /** Trim + collapse to null when empty. */
@@ -73,12 +80,15 @@ export function toDomainError(error: unknown): unknown {
   if (!pg) return error;
   if (pg.code === '23505') {
     const message = pg.constraint ? UNIQUE_MESSAGES[pg.constraint] : undefined;
-    if (pg.constraint?.endsWith('_source_ref_key')) return conflict('That row was already brought in from its source.');
+    if (pg.constraint?.endsWith('_source_ref_key'))
+      return conflict('That row was already brought in from its source.');
     return conflict(message ?? 'That would create a duplicate. Check the code or number and try again.');
   }
-  if (pg.code === 'KC005') return conflict('That week is approved for payroll, so it is locked. Ask payroll to reopen it first.');
+  if (pg.code === 'KC005')
+    return conflict('That week is approved for payroll, so it is locked. Ask payroll to reopen it first.');
   if (pg.code === '23503') return invalid('That points at a record that does not exist in this workspace.');
-  if (pg.code === '23514') return invalid('One of the values is outside what Crew can store. Check it and try again.');
+  if (pg.code === '23514')
+    return invalid('One of the values is outside what Crew can store. Check it and try again.');
   return error;
 }
 
@@ -107,7 +117,12 @@ export async function rows<T = Record<string, unknown>>(executor: Executor, quer
 /** Today (YYYY-MM-DD) in an IANA time zone. Falls back to UTC for an unknown zone. */
 export function todayInZone(timezone: string, now: Date = new Date()): string {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
     const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
     return `${get('year')}-${get('month')}-${get('day')}`;
   } catch {

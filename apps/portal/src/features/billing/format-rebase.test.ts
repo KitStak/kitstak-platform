@@ -1,9 +1,23 @@
 import { describe, expect, test } from 'vitest';
 import type { PlanSelection } from '@kitstak/billing/catalog';
 import { quote } from '@kitstak/billing/quote';
-import { describeChange, pickerPriceWords, planToShow, rebaseSelection, viewOnlyAsk, viewOnlyFix } from './format';
+import {
+  describeChange,
+  pickerPriceWords,
+  planToShow,
+  rebaseSelection,
+  viewOnlyAsk,
+  viewOnlyFix,
+} from './format';
 
-const plan = (over: Partial<PlanSelection> = {}): PlanSelection => ({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly', ...over });
+const plan = (over: Partial<PlanSelection> = {}): PlanSelection => ({
+  products: ['crm'],
+  seats: 7,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+  ...over,
+});
 
 describe('rebaseSelection: a cart moved onto the plan as it is now', () => {
   test('a colleague added a seat while this person was switching to yearly: the seat is kept', () => {
@@ -40,12 +54,18 @@ describe('rebaseSelection: a cart moved onto the plan as it is now', () => {
 
 describe('pickerPriceWords: both price lines of a row use one unit', () => {
   test('monthly', () => {
-    expect(pickerPriceWords('crm', 'monthly', true)).toEqual({ list: '$49 per user each month', yours: '$39.20 per user each month' });
+    expect(pickerPriceWords('crm', 'monthly', true)).toEqual({
+      list: '$49 per user each month',
+      yours: '$39.20 per user each month',
+    });
   });
 
   test('yearly is shown per month, billed yearly, never "each year" under "each month"', () => {
     // $49 x 12 x 0.85 = $499.80 a year, $41.65 a month. Bundled: $499.80 x 0.8 = $399.84 a year, $33.32 a month.
-    expect(pickerPriceWords('crm', 'yearly', false)).toEqual({ list: '$49 per user each month', yours: '$41.65 per user each month, billed yearly' });
+    expect(pickerPriceWords('crm', 'yearly', false)).toEqual({
+      list: '$49 per user each month',
+      yours: '$41.65 per user each month, billed yearly',
+    });
     expect(pickerPriceWords('crm', 'yearly', true).yours).toBe('$33.32 per user each month, billed yearly');
     for (const product of ['crm', 'wms', 'projects', 'pulse'] as const) {
       const words = pickerPriceWords(product, 'yearly', true);
@@ -60,7 +80,9 @@ describe('viewOnlyAsk: a person who cannot pay reads who to ask (review round 4)
   test('one ask per state, the same as the plan banner for an admin', () => {
     expect(viewOnlyAsk('unpaid', 'Maya Chen')).toBe('Ask Maya Chen to update the card.');
     expect(viewOnlyAsk('paused', 'Maya Chen')).toBe('Ask Maya Chen to start the plan again.');
-    expect(viewOnlyAsk('trial_ended', 'your organization owner')).toBe('Ask your organization owner to pick a plan.');
+    expect(viewOnlyAsk('trial_ended', 'your organization owner')).toBe(
+      'Ask your organization owner to pick a plan.',
+    );
     expect(viewOnlyAsk('ended', 'Maya Chen')).toBe('Ask Maya Chen to pick a plan.');
   });
 });
@@ -92,12 +114,20 @@ describe('planToShow: billing home never shows a plan the team cannot buy (revie
   });
 
   test('warehouses in use count too', () => {
-    const shown = planToShow({ phase: 'trial', selection: plan({ products: ['wms'], seats: 1, warehouses: 1 }), usage: usage(1, 3) });
+    const shown = planToShow({
+      phase: 'trial',
+      selection: plan({ products: ['wms'], seats: 1, warehouses: 1 }),
+      usage: usage(1, 3),
+    });
     expect(shown.warehouses).toBe(3);
   });
 
   test('people active in Crew count too, at $7 a person', () => {
-    const shown = planToShow({ phase: 'trial_ended', selection: plan({ products: ['crew'], people: 5 }), usage: { seatFloor: 1, warehousesUsed: null, peopleUsed: 12 } });
+    const shown = planToShow({
+      phase: 'trial_ended',
+      selection: plan({ products: ['crew'], people: 5 }),
+      usage: { seatFloor: 1, warehousesUsed: null, peopleUsed: 12 },
+    });
     expect(shown.people).toBe(12);
     // 12 x $7 = $84.
     expect(quote(shown).totalCents).toBe(8400);

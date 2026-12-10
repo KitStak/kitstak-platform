@@ -18,7 +18,13 @@ import type { EmailTemplateId } from '../email-types';
 import { recordAudit } from '../server/audit';
 import { SYSTEM_ACTOR, errorText, logBilling, rows, type BillingDb, type BillingReadDb } from '../server/db';
 import { payloadWithOrg } from '../server/outbox';
-import { audienceForTemplate, resolveEmailProvider, sendWithResend, type EmailProvider, type FetchLike } from './provider';
+import {
+  audienceForTemplate,
+  resolveEmailProvider,
+  sendWithResend,
+  type EmailProvider,
+  type FetchLike,
+} from './provider';
 import { CODE_TEMPLATES, emailAuditSummary, isEmailTemplateId, renderEmail } from './render';
 import type { RenderedEmail } from './layout';
 
@@ -114,7 +120,10 @@ async function claimOne(db: BillingDb, id: string, now: Date): Promise<ClaimedRo
 }
 
 /** A sent code is wiped from the payload, so the outbox table never keeps a usable code. */
-function payloadAfterSend(template: EmailTemplateId, payload: Record<string, unknown>): Record<string, unknown> {
+function payloadAfterSend(
+  template: EmailTemplateId,
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
   if (!CODE_TEMPLATES.includes(template)) return payload;
   const { code: _wiped, ...rest } = payload;
   return rest;
@@ -157,7 +166,10 @@ async function markSent(
       });
     } catch (error) {
       // The email went out. A missing log line must not make it go out again.
-      logBilling('warn', 'email sent but the activity row was not written', { emailId: row.id, error: errorText(error) });
+      logBilling('warn', 'email sent but the activity row was not written', {
+        emailId: row.id,
+        error: errorText(error),
+      });
     }
   }
 }
@@ -211,7 +223,12 @@ async function deliverClaimed(
     { ...(options.env ? { env: options.env } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) },
   );
   if (result.ok) {
-    await markSent(db, row, template, email, { provider, messageId: result.messageId, keepBody: false, now: options.now });
+    await markSent(db, row, template, email, {
+      provider,
+      messageId: result.messageId,
+      keepBody: false,
+      now: options.now,
+    });
     return { outcome: 'sent' };
   }
   if (result.kind === 'config') {
@@ -221,7 +238,12 @@ async function deliverClaimed(
   }
   if (result.kind === 'fatal' || row.attempts >= MAX_EMAIL_ATTEMPTS) {
     await markProblem(db, row, { status: 'failed', error: result.error });
-    logBilling('error', 'email failed for good', { emailId: row.id, template, attempts: row.attempts, error: result.error });
+    logBilling('error', 'email failed for good', {
+      emailId: row.id,
+      template,
+      attempts: row.attempts,
+      error: result.error,
+    });
     return { outcome: 'failed', error: result.error };
   }
   await markProblem(db, row, { status: 'queued', error: result.error });
@@ -262,9 +284,13 @@ export async function deliverQueuedEmails(
   if (provider === 'none') {
     const waiting = await countDue(db, now, options?.keyPrefix);
     if (waiting > 0) {
-      logBilling('error', 'emails are waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.', {
-        waiting,
-      });
+      logBilling(
+        'error',
+        'emails are waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',
+        {
+          waiting,
+        },
+      );
     }
     return { sent: 0, failed: 0, skipped: waiting };
   }
@@ -295,10 +321,17 @@ export async function deliverQueuedEmails(
       // The provider setup is wrong. Give the rest of this batch back untouched and say so once.
       const rest = claimed.slice(index + 1);
       for (const waiting of rest) {
-        await markProblem(db, waiting, { status: 'queued', error: error ?? 'Mail provider problem.', giveBackAttempt: true });
+        await markProblem(db, waiting, {
+          status: 'queued',
+          error: error ?? 'Mail provider problem.',
+          giveBackAttempt: true,
+        });
       }
       report.skipped += rest.length;
-      logBilling('error', 'email delivery stopped: the mail provider refused the request', { error, waiting: rest.length + 1 });
+      logBilling('error', 'email delivery stopped: the mail provider refused the request', {
+        error,
+        waiting: rest.length + 1,
+      });
       break;
     }
     if (provider === 'resend' && index < claimed.length - 1) await sleep(RESEND_GAP_MS);
@@ -312,7 +345,13 @@ export async function deliverQueuedEmails(
  */
 export async function sendEmailNow<T extends EmailTemplateId>(
   db: BillingDb,
-  input: { orgId: string | null; to: string; template: T; payload: import('../email-types').EmailPayloads[T]; dedupeKey: string },
+  input: {
+    orgId: string | null;
+    to: string;
+    template: T;
+    payload: import('../email-types').EmailPayloads[T];
+    dedupeKey: string;
+  },
   options?: Omit<DeliverOptions, 'limit' | 'keyPrefix'>,
 ): Promise<{ ok: boolean; provider: EmailProvider; error?: string }> {
   const now = options?.now ?? new Date();
@@ -342,14 +381,19 @@ export async function sendEmailNow<T extends EmailTemplateId>(
       .where(eq(billingEmails.dedupeKey, input.dedupeKey));
     if (!existing) return { ok: false, provider, error: 'The email could not be queued.' };
     if (existing.status === 'sent') return { ok: true, provider };
-    if (existing.status !== 'queued') return { ok: false, provider, error: 'This email failed before and will not be sent again.' };
+    if (existing.status !== 'queued')
+      return { ok: false, provider, error: 'This email failed before and will not be sent again.' };
     id = existing.id;
   }
 
   if (provider === 'none') {
-    logBilling('error', 'an email is waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.', {
-      template: input.template,
-    });
+    logBilling(
+      'error',
+      'an email is waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',
+      {
+        template: input.template,
+      },
+    );
     return { ok: false, provider, error: 'No mail provider is set. The email stays queued.' };
   }
 
@@ -397,7 +441,10 @@ const outboxColumns = {
 };
 
 /** Every email, newest first. `to` narrows the list to one address. */
-export async function listOutbox(db: BillingReadDb, options?: { limit?: number; to?: string }): Promise<readonly OutboxRow[]> {
+export async function listOutbox(
+  db: BillingReadDb,
+  options?: { limit?: number; to?: string },
+): Promise<readonly OutboxRow[]> {
   const limit = Math.min(Math.max(Math.round(options?.limit ?? 50), 1), 200);
   const to = options?.to?.trim().toLowerCase();
   const query = db.select(outboxColumns).from(billingEmails);
@@ -415,12 +462,17 @@ export async function getOutboxEmail(db: BillingReadDb, id: string): Promise<Out
 }
 
 /** How many emails are queued and due, and how old the oldest is. For the go live watch list. */
-export async function outboxHealth(db: BillingReadDb, now: Date = new Date()): Promise<{ queued: number; failed: number; oldestQueuedAt: Date | null }> {
+export async function outboxHealth(
+  db: BillingReadDb,
+  now: Date = new Date(),
+): Promise<{ queued: number; failed: number; oldestQueuedAt: Date | null }> {
   const [row] = await db
     .select({
       queued: sql<number>`count(*) filter (where ${billingEmails.status} = 'queued' and ${billingEmails.sendAfter} <= ${now.toISOString()}::timestamptz)::int`,
       failed: sql<number>`count(*) filter (where ${billingEmails.status} = 'failed')::int`,
-      oldest: sql<Date | string | null>`min(${billingEmails.createdAt}) filter (where ${billingEmails.status} = 'queued')`,
+      oldest: sql<
+        Date | string | null
+      >`min(${billingEmails.createdAt}) filter (where ${billingEmails.status} = 'queued')`,
     })
     .from(billingEmails);
   const oldest = row?.oldest ? new Date(row.oldest) : null;

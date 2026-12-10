@@ -55,7 +55,8 @@ export const isIsoDate = (value: unknown): value is string =>
   typeof value === 'string' && ISO_DATE_RE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
 const ISO_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const isIsoMonth = (value: unknown): value is string => typeof value === 'string' && ISO_MONTH_RE.test(value);
+export const isIsoMonth = (value: unknown): value is string =>
+  typeof value === 'string' && ISO_MONTH_RE.test(value);
 
 /** A `date` column as `YYYY-MM-DD` whatever the driver returns (string, or a Date at UTC midnight). */
 export function isoDateOf(value: unknown): string | null {
@@ -90,10 +91,25 @@ export function textOrNull(value: unknown): string | null {
 export function pgErrorOf(error: unknown): { code?: string; constraint?: string; message?: string } | null {
   let current: unknown = error;
   for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
-    const candidate = current as { code?: unknown; constraint?: unknown; constraint_name?: unknown; message?: unknown; cause?: unknown };
+    const candidate = current as {
+      code?: unknown;
+      constraint?: unknown;
+      constraint_name?: unknown;
+      message?: unknown;
+      cause?: unknown;
+    };
     if (typeof candidate.code === 'string' && /^[0-9A-Z]{5}$/.test(candidate.code)) {
-      const constraint = typeof candidate.constraint === 'string' ? candidate.constraint : typeof candidate.constraint_name === 'string' ? candidate.constraint_name : undefined;
-      return { code: candidate.code, constraint, message: typeof candidate.message === 'string' ? candidate.message : undefined };
+      const constraint =
+        typeof candidate.constraint === 'string'
+          ? candidate.constraint
+          : typeof candidate.constraint_name === 'string'
+            ? candidate.constraint_name
+            : undefined;
+      return {
+        code: candidate.code,
+        constraint,
+        message: typeof candidate.message === 'string' ? candidate.message : undefined,
+      };
     }
     current = candidate.cause;
   }

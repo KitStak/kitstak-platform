@@ -8,7 +8,15 @@ import { index, jsonb, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { auditStamps, coreSchema, id, orgId } from '../_shared';
 
 /** What a vendor is to the shop. Kept in step with the vendors_kinds_check constraint. */
-export const VENDOR_KINDS = ['supplier', 'carrier', 'temp_agency', 'landlord', 'utility', 'service', 'other'] as const;
+export const VENDOR_KINDS = [
+  'supplier',
+  'carrier',
+  'temp_agency',
+  'landlord',
+  'utility',
+  'service',
+  'other',
+] as const;
 export type VendorKind = (typeof VENDOR_KINDS)[number];
 
 export interface VendorAddress {
@@ -26,7 +34,11 @@ export const vendors = coreSchema.table(
     id: id(),
     orgId: orgId(),
     name: text('name').notNull(),
-    kinds: text('kinds').array().$type<VendorKind[]>().notNull().default(sql`'{}'`),
+    kinds: text('kinds')
+      .array()
+      .$type<VendorKind[]>()
+      .notNull()
+      .default(sql`'{}'`),
     email: text('email'),
     phone: text('phone'),
     address: jsonb('address').$type<VendorAddress>(),

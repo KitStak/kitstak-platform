@@ -9,10 +9,10 @@ KitStak CRM gives you two ways to take something out of the way. Archive keeps i
 
 ## Archive or delete
 
-| Action | Board | Group | Item |
-| --- | --- | --- | --- |
+| Action  | Board                                                                                  | Group                                                         | Item                                     |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------- |
 | Archive | The board stays in place and becomes read-only until someone selects **Restore board** | **Archive group** takes the group and its items off the board | **Archive** takes the item off the board |
-| Delete | **Delete board…** moves the board and all its items to the trash | **Delete group** moves the group and its items to the trash | **Delete** moves the item to the trash |
+| Delete  | **Delete board…** moves the board and all its items to the trash                       | **Delete group** moves the group and its items to the trash   | **Delete** moves the item to the trash   |
 
 Archiving or deleting items and groups shows a toast with **Undo**. Use it right away to put things back as they were.
 

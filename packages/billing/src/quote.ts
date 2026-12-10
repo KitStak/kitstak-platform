@@ -72,11 +72,15 @@ function mathLine(product: ProductId, quantity: number, unitLabel: string, seats
   const pricing = CATALOG.products[product];
   const list = formatMoney(pricing.cents.monthly, { trimZeroCents: true });
   if (pricing.quantityFrom === 'flat') {
-    const seats = pricing.includedSeats === null || seatsFromPlan ? '' : `, up to ${pricing.includedSeats} seats`;
+    const seats =
+      pricing.includedSeats === null || seatsFromPlan ? '' : `, up to ${pricing.includedSeats} seats`;
     return `${pricing.shortName}: ${list} per month for your whole team${seats}`;
   }
   const amount = formatMoney(pricing.cents.monthly * quantity, { trimZeroCents: true });
-  const floor = pricing.minQuantity > 1 && quantity === pricing.minQuantity ? ` (${pricing.minQuantity} ${pricing.unitPlural} minimum)` : '';
+  const floor =
+    pricing.minQuantity > 1 && quantity === pricing.minQuantity
+      ? ` (${pricing.minQuantity} ${pricing.unitPlural} minimum)`
+      : '';
   return `${pricing.shortName}: ${quantity} ${unitLabel} x ${list} = ${amount} per month${floor}`;
 }
 

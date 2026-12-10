@@ -49,7 +49,10 @@ export async function GET(request: Request): Promise<Response> {
     for (const line of switched.headers.getSetCookie()) response.headers.append('Set-Cookie', line);
     return response;
   } catch (error: unknown) {
-    console.error('[portal] could not switch to the organization a link named', error instanceof Error ? error.message : error);
+    console.error(
+      '[portal] could not switch to the organization a link named',
+      error instanceof Error ? error.message : error,
+    );
     return to(request, ORG_NOT_MEMBER_PATH);
   }
 }

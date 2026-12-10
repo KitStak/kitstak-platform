@@ -26,16 +26,16 @@ A carrier setup connects one carrier account to one warehouse. Once connected, i
 
 ## Credentials per carrier
 
-| Carrier | Fields | Where to get them |
-| --- | --- | --- |
-| UPS | **API key**, **API secret**, **Payor account number** | An app on the UPS Developer Portal with Rating, Shipping and Tracking. KitStak renews the token itself. |
-| Fedex | **API key**, **Secret key**, **Payor account number** | A project on the FedEx Developer Portal with Rates, Ship and Track. |
-| Stamps.com | **Client ID**, **Client secret**, **Refresh token** | Your Stamps.com credentials, for USPS rates and labels. |
-| EasyPost | **API key** | A production key from EasyPost account settings. Carrier accounts linked in EasyPost become services. |
-| Shippo | **API token** | A live token from Shippo settings. Carrier accounts in Shippo become services. |
-| ShipStation | **API key**, **API secret** | ShipStation **Settings**, **Account**, **API Settings**. Rates and labels use the carriers in your ShipStation account. |
-| Custom Carrier | None | No API is called. |
-| KitStak Sandbox | None | A built in test carrier. |
+| Carrier         | Fields                                                | Where to get them                                                                                                       |
+| --------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| UPS             | **API key**, **API secret**, **Payor account number** | An app on the UPS Developer Portal with Rating, Shipping and Tracking. KitStak renews the token itself.                 |
+| Fedex           | **API key**, **Secret key**, **Payor account number** | A project on the FedEx Developer Portal with Rates, Ship and Track.                                                     |
+| Stamps.com      | **Client ID**, **Client secret**, **Refresh token**   | Your Stamps.com credentials, for USPS rates and labels.                                                                 |
+| EasyPost        | **API key**                                           | A production key from EasyPost account settings. Carrier accounts linked in EasyPost become services.                   |
+| Shippo          | **API token**                                         | A live token from Shippo settings. Carrier accounts in Shippo become services.                                          |
+| ShipStation     | **API key**, **API secret**                           | ShipStation **Settings**, **Account**, **API Settings**. Rates and labels use the carriers in your ShipStation account. |
+| Custom Carrier  | None                                                  | No API is called.                                                                                                       |
+| KitStak Sandbox | None                                                  | A built in test carrier.                                                                                                |
 
 ## Custom Carrier
 
@@ -47,14 +47,14 @@ Open the carrier's page, select the setup name or **Edit** in its row menu. The 
 
 ### General
 
-| Field | What it does |
-| --- | --- |
-| **Setup name** | Up to 60 characters. |
-| **Warehouse** | Locked after creation. |
-| Credentials | Shows the last characters of each saved secret, or **Not set**. Paste a new value to replace it. |
-| **Payor account number** | The carrier account billed for labels. |
-| **Active** | Turn off to set the setup inactive. |
-| **Environment** | **Test** validates requests and returns sandbox labels and rates. **Production** uses the live API; credentials are checked when you save. |
+| Field                    | What it does                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Setup name**           | Up to 60 characters.                                                                                                                       |
+| **Warehouse**            | Locked after creation.                                                                                                                     |
+| Credentials              | Shows the last characters of each saved secret, or **Not set**. Paste a new value to replace it.                                           |
+| **Payor account number** | The carrier account billed for labels.                                                                                                     |
+| **Active**               | Turn off to set the setup inactive.                                                                                                        |
+| **Environment**          | **Test** validates requests and returns sandbox labels and rates. **Production** uses the live API; credentials are checked when you save. |
 
 ### Clients
 
@@ -66,14 +66,14 @@ Each tab lists the carrier's services or packages with an on or off switch. **Gi
 
 ### Advanced
 
-| Section | Settings |
-| --- | --- |
-| **Ship from address** | **Use the order's retailer address as the ship from address**, or enter a company, address, contact name and phone. Carriers need a phone number of at least 10 digits. |
-| **Third party accounts** | **Account number**, **Billing country** and **Billing zip** of accounts you bill labels to. Select **Add account**. |
-| **Markup rate** | A general markup for this setup. Client markups on the **Clients** tab take priority. |
-| **Label settings** | Label format **PDF**, **ZPL** or **EPL**; size 4 x 6, 4 x 8 or 6 x 4 in; up to three label messages of 60 characters each. |
-| **International settings** | **Tax type** (EIN, DNS or FGN), **Tax ID**, **Use components on commercial invoice**, **Customer reference (invoice number)** and **Customer reference (PO number)**. |
-| **Return label settings** | **Generate return label with shipping label**. |
+| Section                    | Settings                                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ship from address**      | **Use the order's retailer address as the ship from address**, or enter a company, address, contact name and phone. Carriers need a phone number of at least 10 digits. |
+| **Third party accounts**   | **Account number**, **Billing country** and **Billing zip** of accounts you bill labels to. Select **Add account**.                                                     |
+| **Markup rate**            | A general markup for this setup. Client markups on the **Clients** tab take priority.                                                                                   |
+| **Label settings**         | Label format **PDF**, **ZPL** or **EPL**; size 4 x 6, 4 x 8 or 6 x 4 in; up to three label messages of 60 characters each.                                              |
+| **International settings** | **Tax type** (EIN, DNS or FGN), **Tax ID**, **Use components on commercial invoice**, **Customer reference (invoice number)** and **Customer reference (PO number)**.   |
+| **Return label settings**  | **Generate return label with shipping label**.                                                                                                                          |
 
 Label messages can insert tokens such as `OrderCode`, `StoreOrderNumber`, `ClientName`, `SKU1` and `RetailerPO`. Customer references can use `OrderCode`, `StoreOrderNumber`, `Note`, `Tags` and `RetailerPO`.
 

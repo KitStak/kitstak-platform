@@ -192,19 +192,17 @@ describe('LP delete / void against the DB', () => {
   it('an LP holding stock is refused with the reason', async () => {
     const typeId = await lpType();
     const { ids } = await issue(typeId, 1);
-    await w.db
-      .insert(schema.inventory)
-      .values({
-        warehouseId: w.warehouseId,
-        clientId: w.clientId,
-        productId: w.productId,
-        locationId: w.loc.storageA,
-        lpId: ids[0],
-        onHand: 5,
-        packType: 'Each',
-        status: 'Stock',
-        receivedAt: new Date().toISOString(),
-      } as typeof schema.inventory.$inferInsert);
+    await w.db.insert(schema.inventory).values({
+      warehouseId: w.warehouseId,
+      clientId: w.clientId,
+      productId: w.productId,
+      locationId: w.loc.storageA,
+      lpId: ids[0],
+      onHand: 5,
+      packType: 'Each',
+      status: 'Stock',
+      receivedAt: new Date().toISOString(),
+    } as typeof schema.inventory.$inferInsert);
     const r = await removeLpNumbers(w.db, auth, actor(), ids);
     expect(r.succeeded).toEqual([]);
     expect(r.failed[0]?.message).toContain('holds 5 units');
@@ -374,18 +372,16 @@ describe('mobile cart orders per cell', () => {
         .returning()
     )[0] as { id: string };
     await w.db.insert(schema.jobOrders).values({ jobId: job.id, orderId: order.id, toteOrCell: 'MC-R6-A02' });
-    await w.db
-      .insert(schema.tasks)
-      .values({
-        taskNo: 1,
-        jobId: job.id,
-        warehouseId: w.warehouseId,
-        taskType: 'Picking',
-        orderId: order.id,
-        productId: w.productId,
-        plannedQty: 4,
-        actualQty: 1,
-      } as never);
+    await w.db.insert(schema.tasks).values({
+      taskNo: 1,
+      jobId: job.id,
+      warehouseId: w.warehouseId,
+      taskType: 'Picking',
+      orderId: order.id,
+      productId: w.productId,
+      plannedQty: 4,
+      actualQty: 1,
+    } as never);
     const d = await getMobileCart(w.db, auth, cart.id);
     expect(d.orders).toHaveLength(1);
     expect(d.orders[0]).toMatchObject({

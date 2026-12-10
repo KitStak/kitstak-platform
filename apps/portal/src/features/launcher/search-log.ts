@@ -46,7 +46,11 @@ export const SEARCH_HISTORY_ENDPOINT = '/api/search/history';
 /** Deletes what the search remembers about this person. true when the server did it. */
 export async function clearSearchHistory(): Promise<boolean> {
   try {
-    const response = await fetch(SEARCH_HISTORY_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const response = await fetch(SEARCH_HISTORY_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
     return response.ok;
   } catch {
     return false;

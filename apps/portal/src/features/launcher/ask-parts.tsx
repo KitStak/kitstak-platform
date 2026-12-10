@@ -30,14 +30,27 @@ export function Thumbs({ logId }: { readonly logId: string }) {
       </span>
     );
   }
-  const button = 'flex size-8 items-center justify-center rounded-full text-icon transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:size-11';
+  const button =
+    'flex size-8 items-center justify-center rounded-full text-icon transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:size-11';
   return (
     <span className="flex items-center gap-1">
       <span className="mr-1 text-xs text-fg-muted">Right answer?</span>
-      <button type="button" aria-label="Yes, this answer is right" data-testid="ask-thumb-up" onClick={() => send(true)} className={button}>
+      <button
+        type="button"
+        aria-label="Yes, this answer is right"
+        data-testid="ask-thumb-up"
+        onClick={() => send(true)}
+        className={button}
+      >
         <ThumbsUp aria-hidden className="size-4" />
       </button>
-      <button type="button" aria-label="No, this answer is wrong" data-testid="ask-thumb-down" onClick={() => send(false)} className={button}>
+      <button
+        type="button"
+        aria-label="No, this answer is wrong"
+        data-testid="ask-thumb-down"
+        onClick={() => send(false)}
+        className={button}
+      >
         <ThumbsDown aria-hidden className="size-4" />
       </button>
     </span>

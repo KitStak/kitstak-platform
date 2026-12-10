@@ -2,7 +2,13 @@
 import { useEffect } from 'react';
 import { Button, EmptyState } from '@/components/ui';
 
-export default function ErrorBoundary({ error, reset }: { readonly error: Error & { digest?: string }; readonly reset: () => void }) {
+export default function ErrorBoundary({
+  error,
+  reset,
+}: {
+  readonly error: Error & { digest?: string };
+  readonly reset: () => void;
+}) {
   useEffect(() => {
     console.error(error);
   }, [error]);

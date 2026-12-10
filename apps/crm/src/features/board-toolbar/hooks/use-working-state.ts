@@ -70,7 +70,14 @@ function applyDraft(table: BoardTableStateApi, draft: ToolbarDraft): void {
   table.setHiddenColumns(draft.hiddenColumnKeys);
 }
 
-export function useWorkingState({ boardId, view, defaultViewId, columns, canEdit, users = [] }: Options): WorkingState {
+export function useWorkingState({
+  boardId,
+  view,
+  defaultViewId,
+  columns,
+  canEdit,
+  users = [],
+}: Options): WorkingState {
   const table = useBoardTableState(boardId, null);
   const updateView = useUpdateView(boardId);
   const viewId = view?.id ?? null;
@@ -97,7 +104,14 @@ export function useWorkingState({ boardId, view, defaultViewId, columns, canEdit
   // Seed on view change: saved config + URL overlay (only when the URL targets this view).
   useLayoutEffect(() => {
     if (seededKey === key) return;
-    const { table: api, saved: base, savedLayout: layout, defaultWidths: widths, columns: cols, users: people } = latest.current;
+    const {
+      table: api,
+      saved: base,
+      savedLayout: layout,
+      defaultWidths: widths,
+      columns: cols,
+      users: people,
+    } = latest.current;
     const url = readBoardUrl(new URLSearchParams(window.location.search));
     const targetsThis = url.viewId ? url.viewId === viewId : viewId === defaultViewId;
     // Links are untrusted: drop rules / sort / hidden keys / grouping on unknown columns.
@@ -178,7 +192,11 @@ export function useWorkingState({ boardId, view, defaultViewId, columns, canEdit
         search,
       });
       if (next !== window.location.search) {
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${next}${window.location.hash}`,
+        );
       }
     }, URL_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
@@ -191,9 +209,22 @@ export function useWorkingState({ boardId, view, defaultViewId, columns, canEdit
     if (!ready || !viewId || !canEdit) return;
     const patch = layoutPatch({ columnWidths, density, collapsedColumnKeys }, savedLayout, defaultWidths);
     if (!patch) return;
-    const timer = window.setTimeout(() => mutateView({ viewId, input: { config: patch as never } }), LAYOUT_DEBOUNCE_MS);
+    const timer = window.setTimeout(
+      () => mutateView({ viewId, input: { config: patch as never } }),
+      LAYOUT_DEBOUNCE_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [canEdit, collapsedColumnKeys, columnWidths, defaultWidths, density, mutateView, ready, savedLayout, viewId]);
+  }, [
+    canEdit,
+    collapsedColumnKeys,
+    columnWidths,
+    defaultWidths,
+    density,
+    mutateView,
+    ready,
+    savedLayout,
+    viewId,
+  ]);
 
   const save = useCallback(() => {
     if (!viewId || dirty.length === 0) return;

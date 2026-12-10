@@ -130,7 +130,8 @@ export function toScaled(value: Decimal | bigint, scale: number): bigint {
   if (typeof value === 'bigint') return value * pow10(scale);
   const text = typeof value === 'number' ? numberToPlain(value) : value.trim();
   const match = DECIMAL_TEXT.exec(text);
-  if (!match || (match[2] === '' && (match[3] ?? '') === '')) throw new RangeError(`Not a decimal number: "${String(value)}"`);
+  if (!match || (match[2] === '' && (match[3] ?? '') === ''))
+    throw new RangeError(`Not a decimal number: "${String(value)}"`);
   const negative = match[1] === '-';
   const whole = match[2] === '' ? '0' : (match[2] as string);
   const frac = match[3] ?? '';
@@ -144,7 +145,9 @@ export function toScaled(value: Decimal | bigint, scale: number): bigint {
 /** Scaled integer back to a fixed decimal string: `fromScaled(9250n, 2)` is `"92.50"`. */
 export function fromScaled(scaled: bigint, scale: number): string {
   const negative = scaled < ZERO;
-  const digits = absBig(scaled).toString().padStart(scale + 1, '0');
+  const digits = absBig(scaled)
+    .toString()
+    .padStart(scale + 1, '0');
   const whole = digits.slice(0, digits.length - scale);
   const frac = scale > 0 ? `.${digits.slice(digits.length - scale)}` : '';
   return `${negative ? '-' : ''}${whole}${frac}`;
@@ -226,7 +229,10 @@ export function mulHoursRate(hours: Decimal, rateCents: CentsLike): Cents {
 
 /** `quantity x unit price`, rounded once to whole cents: `divRound(qty1000 * price10000, 100000)`. */
 export function mulQuantityPrice(quantity: Decimal, unitPrice: Decimal): Cents {
-  return divRound(quantityToScaled(quantity) * priceToScaled(unitPrice), pow10(QUANTITY_SCALE + PRICE_SCALE - 2));
+  return divRound(
+    quantityToScaled(quantity) * priceToScaled(unitPrice),
+    pow10(QUANTITY_SCALE + PRICE_SCALE - 2),
+  );
 }
 
 /** `quantity x a whole cent amount`, rounded once to whole cents. */
@@ -251,8 +257,21 @@ export function mulRatio(cents: CentsLike, numerator: bigint, denominator: bigin
  * the whole month to the cent, and a whole month is the amount itself.
  * Example: $70,500.00 for days 1 to 18 of 30 is `divRound(7050000 * 18, 30) = 4230000`.
  */
-export function prorateDays(monthCents: CentsLike, firstDay: number, lastDay: number, daysInMonth: number): Cents {
-  if (!Number.isInteger(firstDay) || !Number.isInteger(lastDay) || !Number.isInteger(daysInMonth) || daysInMonth < 1 || firstDay < 1 || lastDay > daysInMonth || lastDay < firstDay) {
+export function prorateDays(
+  monthCents: CentsLike,
+  firstDay: number,
+  lastDay: number,
+  daysInMonth: number,
+): Cents {
+  if (
+    !Number.isInteger(firstDay) ||
+    !Number.isInteger(lastDay) ||
+    !Number.isInteger(daysInMonth) ||
+    daysInMonth < 1 ||
+    firstDay < 1 ||
+    lastDay > daysInMonth ||
+    lastDay < firstDay
+  ) {
     throw new RangeError('prorateDays needs whole days inside the month');
   }
   return prorateCounted(monthCents, firstDay - 1, lastDay, daysInMonth);
@@ -266,7 +285,15 @@ export function prorateDays(monthCents: CentsLike, firstDay: number, lastDay: nu
  * Example: $70,500.00 with 21 work days, work days 1 to 12: `divRound(7050000 * 12, 21) = 4028571`.
  */
 export function prorateCounted(monthCents: CentsLike, before: number, through: number, total: number): Cents {
-  if (!Number.isInteger(before) || !Number.isInteger(through) || !Number.isInteger(total) || total < 1 || before < 0 || through > total || through < before) {
+  if (
+    !Number.isInteger(before) ||
+    !Number.isInteger(through) ||
+    !Number.isInteger(total) ||
+    total < 1 ||
+    before < 0 ||
+    through > total ||
+    through < before
+  ) {
     throw new RangeError('prorateCounted needs whole counts inside the month');
   }
   const cents = toCents(monthCents);
@@ -292,7 +319,10 @@ export function marginBp(profitCents: CentsLike, revenueCents: CentsLike): numbe
 }
 
 /** Why a margin has no number: `'no_revenue'` at 0, `'negative_revenue'` under 0, `'out_of_range'`, or `null` when it has one. */
-export function marginGap(profitCents: CentsLike, revenueCents: CentsLike): 'no_revenue' | 'negative_revenue' | 'out_of_range' | null {
+export function marginGap(
+  profitCents: CentsLike,
+  revenueCents: CentsLike,
+): 'no_revenue' | 'negative_revenue' | 'out_of_range' | null {
   const revenue = toCents(revenueCents);
   if (revenue === ZERO) return 'no_revenue';
   if (revenue < ZERO) return 'negative_revenue';
@@ -353,7 +383,9 @@ export function allocate(total: CentsLike, weights: readonly bigint[]): Cents[] 
     remainders.push({ index, remainder: product % weightSum });
   });
   let left = pool - handed;
-  remainders.sort((a, b) => (a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1));
+  remainders.sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+  );
   for (const entry of remainders) {
     if (left <= ZERO) break;
     parts[entry.index] = (parts[entry.index] as bigint) + ONE;
@@ -364,8 +396,12 @@ export function allocate(total: CentsLike, weights: readonly bigint[]): Cents[] 
 
 /** Splits `total` into `count` near equal parts that add up exactly. The first parts get the extra cents. */
 export function splitEvenly(total: CentsLike, count: number): Cents[] {
-  if (!Number.isInteger(count) || count <= 0) throw new RangeError('splitEvenly needs a whole count above zero');
-  return allocate(total, Array.from({ length: count }, () => ONE));
+  if (!Number.isInteger(count) || count <= 0)
+    throw new RangeError('splitEvenly needs a whole count above zero');
+  return allocate(
+    total,
+    Array.from({ length: count }, () => ONE),
+  );
 }
 
 /* ------------------------------------------------------------------------------------------ */

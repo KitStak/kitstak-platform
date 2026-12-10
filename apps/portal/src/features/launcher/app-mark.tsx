@@ -59,7 +59,15 @@ const MARKS: Readonly<Record<Module, readonly Mark[]>> = {
   ],
 };
 
-export function AppMark({ module, locked, className }: { readonly module: Module; readonly locked?: boolean; readonly className?: string }) {
+export function AppMark({
+  module,
+  locked,
+  className,
+}: {
+  readonly module: Module;
+  readonly locked?: boolean;
+  readonly className?: string;
+}) {
   return (
     <span
       aria-hidden
@@ -74,7 +82,14 @@ export function AppMark({ module, locked, className }: { readonly module: Module
           'points' in mark ? (
             <polygon key={mark.points} points={mark.points} fill={markFill(mark)} />
           ) : (
-            <rect key={`${mark.x}-${mark.y}-${mark.w}`} x={mark.x} y={mark.y} width={mark.w} height={mark.h} fill={markFill(mark)} />
+            <rect
+              key={`${mark.x}-${mark.y}-${mark.w}`}
+              x={mark.x}
+              y={mark.y}
+              width={mark.w}
+              height={mark.h}
+              fill={markFill(mark)}
+            />
           ),
         )}
       </svg>

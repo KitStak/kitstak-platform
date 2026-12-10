@@ -55,7 +55,9 @@ export default function WmsPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('wms'), breadcrumbLd([{ name: 'KitStak WMS', path: '/wms' }])]} />
+        <JsonLd
+          data={[softwareApplicationLd('wms'), breadcrumbLd([{ name: 'KitStak WMS', path: '/wms' }])]}
+        />
         <ProductHero
           product="KitStak WMS"
           app="wms"
@@ -67,7 +69,11 @@ export default function WmsPage() {
           layout="stacked"
           facts={HERO_FACTS}
         />
-        <SubNav current="wms" sections={SECTIONS} cta={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }} />
+        <SubNav
+          current="wms"
+          sections={SECTIONS}
+          cta={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }}
+        />
 
         <Chapter
           id="inbound"

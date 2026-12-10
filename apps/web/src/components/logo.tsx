@@ -17,7 +17,13 @@ export function Logo({ height = 24, tone = 'auto', className }: LogoProps) {
       className={[styles.logo, tone === 'inverse' ? styles.inverse : '', className ?? ''].join(' ')}
       style={{ width, height }}
     >
-      <img src="/brand/kitstak-lockup-navy.png" alt="KitStak" width={width} height={height} className={styles.navy} />
+      <img
+        src="/brand/kitstak-lockup-navy.png"
+        alt="KitStak"
+        width={width}
+        height={height}
+        className={styles.navy}
+      />
       <img
         src="/brand/kitstak-lockup-cream.png"
         alt=""

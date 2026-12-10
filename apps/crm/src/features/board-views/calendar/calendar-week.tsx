@@ -10,13 +10,29 @@ import { EventChip, QuickCreate } from './calendar-parts';
 const HOUR_H = 48;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
-function HourSlot({ day, hour, onCreate, canSchedule }: { readonly day: IsoDate; readonly hour: number; readonly onCreate: () => void; readonly canSchedule: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `slot:${day}:${hour}`, data: { date: day, minutes: hour * 60 } });
+function HourSlot({
+  day,
+  hour,
+  onCreate,
+  canSchedule,
+}: {
+  readonly day: IsoDate;
+  readonly hour: number;
+  readonly onCreate: () => void;
+  readonly canSchedule: boolean;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `slot:${day}:${hour}`,
+    data: { date: day, minutes: hour * 60 },
+  });
   return (
     <div
       ref={setNodeRef}
       onDoubleClick={() => canSchedule && onCreate()}
-      className={cn('border-b border-border-subtle', isOver && 'bg-primary-subtle shadow-[inset_0_0_0_2px_var(--focus-ring)]')}
+      className={cn(
+        'border-b border-border-subtle',
+        isOver && 'bg-primary-subtle shadow-[inset_0_0_0_2px_var(--focus-ring)]',
+      )}
       style={{ height: HOUR_H }}
     />
   );
@@ -25,7 +41,14 @@ function HourSlot({ day, hour, onCreate, canSchedule }: { readonly day: IsoDate;
 function AllDayCell({ day, height }: { readonly day: IsoDate; readonly height: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { date: day } });
   return (
-    <div ref={setNodeRef} style={{ height }} className={cn('border-l border-border-subtle', isOver && 'bg-primary-subtle shadow-[inset_0_0_0_2px_var(--focus-ring)]')} />
+    <div
+      ref={setNodeRef}
+      style={{ height }}
+      className={cn(
+        'border-l border-border-subtle',
+        isOver && 'bg-primary-subtle shadow-[inset_0_0_0_2px_var(--focus-ring)]',
+      )}
+    />
   );
 }
 
@@ -57,15 +80,27 @@ export function CalendarWeek({
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="calendar-week" role="grid" aria-label={days.length === 1 ? 'Day' : 'Week'}>
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="calendar-week"
+      role="grid"
+      aria-label={days.length === 1 ? 'Day' : 'Week'}
+    >
       <div role="row" className="grid shrink-0 border-b border-border-subtle bg-panel" style={cols}>
         <div />
         {days.map((day) => (
-          <div role="columnheader" key={day} className="flex h-12 flex-col items-center justify-center border-l border-border-subtle">
+          <div
+            role="columnheader"
+            key={day}
+            className="flex h-12 flex-col items-center justify-center border-l border-border-subtle"
+          >
             <span className="text-xs font-semibold text-fg-muted ">{formatIso(day, 'weekday')}</span>
             <span
               aria-current={day === common.today ? 'date' : undefined}
-              className={cn('inline-flex size-7 items-center justify-center rounded-full text-md font-semibold tabular-nums', day === common.today ? 'bg-primary text-primary-fg' : 'text-fg')}
+              className={cn(
+                'inline-flex size-7 items-center justify-center rounded-full text-md font-semibold tabular-nums',
+                day === common.today ? 'bg-primary text-primary-fg' : 'text-fg',
+              )}
             >
               {Number(day.slice(8, 10))}
             </span>
@@ -73,7 +108,9 @@ export function CalendarWeek({
         ))}
       </div>
       <div className="relative grid shrink-0 border-b border-border-strong bg-panel" style={cols}>
-        <div className="flex items-start justify-end px-2 pt-2 text-2xs font-semibold text-fg-muted ">All day</div>
+        <div className="flex items-start justify-end px-2 pt-2 text-2xs font-semibold text-fg-muted ">
+          All day
+        </div>
         {days.map((day) => (
           <AllDayCell key={day} day={day} height={slots * 24 + 12} />
         ))}
@@ -104,17 +141,30 @@ export function CalendarWeek({
           <div>
             {HOURS.map((hour) => (
               <div key={hour} className="relative text-right" style={{ height: HOUR_H }}>
-                {hour > 0 ? <span className="absolute -top-2 right-2 text-2xs text-fg-muted tabular-nums">{formatTime(timeOf(hour * 60))}</span> : null}
+                {hour > 0 ? (
+                  <span className="absolute -top-2 right-2 text-2xs text-fg-muted tabular-nums">
+                    {formatTime(timeOf(hour * 60))}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
           {days.map((day) => (
             <div key={day} className="relative border-l border-border-subtle">
               {HOURS.map((hour) => (
-                <Popover key={hour} open={creating?.day === day && creating.minutes === hour * 60} onOpenChange={(open) => setCreating(open ? { day, minutes: hour * 60 } : null)}>
+                <Popover
+                  key={hour}
+                  open={creating?.day === day && creating.minutes === hour * 60}
+                  onOpenChange={(open) => setCreating(open ? { day, minutes: hour * 60 } : null)}
+                >
                   <PopoverAnchor asChild>
                     <div>
-                      <HourSlot day={day} hour={hour} canSchedule={common.canSchedule} onCreate={() => setCreating({ day, minutes: hour * 60 })} />
+                      <HourSlot
+                        day={day}
+                        hour={hour}
+                        canSchedule={common.canSchedule}
+                        onCreate={() => setCreating({ day, minutes: hour * 60 })}
+                      />
                     </div>
                   </PopoverAnchor>
                   <PopoverContent aria-label="Quick create">
@@ -122,7 +172,9 @@ export function CalendarWeek({
                       date={day}
                       noun={common.noun}
                       onClose={() => setCreating(null)}
-                      onCreate={(name) => common.onCreate(day, name, timedEnabled ? timeOf(hour * 60) : undefined)}
+                      onCreate={(name) =>
+                        common.onCreate(day, name, timedEnabled ? timeOf(hour * 60) : undefined)
+                      }
                     />
                   </PopoverContent>
                 </Popover>
@@ -143,12 +195,19 @@ export function CalendarWeek({
                       onOpen={common.onOpen}
                       variant="block"
                       className="absolute right-1 left-1 z-[var(--z-raised)] flex-col"
-                      style={{ top: (start / 60) * HOUR_H + 1, height: Math.max(22, (eventDuration / 60) * HOUR_H - 2) }}
+                      style={{
+                        top: (start / 60) * HOUR_H + 1,
+                        height: Math.max(22, (eventDuration / 60) * HOUR_H - 2),
+                      }}
                     />
                   );
                 })}
               {day === common.today ? (
-                <div aria-hidden className="pointer-events-none absolute right-0 left-0 z-[var(--z-sticky)] h-0.5 bg-danger" style={{ top: (nowMinutes / 60) * HOUR_H }}>
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute right-0 left-0 z-[var(--z-sticky)] h-0.5 bg-danger"
+                  style={{ top: (nowMinutes / 60) * HOUR_H }}
+                >
                   <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-danger" />
                 </div>
               ) : null}

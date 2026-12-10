@@ -18,14 +18,16 @@ export const metadata: Metadata = { title: 'Join an organization' };
 async function pendingInvitations(email: string): Promise<PendingInvitation[]> {
   try {
     // A person with no workspace yet: there is no org to scope to, and the tables are in core.
-    const result = await asSystem('invitations for a person with no workspace (core tables)', () => db.execute<{ id: string; org_name: string; inviter_name: string | null }>(
-      sql`SELECT i.id, o.name AS org_name, u.name AS inviter_name
+    const result = await asSystem('invitations for a person with no workspace (core tables)', () =>
+      db.execute<{ id: string; org_name: string; inviter_name: string | null }>(
+        sql`SELECT i.id, o.name AS org_name, u.name AS inviter_name
             FROM core.invitation i
             JOIN core.organization o ON o.id = i.organization_id
             LEFT JOIN core."user" u ON u.id = i.inviter_id
            WHERE lower(i.email) = lower(${email}) AND i.status = 'pending' AND i.expires_at > now()
            ORDER BY i.expires_at DESC LIMIT 5`,
-    ));
+      ),
+    );
     return result.rows.map((row) => ({ id: row.id, orgName: row.org_name, inviterName: row.inviter_name }));
   } catch {
     return [];
@@ -44,18 +46,32 @@ async function noSeatOrg(
   activeOrgId: string | null | undefined,
 ): Promise<{ readonly name: string; readonly kind: 'billing' | 'warehouse' } | null> {
   try {
-    const result = await asSystem('a person with no workspace: their billing only membership (core tables)', () => db.execute<{ id: string; name: string; role: string }>(
-      sql`SELECT o.id, o.name, m.role
+    const result = await asSystem(
+      'a person with no workspace: their billing only membership (core tables)',
+      () =>
+        db.execute<{ id: string; name: string; role: string }>(
+          sql`SELECT o.id, o.name, m.role
             FROM core.member m
             JOIN core.organization o ON o.id = m.organization_id
            WHERE m.user_id = ${userId}
            ORDER BY o.name`,
-    ));
+        ),
+    );
     const found = result.rows
       .map((row) => {
-        const parts = row.role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+        const parts = row.role
+          .split(',')
+          .map((part) => part.trim().toLowerCase())
+          .filter(Boolean);
         const billingOnly = parts.length > 0 && parts.every((part) => part === 'billing');
-        return { ...row, kind: billingOnly ? ('billing' as const) : isWarehouseOnlyRole(row.role) ? ('warehouse' as const) : null };
+        return {
+          ...row,
+          kind: billingOnly
+            ? ('billing' as const)
+            : isWarehouseOnlyRole(row.role)
+              ? ('warehouse' as const)
+              : null,
+        };
       })
       .filter((row): row is typeof row & { kind: 'billing' | 'warehouse' } => row.kind !== null);
     return found.find((row) => row.id === activeOrgId) ?? found[0] ?? null;
@@ -76,14 +92,22 @@ export default async function NoWorkspacePage() {
   const planOrg = await noSeatOrg(session.user.id, session.session.activeOrganizationId);
   if (planOrg?.kind === 'billing') {
     return (
-      <PlanLockFrame logo={<Logo size={24} />} orgName={planOrg.name} switcher={<AppSwitcher current="pulse" urls={urls} billingOnly />}>
+      <PlanLockFrame
+        logo={<Logo size={24} />}
+        orgName={planOrg.name}
+        switcher={<AppSwitcher current="pulse" urls={urls} billingOnly />}
+      >
         <PlanLockScreen app="pulse" lock={billingOnlyLock(planOrg.name, portal)} hidePoints />
       </PlanLockFrame>
     );
   }
   if (planOrg?.kind === 'warehouse') {
     return (
-      <PlanLockFrame logo={<Logo size={24} />} orgName={planOrg.name} switcher={<AppSwitcher current="pulse" urls={urls} warehouseOnly />}>
+      <PlanLockFrame
+        logo={<Logo size={24} />}
+        orgName={planOrg.name}
+        switcher={<AppSwitcher current="pulse" urls={urls} warehouseOnly />}
+      >
         <PlanLockScreen app="pulse" lock={warehouseOnlyLock(planOrg.name, portal)} hidePoints />
       </PlanLockFrame>
     );
@@ -100,7 +124,9 @@ export default async function NoWorkspacePage() {
             <Building2 aria-hidden className="size-6 text-icon" />
           </div>
           <h1 className="mt-4 text-xl font-semibold text-fg">You have an invitation</h1>
-          <p className="mt-2 text-base text-fg-secondary">Join the organization to open its KitStak apps. An admin there decides what you can see.</p>
+          <p className="mt-2 text-base text-fg-secondary">
+            Join the organization to open its KitStak apps. An admin there decides what you can see.
+          </p>
           <JoinInvitations invitations={invitations} />
         </div>
       </div>

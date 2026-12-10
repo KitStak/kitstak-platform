@@ -33,7 +33,13 @@ async function syncOnce(slug: string): Promise<LedgerSyncResultDTO> {
   const owner = await seedContext(slug);
   const ctx: DomainContext = { ...owner, actorKind: 'integration' };
   let result = await runLedgerSync(ctx, 'manual');
-  for (let attempt = 1; attempt < LEASE_TRIES && result.status === 'skipped' && result.message.startsWith('A sync is already running'); attempt += 1) {
+  for (
+    let attempt = 1;
+    attempt < LEASE_TRIES &&
+    result.status === 'skipped' &&
+    result.message.startsWith('A sync is already running');
+    attempt += 1
+  ) {
     await new Promise((resolve) => setTimeout(resolve, LEASE_WAIT_MS));
     result = await runLedgerSync(ctx, 'manual');
   }
@@ -47,8 +53,13 @@ type ClientJob = {
 };
 
 /** The client's jobs Ledger can bill as Pulse work (not cancelled, not billed through a program), open ones first. */
-const jobsOfCustomer = asSeed(async function jobsOfCustomer(orgId: string, code: string): Promise<ClientJob[]> {
-  const links = (await db.execute<{ ok: boolean }>(sql`select to_regclass('core.record_links') is not null as ok`)).rows[0]?.ok === true;
+const jobsOfCustomer = asSeed(async function jobsOfCustomer(
+  orgId: string,
+  code: string,
+): Promise<ClientJob[]> {
+  const links =
+    (await db.execute<{ ok: boolean }>(sql`select to_regclass('core.record_links') is not null as ok`))
+      .rows[0]?.ok === true;
   const found = await db.execute<ClientJob>(
     sql`select j.id::text as job_id, (coalesce(s.revenue_cents, 0) - coalesce(s.billed_cents, 0))::text as not_billed,
                coalesce(t.timezone, g.timezone, 'America/Chicago') as timezone
@@ -65,15 +76,31 @@ const jobsOfCustomer = asSeed(async function jobsOfCustomer(orgId: string, code:
   return found.rows;
 });
 
-async function ensureWork(slug: string, code: string, cents: number): Promise<{ added: boolean; jobId: string; notBilledCents: string }> {
+async function ensureWork(
+  slug: string,
+  code: string,
+  cents: number,
+): Promise<{ added: boolean; jobId: string; notBilledCents: string }> {
   const ctx = await seedContext(slug);
   const jobs = await jobsOfCustomer(ctx.orgId, code);
   if (jobs.length === 0) throw new Error(`Customer ${code} has no open Pulse job in ${slug}.`);
   const ready = jobs.find((job) => BigInt(job.not_billed) > BigInt(0));
   if (ready) return { added: false, jobId: ready.job_id, notBilledCents: ready.not_billed };
   const job = jobs[0]!;
-  await saveRevenue(ctx, { jobId: job.job_id, revenueDate: todayInZone(job.timezone), kind: 'fee', description: WORK_NOTE, amountCents: cents, approved: true, source: 'manual' });
-  return { added: true, jobId: job.job_id, notBilledCents: (BigInt(job.not_billed) + BigInt(cents)).toString() };
+  await saveRevenue(ctx, {
+    jobId: job.job_id,
+    revenueDate: todayInZone(job.timezone),
+    kind: 'fee',
+    description: WORK_NOTE,
+    amountCents: cents,
+    approved: true,
+    source: 'manual',
+  });
+  return {
+    added: true,
+    jobId: job.job_id,
+    notBilledCents: (BigInt(job.not_billed) + BigInt(cents)).toString(),
+  };
 }
 
 async function main(): Promise<void> {
@@ -94,7 +121,9 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
-    process.stderr.write(`ledger-cli failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    process.stderr.write(
+      `ledger-cli failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     process.exitCode = 1;
   })
   .finally(() => closeSeed());

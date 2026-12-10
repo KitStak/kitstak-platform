@@ -14,7 +14,9 @@ export function createNonce(): string {
  * The Portal origin, for `connect-src`: the shared app switcher (`@kitstak/ui/app-switcher`) asks
  * the Portal search from this page. Same default as NEXT_PUBLIC_PORTAL_URL in the env schema.
  */
-export function portalConnectSources(url: string | undefined = process.env.NEXT_PUBLIC_PORTAL_URL): readonly string[] {
+export function portalConnectSources(
+  url: string | undefined = process.env.NEXT_PUBLIC_PORTAL_URL,
+): readonly string[] {
   try {
     return [new URL(url ?? 'http://localhost:3300').origin];
   } catch {
@@ -22,7 +24,11 @@ export function portalConnectSources(url: string | undefined = process.env.NEXT_
   }
 }
 
-export function buildContentSecurityPolicy(nonce: string, isDev: boolean, connectSources: readonly string[] = []): string {
+export function buildContentSecurityPolicy(
+  nonce: string,
+  isDev: boolean,
+  connectSources: readonly string[] = [],
+): string {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],

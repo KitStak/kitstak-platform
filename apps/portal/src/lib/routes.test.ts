@@ -32,7 +32,9 @@ describe('safeReturnUrl', () => {
   });
 
   test('keeps a URL on a sibling app', () => {
-    expect(safeReturnUrl('https://crm.kitstak.app/midland', SIBLINGS)).toBe('https://crm.kitstak.app/midland');
+    expect(safeReturnUrl('https://crm.kitstak.app/midland', SIBLINGS)).toBe(
+      'https://crm.kitstak.app/midland',
+    );
   });
 
   test('rejects an outside site', () => {

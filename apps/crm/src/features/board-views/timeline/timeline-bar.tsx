@@ -23,7 +23,21 @@ export interface TimelineBarProps {
 const EDGE = 7;
 
 /** A draggable / resizable bar (or milestone diamond) with a live snap tooltip. */
-export function TimelineBar({ itemId, name, start, end, left, width, pxPerDay, color, milestone, editable, resizable, onOpen, onCommit }: TimelineBarProps) {
+export function TimelineBar({
+  itemId,
+  name,
+  start,
+  end,
+  left,
+  width,
+  pxPerDay,
+  color,
+  milestone,
+  editable,
+  resizable,
+  onOpen,
+  onCommit,
+}: TimelineBarProps) {
   const [drag, setDrag] = useState<{ mode: DragMode; originX: number; delta: number } | null>(null);
   const moved = useRef(false);
   const preview = drag ? dragRange({ start, end }, drag.mode, drag.delta) : { start, end };
@@ -67,10 +81,17 @@ export function TimelineBar({ itemId, name, start, end, left, width, pxPerDay, c
   return (
     <div
       className="absolute top-1/2 -translate-y-1/2"
-      style={{ left: previewLeft, width: milestone ? 16 : Math.max(previewWidth, 6), ...labelColorStyle(color) }}
+      style={{
+        left: previewLeft,
+        width: milestone ? 16 : Math.max(previewWidth, 6),
+        ...labelColorStyle(color),
+      }}
     >
       {drag ? (
-        <div role="status" className="pointer-events-none absolute bottom-full left-0 z-[var(--z-popover)] mb-1.5 rounded-sm bg-inverse px-2 py-1 text-xs whitespace-nowrap text-fg-inverse shadow-md tabular-nums">
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-full left-0 z-[var(--z-popover)] mb-1.5 rounded-sm bg-inverse px-2 py-1 text-xs whitespace-nowrap text-fg-inverse shadow-md tabular-nums"
+        >
           {label}
         </div>
       ) : null}
@@ -114,7 +135,10 @@ export function TimelineBar({ itemId, name, start, end, left, width, pxPerDay, c
         ) : null}
       </button>
       {milestone || !inside ? (
-        <span className="pointer-events-none absolute top-1/2 left-full ml-2 -translate-y-1/2 truncate text-xs font-medium whitespace-nowrap text-fg" style={{ maxWidth: 220 }}>
+        <span
+          className="pointer-events-none absolute top-1/2 left-full ml-2 -translate-y-1/2 truncate text-xs font-medium whitespace-nowrap text-fg"
+          style={{ maxWidth: 220 }}
+        >
           {name}
         </span>
       ) : null}

@@ -42,7 +42,12 @@ export function programAlertSeverity(rule: ProgramRule, health: ProgramHealth): 
  * month. "Open program in Projects" goes to Projects when its address is known, else to the
  * program page.
  */
-export function programAlertHref(action: ProgramAlertAction, group: Pick<ProgramAlertGroupDTO, 'key' | 'projectsPath'>, month: string, projectsOrigin: string | null): { readonly href: string; readonly external: boolean } {
+export function programAlertHref(
+  action: ProgramAlertAction,
+  group: Pick<ProgramAlertGroupDTO, 'key' | 'projectsPath'>,
+  month: string,
+  projectsOrigin: string | null,
+): { readonly href: string; readonly external: boolean } {
   switch (action) {
     case 'see_variants':
     case 'open_variant':
@@ -51,15 +56,25 @@ export function programAlertHref(action: ProgramAlertAction, group: Pick<Program
     case 'add_hours':
       return { href: routes.program(group.key, { month, tab: 'days' }), external: false };
     case 'open_in_projects':
-      return projectsOrigin ? { href: `${projectsOrigin.replace(/\/+$/, '')}${group.projectsPath}`, external: true } : { href: routes.program(group.key, { month }), external: false };
+      return projectsOrigin
+        ? { href: `${projectsOrigin.replace(/\/+$/, '')}${group.projectsPath}`, external: true }
+        : { href: routes.program(group.key, { month }), external: false };
   }
 }
 
-const HEALTH_ORDER: Readonly<Record<ProgramHealth, number>> = { losing: 0, at_risk: 1, heads_up: 2, no_data: 3, on_track: 4 };
+const HEALTH_ORDER: Readonly<Record<ProgramHealth, number>> = {
+  losing: 0,
+  at_risk: 1,
+  heads_up: 2,
+  no_data: 3,
+  on_track: 4,
+};
 
 /** Programs with alerts, worst first, then by key. */
 export function sortProgramAlertGroups(groups: readonly ProgramAlertGroupDTO[]): ProgramAlertGroupDTO[] {
-  return groups.filter((group) => group.alerts.length > 0).sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || a.key.localeCompare(b.key));
+  return groups
+    .filter((group) => group.alerts.length > 0)
+    .sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || a.key.localeCompare(b.key));
 }
 
 /** "3 program alerts this month" for the section heading. */

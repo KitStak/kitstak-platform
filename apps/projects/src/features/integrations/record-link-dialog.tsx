@@ -11,7 +11,16 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
 import { Boxes, Briefcase, Check, FolderKanban, Link2, Repeat2, Search } from 'lucide-react';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Spinner, cn } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Spinner,
+  cn,
+} from '@/components/ui';
 import { EntityIcon, StatusIcon } from '@/components/pm';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
@@ -26,7 +35,15 @@ import { ProgramIcon } from '@/features/programs/kit/chips';
 import { RecordStatus, SiblingAppMark } from './record-chip';
 import { usePulseJobSearch } from './link-pulse-job-dialog';
 
-export type RecordLinkKind = 'core_customer' | 'crm_deal' | 'crm_account' | 'pulse_job' | 'pm_project' | 'pm_program' | 'pm_build' | 'wms_shipment_order';
+export type RecordLinkKind =
+  | 'core_customer'
+  | 'crm_deal'
+  | 'crm_account'
+  | 'pulse_job'
+  | 'pm_project'
+  | 'pm_program'
+  | 'pm_build'
+  | 'wms_shipment_order';
 
 export const RECORD_LINK_KIND_LABELS: Readonly<Record<RecordLinkKind, string>> = {
   core_customer: 'Client',
@@ -80,10 +97,22 @@ export interface RecordLinkDialogProps {
   readonly onLinked?: (link: LinkedRecordDTO) => void;
 }
 
-const DEFAULT_KINDS: readonly RecordLinkKind[] = ['core_customer', 'crm_deal', 'crm_account', 'pulse_job', 'pm_project', 'pm_program', 'pm_build', 'wms_shipment_order'];
+const DEFAULT_KINDS: readonly RecordLinkKind[] = [
+  'core_customer',
+  'crm_deal',
+  'crm_account',
+  'pulse_job',
+  'pm_project',
+  'pm_program',
+  'pm_build',
+  'wms_shipment_order',
+];
 
 /** Tabs this workspace can use: CRM and WMS need their app; Pulse jobs need Pulse (checked by the search). */
-export function availableKinds(kinds: readonly RecordLinkKind[], integrationTypes: readonly IntegrationTargetType[]): RecordLinkKind[] {
+export function availableKinds(
+  kinds: readonly RecordLinkKind[],
+  integrationTypes: readonly IntegrationTargetType[],
+): RecordLinkKind[] {
   return kinds.filter((kind) => {
     const integration = INTEGRATION_FOR[kind];
     return integration ? integrationTypes.includes(integration) : true;
@@ -100,19 +129,43 @@ export function RecordLinkDialog(props: RecordLinkDialogProps) {
   );
 }
 
-function useCandidates(kind: RecordLinkKind, q: string, from: RecordLinkDialogProps['from'], enabled: boolean): { list: Candidate[]; fetching: boolean; unavailable: boolean } {
+function useCandidates(
+  kind: RecordLinkKind,
+  q: string,
+  from: RecordLinkDialogProps['from'],
+  enabled: boolean,
+): { list: Candidate[]; fetching: boolean; unavailable: boolean } {
   const integrationType = INTEGRATION_FOR[kind] ?? 'core_customer';
-  const integration = useIntegrationSearch(integrationType, q, { enabled: enabled && INTEGRATION_FOR[kind] !== undefined });
+  const integration = useIntegrationSearch(integrationType, q, {
+    enabled: enabled && INTEGRATION_FOR[kind] !== undefined,
+  });
   const projects = useProjects({}, { enabled: enabled && kind === 'pm_project' });
   const programs = usePrograms({ q: q || undefined }, { enabled: enabled && kind === 'pm_program' });
   const search = useSearch(q, { enabled: enabled && kind === 'pm_build' && q.length > 0 });
-  const jobs = usePulseJobSearch(q, 'related', from.type === 'pm_program' ? { kind: 'program', programKey: '', programId: from.id } : from.type === 'pm_build' ? { kind: 'build', buildId: from.id, programId: null } : null, enabled && kind === 'pulse_job');
+  const jobs = usePulseJobSearch(
+    q,
+    'related',
+    from.type === 'pm_program'
+      ? { kind: 'program', programKey: '', programId: from.id }
+      : from.type === 'pm_build'
+        ? { kind: 'build', buildId: from.id, programId: null }
+        : null,
+    enabled && kind === 'pulse_job',
+  );
 
   if (INTEGRATION_FOR[kind]) {
     return {
       fetching: integration.isFetching,
       unavailable: false,
-      list: (integration.data ?? []).map((record) => ({ type: kind as LinkedRecordType, id: record.id, title: record.title, meta: null, status: record.status, url: record.url, icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} /> })),
+      list: (integration.data ?? []).map((record) => ({
+        type: kind as LinkedRecordType,
+        id: record.id,
+        title: record.title,
+        meta: null,
+        status: record.status,
+        url: record.url,
+        icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} />,
+      })),
     };
   }
   if (kind === 'pm_project') {
@@ -121,9 +174,22 @@ function useCandidates(kind: RecordLinkKind, q: string, from: RecordLinkDialogPr
       fetching: projects.isFetching,
       unavailable: false,
       list: (projects.data ?? [])
-        .filter((project) => !project.archivedAt && project.id !== from.id && (!term || project.name.toLowerCase().includes(term) || project.key.toLowerCase().includes(term)))
+        .filter(
+          (project) =>
+            !project.archivedAt &&
+            project.id !== from.id &&
+            (!term || project.name.toLowerCase().includes(term) || project.key.toLowerCase().includes(term)),
+        )
         .slice(0, 25)
-        .map((project) => ({ type: 'pm_project', id: project.id, title: project.name, meta: project.key, status: null, url: routes.project(project.key), icon: <EntityIcon icon={project.icon} color={project.color} size={18} /> })),
+        .map((project) => ({
+          type: 'pm_project',
+          id: project.id,
+          title: project.name,
+          meta: project.key,
+          status: null,
+          url: routes.project(project.key),
+          icon: <EntityIcon icon={project.icon} color={project.color} size={18} />,
+        })),
     };
   }
   if (kind === 'pm_program') {
@@ -133,7 +199,15 @@ function useCandidates(kind: RecordLinkKind, q: string, from: RecordLinkDialogPr
       list: (programs.data ?? [])
         .filter((program) => program.id !== from.id)
         .slice(0, 25)
-        .map((program) => ({ type: 'pm_program', id: program.id, title: program.name, meta: program.key, status: null, url: programHref(program.key), icon: <ProgramIcon icon={program.icon} color={program.color} size={18} /> })),
+        .map((program) => ({
+          type: 'pm_program',
+          id: program.id,
+          title: program.name,
+          meta: program.key,
+          status: null,
+          url: programHref(program.key),
+          icon: <ProgramIcon icon={program.icon} color={program.color} size={18} />,
+        })),
     };
   }
   if (kind === 'pm_build') {
@@ -142,14 +216,33 @@ function useCandidates(kind: RecordLinkKind, q: string, from: RecordLinkDialogPr
       unavailable: false,
       list: (search.data?.tasks ?? [])
         .filter((task) => task.kind === 'build' && task.id !== from.id)
-        .map((task) => ({ type: 'pm_build', id: task.id, title: task.title, meta: `${task.key} · ${task.projectName}`, status: null, url: taskAnyHref(task.projectKind, task.projectKey, task.number), icon: <StatusIcon category={task.statusCategory} size={16} /> })),
+        .map((task) => ({
+          type: 'pm_build',
+          id: task.id,
+          title: task.title,
+          meta: `${task.key} · ${task.projectName}`,
+          status: null,
+          url: taskAnyHref(task.projectKind, task.projectKey, task.number),
+          icon: <StatusIcon category={task.statusCategory} size={16} />,
+        })),
     };
   }
   const data = jobs.data;
   return {
     fetching: jobs.isFetching,
     unavailable: jobs.isError || (data !== undefined && !data.available),
-    list: data && data.available ? data.jobs.map((job) => ({ type: 'pulse_job', id: job.id, title: `${job.number} ${job.name}`, meta: job.clientName, status: job.status, url: null, icon: <Briefcase aria-hidden className="size-4 text-icon" /> })) : [],
+    list:
+      data && data.available
+        ? data.jobs.map((job) => ({
+            type: 'pulse_job',
+            id: job.id,
+            title: `${job.number} ${job.name}`,
+            meta: job.clientName,
+            status: job.status,
+            url: null,
+            icon: <Briefcase aria-hidden className="size-4 text-icon" />,
+          }))
+        : [],
   };
 }
 
@@ -164,7 +257,15 @@ const KIND_ICON: Readonly<Record<RecordLinkKind, ReactNode>> = {
   wms_shipment_order: <SiblingAppMark app="wms" size={12} />,
 };
 
-function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, existing = [], initialKind, onLinked }: RecordLinkDialogProps) {
+function RecordLinkBody({
+  open,
+  onOpenChange,
+  from,
+  kinds = DEFAULT_KINDS,
+  existing = [],
+  initialKind,
+  onLinked,
+}: RecordLinkDialogProps) {
   const status = useIntegrationStatus({ enabled: open, staleTime: 60_000 });
   const offered = useMemo(() => availableKinds(kinds, status.data?.targetTypes ?? []), [kinds, status.data]);
   const [kind, setKind] = useState<RecordLinkKind | null>(initialKind ?? null);
@@ -181,7 +282,8 @@ function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, exist
       onOpenChange(false);
     },
   });
-  const already = (candidate: Candidate) => existing.some((entry) => entry.type === candidate.type && entry.id === candidate.id);
+  const already = (candidate: Candidate) =>
+    existing.some((entry) => entry.type === candidate.type && entry.id === candidate.id);
   const submit = () => {
     if (!picked) return;
     void link.run({
@@ -227,7 +329,9 @@ function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, exist
                     className={cn(
                       'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
                       'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
-                      checked ? 'border-primary bg-primary-subtle text-primary-text' : 'border-border-default bg-panel text-fg-secondary hover:border-border-strong hover:text-fg',
+                      checked
+                        ? 'border-primary bg-primary-subtle text-primary-text'
+                        : 'border-border-default bg-panel text-fg-secondary hover:border-border-strong hover:text-fg',
                     )}
                   >
                     {KIND_ICON[option]}
@@ -237,32 +341,63 @@ function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, exist
               })}
             </div>
             {active ? (
-              <Command shouldFilter={false} loop className="overflow-hidden rounded-lg border border-border-default bg-panel">
+              <Command
+                shouldFilter={false}
+                loop
+                className="overflow-hidden rounded-lg border border-border-default bg-panel"
+              >
                 <div className="flex items-center gap-2 border-b border-border-subtle px-3">
                   <Search aria-hidden className="size-4 shrink-0 text-icon" />
-                  <Command.Input autoFocus value={query} onValueChange={setQuery} placeholder={HINT[active]} aria-label={HINT[active]} className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder" />
+                  <Command.Input
+                    autoFocus
+                    value={query}
+                    onValueChange={setQuery}
+                    placeholder={HINT[active]}
+                    aria-label={HINT[active]}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"
+                  />
                   {candidates.fetching ? <Spinner size="sm" label={null} /> : null}
                 </div>
                 <Command.List className="max-h-72 overflow-y-auto p-1">
                   {candidates.unavailable ? (
-                    <p className="px-3 py-8 text-center text-sm text-fg-muted">Pulse jobs cannot be listed right now. Pulse may not be part of this workspace.</p>
+                    <p className="px-3 py-8 text-center text-sm text-fg-muted">
+                      Pulse jobs cannot be listed right now. Pulse may not be part of this workspace.
+                    </p>
                   ) : !candidates.fetching && candidates.list.length === 0 ? (
                     <p className="px-3 py-8 text-center text-sm text-fg-muted">
-                      {active === 'pm_build' && !debounced ? 'Type a build title or key to search.' : debounced ? `Nothing matches "${debounced}".` : `No ${RECORD_LINK_KIND_LABELS[active].toLowerCase()}s yet.`}
+                      {active === 'pm_build' && !debounced
+                        ? 'Type a build title or key to search.'
+                        : debounced
+                          ? `Nothing matches "${debounced}".`
+                          : `No ${RECORD_LINK_KIND_LABELS[active].toLowerCase()}s yet.`}
                     </p>
                   ) : null}
                   {candidates.list.map((candidate) => {
                     const linked = already(candidate);
                     const selected = picked?.id === candidate.id && picked.type === candidate.type;
                     return (
-                      <Command.Item key={`${candidate.type}:${candidate.id}`} value={`${candidate.type}:${candidate.id}`} disabled={linked} onSelect={() => setPicked(candidate)} className={cn('ks-menu-item', selected && 'bg-selected', linked && 'opacity-60')}>
-                        <span className="inline-flex size-5 shrink-0 items-center justify-center">{candidate.icon}</span>
+                      <Command.Item
+                        key={`${candidate.type}:${candidate.id}`}
+                        value={`${candidate.type}:${candidate.id}`}
+                        disabled={linked}
+                        onSelect={() => setPicked(candidate)}
+                        className={cn('ks-menu-item', selected && 'bg-selected', linked && 'opacity-60')}
+                      >
+                        <span className="inline-flex size-5 shrink-0 items-center justify-center">
+                          {candidate.icon}
+                        </span>
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate">{candidate.title}</span>
-                          {linked ? <span className="text-2xs text-fg-muted">Already linked</span> : candidate.meta ? <span className="truncate text-2xs text-fg-muted">{candidate.meta}</span> : null}
+                          {linked ? (
+                            <span className="text-2xs text-fg-muted">Already linked</span>
+                          ) : candidate.meta ? (
+                            <span className="truncate text-2xs text-fg-muted">{candidate.meta}</span>
+                          ) : null}
                         </span>
                         <RecordStatus status={candidate.status} />
-                        {selected ? <Check aria-hidden className="size-4 shrink-0 text-primary-text" /> : null}
+                        {selected ? (
+                          <Check aria-hidden className="size-4 shrink-0 text-primary-text" />
+                        ) : null}
                       </Command.Item>
                     );
                   })}
@@ -276,7 +411,13 @@ function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, exist
         <Button variant="secondary" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
-        <Button onClick={submit} disabled={!picked} loading={link.pending} leadingIcon={<Link2 aria-hidden />} data-testid="record-link-submit">
+        <Button
+          onClick={submit}
+          disabled={!picked}
+          loading={link.pending}
+          leadingIcon={<Link2 aria-hidden />}
+          data-testid="record-link-submit"
+        >
           Link record
         </Button>
       </DialogFooter>

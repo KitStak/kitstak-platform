@@ -8,7 +8,10 @@ export const PUT = withApi(
   {
     permission: 'board:write',
     body: pipelineSettingsSchema,
-    audit: { action: 'crm.pipeline_settings_updated', target: (ctx) => ({ type: 'board', id: (ctx.body as { boardId: string }).boardId }) },
+    audit: {
+      action: 'crm.pipeline_settings_updated',
+      target: (ctx) => ({ type: 'board', id: (ctx.body as { boardId: string }).boardId }),
+    },
   },
   (ctx) => savePipelineSettings(svc(ctx), ctx.body),
 );

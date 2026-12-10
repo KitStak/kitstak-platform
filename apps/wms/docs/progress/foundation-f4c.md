@@ -5,6 +5,7 @@ Owned: `src/components/layout/**`, `src/config/**`, root/app layouts + error/not
 `src/lib/local-grid-query.ts`. Tests: `tests/unit/foundation-f4c/**` (40 tests).
 
 ## Config (`src/config`)
+
 - [x] `nav-config.ts` — F4.7 map, pure data with no imports, so Playwright can `require` it. Every Logiwa item has `{label, href, permission[], owner, icon?, badge?, aliases}`.
   - 7 menus, Logiwa column structure and counts, plus Report Hub and Settings overview footers.
   - Also holds `USER_MENU_ITEMS`, `HEADER_ITEMS` and `DASHBOARD_ITEM`.
@@ -16,6 +17,7 @@ Owned: `src/components/layout/**`, `src/config/**`, root/app layouts + error/not
 - [x] `nav-access.ts` — `visibleMenus`, `visibleTabs`, `isAllowed`, `activeMenuKey`, `isItemActive`. Pure and immutable.
 
 ## Shell (`src/components/layout`)
+
 - [x] `app-shell.tsx` — `AppShell({user, permissions})`. Permissions are resolved on the server in `(app)/layout.tsx`, so menus render without a flash. It also provides the FormatProvider fed by `/api/me` preferences, a skip link and a sticky header.
 - [x] `mega-menu.tsx` — 7 mega-menus built on Radix NavigationMenu:
   - opens on hover after 150 ms, on click, or from the keyboard
@@ -40,6 +42,7 @@ Owned: `src/components/layout/**`, `src/config/**`, root/app layouts + error/not
 - [x] `components/layout/nav-config.ts` — kept as a compatibility re-export. Its `NAV_MENUS` is the full searchable tree (dashboard, 7 menus, account, header), so `src/server/search/pages.ts` works unchanged.
 
 ## Pages
+
 - [x] Root `layout.tsx` mounts QueryProvider and Toaster. Also added: `global-error.tsx` (`retry` prop, Next 16 API) and `not-found.tsx`.
 - [x] `(app)/layout.tsx`, `error.tsx`, `not-found.tsx`, `loading.tsx`, `forbidden/page.tsx` (`?from=` label)
 - [x] `(app)/imports/[key]` — 404 for an unknown key, `requirePagePermission`, breadcrumbs, and a "Not configured yet" callout for stub handlers
@@ -54,6 +57,7 @@ Owned: `src/components/layout/**`, `src/config/**`, root/app layouts + error/not
 - [x] 112 placeholder pages, one for every registered route that had no page. Each renders `<ModulePlaceholder route>` with the correct breadcrumb, title, tab strip and permission guard. Owning modules replace the file.
 
 ## Verification
+
 - [x] `npx tsc --noEmit` — 0 errors (whole repo)
 - [x] eslint on every owned path and the tests — 0 problems
 - [x] `npx vitest run tests/unit/foundation-f4c` — 40/40. Full unit suite: 496/497; the one failure is the known F0 `instrumentation.test.tsx` scheduler assertion.
@@ -65,6 +69,7 @@ Owned: `src/components/layout/**`, `src/config/**`, root/app layouts + error/not
   - `/imports/shipment-orders`, `/notifications` and `/forbidden` render.
 
 ## Notes for later stages
+
 - **Module owners:** replace your placeholder `page.tsx` files. Each is a 6-line `<ModulePlaceholder route="…"/>` file.
   - Use `<PageHeader title tabs="<group>" actions helper />`; breadcrumbs then derive automatically.
   - Pass `crumbLabel` on detail pages.

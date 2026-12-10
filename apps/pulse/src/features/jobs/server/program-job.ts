@@ -16,7 +16,10 @@ import { programJobPrice, type JobProgramPageDTO } from '../program-job';
  * The program a job holds. Null for a job that holds no program (a normal job, or one only fed
  * by builds billed one by one) and when programs are not shown here. Fail soft.
  */
-export const jobProgramRef = scoped(async function jobProgramRef(ctx: DomainContext, job: Pick<JobDetailDTO, 'number' | 'program'>): Promise<JobProgramRefDTO | null> {
+export const jobProgramRef = scoped(async function jobProgramRef(
+  ctx: DomainContext,
+  job: Pick<JobDetailDTO, 'number' | 'program'>,
+): Promise<JobProgramRefDTO | null> {
   // Only a `pm_program` link makes a program job.
   if (job.program?.kind !== 'program') return null;
   try {
@@ -28,12 +31,21 @@ export const jobProgramRef = scoped(async function jobProgramRef(ctx: DomainCont
 });
 
 /** The program of a program job with today's card price ("Varies by variant" or one price). The price is null without money rights. */
-export const jobProgramPage = scoped(async function jobProgramPage(ctx: DomainContext, program: JobProgramRefDTO, options: { readonly seesMoney: boolean; readonly today: string }): Promise<JobProgramPageDTO> {
+export const jobProgramPage = scoped(async function jobProgramPage(
+  ctx: DomainContext,
+  program: JobProgramRefDTO,
+  options: { readonly seesMoney: boolean; readonly today: string },
+): Promise<JobProgramPageDTO> {
   if (!options.seesMoney || program.deleted) return { program, price: null };
   try {
-    const [card, variants] = await Promise.all([programCardFacts(ctx, program.programId), programVariants(ctx, [program.programId])]);
+    const [card, variants] = await Promise.all([
+      programCardFacts(ctx, program.programId),
+      programVariants(ctx, [program.programId]),
+    ]);
     if (!card) return { program, price: null };
-    const live = [...variants.values()].filter((variant) => variant.programId === program.programId && !variant.deleted && !variant.retired).map((variant) => variant.id);
+    const live = [...variants.values()]
+      .filter((variant) => variant.programId === program.programId && !variant.deleted && !variant.retired)
+      .map((variant) => variant.id);
     return { program, price: programJobPrice(card.versions, live, options.today) };
   } catch (error) {
     logSoftFail(ctx.orgId, 'jobs.jobProgramPrice', error);

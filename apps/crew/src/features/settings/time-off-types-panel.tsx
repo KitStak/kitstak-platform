@@ -26,20 +26,71 @@ function TypeForm({ row, onDone }: { readonly row: TimeOffTypeDto | null; readon
       className="flex flex-wrap items-center gap-2 py-1.5"
       onSubmit={async (event) => {
         event.preventDefault();
-        const done = await run('save', () => saveTimeOffTypeAction({ id: row?.id ?? null, code, name, paid, usesBalance, color, version: row?.version ?? null }), { success: row ? 'Saved' : 'Kind of time off added' });
+        const done = await run(
+          'save',
+          () =>
+            saveTimeOffTypeAction({
+              id: row?.id ?? null,
+              code,
+              name,
+              paid,
+              usesBalance,
+              color,
+              version: row?.version ?? null,
+            }),
+          { success: row ? 'Saved' : 'Kind of time off added' },
+        );
         if (done) onDone();
       }}
     >
-      <Input aria-label="Code" placeholder="Code, like BEREAVE" value={code} maxLength={12} invalid={Boolean(fields.code)} onChange={(event) => setCode(event.target.value.toUpperCase())} containerClassName="w-36" data-testid="type-code" />
-      <Input aria-label="Name" placeholder="Name, like Bereavement" value={name} maxLength={60} invalid={Boolean(fields.name)} onChange={(event) => setName(event.target.value)} containerClassName="w-56" data-testid="type-name" />
+      <Input
+        aria-label="Code"
+        placeholder="Code, like BEREAVE"
+        value={code}
+        maxLength={12}
+        invalid={Boolean(fields.code)}
+        onChange={(event) => setCode(event.target.value.toUpperCase())}
+        containerClassName="w-36"
+        data-testid="type-code"
+      />
+      <Input
+        aria-label="Name"
+        placeholder="Name, like Bereavement"
+        value={name}
+        maxLength={60}
+        invalid={Boolean(fields.name)}
+        onChange={(event) => setName(event.target.value)}
+        containerClassName="w-56"
+        data-testid="type-name"
+      />
       <Checkbox label="Paid" checked={paid} onCheckedChange={(on) => setPaid(on === true)} />
-      <Checkbox label="Uses a balance" checked={usesBalance} onCheckedChange={(on) => setUsesBalance(on === true)} />
+      <Checkbox
+        label="Uses a balance"
+        checked={usesBalance}
+        onCheckedChange={(on) => setUsesBalance(on === true)}
+      />
       <span className="flex items-center gap-1" role="radiogroup" aria-label="Color">
         {COLORS.map((swatch) => (
-          <button key={swatch} type="button" role="radio" aria-checked={color === swatch} aria-label={`Color ${swatch}`} onClick={() => setColor(swatch)} className={`size-5 rounded-full ring-offset-2 ring-offset-panel focus-visible:outline-2 focus-visible:outline-focus ${color === swatch ? 'ring-2 ring-fg' : ''}`} style={{ background: swatch }} />
+          <button
+            key={swatch}
+            type="button"
+            role="radio"
+            aria-checked={color === swatch}
+            aria-label={`Color ${swatch}`}
+            onClick={() => setColor(swatch)}
+            className={`size-5 rounded-full ring-offset-2 ring-offset-panel focus-visible:outline-2 focus-visible:outline-focus ${color === swatch ? 'ring-2 ring-fg' : ''}`}
+            style={{ background: swatch }}
+          />
         ))}
       </span>
-      <Button type="submit" size="sm" variant="secondary" loading={pending === 'save'} disabled={!code.trim() || !name.trim()} data-testid="type-save">
+      <Button
+        type="submit"
+        size="sm"
+        variant="secondary"
+        loading={pending === 'save'}
+        disabled={!code.trim() || !name.trim()}
+        data-testid="type-save"
+      >
         {row ? 'Save' : 'Add'}
       </Button>
       <Button size="sm" variant="ghost" onClick={onDone}>
@@ -56,13 +107,29 @@ function TypeLine({ row, canArchive }: { readonly row: TimeOffTypeDto; readonly 
   if (editing) return <TypeForm row={row} onDone={() => setEditing(false)} />;
   return (
     <li className="flex flex-wrap items-center gap-2 py-1.5" data-testid="time-off-type-row">
-      <span aria-hidden className="size-3 rounded-full" style={{ background: row.color ?? 'var(--color-border-strong)' }} />
+      <span
+        aria-hidden
+        className="size-3 rounded-full"
+        style={{ background: row.color ?? 'var(--color-border-strong)' }}
+      />
       <span className="w-20 font-mono text-xs text-fg-secondary">{row.code}</span>
       <span className="flex-1 text-sm text-fg">{row.name}</span>
       <Badge tone={row.paid ? 'success' : 'neutral'}>{row.paid ? 'Paid' : 'Unpaid'}</Badge>
       {row.usesBalance ? <Badge tone="info">Uses a balance</Badge> : null}
-      <IconButton size="sm" label={`Change ${row.name}`} icon={<Pencil aria-hidden />} onClick={() => setEditing(true)} />
-      {canArchive ? <IconButton size="sm" label={`Archive ${row.name}`} icon={<Archive aria-hidden />} onClick={() => setArchiving(true)} /> : null}
+      <IconButton
+        size="sm"
+        label={`Change ${row.name}`}
+        icon={<Pencil aria-hidden />}
+        onClick={() => setEditing(true)}
+      />
+      {canArchive ? (
+        <IconButton
+          size="sm"
+          label={`Archive ${row.name}`}
+          icon={<Archive aria-hidden />}
+          onClick={() => setArchiving(true)}
+        />
+      ) : null}
       <ConfirmDialog
         open={archiving}
         onOpenChange={setArchiving}
@@ -72,7 +139,10 @@ function TypeLine({ row, canArchive }: { readonly row: TimeOffTypeDto; readonly 
         confirmLabel="Archive"
         loading={pending === 'archive'}
         onConfirm={async () => {
-          if (await run('archive', () => archiveTimeOffTypeAction({ typeId: row.id }), { success: 'Archived' })) setArchiving(false);
+          if (
+            await run('archive', () => archiveTimeOffTypeAction({ typeId: row.id }), { success: 'Archived' })
+          )
+            setArchiving(false);
         }}
       />
     </li>
@@ -87,13 +157,22 @@ export function TimeOffTypesPanel({ types }: { readonly types: readonly TimeOffT
         title="Time off types"
         action={
           adding ? null : (
-            <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => setAdding(true)} data-testid="type-add">
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => setAdding(true)}
+              data-testid="type-add"
+            >
               Add a kind
             </Button>
           )
         }
       >
-        <p className="mb-2 text-sm text-fg-secondary">Paid kinds get their own hours column in the payroll file. Kinds that use a balance take the hours out when time off is approved.</p>
+        <p className="mb-2 text-sm text-fg-secondary">
+          Paid kinds get their own hours column in the payroll file. Kinds that use a balance take the hours
+          out when time off is approved.
+        </p>
         <ul className="divide-y divide-border-subtle" data-testid="time-off-types">
           {types.map((row) => (
             <TypeLine key={row.id} row={row} canArchive={types.length > 1} />

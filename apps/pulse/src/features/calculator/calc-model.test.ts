@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_CALC, blendedRateCents, bpToPercent, crewHeadcount, percentToBp, reviveInputs, runCalc, scalePrice, toQuoteInput, trimDecimal, type CalcInputs } from './calc-model';
+import {
+  EMPTY_CALC,
+  blendedRateCents,
+  bpToPercent,
+  crewHeadcount,
+  percentToBp,
+  reviveInputs,
+  runCalc,
+  scalePrice,
+  toQuoteInput,
+  trimDecimal,
+  type CalcInputs,
+} from './calc-model';
 
 const base: CalcInputs = {
   ...EMPTY_CALC,
@@ -13,8 +25,18 @@ const base: CalcInputs = {
 
 describe('calculator form model', () => {
   it('blends a mixed crew by people', () => {
-    expect(blendedRateCents([{ laborClassId: null, label: 'a', headcount: '2', rate: '20' }, { laborClassId: null, label: 'b', headcount: '1', rate: '26' }])).toBe(BigInt(2200));
-    expect(crewHeadcount([{ laborClassId: null, label: 'a', headcount: '2', rate: '20' }, { laborClassId: null, label: 'b', headcount: '1.5', rate: '26' }])).toBe('3.50');
+    expect(
+      blendedRateCents([
+        { laborClassId: null, label: 'a', headcount: '2', rate: '20' },
+        { laborClassId: null, label: 'b', headcount: '1', rate: '26' },
+      ]),
+    ).toBe(BigInt(2200));
+    expect(
+      crewHeadcount([
+        { laborClassId: null, label: 'a', headcount: '2', rate: '20' },
+        { laborClassId: null, label: 'b', headcount: '1.5', rate: '26' },
+      ]),
+    ).toBe('3.50');
     expect(blendedRateCents([{ laborClassId: null, label: 'a', headcount: '2', rate: '' }])).toBeNull();
   });
 
@@ -71,7 +93,12 @@ describe('calculator form model', () => {
     expect(scalePrice('2.0000', 9500)).toBe('1.9000');
     expect(trimDecimal('2.7500')).toBe('2.75');
     expect(trimDecimal('40')).toBe('40');
-    const revived = reviveInputs({ units: 500, crew: [], partsOwner: 'client', services: [{ label: 'Labels', quantity: '10', unitPrice: '1' }] });
+    const revived = reviveInputs({
+      units: 500,
+      crew: [],
+      partsOwner: 'client',
+      services: [{ label: 'Labels', quantity: '10', unitPrice: '1' }],
+    });
     expect(revived.units).toBe('500');
     expect(revived.crew).toHaveLength(1);
     expect(revived.partsOwner).toBe('client');

@@ -44,9 +44,7 @@ export function resetReturnState(): void {
   usedOrders.clear();
 }
 
-async function pickOrder(
-  w: World,
-): Promise<{
+async function pickOrder(w: World): Promise<{
   id: Id;
   clientId: Id;
   customerName: string;

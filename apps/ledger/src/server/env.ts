@@ -74,7 +74,10 @@ const envSchema = z.object({
    */
   LEDGER_OWNER_DATABASE_URL: z
     .string()
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'LEDGER_OWNER_DATABASE_URL must be a postgres:// URL')
+    .refine(
+      (value) => /^postgres(ql)?:\/\//.test(value),
+      'LEDGER_OWNER_DATABASE_URL must be a postgres:// URL',
+    )
     .optional(),
   /** Optional token that unlocks the detailed `GET /api/health` answer (header `x-health-token`). Same rule as CRM. */
   HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),

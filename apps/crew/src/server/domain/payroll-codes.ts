@@ -9,7 +9,15 @@ import { asc, and, eq } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { settings, timeOffTypes } from '@/server/db/schema';
-import { cleanCode, codesFor, PROVIDER_LAYOUTS, readSavedCodes, type PayrollCodes, type ProviderLayout, type SavedPayrollCodes } from '@/lib/time/provider-files';
+import {
+  cleanCode,
+  codesFor,
+  PROVIDER_LAYOUTS,
+  readSavedCodes,
+  type PayrollCodes,
+  type ProviderLayout,
+  type SavedPayrollCodes,
+} from '@/lib/time/provider-files';
 import { inTx, type DomainContext } from './_shared';
 import { requireCrew } from './access';
 import { logActivity } from './activity';
@@ -24,17 +32,25 @@ export interface PayrollCodesDto {
 }
 
 async function paidTypes(orgId: string): Promise<{ code: string; name: string }[]> {
-  const rows = await db.select({ code: timeOffTypes.code, name: timeOffTypes.name }).from(timeOffTypes).where(and(eq(timeOffTypes.orgId, orgId), eq(timeOffTypes.paid, true))).orderBy(asc(timeOffTypes.position), asc(timeOffTypes.code));
+  const rows = await db
+    .select({ code: timeOffTypes.code, name: timeOffTypes.name })
+    .from(timeOffTypes)
+    .where(and(eq(timeOffTypes.orgId, orgId), eq(timeOffTypes.paid, true)))
+    .orderBy(asc(timeOffTypes.position), asc(timeOffTypes.code));
   return [...new Map(rows.map((row) => [row.code, row])).values()];
 }
 
 function dto(saved: SavedPayrollCodes, types: readonly { code: string; name: string }[]): PayrollCodesDto {
   const codes = types.map((type) => type.code);
-  const effective = Object.fromEntries(PROVIDER_LAYOUTS.map((layout) => [layout, codesFor(layout, saved, codes)])) as Record<ProviderLayout, PayrollCodes>;
+  const effective = Object.fromEntries(
+    PROVIDER_LAYOUTS.map((layout) => [layout, codesFor(layout, saved, codes)]),
+  ) as Record<ProviderLayout, PayrollCodes>;
   return { saved, timeOffTypes: types, effective };
 }
 
-export const readPayrollCodes = scoped(async function readPayrollCodes(ctx: DomainContext): Promise<PayrollCodesDto> {
+export const readPayrollCodes = scoped(async function readPayrollCodes(
+  ctx: DomainContext,
+): Promise<PayrollCodesDto> {
   await requireCrew(ctx, 'export:payroll');
   const row = await loadSettings(ctx.orgId);
   return dto(readSavedCodes(row.payrollCodes), await paidTypes(ctx.orgId));
@@ -51,7 +67,10 @@ export interface PayrollCodesInput {
 }
 
 /** Saves the codes. A blank field goes back to the provider default. Time off codes are kept only for paid types. */
-export const savePayrollCodes = scoped(async function savePayrollCodes(ctx: DomainContext, input: PayrollCodesInput): Promise<PayrollCodesDto> {
+export const savePayrollCodes = scoped(async function savePayrollCodes(
+  ctx: DomainContext,
+  input: PayrollCodesInput,
+): Promise<PayrollCodesDto> {
   await requireCrew(ctx, 'export:payroll');
   const types = await paidTypes(ctx.orgId);
   const timeOff: Record<string, string> = {};
@@ -70,8 +89,16 @@ export const savePayrollCodes = scoped(async function savePayrollCodes(ctx: Doma
   };
   return inTx(async (tx) => {
     const before = await loadSettings(ctx.orgId, tx);
-    await tx.update(settings).set({ payrollCodes: { ...next }, updatedAt: new Date() }).where(eq(settings.orgId, ctx.orgId));
-    await logActivity(tx, ctx, { verb: 'settings.changed', entityType: 'settings', before: { payrollCodes: before.payrollCodes }, after: { payrollCodes: next } });
+    await tx
+      .update(settings)
+      .set({ payrollCodes: { ...next }, updatedAt: new Date() })
+      .where(eq(settings.orgId, ctx.orgId));
+    await logActivity(tx, ctx, {
+      verb: 'settings.changed',
+      entityType: 'settings',
+      before: { payrollCodes: before.payrollCodes },
+      after: { payrollCodes: next },
+    });
     return dto(next, types);
   });
 });

@@ -185,7 +185,9 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
         router.replace(result.next ?? '/signup/plan');
         return true;
       }
-      setFormError(result.error ?? 'Your account is ready, but we could not set up your organization. Try again.');
+      setFormError(
+        result.error ?? 'Your account is ready, but we could not set up your organization. Try again.',
+      );
     } catch {
       setFormError(NO_NETWORK_MESSAGE);
     }
@@ -264,13 +266,19 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
   return (
     <>
       {/* Phones have no brand panel: one small picture and one line say what the person gets. */}
-      {companyOnly ? null : <SignupTeaser products={summary?.products ?? ['crm']} withCart={Boolean(summary)} />}
+      {companyOnly ? null : (
+        <SignupTeaser products={summary?.products ?? ['crm']} withCart={Boolean(summary)} />
+      )}
       {summary ? <TrialSummaryInline summary={summary} /> : null}
       <AuthHeading
-        eyebrow={<StepEyebrow step={1} total={2} label={companyOnly ? 'Your organization' : 'Your account'} />}
+        eyebrow={
+          <StepEyebrow step={1} total={2} label={companyOnly ? 'Your organization' : 'Your account'} />
+        }
         title={companyOnly ? 'Name your organization' : 'Start your free trial'}
         subtitle={
-          companyOnly ? 'Your account is ready. One more thing and you are in.' : `${trialDaysFor(summary?.products ?? [])} days free. No card needed.`
+          companyOnly
+            ? 'Your account is ready. One more thing and you are in.'
+            : `${trialDaysFor(summary?.products ?? [])} days free. No card needed.`
         }
       />
       <div className="flex flex-col gap-5">
@@ -283,7 +291,13 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
           />
         ) : null}
         {/* A little tighter on a phone, so the button stays on the first screen of a small one (360 by 740) with a cart on top. */}
-        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-5" data-testid="signup-form" aria-busy={busy}>
+        <form
+          noValidate
+          onSubmit={onSubmit}
+          className="flex flex-col gap-4 sm:gap-5"
+          data-testid="signup-form"
+          aria-busy={busy}
+        >
           {formError ? <FormAlert>{formError}</FormAlert> : null}
           {emailTaken ? (
             <FormAlert>
@@ -370,7 +384,10 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
                 code proves the address and signs the person in, now and every time after.
               */}
               {noPassword ? (
-                <div className="flex flex-col gap-1 rounded-lg border border-border-default bg-sunken px-4 py-3" data-testid="signup-no-password">
+                <div
+                  className="flex flex-col gap-1 rounded-lg border border-border-default bg-sunken px-4 py-3"
+                  data-testid="signup-no-password"
+                >
                   <p className="text-sm font-semibold text-fg">No password needed</p>
                   <p id="signup-no-password-text" className="text-sm text-fg-secondary">
                     We email you a 6 digit code. You use a new code each time you sign in.
@@ -415,7 +432,10 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
                         aria-describedby={[describedBy, `${inputId}-rules`].filter(Boolean).join(' ')}
                         invalid={invalid}
                       />
-                      <StrengthMeter password={values.password} context={{ email: values.email, company: values.company }} />
+                      <StrengthMeter
+                        password={values.password}
+                        context={{ email: values.email, company: values.company }}
+                      />
                       <PasswordRules
                         password={values.password}
                         id={`${inputId}-rules`}

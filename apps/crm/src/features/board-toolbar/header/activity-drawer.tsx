@@ -18,7 +18,15 @@ export interface ActivityDrawerProps {
   readonly onOpenItem: (itemId: string) => void;
 }
 
-export function ActivityDrawer({ open, onOpenChange, boardId, columns, items, users, onOpenItem }: ActivityDrawerProps) {
+export function ActivityDrawer({
+  open,
+  onOpenChange,
+  boardId,
+  columns,
+  items,
+  users,
+  onOpenItem,
+}: ActivityDrawerProps) {
   const activity = useBoardActivity(open ? boardId : undefined);
   const [query, setQuery] = useState('');
   const filterRef = useRef<HTMLInputElement>(null);
@@ -31,7 +39,8 @@ export function ActivityDrawer({ open, onOpenChange, boardId, columns, items, us
     if (!needle) return entries;
     return entries.filter((entry) => {
       const item = entry.itemId ? itemsById.get(entry.itemId)?.name : '';
-      const text = `${entry.actorName ?? ''} ${item ?? ''} ${describeActivity(entry, columnsByKey)}`.toLowerCase();
+      const text =
+        `${entry.actorName ?? ''} ${item ?? ''} ${describeActivity(entry, columnsByKey)}`.toLowerCase();
       return text.includes(needle);
     });
   }, [columnsByKey, entries, itemsById, query]);
@@ -49,7 +58,13 @@ export function ActivityDrawer({ open, onOpenChange, boardId, columns, items, us
         }}
       >
         <div className="sticky top-0 z-10 border-b border-border-subtle bg-raised px-6 py-3">
-          <SearchInput ref={filterRef} value={query} onValueChange={setQuery} placeholder="Filter by person, item or column" aria-label="Filter activity" />
+          <SearchInput
+            ref={filterRef}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Filter by person, item or column"
+            aria-label="Filter activity"
+          />
         </div>
         {activity.isPending ? (
           <ul aria-busy="true" className="flex flex-col gap-4 px-6 py-4" data-skeleton>
@@ -69,14 +84,20 @@ export function ActivityDrawer({ open, onOpenChange, boardId, columns, items, us
             size="sm"
             title="Couldn't load the activity log"
             description="Check your connection and try again."
-            actions={<Button variant="secondary" onClick={() => void activity.refetch()}>Try again</Button>}
+            actions={
+              <Button variant="secondary" onClick={() => void activity.refetch()}>
+                Try again
+              </Button>
+            }
           />
         ) : visible.length === 0 ? (
           <EmptyState
             size="sm"
             visual={<History aria-hidden className="size-8 text-icon" />}
             title={query ? 'No activity matches your filter' : 'No activity yet'}
-            description={query ? 'Try a different name or column.' : 'Changes to items, columns and groups show up here.'}
+            description={
+              query ? 'Try a different name or column.' : 'Changes to items, columns and groups show up here.'
+            }
           />
         ) : (
           <ol className="flex flex-col px-3 py-2">
@@ -93,7 +114,12 @@ export function ActivityDrawer({ open, onOpenChange, boardId, columns, items, us
             ))}
             {activity.hasNextPage ? (
               <li className="flex justify-center py-3">
-                <Button variant="secondary" size="sm" loading={activity.isFetchingNextPage} onClick={() => void activity.fetchNextPage()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={activity.isFetchingNextPage}
+                  onClick={() => void activity.fetchNextPage()}
+                >
                   Load older activity
                 </Button>
               </li>
@@ -125,7 +151,10 @@ function ActivityRow({
   const after = showValues ? valueText(entry.after, column, usersById) : '';
   const actor = entry.automationId ? 'Automation' : (entry.actorName ?? 'Someone');
   return (
-    <li className="flex gap-3 rounded-md px-3 py-2.5 transition-colors duration-[var(--duration-instant)] hover:bg-hover" data-testid="activity-row">
+    <li
+      className="flex gap-3 rounded-md px-3 py-2.5 transition-colors duration-[var(--duration-instant)] hover:bg-hover"
+      data-testid="activity-row"
+    >
       {entry.automationId ? (
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text">
           <Bot aria-hidden className="size-4" />
@@ -135,7 +164,8 @@ function ActivityRow({
       )}
       <div className="min-w-0 flex-1">
         <p className="text-base text-fg">
-          <span className="font-medium">{actor}</span> <span className="text-fg-secondary">{describeActivity(entry, columnsByKey)}</span>
+          <span className="font-medium">{actor}</span>{' '}
+          <span className="text-fg-secondary">{describeActivity(entry, columnsByKey)}</span>
           {entry.itemId ? (
             <>
               {' '}
@@ -155,7 +185,9 @@ function ActivityRow({
               {before || 'empty'}
             </span>
             <ArrowRight aria-label="changed to" className="size-3.5 text-icon" />
-            <span className="max-w-[45%] truncate rounded-xs bg-primary-subtle px-1.5 py-0.5 text-primary-text">{after || 'empty'}</span>
+            <span className="max-w-[45%] truncate rounded-xs bg-primary-subtle px-1.5 py-0.5 text-primary-text">
+              {after || 'empty'}
+            </span>
           </p>
         ) : null}
         <p className="mt-0.5 text-xs text-fg-muted">

@@ -68,18 +68,18 @@ Each counted line is marked **Recount Created** and a new count task is planned 
 
 ## Why an action is disabled
 
-| Message | Cause |
-| --- | --- |
-| **Select at least one task** | Nothing is selected. |
-| **Only pending or started tasks can be executed** | A selected task is closed. |
-| **Select tasks of one warehouse** | Execute needs one warehouse. |
-| **Select exactly one task to update** | Update works on one task. |
-| **Only pending tasks can be updated** | The task has started or closed. |
-| **Only pending tasks can be cancelled** | None of the selected tasks is pending. |
-| **Closed tasks can't be assigned** | None of the selected tasks is open. |
-| **None of the selected tasks is assigned** | There is nothing to unassign. |
-| **Only completed count tasks can be recounted** | A selected count task is not completed. |
-| **You don't have permission for this action** | Your role lacks the permission. |
+| Message                                           | Cause                                   |
+| ------------------------------------------------- | --------------------------------------- |
+| **Select at least one task**                      | Nothing is selected.                    |
+| **Only pending or started tasks can be executed** | A selected task is closed.              |
+| **Select tasks of one warehouse**                 | Execute needs one warehouse.            |
+| **Select exactly one task to update**             | Update works on one task.               |
+| **Only pending tasks can be updated**             | The task has started or closed.         |
+| **Only pending tasks can be cancelled**           | None of the selected tasks is pending.  |
+| **Closed tasks can't be assigned**                | None of the selected tasks is open.     |
+| **None of the selected tasks is assigned**        | There is nothing to unassign.           |
+| **Only completed count tasks can be recounted**   | A selected count task is not completed. |
+| **You don't have permission for this action**     | Your role lacks the permission.         |
 
 ## Related pages
 

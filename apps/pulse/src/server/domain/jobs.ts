@@ -8,7 +8,19 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'd
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { edgesToJob, programsReady } from '@/server/integrations/programs';
-import { activity, clients, jobLinks, jobPlanLines, jobPlans, jobPrices, jobStats, jobTypes, jobs, sites, type UsualCrewLine } from '@/server/db/schema';
+import {
+  activity,
+  clients,
+  jobLinks,
+  jobPlanLines,
+  jobPlans,
+  jobPrices,
+  jobStats,
+  jobTypes,
+  jobs,
+  sites,
+  type UsualCrewLine,
+} from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { orgModuleFlags, type ModuleFlags } from '@/server/entitlements';
 import { conflict, invalid, notFound } from '@/server/errors';
@@ -27,19 +39,72 @@ import {
   type StreamSource,
 } from '@/lib/constants';
 import { NEXT_STEP_LABELS, riskHeadline, riskSentence, type NextStep, type RiskRule } from '@/lib/profit';
-import type { DeletedJobDTO, JobDetailDTO, JobDTO, JobLinkDTO, JobListFilters, JobListItemDTO, JobPriceDTO, JobProgramTagDTO, JobStatsDTO, RiskReasonDTO } from '@/lib/types';
-import { assertVersion, cleanText, defined, diff, hideUnless, inTx, iso, isoRequired, isUuid, moneyOut, monthYear, rows, singular, todayInZone, type DomainContext } from './_shared';
+import type {
+  DeletedJobDTO,
+  JobDetailDTO,
+  JobDTO,
+  JobLinkDTO,
+  JobListFilters,
+  JobListItemDTO,
+  JobPriceDTO,
+  JobProgramTagDTO,
+  JobStatsDTO,
+  RiskReasonDTO,
+} from '@/lib/types';
+import {
+  assertVersion,
+  cleanText,
+  defined,
+  diff,
+  hideUnless,
+  inTx,
+  iso,
+  isoRequired,
+  isUuid,
+  moneyOut,
+  monthYear,
+  rows,
+  singular,
+  todayInZone,
+  type DomainContext,
+} from './_shared';
 import { restoreRow, softDeleteRow } from './_crud';
 import { canPulse } from '@/lib/permissions';
 import { requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
-import { assertClientNameNotLookAlike, type ClientGuardOptions, ensureClientByName, getClientRow, getJobTypeRow, resolveSite } from './catalog';
+import {
+  assertClientNameNotLookAlike,
+  type ClientGuardOptions,
+  ensureClientByName,
+  getClientRow,
+  getJobTypeRow,
+  resolveSite,
+} from './catalog';
 import { getDeals } from '@/server/integrations/crm';
 import { recomputeJobs } from './job-stats';
 import { filterOrgMembers, getPeople } from './people';
 import { loadPlans, upsertPlan, type PlanInput } from './plans';
-import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, restampProduction, restampUsage, touchDay } from './recalc';
-import { feedOf, jobDeleteRefused, jobFeed, jobPricesFromProgram, jobProgramMirrors, modelChangeRefused, programMirrorsByJob, workOrderRefused, type ProgramMirror } from './program-feed';
+import {
+  assertOpen,
+  closedMonths,
+  finishWrite,
+  newTouched,
+  restampFixedJob,
+  restampProduction,
+  restampUsage,
+  touchDay,
+} from './recalc';
+import {
+  feedOf,
+  jobDeleteRefused,
+  jobFeed,
+  jobPricesFromProgram,
+  jobProgramMirrors,
+  modelChangeRefused,
+  programMirrorsByJob,
+  workOrderRefused,
+  type ProgramMirror,
+} from './program-feed';
 import { generalJobTypeId, loadSettings } from './settings';
 import { attachProgramInTx } from './program-links';
 import { dropProgramFees, releaseWarehouseBill } from './warehouse-bill';
@@ -119,7 +184,9 @@ interface StoredReason {
 export function toJobStatsDTO(stats: StatsRow | null, access: Access, unitLabel = 'unit'): JobStatsDTO {
   const money = access.seesMoney;
   const options = { seesMoney: money, unitLabel: singular(unitLabel) };
-  const stored = ((stats?.riskReasons as StoredReason[] | undefined) ?? []).filter((reason) => reason && typeof reason.rule === 'string');
+  const stored = ((stats?.riskReasons as StoredReason[] | undefined) ?? []).filter(
+    (reason) => reason && typeof reason.rule === 'string',
+  );
   const reasons: RiskReasonDTO[] = stored.map((reason) => ({
     rule: reason.rule,
     params: money ? (reason.params ?? {}) : {},
@@ -131,7 +198,24 @@ export function toJobStatsDTO(stats: StatsRow | null, access: Access, unitLabel 
   const needs = (stats?.needs ?? {}) as Record<string, unknown>;
   const status = (stats?.riskStatus as PulseStatus | null) ?? null;
   const first = stored[0];
-  const headline = status ? riskHeadline({ status, headline: first ? { rule: first.rule, params: first.params ?? {}, status, impactCents: BigInt(first.impactCents ?? 0), nextStep: (first.nextStep ?? 'review_job') as NextStep } : null, summary: (needs.summary as Record<string, string | number | null>) ?? {} }, options) : '';
+  const headline = status
+    ? riskHeadline(
+        {
+          status,
+          headline: first
+            ? {
+                rule: first.rule,
+                params: first.params ?? {},
+                status,
+                impactCents: BigInt(first.impactCents ?? 0),
+                nextStep: (first.nextStep ?? 'review_job') as NextStep,
+              }
+            : null,
+          summary: (needs.summary as Record<string, string | number | null>) ?? {},
+        },
+        options,
+      )
+    : '';
   const revenue = stats?.revenueCents ?? BigInt(0);
   const billed = stats?.billedCents ?? BigInt(0);
   const { summary: _summary, ...publicNeeds } = needs;
@@ -190,7 +274,14 @@ export function toJobStatsDTO(stats: StatsRow | null, access: Access, unitLabel 
 
 const joined = (executor: Executor) =>
   executor
-    .select({ job: jobs, clientName: clients.name, clientCode: clients.code, jobTypeName: jobTypes.name, siteName: sites.name, stats: jobStats })
+    .select({
+      job: jobs,
+      clientName: clients.name,
+      clientCode: clients.code,
+      jobTypeName: jobTypes.name,
+      siteName: sites.name,
+      stats: jobStats,
+    })
     .from(jobs)
     .innerJoin(clients, eq(clients.id, jobs.clientId))
     .innerJoin(jobTypes, eq(jobTypes.id, jobs.jobTypeId))
@@ -199,19 +290,27 @@ const joined = (executor: Executor) =>
 
 const RISK_ORDER = sql`CASE ${jobStats.riskStatus} WHEN 'losing' THEN 0 WHEN 'at_risk' THEN 1 WHEN 'no_data' THEN 2 WHEN 'heads_up' THEN 3 WHEN 'on_track' THEN 4 ELSE 5 END`;
 
-async function planHours(executor: Executor, orgId: string, jobIds: readonly string[]): Promise<Map<string, string>> {
+async function planHours(
+  executor: Executor,
+  orgId: string,
+  jobIds: readonly string[],
+): Promise<Map<string, string>> {
   if (jobIds.length === 0) return new Map();
   const plans = await executor
     .select({ jobId: jobPlans.jobId, plan: jobPlans.plan, laborHours: jobPlans.laborHours })
     .from(jobPlans)
     .where(and(eq(jobPlans.orgId, orgId), inArray(jobPlans.jobId, [...jobIds])));
   const out = new Map<string, string>();
-  for (const plan of plans) if (plan.plan === 'budget' || !out.has(plan.jobId)) out.set(plan.jobId, plan.laborHours);
+  for (const plan of plans)
+    if (plan.plan === 'budget' || !out.has(plan.jobId)) out.set(plan.jobId, plan.laborHours);
   return out;
 }
 
 /** Jobs for the Jobs page. The Open tab is the at risk list: worst status first, then lowest projected profit. */
-export const listJobs = scoped(async function listJobs(ctx: DomainContext, filters: JobListFilters = {}): Promise<JobListItemDTO[]> {
+export const listJobs = scoped(async function listJobs(
+  ctx: DomainContext,
+  filters: JobListFilters = {},
+): Promise<JobListItemDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   // Deleted jobs are for people who may manage jobs, the same right as the Deleted jobs list.
   if (filters.includeDeleted) await requirePulse(ctx, 'job:manage');
@@ -229,18 +328,45 @@ export const listJobs = scoped(async function listJobs(ctx: DomainContext, filte
   if (filters.ownerId) where.push(eq(jobs.ownerId, filters.ownerId));
   const risk = (filters.risk ?? []).filter((value) => (PULSE_STATUSES as readonly string[]).includes(value));
   if (risk.length > 0) where.push(inArray(jobStats.riskStatus, risk));
-  const q = cleanText(filters.q)?.toLowerCase().replace(/[%_\\]/g, '');
-  if (q) where.push(sql`(lower(${jobs.number}) like ${`${q}%`} or lower(${jobs.name}) like ${`%${q}%`} or lower(${clients.name}) like ${`%${q}%`} or lower(coalesce(${jobs.poNumber}, '')) like ${`${q}%`})`);
-  if (filters.fedByProgram) where.push(sql`EXISTS (SELECT 1 FROM pulse.job_links pl WHERE pl.job_id = ${jobs.id} AND pl.target_type IN ('pm_program', 'pm_build'))`);
+  const q = cleanText(filters.q)
+    ?.toLowerCase()
+    .replace(/[%_\\]/g, '');
+  if (q)
+    where.push(
+      sql`(lower(${jobs.number}) like ${`${q}%`} or lower(${jobs.name}) like ${`%${q}%`} or lower(${clients.name}) like ${`%${q}%`} or lower(coalesce(${jobs.poNumber}, '')) like ${`${q}%`})`,
+    );
+  if (filters.fedByProgram)
+    where.push(
+      sql`EXISTS (SELECT 1 FROM pulse.job_links pl WHERE pl.job_id = ${jobs.id} AND pl.target_type IN ('pm_program', 'pm_build'))`,
+    );
   // Program jobs live under Programs (PULSE_PROGRAMS_SPEC 5.4), while programs can be shown.
-  if (filters.programJobs === 'exclude' && (await hidesProgramJobs(ctx))) where.push(eq(jobs.programJob, false));
+  if (filters.programJobs === 'exclude' && (await hidesProgramJobs(ctx)))
+    where.push(eq(jobs.programJob, false));
   const found = await joined(db)
     .where(and(...where))
-    .orderBy(...(tab === 'open' ? [RISK_ORDER, sql`${jobStats.projectedProfitCents} asc nulls last`, asc(jobs.dueDate)] : [desc(jobs.createdAt)]), asc(jobs.number))
+    .orderBy(
+      ...(tab === 'open'
+        ? [RISK_ORDER, sql`${jobStats.projectedProfitCents} asc nulls last`, asc(jobs.dueDate)]
+        : [desc(jobs.createdAt)]),
+      asc(jobs.number),
+    )
     .limit(Math.min(filters.limit ?? 1000, 5000));
-  const hours = await planHours(db, ctx.orgId, found.map((row) => row.job.id));
-  const mirrors = await programMirrorsByJob(db, ctx, found.map((row) => row.job.id));
-  return found.map((row) => ({ ...toJobDTO(row, access), stats: toJobStatsDTO(row.stats, access, row.job.unitLabel), planLaborHours: hours.get(row.job.id) ?? null, program: programTag(mirrors.get(row.job.id) ?? []) }));
+  const hours = await planHours(
+    db,
+    ctx.orgId,
+    found.map((row) => row.job.id),
+  );
+  const mirrors = await programMirrorsByJob(
+    db,
+    ctx,
+    found.map((row) => row.job.id),
+  );
+  return found.map((row) => ({
+    ...toJobDTO(row, access),
+    stats: toJobStatsDTO(row.stats, access, row.job.unitLabel),
+    planLaborHours: hours.get(row.job.id) ?? null,
+    program: programTag(mirrors.get(row.job.id) ?? []),
+  }));
 });
 
 /**
@@ -255,8 +381,16 @@ export const hidesProgramJobs = scoped(async function hidesProgramJobs(ctx: Doma
  * Losing and at risk jobs, worst first (Home "Jobs that need you", the bridge, the wall). Program
  * jobs are left out: a program is judged by its own alerts under Programs (spec 1.7, 6).
  */
-export const listJobsNeedingAttention = scoped(async function listJobsNeedingAttention(ctx: DomainContext, limit = 10): Promise<JobListItemDTO[]> {
-  const all = await listJobs(ctx, { tab: 'open', risk: ['losing', 'at_risk', 'no_data'], programJobs: 'exclude', limit: Math.min(Math.max(limit, 1), 100) });
+export const listJobsNeedingAttention = scoped(async function listJobsNeedingAttention(
+  ctx: DomainContext,
+  limit = 10,
+): Promise<JobListItemDTO[]> {
+  const all = await listJobs(ctx, {
+    tab: 'open',
+    risk: ['losing', 'at_risk', 'no_data'],
+    programJobs: 'exclude',
+    limit: Math.min(Math.max(limit, 1), 100),
+  });
   return all;
 });
 
@@ -270,10 +404,18 @@ export interface ProgramJobLink {
 }
 
 /** The program jobs of the workspace by their program key, for links from month close and lists. Never money. */
-export const listProgramJobLinks = scoped(async function listProgramJobLinks(ctx: DomainContext): Promise<ProgramJobLink[]> {
+export const listProgramJobLinks = scoped(async function listProgramJobLinks(
+  ctx: DomainContext,
+): Promise<ProgramJobLink[]> {
   await requirePulse(ctx, 'pulse:read');
   if (!(await programsReady(ctx))) return [];
-  const found = await rows<{ program_id: string; key: string | null; name: string | null; job_id: string; number: string }>(
+  const found = await rows<{
+    program_id: string;
+    key: string | null;
+    name: string | null;
+    job_id: string;
+    number: string;
+  }>(
     db,
     sql`SELECT l.target_id AS program_id, l.meta ->> 'key' AS key, l.meta ->> 'name' AS name, j.id AS job_id, j.number
           FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
@@ -282,11 +424,20 @@ export const listProgramJobLinks = scoped(async function listProgramJobLinks(ctx
   );
   return found
     .filter((row) => Boolean(row.key))
-    .map((row) => ({ programId: row.program_id, key: row.key as string, name: row.name ?? (row.key as string), jobId: row.job_id, jobNumber: row.number }));
+    .map((row) => ({
+      programId: row.program_id,
+      key: row.key as string,
+      name: row.name ?? (row.key as string),
+      jobId: row.job_id,
+      jobNumber: row.number,
+    }));
 });
 
 /** Counts per status for the filter chips on the Jobs page. */
-export const countJobsByRisk = scoped(async function countJobsByRisk(ctx: DomainContext, filters: Pick<JobListFilters, 'clientId' | 'jobTypeId' | 'siteId'> = {}): Promise<Record<PulseStatus | 'none', number>> {
+export const countJobsByRisk = scoped(async function countJobsByRisk(
+  ctx: DomainContext,
+  filters: Pick<JobListFilters, 'clientId' | 'jobTypeId' | 'siteId'> = {},
+): Promise<Record<PulseStatus | 'none', number>> {
   await requirePulse(ctx, 'pulse:read');
   // The same jobs as the Jobs list: program jobs live under Programs.
   const hide = await hidesProgramJobs(ctx);
@@ -298,7 +449,14 @@ export const countJobsByRisk = scoped(async function countJobsByRisk(ctx: Domain
            ${filters.siteId ? sql`AND j.site_id = ${filters.siteId}` : sql``}
          GROUP BY st.risk_status`,
   );
-  const out: Record<PulseStatus | 'none', number> = { losing: 0, at_risk: 0, heads_up: 0, on_track: 0, no_data: 0, none: 0 };
+  const out: Record<PulseStatus | 'none', number> = {
+    losing: 0,
+    at_risk: 0,
+    heads_up: 0,
+    on_track: 0,
+    no_data: 0,
+    none: 0,
+  };
   for (const row of found) out[(row.risk as PulseStatus | null) ?? 'none'] += row.n;
   return out;
 });
@@ -308,10 +466,18 @@ export const countJobsByRisk = scoped(async function countJobsByRisk(ctx: Domain
  * Deleted jobs are found only with `includeDeleted`. That flag is for writes that already checked
  * `job:manage` (delete, restore, copy). A read goes through `getJobRowForReader`.
  */
-export const getJobRow = scoped(async function getJobRow(ctx: DomainContext, ref: string, executor: Executor = db, includeDeleted = false): Promise<JobRow> {
+export const getJobRow = scoped(async function getJobRow(
+  ctx: DomainContext,
+  ref: string,
+  executor: Executor = db,
+  includeDeleted = false,
+): Promise<JobRow> {
   const live = includeDeleted ? undefined : isNull(jobs.deletedAt);
   if (isUuid(ref)) {
-    const [row] = await executor.select().from(jobs).where(and(eq(jobs.orgId, ctx.orgId), eq(jobs.id, ref), live));
+    const [row] = await executor
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.orgId, ctx.orgId), eq(jobs.id, ref), live));
     if (row) return row;
   }
   const [row] = await executor
@@ -329,7 +495,12 @@ export const getJobRow = scoped(async function getJobRow(ctx: DomainContext, ref
  * the workspace's plan no longer includes that app: the link then shows as plain words, never as
  * a link to an app the person cannot open.
  */
-export function siblingLinkUrl(type: LinkTargetType, path: string | null, modules: Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>, hosts: { crm: string; wms: string; projects: string } = appUrls()): string | null {
+export function siblingLinkUrl(
+  type: LinkTargetType,
+  path: string | null,
+  modules: Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>,
+  hosts: { crm: string; wms: string; projects: string } = appUrls(),
+): string | null {
   if (!path || !path.startsWith('/') || path.startsWith('//')) return null;
   const app = type.startsWith('crm_') ? 'crm' : type.startsWith('wms_') ? 'wms' : 'projects';
   if (!modules[app]) return null;
@@ -349,7 +520,11 @@ async function linkModules(ctx: DomainContext): Promise<Pick<ModuleFlags, 'crm' 
  * Whether a program or a build bills to the job, by its edge in `core.record_links` or its mirror
  * in `pulse.job_links`, and the key to name in a refusal.
  */
-async function billingProgramLabel(executor: Executor, ctx: DomainContext, jobId: string): Promise<{ linked: boolean; label: string | null }> {
+async function billingProgramLabel(
+  executor: Executor,
+  ctx: DomainContext,
+  jobId: string,
+): Promise<{ linked: boolean; label: string | null }> {
   const feed = await jobFeed(executor, ctx, jobId);
   if (feed.fed) return { linked: true, label: feed.label };
   const edges = await edgesToJob(ctx, jobId);
@@ -364,9 +539,24 @@ function programTag(mirrors: readonly ProgramMirror[]): JobProgramTagDTO | null 
   const feed = feedOf(mirrors);
   const program = feed.programMirror;
   const builds = mirrors.filter((mirror) => mirror.targetType === 'pm_build');
-  if (program) return { kind: 'program', key: program.key, name: program.name, programId: program.targetId, buildCount: builds.length, path: program.path };
+  if (program)
+    return {
+      kind: 'program',
+      key: program.key,
+      name: program.name,
+      programId: program.targetId,
+      buildCount: builds.length,
+      path: program.path,
+    };
   const first = builds[0]!;
-  return { kind: 'builds', key: first.programKey ?? first.key, name: null, programId: first.programId, buildCount: builds.length, path: first.programKey ? `/programs/${encodeURIComponent(first.programKey)}` : first.path };
+  return {
+    kind: 'builds',
+    key: first.programKey ?? first.key,
+    name: null,
+    programId: first.programId,
+    buildCount: builds.length,
+    path: first.programKey ? `/programs/${encodeURIComponent(first.programKey)}` : first.path,
+  };
 }
 
 type PricedJob = Pick<JobRow, 'pricingModel' | 'unitPrice' | 'fixedPriceCents'>;
@@ -377,8 +567,18 @@ type PricedJob = Pick<JobRow, 'pricingModel' | 'unitPrice' | 'fixedPriceCents'>;
  * A link from before those were kept counts as in force.
  */
 function contractInEffect(meta: Record<string, unknown>, job: PricedJob): boolean {
-  if (typeof meta.contractUnitPrice === 'string') return job.pricingModel === 'per_unit' && job.unitPrice !== null && Number(job.unitPrice) === Number(meta.contractUnitPrice);
-  if (typeof meta.contractFixedCents === 'number') return job.pricingModel === 'fixed' && job.fixedPriceCents !== null && Number(job.fixedPriceCents) === meta.contractFixedCents;
+  if (typeof meta.contractUnitPrice === 'string')
+    return (
+      job.pricingModel === 'per_unit' &&
+      job.unitPrice !== null &&
+      Number(job.unitPrice) === Number(meta.contractUnitPrice)
+    );
+  if (typeof meta.contractFixedCents === 'number')
+    return (
+      job.pricingModel === 'fixed' &&
+      job.fixedPriceCents !== null &&
+      Number(job.fixedPriceCents) === meta.contractFixedCents
+    );
   return true;
 }
 
@@ -387,29 +587,54 @@ function contractInEffect(meta: Record<string, unknown>, job: PricedJob): boolea
  * while the price in force is still the contract's: once someone types another price in Pulse,
  * or the warehouse bill prices the job, the job page stops saying the price came from the contract.
  */
-function contractNote(meta: Record<string, unknown> | null | undefined, job: PricedJob | null): JobLinkDTO['priceFromContract'] {
-  if (typeof meta?.contractPrice !== 'string' || typeof meta.contractName !== 'string' || meta.contractName === '') return null;
+function contractNote(
+  meta: Record<string, unknown> | null | undefined,
+  job: PricedJob | null,
+): JobLinkDTO['priceFromContract'] {
+  if (
+    typeof meta?.contractPrice !== 'string' ||
+    typeof meta.contractName !== 'string' ||
+    meta.contractName === ''
+  )
+    return null;
   if (typeof meta.contractBilledBy === 'string' || (job && !contractInEffect(meta, job))) return null;
-  return { contractName: meta.contractName, at: typeof meta.contractPriceAt === 'string' ? meta.contractPriceAt : null };
+  return {
+    contractName: meta.contractName,
+    at: typeof meta.contractPriceAt === 'string' ? meta.contractPriceAt : null,
+  };
 }
 
 /** The contract behind the link, for the price dialog. Null when the rule never touched this link. */
-function contractOf(meta: Record<string, unknown> | null | undefined, job: PricedJob | null, access: Access | null): JobLinkDTO['contract'] {
+function contractOf(
+  meta: Record<string, unknown> | null | undefined,
+  job: PricedJob | null,
+  access: Access | null,
+): JobLinkDTO['contract'] {
   if (!meta || typeof meta.contractName !== 'string' || meta.contractName === '') return null;
-  const billedBy = meta.contractBilledBy === 'tiers' || meta.contractBilledBy === 'conditions' ? meta.contractBilledBy : null;
+  const billedBy =
+    meta.contractBilledBy === 'tiers' || meta.contractBilledBy === 'conditions'
+      ? meta.contractBilledBy
+      : null;
   if (!billedBy && typeof meta.contractPrice !== 'string') return null;
   const money = access?.seesMoney ?? false;
   return {
     contractName: meta.contractName,
     inEffect: !billedBy && (job ? contractInEffect(meta, job) : true),
     billedBy,
-    unitPrice: money && !billedBy && typeof meta.contractUnitPrice === 'string' ? meta.contractUnitPrice : null,
-    fixedPriceCents: money && !billedBy && typeof meta.contractFixedCents === 'number' ? meta.contractFixedCents : null,
+    unitPrice:
+      money && !billedBy && typeof meta.contractUnitPrice === 'string' ? meta.contractUnitPrice : null,
+    fixedPriceCents:
+      money && !billedBy && typeof meta.contractFixedCents === 'number' ? meta.contractFixedCents : null,
     moneyHidden: !money,
   };
 }
 
-function toLinkDTO(row: typeof jobLinks.$inferSelect, modules: Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>, job: PricedJob | null = null, access: Access | null = null): JobLinkDTO {
+function toLinkDTO(
+  row: typeof jobLinks.$inferSelect,
+  modules: Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>,
+  job: PricedJob | null = null,
+  access: Access | null = null,
+): JobLinkDTO {
   return {
     id: row.id,
     jobId: row.jobId,
@@ -426,16 +651,38 @@ function toLinkDTO(row: typeof jobLinks.$inferSelect, modules: Pick<ModuleFlags,
 
 function toPriceDTO(row: typeof jobPrices.$inferSelect, access: Access): JobPriceDTO {
   const money = access.seesMoney;
-  return { id: row.id, jobId: row.jobId, effectiveFrom: row.effectiveFrom, unitPrice: hideUnless(money, row.unitPrice), billRateCents: moneyOut(money, row.billRateCents), materialCostPerUnit: hideUnless(money, row.materialCostPerUnit), note: row.note, createdAt: isoRequired(row.createdAt) };
+  return {
+    id: row.id,
+    jobId: row.jobId,
+    effectiveFrom: row.effectiveFrom,
+    unitPrice: hideUnless(money, row.unitPrice),
+    billRateCents: moneyOut(money, row.billRateCents),
+    materialCostPerUnit: hideUnless(money, row.materialCostPerUnit),
+    note: row.note,
+    createdAt: isoRequired(row.createdAt),
+  };
 }
 
-async function detail(ctx: DomainContext, jobId: string, access: Access, executor: Executor = db): Promise<JobDetailDTO> {
+async function detail(
+  ctx: DomainContext,
+  jobId: string,
+  access: Access,
+  executor: Executor = db,
+): Promise<JobDetailDTO> {
   const [row] = await joined(executor).where(and(eq(jobs.orgId, ctx.orgId), eq(jobs.id, jobId)));
   if (!row) throw notFound('That job');
   // One at a time: inside a transaction all four share one connection.
-  const prices = await executor.select().from(jobPrices).where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.jobId, jobId))).orderBy(desc(jobPrices.effectiveFrom));
+  const prices = await executor
+    .select()
+    .from(jobPrices)
+    .where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.jobId, jobId)))
+    .orderBy(desc(jobPrices.effectiveFrom));
   const plans = await loadPlans(ctx, jobId, access, executor);
-  const links = await executor.select().from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, jobId))).orderBy(asc(jobLinks.createdAt));
+  const links = await executor
+    .select()
+    .from(jobLinks)
+    .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, jobId)))
+    .orderBy(asc(jobLinks.createdAt));
   const modules = links.length > 0 ? await linkModules(ctx) : { crm: false, wms: false, projects: false };
   const people = await getPeople(row.job.ownerId ? [row.job.ownerId] : [], executor);
   const plan = plans.budget ?? plans.quote;
@@ -464,10 +711,16 @@ async function detail(ctx: DomainContext, jobId: string, access: Access, executo
  * The one rule for deleted jobs: only a person who may manage jobs can list or read one. For
  * everyone else a deleted job is not there (NOT_FOUND), the same as a job that never was.
  */
-export const seesDeletedJobs = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access.role, 'job:manage');
+export const seesDeletedJobs = (access: Pick<PulseAccess, 'role'>): boolean =>
+  canPulse(access.role, 'job:manage');
 
 /** A job row for a reader: a deleted job is found only for a person who may manage jobs. */
-export const getJobRowForReader = scoped(async function getJobRowForReader(ctx: DomainContext, ref: string, access?: Pick<PulseAccess, 'role'>, executor: Executor = db): Promise<JobRow> {
+export const getJobRowForReader = scoped(async function getJobRowForReader(
+  ctx: DomainContext,
+  ref: string,
+  access?: Pick<PulseAccess, 'role'>,
+  executor: Executor = db,
+): Promise<JobRow> {
   const reader = access ?? (await requirePulse(ctx, 'pulse:read'));
   return getJobRow(ctx, ref, executor, seesDeletedJobs(reader));
 });
@@ -479,13 +732,22 @@ export const getJob = scoped(async function getJob(ctx: DomainContext, ref: stri
 });
 
 /** One `UPDATE ... RETURNING` per try, repeated while the number is taken by an imported or warehouse coded job. */
-export const nextJobNumber = scoped(async function nextJobNumber(tx: Executor, orgId: string): Promise<string> {
+export const nextJobNumber = scoped(async function nextJobNumber(
+  tx: Executor,
+  orgId: string,
+): Promise<string> {
   await loadSettings(orgId, tx);
   for (let attempt = 0; attempt < 1000; attempt += 1) {
-    const [row] = await rows<{ seq: number; prefix: string }>(tx, sql`UPDATE pulse.settings SET job_seq = job_seq + 1 WHERE org_id = ${orgId} RETURNING job_seq AS seq, job_number_prefix AS prefix`);
+    const [row] = await rows<{ seq: number; prefix: string }>(
+      tx,
+      sql`UPDATE pulse.settings SET job_seq = job_seq + 1 WHERE org_id = ${orgId} RETURNING job_seq AS seq, job_number_prefix AS prefix`,
+    );
     if (!row) break;
     const candidate = `${row.prefix}${row.seq}`;
-    const taken = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${orgId} AND lower(number) = ${candidate.toLowerCase()} AND deleted_at IS NULL`);
+    const taken = await rows(
+      tx,
+      sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${orgId} AND lower(number) = ${candidate.toLowerCase()} AND deleted_at IS NULL`,
+    );
     if (taken.length === 0) return candidate;
   }
   throw conflict('Pulse could not find a free job number. Type one by hand.');
@@ -552,14 +814,20 @@ function safePath(url: string | null | undefined): string | null {
   return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
 }
 
-async function insertLinks(tx: Executor, ctx: DomainContext, jobId: string, links: readonly JobLinkInput[]): Promise<void> {
+async function insertLinks(
+  tx: Executor,
+  ctx: DomainContext,
+  jobId: string,
+  links: readonly JobLinkInput[],
+): Promise<void> {
   for (const link of links) {
     const targetId = cleanText(link.targetId);
     if (!targetId) continue;
     // A deleted job must not keep a work order (or a project's time) to itself: the record is
     // freed first, so it can be tied to a live job. Otherwise the link fails with "another job
     // is already linked" and the other job is one nobody can open.
-    if (link.targetType === 'pm_program' || link.targetType === 'pm_build') throw invalid('Link a program with Link a program, so the link is checked first.');
+    if (link.targetType === 'pm_program' || link.targetType === 'pm_build')
+      throw invalid('Link a program with Link a program, so the link is checked first.');
     if (link.targetType === 'wms_work_order') {
       const billing = await billingProgramLabel(tx, ctx, jobId);
       if (billing.linked) throw conflict(workOrderRefused(billing.label));
@@ -573,15 +841,34 @@ async function insertLinks(tx: Executor, ctx: DomainContext, jobId: string, link
     }
     const [row] = await tx
       .insert(jobLinks)
-      .values({ orgId: ctx.orgId, jobId, targetType: link.targetType, targetId, importsTime: Boolean(link.importsTime), cachedTitle: cleanText(link.title), cachedStatus: cleanText(link.status), cachedUrl: safePath(link.url), cachedAt: new Date(), createdBy: ctx.userId })
+      .values({
+        orgId: ctx.orgId,
+        jobId,
+        targetType: link.targetType,
+        targetId,
+        importsTime: Boolean(link.importsTime),
+        cachedTitle: cleanText(link.title),
+        cachedStatus: cleanText(link.status),
+        cachedUrl: safePath(link.url),
+        cachedAt: new Date(),
+        createdBy: ctx.userId,
+      })
       .onConflictDoNothing({ target: [jobLinks.jobId, jobLinks.targetType, jobLinks.targetId] })
       .returning();
-    if (row) await logActivity(tx, ctx, { verb: 'link.added', entityType: 'link', entityId: row.id, jobId, after: { targetType: row.targetType, targetId: row.targetId, importsTime: row.importsTime } });
+    if (row)
+      await logActivity(tx, ctx, {
+        verb: 'link.added',
+        entityType: 'link',
+        entityId: row.id,
+        jobId,
+        after: { targetType: row.targetType, targetId: row.targetId, importsTime: row.importsTime },
+      });
   }
 }
 
 /** Said when a job is set to earn from the warehouse bill but its client is not a warehouse client. */
-export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT = 'Only a warehouse client has a warehouse bill. Pick a client from the warehouse, or let revenue come from this job\'s price.';
+export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT =
+  "Only a warehouse client has a warehouse bill. Pick a client from the warehouse, or let revenue come from this job's price.";
 
 /**
  * Ties a job that earns from the warehouse bill to its warehouse client (SPEC 4.8): the job's
@@ -590,11 +877,19 @@ export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT = 'Only a warehouse client has a wa
  * bill. The check holds an advisory lock per client for the rest of the transaction, because the
  * client sits on the link, so no index can say "one per client".
  */
-async function claimWarehouseBill(tx: Executor, ctx: DomainContext, jobId: string, clientId: string): Promise<void> {
+async function claimWarehouseBill(
+  tx: Executor,
+  ctx: DomainContext,
+  jobId: string,
+  clientId: string,
+): Promise<void> {
   const client = await getClientRow(ctx, clientId, tx, true);
   const customer = client.coreCustomerId;
-  if (!customer) throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pulse:wms_bill:${ctx.orgId}:${customer}`}, 0))`);
+  if (!customer)
+    throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pulse:wms_bill:${ctx.orgId}:${customer}`}, 0))`,
+  );
   const [other] = await rows<{ number: string }>(
     tx,
     sql`SELECT j.number FROM pulse.jobs j
@@ -602,32 +897,60 @@ async function claimWarehouseBill(tx: Executor, ctx: DomainContext, jobId: strin
          WHERE j.org_id = ${ctx.orgId} AND j.revenue_source = 'wms_bill' AND j.deleted_at IS NULL AND j.id <> ${jobId}
          LIMIT 1`,
   );
-  if (other) throw conflict(`${other.number} already takes its revenue from ${client.name}'s warehouse bill. A warehouse client has one such job, so the bill is never counted twice.`);
-  const linked = await rows<{ target_id: string }>(tx, sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`);
-  if (linked.some((link) => link.target_id !== customer)) throw conflict('This job is linked to another warehouse client. Remove that link first, so the job earns from one bill.');
-  if (linked.length === 0) await insertLinks(tx, ctx, jobId, [{ targetType: 'wms_client', targetId: customer, title: client.name, url: null }]);
+  if (other)
+    throw conflict(
+      `${other.number} already takes its revenue from ${client.name}'s warehouse bill. A warehouse client has one such job, so the bill is never counted twice.`,
+    );
+  const linked = await rows<{ target_id: string }>(
+    tx,
+    sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
+  );
+  if (linked.some((link) => link.target_id !== customer))
+    throw conflict(
+      'This job is linked to another warehouse client. Remove that link first, so the job earns from one bill.',
+    );
+  if (linked.length === 0)
+    await insertLinks(tx, ctx, jobId, [
+      { targetType: 'wms_client', targetId: customer, title: client.name, url: null },
+    ]);
 }
 
-async function ownerOrNull(tx: Executor, ctx: DomainContext, ownerId: string | null | undefined): Promise<string | null> {
+async function ownerOrNull(
+  tx: Executor,
+  ctx: DomainContext,
+  ownerId: string | null | undefined,
+): Promise<string | null> {
   if (!ownerId) return null;
   const ok = await filterOrgMembers(ctx, [ownerId], tx);
-  if (ok.length === 0) throw invalid('The owner must be a member of this workspace.', { ownerId: 'Pick a member of this workspace.' });
+  if (ok.length === 0)
+    throw invalid('The owner must be a member of this workspace.', {
+      ownerId: 'Pick a member of this workspace.',
+    });
   return ownerId;
 }
 
 /** Inserts a job with its first price row, optional plans and links, inside `tx`. Returns the row. */
-export const insertJob = scoped(async function insertJob(tx: Executor, ctx: DomainContext, input: JobInput): Promise<JobRow> {
+export const insertJob = scoped(async function insertJob(
+  tx: Executor,
+  ctx: DomainContext,
+  input: JobInput,
+): Promise<JobRow> {
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the job a name.', { name: 'Give the job a name.' });
   await loadSettings(ctx.orgId, tx);
-  const client = input.clientId ? await getClientRow(ctx, input.clientId, tx) : await ensureClientByName(tx, ctx, input.clientName ?? '');
+  const client = input.clientId
+    ? await getClientRow(ctx, input.clientId, tx)
+    : await ensureClientByName(tx, ctx, input.clientName ?? '');
   const jobType = await getJobTypeRow(ctx, input.jobTypeId ?? (await generalJobTypeId(ctx.orgId, tx)), tx);
   const site = await resolveSite(ctx, input.siteId, tx);
   const typed = cleanText(input.number);
   const number = typed ?? (await nextJobNumber(tx, ctx.orgId));
   const status = input.status ?? 'planned';
   const pricingModel = input.pricingModel ?? (jobType.defaultPricingModel as PricingModelValue);
-  if (input.startDate && input.dueDate && input.dueDate < input.startDate) throw invalid('The due date is before the start date.', { dueDate: 'The due date is before the start date.' });
+  if (input.startDate && input.dueDate && input.dueDate < input.startDate)
+    throw invalid('The due date is before the start date.', {
+      dueDate: 'The due date is before the start date.',
+    });
   const completedDate = status === 'completed' ? (input.completedDate ?? todayInZone(site.timezone)) : null;
   const [row] = await tx
     .insert(jobs)
@@ -645,7 +968,10 @@ export const insertJob = scoped(async function insertJob(tx: Executor, ctx: Doma
       unitLabel: cleanText(input.unitLabel) ?? jobType.unitLabel,
       plannedUnits: input.plannedUnits ?? '0',
       unitPrice: input.unitPrice ?? null,
-      fixedPriceCents: input.fixedPriceCents === null || input.fixedPriceCents === undefined ? null : BigInt(input.fixedPriceCents),
+      fixedPriceCents:
+        input.fixedPriceCents === null || input.fixedPriceCents === undefined
+          ? null
+          : BigInt(input.fixedPriceCents),
       billRateCents: input.billRateCents ?? null,
       materialMethod: input.materialMethod ?? 'standard',
       materialCostPerUnit: input.materialCostPerUnit ?? '0',
@@ -673,8 +999,29 @@ export const insertJob = scoped(async function insertJob(tx: Executor, ctx: Doma
     .returning();
   const job = row!;
   // The first price row of a job covers every date (SPEC 5.2).
-  await tx.insert(jobPrices).values({ orgId: ctx.orgId, jobId: job.id, effectiveFrom: '0001-01-01', unitPrice: job.unitPrice, billRateCents: job.billRateCents, materialCostPerUnit: job.materialCostPerUnit, createdBy: ctx.userId });
-  await logActivity(tx, ctx, { verb: 'job.created', entityType: 'job', entityId: job.id, jobId: job.id, clientId: job.clientId, after: { number: job.number, name: job.name, status: job.status, clientId: job.clientId, jobTypeId: job.jobTypeId } });
+  await tx.insert(jobPrices).values({
+    orgId: ctx.orgId,
+    jobId: job.id,
+    effectiveFrom: '0001-01-01',
+    unitPrice: job.unitPrice,
+    billRateCents: job.billRateCents,
+    materialCostPerUnit: job.materialCostPerUnit,
+    createdBy: ctx.userId,
+  });
+  await logActivity(tx, ctx, {
+    verb: 'job.created',
+    entityType: 'job',
+    entityId: job.id,
+    jobId: job.id,
+    clientId: job.clientId,
+    after: {
+      number: job.number,
+      name: job.name,
+      status: job.status,
+      clientId: job.clientId,
+      jobTypeId: job.jobTypeId,
+    },
+  });
   if (input.quote) await upsertPlan(tx, ctx, job.id, 'quote', input.quote);
   if (input.budget) await upsertPlan(tx, ctx, job.id, 'budget', input.budget);
   if (input.links && input.links.length > 0) await insertLinks(tx, ctx, job.id, input.links);
@@ -682,12 +1029,17 @@ export const insertJob = scoped(async function insertJob(tx: Executor, ctx: Doma
   return job;
 }, 1);
 
-export const createJob = scoped(async function createJob(ctx: DomainContext, input: JobInput, options: ClientGuardOptions = {}): Promise<JobDetailDTO> {
+export const createJob = scoped(async function createJob(
+  ctx: DomainContext,
+  input: JobInput,
+  options: ClientGuardOptions = {},
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   const account = await dealAccountFor(ctx, input);
   return inTx(async (tx) => {
     // A typed client name close to a client you have is refused, never made quietly (the wizard, the calculator).
-    if (options.guardLookAlike && !input.clientId && !input.createClient) await assertClientNameNotLookAlike(tx, ctx, input.clientName, ['clientId', 'clientName']);
+    if (options.guardLookAlike && !input.clientId && !input.createClient)
+      await assertClientNameNotLookAlike(tx, ctx, input.clientName, ['clientId', 'clientName']);
     const job = await insertJob(tx, ctx, input);
     if (account) await adoptCrmAccount(tx, ctx, job.clientId, account);
     // Opened from a program: the job and its program link are saved together or not at all.
@@ -717,16 +1069,37 @@ async function dealAccountFor(ctx: DomainContext, input: JobInput): Promise<Deal
   return { accountItemId: deal.accountItemId, accountName, coreCustomerId: deal.coreCustomerId };
 }
 
-async function adoptCrmAccount(tx: Executor, ctx: DomainContext, clientId: string, account: DealAccount): Promise<void> {
+async function adoptCrmAccount(
+  tx: Executor,
+  ctx: DomainContext,
+  clientId: string,
+  account: DealAccount,
+): Promise<void> {
   const mine = and(eq(clients.orgId, ctx.orgId), eq(clients.id, clientId));
-  const [client] = await tx.select({ name: clients.name, crmAccountItemId: clients.crmAccountItemId, coreCustomerId: clients.coreCustomerId }).from(clients).where(mine).limit(1);
+  const [client] = await tx
+    .select({
+      name: clients.name,
+      crmAccountItemId: clients.crmAccountItemId,
+      coreCustomerId: clients.coreCustomerId,
+    })
+    .from(clients)
+    .where(mine)
+    .limit(1);
   if (!client || client.name.trim().toLowerCase() !== account.accountName) return;
   if (!client.crmAccountItemId) {
-    const [taken] = await tx.select({ id: clients.id }).from(clients).where(and(eq(clients.orgId, ctx.orgId), eq(clients.crmAccountItemId, account.accountItemId))).limit(1);
+    const [taken] = await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(and(eq(clients.orgId, ctx.orgId), eq(clients.crmAccountItemId, account.accountItemId)))
+      .limit(1);
     if (!taken) await tx.update(clients).set({ crmAccountItemId: account.accountItemId }).where(mine);
   }
   if (!client.coreCustomerId && account.coreCustomerId) {
-    const [held] = await tx.select({ id: clients.id }).from(clients).where(and(eq(clients.orgId, ctx.orgId), eq(clients.coreCustomerId, account.coreCustomerId))).limit(1);
+    const [held] = await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(and(eq(clients.orgId, ctx.orgId), eq(clients.coreCustomerId, account.coreCustomerId)))
+      .limit(1);
     if (!held) await tx.update(clients).set({ coreCustomerId: account.coreCustomerId }).where(mine);
   }
 }
@@ -751,10 +1124,14 @@ export const quickAddJob = scoped(async function quickAddJob(
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     // Two clients for one company split its profit in two. A close name needs a clear yes.
-    if (!input.clientId && !input.createClient) await assertClientNameNotLookAlike(tx, ctx, input.clientName, ['clientId', 'clientName']);
+    if (!input.clientId && !input.createClient)
+      await assertClientNameNotLookAlike(tx, ctx, input.clientName, ['clientId', 'clientName']);
     const site = await resolveSite(ctx, input.siteId, tx);
     const units = input.plannedUnits ?? '0';
-    const [revenue] = await rows<{ cents: string }>(tx, sql`SELECT round(${units}::numeric * ${input.unitPrice ?? '0'}::numeric * 100)::bigint::text AS cents`);
+    const [revenue] = await rows<{ cents: string }>(
+      tx,
+      sql`SELECT round(${units}::numeric * ${input.unitPrice ?? '0'}::numeric * 100)::bigint::text AS cents`,
+    );
     const hasQuote = Number(units) > 0 && input.unitPrice !== null && input.unitPrice !== undefined;
     const job = await insertJob(tx, ctx, {
       name: input.name,
@@ -772,10 +1149,35 @@ export const quickAddJob = scoped(async function quickAddJob(
   });
 });
 
-export type JobPatch = Partial<Omit<JobInput, 'clientName' | 'createClient' | 'quote' | 'budget' | 'links' | 'status' | 'unitPrice' | 'billRateCents' | 'materialCostPerUnit' | 'source' | 'sourceRef' | 'isSample' | 'completedDate'>>;
+export type JobPatch = Partial<
+  Omit<
+    JobInput,
+    | 'clientName'
+    | 'createClient'
+    | 'quote'
+    | 'budget'
+    | 'links'
+    | 'status'
+    | 'unitPrice'
+    | 'billRateCents'
+    | 'materialCostPerUnit'
+    | 'source'
+    | 'sourceRef'
+    | 'isSample'
+    | 'completedDate'
+  >
+>;
 
 /** Fields whose change moves stamps on the job's open entries (SPEC 4.17). */
-const RESTAMP_FIELDS = ['plannedUnits', 'fixedPriceCents', 'pricingModel', 'revenueSource', 'materialMethod', 'partsOwner', 'siteId'] as const;
+const RESTAMP_FIELDS = [
+  'plannedUnits',
+  'fixedPriceCents',
+  'pricingModel',
+  'revenueSource',
+  'materialMethod',
+  'partsOwner',
+  'siteId',
+] as const;
 
 async function touchWholeJob(tx: Executor, ctx: DomainContext, jobId: string): Promise<void> {
   const touched = newTouched();
@@ -794,7 +1196,12 @@ async function touchWholeJob(tx: Executor, ctx: DomainContext, jobId: string): P
  * `setJobStatus`. Planned units, fixed price, pricing model, material method and parts owner
  * restamp the job's open entries in the same transaction.
  */
-export const updateJob = scoped(async function updateJob(ctx: DomainContext, jobId: string, patch: JobPatch, version?: number | null): Promise<JobDetailDTO> {
+export const updateJob = scoped(async function updateJob(
+  ctx: DomainContext,
+  jobId: string,
+  patch: JobPatch,
+  version?: number | null,
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const before = await getJobRow(ctx, jobId, tx);
@@ -804,7 +1211,10 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
     if (patch.siteId) await resolveSite(ctx, patch.siteId, tx);
     const start = patch.startDate === undefined ? before.startDate : patch.startDate;
     const due = patch.dueDate === undefined ? before.dueDate : patch.dueDate;
-    if (start && due && due < start) throw invalid('The due date is before the start date.', { dueDate: 'The due date is before the start date.' });
+    if (start && due && due < start)
+      throw invalid('The due date is before the start date.', {
+        dueDate: 'The due date is before the start date.',
+      });
     const values = defined({
       number: patch.number === undefined ? undefined : (cleanText(patch.number) ?? before.number),
       name: patch.name === undefined ? undefined : (cleanText(patch.name) ?? before.name),
@@ -816,7 +1226,12 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
       revenueSource: patch.revenueSource,
       unitLabel: patch.unitLabel === undefined ? undefined : (cleanText(patch.unitLabel) ?? 'units'),
       plannedUnits: patch.plannedUnits,
-      fixedPriceCents: patch.fixedPriceCents === undefined ? undefined : patch.fixedPriceCents === null ? null : BigInt(patch.fixedPriceCents),
+      fixedPriceCents:
+        patch.fixedPriceCents === undefined
+          ? undefined
+          : patch.fixedPriceCents === null
+            ? null
+            : BigInt(patch.fixedPriceCents),
       materialMethod: patch.materialMethod,
       partsOwner: patch.partsOwner,
       defaultLaborClassId: patch.defaultLaborClassId,
@@ -839,20 +1254,39 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
       if (billing.linked) throw conflict(modelChangeRefused(billing.label));
     }
     if ('siteId' in change.after) {
-      const [used] = await rows<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL`);
-      if ((used?.n ?? 0) > 0) throw conflict('This job already has work logged at its site. Copy the job to run it at another site.');
+      const [used] = await rows<{ n: number }>(
+        tx,
+        sql`SELECT count(*)::int AS n FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL`,
+      );
+      if ((used?.n ?? 0) > 0)
+        throw conflict(
+          'This job already has work logged at its site. Copy the job to run it at another site.',
+        );
     }
     const billJob = (values.revenueSource ?? before.revenueSource) === 'wms_bill';
     if (billJob && 'clientId' in change.after && before.revenueSource === 'wms_bill')
-      throw conflict("This job earns from its client's warehouse bill. Let revenue come from this job's price first, then change the client.");
-    await tx.update(jobs).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, before.id));
-    await logActivity(tx, ctx, { verb: 'job.updated', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId, ...change });
+      throw conflict(
+        "This job earns from its client's warehouse bill. Let revenue come from this job's price first, then change the client.",
+      );
+    await tx
+      .update(jobs)
+      .set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(eq(jobs.id, before.id));
+    await logActivity(tx, ctx, {
+      verb: 'job.updated',
+      entityType: 'job',
+      entityId: before.id,
+      jobId: before.id,
+      clientId: before.clientId,
+      ...change,
+    });
     if (billJob && 'revenueSource' in change.after) {
       await claimWarehouseBill(tx, ctx, before.id, values.clientId ?? before.clientId);
       await dropProgramFees(tx, ctx, before.id);
     }
     // Leaving the warehouse bill: its revenue rows go in open months (closed months keep them, 4.16).
-    if ('revenueSource' in change.after && before.revenueSource === 'wms_bill') await releaseWarehouseBill(tx, ctx, before.id);
+    if ('revenueSource' in change.after && before.revenueSource === 'wms_bill')
+      await releaseWarehouseBill(tx, ctx, before.id);
     if (RESTAMP_FIELDS.some((field) => field in change.after)) {
       await restampProduction(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
       await restampUsage(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
@@ -881,16 +1315,23 @@ const STATUS_MOVES: Readonly<Record<JobStatusValue, readonly JobStatusValue[]>> 
  * Changes a job's status. Completing stamps the completed date (today at the job's site unless
  * given) and, for a fixed price job, writes the true up; that date may not sit in a closed month.
  */
-export const setJobStatus = scoped(async function setJobStatus(ctx: DomainContext, jobId: string, status: JobStatusValue, options: { completedDate?: string | null; version?: number | null } = {}): Promise<JobDetailDTO> {
+export const setJobStatus = scoped(async function setJobStatus(
+  ctx: DomainContext,
+  jobId: string,
+  status: JobStatusValue,
+  options: { completedDate?: string | null; version?: number | null } = {},
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const before = await getJobRow(ctx, jobId, tx);
     assertVersion(before.version, options.version);
     const from = before.status as JobStatusValue;
     if (from === status) return detail(ctx, before.id, access, tx);
-    if (!STATUS_MOVES[from].includes(status)) throw conflict('That status change is not allowed. Reopen the job first.');
+    if (!STATUS_MOVES[from].includes(status))
+      throw conflict('That status change is not allowed. Reopen the job first.');
     const site = await resolveSite(ctx, before.siteId, tx);
-    const completedDate = status === 'completed' ? (options.completedDate ?? todayInZone(site.timezone)) : null;
+    const completedDate =
+      status === 'completed' ? (options.completedDate ?? todayInZone(site.timezone)) : null;
     if (completedDate && before.pricingModel === 'fixed') {
       const closed = await closedMonths(tx, ctx.orgId);
       const month = `${completedDate.slice(0, 7)}-01`;
@@ -903,9 +1344,25 @@ export const setJobStatus = scoped(async function setJobStatus(ctx: DomainContex
     }
     await tx
       .update(jobs)
-      .set({ status, completedDate, activatedAt: status === 'active' && !before.activatedAt ? new Date() : before.activatedAt, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+      .set({
+        status,
+        completedDate,
+        activatedAt: status === 'active' && !before.activatedAt ? new Date() : before.activatedAt,
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
       .where(eq(jobs.id, before.id));
-    await logActivity(tx, ctx, { verb: 'job.status_changed', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId, field: 'status', before: { status: from, completedDate: before.completedDate }, after: { status, completedDate } });
+    await logActivity(tx, ctx, {
+      verb: 'job.status_changed',
+      entityType: 'job',
+      entityId: before.id,
+      jobId: before.id,
+      clientId: before.clientId,
+      field: 'status',
+      before: { status: from, completedDate: before.completedDate },
+      after: { status, completedDate },
+    });
     await restampFixedJob(tx, ctx, before.id);
     const touched = newTouched();
     touched.jobIds.add(before.id);
@@ -918,18 +1375,28 @@ export const setJobStatus = scoped(async function setJobStatus(ctx: DomainContex
  * "Log work" on a job that is not on the day yet (a link from CRM or WMS): makes it active and, when
  * its start day is later, moves the start day back to the day being logged, so it gets a row.
  */
-export const startJobForDay = scoped(async function startJobForDay(ctx: DomainContext, jobId: string, date: string): Promise<JobDetailDTO> {
+export const startJobForDay = scoped(async function startJobForDay(
+  ctx: DomainContext,
+  jobId: string,
+  date: string,
+): Promise<JobDetailDTO> {
   await requirePulse(ctx, 'job:manage');
   const row = await getJobRow(ctx, jobId);
-  if (row.status === 'completed') throw conflict('This job is completed. Reopen it on the job page to log more work.');
+  if (row.status === 'completed')
+    throw conflict('This job is completed. Reopen it on the job page to log more work.');
   let version = row.version;
-  if (row.startDate && row.startDate > date) version = (await updateJob(ctx, row.id, { startDate: date }, version)).version;
+  if (row.startDate && row.startDate > date)
+    version = (await updateJob(ctx, row.id, { startDate: date }, version)).version;
   if (row.status !== 'active') return setJobStatus(ctx, row.id, 'active', { version });
   return getJob(ctx, row.id);
 });
 
 /** Bulk actions on the Jobs page: set status or owner on many jobs. Returns how many changed. */
-export const bulkUpdateJobs = scoped(async function bulkUpdateJobs(ctx: DomainContext, jobIds: readonly string[], patch: { status?: JobStatusValue; ownerId?: string | null; archived?: boolean }): Promise<{ changed: number; failed: { jobId: string; message: string }[] }> {
+export const bulkUpdateJobs = scoped(async function bulkUpdateJobs(
+  ctx: DomainContext,
+  jobIds: readonly string[],
+  patch: { status?: JobStatusValue; ownerId?: string | null; archived?: boolean },
+): Promise<{ changed: number; failed: { jobId: string; message: string }[] }> {
   await requirePulse(ctx, 'job:manage');
   let changed = 0;
   const failed: { jobId: string; message: string }[] = [];
@@ -940,14 +1407,26 @@ export const bulkUpdateJobs = scoped(async function bulkUpdateJobs(ctx: DomainCo
       if (patch.archived !== undefined) await archiveJob(ctx, jobId, patch.archived);
       changed += 1;
     } catch (error) {
-      failed.push({ jobId, message: error instanceof Error ? error.message : 'This job could not be changed.' });
+      failed.push({
+        jobId,
+        message: error instanceof Error ? error.message : 'This job could not be changed.',
+      });
     }
   }
   return { changed, failed };
 });
 
 /** "Copy this job": same setup, new number, planned, no entries. Plans come along unless `withPlans` is false. */
-export const duplicateJob = scoped(async function duplicateJob(ctx: DomainContext, jobId: string, options: { name?: string | null; withPlans?: boolean; startDate?: string | null; dueDate?: string | null } = {}): Promise<JobDetailDTO> {
+export const duplicateJob = scoped(async function duplicateJob(
+  ctx: DomainContext,
+  jobId: string,
+  options: {
+    name?: string | null;
+    withPlans?: boolean;
+    startDate?: string | null;
+    dueDate?: string | null;
+  } = {},
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const source = await getJobRow(ctx, jobId, tx, true);
@@ -979,9 +1458,16 @@ export const duplicateJob = scoped(async function duplicateJob(ctx: DomainContex
       kitName: source.kitName,
     });
     if (options.withPlans !== false) {
-      const plans = await tx.select().from(jobPlans).where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, source.id)));
+      const plans = await tx
+        .select()
+        .from(jobPlans)
+        .where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, source.id)));
       for (const plan of plans.sort((a) => (a.plan === 'quote' ? -1 : 1))) {
-        const lines = await tx.select().from(jobPlanLines).where(eq(jobPlanLines.planId, plan.id)).orderBy(asc(jobPlanLines.position));
+        const lines = await tx
+          .select()
+          .from(jobPlanLines)
+          .where(eq(jobPlanLines.planId, plan.id))
+          .orderBy(asc(jobPlanLines.position));
         await upsertPlan(tx, ctx, copy.id, plan.plan as 'quote' | 'budget', {
           units: plan.units,
           revenueCents: Number(plan.revenueCents),
@@ -994,7 +1480,18 @@ export const duplicateJob = scoped(async function duplicateJob(ctx: DomainContex
           sharedCents: plan.sharedAuto ? null : Number(plan.sharedCents),
           lines:
             lines.length > 0
-              ? lines.map((line) => ({ category: line.category as 'revenue', description: line.description, quantity: line.quantity, unit: line.unit as 'unit' | null, unitAmount: line.unitAmount, amountCents: Number(line.amountCents), flex: line.flex, laborClassId: line.laborClassId, vasServiceId: line.vasServiceId, itemId: line.itemId }))
+              ? lines.map((line) => ({
+                  category: line.category as 'revenue',
+                  description: line.description,
+                  quantity: line.quantity,
+                  unit: line.unit as 'unit' | null,
+                  unitAmount: line.unitAmount,
+                  amountCents: Number(line.amountCents),
+                  flex: line.flex,
+                  laborClassId: line.laborClassId,
+                  vasServiceId: line.vasServiceId,
+                  itemId: line.itemId,
+                }))
               : undefined,
           origin: plan.origin as 'typed',
           originRef: plan.originRef,
@@ -1002,20 +1499,46 @@ export const duplicateJob = scoped(async function duplicateJob(ctx: DomainContex
         });
       }
     }
-    await logActivity(tx, ctx, { verb: 'job.duplicated', entityType: 'job', entityId: copy.id, jobId: copy.id, clientId: copy.clientId, meta: { fromJobId: source.id, fromNumber: source.number } });
+    await logActivity(tx, ctx, {
+      verb: 'job.duplicated',
+      entityType: 'job',
+      entityId: copy.id,
+      jobId: copy.id,
+      clientId: copy.clientId,
+      meta: { fromJobId: source.id, fromNumber: source.number },
+    });
     await recomputeJobs(tx, ctx, [copy.id]);
     return detail(ctx, copy.id, access, tx);
   });
 });
 
-export const archiveJob = scoped(async function archiveJob(ctx: DomainContext, jobId: string, archived = true): Promise<JobDetailDTO> {
+export const archiveJob = scoped(async function archiveJob(
+  ctx: DomainContext,
+  jobId: string,
+  archived = true,
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const before = await getJobRow(ctx, jobId, tx);
-    if (archived && before.status === 'active') throw conflict('Finish, hold or cancel the job before you archive it.');
+    if (archived && before.status === 'active')
+      throw conflict('Finish, hold or cancel the job before you archive it.');
     if (Boolean(before.archivedAt) !== archived) {
-      await tx.update(jobs).set({ archivedAt: archived ? new Date() : null, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, before.id));
-      await logActivity(tx, ctx, { verb: archived ? 'job.archived' : 'job.unarchived', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId });
+      await tx
+        .update(jobs)
+        .set({
+          archivedAt: archived ? new Date() : null,
+          version: sql`version + 1`,
+          updatedBy: ctx.userId,
+          updatedAt: new Date(),
+        })
+        .where(eq(jobs.id, before.id));
+      await logActivity(tx, ctx, {
+        verb: archived ? 'job.archived' : 'job.unarchived',
+        entityType: 'job',
+        entityId: before.id,
+        jobId: before.id,
+        clientId: before.clientId,
+      });
     }
     return detail(ctx, before.id, access, tx);
   });
@@ -1039,27 +1562,53 @@ export const deleteJob = scoped(async function deleteJob(ctx: DomainContext, job
               UNION ALL SELECT cost_date FROM pulse.cost_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL
               UNION ALL SELECT revenue_date FROM pulse.revenue_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL
               UNION ALL SELECT work_date FROM pulse.vas_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL
-            ) u WHERE date_trunc('month', d)::date = ANY(${sql`ARRAY[${sql.join([...closed].map((month) => sql`${month}`), sql`, `)}]::date[]`})`,
+            ) u WHERE date_trunc('month', d)::date = ANY(${sql`ARRAY[${sql.join(
+              [...closed].map((month) => sql`${month}`),
+              sql`, `,
+            )}]::date[]`})`,
       );
-      if (hit?.m) throw conflict(`This job has rows in ${monthYear(hit.m)}, which is closed. Ask the owner to reopen it, or archive the job instead.`);
+      if (hit?.m)
+        throw conflict(
+          `This job has rows in ${monthYear(hit.m)}, which is closed. Ask the owner to reopen it, or archive the job instead.`,
+        );
     }
     await softDeleteRow(tx, ctx.orgId, 'jobs', before.id, 'That job');
-    await logActivity(tx, ctx, { verb: 'job.deleted', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId, before: { number: before.number, name: before.name } });
+    await logActivity(tx, ctx, {
+      verb: 'job.deleted',
+      entityType: 'job',
+      entityId: before.id,
+      jobId: before.id,
+      clientId: before.clientId,
+      before: { number: before.number, name: before.name },
+    });
     await touchWholeJob(tx, ctx, before.id);
   });
 });
 
-export const restoreJob = scoped(async function restoreJob(ctx: DomainContext, jobId: string): Promise<JobDetailDTO> {
+export const restoreJob = scoped(async function restoreJob(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const before = await getJobRow(ctx, jobId, tx, true);
     if (!before.deletedAt) return detail(ctx, before.id, access, tx);
-    const taken = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND lower(number) = ${before.number.toLowerCase()} AND deleted_at IS NULL`);
-    if (taken.length > 0) throw conflict(`Another job now uses the number ${before.number}. Change that number first.`);
+    const taken = await rows(
+      tx,
+      sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND lower(number) = ${before.number.toLowerCase()} AND deleted_at IS NULL`,
+    );
+    if (taken.length > 0)
+      throw conflict(`Another job now uses the number ${before.number}. Change that number first.`);
     await restoreRow(tx, ctx.orgId, 'jobs', before.id, 'That job');
     // A warehouse client earns through one job: a restored bill job must not be a second one.
     if (before.revenueSource === 'wms_bill') await claimWarehouseBill(tx, ctx, before.id, before.clientId);
-    await logActivity(tx, ctx, { verb: 'job.restored', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId });
+    await logActivity(tx, ctx, {
+      verb: 'job.restored',
+      entityType: 'job',
+      entityId: before.id,
+      jobId: before.id,
+      clientId: before.clientId,
+    });
     await restampProduction(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
     await restampFixedJob(tx, ctx, before.id);
     await touchWholeJob(tx, ctx, before.id);
@@ -1069,10 +1618,17 @@ export const restoreJob = scoped(async function restoreJob(ctx: DomainContext, j
 
 /* ---------------------------------------------------------------- dated prices */
 
-export const listJobPrices = scoped(async function listJobPrices(ctx: DomainContext, jobId: string): Promise<JobPriceDTO[]> {
+export const listJobPrices = scoped(async function listJobPrices(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<JobPriceDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, jobId, access);
-  const found = await db.select().from(jobPrices).where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.jobId, job.id))).orderBy(desc(jobPrices.effectiveFrom));
+  const found = await db
+    .select()
+    .from(jobPrices)
+    .where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.jobId, job.id)))
+    .orderBy(desc(jobPrices.effectiveFrom));
   return found.map((row) => toPriceDTO(row, access));
 });
 
@@ -1101,7 +1657,11 @@ function firstOpenDay(date: string, closed: Set<string>): string {
  * restamps the job's open production entries dated on or after it. Fields left out keep the
  * value of the row in force on that day. Returns the day the price really starts.
  */
-export const setJobPrice = scoped(async function setJobPrice(ctx: DomainContext, jobId: string, input: JobPriceInput): Promise<{ effectiveFrom: string; moved: boolean; job: JobDetailDTO }> {
+export const setJobPrice = scoped(async function setJobPrice(
+  ctx: DomainContext,
+  jobId: string,
+  input: JobPriceInput,
+): Promise<{ effectiveFrom: string; moved: boolean; job: JobDetailDTO }> {
   const access = await requirePulse(ctx, 'revenue:manage');
   return inTx(async (tx) => {
     const job = await getJobRow(ctx, jobId, tx);
@@ -1111,30 +1671,75 @@ export const setJobPrice = scoped(async function setJobPrice(ctx: DomainContext,
     const wanted = input.effectiveFrom ?? todayInZone(site.timezone);
     const closed = await closedMonths(tx, ctx.orgId);
     const effectiveFrom = wanted === '0001-01-01' ? wanted : firstOpenDay(wanted, closed);
-    const [inForce] = await tx.select().from(jobPrices).where(and(eq(jobPrices.jobId, job.id), sql`${jobPrices.effectiveFrom} <= ${effectiveFrom}::date`)).orderBy(desc(jobPrices.effectiveFrom)).limit(1);
+    const [inForce] = await tx
+      .select()
+      .from(jobPrices)
+      .where(and(eq(jobPrices.jobId, job.id), sql`${jobPrices.effectiveFrom} <= ${effectiveFrom}::date`))
+      .orderBy(desc(jobPrices.effectiveFrom))
+      .limit(1);
     const values = {
       unitPrice: input.unitPrice === undefined ? (inForce?.unitPrice ?? null) : input.unitPrice,
-      billRateCents: input.billRateCents === undefined ? (inForce?.billRateCents ?? null) : input.billRateCents,
+      billRateCents:
+        input.billRateCents === undefined ? (inForce?.billRateCents ?? null) : input.billRateCents,
       materialCostPerUnit: input.materialCostPerUnit ?? inForce?.materialCostPerUnit ?? '0',
       note: cleanText(input.note),
     };
-    const [existing] = await tx.select().from(jobPrices).where(and(eq(jobPrices.jobId, job.id), eq(jobPrices.effectiveFrom, effectiveFrom)));
-    if (existing) await tx.update(jobPrices).set({ ...values, updatedAt: new Date() }).where(eq(jobPrices.id, existing.id));
-    else await tx.insert(jobPrices).values({ orgId: ctx.orgId, jobId: job.id, effectiveFrom, ...values, createdBy: ctx.userId });
+    const [existing] = await tx
+      .select()
+      .from(jobPrices)
+      .where(and(eq(jobPrices.jobId, job.id), eq(jobPrices.effectiveFrom, effectiveFrom)));
+    if (existing)
+      await tx
+        .update(jobPrices)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(jobPrices.id, existing.id));
+    else
+      await tx
+        .insert(jobPrices)
+        .values({ orgId: ctx.orgId, jobId: job.id, effectiveFrom, ...values, createdBy: ctx.userId });
     // The job row mirrors its newest price row.
-    const [newest] = await tx.select().from(jobPrices).where(eq(jobPrices.jobId, job.id)).orderBy(desc(jobPrices.effectiveFrom)).limit(1);
-    await tx.update(jobs).set({ unitPrice: newest!.unitPrice, billRateCents: newest!.billRateCents, materialCostPerUnit: newest!.materialCostPerUnit, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, job.id));
+    const [newest] = await tx
+      .select()
+      .from(jobPrices)
+      .where(eq(jobPrices.jobId, job.id))
+      .orderBy(desc(jobPrices.effectiveFrom))
+      .limit(1);
+    await tx
+      .update(jobs)
+      .set({
+        unitPrice: newest!.unitPrice,
+        billRateCents: newest!.billRateCents,
+        materialCostPerUnit: newest!.materialCostPerUnit,
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(jobs.id, job.id));
     await logActivity(tx, ctx, {
       verb: 'price.changed',
       entityType: 'job',
       entityId: job.id,
       jobId: job.id,
       clientId: job.clientId,
-      before: inForce ? { unitPrice: inForce.unitPrice, billRateCents: inForce.billRateCents, materialCostPerUnit: inForce.materialCostPerUnit } : null,
-      after: { unitPrice: values.unitPrice, billRateCents: values.billRateCents, materialCostPerUnit: values.materialCostPerUnit },
+      before: inForce
+        ? {
+            unitPrice: inForce.unitPrice,
+            billRateCents: inForce.billRateCents,
+            materialCostPerUnit: inForce.materialCostPerUnit,
+          }
+        : null,
+      after: {
+        unitPrice: values.unitPrice,
+        billRateCents: values.billRateCents,
+        materialCostPerUnit: values.materialCostPerUnit,
+      },
       meta: { effectiveFrom, askedFor: wanted },
     });
-    await restampProduction(tx, ctx.orgId, sql`src.job_id = ${job.id} AND src.work_date >= ${effectiveFrom}::date`);
+    await restampProduction(
+      tx,
+      ctx.orgId,
+      sql`src.job_id = ${job.id} AND src.work_date >= ${effectiveFrom}::date`,
+    );
     await restampFixedJob(tx, ctx, job.id);
     const touched = newTouched();
     touched.jobIds.add(job.id);
@@ -1144,20 +1749,59 @@ export const setJobPrice = scoped(async function setJobPrice(ctx: DomainContext,
 });
 
 /** Removes a dated price row (never the first one) and restamps from that day. */
-export const deleteJobPrice = scoped(async function deleteJobPrice(ctx: DomainContext, priceId: string): Promise<JobDetailDTO> {
+export const deleteJobPrice = scoped(async function deleteJobPrice(
+  ctx: DomainContext,
+  priceId: string,
+): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'revenue:manage');
   return inTx(async (tx) => {
-    const [price] = isUuid(priceId) ? await tx.select().from(jobPrices).where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.id, priceId))) : [];
+    const [price] = isUuid(priceId)
+      ? await tx
+          .select()
+          .from(jobPrices)
+          .where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.id, priceId)))
+      : [];
     if (!price) throw notFound('That price');
-    if (price.effectiveFrom === '0001-01-01') throw conflict('The first price of a job cannot be deleted. Edit it instead.');
+    if (price.effectiveFrom === '0001-01-01')
+      throw conflict('The first price of a job cannot be deleted. Edit it instead.');
     const billing = await billingProgramLabel(tx, ctx, price.jobId);
     if (billing.linked) throw conflict(jobPricesFromProgram(billing.label));
     await assertOpen(tx, ctx.orgId, [price.effectiveFrom]);
     await tx.delete(jobPrices).where(eq(jobPrices.id, price.id));
-    const [newest] = await tx.select().from(jobPrices).where(eq(jobPrices.jobId, price.jobId)).orderBy(desc(jobPrices.effectiveFrom)).limit(1);
-    if (newest) await tx.update(jobs).set({ unitPrice: newest.unitPrice, billRateCents: newest.billRateCents, materialCostPerUnit: newest.materialCostPerUnit, version: sql`version + 1`, updatedAt: new Date() }).where(eq(jobs.id, price.jobId));
-    await logActivity(tx, ctx, { verb: 'price.changed', entityType: 'job', entityId: price.jobId, jobId: price.jobId, before: { unitPrice: price.unitPrice, billRateCents: price.billRateCents, materialCostPerUnit: price.materialCostPerUnit }, meta: { effectiveFrom: price.effectiveFrom, deleted: true } });
-    await restampProduction(tx, ctx.orgId, sql`src.job_id = ${price.jobId} AND src.work_date >= ${price.effectiveFrom}::date`);
+    const [newest] = await tx
+      .select()
+      .from(jobPrices)
+      .where(eq(jobPrices.jobId, price.jobId))
+      .orderBy(desc(jobPrices.effectiveFrom))
+      .limit(1);
+    if (newest)
+      await tx
+        .update(jobs)
+        .set({
+          unitPrice: newest.unitPrice,
+          billRateCents: newest.billRateCents,
+          materialCostPerUnit: newest.materialCostPerUnit,
+          version: sql`version + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(jobs.id, price.jobId));
+    await logActivity(tx, ctx, {
+      verb: 'price.changed',
+      entityType: 'job',
+      entityId: price.jobId,
+      jobId: price.jobId,
+      before: {
+        unitPrice: price.unitPrice,
+        billRateCents: price.billRateCents,
+        materialCostPerUnit: price.materialCostPerUnit,
+      },
+      meta: { effectiveFrom: price.effectiveFrom, deleted: true },
+    });
+    await restampProduction(
+      tx,
+      ctx.orgId,
+      sql`src.job_id = ${price.jobId} AND src.work_date >= ${price.effectiveFrom}::date`,
+    );
     await restampFixedJob(tx, ctx, price.jobId);
     const touched = newTouched();
     touched.jobIds.add(price.jobId);
@@ -1168,32 +1812,72 @@ export const deleteJobPrice = scoped(async function deleteJobPrice(ctx: DomainCo
 
 /* ---------------------------------------------------------------- links to sibling records */
 
-export const addJobLink = scoped(async function addJobLink(ctx: DomainContext, jobId: string, link: JobLinkInput): Promise<JobLinkDTO[]> {
+export const addJobLink = scoped(async function addJobLink(
+  ctx: DomainContext,
+  jobId: string,
+  link: JobLinkInput,
+): Promise<JobLinkDTO[]> {
   await requirePulse(ctx, 'job:manage');
   return inTx(async (tx) => {
     const job = await getJobRow(ctx, jobId, tx);
     await insertLinks(tx, ctx, job.id, [link]);
-    const found = await tx.select().from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, job.id))).orderBy(asc(jobLinks.createdAt));
+    const found = await tx
+      .select()
+      .from(jobLinks)
+      .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, job.id)))
+      .orderBy(asc(jobLinks.createdAt));
     const modules = await linkModules(ctx);
     return found.map((link) => toLinkDTO(link, modules, job));
   });
 });
 
-export const removeJobLink = scoped(async function removeJobLink(ctx: DomainContext, linkId: string): Promise<void> {
+export const removeJobLink = scoped(async function removeJobLink(
+  ctx: DomainContext,
+  linkId: string,
+): Promise<void> {
   await requirePulse(ctx, 'job:manage');
   await inTx(async (tx) => {
-    const [mirror] = isUuid(linkId) ? await tx.select({ targetType: jobLinks.targetType, meta: jobLinks.meta, jobId: jobLinks.jobId }).from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId))) : [];
+    const [mirror] = isUuid(linkId)
+      ? await tx
+          .select({ targetType: jobLinks.targetType, meta: jobLinks.meta, jobId: jobLinks.jobId })
+          .from(jobLinks)
+          .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId)))
+      : [];
     if (mirror?.targetType === 'wms_client') {
-      const [billJob] = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${mirror.jobId} AND revenue_source = 'wms_bill'`);
-      if (billJob) throw conflict("This job earns from this client's warehouse bill. Let revenue come from this job's price first, then remove the link.");
+      const [billJob] = await rows(
+        tx,
+        sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${mirror.jobId} AND revenue_source = 'wms_bill'`,
+      );
+      if (billJob)
+        throw conflict(
+          "This job earns from this client's warehouse bill. Let revenue come from this job's price first, then remove the link.",
+        );
     }
     if (mirror && (mirror.targetType === 'pm_program' || mirror.targetType === 'pm_build')) {
-      const key = typeof mirror.meta?.programKey === 'string' ? mirror.meta.programKey : typeof mirror.meta?.key === 'string' ? mirror.meta.key : null;
-      throw conflict(`${key ?? 'This program'} bills to this job from Projects. Remove the link in Projects.`);
+      const key =
+        typeof mirror.meta?.programKey === 'string'
+          ? mirror.meta.programKey
+          : typeof mirror.meta?.key === 'string'
+            ? mirror.meta.key
+            : null;
+      throw conflict(
+        `${key ?? 'This program'} bills to this job from Projects. Remove the link in Projects.`,
+      );
     }
-    const [row] = isUuid(linkId) ? await tx.delete(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId))).returning() : [];
+    const [row] = isUuid(linkId)
+      ? await tx
+          .delete(jobLinks)
+          .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId)))
+          .returning()
+      : [];
     if (!row) throw notFound('That link');
-    await logActivity(tx, ctx, { verb: 'link.removed', entityType: 'link', entityId: row.id, jobId: row.jobId, before: { targetType: row.targetType, targetId: row.targetId } });
+    await logActivity(tx, ctx, {
+      verb: 'link.removed',
+      entityType: 'link',
+      entityId: row.id,
+      jobId: row.jobId,
+      before: { targetType: row.targetType, targetId: row.targetId },
+    });
   });
 });
 
@@ -1201,28 +1885,64 @@ export const removeJobLink = scoped(async function removeJobLink(ctx: DomainCont
  * Jobs linked to a sibling record (`/jobs/by-link`, the bridge). `core_customer` and `crm_account`
  * also match through the job's client. Newest first.
  */
-export const findJobsByLink = scoped(async function findJobsByLink(ctx: DomainContext, type: LinkTargetType | 'core_customer', targetId: string): Promise<JobListItemDTO[]> {
+export const findJobsByLink = scoped(async function findJobsByLink(
+  ctx: DomainContext,
+  type: LinkTargetType | 'core_customer',
+  targetId: string,
+): Promise<JobListItemDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const id = targetId.trim();
   if (!id) return [];
-  const viaLink = type === 'core_customer' ? [] : await db.select({ jobId: jobLinks.jobId }).from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.targetType, type), eq(jobLinks.targetId, id)));
+  const viaLink =
+    type === 'core_customer'
+      ? []
+      : await db
+          .select({ jobId: jobLinks.jobId })
+          .from(jobLinks)
+          .where(
+            and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.targetType, type), eq(jobLinks.targetId, id)),
+          );
   const ids = new Set(viaLink.map((row) => row.jobId));
   if ((type === 'core_customer' || type === 'crm_account' || type === 'wms_client') && isUuid(id)) {
     const column = type === 'crm_account' ? clients.crmAccountItemId : clients.coreCustomerId;
-    const viaClient = await db.select({ id: jobs.id }).from(jobs).innerJoin(clients, eq(clients.id, jobs.clientId)).where(and(eq(jobs.orgId, ctx.orgId), eq(column, id), isNull(jobs.deletedAt)));
+    const viaClient = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .innerJoin(clients, eq(clients.id, jobs.clientId))
+      .where(and(eq(jobs.orgId, ctx.orgId), eq(column, id), isNull(jobs.deletedAt)));
     for (const row of viaClient) ids.add(row.id);
   }
   if (ids.size === 0) return [];
-  const found = await joined(db).where(and(eq(jobs.orgId, ctx.orgId), inArray(jobs.id, [...ids]), isNull(jobs.deletedAt))).orderBy(desc(jobs.createdAt));
-  const hours = await planHours(db, ctx.orgId, found.map((row) => row.job.id));
-  const mirrors = await programMirrorsByJob(db, ctx, found.map((row) => row.job.id));
-  return found.map((row) => ({ ...toJobDTO(row, access), stats: toJobStatsDTO(row.stats, access, row.job.unitLabel), planLaborHours: hours.get(row.job.id) ?? null, program: programTag(mirrors.get(row.job.id) ?? []) }));
+  const found = await joined(db)
+    .where(and(eq(jobs.orgId, ctx.orgId), inArray(jobs.id, [...ids]), isNull(jobs.deletedAt)))
+    .orderBy(desc(jobs.createdAt));
+  const hours = await planHours(
+    db,
+    ctx.orgId,
+    found.map((row) => row.job.id),
+  );
+  const mirrors = await programMirrorsByJob(
+    db,
+    ctx,
+    found.map((row) => row.job.id),
+  );
+  return found.map((row) => ({
+    ...toJobDTO(row, access),
+    stats: toJobStatsDTO(row.stats, access, row.job.unitLabel),
+    planLaborHours: hours.get(row.job.id) ?? null,
+    program: programTag(mirrors.get(row.job.id) ?? []),
+  }));
 });
 
 /** Deleted jobs, newest first, for the "Recently deleted" list. */
-export const listDeletedJobs = scoped(async function listDeletedJobs(ctx: DomainContext): Promise<DeletedJobDTO[]> {
+export const listDeletedJobs = scoped(async function listDeletedJobs(
+  ctx: DomainContext,
+): Promise<DeletedJobDTO[]> {
   const access = await requirePulse(ctx, 'job:manage');
-  const found = await joined(db).where(and(eq(jobs.orgId, ctx.orgId), isNotNull(jobs.deletedAt))).orderBy(desc(jobs.deletedAt)).limit(200);
+  const found = await joined(db)
+    .where(and(eq(jobs.orgId, ctx.orgId), isNotNull(jobs.deletedAt)))
+    .orderBy(desc(jobs.deletedAt))
+    .limit(200);
   // Who deleted each one comes from the activity log: the newest "job.deleted" line of the job.
   const ids = found.map((row) => row.job.id);
   const who = new Map<string, string | null>();
@@ -1230,9 +1950,16 @@ export const listDeletedJobs = scoped(async function listDeletedJobs(ctx: Domain
     const lines = await db
       .select({ jobId: activity.entityId, actorId: activity.actorId })
       .from(activity)
-      .where(and(eq(activity.orgId, ctx.orgId), eq(activity.verb, 'job.deleted'), inArray(activity.entityId, ids)))
+      .where(
+        and(eq(activity.orgId, ctx.orgId), eq(activity.verb, 'job.deleted'), inArray(activity.entityId, ids)),
+      )
       .orderBy(desc(activity.createdAt));
     for (const line of lines) if (line.jobId && !who.has(line.jobId)) who.set(line.jobId, line.actorId);
   }
-  return found.map((row) => ({ ...toJobDTO(row, access), stats: toJobStatsDTO(row.stats, access, row.job.unitLabel), planLaborHours: null, deletedById: who.get(row.job.id) ?? null }));
+  return found.map((row) => ({
+    ...toJobDTO(row, access),
+    stats: toJobStatsDTO(row.stats, access, row.job.unitLabel),
+    planLaborHours: null,
+    deletedById: who.get(row.job.id) ?? null,
+  }));
 });

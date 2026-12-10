@@ -22,14 +22,14 @@ A form view is a public form that creates an item on the board for every respons
 
 The name question is always required and always shown.
 
-| Question setting | What it does |
-| --- | --- |
-| **Question** | The question text |
-| **Description** | Help text shown under the question |
-| **Required** | Respondents must answer it |
-| **Hide question** | Hides the question but keeps its settings |
+| Question setting      | What it does                                                         |
+| --------------------- | -------------------------------------------------------------------- |
+| **Question**          | The question text                                                    |
+| **Description**       | Help text shown under the question                                   |
+| **Required**          | Respondents must answer it                                           |
+| **Hide question**     | Hides the question but keeps its settings                            |
 | **Conditional logic** | **Show this question only if** an earlier answer matches a condition |
-| **Remove from form** | Takes the question off the form. The column stays on the board |
+| **Remove from form**  | Takes the question off the form. The column stays on the board       |
 
 Conditional logic can only use questions above the current one. Questions are marked in the list as required, conditional or hidden.
 
@@ -37,11 +37,11 @@ Conditional logic can only use questions above the current one. Questions are ma
 
 In **Design**:
 
-| Setting | What it does |
-| --- | --- |
-| **Accent color** | The color of buttons and highlights |
-| **Alignment** | **Left** or **Center** |
-| **Submit button text** | The label of the submit button |
+| Setting                   | What it does                           |
+| ------------------------- | -------------------------------------- |
+| **Accent color**          | The color of buttons and highlights    |
+| **Alignment**             | **Left** or **Center**                 |
+| **Submit button text**    | The label of the submit button         |
 | **Hide KitStak branding** | Removes the KitStak mark from the form |
 
 Use **Desktop preview** and **Mobile preview** to check the layout.
@@ -50,15 +50,15 @@ Use **Desktop preview** and **Mobile preview** to check the layout.
 
 In **Settings**:
 
-| Section | Setting | What it does |
-| --- | --- | --- |
-| **After submit** | **Thank-you title**, **Thank-you message** | What respondents see after they submit |
-| **After submit** | **Show “Submit another response”** | Lets them send another one |
-| **After submit** | **Redirect to a URL** | Sends them to a page instead of the thank-you screen |
-| **Responses** | **New items go to** | The group new items land in, or **Top group** |
-| **Access** | **Close form** | Stops accepting responses now |
-| **Access** | **Close on date** | Stops accepting responses on a date |
-| **Access** | **Close after N responses** | Stops after a number of responses |
+| Section          | Setting                                    | What it does                                         |
+| ---------------- | ------------------------------------------ | ---------------------------------------------------- |
+| **After submit** | **Thank-you title**, **Thank-you message** | What respondents see after they submit               |
+| **After submit** | **Show “Submit another response”**         | Lets them send another one                           |
+| **After submit** | **Redirect to a URL**                      | Sends them to a page instead of the thank-you screen |
+| **Responses**    | **New items go to**                        | The group new items land in, or **Top group**        |
+| **Access**       | **Close form**                             | Stops accepting responses now                        |
+| **Access**       | **Close on date**                          | Stops accepting responses on a date                  |
+| **Access**       | **Close after N responses**                | Stops after a number of responses                    |
 
 Spam protection is always on.
 

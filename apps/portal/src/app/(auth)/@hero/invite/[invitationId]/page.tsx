@@ -26,8 +26,18 @@ export default async function Hero({ params }: { readonly params: Promise<{ invi
     } catch (error: unknown) {
       // Next's own signals (a redirect, "this page reads the request") are not failures: hand them back.
       unstable_rethrow(error);
-      console.error('[portal] invite panel: plan read failed', error instanceof Error ? error.message : error);
+      console.error(
+        '[portal] invite panel: plan read failed',
+        error instanceof Error ? error.message : error,
+      );
     }
   }
-  return <InviteHero orgName={view.orgName} inviterName={view.inviterName} roleKey={view.roleKey} products={products} />;
+  return (
+    <InviteHero
+      orgName={view.orgName}
+      inviterName={view.inviterName}
+      roleKey={view.roleKey}
+      products={products}
+    />
+  );
 }

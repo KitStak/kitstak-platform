@@ -65,11 +65,17 @@ async function linkCounts(ctx: ServiceContext, ids: readonly string[]): Promise<
 }
 
 function comparableColumns(columns: readonly ColumnRow[]): ColumnRow[] {
-  return columns.filter((column) => column.scope === 'item' && column.key !== 'name' && !NON_COMPARABLE.has(column.type));
+  return columns.filter(
+    (column) => column.scope === 'item' && column.key !== 'name' && !NON_COMPARABLE.has(column.type),
+  );
 }
 
 /** Plain display text of a stored cell value (for the compare grid). */
-export function cellText(column: ColumnRow, value: unknown, users: ReadonlyMap<string, CrmUserDto>): string | null {
+export function cellText(
+  column: ColumnRow,
+  value: unknown,
+  users: ReadonlyMap<string, CrmUserDto>,
+): string | null {
   if (isEmpty(value)) return null;
   if (typeof value === 'string') return value.trim() || null;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -85,13 +91,16 @@ export function cellText(column: ColumnRow, value: unknown, users: ReadonlyMap<s
     return names.length > 0 ? names.join(', ') : null;
   }
   if (Array.isArray(record.ids)) {
-    const names = (record.ids as unknown[]).map((id) => (typeof id === 'string' ? users.get(id)?.name : undefined)).filter(Boolean);
+    const names = (record.ids as unknown[])
+      .map((id) => (typeof id === 'string' ? users.get(id)?.name : undefined))
+      .filter(Boolean);
     return names.length > 0 ? names.join(', ') : null;
   }
   if (typeof record.amount === 'number') {
     return `${typeof record.currency === 'string' ? `${record.currency} ` : ''}${record.amount.toLocaleString('en-US')}`;
   }
-  if (typeof record.date === 'string') return `${record.date.slice(0, 10)}${typeof record.time === 'string' ? ` ${record.time}` : ''}`;
+  if (typeof record.date === 'string')
+    return `${record.date.slice(0, 10)}${typeof record.time === 'string' ? ` ${record.time}` : ''}`;
   if (typeof record.checked === 'boolean') return record.checked ? 'Checked' : null;
   if (typeof record.rating === 'number') return `${record.rating}★`;
   for (const key of ['email', 'phone', 'text', 'url', 'address', 'value']) {
@@ -106,7 +115,10 @@ async function boardRowsCached(ctx: ServiceContext, boardId: string): Promise<It
   return cachedCrm(ctx.orgId, `rows:${boardId}`, version, ROWS_TTL_MS, () => loadBoardRows(ctx, boardId));
 }
 
-export async function listDuplicates(ctx: ServiceContext, kind: 'contacts' | 'accounts'): Promise<DuplicatesDto> {
+export async function listDuplicates(
+  ctx: ServiceContext,
+  kind: 'contacts' | 'accounts',
+): Promise<DuplicatesDto> {
   const { board, resolved } = await boardFor(ctx, kind);
   if (!board) return { kind, board: null, scanned: 0, clusters: [], dismissedCount: 0, canEdit: false };
   const [rows, users, canEdit] = await Promise.all([
@@ -121,9 +133,12 @@ export async function listDuplicates(ctx: ServiceContext, kind: 'contacts' | 'ac
   const compared = comparableColumns(cols);
   const emailColumn = findColumn(cols, ['email'], 'email');
   const websiteColumn = findColumn(cols, ['website', 'domain'], 'link');
-  const accountColumn = kind === 'contacts' ? connectColumnTo(cols, resolved.primary.accounts?.id, ['account']) : undefined;
+  const accountColumn =
+    kind === 'contacts' ? connectColumnTo(cols, resolved.primary.accounts?.id, ['account']) : undefined;
   const secondaryColumn =
-    kind === 'contacts' ? findColumn(cols, ['job_title', 'title'], 'text') : findColumn(cols, ['hq', 'location'], ['location', 'text']);
+    kind === 'contacts'
+      ? findColumn(cols, ['job_title', 'title'], 'text')
+      : findColumn(cols, ['hq', 'location'], ['location', 'text']);
   const ownerColumn = findColumn(cols, ['owner', 'account_owner'], 'people');
   const candidates: DuplicateCandidate[] = rows.map((row) => {
     const email = readEmail(row.values, emailColumn);
@@ -151,14 +166,25 @@ export async function listDuplicates(ctx: ServiceContext, kind: 'contacts' | 'ac
     const texts = new Map(
       records.map((record) => {
         const row = byId.get(record.id) as ItemRow;
-        return [record.id, Object.fromEntries(compared.map((column) => [column.key, cellText(column, row.values[column.key], users)]))];
+        return [
+          record.id,
+          Object.fromEntries(
+            compared.map((column) => [column.key, cellText(column, row.values[column.key], users)]),
+          ),
+        ];
       }),
     );
     const fields: DuplicateFieldDto[] = compared.flatMap((column) => {
       const values = records.map((record) => texts.get(record.id)?.[column.key] ?? null);
       const present = values.filter((value): value is string => value !== null);
       if (present.length === 0) return [];
-      return [{ key: column.key, title: column.title, conflict: new Set(present.map((value) => value.toLowerCase())).size > 1 }];
+      return [
+        {
+          key: column.key,
+          title: column.title,
+          conflict: new Set(present.map((value) => value.toLowerCase())).size > 1,
+        },
+      ];
     });
     return {
       key: cluster.key,
@@ -198,7 +224,10 @@ interface MergeDiff {
 }
 
 /** Merge duplicates into the primary record. */
-export async function mergeDuplicates(ctx: ServiceContext, input: MergeDuplicatesInput): Promise<MergeResultDto> {
+export async function mergeDuplicates(
+  ctx: ServiceContext,
+  input: MergeDuplicatesInput,
+): Promise<MergeResultDto> {
   const duplicateIds = [...new Set(input.duplicateIds)].filter((id) => id !== input.primaryId);
   if (duplicateIds.length === 0) throw new BadRequestError('Pick at least one duplicate to merge');
   const { board } = await boardFor(ctx, input.kind);
@@ -209,13 +238,17 @@ export async function mergeDuplicates(ctx: ServiceContext, input: MergeDuplicate
   const duplicates = records.filter((row) => row.id !== input.primaryId);
   if (!primary || duplicates.length !== duplicateIds.length) throw new NotFoundError('Item');
   const choices = Object.fromEntries(
-    Object.entries(input.fieldChoices ?? {}).filter(([, id]) => id === primary.id || duplicateIds.includes(id)),
+    Object.entries(input.fieldChoices ?? {}).filter(
+      ([, id]) => id === primary.id || duplicateIds.includes(id),
+    ),
   );
 
   const result = await inTransaction(ctx, async (tx) => {
     // 1. Field winners / fill empty / relation union on the primary.
     const { patch, filled } = buildPrimaryPatch(board.columns, primary, duplicates, choices);
-    const primaryBefore = Object.fromEntries(Object.keys(patch).map((key) => [key, primary.values[key] ?? null]));
+    const primaryBefore = Object.fromEntries(
+      Object.keys(patch).map((key) => [key, primary.values[key] ?? null]),
+    );
     if (Object.keys(patch).length > 0) await updateItem(tx, primary.id, { values: patch as never });
 
     // 2. Re-point incoming links (other boards' connect cells that reference a duplicate).
@@ -287,11 +320,21 @@ export async function mergeDuplicates(ctx: ServiceContext, input: MergeDuplicate
   return result;
 }
 
-async function latestMergeDiff(ctx: ServiceContext, primaryId: string, itemIds: readonly string[]): Promise<MergeDiff | null> {
+async function latestMergeDiff(
+  ctx: ServiceContext,
+  primaryId: string,
+  itemIds: readonly string[],
+): Promise<MergeDiff | null> {
   const rows = await ctx.db
     .select({ before: activityLog.before })
     .from(activityLog)
-    .where(and(eq(activityLog.orgId, ctx.orgId), eq(activityLog.itemId, primaryId), eq(activityLog.action, MERGED_ACTION)))
+    .where(
+      and(
+        eq(activityLog.orgId, ctx.orgId),
+        eq(activityLog.itemId, primaryId),
+        eq(activityLog.action, MERGED_ACTION),
+      ),
+    )
     .orderBy(desc(activityLog.createdAt))
     .limit(5);
   for (const row of rows) {
@@ -312,15 +355,26 @@ async function latestMergeDiff(ctx: ServiceContext, primaryId: string, itemIds: 
  * Undo for a merge: restore the trashed duplicates and, when `primaryId` is given, revert the
  * primary's merged fields and point re-pointed links back at the restored records.
  */
-export async function restoreMerged(ctx: ServiceContext, input: RestoreMergedInput): Promise<{ restored: number; reverted: boolean }> {
+export async function restoreMerged(
+  ctx: ServiceContext,
+  input: RestoreMergedInput,
+): Promise<{ restored: number; reverted: boolean }> {
   const resolved = await resolveCrmBoards(ctx);
-  const boardIds = [resolved.primary.contacts?.id, resolved.primary.accounts?.id].filter((id): id is string => Boolean(id));
+  const boardIds = [resolved.primary.contacts?.id, resolved.primary.accounts?.id].filter((id): id is string =>
+    Boolean(id),
+  );
   if (boardIds.length === 0) return { restored: 0, reverted: false };
   const rows = (
     await ctx.db
       .select()
       .from(items)
-      .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, [...input.itemIds]), inArray(items.boardId, boardIds)))
+      .where(
+        and(
+          eq(items.orgId, ctx.orgId),
+          inArray(items.id, [...input.itemIds]),
+          inArray(items.boardId, boardIds),
+        ),
+      )
   ).filter((row) => row.deletedAt !== null);
   const diff = input.primaryId ? await latestMergeDiff(ctx, input.primaryId, input.itemIds) : null;
   // Nothing in Trash means this merge was already undone: never revert the primary twice.
@@ -329,7 +383,14 @@ export async function restoreMerged(ctx: ServiceContext, input: RestoreMergedInp
     let restored = 0;
     for (const boardId of new Set(rows.map((row) => row.boardId))) {
       const board = await requireBoard(tx, boardId, 'write');
-      restored += (await applyLifecycle(tx, board, rows.filter((row) => row.boardId === boardId), 'restore')).length;
+      restored += (
+        await applyLifecycle(
+          tx,
+          board,
+          rows.filter((row) => row.boardId === boardId),
+          'restore',
+        )
+      ).length;
     }
     if (diff && input.primaryId) {
       if (Object.keys(diff.primaryBefore).length > 0) {
@@ -355,13 +416,17 @@ export async function restoreMerged(ctx: ServiceContext, input: RestoreMergedInp
   return result;
 }
 
-export async function dismissDuplicates(ctx: ServiceContext, input: DismissDuplicatesInput): Promise<{ dismissed: number }> {
+export async function dismissDuplicates(
+  ctx: ServiceContext,
+  input: DismissDuplicatesInput,
+): Promise<{ dismissed: number }> {
   const { board } = await boardFor(ctx, input.kind);
   if (!board) throw new NotFoundError('Board');
   await requireBoard(ctx, board.row.id, 'write');
   const ids = [...new Set(input.itemIds)];
   const pairs: string[] = [];
-  for (let i = 0; i < ids.length; i += 1) for (let j = i + 1; j < ids.length; j += 1) pairs.push(pairKey(ids[i] as string, ids[j] as string));
+  for (let i = 0; i < ids.length; i += 1)
+    for (let j = i + 1; j < ids.length; j += 1) pairs.push(pairKey(ids[i] as string, ids[j] as string));
   const current = new Set(crmSettings(board.row).dismissedDuplicates ?? []);
   for (const pair of pairs) {
     if (input.undo) current.delete(pair);

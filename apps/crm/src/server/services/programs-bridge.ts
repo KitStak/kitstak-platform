@@ -92,7 +92,8 @@ export async function availability(ctx: ServiceContext): Promise<'not_licensed' 
  */
 export async function targetsFor(ctx: ServiceContext, itemId: string) {
   const { item, board } = await requireItem(ctx, itemId, 'read');
-  const kind: 'deal' | 'account' | null = board.kind === 'deals' ? 'deal' : board.kind === 'accounts' ? 'account' : null;
+  const kind: 'deal' | 'account' | null =
+    board.kind === 'deals' ? 'deal' : board.kind === 'accounts' ? 'account' : null;
   const type: BridgeTarget['type'] = kind === 'account' ? 'crm_account' : 'crm_item';
   const targets: BridgeTarget[] = [
     { type, id: item.id },
@@ -112,7 +113,11 @@ export async function targetsFor(ctx: ServiceContext, itemId: string) {
   return { item, board, kind, targets, customerId };
 }
 
-function empty(reason: ItemProgramsReason, kind: ItemProgramsDto['kind'], extra: Partial<ItemProgramsDto> = {}): ItemProgramsDto {
+function empty(
+  reason: ItemProgramsReason,
+  kind: ItemProgramsDto['kind'],
+  extra: Partial<ItemProgramsDto> = {},
+): ItemProgramsDto {
   return {
     available: false,
     reason,
@@ -138,7 +143,9 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
   const urls = { projectsUrl: projectsUrl() };
   const [result, facts] = await Promise.all([
     listLinkedPrograms(bridgeDb(ctx), { orgId: ctx.orgId, userId: ctx.userId }, targets, urls),
-    kind === 'deal' ? dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null) : Promise.resolve(null),
+    kind === 'deal'
+      ? dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null)
+      : Promise.resolve(null),
   ]);
   if (!result.available) return empty(result.reason === 'no_access' ? 'no_access' : 'not_installed', kind);
   const deal: ItemProgramsDeal | null =
@@ -159,7 +166,10 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
     programs: result.programs,
     createProgramUrl: archived
       ? null
-      : newProgramUrl(urls, kind === 'deal' ? { crmItem: item.id, name: item.name } : { name: item.name, customer: customerId }),
+      : newProgramUrl(
+          urls,
+          kind === 'deal' ? { crmItem: item.id, name: item.name } : { name: item.name, customer: customerId },
+        ),
     deal,
     moneyHidden: result.moneyHidden,
     projectsUrl: urls.projectsUrl,
@@ -172,9 +182,18 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
  * edges (program chips in Projects read them). Runs inside the CRM write's transaction in a
  * savepoint and never throws, so a CRM write never fails because of Programs.
  */
-export async function refreshProgramLinks(ctx: ServiceContext, change: { readonly itemId: string }): Promise<void> {
+export async function refreshProgramLinks(
+  ctx: ServiceContext,
+  change: { readonly itemId: string },
+): Promise<void> {
   try {
-    const [row] = rowsOf<{ name: string; kind: string; board_id: string; slug: string; status: string | null }>(
+    const [row] = rowsOf<{
+      name: string;
+      kind: string;
+      board_id: string;
+      slug: string;
+      status: string | null;
+    }>(
       await ctx.db.execute(sql`
         select i.name, b.kind::text as kind, i.board_id::text as board_id, o.slug,
                (select l ->> 'name' from crm.columns c,
@@ -186,7 +205,10 @@ export async function refreshProgramLinks(ctx: ServiceContext, change: { readonl
          where i.id = ${change.itemId} and i.org_id = ${ctx.orgId}`),
     );
     if (!row || (row.kind !== 'deals' && row.kind !== 'accounts')) return;
-    const ref = { type: row.kind === 'deals' ? ('crm_deal' as const) : ('crm_account' as const), id: change.itemId };
+    const ref = {
+      type: row.kind === 'deals' ? ('crm_deal' as const) : ('crm_account' as const),
+      id: change.itemId,
+    };
     await ctx.db.transaction(async (tx) => {
       await refreshLinkCache(tx as unknown as LinksExecutor, ctx.orgId, ref, {
         title: row.name,

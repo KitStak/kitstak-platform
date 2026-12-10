@@ -11,7 +11,8 @@ describe('dev outbox words', () => {
   });
 
   it('reads the 6 digit code from a code email only', () => {
-    const text = 'Your code\n\nEnter this code to verify your email.\n\n    482913\n\nIt works for 10 minutes.\n';
+    const text =
+      'Your code\n\nEnter this code to verify your email.\n\n    482913\n\nIt works for 10 minutes.\n';
     expect(codeIn('verify_email', text)).toBe('482913');
     expect(codeIn('reset_password', text)).toBe('482913');
     // A receipt can hold six digits in a row (an amount, an invoice number). That is not a code.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_APPS, WAREHOUSE_ONLY_ROLE, isWarehouseOnlyRole, orgRoles } from './access-control';
+import {
+  BILLING_ONLY_ROLE,
+  WAREHOUSE_ONLY_APPS,
+  WAREHOUSE_ONLY_ROLE,
+  isWarehouseOnlyRole,
+  orgRoles,
+} from './access-control';
 
 describe('the warehouse only role', () => {
   it('is a Better Auth role with no organization powers, like billing', () => {
@@ -26,7 +32,13 @@ describe('the warehouse only role', () => {
   });
 
   it('is not warehouse only with any app role, when deactivated, or without the role', () => {
-    for (const role of ['member,warehouse', 'warehouse,viewer', 'admin,warehouse', 'owner,warehouse', 'warehouse,guest']) {
+    for (const role of [
+      'member,warehouse',
+      'warehouse,viewer',
+      'admin,warehouse',
+      'owner,warehouse',
+      'warehouse,guest',
+    ]) {
       expect(isWarehouseOnlyRole(role), role).toBe(false);
     }
     expect(isWarehouseOnlyRole('deactivated:warehouse')).toBe(false);

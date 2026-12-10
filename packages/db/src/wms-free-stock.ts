@@ -26,11 +26,17 @@ import { wmsTable } from './wms-tenants';
  * (work-orders-availability.snapshot.db.test.ts) asserts these lists equal the WMS constants, and
  * any change to the WMS count lock rule must change both files.
  */
-export const COUNT_LOCKING_PLAN_STATUSES = ['Pending', 'Ready To Count', 'Count Started', 'Count Completed'] as const;
+export const COUNT_LOCKING_PLAN_STATUSES = [
+  'Pending',
+  'Ready To Count',
+  'Count Started',
+  'Count Completed',
+] as const;
 export const COUNT_RELEASED_LINE_STATUSES = ['Cancelled', 'Inventory Updated', 'Recount Created'] as const;
 
 /** A fixed status list as SQL literals (constants only, never user input). */
-const statusList = (statuses: readonly string[]): SQL => sql.raw(statuses.map((status) => `'${status.replace(/'/g, "''")}'`).join(', '));
+const statusList = (statuses: readonly string[]): SQL =>
+  sql.raw(statuses.map((status) => `'${status.replace(/'/g, "''")}'`).join(', '));
 
 export interface FreeStockFilter {
   readonly warehouseId?: string;
@@ -67,7 +73,9 @@ export interface FreeStockSqlRow {
  * shortage reader) or the full WMS filter. An empty product list selects nothing.
  */
 export function freeStockSql(schemaName: string, filter: FreeStockFilter | readonly string[] = {}): SQL {
-  const options: FreeStockFilter = Array.isArray(filter) ? { productIds: filter as readonly string[] } : (filter as FreeStockFilter);
+  const options: FreeStockFilter = Array.isArray(filter)
+    ? { productIds: filter as readonly string[] }
+    : (filter as FreeStockFilter);
   const inventory = wmsTable(schemaName, 'inventory');
   const locations = wmsTable(schemaName, 'locations');
   const planLines = wmsTable(schemaName, 'count_plan_lines');
@@ -76,7 +84,12 @@ export function freeStockSql(schemaName: string, filter: FreeStockFilter | reado
   if (options.productIds) {
     const ids = [...new Set(options.productIds)];
     if (ids.length === 0) return sql`SELECT NULL::text AS "warehouseId" WHERE false`;
-    conditions.push(sql`i.product_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+    conditions.push(
+      sql`i.product_id IN (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    );
   }
   if (options.warehouseId) conditions.push(sql`i.warehouse_id = ${options.warehouseId}`);
   if (options.clientId) conditions.push(sql`i.client_id = ${options.clientId}`);
@@ -117,7 +130,11 @@ export function mapFreeStockRows(rows: readonly FreeStockSqlRow[]): FreeStockRow
 }
 
 /** Free buckets (optionally filtered) with the lock flags, in one query. */
-export async function freeStockRows(db: Executor, schemaName: string, filter: FreeStockFilter = {}): Promise<FreeStockRow[]> {
+export async function freeStockRows(
+  db: Executor,
+  schemaName: string,
+  filter: FreeStockFilter = {},
+): Promise<FreeStockRow[]> {
   if (filter.productIds && filter.productIds.length === 0) return [];
   return mapFreeStockRows(await queryRows<FreeStockSqlRow>(db, freeStockSql(schemaName, filter)));
 }

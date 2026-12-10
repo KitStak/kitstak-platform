@@ -14,13 +14,17 @@ export interface StoredSet {
 }
 
 export function useStoredSet(key: string): StoredSet {
-  const [state, setState] = useState<{ key: string; values: ReadonlySet<string> }>({ key: '', values: new Set() });
+  const [state, setState] = useState<{ key: string; values: ReadonlySet<string> }>({
+    key: '',
+    values: new Set(),
+  });
   useEffect(() => {
     let values: ReadonlySet<string> = new Set();
     try {
       const raw = window.localStorage.getItem(key);
       const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      if (Array.isArray(parsed)) values = new Set(parsed.filter((entry): entry is string => typeof entry === 'string'));
+      if (Array.isArray(parsed))
+        values = new Set(parsed.filter((entry): entry is string => typeof entry === 'string'));
     } catch {
       // Unreadable storage: start empty.
     }

@@ -12,7 +12,14 @@ import {
   type BoardSetupState,
 } from './board-setup';
 import { entrySummary, filterGallery, isSubsequence, navCounts, scoreEntry } from './gallery';
-import { describeParseProblems, expiresIn, grantableRoles, inviteLink, parseInvitees, splitAddresses } from './invites';
+import {
+  describeParseProblems,
+  expiresIn,
+  grantableRoles,
+  inviteLink,
+  parseInvitees,
+  splitAddresses,
+} from './invites';
 import {
   EMPTY_DRAFT,
   buildOnboardingPayload,
@@ -45,7 +52,8 @@ describe('template gallery', () => {
     expect(boards.length).toBeGreaterThanOrEqual(12);
     for (const entry of gallery) {
       expect(entry.boards.length).toBeGreaterThan(0);
-      for (const board of entry.boards) expect(board.columns.some((column) => column.type === 'name')).toBe(true);
+      for (const board of entry.boards)
+        expect(board.columns.some((column) => column.type === 'name')).toBe(true);
     }
     expect(BOARD_TEMPLATES.filter((template) => template.id !== 'blank').length).toBeGreaterThanOrEqual(12);
   });
@@ -153,9 +161,15 @@ describe('invites', () => {
   it('builds links and expiry labels', () => {
     expect(inviteLink('http://localhost:3100/', 'abc')).toBe('http://localhost:3100/welcome/invite/abc');
     // With a Portal address the link is the Portal's invite page: the one place a person joins.
-    expect(inviteLink('http://localhost:3100/', 'abc', 'http://localhost:3300/')).toBe('http://localhost:3300/invite/abc');
-    expect(inviteLink('http://localhost:3100/', 'abc', '  ')).toBe('http://localhost:3100/welcome/invite/abc');
-    expect(inviteLink('http://localhost:3100/', 'abc', null)).toBe('http://localhost:3100/welcome/invite/abc');
+    expect(inviteLink('http://localhost:3100/', 'abc', 'http://localhost:3300/')).toBe(
+      'http://localhost:3300/invite/abc',
+    );
+    expect(inviteLink('http://localhost:3100/', 'abc', '  ')).toBe(
+      'http://localhost:3100/welcome/invite/abc',
+    );
+    expect(inviteLink('http://localhost:3100/', 'abc', null)).toBe(
+      'http://localhost:3100/welcome/invite/abc',
+    );
     const now = Date.parse('2026-11-05T00:00:00Z');
     expect(expiresIn('2026-11-12T00:00:00Z', now)).toBe('Expires in 7 days');
     expect(expiresIn('2026-11-04T00:00:00Z', now)).toBe('Expired');

@@ -7,7 +7,17 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, toast } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  toast,
+} from '@/components/ui';
 import { refreshAfterEntry, readNumber } from '@/features/costs/ledger-kit';
 import { shortDate } from '@/lib/profit/calendar';
 import type { VasEntryDTO } from '@/lib/types';
@@ -28,11 +38,27 @@ export function warehouseContractUrl(entry: Pick<VasEntryDTO, 'source' | 'source
 }
 
 /** "From the warehouse" as a real link back to the warehouse record, or plain words when the warehouse is off the plan. */
-export function WarehouseSourceLink({ entry, className, testId }: { readonly entry: Pick<VasEntryDTO, 'source' | 'sourceUrl'>; readonly className?: string; readonly testId?: string }) {
+export function WarehouseSourceLink({
+  entry,
+  className,
+  testId,
+}: {
+  readonly entry: Pick<VasEntryDTO, 'source' | 'sourceUrl'>;
+  readonly className?: string;
+  readonly testId?: string;
+}) {
   if (entry.source !== 'wms') return null;
-  if (!entry.sourceUrl) return <span className={className ?? 'text-xs text-fg-muted'}>From the warehouse</span>;
+  if (!entry.sourceUrl)
+    return <span className={className ?? 'text-xs text-fg-muted'}>From the warehouse</span>;
   return (
-    <a href={entry.sourceUrl} target="_blank" rel="noreferrer" title="The warehouse keeps the date, the service and the count of this entry. Opens the warehouse in a new tab." className={className ?? OUT_LINK_CLASS} data-testid={testId}>
+    <a
+      href={entry.sourceUrl}
+      target="_blank"
+      rel="noreferrer"
+      title="The warehouse keeps the date, the service and the count of this entry. Opens the warehouse in a new tab."
+      className={className ?? OUT_LINK_CLASS}
+      data-testid={testId}
+    >
       From the warehouse
       <ExternalLink aria-hidden className="size-3" />
       <span className="sr-only">(opens in a new tab)</span>
@@ -41,11 +67,24 @@ export function WarehouseSourceLink({ entry, className, testId }: { readonly ent
 }
 
 /** A link to the warehouse contract for a warehouse entry with no price. Nothing for any other entry. */
-export function WarehouseContractLink({ entry, testId }: { readonly entry: Pick<VasEntryDTO, 'source' | 'sourceUrl' | 'noPrice'>; readonly testId?: string }) {
+export function WarehouseContractLink({
+  entry,
+  testId,
+}: {
+  readonly entry: Pick<VasEntryDTO, 'source' | 'sourceUrl' | 'noPrice'>;
+  readonly testId?: string;
+}) {
   const href = entry.noPrice ? warehouseContractUrl(entry) : null;
   if (!href) return null;
   return (
-    <a href={href} target="_blank" rel="noreferrer" title="Add a rate for this service to the client's contract in the warehouse. The next sync prices the entry." className={OUT_LINK_CLASS} data-testid={testId}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      title="Add a rate for this service to the client's contract in the warehouse. The next sync prices the entry."
+      className={OUT_LINK_CLASS}
+      data-testid={testId}
+    >
       Open the warehouse contract
       <ExternalLink aria-hidden className="size-3" />
       <span className="sr-only">(opens in a new tab)</span>
@@ -57,7 +96,19 @@ export function WarehouseContractLink({ entry, testId }: { readonly entry: Pick<
  * "Set the price" for one entry with no price. `canEdit` is the reader's `vas:manage` right.
  * A locked entry (its month is closed) says so in place of the button.
  */
-export function SetEntryPrice({ entry, serviceName, unitWord, canEdit, perHour }: { readonly entry: VasEntryDTO; readonly serviceName: string; readonly unitWord: string; readonly canEdit: boolean; readonly perHour: boolean }) {
+export function SetEntryPrice({
+  entry,
+  serviceName,
+  unitWord,
+  canEdit,
+  perHour,
+}: {
+  readonly entry: VasEntryDTO;
+  readonly serviceName: string;
+  readonly unitWord: string;
+  readonly canEdit: boolean;
+  readonly perHour: boolean;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [price, setPrice] = useState('');
@@ -102,13 +153,21 @@ export function SetEntryPrice({ entry, serviceName, unitWord, canEdit, perHour }
 
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)} data-testid={`set-price-${entry.id}`}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => setOpen(true)}
+        data-testid={`set-price-${entry.id}`}
+      >
         Set the price
       </Button>
       {open ? (
         <Dialog open onOpenChange={(next) => (!next && !busy ? setOpen(false) : undefined)}>
           <DialogContent size="sm" data-testid="set-price-dialog">
-            <DialogHeader title="Set the price" description={`${serviceName} on ${shortDate(entry.workDate)} has no price, so the work earns nothing on paper yet.`} />
+            <DialogHeader
+              title="Set the price"
+              description={`${serviceName} on ${shortDate(entry.workDate)} has no price, so the work earns nothing on paper yet.`}
+            />
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -116,7 +175,16 @@ export function SetEntryPrice({ entry, serviceName, unitWord, canEdit, perHour }
               }}
             >
               <DialogBody>
-                <Field label={perHour ? 'Price of one hour' : `Price of one ${unitWord}`} error={error} hint={entry.source === 'wms' ? 'This sets the price of this entry only. A rate on the warehouse contract prices the ones that come in later.' : 'This sets the price of this entry only.'} required>
+                <Field
+                  label={perHour ? 'Price of one hour' : `Price of one ${unitWord}`}
+                  error={error}
+                  hint={
+                    entry.source === 'wms'
+                      ? 'This sets the price of this entry only. A rate on the warehouse contract prices the ones that come in later.'
+                      : 'This sets the price of this entry only.'
+                  }
+                  required
+                >
                   {({ inputId, describedBy, invalid }) => (
                     <Input
                       id={inputId}

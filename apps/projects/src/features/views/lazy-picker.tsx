@@ -18,7 +18,15 @@ export interface LazyPickerRenderProps {
 
 type TriggerProps = { onClick?: (event: MouseEvent<HTMLElement>) => void };
 
-export function LazyPicker({ children, picker, disabled }: { readonly children: ReactElement<TriggerProps>; readonly picker: (props: LazyPickerRenderProps) => ReactElement; readonly disabled?: boolean }) {
+export function LazyPicker({
+  children,
+  picker,
+  disabled,
+}: {
+  readonly children: ReactElement<TriggerProps>;
+  readonly picker: (props: LazyPickerRenderProps) => ReactElement;
+  readonly disabled?: boolean;
+}) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   if (disabled) return children;

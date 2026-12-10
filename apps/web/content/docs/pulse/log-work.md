@@ -23,17 +23,17 @@ The tabs under the title are **Day**, **Many days**, **Review the day** and **Al
 
 ## Type a row
 
-| Column | What to type |
-| --- | --- |
-| **Units good** | Good units finished. |
-| **Scrap** | Units thrown away. |
-| **Rework** | Units done again. |
-| **Labor class** | Who did the work. Empty uses the **Default class**. |
-| **People** | How many people. |
-| **Hours each** | Hours each person worked. |
+| Column          | What to type                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Units good**  | Good units finished.                                                                                            |
+| **Scrap**       | Units thrown away.                                                                                              |
+| **Rework**      | Units done again.                                                                                               |
+| **Labor class** | Who did the work. Empty uses the **Default class**.                                                             |
+| **People**      | How many people.                                                                                                |
+| **Hours each**  | Hours each person worked.                                                                                       |
 | **Labor hours** | Filled in as people times hours each. Type over it for an uneven crew, and Pulse works the hours each back out. |
-| **Overtime** | Optional. Overtime hours inside the labor hours. They cost more. |
-| **Note** | Anything worth knowing. |
+| **Overtime**    | Optional. Overtime hours inside the labor hours. They cost more.                                                |
+| **Note**        | Anything worth knowing.                                                                                         |
 
 **Setup hours** sit in the row's menu. They are part of the labor hours, cost the same, and do not count in the pace, so a changeover day does not make the job look slow.
 
@@ -54,11 +54,11 @@ Each labor class can have one line per job and day. When the job is linked to a 
 
 A filled row shows its pace in units per person per hour against the target pace:
 
-| Word | When |
-| --- | --- |
-| **On pace** | At or above the heads up line (95% of target by default). |
+| Word           | When                                                                    |
+| -------------- | ----------------------------------------------------------------------- |
+| **On pace**    | At or above the heads up line (95% of target by default).               |
 | **A bit slow** | Under the heads up line, at or above the at risk line (80% by default). |
-| **Too slow** | Under the at risk line. |
+| **Too slow**   | Under the at risk line.                                                 |
 
 Both lines come from **Settings > Cost rules**. Open the row's info button, **How we got this**, for its own numbers: pace, target, goal for the day, earned, labor, material, time not on a job, profit and margin today.
 
@@ -70,13 +70,13 @@ Both lines come from **Settings > Cost rules**. Open the row's info button, **Ho
 
 ## Work faster
 
-| Tool | What it does |
-| --- | --- |
-| **Copy yesterday's crew** | Fills people and hours from the last day each job ran, in the last 30 days. |
-| **Find a job (F)** | Type part of a job, then `Enter` to go to its row. |
-| **New job** | Adds a job that is not on the grid yet, with a name, units and a price per unit. |
-| Paste | Copy cells in a spreadsheet, click a cell and paste. If the first column holds job numbers, each row goes to its job. The next columns are units, people, hours each and a note. |
-| Keys | `Tab` next cell, `Enter` save and move down, arrows move up and down, `Esc` put the row back, `Ctrl` `D` copy the cell above. |
+| Tool                      | What it does                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Copy yesterday's crew** | Fills people and hours from the last day each job ran, in the last 30 days.                                                                                                      |
+| **Find a job (F)**        | Type part of a job, then `Enter` to go to its row.                                                                                                                               |
+| **New job**               | Adds a job that is not on the grid yet, with a name, units and a price per unit.                                                                                                 |
+| Paste                     | Copy cells in a spreadsheet, click a cell and paste. If the first column holds job numbers, each row goes to its job. The next columns are units, people, hours each and a note. |
+| Keys                      | `Tab` next cell, `Enter` save and move down, arrows move up and down, `Esc` put the row back, `Ctrl` `D` copy the cell above.                                                    |
 
 Each row has its own undo, and a paste can be undone in one go.
 

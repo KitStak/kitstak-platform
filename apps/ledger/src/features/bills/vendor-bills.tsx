@@ -13,11 +13,28 @@ import { routes } from '@/lib/routes';
 import { billDueWords } from './bill-status';
 import { VendorBillSettingsForm } from './vendor-bill-settings-form';
 
-const METHOD_WORDS: Readonly<Record<string, string>> = { check: 'Check', ach: 'ACH', wire: 'Wire', card: 'Card', cash: 'Cash' };
+const METHOD_WORDS: Readonly<Record<string, string>> = {
+  check: 'Check',
+  ach: 'ACH',
+  wire: 'Wire',
+  card: 'Card',
+  cash: 'Cash',
+};
 
 /** The money part of a vendor page (SPEC 6 `/vendors/[id]`): what you owe them, their bills, payments, totals by year, and who approves their bills. */
-export async function VendorBills({ page, vendorId, vendorName }: { readonly page: LedgerPage; readonly vendorId: string; readonly vendorName: string }) {
-  const [money, settings] = await Promise.all([vendorMoney(page.ctx, vendorId), vendorBillSettings(page.ctx, vendorId)]);
+export async function VendorBills({
+  page,
+  vendorId,
+  vendorName,
+}: {
+  readonly page: LedgerPage;
+  readonly vendorId: string;
+  readonly vendorName: string;
+}) {
+  const [money, settings] = await Promise.all([
+    vendorMoney(page.ctx, vendorId),
+    vendorBillSettings(page.ctx, vendorId),
+  ]);
   if (!money) return null;
   const canEnter = page.can('bill:enter');
   return (
@@ -31,7 +48,11 @@ export async function VendorBills({ page, vendorId, vendorName }: { readonly pag
               Every bill
             </ButtonLink>
             {canEnter ? (
-              <ButtonLink href={`${routes.newBill()}?vendor=${vendorId}`} size="sm" icon={<Plus aria-hidden className="size-4" />}>
+              <ButtonLink
+                href={`${routes.newBill()}?vendor=${vendorId}`}
+                size="sm"
+                icon={<Plus aria-hidden className="size-4" />}
+              >
                 New bill
               </ButtonLink>
             ) : null}
@@ -39,14 +60,21 @@ export async function VendorBills({ page, vendorId, vendorName }: { readonly pag
         }
         bodyClassName="p-0"
       >
-        <dl className="grid gap-4 border-b border-border-subtle p-4 sm:grid-cols-3" data-testid="vendor-money">
+        <dl
+          className="grid gap-4 border-b border-border-subtle p-4 sm:grid-cols-3"
+          data-testid="vendor-money"
+        >
           <div>
             <dt className="text-xs font-medium text-fg-secondary">You owe {vendorName}</dt>
             <dd className="text-xl font-semibold text-fg tabular-nums">{formatCents(money.openCents)}</dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-fg-secondary">Past due</dt>
-            <dd className={`text-xl font-semibold tabular-nums ${BigInt(money.pastDueCents) > BigInt(0) ? 'text-danger-text' : 'text-fg'}`}>{formatCents(money.pastDueCents)}</dd>
+            <dd
+              className={`text-xl font-semibold tabular-nums ${BigInt(money.pastDueCents) > BigInt(0) ? 'text-danger-text' : 'text-fg'}`}
+            >
+              {formatCents(money.pastDueCents)}
+            </dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-fg-secondary">Credits to use</dt>
@@ -54,7 +82,9 @@ export async function VendorBills({ page, vendorId, vendorName }: { readonly pag
           </div>
         </dl>
         {money.openBills.length === 0 ? (
-          <p className="p-4 text-sm text-fg-secondary">Nothing open with {vendorName}. Bills you approve show here until they are paid.</p>
+          <p className="p-4 text-sm text-fg-secondary">
+            Nothing open with {vendorName}. Bills you approve show here until they are paid.
+          </p>
         ) : (
           <Table aria-label="Open bills">
             <TableHead>
@@ -68,15 +98,28 @@ export async function VendorBills({ page, vendorId, vendorName }: { readonly pag
               {money.openBills.map((bill) => (
                 <TableRow key={bill.id}>
                   <TableCell>
-                    <Link href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`} className="font-medium tabular-nums hover:underline">
+                    <Link
+                      href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`}
+                      className="font-medium tabular-nums hover:underline"
+                    >
                       {bill.number}
                     </Link>
-                    {bill.status === 'credit' ? <span className="ml-2 text-xs text-fg-muted">Credit</span> : null}
-                    {bill.vendorRef ? <span className="block text-xs text-fg-muted">Their no. {bill.vendorRef}</span> : null}
+                    {bill.status === 'credit' ? (
+                      <span className="ml-2 text-xs text-fg-muted">Credit</span>
+                    ) : null}
+                    {bill.vendorRef ? (
+                      <span className="block text-xs text-fg-muted">Their no. {bill.vendorRef}</span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <span className="tabular-nums">{formatIsoDate(bill.dueDate ?? bill.billDate)}</span>
-                    {bill.daysPastDue !== null ? <span className={`block text-xs ${bill.daysPastDue > 0 ? 'text-warning-text' : 'text-fg-muted'}`}>{billDueWords(bill.daysPastDue)}</span> : null}
+                    {bill.daysPastDue !== null ? (
+                      <span
+                        className={`block text-xs ${bill.daysPastDue > 0 ? 'text-warning-text' : 'text-fg-muted'}`}
+                      >
+                        {billDueWords(bill.daysPastDue)}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell numeric>{formatCents(bill.balanceCents)}</TableCell>
                 </TableRow>
@@ -91,15 +134,24 @@ export async function VendorBills({ page, vendorId, vendorName }: { readonly pag
         ) : (
           <ul className="divide-y divide-border-subtle" data-testid="vendor-payments">
             {money.payments.map((payment) => (
-              <li key={payment.id} className={`flex items-start justify-between gap-3 px-4 py-2.5 text-sm ${payment.voided ? 'opacity-60' : ''}`}>
+              <li
+                key={payment.id}
+                className={`flex items-start justify-between gap-3 px-4 py-2.5 text-sm ${payment.voided ? 'opacity-60' : ''}`}
+              >
                 <span>
-                  <span className="font-medium tabular-nums">{payment.number}</span> <span className="text-fg-secondary">{METHOD_WORDS[payment.method] ?? payment.method}{payment.reference ? ` ${payment.reference}` : ''}</span>
+                  <span className="font-medium tabular-nums">{payment.number}</span>{' '}
+                  <span className="text-fg-secondary">
+                    {METHOD_WORDS[payment.method] ?? payment.method}
+                    {payment.reference ? ` ${payment.reference}` : ''}
+                  </span>
                   {payment.voided ? (
                     <Badge tone="neutral" className="ml-2">
                       Void
                     </Badge>
                   ) : null}
-                  <span className="block text-xs text-fg-muted">{payment.bills.length > 0 ? `Paid ${payment.bills.join(', ')}` : ''}</span>
+                  <span className="block text-xs text-fg-muted">
+                    {payment.bills.length > 0 ? `Paid ${payment.bills.join(', ')}` : ''}
+                  </span>
                 </span>
                 <span className="text-right tabular-nums">
                   {formatCents(payment.amountCents)}

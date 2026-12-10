@@ -8,12 +8,27 @@ import { addDaysIso, diffDays, parseIsoDate, startOfWeekIso, type IsoDate } from
 export type TimelineZoom = 'day' | 'week' | 'month' | 'quarter';
 export const TIMELINE_ZOOMS: readonly TimelineZoom[] = ['day', 'week', 'month', 'quarter'];
 
-export const PX_PER_DAY: Readonly<Record<TimelineZoom, number>> = { day: 40, week: 20, month: 6, quarter: 2.5 };
+export const PX_PER_DAY: Readonly<Record<TimelineZoom, number>> = {
+  day: 40,
+  week: 20,
+  month: 6,
+  quarter: 2.5,
+};
 
-export const ZOOM_LABELS: Readonly<Record<TimelineZoom, string>> = { day: 'Days', week: 'Weeks', month: 'Months', quarter: 'Quarters' };
+export const ZOOM_LABELS: Readonly<Record<TimelineZoom, string>> = {
+  day: 'Days',
+  week: 'Weeks',
+  month: 'Months',
+  quarter: 'Quarters',
+};
 
 /** How long a bar is when a task is dropped from the "No dates" tray, per zoom level. */
-export const DROP_LENGTH_DAYS: Readonly<Record<TimelineZoom, number>> = { day: 3, week: 5, month: 14, quarter: 30 };
+export const DROP_LENGTH_DAYS: Readonly<Record<TimelineZoom, number>> = {
+  day: 3,
+  week: 5,
+  month: 14,
+  quarter: 30,
+};
 
 export interface Span {
   readonly start: IsoDate;
@@ -25,9 +40,13 @@ export interface TimelineRange extends Span {
 }
 
 /** A task's bar: start → due. A task with only one of the two dates is a one-day bar. */
-export function taskSpan(task: { readonly startDate: IsoDate | null; readonly dueDate: IsoDate | null }): Span | null {
+export function taskSpan(task: {
+  readonly startDate: IsoDate | null;
+  readonly dueDate: IsoDate | null;
+}): Span | null {
   const { startDate, dueDate } = task;
-  if (startDate && dueDate) return startDate <= dueDate ? { start: startDate, end: dueDate } : { start: dueDate, end: startDate };
+  if (startDate && dueDate)
+    return startDate <= dueDate ? { start: startDate, end: dueDate } : { start: dueDate, end: startDate };
   if (dueDate) return { start: dueDate, end: dueDate };
   if (startDate) return { start: startDate, end: startDate };
   return null;
@@ -51,7 +70,11 @@ export function addMonthsIso(value: IsoDate, months: number): IsoDate {
 }
 
 /** Range covering every bar, today and extra dates (project start/due, milestones), padded to whole months. */
-export function computeRange(spans: Iterable<Span>, today: IsoDate, extra: readonly (IsoDate | null | undefined)[] = []): TimelineRange {
+export function computeRange(
+  spans: Iterable<Span>,
+  today: IsoDate,
+  extra: readonly (IsoDate | null | undefined)[] = [],
+): TimelineRange {
   let min = today;
   let max = today;
   for (const span of spans) {
@@ -108,17 +131,36 @@ export function buildTicks(range: TimelineRange, zoom: TimelineZoom): { major: T
     const a = from < range.start ? range.start : from;
     const b = to > range.end ? range.end : to;
     if (a > b) return;
-    list.push({ key: from, label, x: dayToX(range, a, px), width: (diffDays(a, b) + 1) * px, ...(weekend ? { weekend } : {}) });
+    list.push({
+      key: from,
+      label,
+      x: dayToX(range, a, px),
+      width: (diffDays(a, b) + 1) * px,
+      ...(weekend ? { weekend } : {}),
+    });
   };
 
   if (zoom === 'quarter') {
-    for (let cursor = `${range.start.slice(0, 4)}-01-01`; cursor <= range.end; cursor = addMonthsIso(cursor, 12)) {
+    for (
+      let cursor = `${range.start.slice(0, 4)}-01-01`;
+      cursor <= range.end;
+      cursor = addMonthsIso(cursor, 12)
+    ) {
       push(major, cursor, addDaysIso(addMonthsIso(cursor, 12), -1), cursor.slice(0, 4));
     }
   } else if (zoom === 'month') {
     const q = quarterOf(range.start);
-    for (let cursor = `${range.start.slice(0, 4)}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`; cursor <= range.end; cursor = addMonthsIso(cursor, 3)) {
-      push(major, cursor, addDaysIso(addMonthsIso(cursor, 3), -1), `Q${quarterOf(cursor)} ${cursor.slice(0, 4)}`);
+    for (
+      let cursor = `${range.start.slice(0, 4)}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`;
+      cursor <= range.end;
+      cursor = addMonthsIso(cursor, 3)
+    ) {
+      push(
+        major,
+        cursor,
+        addDaysIso(addMonthsIso(cursor, 3), -1),
+        `Q${quarterOf(cursor)} ${cursor.slice(0, 4)}`,
+      );
     }
   } else {
     for (let cursor = startOfMonthIso(range.start); cursor <= range.end; cursor = addMonthsIso(cursor, 1)) {
@@ -128,16 +170,32 @@ export function buildTicks(range: TimelineRange, zoom: TimelineZoom): { major: T
 
   if (zoom === 'day') {
     for (let cursor = range.start; cursor <= range.end; cursor = addDaysIso(cursor, 1)) {
-      push(minor, cursor, cursor, `${WEEKDAY_LETTER.format(parseIsoDate(cursor))} ${Number(cursor.slice(8, 10))}`, isWeekend(cursor));
+      push(
+        minor,
+        cursor,
+        cursor,
+        `${WEEKDAY_LETTER.format(parseIsoDate(cursor))} ${Number(cursor.slice(8, 10))}`,
+        isWeekend(cursor),
+      );
     }
   } else if (zoom === 'week') {
     for (let cursor = startOfWeekIso(range.start); cursor <= range.end; cursor = addDaysIso(cursor, 7)) {
-      push(minor, cursor, addDaysIso(cursor, 6), DAY_SHORT.format(parseIsoDate(cursor < range.start ? range.start : cursor)));
+      push(
+        minor,
+        cursor,
+        addDaysIso(cursor, 6),
+        DAY_SHORT.format(parseIsoDate(cursor < range.start ? range.start : cursor)),
+      );
     }
   } else {
     for (let cursor = startOfMonthIso(range.start); cursor <= range.end; cursor = addMonthsIso(cursor, 1)) {
       const label = MONTH_SHORT.format(parseIsoDate(cursor));
-      push(minor, cursor, addDaysIso(addMonthsIso(cursor, 1), -1), zoom === 'month' ? label : label.charAt(0));
+      push(
+        minor,
+        cursor,
+        addDaysIso(addMonthsIso(cursor, 1), -1),
+        zoom === 'month' ? label : label.charAt(0),
+      );
     }
   }
   return { major, minor };
@@ -153,7 +211,13 @@ export function weekendBands(range: TimelineRange, zoom: TimelineZoom): Tick[] {
   while (parseIsoDate(cursor).getDay() !== 6) cursor = addDaysIso(cursor, 1);
   for (; cursor <= range.end; cursor = addDaysIso(cursor, 7)) {
     const sundayInRange = addDaysIso(cursor, 1) <= range.end;
-    out.push({ key: cursor, label: '', x: dayToX(range, cursor, px), width: (sundayInRange ? 2 : 1) * px, weekend: true });
+    out.push({
+      key: cursor,
+      label: '',
+      x: dayToX(range, cursor, px),
+      width: (sundayInRange ? 2 : 1) * px,
+      weekend: true,
+    });
   }
   return out;
 }
@@ -181,7 +245,11 @@ export function rangeBetween(a: IsoDate, b: IsoDate): Span {
  * milestone) keeps only a due date unless it was stretched into a multi-day bar.
  */
 export function spanPatch(
-  task: { readonly startDate: IsoDate | null; readonly dueDate: IsoDate | null; readonly isMilestone?: boolean },
+  task: {
+    readonly startDate: IsoDate | null;
+    readonly dueDate: IsoDate | null;
+    readonly isMilestone?: boolean;
+  },
   next: Span,
 ): { startDate?: IsoDate | null; dueDate?: IsoDate | null } {
   if (task.isMilestone) return { dueDate: next.end, ...(task.startDate ? { startDate: next.end } : {}) };
@@ -215,7 +283,10 @@ export function isConflict(blocking: Span, blocked: Span, lagDays = 0): boolean 
  * room to slip (slack ≤ 0) is critical, and so is a link between two critical tasks that leaves
  * no gap.
  */
-export function criticalPath(spans: ReadonlyMap<string, Span>, edges: readonly DependencyEdge[]): { tasks: Set<string>; edges: Set<string> } {
+export function criticalPath(
+  spans: ReadonlyMap<string, Span>,
+  edges: readonly DependencyEdge[],
+): { tasks: Set<string>; edges: Set<string> } {
   const tasks = new Set<string>();
   const critEdges = new Set<string>();
   if (spans.size === 0) return { tasks, edges: critEdges };
@@ -305,7 +376,11 @@ export function arrowPath(x1: number, y1: number, x2: number, y2: number, rowHei
  * Waiting tasks that now start too early after `taskId` moved, and how far each must shift
  * (cascading down the chain). Returns task id → new span.
  */
-export function cascadeShifts(spans: ReadonlyMap<string, Span>, edges: readonly DependencyEdge[], taskId: string): Map<string, Span> {
+export function cascadeShifts(
+  spans: ReadonlyMap<string, Span>,
+  edges: readonly DependencyEdge[],
+  taskId: string,
+): Map<string, Span> {
   const out = new Map<string, Span>();
   const current = (id: string) => out.get(id) ?? spans.get(id);
   const queue = [taskId];

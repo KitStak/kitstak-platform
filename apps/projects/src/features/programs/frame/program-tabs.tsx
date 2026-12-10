@@ -7,12 +7,36 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, Boxes, CalendarClock, ChevronDown, LayoutDashboard, Link2, Receipt, Settings2, Shapes } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn } from '@/components/ui';
+import {
+  Activity,
+  Boxes,
+  CalendarClock,
+  ChevronDown,
+  LayoutDashboard,
+  Link2,
+  Receipt,
+  Settings2,
+  Shapes,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  cn,
+} from '@/components/ui';
 import { routes } from '@/lib/routes';
 import type { ProgramTab } from '@/lib/program-types';
 
-export const PROGRAM_TAB_META: Readonly<Record<ProgramTab, { readonly label: string; readonly icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }> }>> = {
+export const PROGRAM_TAB_META: Readonly<
+  Record<
+    ProgramTab,
+    {
+      readonly label: string;
+      readonly icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    }
+  >
+> = {
   overview: { label: 'Overview', icon: LayoutDashboard },
   builds: { label: 'Builds', icon: Boxes },
   variants: { label: 'Variants', icon: Shapes },
@@ -29,10 +53,14 @@ export function programTabFor(pathname: string, key: string): ProgramTab | null 
   if (pathname === base) return 'overview';
   if (!pathname.startsWith(`${base}/`)) return null;
   const segment = pathname.slice(base.length + 1).split('/')[0] ?? '';
-  return (Object.keys(PROGRAM_TAB_META) as ProgramTab[]).includes(segment as ProgramTab) && segment !== 'overview' ? (segment as ProgramTab) : null;
+  return (Object.keys(PROGRAM_TAB_META) as ProgramTab[]).includes(segment as ProgramTab) &&
+    segment !== 'overview'
+    ? (segment as ProgramTab)
+    : null;
 }
 
-const tabClass = 'relative flex h-10 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap outline-none';
+const tabClass =
+  'relative flex h-10 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap outline-none';
 const MORE_ROOM = 92;
 
 export interface ProgramTabsProps {
@@ -81,7 +109,8 @@ export function ProgramTabs({ programKey, tabs, active, dots = {}, buildsHref }:
   let shown = tabs.slice(0, visibleCount);
   if (active && !shown.includes(active) && tabs.includes(active)) shown = [...shown.slice(0, -1), active];
   const overflow = tabs.filter((t) => !shown.includes(t));
-  const hrefFor = (t: ProgramTab) => (t === 'builds' && buildsHref ? buildsHref : routes.programTab(programKey, t));
+  const hrefFor = (t: ProgramTab) =>
+    t === 'builds' && buildsHref ? buildsHref : routes.programTab(programKey, t);
 
   const renderInner = (t: ProgramTab) => {
     const meta = PROGRAM_TAB_META[t];
@@ -102,8 +131,17 @@ export function ProgramTabs({ programKey, tabs, active, dots = {}, buildsHref }:
   };
 
   return (
-    <nav ref={navRef} aria-label="Program pages" className="relative mt-2 flex gap-1 overflow-hidden px-4" data-testid="program-tabs">
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-1">
+    <nav
+      ref={navRef}
+      aria-label="Program pages"
+      className="relative mt-2 flex gap-1 overflow-hidden px-4"
+      data-testid="program-tabs"
+    >
+      <div
+        ref={measureRef}
+        aria-hidden
+        className="pointer-events-none invisible absolute top-0 left-0 flex gap-1"
+      >
         {tabs.map((t) => (
           <span key={t} className={tabClass}>
             {renderInner(t)}
@@ -120,17 +158,34 @@ export function ProgramTabs({ programKey, tabs, active, dots = {}, buildsHref }:
             aria-current={isActive ? 'page' : undefined}
             title={dots[t]}
             data-testid={`program-tab-${t}`}
-            className={cn(tabClass, 'focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus', isActive ? 'text-fg' : 'text-fg-secondary hover:text-fg')}
+            className={cn(
+              tabClass,
+              'focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+              isActive ? 'text-fg' : 'text-fg-secondary hover:text-fg',
+            )}
           >
             {renderInner(t)}
-            <span aria-hidden className={cn('absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-opacity', isActive ? 'opacity-100' : 'opacity-0')} />
+            <span
+              aria-hidden
+              className={cn(
+                'absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-opacity',
+                isActive ? 'opacity-100' : 'opacity-0',
+              )}
+            />
           </Link>
         );
       })}
       {overflow.length ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={cn(tabClass, 'text-fg-secondary hover:text-fg focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:text-fg')} data-testid="program-tab-more">
+            <button
+              type="button"
+              className={cn(
+                tabClass,
+                'text-fg-secondary hover:text-fg focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:text-fg',
+              )}
+              data-testid="program-tab-more"
+            >
               More
               <ChevronDown aria-hidden className="size-3.5" />
             </button>
@@ -139,7 +194,13 @@ export function ProgramTabs({ programKey, tabs, active, dots = {}, buildsHref }:
             {overflow.map((t) => {
               const Icon = PROGRAM_TAB_META[t].icon;
               return (
-                <DropdownMenuItem key={t} icon={<Icon aria-hidden className="size-4" />} description={dots[t]} onSelect={() => router.push(hrefFor(t))} data-testid={`program-tab-more-${t}`}>
+                <DropdownMenuItem
+                  key={t}
+                  icon={<Icon aria-hidden className="size-4" />}
+                  description={dots[t]}
+                  onSelect={() => router.push(hrefFor(t))}
+                  data-testid={`program-tab-more-${t}`}
+                >
                   {PROGRAM_TAB_META[t].label}
                 </DropdownMenuItem>
               );

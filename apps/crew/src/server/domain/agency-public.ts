@@ -48,23 +48,60 @@ async function findLink(token: string): Promise<FoundLink | null> {
   const hash = sha256(token);
   const [row] = await asSystem('agency link: find the workspace of a token', () =>
     db
-      .select({ id: agencyLinks.id, orgId: agencyLinks.orgId, orgSlug: organization.slug, siteName: sites.name, agencyName: vendors.name, maxPeople: agencyLinks.maxPeople, agencyLinksOn: settings.agencyLinks })
+      .select({
+        id: agencyLinks.id,
+        orgId: agencyLinks.orgId,
+        orgSlug: organization.slug,
+        siteName: sites.name,
+        agencyName: vendors.name,
+        maxPeople: agencyLinks.maxPeople,
+        agencyLinksOn: settings.agencyLinks,
+      })
       .from(agencyLinks)
       .innerJoin(organization, eq(organization.id, agencyLinks.orgId))
-      .innerJoin(sites, and(eq(sites.orgId, agencyLinks.orgId), eq(sites.id, agencyLinks.siteId), isNull(sites.deletedAt)))
-      .innerJoin(vendors, and(eq(vendors.id, agencyLinks.vendorId), isNull(vendors.archivedAt), isNull(vendors.deletedAt)))
+      .innerJoin(
+        sites,
+        and(eq(sites.orgId, agencyLinks.orgId), eq(sites.id, agencyLinks.siteId), isNull(sites.deletedAt)),
+      )
+      .innerJoin(
+        vendors,
+        and(eq(vendors.id, agencyLinks.vendorId), isNull(vendors.archivedAt), isNull(vendors.deletedAt)),
+      )
       .leftJoin(settings, eq(settings.orgId, agencyLinks.orgId))
-      .where(and(eq(agencyLinks.tokenHash, hash), isNull(agencyLinks.revokedAt), isNull(agencyLinks.deletedAt), gt(agencyLinks.expiresAt, sql`now()`)))
+      .where(
+        and(
+          eq(agencyLinks.tokenHash, hash),
+          isNull(agencyLinks.revokedAt),
+          isNull(agencyLinks.deletedAt),
+          gt(agencyLinks.expiresAt, sql`now()`),
+        ),
+      )
       .limit(1),
   );
   if (!row || row.agencyLinksOn === false) return null;
   if ((await orgCrewAccess({ id: row.orgId, slug: row.orgSlug })) === 'locked') return null;
-  return { id: row.id, orgId: row.orgId, orgSlug: row.orgSlug, siteName: row.siteName, agencyName: row.agencyName, maxPeople: row.maxPeople };
+  return {
+    id: row.id,
+    orgId: row.orgId,
+    orgSlug: row.orgSlug,
+    siteName: row.siteName,
+    agencyName: row.agencyName,
+    maxPeople: row.maxPeople,
+  };
 }
 
 async function usedCount(link: FoundLink): Promise<number> {
   const [row] = await withOrg(link.orgId, () =>
-    db.select({ n: sql<number>`count(*)::int` }).from(agencySubmissions).where(and(eq(agencySubmissions.orgId, link.orgId), eq(agencySubmissions.linkId, link.id), ne(agencySubmissions.status, 'rejected'))),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(agencySubmissions)
+      .where(
+        and(
+          eq(agencySubmissions.orgId, link.orgId),
+          eq(agencySubmissions.linkId, link.id),
+          ne(agencySubmissions.status, 'rejected'),
+        ),
+      ),
   );
   return row?.n ?? 0;
 }
@@ -106,7 +143,8 @@ export interface CleanAgencyRow {
 
 export function cleanAgencyRows(rows: readonly AgencyRowInput[]): CleanAgencyRow[] {
   if (rows.length === 0) throw invalid('Add at least one person.');
-  if (rows.length > AGENCY_ROWS_PER_REQUEST) throw invalid(`Send up to ${AGENCY_ROWS_PER_REQUEST} people at a time.`);
+  if (rows.length > AGENCY_ROWS_PER_REQUEST)
+    throw invalid(`Send up to ${AGENCY_ROWS_PER_REQUEST} people at a time.`);
   const fields: Record<string, string> = {};
   const out = rows.map((row, index): CleanAgencyRow => {
     const at = `rows.${index}`;
@@ -115,11 +153,15 @@ export function cleanAgencyRows(rows: readonly AgencyRowInput[]): CleanAgencyRow
     const email = cleanText(row.email)?.toLowerCase() ?? null;
     const startDate = cleanText(row.startDate);
     const language = cleanText(row.language)?.toLowerCase() ?? 'en';
-    if (!firstName || firstName.length > 80) fields[`${at}.firstName`] = `Row ${index + 1}: type a first name.`;
+    if (!firstName || firstName.length > 80)
+      fields[`${at}.firstName`] = `Row ${index + 1}: type a first name.`;
     if (!lastName || lastName.length > 80) fields[`${at}.lastName`] = `Row ${index + 1}: type a last name.`;
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields[`${at}.email`] = `Row ${index + 1}: that is not an email address.`;
-    if (startDate && !isRealDate(startDate)) fields[`${at}.startDate`] = `Row ${index + 1}: use a date like 2026-12-01.`;
-    if (language !== 'en' && language !== 'es') fields[`${at}.language`] = `Row ${index + 1}: pick English or Spanish.`;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      fields[`${at}.email`] = `Row ${index + 1}: that is not an email address.`;
+    if (startDate && !isRealDate(startDate))
+      fields[`${at}.startDate`] = `Row ${index + 1}: use a date like 2026-12-01.`;
+    if (language !== 'en' && language !== 'es')
+      fields[`${at}.language`] = `Row ${index + 1}: pick English or Spanish.`;
     return {
       firstName: firstName ?? '',
       lastName: lastName ?? '',
@@ -135,7 +177,11 @@ export function cleanAgencyRows(rows: readonly AgencyRowInput[]): CleanAgencyRow
 }
 
 /** Stores the rows as pending submissions for a supervisor to accept. */
-export async function submitAgencyRows(token: string, rows: readonly AgencyRowInput[], sender: string): Promise<{ readonly received: number }> {
+export async function submitAgencyRows(
+  token: string,
+  rows: readonly AgencyRowInput[],
+  sender: string,
+): Promise<{ readonly received: number }> {
   const link = await findLink(token);
   if (!link) throw notActive();
   const clean = cleanAgencyRows(rows);
@@ -146,13 +192,38 @@ export async function submitAgencyRows(token: string, rows: readonly AgencyRowIn
       const [recent] = await tx
         .select({ n: sql<number>`count(*)::int` })
         .from(agencySubmissions)
-        .where(and(eq(agencySubmissions.orgId, link.orgId), eq(agencySubmissions.linkId, link.id), eq(agencySubmissions.ipHash, ipHash), gt(agencySubmissions.createdAt, sql`now() - interval '1 hour'`)));
-      if ((recent?.n ?? 0) + clean.length > AGENCY_ROWS_PER_HOUR) throw new DomainError('RATE_LIMITED', 'That is a lot of people in one hour. Wait a little and try again.');
-      const [used] = await tx.select({ n: sql<number>`count(*)::int` }).from(agencySubmissions).where(and(eq(agencySubmissions.orgId, link.orgId), eq(agencySubmissions.linkId, link.id), ne(agencySubmissions.status, 'rejected')));
+        .where(
+          and(
+            eq(agencySubmissions.orgId, link.orgId),
+            eq(agencySubmissions.linkId, link.id),
+            eq(agencySubmissions.ipHash, ipHash),
+            gt(agencySubmissions.createdAt, sql`now() - interval '1 hour'`),
+          ),
+        );
+      if ((recent?.n ?? 0) + clean.length > AGENCY_ROWS_PER_HOUR)
+        throw new DomainError(
+          'RATE_LIMITED',
+          'That is a lot of people in one hour. Wait a little and try again.',
+        );
+      const [used] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(agencySubmissions)
+        .where(
+          and(
+            eq(agencySubmissions.orgId, link.orgId),
+            eq(agencySubmissions.linkId, link.id),
+            ne(agencySubmissions.status, 'rejected'),
+          ),
+        );
       const remaining = link.maxPeople - (used?.n ?? 0);
       if (remaining <= 0) throw notActive();
-      if (clean.length > remaining) throw invalid(`This link takes ${remaining} more ${remaining === 1 ? 'person' : 'people'}. Send fewer rows or ask for a new link.`);
-      await tx.insert(agencySubmissions).values(clean.map((row) => ({ orgId: link.orgId, linkId: link.id, ...row, ipHash })));
+      if (clean.length > remaining)
+        throw invalid(
+          `This link takes ${remaining} more ${remaining === 1 ? 'person' : 'people'}. Send fewer rows or ask for a new link.`,
+        );
+      await tx
+        .insert(agencySubmissions)
+        .values(clean.map((row) => ({ orgId: link.orgId, linkId: link.id, ...row, ipHash })));
       return { received: clean.length };
     }),
   );

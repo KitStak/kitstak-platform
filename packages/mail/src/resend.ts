@@ -113,7 +113,10 @@ export type MailAttachment = {
   readonly filename: string;
   /** For example `application/pdf`. Resend guesses from the file name when it is left out. */
   readonly contentType?: string;
-} & ({ readonly content: Uint8Array; readonly base64?: never } | { readonly base64: string; readonly content?: never });
+} & (
+  | { readonly content: Uint8Array; readonly base64?: never }
+  | { readonly base64: string; readonly content?: never }
+);
 
 /** Resend refuses a mail above 40 MB after encoding. Kept well under it. */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
@@ -125,14 +128,21 @@ const UNSAFE_NAME_RE = /[\\/\r\n]/;
 /** The Resend shape of the attachments, or the reason they cannot be sent. */
 export function encodeAttachments(
   attachments: readonly MailAttachment[] | undefined,
-): { readonly ok: true; readonly value: { filename: string; content: string; content_type?: string }[] } | { readonly ok: false; readonly error: string } {
+):
+  | { readonly ok: true; readonly value: { filename: string; content: string; content_type?: string }[] }
+  | { readonly ok: false; readonly error: string } {
   const value: { filename: string; content: string; content_type?: string }[] = [];
   let total = 0;
   for (const file of attachments ?? []) {
     const filename = file.filename.trim();
-    if (filename === '' || UNSAFE_NAME_RE.test(filename)) return { ok: false, error: 'An attachment needs a plain file name.' };
-    const content = file.content !== undefined ? Buffer.from(file.content).toString('base64') : file.base64.replace(/\s+/g, '');
-    if (!BASE64_RE.test(content) || content.length % 4 !== 0) return { ok: false, error: `The attachment ${filename} is not valid base64.` };
+    if (filename === '' || UNSAFE_NAME_RE.test(filename))
+      return { ok: false, error: 'An attachment needs a plain file name.' };
+    const content =
+      file.content !== undefined
+        ? Buffer.from(file.content).toString('base64')
+        : file.base64.replace(/\s+/g, '');
+    if (!BASE64_RE.test(content) || content.length % 4 !== 0)
+      return { ok: false, error: `The attachment ${filename} is not valid base64.` };
     total += Math.floor((content.length * 3) / 4);
     if (total > MAX_ATTACHMENT_BYTES) return { ok: false, error: 'The attachments are too large to send.' };
     const contentType = file.contentType?.trim();
@@ -197,7 +207,8 @@ export async function sendWithResend(message: MailMessage, options?: SendOptions
   if (!from)
     return { ok: false, kind: 'config', error: 'EMAIL_FROM is not set. Resend needs a sender address.' };
   if (to === '') return { ok: false, kind: 'fatal', error: 'No address to send to.' };
-  if (!customerEmailAllowed(to, message.audience, env)) return { ok: false, kind: 'fatal', error: CUSTOMER_EMAIL_HELD };
+  if (!customerEmailAllowed(to, message.audience, env))
+    return { ok: false, kind: 'fatal', error: CUSTOMER_EMAIL_HELD };
   const files = encodeAttachments(message.attachments);
   if (!files.ok) return { ok: false, kind: 'fatal', error: files.error };
 

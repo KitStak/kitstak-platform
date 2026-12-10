@@ -9,7 +9,12 @@ export const maxDuration = 30;
 export const GET = apiFileRoute<{ ref: string }>(
   async ({ ctx, params, searchParams }) => {
     const doc = await invoiceDocumentForReader(ctx, decodeURIComponent(params.ref));
-    return { fileName: documentFileName(doc), contentType: 'application/pdf', body: await renderInvoicePdf(doc), inline: searchParams.get('download') !== '1' };
+    return {
+      fileName: documentFileName(doc),
+      contentType: 'application/pdf',
+      body: await renderInvoicePdf(doc),
+      inline: searchParams.get('download') !== '1',
+    };
   },
   { rights: ['money:read'] },
 );

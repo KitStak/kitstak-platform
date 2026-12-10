@@ -39,7 +39,11 @@
   padding: 0 9px;
   border-radius: var(--radius-pill);
   background: var(--tone-subtle, var(--surface-selected));
-  color: color-mix(in srgb, var(--tone-text, var(--text-secondary)), var(--text-primary) var(--pill-text-mix));
+  color: color-mix(
+    in srgb,
+    var(--tone-text, var(--text-secondary)),
+    var(--text-primary) var(--pill-text-mix)
+  );
   font-size: var(--type-xs);
   font-weight: var(--weight-semibold);
   white-space: nowrap;

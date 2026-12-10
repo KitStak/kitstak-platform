@@ -34,7 +34,11 @@ export function useShellRealtime(orgId: string): void {
 
     const unsubscribe = subscribeOrgStream(orgId, {
       onChange: (event) => {
-        if (event.type !== 'workspace.changed' && event.type !== 'board.updated' && event.type !== 'board.deleted')
+        if (
+          event.type !== 'workspace.changed' &&
+          event.type !== 'board.updated' &&
+          event.type !== 'board.deleted'
+        )
           return;
         schedule();
       },

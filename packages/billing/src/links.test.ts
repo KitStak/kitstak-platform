@@ -29,12 +29,16 @@ describe('billingLink', () => {
     expect(billingLink('http://localhost:3300', { to: 'add', product: 'wms' }, 'crm')).toBe(
       'http://localhost:3300/billing/plan?add=wms&from=crm',
     );
-    expect(billingLink('http://localhost:3300', { to: 'home' }, 'pulse')).toBe('http://localhost:3300/billing?from=pulse');
+    expect(billingLink('http://localhost:3300', { to: 'home' }, 'pulse')).toBe(
+      'http://localhost:3300/billing?from=pulse',
+    );
   });
 
   it('never puts a junk number in a link', () => {
     expect(billingLink(portal, { to: 'seats', seats: -3 })).toBe('https://kitstak.app/billing/plan?seats=1');
-    expect(billingLink(portal, { to: 'seats', seats: Number.NaN })).toBe('https://kitstak.app/billing/plan?focus=seats');
+    expect(billingLink(portal, { to: 'seats', seats: Number.NaN })).toBe(
+      'https://kitstak.app/billing/plan?focus=seats',
+    );
   });
 });
 

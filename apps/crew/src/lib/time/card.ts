@@ -12,9 +12,24 @@ import { buildSegments, type EnginePunch, type Segment } from './segments';
 import { weekDates } from './zone';
 
 /** Exceptions that stop approval (SPEC 4.6). */
-export const BLOCKING_EXCEPTIONS = ['missing_out', 'missing_break_end', 'sequence', 'unverified', 'overlap'] as const;
+export const BLOCKING_EXCEPTIONS = [
+  'missing_out',
+  'missing_break_end',
+  'sequence',
+  'unverified',
+  'overlap',
+] as const;
 /** Exceptions shown that an approver may tick "OK as is". */
-export const WARNING_EXCEPTIONS = ['meal_missed', 'meal_short', 'outside_fence', 'clock_skew', 'long_day', 'no_shift', 'photo_missing', 'long_offline'] as const;
+export const WARNING_EXCEPTIONS = [
+  'meal_missed',
+  'meal_short',
+  'outside_fence',
+  'clock_skew',
+  'long_day',
+  'no_shift',
+  'photo_missing',
+  'long_offline',
+] as const;
 export type TimeException = (typeof BLOCKING_EXCEPTIONS)[number] | (typeof WARNING_EXCEPTIONS)[number];
 
 export const EXCEPTION_LABELS: Readonly<Record<TimeException, string>> = {
@@ -33,7 +48,8 @@ export const EXCEPTION_LABELS: Readonly<Record<TimeException, string>> = {
   long_offline: 'Sent after 3 days offline',
 };
 
-export const isBlocking = (exception: string): boolean => (BLOCKING_EXCEPTIONS as readonly string[]).includes(exception);
+export const isBlocking = (exception: string): boolean =>
+  (BLOCKING_EXCEPTIONS as readonly string[]).includes(exception);
 
 /** Worked minutes over this make a `long_day` warning (16 hours). */
 export const LONG_DAY_MINUTES = 960;
@@ -86,7 +102,11 @@ export interface BuildWeekInput {
   readonly reviewedDates?: ReadonlySet<string>;
 }
 
-function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildWeekInput): Omit<DayCard, 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'why'> {
+function buildDay(
+  workDate: string,
+  punches: readonly CardPunch[],
+  input: BuildWeekInput,
+): Omit<DayCard, 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'why'> {
   const { rules, timeZone } = input;
   const rounded = new Map<string, Date>();
   for (const punch of punches) {
@@ -96,7 +116,10 @@ function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildW
   }
   const reviewed = input.reviewedDates?.has(workDate) ?? false;
   const result = buildSegments(punches, rules, rounded, { reviewed });
-  const sum = (kind: Segment['kind']) => result.segments.filter((segment) => segment.kind === kind).reduce((total, segment) => total + segment.seconds, 0);
+  const sum = (kind: Segment['kind']) =>
+    result.segments
+      .filter((segment) => segment.kind === kind)
+      .reduce((total, segment) => total + segment.seconds, 0);
   const workSeconds = sum('work');
   const paidSeconds = sum('paid_break');
   const unpaidSeconds = sum('unpaid_break');
@@ -107,7 +130,14 @@ function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildW
   for (const punch of result.kept) {
     if (punch.verified === false) exceptions.add('unverified');
     if (punch.insideFence === false) exceptions.add('outside_fence');
-    for (const flag of punch.flags ?? []) if (flag === 'clock_skew' || flag === 'photo_missing' || flag === 'long_offline' || (flag === 'sequence' && !reviewed)) exceptions.add(flag);
+    for (const flag of punch.flags ?? [])
+      if (
+        flag === 'clock_skew' ||
+        flag === 'photo_missing' ||
+        flag === 'long_offline' ||
+        (flag === 'sequence' && !reviewed)
+      )
+        exceptions.add(flag);
   }
   if (workedMinutes > LONG_DAY_MINUTES) exceptions.add('long_day');
   if (workedMinutes > 0 && input.shiftDates && !input.shiftDates.has(workDate)) exceptions.add('no_shift');
@@ -151,7 +181,13 @@ export function buildWeekCard(input: BuildWeekInput): WeekCard {
   built.forEach((day, index) => {
     if (!day) return;
     const part = split.days[index]!;
-    days.push({ ...day, regularMinutes: part.regularMinutes, otMinutes: part.otMinutes, dtMinutes: part.dtMinutes, why: part.why });
+    days.push({
+      ...day,
+      regularMinutes: part.regularMinutes,
+      otMinutes: part.otMinutes,
+      dtMinutes: part.dtMinutes,
+      why: part.why,
+    });
   });
   return {
     weekStart: input.weekStart,

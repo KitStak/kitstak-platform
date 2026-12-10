@@ -47,7 +47,11 @@ export function LoginForm({
     setFieldErrors({});
     setPending(true);
     try {
-      const result = await signIn.email({ email: parsed.data.email, password: parsed.data.password, rememberMe: remember });
+      const result = await signIn.email({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        rememberMe: remember,
+      });
       if (result.error) {
         setError(authErrorMessage(result.error));
         setPending(false);
@@ -105,7 +109,11 @@ export function LoginForm({
             />
           )}
         </Field>
-        <Checkbox label="Keep me signed in" checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
+        <Checkbox
+          label="Keep me signed in"
+          checked={remember}
+          onCheckedChange={(value) => setRemember(value === true)}
+        />
         <Button type="submit" size="lg" fullWidth loading={pending}>
           Sign in
         </Button>

@@ -32,21 +32,21 @@ If no email arrives, select **Send a new code**. To go back, select **Use my pas
 
 When they are offered, the page shows **Continue with Google** and **Continue with Microsoft** above **or use your email**. Select one and finish in the window that opens.
 
-| Message | What it means |
-| --- | --- |
-| This email already has a KitStak account. Sign in with your email and password. | Sign in the usual way first. |
-| You closed the sign in window. Try again, or use your email. | The window was closed before it finished. |
-| We could not find an account for that sign in. Create one with your email. | No KitStak account uses that address yet. |
-| That sign in did not work. Try again, or use your email. | Something went wrong on the other side. Try again. |
+| Message                                                                         | What it means                                      |
+| ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| This email already has a KitStak account. Sign in with your email and password. | Sign in the usual way first.                       |
+| You closed the sign in window. Try again, or use your email.                    | The window was closed before it finished.          |
+| We could not find an account for that sign in. Create one with your email.      | No KitStak account uses that address yet.          |
+| That sign in did not work. Try again, or use your email.                        | Something went wrong on the other side. Try again. |
 
 ## When sign in fails
 
-| Message | What to do |
-| --- | --- |
-| Enter a valid email address. | Check the address for typos. |
-| Enter your password. | Type your password, or use a code instead. |
+| Message                                                         | What to do                                                           |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Enter a valid email address.                                    | Check the address for typos.                                         |
+| Enter your password.                                            | Type your password, or use a code instead.                           |
 | That email and password do not match. Check them and try again. | Check both. If you forgot the password, select **Forgot password?**. |
-| Too many tries. Wait 1 minute and try again. | Wait the time shown, then try again. |
+| Too many tries. Wait 1 minute and try again.                    | Wait the time shown, then try again.                                 |
 
 ### Account lockout
 
@@ -56,10 +56,10 @@ To get back in at once, reset your password with **Forgot password?**. A success
 
 ## Notices on the sign in page
 
-| Notice | Why you see it |
-| --- | --- |
-| You have been signed out. | You selected **Sign out**. |
-| Your password is changed. Sign in with your new password. | You reset your password. |
+| Notice                                                                                        | Why you see it                                 |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| You have been signed out.                                                                     | You selected **Sign out**.                     |
+| Your password is changed. Sign in with your new password.                                     | You reset your password.                       |
 | You were signed out because you were away for a while. Sign in to pick up where you left off. | The WMS signed you out after a long time away. |
 
 ## Sessions and signing out

@@ -68,12 +68,18 @@ function patchTaskTime(
     [qk.taskTime(taskId), queryClient.getQueryData(qk.taskTime(taskId))] as const,
   ];
   if (entry) {
-    queryClient.setQueryData<TimeEntryDTO[]>(qk.taskTime(taskId), (rows) => (Array.isArray(rows) ? [entry, ...rows] : [entry]));
+    queryClient.setQueryData<TimeEntryDTO[]>(qk.taskTime(taskId), (rows) =>
+      Array.isArray(rows) ? [entry, ...rows] : [entry],
+    );
   }
-  queryClient.setQueriesData<TaskDetail>({ predicate: (query) => isTaskDetailKey(query.queryKey) }, (detail) => {
-    if (!detail || typeof detail !== 'object' || !('timeTotalMinutes' in detail) || detail.id !== taskId) return detail;
-    return { ...detail, timeTotalMinutes: Math.max(0, detail.timeTotalMinutes + minutes) };
-  });
+  queryClient.setQueriesData<TaskDetail>(
+    { predicate: (query) => isTaskDetailKey(query.queryKey) },
+    (detail) => {
+      if (!detail || typeof detail !== 'object' || !('timeTotalMinutes' in detail) || detail.id !== taskId)
+        return detail;
+      return { ...detail, timeTotalMinutes: Math.max(0, detail.timeTotalMinutes + minutes) };
+    },
+  );
   return () => {
     for (const [key, data] of saved) queryClient.setQueryData(key, data);
   };
@@ -124,7 +130,13 @@ function ManualEntry({ onDone }: { readonly onDone: () => void }) {
     });
     const toastId = toast.success(`Logged ${formatMinutes(minutes)} on ${task.key}`);
     setOpen(false);
-    const result = await addManualTimeAction({ taskId: task.id, minutes, date: day, note: trimmed, billable });
+    const result = await addManualTimeAction({
+      taskId: task.id,
+      minutes,
+      date: day,
+      note: trimmed,
+      billable,
+    });
     setSaving(false);
     if (!result.ok) {
       restore();
@@ -252,7 +264,9 @@ function EntryRow({ entry, onDelete }: { readonly entry: TimeEntryDTO; readonly 
     : (entry.durationMinutes ?? 0);
   return (
     <li className="group/time flex min-h-9 items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-hover">
-      <span className="mt-0.5 flex shrink-0"><PersonAvatar userId={entry.userId} size="xs" decorative /></span>
+      <span className="mt-0.5 flex shrink-0">
+        <PersonAvatar userId={entry.userId} size="xs" decorative />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-fg">
           {people.get(entry.userId)?.name ?? 'Former member'}
@@ -325,7 +339,9 @@ function EstimateHint({ points, canEdit }: { readonly points: number | null; rea
   if (!canEdit) {
     return (
       <p className="text-2xs text-fg-muted" data-testid="task-time-estimate-hint">
-        {points !== null ? 'Estimated in points, with no hours to compare.' : 'No time estimate to compare with.'}
+        {points !== null
+          ? 'Estimated in points, with no hours to compare.'
+          : 'No time estimate to compare with.'}
       </p>
     );
   }
@@ -341,7 +357,11 @@ function EstimateHint({ points, canEdit }: { readonly points: number | null; rea
   );
   return (
     <p className="text-2xs text-fg-muted" data-testid="task-time-estimate-hint">
-      {points !== null ? <>Estimated in points. {action('Add hours')} to compare with time logged.</> : <>{action('Add an estimate in hours')} to compare with time logged.</>}
+      {points !== null ? (
+        <>Estimated in points. {action('Add hours')} to compare with time logged.</>
+      ) : (
+        <>{action('Add an estimate in hours')} to compare with time logged.</>
+      )}
     </p>
   );
 }
@@ -359,7 +379,11 @@ export function TimeSection() {
   const mine = task.runningTimer ?? (running.data && running.data.taskId === task.id ? running.data : null);
   // The running-timer cache can be filled before hydration (shell prefetch), so only show the
   // "running on another task" note after mount to keep server and client markup identical.
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   const elsewhere = hydrated && running.data && running.data.taskId !== task.id ? running.data : null;
   const elsewhereTask = useTimerTask(elsewhere);
   const now = useNow(Boolean(mine));
@@ -411,19 +435,30 @@ export function TimeSection() {
     queryClient.setQueryData<TimeEntryDTO[]>(qk.taskTime(task.id), (rows) => {
       if (!Array.isArray(rows)) return rows;
       if (optimistic) return [optimistic, ...rows];
-      return rows.map((row) => (row.endedAt === null && row.userId === user.id ? { ...row, endedAt, durationMinutes: loggedMinutes } : row));
+      return rows.map((row) =>
+        row.endedAt === null && row.userId === user.id
+          ? { ...row, endedAt, durationMinutes: loggedMinutes }
+          : row,
+      );
     });
     queryClient.setQueriesData<TaskDetail>({ predicate: (query) => isDetail(query.queryKey) }, (detail) => {
       if (!detail || typeof detail !== 'object' || !('runningTimer' in detail)) return detail;
       if (detail.id === task.id) {
-        return { ...detail, runningTimer: optimistic, timeTotalMinutes: stopping ? detail.timeTotalMinutes + loggedMinutes : detail.timeTotalMinutes };
+        return {
+          ...detail,
+          runningTimer: optimistic,
+          timeTotalMinutes: stopping ? detail.timeTotalMinutes + loggedMinutes : detail.timeTotalMinutes,
+        };
       }
       return detail.runningTimer ? { ...detail, runningTimer: null } : detail;
     });
     const toastId = stopping
       ? toast.success(`Logged ${formatMinutes(loggedMinutes)} on ${task.key}`)
       : elsewhere
-        ? toast.info('Timer moved here', `We stopped and saved the timer on ${elsewhereTask?.key ?? 'your other task'}.`)
+        ? toast.info(
+            'Timer moved here',
+            `We stopped and saved the timer on ${elsewhereTask?.key ?? 'your other task'}.`,
+          )
         : null;
     const result = stopping ? await stopTimerAction() : await startTimerAction({ taskId: task.id });
     setBusy(false);
@@ -439,7 +474,9 @@ export function TimeSection() {
 
   const remove = async (entry: TimeEntryDTO) => {
     const restore = patchTaskTime(queryClient, task.id, -(entry.durationMinutes ?? 0), null);
-    queryClient.setQueryData<TimeEntryDTO[]>(qk.taskTime(task.id), (rows) => (Array.isArray(rows) ? rows.filter((row) => row.id !== entry.id) : rows));
+    queryClient.setQueryData<TimeEntryDTO[]>(qk.taskTime(task.id), (rows) =>
+      Array.isArray(rows) ? rows.filter((row) => row.id !== entry.id) : rows,
+    );
     const toastId = toast.success(`Removed ${formatMinutes(entry.durationMinutes)} from ${task.key}`);
     const result = await deleteTimeEntryAction({ entryId: entry.id });
     if (!result.ok) {
@@ -569,7 +606,11 @@ export function TimeSection() {
               <EntryRow
                 key={entry.id}
                 entry={entry}
-                onDelete={entry.userId === user.id && !entry.id.startsWith('optimistic-') ? () => void remove(entry) : undefined}
+                onDelete={
+                  entry.userId === user.id && !entry.id.startsWith('optimistic-')
+                    ? () => void remove(entry)
+                    : undefined
+                }
               />
             ))}
           </ul>

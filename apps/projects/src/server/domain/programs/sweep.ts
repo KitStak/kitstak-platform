@@ -44,13 +44,18 @@ export async function settleProgram(ctx: DomainContext, programId: string): Prom
 }
 
 async function ownersOf(programId: string): Promise<string[]> {
-  const rows = await db.select({ userId: projectMembers.userId }).from(projectMembers).where(and(eq(projectMembers.projectId, programId), eq(projectMembers.role, 'owner')));
+  const rows = await db
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, programId), eq(projectMembers.role, 'owner')));
   return rows.map((row) => row.userId);
 }
 
 /** Dedupe (4.9): true when no notification with this title and link went out since `since`. */
 async function notSentSince(orgId: string, title: string, url: string, since: string): Promise<boolean> {
-  const result = await db.execute(sql`select 1 from pm.notifications where org_id = ${orgId}::uuid and title = ${title} and url = ${url} and created_at >= ${since}::date limit 1`);
+  const result = await db.execute(
+    sql`select 1 from pm.notifications where org_id = ${orgId}::uuid and title = ${title} and url = ${url} and created_at >= ${since}::date limit 1`,
+  );
   return (result as unknown as { rows: unknown[] }).rows.length === 0;
 }
 
@@ -58,7 +63,10 @@ async function notSentSince(orgId: string, title: string, url: string, since: st
 export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: number; settled: number }> {
   const system: DomainContext = { ...ctx, actorKind: 'system', userName: 'KitStak' };
   const generated = (await runScheduleGeneration(system)).builds;
-  const programs = await db.select().from(projects).where(and(eq(projects.orgId, ctx.orgId), eq(projects.kind, 'program'), isNull(projects.deletedAt)));
+  const programs = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.orgId, ctx.orgId), eq(projects.kind, 'program'), isNull(projects.deletedAt)));
   let settled = 0;
   for (const program of programs) {
     const settings = await loadSettings(db, program.id).catch(() => null);
@@ -71,19 +79,33 @@ export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: 
       if (result.settledThrough !== before) settled += 1;
     });
     // 5. Job price watch: rows priced from a job price that changed.
-    const jobRows = await db.execute(sql`select distinct pulse_job_id::text as job_id from pm.build_output where program_id = ${program.id}::uuid and deleted_at is null and price_source = 'job' and pulse_job_id is not null`);
+    const jobRows = await db.execute(
+      sql`select distinct pulse_job_id::text as job_id from pm.build_output where program_id = ${program.id}::uuid and deleted_at is null and price_source = 'job' and pulse_job_id is not null`,
+    );
     for (const row of (jobRows as unknown as { rows: { job_id: string }[] }).rows) {
       const prices = await getJobPriceRows(bridge(db), ctx.orgId, row.job_id);
-      const stale = await db.execute(sql`select work_date::text as work_date, unit_price::text as unit_price from pm.build_output where program_id = ${program.id}::uuid and pulse_job_id = ${row.job_id}::uuid and deleted_at is null and price_source = 'job' order by work_date`);
-      const first = (stale as unknown as { rows: { work_date: string; unit_price: string }[] }).rows.find((r) => {
-        const now = priceFor(prices, r.work_date)?.unitPrice ?? null;
-        return now !== null && priceToScaled(now) !== priceToScaled(r.unit_price);
-      });
+      const stale = await db.execute(
+        sql`select work_date::text as work_date, unit_price::text as unit_price from pm.build_output where program_id = ${program.id}::uuid and pulse_job_id = ${row.job_id}::uuid and deleted_at is null and price_source = 'job' order by work_date`,
+      );
+      const first = (stale as unknown as { rows: { work_date: string; unit_price: string }[] }).rows.find(
+        (r) => {
+          const now = priceFor(prices, r.work_date)?.unitPrice ?? null;
+          return now !== null && priceToScaled(now) !== priceToScaled(r.unit_price);
+        },
+      );
       if (first) {
         await db.transaction(async (tx) => {
           const locks = await programLocks(system, program, tx);
-          await restampOutput(tx, system, { containerId: program.id, programId: program.id, locks, from: first.work_date });
-          await refreshLedgerFor(tx, system, { programIds: [program.id], months: [monthOf(first.work_date), monthOf(today)] });
+          await restampOutput(tx, system, {
+            containerId: program.id,
+            programId: program.id,
+            locks,
+            from: first.work_date,
+          });
+          await refreshLedgerFor(tx, system, {
+            programIds: [program.id],
+            months: [monthOf(first.work_date), monthOf(today)],
+          });
           await emitProgramChanged(tx, system, program.id);
         });
       }
@@ -92,7 +114,12 @@ export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: 
     const calendar = await calendarFor(db, ctx, program, settings);
     // 3. End of day reminder.
     if (settings.remindAt && isWorkDay(calendar, today)) {
-      const now = new Intl.DateTimeFormat('en-US', { timeZone: settings.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+      const now = new Intl.DateTimeFormat('en-US', {
+        timeZone: settings.timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date());
       if (now >= settings.remindAt.slice(0, 5)) {
         const result = await db.execute(
           sql`select coalesce(t.assignee_id, p.owner_id)::text as user_id, count(*)::int as n from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null
@@ -103,9 +130,19 @@ export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: 
           if (!row.user_id) continue;
           const title = `${row.n} ${program.key} ${row.n === 1 ? 'build has' : 'builds have'} no output logged today.`;
           const url = `${routes.programBuilds(program.key)}?log=${today}`;
-          const sent = await db.execute(sql`select 1 from pm.notifications where org_id = ${ctx.orgId}::uuid and user_id = ${row.user_id}::uuid and url = ${url} limit 1`);
+          const sent = await db.execute(
+            sql`select 1 from pm.notifications where org_id = ${ctx.orgId}::uuid and user_id = ${row.user_id}::uuid and url = ${url} limit 1`,
+          );
           if ((sent as unknown as { rows: unknown[] }).rows.length > 0) continue;
-          await db.transaction((tx) => notify(tx, system, { recipients: [row.user_id!], kind: 'project', title, url, projectId: program.id }));
+          await db.transaction((tx) =>
+            notify(tx, system, {
+              recipients: [row.user_id!],
+              kind: 'project',
+              title,
+              url,
+              projectId: program.id,
+            }),
+          );
         }
       }
     }
@@ -120,19 +157,25 @@ export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: 
         const url = routes.program(program.key);
         if (await weekQuiet(ctx.orgId, program.key, url, week)) {
           const owners = await ownersOf(program.id);
-          await db.transaction((tx) => notify(tx, system, { recipients: owners, kind: 'project', title, url, projectId: program.id }));
+          await db.transaction((tx) =>
+            notify(tx, system, { recipients: owners, kind: 'project', title, url, projectId: program.id }),
+          );
         }
       }
     }
     // 7. Version reminder: the day before a published version starts.
     const tomorrow = addDays(today, 1);
-    const versions = await db.execute(sql`select number from pm.price_card_versions where program_id = ${program.id}::uuid and status = 'published' and deleted_at is null and effective_from = ${tomorrow}::date`);
+    const versions = await db.execute(
+      sql`select number from pm.price_card_versions where program_id = ${program.id}::uuid and status = 'published' and deleted_at is null and effective_from = ${tomorrow}::date`,
+    );
     for (const row of (versions as unknown as { rows: { number: number }[] }).rows) {
       const title = `Price card v${row.number} for ${program.key} starts tomorrow.`;
       const url = routes.programTab(program.key, 'price-card');
       if (!(await notSentSince(ctx.orgId, title, url, today))) continue;
       const owners = await ownersOf(program.id);
-      await db.transaction((tx) => notify(tx, system, { recipients: owners, kind: 'project', title, url, projectId: program.id }));
+      await db.transaction((tx) =>
+        notify(tx, system, { recipients: owners, kind: 'project', title, url, projectId: program.id }),
+      );
     }
   }
   return { generated, settled };
@@ -151,16 +194,29 @@ export function runShortPercent(plannedUnits: string, builtUnits: string): numbe
  * workspace rules) per run. The event acts on the run's first build; the dedupe key makes each
  * rule run once per run (`run_done`) or once per run per day (`run_below_plan`).
  */
-export async function runTriggers(ctx: DomainContext, program: { readonly id: string; readonly key: string }, timezone: string, today: string): Promise<number> {
+export async function runTriggers(
+  ctx: DomainContext,
+  program: { readonly id: string; readonly key: string },
+  timezone: string,
+  today: string,
+): Promise<number> {
   const rules = await db.execute(
     sql`select trigger ->> 'type' as type from pm.automations
          where org_id = ${ctx.orgId}::uuid and enabled and deleted_at is null
-           and trigger ->> 'type' in (${sql.join(RUN_TRIGGER_TYPES.map((type) => sql`${type}`), sql`, `)})
+           and trigger ->> 'type' in (${sql.join(
+             RUN_TRIGGER_TYPES.map((type) => sql`${type}`),
+             sql`, `,
+           )})
            and (project_id is null or project_id = ${program.id}::uuid)`,
   );
   const types = new Set((rules as unknown as { rows: { type: string }[] }).rows.map((row) => row.type));
   if (types.size === 0) return 0;
-  const localTime = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(programNow());
+  const localTime = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(programNow());
   // Done runs from the past week still fire once (a run finished late at night); below plan is about today.
   const runs = await runsOfContainer(db, ctx, program, addDays(today, -7), today);
   const events: TaskEvent[] = [];
@@ -170,14 +226,29 @@ export async function runTriggers(ctx: DomainContext, program: { readonly id: st
     const isDone = run.state === 'done' || run.state === 'short';
     const shortPercent = runShortPercent(run.plannedUnits, run.builtUnits);
     const wantDone = types.has('run_done') && isDone;
-    const wantBelow = types.has('run_below_plan') && run.date === today && run.state !== 'cancelled' && shortPercent > 0;
+    const wantBelow =
+      types.has('run_below_plan') && run.date === today && run.state !== 'cancelled' && shortPercent > 0;
     if (!wantDone && !wantBelow) continue;
     const summary = await selectTaskSummary(leadId);
     if (!summary) continue;
     const task = engineTaskFromSummary(summary);
-    const facts = { id: run.id, name: `${program.key} ${run.name}`, date: run.date, plannedUnits: run.plannedUnits, builtUnits: run.builtUnits, shortPercent, localTime };
+    const facts = {
+      id: run.id,
+      name: `${program.key} ${run.name}`,
+      date: run.date,
+      plannedUnits: run.plannedUnits,
+      builtUnits: run.builtUnits,
+      shortPercent,
+      localTime,
+    };
     if (wantDone) events.push({ type: 'run_done', task, run: facts, dedupeKey: `run_done:${run.id}` });
-    if (wantBelow) events.push({ type: 'run_below_plan', task, run: facts, dedupeKey: `run_below_plan:${run.id}:${today}` });
+    if (wantBelow)
+      events.push({
+        type: 'run_below_plan',
+        task,
+        run: facts,
+        dedupeKey: `run_below_plan:${run.id}:${today}`,
+      });
   }
   if (events.length === 0) return 0;
   const { runAutomationsForEvents } = await import('../automations');
@@ -198,10 +269,20 @@ export async function buildUnits(taskIds: readonly string[]): Promise<Map<string
   if (taskIds.length === 0) return new Map();
   const result = await db.execute(
     sql`select task_id::text as task_id, planned_qty::text as planned, built_qty::text as built, (finished_on is not null) as done
-          from pm.builds where task_id in (${sql.join(taskIds.map((id) => sql`${id}::uuid`), sql`, `)})`,
+          from pm.builds where task_id in (${sql.join(
+            taskIds.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`,
   );
-  const rows = (result as unknown as { rows: { task_id: string; planned: string; built: string; done: boolean }[] }).rows;
-  return new Map(rows.map((row) => [row.task_id, { taskId: row.task_id, planned: row.planned, built: row.built, done: row.done }]));
+  const rows = (
+    result as unknown as { rows: { task_id: string; planned: string; built: string; done: boolean }[] }
+  ).rows;
+  return new Map(
+    rows.map((row) => [
+      row.task_id,
+      { taskId: row.task_id, planned: row.planned, built: row.built, done: row.done },
+    ]),
+  );
 }
 
 /**
@@ -210,12 +291,21 @@ export async function buildUnits(taskIds: readonly string[]): Promise<Map<string
  * goes over plan" when its built units crossed its plan. Each fires once per build per change
  * (over plan once per build). Never throws: a rule problem never undoes the output.
  */
-export async function fireBuildTriggers(ctx: DomainContext, programId: string | null, before: ReadonlyMap<string, BuildUnits>, after: ReadonlyMap<string, BuildUnits>, date: string): Promise<number> {
+export async function fireBuildTriggers(
+  ctx: DomainContext,
+  programId: string | null,
+  before: ReadonlyMap<string, BuildUnits>,
+  after: ReadonlyMap<string, BuildUnits>,
+  date: string,
+): Promise<number> {
   try {
     const rules = await db.execute(
       sql`select 1 from pm.automations
            where org_id = ${ctx.orgId}::uuid and enabled and deleted_at is null
-             and trigger ->> 'type' in (${sql.join(BUILD_TRIGGER_TYPES.map((type) => sql`${type}`), sql`, `)})
+             and trigger ->> 'type' in (${sql.join(
+               BUILD_TRIGGER_TYPES.map((type) => sql`${type}`),
+               sql`, `,
+             )})
              and (project_id is null ${programId ? sql`or project_id = ${programId}::uuid` : sql``}) limit 1`,
     );
     if ((rules as unknown as { rows: unknown[] }).rows.length === 0) return 0;
@@ -225,7 +315,12 @@ export async function fireBuildTriggers(ctx: DomainContext, programId: string | 
       const added = quantityToScaled(now.built) - quantityToScaled(was.built);
       const planned = quantityToScaled(now.planned);
       const built = quantityToScaled(now.built);
-      const facts = (units: bigint) => ({ units: (Number(units) / 1000).toString(), plannedUnits: now.planned, builtUnits: now.built, date });
+      const facts = (units: bigint) => ({
+        units: (Number(units) / 1000).toString(),
+        plannedUnits: now.planned,
+        builtUnits: now.built,
+        date,
+      });
       const kinds: TaskEvent['type'][] = [];
       if (added > ZERO) kinds.push('build_output_logged');
       if (now.done && !was.done && built < planned) kinds.push('build_done_short');
@@ -235,7 +330,12 @@ export async function fireBuildTriggers(ctx: DomainContext, programId: string | 
       if (!summary) continue;
       const task = engineTaskFromSummary(summary);
       for (const type of kinds) {
-        events.push({ type, task, output: facts(added > ZERO ? added : ZERO), dedupeKey: type === 'build_over_plan' ? `build_over_plan:${taskId}` : undefined });
+        events.push({
+          type,
+          task,
+          output: facts(added > ZERO ? added : ZERO),
+          dedupeKey: type === 'build_over_plan' ? `build_over_plan:${taskId}` : undefined,
+        });
       }
     }
     if (events.length === 0) return 0;
@@ -250,7 +350,9 @@ export async function fireBuildTriggers(ctx: DomainContext, programId: string | 
 
 /** One minimum note per program per week, whatever the amounts say. */
 async function weekQuiet(orgId: string, key: string, url: string, week: string): Promise<boolean> {
-  const result = await db.execute(sql`select 1 from pm.notifications where org_id = ${orgId}::uuid and url = ${url} and title like ${`${key} may miss its %`} and created_at >= ${week}::date limit 1`);
+  const result = await db.execute(
+    sql`select 1 from pm.notifications where org_id = ${orgId}::uuid and url = ${url} and title like ${`${key} may miss its %`} and created_at >= ${week}::date limit 1`,
+  );
   return (result as unknown as { rows: unknown[] }).rows.length === 0;
 }
 
@@ -277,4 +379,3 @@ export function scheduleProgramSweep(ctx: DomainContext): void {
 export function resetProgramSweepThrottle(): void {
   lastRun.clear();
 }
-

@@ -151,8 +151,7 @@ function PutawayDialog({
   );
   const top = suggest.data?.data.suggestions ?? [];
   const header = suggestionHeader(suggest.data?.data.algorithm, suggest.data?.data.rule);
-  const qtyIssue =
-    row && !wholeLp && !partOnly ? putawayQtyIssue(qtyText, row.packQty, row.packType) : null;
+  const qtyIssue = row && !wholeLp && !partOnly ? putawayQtyIssue(qtyText, row.packQty, row.packType) : null;
   const blocked =
     row?.blockedReason ??
     (!code.trim() ? 'Scan or enter the destination location.' : qtyIssue ? `${qtyIssue}.` : null);

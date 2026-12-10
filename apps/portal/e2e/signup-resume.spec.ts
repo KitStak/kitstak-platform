@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { CART_CRM_WMS, handoffLink, newPerson, signUp, totalOf } from './support';
 
 test.describe('signup: resume where you left off', () => {
-  test('closing the tab at the picker loses nothing: signing in again lands on the picker with the same cart', async ({ browser }) => {
+  test('closing the tab at the picker loses nothing: signing in again lands on the picker with the same cart', async ({
+    browser,
+  }) => {
     const person = newPerson('resume');
     const first = await browser.newContext();
     const page = await first.newPage();
@@ -61,7 +63,9 @@ test.describe('signup: resume where you left off', () => {
     await page.getByTestId('signup-password').fill(person.password);
     await page.getByTestId('signup-company').fill(person.company);
     await page.getByTestId('signup-submit').click();
-    await expect(page.getByText('An account with this email already exists.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('An account with this email already exists.')).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
     await expect(page.getByTestId('signup-company')).toHaveValue(person.company);
   });

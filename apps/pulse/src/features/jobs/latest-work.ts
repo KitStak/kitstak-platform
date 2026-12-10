@@ -41,7 +41,14 @@ export function latestWorkByDay(rows: readonly WorkLine[], days = DEFAULT_DAYS):
   const byDay = new Map<string, Running>();
   for (const row of rows) {
     if (row.deletedAt !== null) continue;
-    const day = byDay.get(row.workDate) ?? { units: BigInt(0), hours: BigInt(0), setup: BigInt(0), confirmed: true, cost: BigInt(0), lines: 0 };
+    const day = byDay.get(row.workDate) ?? {
+      units: BigInt(0),
+      hours: BigInt(0),
+      setup: BigInt(0),
+      confirmed: true,
+      cost: BigInt(0),
+      lines: 0,
+    };
     byDay.set(row.workDate, {
       units: day.units + quantityToScaled(row.unitsGood),
       hours: day.hours + hoursToScaled(row.hours),

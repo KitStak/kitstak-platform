@@ -35,14 +35,17 @@ export interface CrmAccountToAdd {
   readonly termsId: string | null;
 }
 
-export type CrmAccountsToAdd = { readonly available: false } | { readonly available: true; readonly accounts: readonly CrmAccountToAdd[] };
-
+export type CrmAccountsToAdd =
+  { readonly available: false } | { readonly available: true; readonly accounts: readonly CrmAccountToAdd[] };
 
 /** "Net 30", "net30", "Due on receipt", "Upon receipt" → a terms shape, else null. */
-export function parseTermsText(text: string | null | undefined): { readonly kind: 'net_days'; readonly days: number } | { readonly kind: 'due_on_receipt' } | null {
+export function parseTermsText(
+  text: string | null | undefined,
+): { readonly kind: 'net_days'; readonly days: number } | { readonly kind: 'due_on_receipt' } | null {
   const value = (text ?? '').trim().toLowerCase();
   if (!value) return null;
-  if (/^(due\s+(on|upon)\s+receipt|upon\s+receipt|on\s+receipt|cod)$/.test(value)) return { kind: 'due_on_receipt' };
+  if (/^(due\s+(on|upon)\s+receipt|upon\s+receipt|on\s+receipt|cod)$/.test(value))
+    return { kind: 'due_on_receipt' };
   const net = /^net\s*(\d{1,3})(\s*days?)?$/.exec(value);
   if (!net) return null;
   const days = Number(net[1]);
@@ -53,11 +56,13 @@ export function parseTermsText(text: string | null | undefined): { readonly kind
 async function crmReady(ctx: DomainContext): Promise<boolean> {
   try {
     if (!(await orgModuleFlags(ctx.orgId)).crm) return false;
-    const found = await asSystem('sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)', () =>
-      db.execute<{ ok: boolean }>(
-        sql`select (to_regclass('crm.items') is not null and to_regclass('crm.boards') is not null and to_regclass('crm.columns') is not null
+    const found = await asSystem(
+      'sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)',
+      () =>
+        db.execute<{ ok: boolean }>(
+          sql`select (to_regclass('crm.items') is not null and to_regclass('crm.boards') is not null and to_regclass('crm.columns') is not null
                     and to_regclass('crm.customer_links') is not null) as ok`,
-      ),
+        ),
     );
     return found.rows[0]?.ok === true;
   } catch (error) {
@@ -77,9 +82,11 @@ type AccountRow = {
 
 /** Accounts of this workspace, optionally one, with no customer link yet. */
 async function readAccounts(ctx: DomainContext, itemId: string | null): Promise<readonly AccountRow[]> {
-  const result = await asSystem('sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)', () =>
-    db.execute<AccountRow>(
-      sql`select i.id::text as item_id, i.board_id::text as board_id, i.name,
+  const result = await asSystem(
+    'sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)',
+    () =>
+      db.execute<AccountRow>(
+        sql`select i.id::text as item_id, i.board_id::text as board_id, i.name,
                  coalesce(
                    (select nullif(trim(i.values -> c.key ->> 'email'), '') from crm.columns c
                      where c.board_id = i.board_id and c.org_id = i.org_id and c.type = 'email' and c.deleted_at is null order by c.position limit 1),
@@ -109,7 +116,7 @@ async function readAccounts(ctx: DomainContext, itemId: string | null): Promise<
              and not exists (select 1 from ledger.customer_profiles p where p.org_id = i.org_id and p.crm_account_item_id = i.id)
            order by lower(i.name), i.id
            limit ${MAX_ACCOUNTS}`,
-    ),
+      ),
   );
   return result.rows;
 }
@@ -121,14 +128,26 @@ async function termsMatcher(ctx: DomainContext): Promise<(text: string | null) =
   return (text) => {
     const parsed = parseTermsText(text);
     if (!parsed) return null;
-    const found = terms.rows.find((row) => row.kind === parsed.kind && (parsed.kind !== 'net_days' || row.days === parsed.days));
+    const found = terms.rows.find(
+      (row) => row.kind === parsed.kind && (parsed.kind !== 'net_days' || row.days === parsed.days),
+    );
     return found?.id ?? null;
   };
 }
 
 function toAccount(row: AccountRow, matchTerms: (text: string | null) => string | null): CrmAccountToAdd {
-  const termsText = parseTermsText(row.terms) ? row.terms : parseTermsText(row.deal_terms) ? row.deal_terms : null;
-  return { itemId: row.item_id, name: row.name, billingEmail: row.email?.toLowerCase() ?? null, termsText, termsId: matchTerms(termsText) };
+  const termsText = parseTermsText(row.terms)
+    ? row.terms
+    : parseTermsText(row.deal_terms)
+      ? row.deal_terms
+      : null;
+  return {
+    itemId: row.item_id,
+    name: row.name,
+    billingEmail: row.email?.toLowerCase() ?? null,
+    termsText,
+    termsId: matchTerms(termsText),
+  };
 }
 
 /** CRM accounts that are not customers yet, for "Add from CRM". `available: false` without the CRM. */
@@ -137,7 +156,9 @@ export const crmIsReady = scoped(async function crmIsReady(ctx: DomainContext): 
   return crmReady(ctx);
 });
 
-export const crmAccountsToAdd = scoped(async function crmAccountsToAdd(ctx: DomainContext): Promise<CrmAccountsToAdd> {
+export const crmAccountsToAdd = scoped(async function crmAccountsToAdd(
+  ctx: DomainContext,
+): Promise<CrmAccountsToAdd> {
   await requireRight(ctx, 'invoice:write');
   if (!(await crmReady(ctx))) return { available: false };
   try {
@@ -151,53 +172,75 @@ export const crmAccountsToAdd = scoped(async function crmAccountsToAdd(ctx: Doma
 
 /** A short unused code from the name: "Beacon Pharma" → BEACONPH, then BEACONPH2 and on. */
 async function freeCode(tx: Transaction, orgId: string, name: string): Promise<string> {
-  const base = (name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'CRM').slice(0, 8);
-  const taken = await tx.execute<{ code: string }>(sql`select upper(code) as code from core.customers where org_id = ${orgId}::uuid and upper(code) like ${`${base}%`}`);
+  const base = (
+    name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 8) || 'CRM'
+  ).slice(0, 8);
+  const taken = await tx.execute<{ code: string }>(
+    sql`select upper(code) as code from core.customers where org_id = ${orgId}::uuid and upper(code) like ${`${base}%`}`,
+  );
   const used = new Set(taken.rows.map((row) => row.code));
   if (!used.has(base)) return base;
   for (let n = 2; n < 1000; n += 1) if (!used.has(`${base}${n}`)) return `${base}${n}`;
-  throw new DomainError('CONFLICT', 'Could not find a free customer code. Type one in.', { code: 'Type a code.' });
+  throw new DomainError('CONFLICT', 'Could not find a free customer code. Type one in.', {
+    code: 'Type a code.',
+  });
 }
 
 /**
  * "Add from CRM": makes the customer for one CRM account. `code` is optional (made from the name
  * when empty). Returns the new core customer id.
  */
-export const addCustomerFromCrm = scoped(async function addCustomerFromCrm(ctx: DomainContext, itemId: string, code: string | null = null): Promise<string> {
+export const addCustomerFromCrm = scoped(async function addCustomerFromCrm(
+  ctx: DomainContext,
+  itemId: string,
+  code: string | null = null,
+): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(itemId)) throw notFound('That CRM account');
-  if (!(await crmReady(ctx))) throw new DomainError('VALIDATION', 'KitStak CRM is not set up for this workspace.');
+  if (!(await crmReady(ctx)))
+    throw new DomainError('VALIDATION', 'KitStak CRM is not set up for this workspace.');
   const [row] = await readAccounts(ctx, itemId);
-  if (!row) throw new DomainError('CONFLICT', 'That CRM account is already a customer, or it is gone. Refresh the list.');
+  if (!row)
+    throw new DomainError(
+      'CONFLICT',
+      'That CRM account is already a customer, or it is gone. Refresh the list.',
+    );
   const account = toAccount(row, await termsMatcher(ctx));
-  return asSystem('sibling write: the CRM account link for the customer Ledger just made (crm.customer_links has no Ledger policy)', () =>
-    db.transaction(async (tx) => {
-      const id = await insertCustomer(
-        tx,
-        ctx,
-        {
-          code: code?.trim() || (await freeCode(tx, ctx.orgId, account.name)),
-          name: account.name,
-          phone: null,
-          billingContactName: null,
-          billingEmails: account.billingEmail ? [account.billingEmail] : [],
-          billingAddress: null,
-          termsId: account.termsId,
-          defaultTaxRateId: null,
-          taxExempt: false,
-          exemptionNote: null,
-          remindersEnabled: true,
-          notes: null,
-        },
-        { source: 'crm', crmAccountItemId: account.itemId },
-      );
-      await tx.execute(sql`update ledger.customer_profiles set crm_account_item_id = ${account.itemId}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${id}::uuid`);
-      await tx.execute(
-        sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id)
+  return asSystem(
+    'sibling write: the CRM account link for the customer Ledger just made (crm.customer_links has no Ledger policy)',
+    () =>
+      db.transaction(async (tx) => {
+        const id = await insertCustomer(
+          tx,
+          ctx,
+          {
+            code: code?.trim() || (await freeCode(tx, ctx.orgId, account.name)),
+            name: account.name,
+            phone: null,
+            billingContactName: null,
+            billingEmails: account.billingEmail ? [account.billingEmail] : [],
+            billingAddress: null,
+            termsId: account.termsId,
+            defaultTaxRateId: null,
+            taxExempt: false,
+            exemptionNote: null,
+            remindersEnabled: true,
+            notes: null,
+          },
+          { source: 'crm', crmAccountItemId: account.itemId },
+        );
+        await tx.execute(
+          sql`update ledger.customer_profiles set crm_account_item_id = ${account.itemId}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${id}::uuid`,
+        );
+        await tx.execute(
+          sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id)
             values (${ctx.orgId}::uuid, ${row.board_id}::uuid, ${account.itemId}::uuid, ${id}::uuid)
             on conflict do nothing`,
-      );
-      return id;
-    }),
+        );
+        return id;
+      }),
   );
 });

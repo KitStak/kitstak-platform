@@ -51,24 +51,35 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       .update(schema.organization)
       .set({ metadata: JSON.stringify({ teamSize: '1-10' }) })
       .where(eq(schema.organization.id, orgA.orgId));
-    const result = await org.updateOrgPolicy(owner, { boardCreation: 'admins', allowedEmailDomains: ['acme.test'] }, null);
+    const result = await org.updateOrgPolicy(
+      owner,
+      { boardCreation: 'admins', allowedEmailDomains: ['acme.test'] },
+      null,
+    );
     expect(result.settings.boardCreation).toBe('admins');
-    const [row] = await owner.db.select().from(schema.organization).where(eq(schema.organization.id, orgA.orgId));
+    const [row] = await owner.db
+      .select()
+      .from(schema.organization)
+      .where(eq(schema.organization.id, orgA.orgId));
     expect(JSON.parse(row?.metadata ?? '{}').teamSize).toBe('1-10');
   });
 
   it('rejects policy changes from non-admins', async () => {
     const rep = await ctxFor(orgA, 'rep');
-    await expect(org.updateOrgPolicy(rep, { boardCreation: 'members' }, null)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(org.updateOrgPolicy(rep, { boardCreation: 'members' }, null)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it('enforces board-creation restriction and allowed invite domains', async () => {
     const rep = await ctxFor(orgA, 'rep');
     const owner = await ctxFor(orgA, 'owner');
-    await expect(createBoard(rep, { workspaceId, name: 'Nope', privacy: 'main', withSampleData: false })).rejects.toBeInstanceOf(
+    await expect(
+      createBoard(rep, { workspaceId, name: 'Nope', privacy: 'main', withSampleData: false }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(createInvitation(owner, { email: 'x@other.test', role: 'member' })).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(createInvitation(owner, { email: 'x@other.test', role: 'member' })).rejects.toBeInstanceOf(ForbiddenError);
     const inviteEmail = `new-${orgA.orgId.slice(0, 8)}@eu.acme.test`;
     const invite = await createInvitation(owner, { email: inviteEmail, role: 'member' });
     expect(invite.email).toBe(inviteEmail);
@@ -83,13 +94,24 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     expect(mail?.template).toBe('invitation');
     expect(mail?.url).toMatch(new RegExp(`/invite/${invite.id}\\?t=[A-Za-z0-9_-]{43}$`));
     // ...and an inviter whose own email nobody verified is refused, as at every other door.
-    await owner.db.update(schema.user).set({ emailVerified: false, createdAt: new Date() }).where(eq(schema.user.id, owner.userId as string));
-    const refused = await createInvitation(owner, { email: `second-${orgA.orgId.slice(0, 8)}@eu.acme.test`, role: 'member' }).catch((error: unknown) => error);
+    await owner.db
+      .update(schema.user)
+      .set({ emailVerified: false, createdAt: new Date() })
+      .where(eq(schema.user.id, owner.userId as string));
+    const refused = await createInvitation(owner, {
+      email: `second-${orgA.orgId.slice(0, 8)}@eu.acme.test`,
+      role: 'member',
+    }).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(ForbiddenError);
     expect((refused as { details?: { code?: string } }).details?.code).toBe('EMAIL_NOT_VERIFIED');
-    await owner.db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, owner.userId as string));
+    await owner.db
+      .update(schema.user)
+      .set({ emailVerified: true })
+      .where(eq(schema.user.id, owner.userId as string));
     await owner.db.execute(sql`DELETE FROM core.billing_emails WHERE org_id = ${orgA.orgId}`);
-    await owner.db.execute(sql`DELETE FROM core.rate_limit WHERE key = ${`billing:invite-day:${orgA.orgId}`}`);
+    await owner.db.execute(
+      sql`DELETE FROM core.rate_limit WHERE key = ${`billing:invite-day:${orgA.orgId}`}`,
+    );
     await org.updateOrgPolicy(owner, { boardCreation: 'members', allowedEmailDomains: [] }, null);
   });
 
@@ -98,8 +120,14 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     await expect(
       org.updateOrgPolicy(owner, { ipAllowListEnabled: true, ipAllowList: ['10.0.0.0/8'] }, '203.0.113.9'),
     ).rejects.toBeInstanceOf(BadRequestError);
-    await expect(org.updateOrgPolicy(owner, { ipAllowList: ['999.0.0.0/8'] }, null)).rejects.toBeInstanceOf(BadRequestError);
-    const ok = await org.updateOrgPolicy(owner, { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] }, '203.0.113.9');
+    await expect(org.updateOrgPolicy(owner, { ipAllowList: ['999.0.0.0/8'] }, null)).rejects.toBeInstanceOf(
+      BadRequestError,
+    );
+    const ok = await org.updateOrgPolicy(
+      owner,
+      { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] },
+      '203.0.113.9',
+    );
     expect(ok.settings.ipAllowListEnabled).toBe(true);
     await expect(org.enforceNetworkPolicy(orgA.orgId, '198.51.100.1')).rejects.toBeInstanceOf(ForbiddenError);
     await expect(org.enforceNetworkPolicy(orgA.orgId, '203.0.113.50')).resolves.toBeUndefined();
@@ -123,9 +151,9 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     await users.bulkUpdateUsers(admin, { action: 'reactivate', memberIds: [rep?.memberId as string] });
     const membership = await findOrgMembership(orgA.users.rep?.id as string, orgA.orgId);
     expect(membership?.role).toBe('member');
-    await expect(users.setMemberActive(admin, list.find((e) => e.userId === admin.userId)?.memberId as string, false)).rejects.toBeInstanceOf(
-      BadRequestError,
-    );
+    await expect(
+      users.setMemberActive(admin, list.find((e) => e.userId === admin.userId)?.memberId as string, false),
+    ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('exports users as CSV', async () => {
@@ -136,14 +164,18 @@ describe.skipIf(!available)('admin services (integration)', async () => {
 
   it('creates API tokens hashed at rest, lists and revokes them', async () => {
     const rep = await ctxFor(orgA, 'rep');
-    const created = await security.createApiToken(rep, { name: 'Sync', scopes: ['boards:read'], expiresInDays: 30 });
+    const created = await security.createApiToken(rep, {
+      name: 'Sync',
+      scopes: ['boards:read'],
+      expiresInDays: 30,
+    });
     expect(created.token.startsWith('ks_live_')).toBe(true);
     const [row] = await rep.db.select().from(schema.apiTokens).where(eq(schema.apiTokens.id, created.id));
     expect(row?.tokenHash).toBe(security.hashToken(created.token));
     expect(row?.tokenHash).not.toContain(created.token);
-    await expect(security.createApiToken(rep, { name: 'Audit', scopes: ['audit:read'], expiresInDays: 30 })).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(
+      security.createApiToken(rep, { name: 'Audit', scopes: ['audit:read'], expiresInDays: 30 }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(security.listApiTokens(rep, 'org')).rejects.toBeInstanceOf(ForbiddenError);
     const viewerCtx = await ctxFor(orgA, 'viewer');
     await expect(security.revokeApiToken(viewerCtx, created.id)).rejects.toThrow();
@@ -154,8 +186,19 @@ describe.skipIf(!available)('admin services (integration)', async () => {
 
   it('filters the audit log by category and search', async () => {
     const owner = await ctxFor(orgA, 'owner');
-    await recordAudit({ orgId: orgA.orgId, actorId: owner.userId, action: 'member.role_changed', targetType: 'member', targetId: 'x' });
-    await recordAudit({ orgId: orgA.orgId, actorId: owner.userId, action: 'api_token.created', ipAddress: '203.0.113.7' });
+    await recordAudit({
+      orgId: orgA.orgId,
+      actorId: owner.userId,
+      action: 'member.role_changed',
+      targetType: 'member',
+      targetId: 'x',
+    });
+    await recordAudit({
+      orgId: orgA.orgId,
+      actorId: owner.userId,
+      action: 'api_token.created',
+      ipAddress: '203.0.113.7',
+    });
     const members = await security.listAdminAudit(owner, { category: 'member', limit: 50, order: 'desc' });
     expect(members.items.every((entry) => entry.action.startsWith('member.'))).toBe(true);
     const byIp = await security.listAdminAudit(owner, { q: '203.0.113.7', limit: 50, order: 'desc' });
@@ -173,7 +216,12 @@ describe.skipIf(!available)('admin services (integration)', async () => {
 
   it('lists, restores and purges trash entries', async () => {
     const owner = await ctxFor(orgA, 'owner');
-    const board = await createBoard(owner, { workspaceId, name: 'Trash test', privacy: 'main', withSampleData: false });
+    const board = await createBoard(owner, {
+      workspaceId,
+      name: 'Trash test',
+      privacy: 'main',
+      withSampleData: false,
+    });
     const payload = await getBoardPayload(owner, board.id, { limit: 10 });
     const [g1, g2] = payload.groups;
     const loose = await createItem(owner, board.id, { name: 'Loose item', groupId: g1?.id });
@@ -205,7 +253,9 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     entries = await trash.listTrash(owner, { type: 'board' });
     expect(entries.some((entry) => entry.id === board.id)).toBe(true);
     const rep = await ctxFor(orgA, 'rep');
-    expect((await trash.listTrash(rep, { type: 'board' })).some((entry) => entry.id === board.id)).toBe(false);
+    expect((await trash.listTrash(rep, { type: 'board' })).some((entry) => entry.id === board.id)).toBe(
+      false,
+    );
     const purged = await trash.purgeFromTrash(owner, { entries: [{ type: 'board', id: board.id }] });
     expect(purged.done).toHaveLength(1);
     const gone = await owner.db.select().from(schema.boards).where(eq(schema.boards.id, board.id));
@@ -224,7 +274,9 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     expect(updated.user.title).toBe('AE');
     expect(updated.prefs.theme).toBe('dark');
     expect(updated.prefs.notifications.mention).toEqual({ inApp: true, email: true });
-    await expect(org.updateProfile(rep, { timezone: 'Mars/Olympus' })).rejects.toBeInstanceOf(BadRequestError);
+    await expect(org.updateProfile(rep, { timezone: 'Mars/Olympus' })).rejects.toBeInstanceOf(
+      BadRequestError,
+    );
     const other = await org.getProfile(await ctxFor(orgA, 'viewer'));
     expect(other.prefs.theme).toBe('system');
   });
@@ -237,19 +289,30 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       .returning();
     const settings = await org.setTeamOwners(admin, teamRow?.id as string, [orgA.users.rep?.id as string]);
     expect(settings.teamOwners[teamRow?.id as string]).toEqual([orgA.users.rep?.id]);
-    await expect(org.setTeamOwners(admin, teamRow?.id as string, [crypto.randomUUID()])).rejects.toBeInstanceOf(BadRequestError);
-    await expect(org.setTeamOwners(await ctxFor(orgA, 'viewer'), teamRow?.id as string, [])).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      org.setTeamOwners(admin, teamRow?.id as string, [crypto.randomUUID()]),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    await expect(
+      org.setTeamOwners(await ctxFor(orgA, 'viewer'), teamRow?.id as string, []),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('authenticates personal API tokens on /api/v1 and honours scopes, org and revocation', async () => {
     const { GET: listBoardsRoute } = await import('@/app/api/v1/boards/route');
     const { withApi } = await import('@/server/api');
     const rep = await ctxFor(orgA, 'rep');
-    const created = await security.createApiToken(rep, { name: 'CI read', scopes: ['boards:read'], expiresInDays: 30 });
+    const created = await security.createApiToken(rep, {
+      name: 'CI read',
+      scopes: ['boards:read'],
+      expiresInDays: 30,
+    });
     const call = (handler: typeof listBoardsRoute, token: string, path = '/api/v1/boards') =>
-      handler(new Request(`http://localhost:3100${path}`, { headers: { authorization: `Bearer ${token}` } }), {
-        params: Promise.resolve({}),
-      });
+      handler(
+        new Request(`http://localhost:3100${path}`, { headers: { authorization: `Bearer ${token}` } }),
+        {
+          params: Promise.resolve({}),
+        },
+      );
 
     const ok = await call(listBoardsRoute, created.token);
     expect(ok.status).toBe(200);
@@ -275,8 +338,19 @@ describe.skipIf(!available)('admin services (integration)', async () => {
 
   it('resolves audit target names and marks deleted targets', async () => {
     const owner = await ctxFor(orgA, 'owner');
-    const board = await createBoard(owner, { workspaceId, name: 'Audit named board', privacy: 'main', withSampleData: false });
-    await recordAudit({ orgId: orgA.orgId, actorId: owner.userId, action: 'data.exported', targetType: 'board', targetId: board.id });
+    const board = await createBoard(owner, {
+      workspaceId,
+      name: 'Audit named board',
+      privacy: 'main',
+      withSampleData: false,
+    });
+    await recordAudit({
+      orgId: orgA.orgId,
+      actorId: owner.userId,
+      action: 'data.exported',
+      targetType: 'board',
+      targetId: board.id,
+    });
     await recordAudit({
       orgId: orgA.orgId,
       actorId: owner.userId,
@@ -284,22 +358,43 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       targetType: 'automation',
       targetId: crypto.randomUUID(),
     });
-    await recordAudit({ orgId: orgA.orgId, actorId: owner.userId, action: 'auth.forbidden', targetType: 'permission', targetId: 'dashboard:write' });
+    await recordAudit({
+      orgId: orgA.orgId,
+      actorId: owner.userId,
+      action: 'auth.forbidden',
+      targetType: 'permission',
+      targetId: 'dashboard:write',
+    });
     const page = await security.listAdminAudit(owner, { limit: 10, order: 'desc' });
     const named = page.items.find((entry) => entry.targetId === board.id);
     expect(named).toMatchObject({ targetLabel: 'Audit named board', targetState: 'resolved' });
     expect(page.items.find((entry) => entry.action === 'automation.deleted')?.targetState).toBe('deleted');
-    expect(page.items.find((entry) => entry.targetId === 'dashboard:write')?.targetLabel).toBe('dashboard:write');
+    expect(page.items.find((entry) => entry.targetId === 'dashboard:write')?.targetLabel).toBe(
+      'dashboard:write',
+    );
     const oldest = await security.listAdminAudit(owner, { limit: 1, order: 'asc' });
-    expect(new Date(oldest.items[0]?.createdAt ?? 0).getTime()).toBeLessThanOrEqual(new Date(page.items[0]?.createdAt ?? 0).getTime());
+    expect(new Date(oldest.items[0]?.createdAt ?? 0).getTime()).toBeLessThanOrEqual(
+      new Date(page.items[0]?.createdAt ?? 0).getTime(),
+    );
   });
 
   it('permanently removes trash older than the retention window (audited)', async () => {
     const owner = await ctxFor(orgA, 'owner');
-    const board = await createBoard(owner, { workspaceId, name: 'Retention board', privacy: 'main', withSampleData: false });
+    const board = await createBoard(owner, {
+      workspaceId,
+      name: 'Retention board',
+      privacy: 'main',
+      withSampleData: false,
+    });
     const payload = await getBoardPayload(owner, board.id, { limit: 10 });
-    const fresh = await createItem(owner, board.id, { name: 'Fresh deleted', groupId: payload.groups[0]?.id });
-    const stale = await createItem(owner, board.id, { name: 'Stale deleted', groupId: payload.groups[0]?.id });
+    const fresh = await createItem(owner, board.id, {
+      name: 'Fresh deleted',
+      groupId: payload.groups[0]?.id,
+    });
+    const stale = await createItem(owner, board.id, {
+      name: 'Stale deleted',
+      groupId: payload.groups[0]?.id,
+    });
     await changeItemLifecycle(owner, fresh.id, 'delete');
     await owner.db
       .update(schema.items)
@@ -307,10 +402,17 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       .where(eq(schema.items.id, stale.id));
     const swept = await trash.purgeExpiredTrash(owner);
     expect(swept.items).toBeGreaterThanOrEqual(1);
-    const remaining = await owner.db.select({ id: schema.items.id }).from(schema.items).where(eq(schema.items.boardId, board.id));
+    const remaining = await owner.db
+      .select({ id: schema.items.id })
+      .from(schema.items)
+      .where(eq(schema.items.boardId, board.id));
     expect(remaining.map((row) => row.id)).toContain(fresh.id);
     expect(remaining.map((row) => row.id)).not.toContain(stale.id);
-    const audit = await security.listAdminAudit(owner, { q: 'trash.retention_purged', limit: 5, order: 'desc' });
+    const audit = await security.listAdminAudit(owner, {
+      q: 'trash.retention_purged',
+      limit: 5,
+      order: 'desc',
+    });
     expect(audit.items[0]?.actorId).toBeNull();
   });
 

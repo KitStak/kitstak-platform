@@ -51,7 +51,8 @@ export function applyChange(alert: AlertDTO, change: InboxChange, now: string): 
 /** The change that puts an alert back the way it was before `change`. */
 export function inverseChange(before: AlertDTO, change: InboxChange): InboxChange {
   if (change.action === 'assign') return { action: 'assign', userId: before.assignedTo };
-  if (before.status === 'snoozed' && before.snoozedUntil) return { action: 'snooze', until: before.snoozedUntil };
+  if (before.status === 'snoozed' && before.snoozedUntil)
+    return { action: 'snooze', until: before.snoozedUntil };
   if (before.status === 'resolved') return { action: 'resolve' };
   if (before.status === 'dismissed') return { action: 'dismiss' };
   return change.action === 'snooze' ? { action: 'unsnooze' } : { action: 'reopen' };
@@ -78,7 +79,7 @@ export function changeMessage(change: InboxChange, count: number, personName?: s
 
 /** Snooze choices, counted from today in the workspace's time zone. */
 export function snoozeChoices(today: string): readonly { readonly label: string; readonly until: string }[] {
-  const toMonday = ((8 - weekday(today)) % 7) || 7;
+  const toMonday = (8 - weekday(today)) % 7 || 7;
   return [
     { label: 'Until tomorrow', until: addDays(today, 1) },
     { label: 'For 3 days', until: addDays(today, 3) },

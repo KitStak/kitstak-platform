@@ -17,7 +17,9 @@ test.beforeEach(async () => {
   await resetToSeed();
 });
 
-test('flow 8: an expense with a receipt is sent from a phone or a desk, approved, then paid back', async ({ browser }, info) => {
+test('flow 8: an expense with a receipt is sent from a phone or a desk, approved, then paid back', async ({
+  browser,
+}, info) => {
   const submitter = await signedIn(browser, info, 'j.okafor@kitstak.io');
   const approver = await signedIn(browser, info, 'ops.manager@kitstak.io');
   const bookkeeper = await signedIn(browser, info, 'finance@kitstak.io');
@@ -34,9 +36,12 @@ test('flow 8: an expense with a receipt is sent from a phone or a desk, approved
     await expect(mine).toHaveURL(/\/expenses/);
     await mine.getByTestId('new-expense').click();
     await expect(mine.getByTestId('expense-editor')).toBeVisible();
-    if (info.project.name.startsWith('phone')) await expect(mine.getByTestId('receipt-take-photo')).toBeVisible();
+    if (info.project.name.startsWith('phone'))
+      await expect(mine.getByTestId('receipt-take-photo')).toBeVisible();
     await shot(mine, info, 'submitter-camera-first');
-    await mine.getByTestId('receipt-input').setInputFiles({ name: 'staples-receipt.png', mimeType: 'image/png', buffer: photo() });
+    await mine
+      .getByTestId('receipt-input')
+      .setInputFiles({ name: 'staples-receipt.png', mimeType: 'image/png', buffer: photo() });
     await expect(mine.getByTestId('receipt-ok')).toBeVisible();
     await mine.getByTestId('expense-amount').fill('42.10');
     await mine.getByRole('radio', { name: 'My own money' }).click();
@@ -70,7 +75,8 @@ test('flow 8: an expense with a receipt is sent from a phone or a desk, approved
     // 3. The bookkeeper pays it back with the other two waiting, in one payment.
     await books.goto('/expenses/pay');
     await expect(books.getByTestId('pay-back')).toBeVisible();
-    for (const label of await books.getByTestId('payback-row').all()) await label.getByRole('checkbox').click();
+    for (const label of await books.getByTestId('payback-row').all())
+      await label.getByRole('checkbox').click();
     await expect(books.getByTestId('payback-total')).toContainText('$93.85');
     await expectNoPageScroll(books);
     await shot(books, info, 'bookkeeper-picks');
@@ -96,7 +102,9 @@ test('flow 8: an expense with a receipt is sent from a phone or a desk, approved
   }
 });
 
-test('flow 12: a submitter sees only their own expenses, and no amount anywhere else', async ({ browser }, info) => {
+test('flow 12: a submitter sees only their own expenses, and no amount anywhere else', async ({
+  browser,
+}, info) => {
   const submitter = await signedIn(browser, info, 'j.okafor@kitstak.io');
   const page = await submitter.newPage();
   try {
@@ -105,13 +113,26 @@ test('flow 12: a submitter sees only their own expenses, and no amount anywhere 
     // Only their own: no tabs for others, and nobody else's stores.
     await expect(page.getByTestId('expenses-tab-all')).toHaveCount(0);
     const text = await page.locator('main').innerText();
-    for (const theirs of ['Harbor Grill', "Lowe's", 'Shell', 'Amazon Business', 'LabelPro']) expect(text).not.toContain(theirs);
-    for (const own of ['Home Depot', 'Uline', 'City parking', 'Speedway', 'Walmart']) expect(text).toContain(own);
+    for (const theirs of ['Harbor Grill', "Lowe's", 'Shell', 'Amazon Business', 'LabelPro'])
+      expect(text).not.toContain(theirs);
+    for (const own of ['Home Depot', 'Uline', 'City parking', 'Speedway', 'Walmart'])
+      expect(text).toContain(own);
     await expectNoPageScroll(page);
     await shot(page, info, 'submitter-own-list');
     // The navigation shows Expenses only. Found by test id, not by name: a link's name carries its
     // badge words, so a name check could pass with the link still there.
-    const hidden = ['home', 'invoices', 'bills', 'collections', 'bank', 'close', 'customers', 'payments', 'journal', 'reports'];
+    const hidden = [
+      'home',
+      'invoices',
+      'bills',
+      'collections',
+      'bank',
+      'close',
+      'customers',
+      'payments',
+      'journal',
+      'reports',
+    ];
     if (await page.getByTestId('top-nav').isVisible()) {
       await expect(page.getByTestId('nav-expenses')).toBeVisible();
       for (const id of hidden) await expect(page.getByTestId(`nav-${id}`)).toHaveCount(0);
@@ -127,7 +148,16 @@ test('flow 12: a submitter sees only their own expenses, and no amount anywhere 
       await page.keyboard.press('Escape');
     }
     // Every other screen shows no amount.
-    for (const path of ['/', '/invoices', '/bills', '/collections', '/customers', '/payments', '/journal', '/reports']) {
+    for (const path of [
+      '/',
+      '/invoices',
+      '/bills',
+      '/collections',
+      '/customers',
+      '/payments',
+      '/journal',
+      '/reports',
+    ]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle').catch(() => undefined);
       if (new URL(page.url()).pathname.startsWith('/expenses')) continue;
@@ -136,7 +166,9 @@ test('flow 12: a submitter sees only their own expenses, and no amount anywhere 
     }
     await shot(page, info, 'submitter-invoices-blocked');
     // Someone else's expense reads as not there, page and API.
-    const theirs = await one<{ number: string }>(`select number from ledger.expenses where org_id = ${ORG} and merchant = 'Harbor Grill'`);
+    const theirs = await one<{ number: string }>(
+      `select number from ledger.expenses where org_id = ${ORG} and merchant = 'Harbor Grill'`,
+    );
     const response = await page.request.get(`/api/v1/expenses/${theirs.number}`);
     expect(response.status()).toBe(404);
     await page.goto(`/expenses/${theirs.number}`);

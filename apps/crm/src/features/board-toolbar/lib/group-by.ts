@@ -39,10 +39,23 @@ export interface ItemBucket {
 
 export const EMPTY_BUCKET = '__empty__';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const PERSON_COLORS = ['blue', 'purple', 'teal', 'pink', 'orange', 'indigo', 'green', 'berry', 'sky', 'brown'];
+const PERSON_COLORS = [
+  'blue',
+  'purple',
+  'teal',
+  'pink',
+  'orange',
+  'indigo',
+  'green',
+  'berry',
+  'sky',
+  'brown',
+];
 
 function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 /** ISO date (YYYY-MM-DD) a date-like cell represents, or null. */
@@ -70,12 +83,16 @@ export function dateBucket(date: string, bucket: DateBucket): { key: string; tit
     const quarter = Math.floor(month / 3) + 1;
     return { key: `${year}-Q${quarter}`, title: `Q${quarter} ${year}` };
   }
-  if (bucket === 'month') return { key: `${year}-${String(month + 1).padStart(2, '0')}`, title: `${MONTHS[month]} ${year}` };
+  if (bucket === 'month')
+    return { key: `${year}-${String(month + 1).padStart(2, '0')}`, title: `${MONTHS[month]} ${year}` };
   // Week starting Monday.
   const day = (value.getUTCDay() + 6) % 7;
   const start = new Date(value.getTime() - day * 86_400_000);
   const key = start.toISOString().slice(0, 10);
-  return { key, title: `Week of ${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}, ${start.getUTCFullYear()}` };
+  return {
+    key,
+    title: `Week of ${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}, ${start.getUTCFullYear()}`,
+  };
 }
 
 function idsOf(column: ColumnDto, item: ItemDto): string[] {
@@ -123,12 +140,21 @@ export function bucketItems(
       push(map, entry.key, item);
     }
     const keys = [...titles.keys()].sort();
-    const out: ItemBucket[] = keys.map((key) => ({ key, title: titles.get(key) ?? key, color: 'blue', items: map.get(key) ?? [] }));
+    const out: ItemBucket[] = keys.map((key) => ({
+      key,
+      title: titles.get(key) ?? key,
+      color: 'blue',
+      items: map.get(key) ?? [],
+    }));
     const empty = map.get(EMPTY_BUCKET);
     return empty ? [...out, { key: EMPTY_BUCKET, title: emptyTitle, color: 'gray', items: empty }] : out;
   }
 
-  const defaults = new Set(labelsOf(column).filter((label) => label.isDefault).map((label) => label.id));
+  const defaults = new Set(
+    labelsOf(column)
+      .filter((label) => label.isDefault)
+      .map((label) => label.id),
+  );
   for (const item of items) {
     const ids = idsOf(column, item).filter((id) => !defaults.has(id));
     if (ids.length === 0) push(map, EMPTY_BUCKET, item);
@@ -140,13 +166,24 @@ export function bucketItems(
     const byId = new Map(users.map((user) => [user.id, user]));
     out = [...map.keys()]
       .filter((key) => key !== EMPTY_BUCKET)
-      .map((key) => ({ key, title: byId.get(key)?.name ?? 'Former member', color: 'blue', userId: key, items: map.get(key) ?? [] }))
+      .map((key) => ({
+        key,
+        title: byId.get(key)?.name ?? 'Former member',
+        color: 'blue',
+        userId: key,
+        items: map.get(key) ?? [],
+      }))
       .sort((a, b) => a.title.localeCompare(b.title))
       .map((entry, index) => ({ ...entry, color: PERSON_COLORS[index % PERSON_COLORS.length] ?? 'blue' }));
   } else {
     out = labelsOf(column)
       .filter((label) => map.has(label.id))
-      .map((label) => ({ key: label.id, title: label.name, color: label.color, items: map.get(label.id) ?? [] }));
+      .map((label) => ({
+        key: label.id,
+        title: label.name,
+        color: label.color,
+        items: map.get(label.id) ?? [],
+      }));
   }
   const empty = map.get(EMPTY_BUCKET);
   return empty ? [...out, { key: EMPTY_BUCKET, title: emptyTitle, color: 'gray', items: empty }] : out;

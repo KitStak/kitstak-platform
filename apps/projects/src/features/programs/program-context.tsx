@@ -12,7 +12,13 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useProgram, useVariants } from '@/lib/hooks/use-programs';
 import type { StatusDTO } from '@/lib/types';
-import type { IsoDate, ProgramCapabilities, ProgramDetailDTO, UnitLabel, VariantDTO } from '@/lib/program-types';
+import type {
+  IsoDate,
+  ProgramCapabilities,
+  ProgramDetailDTO,
+  UnitLabel,
+  VariantDTO,
+} from '@/lib/program-types';
 
 export interface ProgramContextValue {
   readonly program: ProgramDetailDTO;
@@ -43,8 +49,16 @@ export interface ProgramProviderProps {
 }
 
 export function ProgramProvider({ initial, initialVariants, loadedAt, children }: ProgramProviderProps) {
-  const query = useProgram(initial.key, { initialData: initial, initialDataUpdatedAt: loadedAt, staleTime: 30_000 });
-  const variantsQuery = useVariants(initial.key, true, { initialData: initialVariants ? [...initialVariants] : undefined, initialDataUpdatedAt: loadedAt, staleTime: 30_000 });
+  const query = useProgram(initial.key, {
+    initialData: initial,
+    initialDataUpdatedAt: loadedAt,
+    staleTime: 30_000,
+  });
+  const variantsQuery = useVariants(initial.key, true, {
+    initialData: initialVariants ? [...initialVariants] : undefined,
+    initialDataUpdatedAt: loadedAt,
+    staleTime: 30_000,
+  });
   const program = query.data ?? initial;
   const variantList = variantsQuery.data;
   const value = useMemo<ProgramContextValue>(() => {

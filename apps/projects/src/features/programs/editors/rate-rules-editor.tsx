@@ -22,25 +22,49 @@ export interface RateRulesEditorProps {
   readonly className?: string;
 }
 
-export function RateRulesEditor({ axes, rules, onChange, ruleUse, conflicts = [], disabled, className }: RateRulesEditorProps) {
+export function RateRulesEditor({
+  axes,
+  rules,
+  onChange,
+  ruleUse,
+  conflicts = [],
+  disabled,
+  className,
+}: RateRulesEditorProps) {
   const usable = axes.filter((axis) => axis.values.length > 0);
-  const update = (id: string, patch: Partial<EditorRule>) => onChange(rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)));
+  const update = (id: string, patch: Partial<EditorRule>) =>
+    onChange(rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)));
   const add = () => {
     const axis = usable[usable.length - 1] ?? usable[0];
     const value = axis?.values[axis.values.length - 1];
     if (!axis || !value) return;
-    onChange([...rules, { id: localId('r'), attributeId: axis.id, valueId: value.id, op: 'add', amount: '' }]);
+    onChange([
+      ...rules,
+      { id: localId('r'), attributeId: axis.id, valueId: value.id, op: 'add', amount: '' },
+    ]);
   };
   return (
-    <section className={cn('flex flex-col gap-2', className)} aria-label="Rates by attribute" data-testid="rate-rules-editor">
-      {rules.length === 0 ? <p className="text-xs text-fg-muted">Add a rule to price every variant with one value the same way, like adding $0.25 to every XL.</p> : null}
+    <section
+      className={cn('flex flex-col gap-2', className)}
+      aria-label="Rates by attribute"
+      data-testid="rate-rules-editor"
+    >
+      {rules.length === 0 ? (
+        <p className="text-xs text-fg-muted">
+          Add a rule to price every variant with one value the same way, like adding $0.25 to every XL.
+        </p>
+      ) : null}
       <ul className="flex flex-col gap-1.5">
         {rules.map((rule) => {
           const axis = usable.find((entry) => entry.id === rule.attributeId) ?? usable[0];
           const problem = rateCellProblem(rule.op === 'add' ? rule.amount.replace(/^-/, '') : rule.amount);
           const uses = ruleUse?.get(rule.id) ?? 0;
           return (
-            <li key={rule.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-panel px-2.5 py-2" data-testid="rate-rule">
+            <li
+              key={rule.id}
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-panel px-2.5 py-2"
+              data-testid="rate-rule"
+            >
               <Select
                 aria-label="Attribute"
                 size="sm"
@@ -54,7 +78,15 @@ export function RateRulesEditor({ axes, rules, onChange, ruleUse, conflicts = []
                 className="w-32"
               />
               <span className="text-sm text-fg-secondary">is</span>
-              <Select aria-label="Value" size="sm" value={rule.valueId} disabled={disabled} onValueChange={(valueId) => update(rule.id, { valueId })} options={(axis?.values ?? []).map((value) => ({ value: value.id, label: value.label }))} className="w-36" />
+              <Select
+                aria-label="Value"
+                size="sm"
+                value={rule.valueId}
+                disabled={disabled}
+                onValueChange={(valueId) => update(rule.id, { valueId })}
+                options={(axis?.values ?? []).map((value) => ({ value: value.id, label: value.label }))}
+                className="w-36"
+              />
               <Select
                 aria-label="Add or set"
                 size="sm"
@@ -68,7 +100,12 @@ export function RateRulesEditor({ axes, rules, onChange, ruleUse, conflicts = []
                 className="w-24"
               />
               <span className="relative">
-                <span aria-hidden className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs text-fg-muted">$</span>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs text-fg-muted"
+                >
+                  $
+                </span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -85,21 +122,40 @@ export function RateRulesEditor({ axes, rules, onChange, ruleUse, conflicts = []
                 />
               </span>
               <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={ruleText(rule, axes)}>
-                {rule.amount.trim() && !problem ? `${uses} ${uses === 1 ? 'variant' : 'variants'}` : problem ?? 'Type an amount'}
+                {rule.amount.trim() && !problem
+                  ? `${uses} ${uses === 1 ? 'variant' : 'variants'}`
+                  : (problem ?? 'Type an amount')}
               </span>
-              <IconButton label="Remove rule" size="sm" icon={<Trash2 aria-hidden />} disabled={disabled} onClick={() => onChange(rules.filter((entry) => entry.id !== rule.id))} />
+              <IconButton
+                label="Remove rule"
+                size="sm"
+                icon={<Trash2 aria-hidden />}
+                disabled={disabled}
+                onClick={() => onChange(rules.filter((entry) => entry.id !== rule.id))}
+              />
             </li>
           );
         })}
       </ul>
       {conflicts.length ? (
-        <ul className="flex flex-col gap-1 rounded-md bg-danger-subtle px-3 py-2 text-xs text-danger-text" role="alert">
+        <ul
+          className="flex flex-col gap-1 rounded-md bg-danger-subtle px-3 py-2 text-xs text-danger-text"
+          role="alert"
+        >
           {[...new Set(conflicts)].slice(0, 5).map((message) => (
             <li key={message}>{message}</li>
           ))}
         </ul>
       ) : null}
-      <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />} onClick={add} disabled={disabled || usable.length === 0} className="w-fit" data-testid="rate-rule-add">
+      <Button
+        variant="ghost"
+        size="sm"
+        leadingIcon={<Plus aria-hidden />}
+        onClick={add}
+        disabled={disabled || usable.length === 0}
+        className="w-fit"
+        data-testid="rate-rule-add"
+      >
         Add a rule
       </Button>
     </section>

@@ -23,7 +23,15 @@ import { ruleHasLine } from '@/features/alerts/rule-kinds';
 import type { AlertDTO, AlertRuleDTO } from '@/lib/types';
 import { isUuid, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
-import { createAlertRule, marginLine, toRuleDTO, updateAlert, updateAlertRule, type AlertChange, type AlertRuleInput } from './alerts';
+import {
+  createAlertRule,
+  marginLine,
+  toRuleDTO,
+  updateAlert,
+  updateAlertRule,
+  type AlertChange,
+  type AlertRuleInput,
+} from './alerts';
 import { loadSettings } from './settings';
 
 /* ---------------------------------------------------------------- rules with quiet hours */
@@ -35,38 +43,64 @@ export interface AlertRuleFullInput extends AlertRuleInput {
 function cleanQuiet(quiet: QuietHours | null | undefined): QuietHours | null {
   if (!quiet) return null;
   const hasWindow = quiet.from !== quiet.to;
-  if (hasWindow && (!isClockTime(quiet.from) || !isClockTime(quiet.to))) throw invalid('Pick a start and an end time for quiet hours.', { quiet: 'Pick a start and an end time.' });
+  if (hasWindow && (!isClockTime(quiet.from) || !isClockTime(quiet.to)))
+    throw invalid('Pick a start and an end time for quiet hours.', {
+      quiet: 'Pick a start and an end time.',
+    });
   if (!hasWindow && !quiet.weekends) return null;
-  return hasWindow ? { from: quiet.from, to: quiet.to, weekends: Boolean(quiet.weekends) } : { from: '00:00', to: '00:00', weekends: true };
+  return hasWindow
+    ? { from: quiet.from, to: quiet.to, weekends: Boolean(quiet.weekends) }
+    : { from: '00:00', to: '00:00', weekends: true };
 }
 
 /** Writes the whole scope (filters plus quiet hours) of a rule. The stock update only knows the three filters. */
-async function writeScope(ctx: DomainContext, ruleId: string, scope: AlertRuleInput['scope'], quiet: QuietHours | null, canSeeMoney: boolean): Promise<AlertRuleDTO> {
+async function writeScope(
+  ctx: DomainContext,
+  ruleId: string,
+  scope: AlertRuleInput['scope'],
+  quiet: QuietHours | null,
+  canSeeMoney: boolean,
+): Promise<AlertRuleDTO> {
   const next: Record<string, unknown> = {};
   for (const key of ['clientId', 'jobTypeId', 'siteId'] as const) {
     const value = scope?.[key];
     if (value && isUuid(value)) next[key] = value;
   }
   if (quiet) next.quiet = quiet;
-  const [row] = await db.update(alertRules).set({ scope: next, updatedAt: new Date() }).where(and(eq(alertRules.orgId, ctx.orgId), eq(alertRules.id, ruleId), isNull(alertRules.deletedAt))).returning();
+  const [row] = await db
+    .update(alertRules)
+    .set({ scope: next, updatedAt: new Date() })
+    .where(and(eq(alertRules.orgId, ctx.orgId), eq(alertRules.id, ruleId), isNull(alertRules.deletedAt)))
+    .returning();
   if (!row) throw notFound('That rule');
   return toRuleDTO(row, canSeeMoney);
 }
 
 /** Creates or changes a rule, quiet hours included. One call for the rule editor. */
-export const saveAlertRuleFull = scoped(async function saveAlertRuleFull(ctx: DomainContext, input: AlertRuleFullInput & { id?: string | null }): Promise<AlertRuleDTO> {
+export const saveAlertRuleFull = scoped(async function saveAlertRuleFull(
+  ctx: DomainContext,
+  input: AlertRuleFullInput & { id?: string | null },
+): Promise<AlertRuleDTO> {
   const access = await requirePulse(ctx, 'alert:manage');
   const quiet = cleanQuiet(input.quiet);
   const { id, quiet: _quiet, ...rule } = input;
   void _quiet;
   const saved = id ? await updateAlertRule(ctx, id, rule) : await createAlertRule(ctx, rule);
-  return writeScope(ctx, saved.id, input.scope ?? (saved.scope as AlertRuleInput['scope']), quiet, access.seesMoney);
+  return writeScope(
+    ctx,
+    saved.id,
+    input.scope ?? (saved.scope as AlertRuleInput['scope']),
+    quiet,
+    access.seesMoney,
+  );
 });
 
 /* ---------------------------------------------------------------- inbox */
 
 /** How many alerts sit in each inbox tab. */
-export const countAlertsByStatus = scoped(async function countAlertsByStatus(ctx: DomainContext): Promise<Readonly<Record<AlertStatus, number>> & { readonly mine: number }> {
+export const countAlertsByStatus = scoped(async function countAlertsByStatus(
+  ctx: DomainContext,
+): Promise<Readonly<Record<AlertStatus, number>> & { readonly mine: number }> {
   await requirePulse(ctx, 'pulse:read');
   const found = await rows<{ status: AlertStatus; n: number; mine: number }>(
     db,
@@ -81,8 +115,15 @@ export const countAlertsByStatus = scoped(async function countAlertsByStatus(ctx
 });
 
 /** The same change on many alerts. Each one is its own small transaction, so one stale row never blocks the rest. */
-export const bulkUpdateAlerts = scoped(async function bulkUpdateAlerts(ctx: DomainContext, alertIds: readonly string[], change: AlertChange): Promise<{ updated: AlertDTO[]; failed: number }> {
-  await requirePulse(ctx, change.action === 'assign' || change.action === 'link_task' ? 'alert:manage' : 'production:log');
+export const bulkUpdateAlerts = scoped(async function bulkUpdateAlerts(
+  ctx: DomainContext,
+  alertIds: readonly string[],
+  change: AlertChange,
+): Promise<{ updated: AlertDTO[]; failed: number }> {
+  await requirePulse(
+    ctx,
+    change.action === 'assign' || change.action === 'link_task' ? 'alert:manage' : 'production:log',
+  );
   const ids = [...new Set(alertIds)].filter(isUuid).slice(0, 500);
   if (ids.length === 0) throw invalid('Pick at least one alert.');
   const updated: AlertDTO[] = [];
@@ -94,7 +135,8 @@ export const bulkUpdateAlerts = scoped(async function bulkUpdateAlerts(ctx: Doma
       failed += 1;
     }
   }
-  if (updated.length === 0) throw invalid('None of those alerts could be changed. Refresh the page and try again.');
+  if (updated.length === 0)
+    throw invalid('None of those alerts could be changed. Refresh the page and try again.');
   return { updated, failed };
 });
 
@@ -171,14 +213,31 @@ interface DayWork {
 
 const pct = (bp: number): string => `${Math.round(bp / 100)}%`;
 const usd = (cents: number): string => formatMoneyWhole(Math.round(cents));
-const REPLAYED: readonly string[] = ['job_losing', 'job_at_risk', 'margin_below', 'labor_over_budget', 'material_over_budget', 'productivity_below', 'no_entry_days', 'unbilled_above', 'missing_hours', 'missing_rate', 'client_margin_below', 'vas_margin_below', 'missing_time_above'];
+const REPLAYED: readonly string[] = [
+  'job_losing',
+  'job_at_risk',
+  'margin_below',
+  'labor_over_budget',
+  'material_over_budget',
+  'productivity_below',
+  'no_entry_days',
+  'unbilled_above',
+  'missing_hours',
+  'missing_rate',
+  'client_margin_below',
+  'vas_margin_below',
+  'missing_time_above',
+];
 
 /**
  * What a rule would have told you over the last 30 days. A hit is counted on the day a condition
  * turns true (not on every day it stays true), the same way a live alert is one alert while its
  * condition lasts.
  */
-export const previewAlertRule = scoped(async function previewAlertRule(ctx: DomainContext, input: RulePreviewInput): Promise<RulePreviewDTO> {
+export const previewAlertRule = scoped(async function previewAlertRule(
+  ctx: DomainContext,
+  input: RulePreviewInput,
+): Promise<RulePreviewDTO> {
   const access = await requirePulse(ctx, 'alert:manage');
   if (!(ALERT_KINDS as readonly string[]).includes(input.kind)) throw invalid('Pick what the rule watches.');
   const settings = await loadSettings(ctx.orgId);
@@ -187,13 +246,26 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
   const days: string[] = Array.from({ length: 30 }, (_, index) => addDays(from, index));
   const dayIndex = new Map(days.map((day, index) => [day, index]));
   const money = access.seesMoney;
-  let typedLine = input.threshold === null || input.threshold === undefined || input.threshold === '' ? null : input.threshold;
+  let typedLine =
+    input.threshold === null || input.threshold === undefined || input.threshold === ''
+      ? null
+      : input.threshold;
   if (!money && ruleHasLine(input.kind)) {
     // A reader without money cannot try out a line. For a saved rule the preview uses the stored
     // line, which stays on the server; the answer below never names it.
-    if (typedLine !== null) throw forbidden('Your Pulse role does not include money, so you cannot set the line of this rule. Ask an admin of your workspace.');
+    if (typedLine !== null)
+      throw forbidden(
+        'Your Pulse role does not include money, so you cannot set the line of this rule. Ask an admin of your workspace.',
+      );
     const ruleId = input.ruleId && isUuid(input.ruleId) ? input.ruleId : null;
-    const [saved] = ruleId ? await db.select({ threshold: alertRules.threshold, kind: alertRules.kind }).from(alertRules).where(and(eq(alertRules.orgId, ctx.orgId), eq(alertRules.id, ruleId), isNull(alertRules.deletedAt))) : [];
+    const [saved] = ruleId
+      ? await db
+          .select({ threshold: alertRules.threshold, kind: alertRules.kind })
+          .from(alertRules)
+          .where(
+            and(eq(alertRules.orgId, ctx.orgId), eq(alertRules.id, ruleId), isNull(alertRules.deletedAt)),
+          )
+      : [];
     typedLine = saved && saved.kind === input.kind ? saved.threshold : null;
   }
   const threshold = typedLine === null ? null : Number(typedLine);
@@ -218,7 +290,13 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
 
   if (!REPLAYED.includes(input.kind)) {
     const ruleId = input.ruleId && isUuid(input.ruleId) ? input.ruleId : null;
-    const found = await rows<{ d: string; kind: string; params: Record<string, unknown>; url: string | null; status: string }>(
+    const found = await rows<{
+      d: string;
+      kind: string;
+      params: Record<string, unknown>;
+      url: string | null;
+      status: string;
+    }>(
       db,
       sql`SELECT to_char((first_seen_at AT TIME ZONE ${settings.timezone})::date, 'YYYY-MM-DD') AS d, kind, params, url, status
             FROM pulse.alerts WHERE org_id = ${ctx.orgId} AND kind = ${input.kind} ${ruleId ? sql`AND rule_id = ${ruleId}` : sql``}
@@ -230,11 +308,21 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
       hit(row.d, words.title, words.body, row.url, false);
       if (row.status === 'open' || row.status === 'snoozed') activeToday += 1;
     }
-    return { from, to: today, basis: 'history', total: hits.length, activeToday, hits: hits.slice(0, 60), perDay, note: 'This kind of rule looks at how things stand right now, so it cannot be replayed day by day. These are the alerts it really raised in the last 30 days.' };
+    return {
+      from,
+      to: today,
+      basis: 'history',
+      total: hits.length,
+      activeToday,
+      hits: hits.slice(0, 60),
+      perDay,
+      note: 'This kind of rule looks at how things stand right now, so it cannot be replayed day by day. These are the alerts it really raised in the last 30 days.',
+    };
   }
 
   if (input.kind === 'client_margin_below' || input.kind === 'vas_margin_below') {
-    if (threshold === null) throw invalid('Type the margin the rule should watch for.', { threshold: 'Type a percent, like 15.' });
+    if (threshold === null)
+      throw invalid('Type the margin the rule should watch for.', { threshold: 'Type a percent, like 15.' });
     const byClient = input.kind === 'client_margin_below';
     const found = await rows<{ id: string; name: string; d: string; revenue: string; cost: string }>(
       db,
@@ -270,7 +358,11 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
         }
         if (!(revenue > 0)) return null;
         const marginBp = Math.round(((revenue - cost) / revenue) * 10000);
-        return marginBp < bp ? (money ? `Margin over the 30 days before was ${pct(marginBp)}. Your line is ${pct(bp)}.` : 'Margin was under your line.') : null;
+        return marginBp < bp
+          ? money
+            ? `Margin over the 30 days before was ${pct(marginBp)}. Your line is ${pct(bp)}.`
+            : 'Margin was under your line.'
+          : null;
       });
       edges(series, group.name, byClient ? `/clients/${id}` : `/services/${id}`);
     }
@@ -278,8 +370,13 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
   }
 
   if (input.kind === 'missing_time_above') {
-    const found = await rows<{ d: string; cents: string; hours: string }>(db, sql`SELECT to_char(work_date, 'YYYY-MM-DD') AS d, sum(missing_cents)::text AS cents, sum(missing_hours)::text AS hours FROM pulse.company_days WHERE org_id = ${ctx.orgId} AND work_date >= ${startOfMonth(from)}::date AND work_date <= ${today}::date GROUP BY work_date`);
-    const byDay = new Map(found.map((row) => [row.d, { cents: Number(row.cents), hours: Number(row.hours) }]));
+    const found = await rows<{ d: string; cents: string; hours: string }>(
+      db,
+      sql`SELECT to_char(work_date, 'YYYY-MM-DD') AS d, sum(missing_cents)::text AS cents, sum(missing_hours)::text AS hours FROM pulse.company_days WHERE org_id = ${ctx.orgId} AND work_date >= ${startOfMonth(from)}::date AND work_date <= ${today}::date GROUP BY work_date`,
+    );
+    const byDay = new Map(
+      found.map((row) => [row.d, { cents: Number(row.cents), hours: Number(row.hours) }]),
+    );
     const limit = (threshold ?? 0) * 100;
     const series = days.map((day) => {
       let cents = 0;
@@ -291,7 +388,11 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
           hours += cell.hours;
         }
       }
-      return cents > limit && hours > 0 ? (money ? `${usd(cents)} of paid time that month was not on a job or a reason.` : `${Math.round(hours)} paid hours that month were not on a job or a reason.`) : null;
+      return cents > limit && hours > 0
+        ? money
+          ? `${usd(cents)} of paid time that month was not on a job or a reason.`
+          : `${Math.round(hours)} paid hours that month were not on a job or a reason.`
+        : null;
     });
     // A new month starts a new count, so each month can raise it once.
     edges(series, 'Paid time not on any job', '/labor?tab=time');
@@ -374,34 +475,54 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
       const share = planUnits > 0 ? Math.min(1, sum.units / planUnits) : null;
       switch (input.kind) {
         case 'job_losing':
-          return sum.revenue > 0 && sum.cost > sum.revenue ? (money ? `Cost had passed revenue by ${usd(sum.cost - sum.revenue)}.` : 'Cost had passed revenue.') : null;
+          return sum.revenue > 0 && sum.cost > sum.revenue
+            ? money
+              ? `Cost had passed revenue by ${usd(sum.cost - sum.revenue)}.`
+              : 'Cost had passed revenue.'
+            : null;
         case 'job_at_risk':
-          return marginBp !== null && marginBp >= 0 && marginBp < target - settings.atRiskGapBp ? (money ? `Margin was ${pct(marginBp)} against a ${pct(target)} target.` : 'Margin was well under the target.') : null;
+          return marginBp !== null && marginBp >= 0 && marginBp < target - settings.atRiskGapBp
+            ? money
+              ? `Margin was ${pct(marginBp)} against a ${pct(target)} target.`
+              : 'Margin was well under the target.'
+            : null;
         case 'margin_below':
           if (threshold === null) return null;
           {
             const line = marginLine(Math.round(threshold * 100), job.own_target_bp);
             if (marginBp === null || marginBp >= line.bp) return null;
-            if (line.from === 'job') return money ? `Margin was ${pct(marginBp)}. This job's own target is ${pct(line.bp)}.` : "Margin was under the job's own target.";
-            return money ? `Margin was ${pct(marginBp)}. Your line is ${pct(line.bp)}.` : 'Margin was under your line.';
+            if (line.from === 'job')
+              return money
+                ? `Margin was ${pct(marginBp)}. This job's own target is ${pct(line.bp)}.`
+                : "Margin was under the job's own target.";
+            return money
+              ? `Margin was ${pct(marginBp)}. Your line is ${pct(line.bp)}.`
+              : 'Margin was under your line.';
           }
         case 'labor_over_budget': {
           const plan = Number(job.plan_labor ?? 0);
           if (!(plan > 0) || share === null || share <= 0) return null;
           const over = sum.labor / (plan * share) - 1;
-          return over * 10000 > settings.laborWatchOverBp ? `Labor was ${Math.round(over * 100)}% over the plan for the work done.` : null;
+          return over * 10000 > settings.laborWatchOverBp
+            ? `Labor was ${Math.round(over * 100)}% over the plan for the work done.`
+            : null;
         }
         case 'material_over_budget': {
           const plan = Number(job.plan_material ?? 0);
           if (!(plan > 0) || share === null || share <= 0) return null;
           const over = sum.material / (plan * share) - 1;
-          return over * 10000 > settings.materialWatchOverBp ? `Material was ${Math.round(over * 100)}% over the plan for the work done.` : null;
+          return over * 10000 > settings.materialWatchOverBp
+            ? `Material was ${Math.round(over * 100)}% over the plan for the work done.`
+            : null;
         }
         case 'productivity_below': {
           const standard = Number(job.standard_uph ?? 0);
-          if (!work || !(standard > 0) || !(Number(work.pace_hours) > 0) || !(Number(work.units) > 0)) return null;
+          if (!work || !(standard > 0) || !(Number(work.pace_hours) > 0) || !(Number(work.units) > 0))
+            return null;
           const uph = Number(work.units) / Number(work.pace_hours);
-          return uph * 10000 < standard * settings.productivityRiskBp ? `The crew made ${Math.round(uph)} units per person per hour. The target pace is ${Math.round(standard)}.` : null;
+          return uph * 10000 < standard * settings.productivityRiskBp
+            ? `The crew made ${Math.round(uph)} units per person per hour. The target pace is ${Math.round(standard)}.`
+            : null;
         }
         case 'no_entry_days': {
           if (!open || job.status !== 'active' || !isWorkDay(day, workingDays)) return null;
@@ -412,11 +533,20 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
         }
         case 'unbilled_above': {
           const notBilled = sum.revenue - sum.billed;
-          if (!(notBilled > unbilledLimit) || !lastEntry || lastEntry > addDays(day, -settings.unbilledAlertDays)) return null;
-          return money ? `${usd(notBilled)} of finished work was not on an invoice.` : 'Finished work was not on an invoice.';
+          if (
+            !(notBilled > unbilledLimit) ||
+            !lastEntry ||
+            lastEntry > addDays(day, -settings.unbilledAlertDays)
+          )
+            return null;
+          return money
+            ? `${usd(notBilled)} of finished work was not on an invoice.`
+            : 'Finished work was not on an invoice.';
         }
         case 'missing_hours':
-          return work && Number(work.units) > 0 && Number(work.confirmed_hours) === 0 ? 'Units were logged with no hours.' : null;
+          return work && Number(work.units) > 0 && Number(work.confirmed_hours) === 0
+            ? 'Units were logged with no hours.'
+            : null;
         case 'missing_rate':
           return work && work.needs_rate > 0 ? 'Hours were logged with no labor rate.' : null;
         default:
@@ -426,13 +556,25 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
     edges(series, label, url);
   }
   return finish(
-    input.kind === 'missing_hours' || input.kind === 'missing_rate' || input.kind === 'no_entry_days' || input.kind === 'productivity_below'
+    input.kind === 'missing_hours' ||
+      input.kind === 'missing_rate' ||
+      input.kind === 'no_entry_days' ||
+      input.kind === 'productivity_below'
       ? 'Worked out day by day from the work log.'
       : "Worked out day by day from each job's real revenue and cost so far. Live alerts also look at the projected finish, so they can speak up a little earlier.",
   );
 
   function finish(note: string): RulePreviewDTO {
     hits.sort((a, b) => (a.date === b.date ? a.label.localeCompare(b.label) : a.date < b.date ? 1 : -1));
-    return { from, to: today, basis: 'replay', total: hits.length, activeToday, hits: hits.slice(0, 60), perDay, note };
+    return {
+      from,
+      to: today,
+      basis: 'replay',
+      total: hits.length,
+      activeToday,
+      hits: hits.slice(0, 60),
+      perDay,
+      note,
+    };
   }
 });

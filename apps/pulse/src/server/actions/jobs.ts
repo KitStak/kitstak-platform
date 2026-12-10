@@ -39,8 +39,19 @@ export async function createJobAction(input: CreateJobActionInput) {
 }
 
 const quickAddSchema = z
-  .object({ clientId: uuid.nullable().optional(), clientName: z.string().trim().max(200).nullable().optional(), createClient: z.boolean().optional(), name: name(200), plannedUnits: quantity.nullable().optional(), unitPrice: unitPrice.nullable().optional(), siteId: uuid.nullable().optional() })
-  .refine((data) => Boolean(data.clientId) || Boolean(data.clientName), { message: 'Pick a client or type a new client name.', path: ['clientId'] });
+  .object({
+    clientId: uuid.nullable().optional(),
+    clientName: z.string().trim().max(200).nullable().optional(),
+    createClient: z.boolean().optional(),
+    name: name(200),
+    plannedUnits: quantity.nullable().optional(),
+    unitPrice: unitPrice.nullable().optional(),
+    siteId: uuid.nullable().optional(),
+  })
+  .refine((data) => Boolean(data.clientId) || Boolean(data.clientName), {
+    message: 'Pick a client or type a new client name.',
+    path: ['clientId'],
+  });
 export type QuickAddJobActionInput = z.input<typeof quickAddSchema>;
 /** The quick add row: client, job name, units, price per unit. Active at once, General job type, quote from the price. */
 export async function quickAddJobAction(input: QuickAddJobActionInput) {
@@ -57,13 +68,26 @@ export async function setJobStatusAction(input: z.input<typeof statusSchema>) {
   return runAction(setJobStatusOperation.schema, input, setJobStatusOperation.run);
 }
 
-const bulkSchema = z.object({ jobIds: z.array(uuid).min(1).max(500), status: jobStatus.optional(), ownerId: uuid.nullable().optional(), archived: z.boolean().optional() });
+const bulkSchema = z.object({
+  jobIds: z.array(uuid).min(1).max(500),
+  status: jobStatus.optional(),
+  ownerId: uuid.nullable().optional(),
+  archived: z.boolean().optional(),
+});
 /** Bulk actions of the Jobs page. Jobs that cannot change are listed in `failed`. */
 export async function bulkUpdateJobsAction(input: z.input<typeof bulkSchema>) {
-  return runAction(bulkSchema, input, (data, ctx) => bulkUpdateJobs(ctx, data.jobIds, { status: data.status, ownerId: data.ownerId, archived: data.archived }));
+  return runAction(bulkSchema, input, (data, ctx) =>
+    bulkUpdateJobs(ctx, data.jobIds, { status: data.status, ownerId: data.ownerId, archived: data.archived }),
+  );
 }
 
-const duplicateSchema = z.object({ jobId: uuid, name: z.string().trim().max(200).nullable().optional(), withPlans: z.boolean().optional(), startDate: nullableDate.optional(), dueDate: nullableDate.optional() });
+const duplicateSchema = z.object({
+  jobId: uuid,
+  name: z.string().trim().max(200).nullable().optional(),
+  withPlans: z.boolean().optional(),
+  startDate: nullableDate.optional(),
+  dueDate: nullableDate.optional(),
+});
 /** "Copy this job". */
 export async function duplicateJobAction(input: z.input<typeof duplicateSchema>) {
   return runAction(duplicateSchema, input, (data, ctx) => duplicateJob(ctx, data.jobId, data));
@@ -81,7 +105,9 @@ const deleteJobSchema = z.object({ jobId: uuid, revalidate: z.boolean().optional
  * screen would turn into "not found" before the client can move to the jobs list.
  */
 export async function deleteJobAction(input: z.input<typeof deleteJobSchema>) {
-  return runAction(deleteJobSchema, input, (data, ctx) => deleteJob(ctx, data.jobId), { revalidate: input?.revalidate !== false });
+  return runAction(deleteJobSchema, input, (data, ctx) => deleteJob(ctx, data.jobId), {
+    revalidate: input?.revalidate !== false,
+  });
 }
 export async function restoreJobAction(input: z.input<typeof jobIdSchema>) {
   return runAction(jobIdSchema, input, (data, ctx) => restoreJob(ctx, data.jobId));
@@ -106,7 +132,9 @@ export async function addJobLinkAction(input: z.input<typeof addLinkSchema>) {
 const linkProgramSchema = z.object({ jobId: uuid, programId: uuid, moveTypedUnits: z.boolean().optional() });
 /** Links a KitStak program to the job (a `bills_to` edge plus its mirror), after the checks. */
 export async function linkProgramAction(input: z.input<typeof linkProgramSchema>) {
-  return runAction(linkProgramSchema, input, (data, ctx) => linkProgramToJob(ctx, data.jobId, data.programId, { moveTypedUnits: data.moveTypedUnits }));
+  return runAction(linkProgramSchema, input, (data, ctx) =>
+    linkProgramToJob(ctx, data.jobId, data.programId, { moveTypedUnits: data.moveTypedUnits }),
+  );
 }
 
 const linkIdSchema = z.object({ linkId: uuid });

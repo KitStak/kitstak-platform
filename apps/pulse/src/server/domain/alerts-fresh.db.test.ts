@@ -31,23 +31,40 @@ describe.skipIf(!ready)('margin alerts use the job target and follow the numbers
   let ruleId: string;
 
   const marginAlerts = async () =>
-    (await domain.listAlerts(owner, { status: 'open' })).filter((alert) => alert.kind === 'margin_below').map((alert) => ({ job: alert.entityLabel?.split(' ')[0], body: alert.body }));
+    (await domain.listAlerts(owner, { status: 'open' }))
+      .filter((alert) => alert.kind === 'margin_below')
+      .map((alert) => ({ job: alert.entityLabel?.split(' ')[0], body: alert.body }));
 
   const setMargin = async (jobId: string, bp: number) =>
-    org.query(`update pulse.job_stats set projected_margin_bp = $2, computed_at = clock_timestamp() where job_id = $1`, [jobId, bp]);
+    org.query(
+      `update pulse.job_stats set projected_margin_bp = $2, computed_at = clock_timestamp() where job_id = $1`,
+      [jobId, bp],
+    );
 
   beforeAll(async () => {
     org = await createTestOrg('pulse-alerts-fresh');
     owner = await org.member('owner', 'Alerts Owner');
     const client = await domain.createClient(owner, { name: 'Lumen Skincare' });
-    const a = await domain.createJob(owner, { name: 'Serum kits', clientId: client.id, status: 'active', unitPrice: '2.0000' });
-    const b = await domain.createJob(owner, { name: 'Gift boxes', clientId: client.id, status: 'active', unitPrice: '2.0000' });
+    const a = await domain.createJob(owner, {
+      name: 'Serum kits',
+      clientId: client.id,
+      status: 'active',
+      unitPrice: '2.0000',
+    });
+    const b = await domain.createJob(owner, {
+      name: 'Gift boxes',
+      clientId: client.id,
+      status: 'active',
+      unitPrice: '2.0000',
+    });
     ownTarget = { id: a.id, number: a.number };
     ruleOnly = { id: b.id, number: b.number };
     await org.query(`update pulse.jobs set target_margin_bp = 4000 where id = $1`, [ownTarget.id]);
     // Only the rule under test speaks: the starter rules would raise their own alerts on these numbers.
     await org.query(`update pulse.alert_rules set enabled = false where org_id = $1`, [org.orgId]);
-    ruleId = (await domain.createAlertRule(owner, { name: 'Margin under 15%', kind: 'margin_below', threshold: '15' })).id;
+    ruleId = (
+      await domain.createAlertRule(owner, { name: 'Margin under 15%', kind: 'margin_below', threshold: '15' })
+    ).id;
     await setMargin(ownTarget.id, 2500);
     await setMargin(ruleOnly.id, 2500);
     await domain.evaluateAlerts(owner);
@@ -61,7 +78,10 @@ describe.skipIf(!ready)('margin alerts use the job target and follow the numbers
     const found = await marginAlerts();
     expect(found.map((alert) => alert.job)).toEqual([ownTarget.number]);
     expect(found[0]?.body).toBe("Margin is heading for 25%. This job's own target is 40%.");
-    const [stored] = await org.query<{ params: Record<string, unknown> }>(`select params from pulse.alerts where rule_id = $1 and entity_id = $2`, [ruleId, ownTarget.id]);
+    const [stored] = await org.query<{ params: Record<string, unknown> }>(
+      `select params from pulse.alerts where rule_id = $1 and entity_id = $2`,
+      [ruleId, ownTarget.id],
+    );
     expect(stored?.params).toMatchObject({ thresholdBp: 4000, ruleThresholdBp: 1500, lineFrom: 'job' });
   });
 
@@ -69,7 +89,9 @@ describe.skipIf(!ready)('margin alerts use the job target and follow the numbers
     await setMargin(ruleOnly.id, 1000);
     const found = await marginAlerts();
     expect(found.map((alert) => alert.job).sort()).toEqual([ownTarget.number, ruleOnly.number].sort());
-    expect(found.find((alert) => alert.job === ruleOnly.number)?.body).toBe('Margin is heading for 10%. Alert below 15%, target 30%.');
+    expect(found.find((alert) => alert.job === ruleOnly.number)?.body).toBe(
+      'Margin is heading for 10%. Alert below 15%, target 30%.',
+    );
   });
 
   it('clears on the next load once the numbers recover, with no Check now', async () => {

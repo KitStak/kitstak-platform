@@ -67,18 +67,25 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     expect(pivot.total.profitCents).toBe(profit.total.profitCents);
     expect(pivot.total.revenueCents).toBe(profit.total.revenueCents);
     expect(pivot.total.costCents).toBe(profit.total.costCents);
-    for (const row of profit.rows) expect(pivot.rowTotals[row.key]?.profitCents, `client ${row.label}`).toBe(row.profitCents);
-    for (const row of byWeek.rows) expect(pivot.colTotals[row.key]?.profitCents, `week ${row.key}`).toBe(row.profitCents);
+    for (const row of profit.rows)
+      expect(pivot.rowTotals[row.key]?.profitCents, `client ${row.label}`).toBe(row.profitCents);
+    for (const row of byWeek.rows)
+      expect(pivot.colTotals[row.key]?.profitCents, `week ${row.key}`).toBe(row.profitCents);
     // Cells of a row add up to its total.
     for (const row of pivot.rows) {
-      const sum = Object.values(pivot.cells[row.key] ?? {}).reduce((total, cell) => total + (cell.profitCents ?? 0), 0);
+      const sum = Object.values(pivot.cells[row.key] ?? {}).reduce(
+        (total, cell) => total + (cell.profitCents ?? 0),
+        0,
+      );
       expect(sum, `cells of ${row.label}`).toBe(pivot.rowTotals[row.key]?.profitCents);
     }
     expect(profit.rows.length).toBeGreaterThan(0);
   });
 
   it('pivot refuses the same grouping twice and hides money from a reader without it', async () => {
-    await expect(getProfitPivot(owner, 'client', 'client', range)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(getProfitPivot(owner, 'client', 'client', range)).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
     const hidden = await getProfitPivot(viewer, 'client', 'month', range);
     expect(hidden.moneyHidden).toBe(true);
     expect(hidden.total.profitCents).toBeNull();
@@ -90,7 +97,9 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     const job = profit.rows.find((row) => row.key !== 'none' && (row.revenueCents ?? 0) > 0)!;
     const entries = await listProfitEntries(owner, { ...range, jobId: job.key, limit: 2000 });
     expect(entries.truncated).toBe(false);
-    const totals = sumFacts(entries.rows.map((row) => ({ kind: row.kind, amountCents: row.amountCents ?? 0 })));
+    const totals = sumFacts(
+      entries.rows.map((row) => ({ kind: row.kind, amountCents: row.amountCents ?? 0 })),
+    );
     expect(Number(totals.revenueCents)).toBe(job.revenueCents);
     expect(Number(totals.laborCents)).toBe(job.laborCents);
     expect(Number(totals.materialCents)).toBe(job.materialCents);
@@ -104,21 +113,31 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
   it('explain: the lines hold the same figures as getProfit, and the total line is the answer', async () => {
     const profit = await getProfit(owner, 'month', range);
     const total = profit.total;
-    const answer = async (metric: string) => (await explain(owner, metric, range)).lines.find((line) => line.op === 'total')?.value;
+    const answer = async (metric: string) =>
+      (await explain(owner, metric, range)).lines.find((line) => line.op === 'total')?.value;
     expect(await answer('revenue')).toBe(total.revenueCents);
     expect(await answer('cost')).toBe(total.costCents);
     expect(await answer('profit')).toBe(total.profitCents);
     expect(await answer('labor')).toBe(total.laborCents);
     const margin = await explain(owner, 'margin', range);
     expect(margin.title).toBe('Job margin');
-    expect(margin.lines.find((line) => line.op === 'total')).toMatchObject({ label: 'Job margin', value: total.marginBp });
+    expect(margin.lines.find((line) => line.op === 'total')).toMatchObject({
+      label: 'Job margin',
+      value: total.marginBp,
+    });
     // The margin before time not on a job is a note inside "How we got this", not a headline of its own.
-    expect(margin.lines[margin.lines.length - 1]).toMatchObject({ label: 'Before time not on a job', op: 'note', value: total.marginBeforeSharedBp });
+    expect(margin.lines[margin.lines.length - 1]).toMatchObject({
+      label: 'Before time not on a job',
+      op: 'note',
+      value: total.marginBeforeSharedBp,
+    });
     expect(margin.formula.length).toBeGreaterThan(10);
     expect(margin.links.length).toBeGreaterThan(0);
     const labor = await explain(owner, 'labor', range);
     // An owner sees how the hour splits; the split adds back up to labor cost.
-    const notes = labor.lines.filter((line) => line.op === 'note').reduce((sum, line) => sum + (line.value ?? 0), 0);
+    const notes = labor.lines
+      .filter((line) => line.op === 'note')
+      .reduce((sum, line) => sum + (line.value ?? 0), 0);
     expect(notes).toBe(total.laborCents);
     await expect(explain(owner, 'not_a_metric', range)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
@@ -138,12 +157,24 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
       const report = await buildReport(owner, info.slug, range);
       expect(report.slug).toBe(info.slug);
       expect(report.columns.length, info.slug).toBeGreaterThan(2);
-      for (const row of report.rows.slice(0, 20)) for (const key of Object.keys(row.cells)) expect(report.columns.some((column) => column.key === key), `${info.slug} has a cell with no column: ${key}`).toBe(true);
+      for (const row of report.rows.slice(0, 20))
+        for (const key of Object.keys(row.cells))
+          expect(
+            report.columns.some((column) => column.key === key),
+            `${info.slug} has a cell with no column: ${key}`,
+          ).toBe(true);
       const csv = parseCsv(reportToCsv(report));
       expect(csv.rows.length, `${info.slug} csv rows`).toBe(report.rows.length + (report.total ? 1 : 0));
       expect(csv.headers.length, `${info.slug} csv columns`).toBe(report.columns.length);
     }
-    for (const slug of ['job-profit', 'profit-by-client', 'profit-by-job-type', 'profit-by-service', 'profit-by-site', 'monthly-profit-and-loss']) {
+    for (const slug of [
+      'job-profit',
+      'profit-by-client',
+      'profit-by-job-type',
+      'profit-by-service',
+      'profit-by-site',
+      'monthly-profit-and-loss',
+    ]) {
       const report = await buildReport(owner, slug, range);
       expect(report.total?.profit, slug).toBe(profit.total.profitCents);
       expect(report.total?.revenue, slug).toBe(profit.total.revenueCents);
@@ -154,7 +185,16 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     const why = await buildReport(owner, 'why-profit-changed', range);
     if (why.total) {
       // The bars sum exactly to the change.
-      const bars = ['volume', 'price', 'labor_rate', 'labor_efficiency', 'scrap', 'material', 'shared', 'other'].reduce((sum, key) => sum + ((why.total?.[key] as number | null) ?? 0), 0);
+      const bars = [
+        'volume',
+        'price',
+        'labor_rate',
+        'labor_efficiency',
+        'scrap',
+        'material',
+        'shared',
+        'other',
+      ].reduce((sum, key) => sum + ((why.total?.[key] as number | null) ?? 0), 0);
       expect(bars).toBe(why.total.total);
       expect((why.total.start as number) + (why.total.total as number)).toBe(why.total.end);
     }
@@ -163,7 +203,13 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
   it('job profit report: costs put on a client with no job get their own row, stay out of the ranking and drill to their entries', async () => {
     const [client] = await listClients(owner);
     // A chargeback far bigger than any job's loss: it must not show up as the worst "job".
-    await saveCost(owner, { clientId: client!.id, costDate: range.to, category: 'freight', amountCents: 98_765_400, note: 'Chargeback' });
+    await saveCost(owner, {
+      clientId: client!.id,
+      costDate: range.to,
+      category: 'freight',
+      amountCents: 98_765_400,
+      note: 'Chargeback',
+    });
     const profit = await getProfit(owner, 'job', range);
     const none = profit.rows.find((row) => row.key === 'none')!;
     const report = await buildReport(owner, 'job-profit', range);
@@ -176,22 +222,33 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     expect(last.cells).toMatchObject({ job: label, profit: none.profitCents });
     const jobs = report.rows.slice(0, -1);
     expect(jobs.every((row) => row.id !== 'none' && typeof row.href === 'string')).toBe(true);
-    expect(jobs.map((row) => row.cells.profit)).toEqual([...jobs.map((row) => row.cells.profit as number)].sort((a, b) => b - a));
+    expect(jobs.map((row) => row.cells.profit)).toEqual(
+      [...jobs.map((row) => row.cells.profit as number)].sort((a, b) => b - a),
+    );
     // The ranking chart holds jobs only, so its worst bar is a real job.
     expect(report.chart!.labels).not.toContain(label);
     expect(report.chart!.labels.length).toBe(Math.min(12, jobs.length));
     expect(Math.min(...(report.chart!.series[0]!.values as number[]))).toBeGreaterThan(none.profitCents!);
     // The total still counts it, so the report matches the Profit page.
     expect(report.total?.profit).toBe(profit.total.profitCents);
-    expect(report.rows.reduce((sum, row) => sum + (row.cells.profit as number), 0)).toBe(profit.total.profitCents);
+    expect(report.rows.reduce((sum, row) => sum + (row.cells.profit as number), 0)).toBe(
+      profit.total.profitCents,
+    );
     // The drill down gives exactly the rows behind the number.
     const entries = await listProfitEntries(owner, { ...range, noJob: true, limit: 2000 });
     expect(entries.rows.length).toBeGreaterThan(0);
     expect(entries.rows.every((row) => row.jobId === null)).toBe(true);
-    expect(entries.rows.some((row) => row.note === 'Chargeback' && row.amountCents === 98_765_400)).toBe(true);
-    const net = entries.rows.reduce((sum, row) => sum + (row.kind.startsWith('revenue') ? 1 : -1) * (row.amountCents ?? 0), 0);
+    expect(entries.rows.some((row) => row.note === 'Chargeback' && row.amountCents === 98_765_400)).toBe(
+      true,
+    );
+    const net = entries.rows.reduce(
+      (sum, row) => sum + (row.kind.startsWith('revenue') ? 1 : -1) * (row.amountCents ?? 0),
+      0,
+    );
     expect(net).toBe(none.profitCents);
-    expect(new Set(entries.rows.map((row) => `${row.sourceTable}:${row.sourceId}`)).size).toBe(report.aside!.entryCount);
+    expect(new Set(entries.rows.map((row) => `${row.sourceTable}:${row.sourceId}`)).size).toBe(
+      report.aside!.entryCount,
+    );
     // Money hidden: the row and the note stay, the figure does not.
     const blank = await buildReport(owner, 'job-profit', range, { hideMoney: true });
     expect(blank.aside).toMatchObject({ label, valueCents: null });
@@ -211,24 +268,57 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     expect(blank.rows.some((row) => typeof row.cells.units === 'number')).toBe(true);
     expect(blank.chart).toBeNull();
     await expect(buildReport(owner, 'no-such-report', range)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(buildReport(owner, 'job-profit', { from: range.to, to: range.from })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(buildReport(owner, 'job-profit', { from: range.to, to: range.from })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
   });
 
   it('the print page escapes names and carries the same rows', async () => {
-    await org.query(`update pulse.clients set name = name || ' <script>alert(1)</script>' where org_id = $1`, [org.orgId]);
+    await org.query(
+      `update pulse.clients set name = name || ' <script>alert(1)</script>' where org_id = $1`,
+      [org.orgId],
+    );
     const report = await buildReport(owner, 'profit-by-client', range);
     const html = reportToHtml(report, { orgName: 'Test & Co' });
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('Test &amp; Co');
     expect((html.match(/<tr>/g) ?? []).length).toBe(report.rows.length + 2);
-    await org.query(`update pulse.clients set name = replace(name, ' <script>alert(1)</script>', '') where org_id = $1`, [org.orgId]);
+    await org.query(
+      `update pulse.clients set name = replace(name, ' <script>alert(1)</script>', '') where org_id = $1`,
+      [org.orgId],
+    );
   });
 
   it('schedules: save, build now, files, turn off, delete, undo and the due run', async () => {
-    await expect(saveReportSchedule(owner, { name: ' ', report: 'job-profit', cadence: 'weekly', weekday: 1, hour: 7, range: 'last_week' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(saveReportSchedule(viewer, { name: 'Money', report: 'job-profit', cadence: 'daily', hour: 7, range: 'yesterday' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const saved = await saveReportSchedule(owner, { name: 'Job profit, weekly', report: 'job-profit', cadence: 'weekly', weekday: 1, hour: 7, range: 'last_90', recipientUserIds: [viewer.userId, owner.userId] });
+    await expect(
+      saveReportSchedule(owner, {
+        name: ' ',
+        report: 'job-profit',
+        cadence: 'weekly',
+        weekday: 1,
+        hour: 7,
+        range: 'last_week',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      saveReportSchedule(viewer, {
+        name: 'Money',
+        report: 'job-profit',
+        cadence: 'daily',
+        hour: 7,
+        range: 'yesterday',
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const saved = await saveReportSchedule(owner, {
+      name: 'Job profit, weekly',
+      report: 'job-profit',
+      cadence: 'weekly',
+      weekday: 1,
+      hour: 7,
+      range: 'last_90',
+      recipientUserIds: [viewer.userId, owner.userId],
+    });
     expect(saved.includeMoney).toBe(true);
     expect(saved.nextRunAt).not.toBeNull();
     expect(new Date(saved.nextRunAt!).getTime()).toBeGreaterThan(Date.now());
@@ -246,10 +336,19 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     await expect(getReportRunFile(viewer, run.id, 'csv')).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await listReportRuns(viewer)).length).toBe(0);
     // Only the recipient who may see money is told; the builder is not told about their own build.
-    const told = await org.query<{ user_id: string }>(`select user_id from pulse.notifications where org_id = $1 and kind = 'report_ready'`, [org.orgId]);
+    const told = await org.query<{ user_id: string }>(
+      `select user_id from pulse.notifications where org_id = $1 and kind = 'report_ready'`,
+      [org.orgId],
+    );
     expect(told.map((row) => row.user_id)).toEqual([]);
 
-    const open = await saveReportSchedule(viewer, { name: 'Production log, daily', report: 'daily-production-log', cadence: 'daily', hour: 6, range: 'last_90' });
+    const open = await saveReportSchedule(viewer, {
+      name: 'Production log, daily',
+      report: 'daily-production-log',
+      cadence: 'daily',
+      hour: 6,
+      range: 'last_90',
+    });
     expect(open.includeMoney).toBe(false);
     await expect(deleteReportSchedule(viewer, saved.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const openRun = await runReportSchedule(viewer, open.id);
@@ -261,7 +360,10 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     await setReportScheduleEnabled(owner, saved.id, true);
     // Nothing is due yet; make one due and the scheduler builds exactly that one.
     expect(await runDueReportSchedules(owner)).toEqual({ built: 0, failed: 0 });
-    await org.query(`update pulse.report_schedules set next_run_at = now() - interval '1 minute' where id = $1`, [saved.id]);
+    await org.query(
+      `update pulse.report_schedules set next_run_at = now() - interval '1 minute' where id = $1`,
+      [saved.id],
+    );
     expect(await runDueReportSchedules(owner)).toEqual({ built: 1, failed: 0 });
     const [after] = (await listReportSchedules(owner)).filter((item) => item.id === saved.id);
     expect(new Date(after!.nextRunAt!).getTime()).toBeGreaterThan(Date.now());
@@ -275,7 +377,12 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
   it('pivot: an extra service cell with revenue and no cost says "No cost yet", like the Profit page', async () => {
     const [client] = await listClients(owner);
     const service = await createVasService(owner, { name: 'Pivot relabel', defaultPrice: '2.0000' });
-    await saveVasEntry(owner, { vasServiceId: service.id, clientId: client!.id, workDate: range.to, quantity: '10' });
+    await saveVasEntry(owner, {
+      vasServiceId: service.id,
+      clientId: client!.id,
+      workDate: range.to,
+      quantity: '10',
+    });
     const byService = await getProfit(owner, 'service', range);
     const row = byService.rows.find((item) => item.key === service.id)!;
     expect(row.revenueCents).toBe(2000);
@@ -284,7 +391,13 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     // Service down the side.
     const pivot = await getProfitPivot(owner, 'service', 'month', range);
     const cell = pivot.cells[service.id]![`${range.to.slice(0, 7)}-01`]!;
-    expect(cell).toMatchObject({ revenueCents: 2000, costCents: 0, profitCents: 2000, marginBp: null, costMissing: true });
+    expect(cell).toMatchObject({
+      revenueCents: 2000,
+      costCents: 0,
+      profitCents: 2000,
+      marginBp: null,
+      costMissing: true,
+    });
     expect(pivot.rowTotals[service.id]).toMatchObject({ marginBp: null, costMissing: true });
     // Core job work has costs, so its cells keep a margin, and the grand total is not one service.
     expect(pivot.rowTotals.none?.costMissing).toBe(false);
@@ -297,6 +410,10 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     expect(one.total).toMatchObject({ revenueCents: 2000, marginBp: null, costMissing: true });
     // A reader without money gets no flag, like every other money field.
     const hidden = await getProfitPivot(viewer, 'service', 'month', range);
-    expect(hidden.rowTotals[service.id]).toMatchObject({ revenueCents: null, marginBp: null, costMissing: false });
+    expect(hidden.rowTotals[service.id]).toMatchObject({
+      revenueCents: null,
+      marginBp: null,
+      costMissing: false,
+    });
   });
 });

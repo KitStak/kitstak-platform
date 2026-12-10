@@ -28,14 +28,28 @@ const WIP_OPTIONS = [3, 5, 8, 10, 15, 20] as const;
 export const COLUMN_WIDTH = 'w-[256px] max-sm:w-[min(280px,calc(100vw-56px))]';
 export const COLLAPSED_WIDTH = 'w-11';
 
-export function CountPill({ count, wipCount, limit }: { readonly count: number; readonly wipCount: number; readonly limit: number | null }) {
+export function CountPill({
+  count,
+  wipCount,
+  limit,
+}: {
+  readonly count: number;
+  readonly wipCount: number;
+  readonly limit: number | null;
+}) {
   const over = limit !== null && wipCount > limit;
   const at = limit !== null && wipCount === limit;
   const text = limit !== null ? `${wipCount} / ${limit}` : String(count);
   const shown = count !== wipCount ? ` (${count} shown with your filters)` : '';
   return (
     <Tooltip
-      content={over ? `${wipCount} tasks, over the limit of ${limit}. Finish something before starting more.${shown}` : limit !== null ? `${wipCount} of ${limit} allowed at a time${shown}` : `${count} ${count === 1 ? 'task' : 'tasks'}`}
+      content={
+        over
+          ? `${wipCount} tasks, over the limit of ${limit}. Finish something before starting more.${shown}`
+          : limit !== null
+            ? `${wipCount} of ${limit} allowed at a time${shown}`
+            : `${count} ${count === 1 ? 'task' : 'tasks'}`
+      }
       side="top"
     >
       <span
@@ -44,7 +58,11 @@ export function CountPill({ count, wipCount, limit }: { readonly count: number; 
         data-over={over || undefined}
         className={cn(
           'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus',
-          over ? 'bg-danger-subtle text-danger-text' : at ? 'bg-warning-subtle text-warning-text' : 'bg-[color-mix(in_srgb,var(--text-primary)_7%,transparent)] text-fg-secondary',
+          over
+            ? 'bg-danger-subtle text-danger-text'
+            : at
+              ? 'bg-warning-subtle text-warning-text'
+              : 'bg-[color-mix(in_srgb,var(--text-primary)_7%,transparent)] text-fg-secondary',
         )}
       >
         {text}
@@ -67,22 +85,49 @@ export interface ColumnHeaderProps {
   readonly sticky?: boolean;
 }
 
-export function ColumnHeader({ status, count, wipCount, canCreate, canManage, onAdd, onAddBuild, onCollapse, onWipLimit, sticky }: ColumnHeaderProps) {
+export function ColumnHeader({
+  status,
+  count,
+  wipCount,
+  canCreate,
+  canManage,
+  onAdd,
+  onAddBuild,
+  onCollapse,
+  onWipLimit,
+  sticky,
+}: ColumnHeaderProps) {
   return (
     <header
       className={cn('flex h-10 shrink-0 items-center gap-2 rounded-t-xl pr-1 pl-3', sticky && 'bg-sunken')}
       style={{ boxShadow: `inset 0 2px 0 0 var(--label-${status.color}, var(--border-strong))` }}
     >
       <StatusIcon category={status.category} color={status.color} />
-      <h2 className="min-w-0 truncate text-sm font-semibold text-fg" title={`${status.name} (${STATUS_CATEGORY_LABELS[status.category]})`}>
+      <h2
+        className="min-w-0 truncate text-sm font-semibold text-fg"
+        title={`${status.name} (${STATUS_CATEGORY_LABELS[status.category]})`}
+      >
         {status.name}
       </h2>
       <CountPill count={count} wipCount={wipCount} limit={status.wipLimit} />
       <span className="ml-auto flex items-center">
-        {canCreate ? <IconButton label={`Add a task to ${status.name}`} icon={<Plus aria-hidden />} size="sm" onClick={onAdd} data-testid="column-add" /> : null}
+        {canCreate ? (
+          <IconButton
+            label={`Add a task to ${status.name}`}
+            icon={<Plus aria-hidden />}
+            size="sm"
+            onClick={onAdd}
+            data-testid="column-add"
+          />
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label={`${status.name} column options`} icon={<MoreHorizontal aria-hidden />} size="sm" data-testid="column-menu" />
+            <IconButton
+              label={`${status.name} column options`}
+              icon={<MoreHorizontal aria-hidden />}
+              size="sm"
+              data-testid="column-menu"
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             {canCreate ? (
@@ -91,22 +136,37 @@ export function ColumnHeader({ status, count, wipCount, canCreate, canManage, on
               </DropdownMenuItem>
             ) : null}
             {canCreate && onAddBuild ? (
-              <DropdownMenuItem icon={<Boxes aria-hidden />} description="Planned units, a day, and where it bills" onSelect={onAddBuild} data-testid="column-add-build">
+              <DropdownMenuItem
+                icon={<Boxes aria-hidden />}
+                description="Planned units, a day, and where it bills"
+                onSelect={onAddBuild}
+                data-testid="column-add-build"
+              >
                 New build
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem icon={<ChevronsRightLeft aria-hidden />} onSelect={onCollapse} data-testid="column-collapse">
+            <DropdownMenuItem
+              icon={<ChevronsRightLeft aria-hidden />}
+              onSelect={onCollapse}
+              data-testid="column-collapse"
+            >
               Collapse column
             </DropdownMenuItem>
             {canManage ? (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger icon={<Gauge aria-hidden />} description="Limit how many tasks sit here at once">
+                  <DropdownMenuSubTrigger
+                    icon={<Gauge aria-hidden />}
+                    description="Limit how many tasks sit here at once"
+                  >
                     Work-in-progress limit
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-48">
-                    <DropdownMenuRadioGroup value={status.wipLimit === null ? 'none' : String(status.wipLimit)} onValueChange={(value) => onWipLimit(value === 'none' ? null : Number(value))}>
+                    <DropdownMenuRadioGroup
+                      value={status.wipLimit === null ? 'none' : String(status.wipLimit)}
+                      onValueChange={(value) => onWipLimit(value === 'none' ? null : Number(value))}
+                    >
                       <DropdownMenuRadioItem value="none">No limit</DropdownMenuRadioItem>
                       {WIP_OPTIONS.map((limit) => (
                         <DropdownMenuRadioItem key={limit} value={String(limit)} data-testid={`wip-${limit}`}>
@@ -126,10 +186,26 @@ export function ColumnHeader({ status, count, wipCount, canCreate, canManage, on
 }
 
 /** A collapsed column: a narrow vertical strip that is still a drop target. */
-export function CollapsedColumn({ status, count, containerId, onExpand, isOver }: { readonly status: StatusDTO; readonly count: number; readonly containerId: string; readonly onExpand: () => void; readonly isOver: boolean }) {
+export function CollapsedColumn({
+  status,
+  count,
+  containerId,
+  onExpand,
+  isOver,
+}: {
+  readonly status: StatusDTO;
+  readonly count: number;
+  readonly containerId: string;
+  readonly onExpand: () => void;
+  readonly isOver: boolean;
+}) {
   const { setNodeRef } = useDroppable({ id: containerId, data: { type: 'cell' } });
   return (
-    <div ref={setNodeRef} className={cn('flex h-full shrink-0', COLLAPSED_WIDTH)} data-testid="board-column-collapsed">
+    <div
+      ref={setNodeRef}
+      className={cn('flex h-full shrink-0', COLLAPSED_WIDTH)}
+      data-testid="board-column-collapsed"
+    >
       <button
         type="button"
         onClick={onExpand}
@@ -140,12 +216,18 @@ export function CollapsedColumn({ status, count, containerId, onExpand, isOver }
           'transition-[box-shadow,background-color] hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
           isOver && 'bg-primary-selected shadow-[0_0_0_2px_var(--focus-ring)]',
         )}
-        style={{ boxShadow: isOver ? undefined : `inset 0 2px 0 0 var(--label-${status.color}, var(--border-strong))` }}
+        style={{
+          boxShadow: isOver
+            ? undefined
+            : `inset 0 2px 0 0 var(--label-${status.color}, var(--border-strong))`,
+        }}
       >
         <ChevronsLeftRight aria-hidden className="size-4 text-icon" />
         <StatusIcon category={status.category} color={status.color} />
         <span className="text-xs font-semibold text-fg-secondary tabular-nums">{count}</span>
-        <span className="text-sm font-semibold whitespace-nowrap [writing-mode:vertical-rl]">{status.name}</span>
+        <span className="text-sm font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
+          {status.name}
+        </span>
       </button>
     </div>
   );
@@ -188,7 +270,13 @@ export function BoardCell({
         >
           {children}
           {cardIds.length === 0 && dragging ? (
-            <div aria-hidden className={cn('flex h-16 items-center justify-center rounded-lg border-2 border-dashed text-xs text-fg-muted', isOver ? 'border-primary text-primary-text' : 'border-border-default')}>
+            <div
+              aria-hidden
+              className={cn(
+                'flex h-16 items-center justify-center rounded-lg border-2 border-dashed text-xs text-fg-muted',
+                isOver ? 'border-primary text-primary-text' : 'border-border-default',
+              )}
+            >
               Drop here
             </div>
           ) : null}

@@ -78,7 +78,11 @@ function readLabels(settings: unknown): readonly StatusLabel[] {
 }
 
 async function searchItems(ctx: ServiceContext, query: ShellSearchQuery): Promise<PaletteItemDto[]> {
-  const hits = await search(ctx, { q: query.q, types: ['item'], limit: Math.min(50, Math.max(30, query.limit * 3)) });
+  const hits = await search(ctx, {
+    q: query.q,
+    types: ['item'],
+    limit: Math.min(50, Math.max(30, query.limit * 3)),
+  });
   const seen = new Set<string>();
   const strict = hits.filter((hit) => {
     if (hit.type !== 'item' || seen.has(hit.id)) return false;
@@ -111,7 +115,12 @@ async function searchItems(ctx: ServiceContext, query: ShellSearchQuery): Promis
     boardIds.length === 0
       ? []
       : await ctx.db
-          .select({ boardId: columns.boardId, key: columns.key, title: columns.title, settings: columns.settings })
+          .select({
+            boardId: columns.boardId,
+            key: columns.key,
+            title: columns.title,
+            settings: columns.settings,
+          })
           .from(columns)
           .where(
             and(
@@ -140,7 +149,8 @@ async function searchItems(ctx: ServiceContext, query: ShellSearchQuery): Promis
     const status = firstStatus.get(row.boardId);
     const raw = status ? (row.values as Record<string, unknown>)[status.key] : undefined;
     const labelId = (raw as { labelId?: unknown } | undefined)?.labelId;
-    const label = status && typeof labelId === 'string' ? status.labels.find((l) => l.id === labelId) : undefined;
+    const label =
+      status && typeof labelId === 'string' ? status.labels.find((l) => l.id === labelId) : undefined;
     return [
       {
         id: hit.id,
@@ -261,7 +271,7 @@ export async function shellSearch(ctx: ServiceContext, query: ShellSearchQuery):
     wants('people') ? searchPeople(ctx, query) : none<PalettePersonDto>(),
     wants('workspaces') ? searchWorkspaces(ctx, query) : none<PaletteWorkspaceDto>(),
   ]);
-  const cut = <T,>(rows: readonly T[]) => rows.slice(0, query.limit);
+  const cut = <T>(rows: readonly T[]) => rows.slice(0, query.limit);
   return {
     query: query.q,
     items: cut(itemResults),

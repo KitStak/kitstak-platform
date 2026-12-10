@@ -3,13 +3,34 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Archive, ArrowUpRight, Layers, LayoutGrid, RotateCcw, Rows3, X } from 'lucide-react';
-import { Button, Checkbox, EmptyState, IconButton, SearchInput, Select, ToggleGroup, Tooltip, cn, toast } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  EmptyState,
+  IconButton,
+  SearchInput,
+  Select,
+  ToggleGroup,
+  Tooltip,
+  cn,
+  toast,
+} from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import type { ArchiveEntryDto, TrashType } from '@/server/services/admin-contracts';
 import { useArchive, useRestoreFromArchive } from '../api';
 import { filterTrash, formatDateTime, pluralize, relativeTime, trashBoards, trashKey } from '../format';
-import { ErrorPanel, PageTitle, SettingsCard, SortableHeader, TABLE_CELL, TABLE_HEAD, TABLE_ROW, TableSkeleton, useTableSort } from '../ui';
+import {
+  ErrorPanel,
+  PageTitle,
+  SettingsCard,
+  SortableHeader,
+  TABLE_CELL,
+  TABLE_HEAD,
+  TABLE_ROW,
+  TableSkeleton,
+  useTableSort,
+} from '../ui';
 
 const TYPE_ICON = { board: LayoutGrid, group: Layers, item: Rows3 } as const;
 const TYPE_LABEL = { board: 'Board', group: 'Group', item: 'Item' } as const;
@@ -27,7 +48,9 @@ const ROW_ACTIONS =
 
 /** Where an entry opens: the board (it shows an "archived" banner), or the board with the item panel. */
 function entryHref(orgSlug: string, entry: ArchiveEntryDto): string {
-  return entry.type === 'item' ? routes.item(orgSlug, entry.boardId, entry.id) : routes.board(orgSlug, entry.boardId);
+  return entry.type === 'item'
+    ? routes.item(orgSlug, entry.boardId, entry.id)
+    : routes.board(orgSlug, entry.boardId);
 }
 
 export function ArchivePage() {
@@ -41,7 +64,11 @@ export function ArchivePage() {
 
   const all = useMemo(() => archive.data ?? [], [archive.data]);
   const filteredList = useMemo(() => filterTrash(all, { q, type, boardId }), [all, q, type, boardId]);
-  const { sorted: list, sort, toggle: toggleSort } = useTableSort(filteredList, ARCHIVE_SORT, { key: 'archived', direction: 'desc' });
+  const {
+    sorted: list,
+    sort,
+    toggle: toggleSort,
+  } = useTableSort(filteredList, ARCHIVE_SORT, { key: 'archived', direction: 'desc' });
   const boards = useMemo(() => trashBoards(all), [all]);
   const counts = useMemo(
     () => ({
@@ -66,12 +93,17 @@ export function ArchivePage() {
           if (result.done.length > 0) {
             const first = entries.find((entry) => entry.id === result.done[0]?.id);
             toast.success(
-              result.done.length === 1 && first ? `“${first.name}” restored` : `${pluralize(result.done.length, 'entry', 'entries')} restored`,
+              result.done.length === 1 && first
+                ? `“${first.name}” restored`
+                : `${pluralize(result.done.length, 'entry', 'entries')} restored`,
               first && first.type !== 'board' ? `Back on ${first.boardName}` : undefined,
             );
           }
           if (result.failed.length > 0) {
-            toast.error(`${pluralize(result.failed.length, 'entry', 'entries')} not restored`, result.failed[0]?.reason);
+            toast.error(
+              `${pluralize(result.failed.length, 'entry', 'entries')} not restored`,
+              result.failed[0]?.reason,
+            );
           }
         },
       },
@@ -90,9 +122,12 @@ export function ArchivePage() {
         <PageTitle title="Archive" icon={<Archive />} />
 
         <p className="text-sm text-fg-secondary">
-          Archived boards, groups and items are hidden from your boards and search but kept as they were. Restore puts
-          them back where they came from. Deleted things are in the{' '}
-          <Link href={routes.trash(org.slug)} className="font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+          Archived boards, groups and items are hidden from your boards and search but kept as they were.
+          Restore puts them back where they came from. Deleted things are in the{' '}
+          <Link
+            href={routes.trash(org.slug)}
+            className="font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
             trash
           </Link>
           .
@@ -101,7 +136,14 @@ export function ArchivePage() {
         <SettingsCard padded={false} testId="archive-card">
           {archive.isSuccess && all.length === 0 ? null : (
             <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
-              <SearchInput value={q} onValueChange={setQ} placeholder="Search the archive" containerClassName="w-full sm:w-64" aria-label="Search the archive" data-testid="archive-search" />
+              <SearchInput
+                value={q}
+                onValueChange={setQ}
+                placeholder="Search the archive"
+                containerClassName="w-full sm:w-64"
+                aria-label="Search the archive"
+                data-testid="archive-search"
+              />
               <ToggleGroup<'all' | TrashType>
                 label="Filter by type"
                 size="sm"
@@ -109,9 +151,21 @@ export function ArchivePage() {
                 onValueChange={setType}
                 options={[
                   { value: 'all' as const, label: archive.data ? `All ${counts.all}` : 'All', count: 1 },
-                  { value: 'board' as const, label: archive.data ? `Boards ${counts.board}` : 'Boards', count: counts.board },
-                  { value: 'group' as const, label: archive.data ? `Groups ${counts.group}` : 'Groups', count: counts.group },
-                  { value: 'item' as const, label: archive.data ? `Items ${counts.item}` : 'Items', count: counts.item },
+                  {
+                    value: 'board' as const,
+                    label: archive.data ? `Boards ${counts.board}` : 'Boards',
+                    count: counts.board,
+                  },
+                  {
+                    value: 'group' as const,
+                    label: archive.data ? `Groups ${counts.group}` : 'Groups',
+                    count: counts.group,
+                  },
+                  {
+                    value: 'item' as const,
+                    label: archive.data ? `Items ${counts.item}` : 'Items',
+                    count: counts.item,
+                  },
                 ]
                   .filter((option) => !archive.data || option.count > 0 || option.value === type)
                   .map(({ value, label }) => ({ value, label }))}
@@ -121,13 +175,21 @@ export function ArchivePage() {
                 className="w-full sm:ml-auto sm:w-56"
                 value={boardId}
                 onValueChange={setBoardId}
-                options={[{ value: 'all', label: 'All boards' }, ...boards.map((board) => ({ value: board.id, label: board.name }))]}
+                options={[
+                  { value: 'all', label: 'All boards' },
+                  ...boards.map((board) => ({ value: board.id, label: board.name })),
+                ]}
               />
             </div>
           )}
 
           {chosen.length > 0 ? (
-            <div role="toolbar" aria-label="Bulk actions" data-testid="archive-bulk-bar" className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-primary-subtle px-4 py-2 animate-fade-in sm:px-5">
+            <div
+              role="toolbar"
+              aria-label="Bulk actions"
+              data-testid="archive-bulk-bar"
+              className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-primary-subtle px-4 py-2 animate-fade-in sm:px-5"
+            >
               <span className="text-sm font-semibold text-primary-text">{chosen.length} selected</span>
               <Tooltip
                 content={
@@ -150,7 +212,13 @@ export function ArchivePage() {
                   </Button>
                 </span>
               </Tooltip>
-              <IconButton label="Clear selection" icon={<X aria-hidden />} size="sm" className="ml-auto" onClick={() => setSelected(new Set())} />
+              <IconButton
+                label="Clear selection"
+                icon={<X aria-hidden />}
+                size="sm"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+              />
             </div>
           ) : null}
 
@@ -164,7 +232,10 @@ export function ArchivePage() {
               title="Nothing is archived"
               description="Archived boards, groups and items show up here."
               actions={
-                <Link href={routes.home(org.slug)} className="text-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                <Link
+                  href={routes.home(org.slug)}
+                  className="text-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                >
                   Back to home
                 </Link>
               }
@@ -175,7 +246,13 @@ export function ArchivePage() {
               illustration="search"
               title="Nothing matches"
               description="Try another search, type or board."
-              actions={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Clear filters</Button> : undefined}
+              actions={
+                filtered ? (
+                  <Button variant="secondary" size="sm" onClick={reset}>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="overflow-x-auto">
@@ -186,12 +263,20 @@ export function ArchivePage() {
                       <Checkbox
                         aria-label="Select all"
                         checked={allChosen ? true : chosen.length > 0 ? 'indeterminate' : false}
-                        onCheckedChange={(value) => setSelected(value === true ? new Set(list.map(trashKey)) : new Set())}
+                        onCheckedChange={(value) =>
+                          setSelected(value === true ? new Set(list.map(trashKey)) : new Set())
+                        }
                       />
                     </th>
                     <SortableHeader label="Name" sortKey="name" sort={sort} onSort={toggleSort} />
                     <th className={cn(TABLE_HEAD, 'hidden w-[28%] md:table-cell')}>Location</th>
-                    <SortableHeader label="Archived" sortKey="archived" sort={sort} onSort={toggleSort} className="w-40" />
+                    <SortableHeader
+                      label="Archived"
+                      sortKey="archived"
+                      sort={sort}
+                      onSort={toggleSort}
+                      className="w-40"
+                    />
                     <th className={cn(TABLE_HEAD, 'w-[168px] text-right')}>
                       <span className="sr-only">Actions</span>
                     </th>
@@ -239,21 +324,38 @@ function ArchiveRow({
   readonly onRestore: () => void;
 }) {
   const Icon = TYPE_ICON[entry.type];
-  const location = [entry.workspaceName, entry.type !== 'board' ? entry.boardName : null, entry.type === 'item' ? entry.groupName : null]
+  const location = [
+    entry.workspaceName,
+    entry.type !== 'board' ? entry.boardName : null,
+    entry.type === 'item' ? entry.groupName : null,
+  ]
     .filter(Boolean)
     .join(' › ');
   return (
-    <tr className={cn(TABLE_ROW, 'group/row', selected && 'bg-selected hover:bg-selected-hover')} data-testid="archive-row" data-type={entry.type}>
+    <tr
+      className={cn(TABLE_ROW, 'group/row', selected && 'bg-selected hover:bg-selected-hover')}
+      data-testid="archive-row"
+      data-type={entry.type}
+    >
       <td className={cn(TABLE_CELL, 'w-10 pr-0')}>
-        <Checkbox aria-label={`Select ${entry.name}`} checked={selected} onCheckedChange={(value) => onSelect(value === true)} />
+        <Checkbox
+          aria-label={`Select ${entry.name}`}
+          checked={selected}
+          onCheckedChange={(value) => onSelect(value === true)}
+        />
       </td>
       <td className={TABLE_CELL}>
-        <Link href={href} className="flex min-w-0 items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-focus">
+        <Link
+          href={href}
+          className="flex min-w-0 items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-focus"
+        >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-icon">
             <Icon aria-hidden className="size-4" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-medium text-fg hover:underline" title={entry.name}>{entry.name}</span>
+            <span className="block truncate font-medium text-fg hover:underline" title={entry.name}>
+              {entry.name}
+            </span>
             <span className="block text-xs text-fg-muted">
               {TYPE_LABEL[entry.type]}
               {entry.itemCount !== null ? ` · ${pluralize(entry.itemCount, 'item')}` : ''}
@@ -264,20 +366,46 @@ function ArchiveRow({
       <td className={cn(TABLE_CELL, 'hidden max-w-[300px] text-sm text-fg-secondary md:table-cell')}>
         <span className="block truncate">{location || 'None'}</span>
       </td>
-      <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')} title={formatDateTime(entry.archivedAt)}>
+      <td
+        className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')}
+        title={formatDateTime(entry.archivedAt)}
+      >
         <span className="block text-fg">{relativeTime(entry.archivedAt)}</span>
-        <span className="block text-xs text-fg-muted">{entry.archivedBy ? `by ${entry.archivedBy.name}` : 'Archived'}</span>
+        <span className="block text-xs text-fg-muted">
+          {entry.archivedBy ? `by ${entry.archivedBy.name}` : 'Archived'}
+        </span>
       </td>
       <td className={cn(TABLE_CELL, 'text-right whitespace-nowrap')}>
         <span className={cn(ROW_ACTIONS, selected && 'opacity-100')} data-testid="archive-row-actions">
           {entry.canRestore ? (
-            <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden />} onClick={onRestore} data-testid="archive-restore">
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={<RotateCcw aria-hidden />}
+              onClick={onRestore}
+              data-testid="archive-restore"
+            >
               Restore
             </Button>
           ) : (
-            <Tooltip content={entry.type === 'board' ? 'Only the board owner or an admin can restore a board' : 'You need edit access to this board to restore it'}>
-              <span className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus" tabIndex={0}>
-                <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden />} disabled data-testid="archive-restore">
+            <Tooltip
+              content={
+                entry.type === 'board'
+                  ? 'Only the board owner or an admin can restore a board'
+                  : 'You need edit access to this board to restore it'
+              }
+            >
+              <span
+                className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus"
+                tabIndex={0}
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={<RotateCcw aria-hidden />}
+                  disabled
+                  data-testid="archive-restore"
+                >
                   Restore
                 </Button>
               </span>

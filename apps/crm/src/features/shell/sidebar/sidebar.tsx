@@ -2,7 +2,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarCheck2, ChevronsLeft, ChevronsRight, House, Inbox, LayoutGrid, Search, Star, X } from 'lucide-react';
+import {
+  CalendarCheck2,
+  ChevronsLeft,
+  ChevronsRight,
+  House,
+  Inbox,
+  LayoutGrid,
+  Search,
+  Star,
+  X,
+} from 'lucide-react';
 import { IconButton, Input, Tooltip, cn, useModKey } from '@/components/ui';
 import { useWorkspaces } from '../api';
 import { useCan, useOrg } from '../org-context';
@@ -19,7 +29,10 @@ import { CrmSidebarSection } from '@/features/crm/nav/crm-sidebar-section';
 
 const RAIL_WIDTH = 56;
 
-export function useActiveWorkspaceId(): { readonly id: string | null; readonly select: (id: string) => void } {
+export function useActiveWorkspaceId(): {
+  readonly id: string | null;
+  readonly select: (id: string) => void;
+} {
   const { org } = useOrg();
   const workspaces = useWorkspaces(org.id);
   const stored = useShellStore((state) => state.activeWorkspaceByOrg[org.id]);

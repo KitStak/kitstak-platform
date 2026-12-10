@@ -7,7 +7,25 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { BellRing, BookOpen, Boxes, Building2, CalendarCheck2, CreditCard, HandCoins, History, MonitorSmartphone, Plug, Scale, Settings2, Shapes, TestTubeDiagonal, TriangleAlert, UsersRound, type LucideIcon } from 'lucide-react';
+import {
+  BellRing,
+  BookOpen,
+  Boxes,
+  Building2,
+  CalendarCheck2,
+  CreditCard,
+  HandCoins,
+  History,
+  MonitorSmartphone,
+  Plug,
+  Scale,
+  Settings2,
+  Shapes,
+  TestTubeDiagonal,
+  TriangleAlert,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { ScrollX } from '@/components/ui/scroll-x';
@@ -45,10 +63,20 @@ export function settingsSectionHref(section: SettingsSectionInfo): string {
   return section.href ?? routes.settings(section.id);
 }
 
-export function SettingsFrame({ active, children }: { readonly active: string; readonly children: ReactNode }) {
+export function SettingsFrame({
+  active,
+  children,
+}: {
+  readonly active: string;
+  readonly children: ReactNode;
+}) {
   const router = useRouter();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start" data-testid="settings" data-section={active}>
+    <div
+      className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start"
+      data-testid="settings"
+      data-section={active}
+    >
       <nav aria-label="Settings sections" className="min-w-0 lg:sticky lg:top-4">
         {/* On a phone a sideways strip showed 3 of 16 names. A picker shows the whole list. */}
         <div className="sm:hidden">
@@ -60,11 +88,22 @@ export function SettingsFrame({ active, children }: { readonly active: string; r
               const section = SETTINGS_SECTIONS.find((item) => item.id === id);
               if (section) router.push(settingsSectionHref(section), { scroll: false });
             }}
-            options={SETTINGS_SECTIONS.map((section) => ({ value: section.id, label: section.title, icon: <section.icon aria-hidden className="size-4 shrink-0 text-icon" /> }))}
+            options={SETTINGS_SECTIONS.map((section) => ({
+              value: section.id,
+              label: section.title,
+              icon: <section.icon aria-hidden className="size-4 shrink-0 text-icon" />,
+            }))}
             data-testid="settings-section-picker"
           />
         </div>
-        <ScrollX label="Settings sections" tabStop={false} fade="app" className="max-sm:hidden" scrollerClassName="pb-1 lg:overflow-visible lg:pb-0" testId="settings-nav-scroll">
+        <ScrollX
+          label="Settings sections"
+          tabStop={false}
+          fade="app"
+          className="max-sm:hidden"
+          scrollerClassName="pb-1 lg:overflow-visible lg:pb-0"
+          testId="settings-nav-scroll"
+        >
           <ul className="flex gap-1 lg:flex-col">
             {SETTINGS_SECTIONS.map((section) => {
               const current = section.id === active;
@@ -77,10 +116,15 @@ export function SettingsFrame({ active, children }: { readonly active: string; r
                     data-testid={`settings-nav-${section.id}`}
                     className={cn(
                       'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-                      current ? 'bg-selected font-medium text-fg' : 'text-fg-secondary hover:bg-hover hover:text-fg',
+                      current
+                        ? 'bg-selected font-medium text-fg'
+                        : 'text-fg-secondary hover:bg-hover hover:text-fg',
                     )}
                   >
-                    <section.icon aria-hidden className={cn('size-4 shrink-0', current ? 'text-icon-strong' : 'text-icon')} />
+                    <section.icon
+                      aria-hidden
+                      className={cn('size-4 shrink-0', current ? 'text-icon-strong' : 'text-icon')}
+                    />
                     {section.title}
                   </Link>
                 </li>

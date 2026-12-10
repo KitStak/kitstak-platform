@@ -19,16 +19,16 @@ Each project has its own **Settings** tab. It holds the project's details, its w
 
 ## General
 
-| Setting | What it does |
-| --- | --- |
-| Color and icon | How the project looks in the sidebar and lists |
-| **Project name** | The name everyone sees |
-| **Key** | The short code in task ids. Changing it renames every task id, such as `OPS-12` to `LIVE-12`. Owners only |
-| **Space** | The space the project sits in, or **No space** |
-| **Stage** | **Planning**, **In progress**, **On hold** or **Done**. **Done** moves the project to the **Completed** tab |
-| **Start date** and **Due date** | The project's dates. They set the pace for health and burn-down |
-| **Owner** | The person who leads the project |
-| **Who can see it** | **Workspace** or **Members only**. Owners only |
+| Setting                         | What it does                                                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Color and icon                  | How the project looks in the sidebar and lists                                                              |
+| **Project name**                | The name everyone sees                                                                                      |
+| **Key**                         | The short code in task ids. Changing it renames every task id, such as `OPS-12` to `LIVE-12`. Owners only   |
+| **Space**                       | The space the project sits in, or **No space**                                                              |
+| **Stage**                       | **Planning**, **In progress**, **On hold** or **Done**. **Done** moves the project to the **Completed** tab |
+| **Start date** and **Due date** | The project's dates. They set the pace for health and burn-down                                             |
+| **Owner**                       | The person who leads the project                                                                            |
+| **Who can see it**              | **Workspace** or **Members only**. Owners only                                                              |
 
 Select **Save changes** after changing the name or key, or **Cancel** to undo them. Other settings save as you change them.
 
@@ -49,12 +49,12 @@ The section shows everyone on the project and their role. On a project the whole
 3. To remove someone, select the bin next to their name.
 4. To leave a project yourself, select **Leave**.
 
-| Role | What it allows |
-| --- | --- |
-| **Owner** | Can do everything, including people and delete |
-| **Editor** | Can add and change tasks and settings |
-| **Commenter** | Can view and comment |
-| **Viewer** | Can only look |
+| Role          | What it allows                                 |
+| ------------- | ---------------------------------------------- |
+| **Owner**     | Can do everything, including people and delete |
+| **Editor**    | Can add and change tasks and settings          |
+| **Commenter** | Can view and comment                           |
+| **Viewer**    | Can only look                                  |
 
 Every project needs an owner. You can't change or remove the last owner; make someone else owner first. Only project owners can add people or change roles. If you leave a private project, you won't see it anymore unless someone adds you back.
 
@@ -62,12 +62,12 @@ The **Share** button in the project header opens this section.
 
 ## Archive, copy and delete
 
-| Action | What it does |
-| --- | --- |
-| **Archive** | Hides it from Projects, the sidebar and reports. Nothing is deleted. Find it under **Projects > Archived**. **Restore** puts it back |
-| **Make a copy** | Same columns, labels, fields, milestones and tasks, in a new project |
-| **Save as a template** | Your team can start new projects from this setup in the New project gallery |
-| **Delete this project** | Removes it and its tasks for everyone. Owners only. You can undo right after |
+| Action                  | What it does                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Archive**             | Hides it from Projects, the sidebar and reports. Nothing is deleted. Find it under **Projects > Archived**. **Restore** puts it back |
+| **Make a copy**         | Same columns, labels, fields, milestones and tasks, in a new project                                                                 |
+| **Save as a template**  | Your team can start new projects from this setup in the New project gallery                                                          |
+| **Delete this project** | Removes it and its tasks for everyone. Owners only. You can undo right after                                                         |
 
 To save a template, enter the **Template name** and optional **What it’s for**, choose whether to **Include the tasks**, and select **Save template**. See [project templates](/docs/projects/templates).
 

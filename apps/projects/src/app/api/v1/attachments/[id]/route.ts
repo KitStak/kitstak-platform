@@ -17,7 +17,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const file = await readAttachment(toDomainContext(context), id);
     if (file.redirectUrl) return NextResponse.redirect(file.redirectUrl, 302);
-    const download = new URL(request.url).searchParams.get('download') === '1' || !INLINE.test(file.contentType);
+    const download =
+      new URL(request.url).searchParams.get('download') === '1' || !INLINE.test(file.contentType);
     const encoded = encodeURIComponent(file.name);
     return new NextResponse(new Uint8Array(file.bytes ?? Buffer.alloc(0)), {
       headers: {
@@ -26,7 +27,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encoded}`,
         'Cache-Control': 'private, max-age=300',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+        'Content-Security-Policy':
+          "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
       },
     });
   } catch (error) {

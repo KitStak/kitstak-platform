@@ -6,7 +6,14 @@ import { cn } from '@/components/ui';
 import { browserToday } from './use-ask';
 
 /** The periods one press away. Each is read by the same rules as a typed question. */
-const PRESETS: readonly string[] = ['This month', 'Last month', 'This quarter', 'Last quarter', 'This year', 'Last year'];
+const PRESETS: readonly string[] = [
+  'This month',
+  'Last month',
+  'This quarter',
+  'Last quarter',
+  'This year',
+  'Last year',
+];
 
 export const CHIP_CLASS = cn(
   'inline-flex h-8 items-center gap-1.5 rounded-full border border-border-default bg-app px-3 text-sm font-medium text-fg',
@@ -114,7 +121,9 @@ export function AskPeriodChip({
                   className={cn(
                     'h-8 rounded-full border px-3 text-sm transition-colors duration-[var(--duration-fast)] pointer-coarse:h-10',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                    current ? 'border-border-strong bg-selected font-medium text-fg' : 'border-border-subtle text-fg-secondary hover:bg-hover hover:text-fg',
+                    current
+                      ? 'border-border-strong bg-selected font-medium text-fg'
+                      : 'border-border-subtle text-fg-secondary hover:bg-hover hover:text-fg',
                   )}
                 >
                   {words}
@@ -122,14 +131,29 @@ export function AskPeriodChip({
               );
             })}
           </div>
-          <form onSubmit={onSubmit} className="mt-3 flex flex-wrap items-end gap-2 border-t border-border-subtle pt-3">
+          <form
+            onSubmit={onSubmit}
+            className="mt-3 flex flex-wrap items-end gap-2 border-t border-border-subtle pt-3"
+          >
             <label className="flex flex-col gap-1 text-xs text-fg-secondary">
               From
-              <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} className={DATE_CLASS} />
+              <input
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(event) => setFrom(event.target.value)}
+                className={DATE_CLASS}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs text-fg-secondary">
               To
-              <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} className={DATE_CLASS} />
+              <input
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(event) => setTo(event.target.value)}
+                className={DATE_CLASS}
+              />
             </label>
             <button
               type="submit"

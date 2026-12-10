@@ -70,7 +70,9 @@ export async function runSearch(input: RunSearchInput): Promise<RunSearchOutput>
   const sources = input.sources ?? SEARCH_SOURCES;
   const wrap = input.wrap ?? ((source: SearchSource) => source);
   const modules = [...new Set(input.entitled)];
-  const settled = await Promise.allSettled(modules.map((name) => withTimeout(wrap(sources[name])(input.ctx), input.timeoutMs ?? SOURCE_TIMEOUT_MS)));
+  const settled = await Promise.allSettled(
+    modules.map((name) => withTimeout(wrap(sources[name])(input.ctx), input.timeoutMs ?? SOURCE_TIMEOUT_MS)),
+  );
 
   const failed: Module[] = [];
   const found: SearchResult[] = [...pagesFor('portal', input.portalGates, (path) => path)];

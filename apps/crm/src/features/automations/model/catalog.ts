@@ -319,11 +319,7 @@ const LABEL_HINTS: Readonly<Record<string, readonly string[]>> = {
   qualified: ['qualified'],
 };
 
-function resolveHint(
-  hint: string,
-  columnKey: string | null,
-  columns: readonly ColumnDto[],
-): string | null {
+function resolveHint(hint: string, columnKey: string | null, columns: readonly ColumnDto[]): string | null {
   const column = columns.find((entry) => entry.key === columnKey);
   const labels = columnLabels(column);
   const names = LABEL_HINTS[hint] ?? [hint];
@@ -353,7 +349,10 @@ export function recipeHintsResolve(recipe: Recipe, columns: readonly ColumnDto[]
   const specs = [recipe.trigger, ...(recipe.conditions ?? []), ...recipe.actions];
   return specs.every(([, values]) =>
     Object.values(values ?? {}).every(
-      (value) => typeof value !== 'string' || !value.startsWith('@') || hintLabelName(value.slice(1), columns) !== null,
+      (value) =>
+        typeof value !== 'string' ||
+        !value.startsWith('@') ||
+        hintLabelName(value.slice(1), columns) !== null,
     ),
   );
 }
@@ -397,7 +396,11 @@ function prepareClause(clause: ClauseDraft, context: BuilderContext): ClauseDraf
     const value = values[token];
     if (spec.kind !== 'label' || typeof value !== 'string' || !value.startsWith('@')) continue;
     const columnKey = values[spec.columnToken];
-    values[token] = resolveHint(value.slice(1), typeof columnKey === 'string' ? columnKey : null, context.columns);
+    values[token] = resolveHint(
+      value.slice(1),
+      typeof columnKey === 'string' ? columnKey : null,
+      context.columns,
+    );
   }
   return { ...clause, values };
 }

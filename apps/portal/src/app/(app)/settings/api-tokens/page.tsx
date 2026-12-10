@@ -10,7 +10,12 @@ import { tokenAppsFor } from '@/server/token-apps';
 
 export const metadata: Metadata = { title: 'API tokens' };
 
-const STATE_BADGE: Readonly<Record<ApiTokenSummary['state'], { readonly label: string; readonly tone: 'success' | 'neutral' | 'warning' }>> = {
+const STATE_BADGE: Readonly<
+  Record<
+    ApiTokenSummary['state'],
+    { readonly label: string; readonly tone: 'success' | 'neutral' | 'warning' }
+  >
+> = {
   active: { label: 'Active', tone: 'success' },
   expired: { label: 'Expired', tone: 'neutral' },
   revoked: { label: 'Revoked', tone: 'warning' },
@@ -52,7 +57,9 @@ export default async function ApiTokensPage() {
           {apps.length > 0 ? (
             <CreateTokenForm apps={apps} />
           ) : (
-            <p className="text-sm text-fg-secondary">Your plan has no apps that take API tokens yet: CRM, Projects or Pulse.</p>
+            <p className="text-sm text-fg-secondary">
+              Your plan has no apps that take API tokens yet: CRM, Projects or Pulse.
+            </p>
           )}
         </div>
       </Card>
@@ -66,16 +73,28 @@ export default async function ApiTokensPage() {
         ) : (
           <ul className="mt-3 flex flex-col divide-y divide-border" data-testid="api-tokens-list">
             {live.map((token) => (
-              <TokenRow key={token.id} token={token} showOwner={manager && token.ownerId !== session.user.id} canRevoke={manager || token.ownerId === session.user.id} />
+              <TokenRow
+                key={token.id}
+                token={token}
+                showOwner={manager && token.ownerId !== session.user.id}
+                canRevoke={manager || token.ownerId === session.user.id}
+              />
             ))}
           </ul>
         )}
         {past.length > 0 ? (
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm text-fg-secondary">Expired and revoked ({past.length})</summary>
+            <summary className="cursor-pointer text-sm text-fg-secondary">
+              Expired and revoked ({past.length})
+            </summary>
             <ul className="mt-2 flex flex-col divide-y divide-border">
               {past.map((token) => (
-                <TokenRow key={token.id} token={token} showOwner={manager && token.ownerId !== session.user.id} canRevoke={false} />
+                <TokenRow
+                  key={token.id}
+                  token={token}
+                  showOwner={manager && token.ownerId !== session.user.id}
+                  canRevoke={false}
+                />
               ))}
             </ul>
           </details>
@@ -90,16 +109,28 @@ function Header() {
     <header>
       <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg">API tokens</h1>
       <p className="mt-1 text-md text-fg-secondary">
-        A token lets a program, such as Claude, read or change KitStak data as you. It never does more than you can, and it stops working when it expires or you revoke it.
+        A token lets a program, such as Claude, read or change KitStak data as you. It never does more than
+        you can, and it stops working when it expires or you revoke it.
       </p>
     </header>
   );
 }
 
-function TokenRow({ token, showOwner, canRevoke }: { readonly token: ApiTokenSummary; readonly showOwner: boolean; readonly canRevoke: boolean }) {
+function TokenRow({
+  token,
+  showOwner,
+  canRevoke,
+}: {
+  readonly token: ApiTokenSummary;
+  readonly showOwner: boolean;
+  readonly canRevoke: boolean;
+}) {
   const badge = STATE_BADGE[token.state];
   return (
-    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid="api-token-row">
+    <li
+      className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between"
+      data-testid="api-token-row"
+    >
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 text-md font-medium text-fg">
           <span className="[overflow-wrap:anywhere]">{token.name}</span>
@@ -108,10 +139,18 @@ function TokenRow({ token, showOwner, canRevoke }: { readonly token: ApiTokenSum
         <p className="mt-0.5 font-mono text-sm text-fg-secondary">{token.prefix}...</p>
         <p className="mt-1 text-sm text-fg-secondary">{describeScopes(token.scopes)}</p>
         <p className="mt-1 text-sm text-fg-secondary">
-          {showOwner ? `${token.ownerName} · ` : ''}Made {tokenDate(token.createdAt)} · {token.state === 'active' ? `Expires ${tokenDate(token.expiresAt)}` : token.state === 'revoked' ? `Revoked ${tokenDate(token.revokedAt)}` : `Expired ${tokenDate(token.expiresAt)}`} · Last used {tokenDate(token.lastUsedAt)}
+          {showOwner ? `${token.ownerName} · ` : ''}Made {tokenDate(token.createdAt)} ·{' '}
+          {token.state === 'active'
+            ? `Expires ${tokenDate(token.expiresAt)}`
+            : token.state === 'revoked'
+              ? `Revoked ${tokenDate(token.revokedAt)}`
+              : `Expired ${tokenDate(token.expiresAt)}`}{' '}
+          · Last used {tokenDate(token.lastUsedAt)}
         </p>
       </div>
-      {canRevoke && token.state === 'active' ? <RevokeTokenButton tokenId={token.id} name={token.name} /> : null}
+      {canRevoke && token.state === 'active' ? (
+        <RevokeTokenButton tokenId={token.id} name={token.name} />
+      ) : null}
     </li>
   );
 }

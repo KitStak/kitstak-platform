@@ -103,14 +103,12 @@ describe('one bill per period', () => {
       'ALTER TABLE billing_reports DISABLE TRIGGER billing_reports_period_guard_ins; ALTER TABLE billing_reports DISABLE TRIGGER billing_reports_period_guard_upd;',
     );
     try {
-      await w.db
-        .insert(schema.billingReports)
-        .values({
-          ...copy,
-          billNumber: '261110001',
-          periodEnd: '2026-11-01T23:59:59.999Z',
-          calculatedAt: '2026-11-01T00:00:00.000Z',
-        });
+      await w.db.insert(schema.billingReports).values({
+        ...copy,
+        billNumber: '261110001',
+        periodEnd: '2026-11-01T23:59:59.999Z',
+        calculatedAt: '2026-11-01T00:00:00.000Z',
+      });
       await w.db
         .insert(schema.billingReports)
         .values({ ...copy, billNumber: '261110002', calculatedAt: '2026-11-02T00:00:00.000Z' });

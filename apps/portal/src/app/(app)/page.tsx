@@ -92,9 +92,12 @@ function NoOrganization() {
   return (
     <section data-testid="no-org-former" className="flex flex-col items-center py-20 text-center">
       <LogoMark size={40} />
-      <h1 className="mt-8 text-2xl font-semibold tracking-[-0.02em] text-balance text-fg">You are no longer in an organization</h1>
+      <h1 className="mt-8 text-2xl font-semibold tracking-[-0.02em] text-balance text-fg">
+        You are no longer in an organization
+      </h1>
       <p className="mt-2 max-w-md text-md text-pretty text-fg-secondary">
-        Your account still works, but you are not on a team right now. Ask a teammate to invite you again. Or start your own organization below.
+        Your account still works, but you are not on a team right now. Ask a teammate to invite you again. Or
+        start your own organization below.
       </p>
       <div className="mt-8 flex w-full justify-center">
         <CreateOrgForm />
@@ -121,7 +124,10 @@ function NoAppsOnPlan({
   readonly appNames?: string;
 }) {
   return (
-    <div data-testid="launcher-no-apps" className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center">
+    <div
+      data-testid="launcher-no-apps"
+      className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center"
+    >
       <p className="text-md font-semibold text-fg">No apps on your plan yet</p>
       <p className="mt-1 text-sm text-fg-secondary">
         {canSeeBilling
@@ -170,7 +176,10 @@ export default async function LauncherPage() {
   const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
-  const [billing, { modules, state: plan }] = await Promise.all([getBillingContext(), getOrgPlan(activeOrg.id)]);
+  const [billing, { modules, state: plan }] = await Promise.all([
+    getBillingContext(),
+    getOrgPlan(activeOrg.id),
+  ]);
   const access = billing?.access ?? null;
   const timeZone = billing?.timeZone ?? 'UTC';
   const askWho = access?.ownerName ?? 'your organization owner';
@@ -194,7 +203,9 @@ export default async function LauncherPage() {
       case 'past_due':
         return {
           tone: 'warning',
-          text: plan.pastDue ? `Payment past due. Open until ${formatDayShort(plan.pastDue.accessChangesAt, timeZone)}.` : 'Payment past due',
+          text: plan.pastDue
+            ? `Payment past due. Open until ${formatDayShort(plan.pastDue.accessChangesAt, timeZone)}.`
+            : 'Payment past due',
         };
       case 'view_only':
         // The same fix the plan notice names for this state ("Pick a plan", "Update card", "Start again now").
@@ -216,7 +227,8 @@ export default async function LauncherPage() {
 
   // The Projects card says what is in it ("9 projects · 4 programs") once anything is. The Crew and
   // Ledger tiles carry live numbers, read only when the plan opens that app.
-  const entitledTo = (module: Module): boolean => modules.some((state) => state.module === module && state.entitled);
+  const entitledTo = (module: Module): boolean =>
+    modules.some((state) => state.module === module && state.entitled);
   const [projectsCounts, hintNames, crewLive, ledger] = await Promise.all([
     entitledTo('projects') ? getProjectsCardCounts(activeOrg.id) : null,
     getSearchHintNames(activeOrg.id),
@@ -238,7 +250,6 @@ export default async function LauncherPage() {
       planNote: planNoteFor(state),
     }));
 
-
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
   const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
   const actions: readonly LauncherAction[] = [
@@ -249,7 +260,8 @@ export default async function LauncherPage() {
   ];
   // The last icon in the row adds more apps. Billing is where an owner adds one and a member asks for one.
   // A warehouse only person adds no apps, unless they also manage billing.
-  const shortcut: LauncherShortcut | null = warehouseOnly && !access?.canView ? null : { label: 'Add more', href: '/billing' };
+  const shortcut: LauncherShortcut | null =
+    warehouseOnly && !access?.canView ? null : { label: 'Add more', href: '/billing' };
 
   if (apps.length === 0) {
     return (

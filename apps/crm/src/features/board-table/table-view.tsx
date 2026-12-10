@@ -421,11 +421,10 @@ function TableViewInner({
       onOpenItem,
       navigate: keyboard.navigate,
       focusCell: keyboard.focusCell,
-      openColumnCenter: (options) =>
-        {
-          centerReturn.current = { el: options?.returnFocus ?? null, afterId: options?.afterId };
-          setCenter({ afterId: options?.afterId, scope: options?.scope ?? 'item' });
-        },
+      openColumnCenter: (options) => {
+        centerReturn.current = { el: options?.returnFocus ?? null, afterId: options?.afterId };
+        setCenter({ afterId: options?.afterId, scope: options?.scope ?? 'item' });
+      },
       addColumn: (type, options) => void addColumn(type, options),
       autoFit,
       autoFitAll,
@@ -651,8 +650,8 @@ function TableViewInner({
               role="status"
               className="pointer-events-none absolute right-4 bottom-3 z-10 rounded-full border border-border-subtle bg-raised px-3 py-1 text-xs text-fg-secondary shadow-sm"
             >
-              Loading more {pluralOf(terminology.toLowerCase())}… {countLabel(totalItems, terminology.toLowerCase())}{' '}
-              so far
+              Loading more {pluralOf(terminology.toLowerCase())}…{' '}
+              {countLabel(totalItems, terminology.toLowerCase())} so far
             </span>
           ) : null}
           <BulkBar items={items} />

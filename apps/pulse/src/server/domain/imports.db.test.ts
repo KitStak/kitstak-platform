@@ -12,7 +12,18 @@ import type { ImportBatchDTO, ImportOptions } from '@/features/imports/types';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { exportStream } from './exports';
-import { appendImportRows, checkImportBatch, commitImportBatch, createImportBatch, discardImportBatch, editImportRows, importErrorReport, listImportBatches, listImportRows, undoImportBatch } from './imports';
+import {
+  appendImportRows,
+  checkImportBatch,
+  commitImportBatch,
+  createImportBatch,
+  discardImportBatch,
+  editImportRows,
+  importErrorReport,
+  listImportBatches,
+  listImportRows,
+  undoImportBatch,
+} from './imports';
 import { getJobProfit } from './test-exports';
 
 const ready = await databaseReady();
@@ -20,16 +31,48 @@ const ready = await databaseReady();
 process.env.PULSE_IMPORT_UPLOADS_PER_HOUR = '1000';
 
 /** The order a new workspace would import its files in: set up first, then the daily rows, then money. */
-const ORDER: readonly StreamId[] = ['clients', 'labor_rates', 'job_types', 'items', 'services', 'jobs', 'job_plans', 'target_pace', 'goals', 'production', 'indirect_time', 'paid_hours', 'materials', 'services_done', 'costs', 'revenue', 'time_punches'];
+const ORDER: readonly StreamId[] = [
+  'clients',
+  'labor_rates',
+  'job_types',
+  'items',
+  'services',
+  'jobs',
+  'job_plans',
+  'target_pace',
+  'goals',
+  'production',
+  'indirect_time',
+  'paid_hours',
+  'materials',
+  'services_done',
+  'costs',
+  'revenue',
+  'time_punches',
+];
 
-async function upload(ctx: DomainContext, stream: StreamId, csv: string, options: Partial<ImportOptions> = {}, mapping?: (string | null)[]): Promise<ImportBatchDTO> {
+async function upload(
+  ctx: DomainContext,
+  stream: StreamId,
+  csv: string,
+  options: Partial<ImportOptions> = {},
+  mapping?: (string | null)[],
+): Promise<ImportBatchDTO> {
   const parsed = parseCsv(csv);
-  const start = await createImportBatch(ctx, { stream, fileName: `${stream}.csv`, fileSize: csv.length, headers: parsed.headers, delimiter: parsed.delimiter });
+  const start = await createImportBatch(ctx, {
+    stream,
+    fileName: `${stream}.csv`,
+    fileSize: csv.length,
+    headers: parsed.headers,
+    delimiter: parsed.delimiter,
+  });
   for (let offset = 0; offset < parsed.rows.length; offset += 500) {
     await appendImportRows(
       ctx,
       start.batch.id,
-      parsed.rows.slice(offset, offset + 500).map((cells, index) => ({ n: parsed.rowNumbers[offset + index] as number, cells })),
+      parsed.rows
+        .slice(offset, offset + 500)
+        .map((cells, index) => ({ n: parsed.rowNumbers[offset + index] as number, cells })),
       { done: offset + 500 >= parsed.rows.length },
     );
   }
@@ -58,7 +101,10 @@ describe.skipIf(!ready)('imports and exports', () => {
       const checked = await upload(owner, stream, templateCsv(stream));
       expect(checked.problems, `${stream} problems`).toEqual([]);
       const page = await listImportRows(owner, checked.id, { action: 'error' });
-      expect(page.rows.map((row) => row.messages), `${stream} row problems`).toEqual([]);
+      expect(
+        page.rows.map((row) => row.messages),
+        `${stream} row problems`,
+      ).toEqual([]);
       // The jobs file already made the quote of J-1042, so the plans file changes that one and adds the budget.
       expect(checked.counts.create + checked.counts.update, `${stream} rows to save`).toBe(2);
       if (stream !== 'job_plans') expect(checked.counts.create, `${stream} new rows`).toBe(2);
@@ -66,7 +112,10 @@ describe.skipIf(!ready)('imports and exports', () => {
       expect(saved.status).toBe('committed');
       expect(saved.canUndo).toBe(true);
     }
-    const [job] = await org.query<{ id: string }>("select id from pulse.jobs where org_id = $1 and number = 'J-1042'", [org.orgId]);
+    const [job] = await org.query<{ id: string }>(
+      "select id from pulse.jobs where org_id = $1 and number = 'J-1042'",
+      [org.orgId],
+    );
     jobId = job?.id ?? '';
     expect(jobId).not.toBe('');
   }, 120_000);
@@ -86,7 +135,12 @@ describe.skipIf(!ready)('imports and exports', () => {
     expect(profit.materialCents).toBe(60165 + 4800);
     // Other costs: the freight bill on the job.
     expect(profit.otherCents).toBe(38500);
-    expect(profit.costCents).toBe((profit.laborCents ?? 0) + (profit.materialCents ?? 0) + (profit.otherCents ?? 0) + (profit.sharedCents ?? 0));
+    expect(profit.costCents).toBe(
+      (profit.laborCents ?? 0) +
+        (profit.materialCents ?? 0) +
+        (profit.otherCents ?? 0) +
+        (profit.sharedCents ?? 0),
+    );
     expect(profit.profitCents).toBe((profit.revenueCents ?? 0) - (profit.costCents ?? 0));
     expect(profit.unitsGood).toBe('1320.000');
   });
@@ -98,7 +152,13 @@ describe.skipIf(!ready)('imports and exports', () => {
       const checked = await upload(owner, stream, file.csv);
       expect(checked.problems, `${stream} problems`).toEqual([]);
       const { create, update, error, lookalike, unchanged } = checked.counts;
-      expect({ stream, create, update, error, lookalike }, `${stream} round trip`).toEqual({ stream, create: 0, update: 0, error: 0, lookalike: 0 });
+      expect({ stream, create, update, error, lookalike }, `${stream} round trip`).toEqual({
+        stream,
+        create: 0,
+        update: 0,
+        error: 0,
+        lookalike: 0,
+      });
       expect(unchanged).toBe(file.rowCount);
       await commitImportBatch(owner, checked.id);
     }
@@ -119,7 +179,12 @@ describe.skipIf(!ready)('imports and exports', () => {
   });
 
   it('finds problems in plain words, lets a row be fixed or left out, and writes an error report', async () => {
-    const csv = ['Date,Job,Units Good,Hours,Notes', '2026-11-04,J-1042,500,9x,=SUM(A1)', '2026-11-05,J-9999,10,8,', '2026-11-06,J-1042,300,16,ok'].join('\n');
+    const csv = [
+      'Date,Job,Units Good,Hours,Notes',
+      '2026-11-04,J-1042,500,9x,=SUM(A1)',
+      '2026-11-05,J-9999,10,8,',
+      '2026-11-06,J-1042,300,16,ok',
+    ].join('\n');
     const checked = await upload(owner, 'production', csv);
     expect(checked.mapping).toEqual(['work_date', 'job_number', 'units_good', 'labor_hours', 'note']);
     expect(checked.counts.error).toBe(2);
@@ -127,7 +192,9 @@ describe.skipIf(!ready)('imports and exports', () => {
     const problems = await listImportRows(owner, checked.id, { action: 'error' });
     expect(problems.rows[0]?.messages[0]).toMatchObject({ level: 'error', column: 'labor_hours' });
     expect(problems.rows[0]?.messages[0]?.text).toContain('9x');
-    expect(problems.rows[1]?.messages[0]?.text).toBe('There is no job J-9999. Add it first, or import your jobs before this file.');
+    expect(problems.rows[1]?.messages[0]?.text).toBe(
+      'There is no job J-9999. Add it first, or import your jobs before this file.',
+    );
     await expect(commitImportBatch(owner, checked.id)).rejects.toThrow(/2 rows have problems/);
     const report = await importErrorReport(owner, checked.id);
     expect(report.rows).toBe(2);
@@ -146,7 +213,11 @@ describe.skipIf(!ready)('imports and exports', () => {
 
   it('shows a field by field diff for a changed row and undoes the whole batch', async () => {
     const before = await getJobProfit(owner, jobId);
-    const csv = ['work_date,job_number,shift,labor_class,units_good', '2026-11-03,J-1042,day,PACK,800', '2026-11-09,J-1042,day,PACK,100'].join('\n');
+    const csv = [
+      'work_date,job_number,shift,labor_class,units_good',
+      '2026-11-03,J-1042,day,PACK,800',
+      '2026-11-09,J-1042,day,PACK,100',
+    ].join('\n');
     const checked = await upload(owner, 'production', csv);
     expect(checked.counts).toMatchObject({ update: 1, create: 1, error: 0 });
     const changed = await listImportRows(owner, checked.id, { action: 'update' });
@@ -166,12 +237,22 @@ describe.skipIf(!ready)('imports and exports', () => {
   });
 
   it('leaves a row alone on undo when somebody changed it after the import', async () => {
-    const checked = await upload(owner, 'clients', ['client_code,name', 'CEDAR,Cedar Supply', 'DUNE,Dune Goods'].join('\n'));
+    const checked = await upload(
+      owner,
+      'clients',
+      ['client_code,name', 'CEDAR,Cedar Supply', 'DUNE,Dune Goods'].join('\n'),
+    );
     await commitImportBatch(owner, checked.id);
-    await org.query("update pulse.clients set name = 'Cedar Supply Co', version = version + 1 where org_id = $1 and code = 'CEDAR'", [org.orgId]);
+    await org.query(
+      "update pulse.clients set name = 'Cedar Supply Co', version = version + 1 where org_id = $1 and code = 'CEDAR'",
+      [org.orgId],
+    );
     const undone = await undoImportBatch(owner, checked.id);
     expect(undone.undoLeft).toBe(1);
-    const left = await org.query<{ code: string; gone: boolean }>("select code, deleted_at is not null as gone from pulse.clients where org_id = $1 and code in ('CEDAR', 'DUNE') order by code", [org.orgId]);
+    const left = await org.query<{ code: string; gone: boolean }>(
+      "select code, deleted_at is not null as gone from pulse.clients where org_id = $1 and code in ('CEDAR', 'DUNE') order by code",
+      [org.orgId],
+    );
     expect(left).toEqual([
       { code: 'CEDAR', gone: false },
       { code: 'DUNE', gone: true },
@@ -179,7 +260,10 @@ describe.skipIf(!ready)('imports and exports', () => {
   });
 
   it('adds missing records only when asked, and takes them out again on undo', async () => {
-    const csv = ['job_number,name,client_code,job_type_code,unit_price,planned_units', 'J-2001,Display build,Elm Street Foods,DISPLAY,4.10,900'].join('\n');
+    const csv = [
+      'job_number,name,client_code,job_type_code,unit_price,planned_units',
+      'J-2001,Display build,Elm Street Foods,DISPLAY,4.10,900',
+    ].join('\n');
     const strict = await upload(owner, 'jobs', csv, { createMissing: false });
     expect(strict.counts.error).toBe(1);
     await discardImportBatch(owner, strict.id);
@@ -190,15 +274,24 @@ describe.skipIf(!ready)('imports and exports', () => {
       { kind: 'job_type', code: 'DISPLAY' },
     ]);
     await commitImportBatch(owner, open.id);
-    const made = await org.query<{ name: string; code: string }>("select name, code from pulse.clients where org_id = $1 and name = 'Elm Street Foods' and deleted_at is null", [org.orgId]);
+    const made = await org.query<{ name: string; code: string }>(
+      "select name, code from pulse.clients where org_id = $1 and name = 'Elm Street Foods' and deleted_at is null",
+      [org.orgId],
+    );
     expect(made).toHaveLength(1);
     await undoImportBatch(owner, open.id);
-    const gone = await org.query("select 1 from pulse.clients where org_id = $1 and name = 'Elm Street Foods' and deleted_at is null", [org.orgId]);
+    const gone = await org.query(
+      "select 1 from pulse.clients where org_id = $1 and name = 'Elm Street Foods' and deleted_at is null",
+      [org.orgId],
+    );
     expect(gone).toHaveLength(0);
   });
 
   it('treats an unknown labor class as a problem unless new classes are turned on', async () => {
-    const csv = ['work_date,job_number,shift,labor_class,units_good,people,hours_each', '2026-11-12,J-1042,day,GHOST,40,1,2'].join('\n');
+    const csv = [
+      'work_date,job_number,shift,labor_class,units_good,people,hours_each',
+      '2026-11-12,J-1042,day,GHOST,40,1,2',
+    ].join('\n');
     // Add what is missing is on by default, and still does not invent a labor class at a default rate.
     const strict = await upload(owner, 'production', csv);
     expect(strict.options.createLaborClasses).toBe(false);
@@ -207,27 +300,41 @@ describe.skipIf(!ready)('imports and exports', () => {
     expect(strict.missingLaborClasses).toEqual(['GHOST']);
     const problem = await listImportRows(owner, strict.id, { action: 'error' });
     expect(problem.rows[0]?.messages[0]).toMatchObject({ level: 'error', column: 'labor_class' });
-    expect(problem.rows[0]?.messages[0]?.text).toBe('There is no labor class GHOST. Add it in Labor first, or turn on Add new labor classes.');
+    expect(problem.rows[0]?.messages[0]?.text).toBe(
+      'There is no labor class GHOST. Add it in Labor first, or turn on Add new labor classes.',
+    );
     // Turning it on from the Check step adds the class, and says so.
     const open = await checkImportBatch(owner, strict.id, { options: { createLaborClasses: true } });
     expect(open.counts).toMatchObject({ error: 0, create: 1 });
     expect(open.willCreate).toEqual([{ kind: 'labor_class', code: 'GHOST' }]);
     expect(open.missingLaborClasses).toEqual([]);
     await discardImportBatch(owner, open.id);
-    const none = await org.query("select 1 from pulse.labor_classes where org_id = $1 and code = 'GHOST'", [org.orgId]);
+    const none = await org.query("select 1 from pulse.labor_classes where org_id = $1 and code = 'GHOST'", [
+      org.orgId,
+    ]);
     expect(none).toHaveLength(0);
   });
 
   it('a blank entry id that matches the job, day, shift and labor class updates that entry', async () => {
-    const csv = ['entry_id,work_date,job_number,shift,labor_class,units_good', ',2026-11-03,J-1042,day,PACK,810'].join('\n');
+    const csv = [
+      'entry_id,work_date,job_number,shift,labor_class,units_good',
+      ',2026-11-03,J-1042,day,PACK,810',
+    ].join('\n');
     const checked = await upload(owner, 'production', csv);
     expect(checked.counts).toMatchObject({ update: 1, create: 0, error: 0 });
     await discardImportBatch(owner, checked.id);
   });
 
   it('refuses rows in a closed month and keeps the history', async () => {
-    await org.query("insert into pulse.periods (org_id, period_month, status, closed_at) values ($1, '2026-10-01', 'closed', now())", [org.orgId]);
-    const checked = await upload(owner, 'costs', ['cost_date,category,amount', '2026-10-15,rent,100.00'].join('\n'));
+    await org.query(
+      "insert into pulse.periods (org_id, period_month, status, closed_at) values ($1, '2026-10-01', 'closed', now())",
+      [org.orgId],
+    );
+    const checked = await upload(
+      owner,
+      'costs',
+      ['cost_date,category,amount', '2026-10-15,rent,100.00'].join('\n'),
+    );
     const page = await listImportRows(owner, checked.id, { action: 'error' });
     expect(page.rows[0]?.messages[0]?.text).toBe('October 2026 is closed. Ask the owner to reopen it.');
     await discardImportBatch(owner, checked.id);
@@ -242,12 +349,27 @@ describe.skipIf(!ready)('imports and exports', () => {
 
     // A supervisor may bring in floor files only, and only for the last few days.
     const supervisor = await org.member('member', 'Floor Lead');
-    await org.query("insert into pulse.member_roles (org_id, user_id, role, sees_money) values ($1, $2, 'supervisor', false)", [org.orgId, supervisor.userId]);
+    await org.query(
+      "insert into pulse.member_roles (org_id, user_id, role, sees_money) values ($1, $2, 'supervisor', false)",
+      [org.orgId, supervisor.userId],
+    );
     await expect(upload(supervisor, 'jobs', templateCsv('jobs'))).rejects.toThrow(/cannot import/);
-    await expect(upload(supervisor, 'labor_rates', templateCsv('labor_rates'))).rejects.toThrow(/cannot import/);
+    await expect(upload(supervisor, 'labor_rates', templateCsv('labor_rates'))).rejects.toThrow(
+      /cannot import/,
+    );
     // Yesterday in UTC is today or yesterday at the site, wherever its time zone is.
     const today = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    const floor = await upload(supervisor, 'production', ['work_date,job_number,shift,units_good,people,hours_each', `2026-01-05,J-1042,sup,10,1,1`, `${today},J-1042,sup,10,1,1`, `${today},J-1042,sup2,10,1,1,`, `${today},NEW-CLASS-JOB,sup3,10,1,1`].join('\n'));
+    const floor = await upload(
+      supervisor,
+      'production',
+      [
+        'work_date,job_number,shift,units_good,people,hours_each',
+        `2026-01-05,J-1042,sup,10,1,1`,
+        `${today},J-1042,sup,10,1,1`,
+        `${today},J-1042,sup2,10,1,1,`,
+        `${today},NEW-CLASS-JOB,sup3,10,1,1`,
+      ].join('\n'),
+    );
     const rowsNow = await listImportRows(supervisor, floor.id, { action: 'all' });
     expect(rowsNow.rows[0]?.action).toBe('error');
     expect(rowsNow.rows[0]?.messages[0]?.text).toMatch(/last 7 days/);
@@ -257,7 +379,10 @@ describe.skipIf(!ready)('imports and exports', () => {
 
     // A viewer who may not see money exports files with the money columns left out, and no labor rates at all.
     const viewer = await org.member('member', 'Read Only');
-    await org.query("insert into pulse.member_roles (org_id, user_id, role, sees_money) values ($1, $2, 'viewer', false)", [org.orgId, viewer.userId]);
+    await org.query(
+      "insert into pulse.member_roles (org_id, user_id, role, sees_money) values ($1, $2, 'viewer', false)",
+      [org.orgId, viewer.userId],
+    );
     const jobsFile = await exportStream(viewer, 'jobs');
     const header = jobsFile.csv.split('\r\n')[0] ?? '';
     expect(header).toContain('job_number');
@@ -268,11 +393,16 @@ describe.skipIf(!ready)('imports and exports', () => {
     const paid = await exportStream(owner, 'paid_hours', { hideMoney: true });
     expect(paid.csv.split('\r\n')[0]).not.toContain('paid_amount');
     await expect(exportStream(owner, 'nonsense')).rejects.toThrow(/no kind of data/);
-    await expect(exportStream(owner, 'costs', { from: '2026-12-01', to: '2026-11-01' })).rejects.toThrow(/before the start date/);
+    await expect(exportStream(owner, 'costs', { from: '2026-12-01', to: '2026-11-01' })).rejects.toThrow(
+      /before the start date/,
+    );
   });
 
   it('writes an audit row for every import, undo and export', async () => {
-    const found = await org.query<{ verb: string; n: string }>("select verb, count(*) as n from pulse.activity where org_id = $1 and verb in ('import.committed', 'import.undone', 'export.run') group by verb", [org.orgId]);
+    const found = await org.query<{ verb: string; n: string }>(
+      "select verb, count(*) as n from pulse.activity where org_id = $1 and verb in ('import.committed', 'import.undone', 'export.run') group by verb",
+      [org.orgId],
+    );
     const byVerb = Object.fromEntries(found.map((row) => [row.verb, Number(row.n)]));
     expect(byVerb['import.committed']).toBeGreaterThan(30);
     expect(byVerb['import.undone']).toBeGreaterThanOrEqual(3);
@@ -293,12 +423,14 @@ describe.skipIf(!ready)('a large import', () => {
   });
 
   it('saves 5,000 production rows in one transaction, in time, and undoes them', async () => {
-    for (const stream of ['clients', 'labor_rates', 'job_types', 'jobs'] as const) await commitImportBatch(owner, (await upload(owner, stream, templateCsv(stream))).id);
+    for (const stream of ['clients', 'labor_rates', 'job_types', 'jobs'] as const)
+      await commitImportBatch(owner, (await upload(owner, stream, templateCsv(stream))).id);
     const lines = ['work_date,job_number,shift,labor_class,units_good,people,hours_each'];
     // 200 days by 25 shifts: every row has its own key.
     for (let dayIndex = 0; dayIndex < 200; dayIndex += 1) {
       const date = new Date(Date.UTC(2026, 0, 1 + dayIndex)).toISOString().slice(0, 10);
-      for (let shift = 0; shift < 25; shift += 1) lines.push(`${date},J-1042,s${shift},PACK,${100 + shift},2,${shift % 2 === 0 ? 8 : 7.5}`);
+      for (let shift = 0; shift < 25; shift += 1)
+        lines.push(`${date},J-1042,s${shift},PACK,${100 + shift},2,${shift % 2 === 0 ? 8 : 7.5}`);
     }
     const started = Date.now();
     const checked = await upload(owner, 'production', lines.join('\n'));
@@ -308,7 +440,10 @@ describe.skipIf(!ready)('a large import', () => {
     const saved = await commitImportBatch(owner, checked.id);
     const saveMs = Date.now() - saveStart;
     expect(saved.status).toBe('committed');
-    const [job] = await org.query<{ id: string }>("select id from pulse.jobs where org_id = $1 and number = 'J-1042'", [org.orgId]);
+    const [job] = await org.query<{ id: string }>(
+      "select id from pulse.jobs where org_id = $1 and number = 'J-1042'",
+      [org.orgId],
+    );
     const profit = await getJobProfit(owner, job?.id ?? '');
     // 200 days x the sum of 100..124 units.
     expect(profit.unitsGood).toBe(`${200 * 2800}.000`);

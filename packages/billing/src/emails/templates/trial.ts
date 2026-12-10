@@ -76,7 +76,10 @@ export function trialEnding(raw: unknown): EmailContent {
         ],
       },
       { kind: 'text', text: 'Pick a plan to keep working after that day.' },
-      { kind: 'note', text: 'Nothing is deleted if you wait. Your apps become view only until you pick a plan.' },
+      {
+        kind: 'note',
+        text: 'Nothing is deleted if you wait. Your apps become view only until you pick a plan.',
+      },
     ],
     button: { label: 'Pick a plan', url: billingLink(portalUrl, { to: 'plan' }, undefined, orgOf(payload)) },
     footer: billingFooter(orgName),

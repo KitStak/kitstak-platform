@@ -41,10 +41,12 @@ export function usesEmailName(password: string, email: string | undefined): bool
 export function passwordWarning(password: string, context: PasswordContext = {}): string | null {
   if (password.length === 0) return null;
   if (usesEmailName(password, context.email)) return EMAIL_NAME_MESSAGE;
-  if (new TextEncoder().encode(password).length > PASSWORD_MAX_LENGTH) return `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`;
+  if (new TextEncoder().encode(password).length > PASSWORD_MAX_LENGTH)
+    return `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`;
   if (usesCompanyName(password, { names: [context.company] })) return COMPANY_NAME_MESSAGE;
   if (usesProductName(password)) return PRODUCT_NAME_MESSAGE;
-  if (missingRuleWords(password).length === 0) return weakPasswordMessage(password, { names: [context.company] });
+  if (missingRuleWords(password).length === 0)
+    return weakPasswordMessage(password, { names: [context.company] });
   return null;
 }
 

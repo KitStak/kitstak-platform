@@ -21,7 +21,14 @@ import { logActivity } from './activity';
 import { availabilityWarning, loadAvailability } from './availability';
 import { clearanceFor, clearanceKey } from './skills-core';
 import { approvedTimeOffBetween } from './time-off-days';
-import { insertAssignment, loadSite, markChanged, personShifts, requireSiteScope, weeklyLimit } from './schedule-core';
+import {
+  insertAssignment,
+  loadSite,
+  markChanged,
+  personShifts,
+  requireSiteScope,
+  weeklyLimit,
+} from './schedule-core';
 
 export interface FillInput {
   readonly siteId: string;
@@ -41,13 +48,22 @@ interface Candidate {
   readonly id: string;
   readonly areaId: string | null;
   readonly lastName: string;
-  readonly facts: { readonly id: string; readonly status: string; readonly startDate: string | null; readonly endDate: string | null };
+  readonly facts: {
+    readonly id: string;
+    readonly status: string;
+    readonly startDate: string | null;
+    readonly endDate: string | null;
+  };
 }
 
-export const fillOpenSpots = scoped(async function fillOpenSpots(ctx: DomainContext, input: FillInput): Promise<FillResult> {
+export const fillOpenSpots = scoped(async function fillOpenSpots(
+  ctx: DomainContext,
+  input: FillInput,
+): Promise<FillResult> {
   const access = await requireCrew(ctx, 'schedule:draft');
   requireSiteScope(access, input.siteId);
-  if (!isRealDate(input.weekStart) || (input.date && !isRealDate(input.date))) throw invalid('Pick a real week.');
+  if (!isRealDate(input.weekStart) || (input.date && !isRealDate(input.date)))
+    throw invalid('Pick a real week.');
   return inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     const weekStart = weekStartOf(input.weekStart, site.weekStart);
@@ -55,40 +71,116 @@ export const fillOpenSpots = scoped(async function fillOpenSpots(ctx: DomainCont
     const to = input.date ?? addDays(weekStart, 6);
     const open = (
       await tx
-        .select({ shift: shifts, taken: sql<number>`(select count(*)::int from crew.shift_assignments a where a.org_id = ${shifts.orgId} and a.shift_id = ${shifts.id} and a.deleted_at is null)` })
+        .select({
+          shift: shifts,
+          taken: sql<number>`(select count(*)::int from crew.shift_assignments a where a.org_id = ${shifts.orgId} and a.shift_id = ${shifts.id} and a.deleted_at is null)`,
+        })
         .from(shifts)
-        .where(and(eq(shifts.orgId, ctx.orgId), eq(shifts.siteId, site.id), eq(shifts.weekStart, weekStart), eq(shifts.status, 'active'), isNull(shifts.deletedAt), gte(shifts.workDate, from), sql`${shifts.workDate} <= ${to}`))
+        .where(
+          and(
+            eq(shifts.orgId, ctx.orgId),
+            eq(shifts.siteId, site.id),
+            eq(shifts.weekStart, weekStart),
+            eq(shifts.status, 'active'),
+            isNull(shifts.deletedAt),
+            gte(shifts.workDate, from),
+            sql`${shifts.workDate} <= ${to}`,
+          ),
+        )
         .orderBy(asc(shifts.workDate), asc(shifts.startAt))
     ).filter((row) => row.shift.headcount > row.taken);
     if (open.length === 0) return { filled: 0, stillOpen: 0, shifts: 0 };
 
     const pool: Candidate[] = (
       await tx
-        .select({ id: people.id, areaId: people.usualAreaId, lastName: people.lastName, status: people.status, startDate: people.startDate, endDate: people.endDate })
+        .select({
+          id: people.id,
+          areaId: people.usualAreaId,
+          lastName: people.lastName,
+          status: people.status,
+          startDate: people.startDate,
+          endDate: people.endDate,
+        })
         .from(people)
-        .where(and(eq(people.orgId, ctx.orgId), eq(people.homeSiteId, site.id), eq(people.status, 'active'), isNull(people.deletedAt)))
+        .where(
+          and(
+            eq(people.orgId, ctx.orgId),
+            eq(people.homeSiteId, site.id),
+            eq(people.status, 'active'),
+            isNull(people.deletedAt),
+          ),
+        )
         .orderBy(asc(people.lastName), asc(people.firstName))
-    ).map((row) => ({ id: row.id, areaId: row.areaId, lastName: row.lastName, facts: { id: row.id, status: row.status, startDate: row.startDate, endDate: row.endDate } }));
+    ).map((row) => ({
+      id: row.id,
+      areaId: row.areaId,
+      lastName: row.lastName,
+      facts: { id: row.id, status: row.status, startDate: row.startDate, endDate: row.endDate },
+    }));
     const ids = pool.map((person) => person.id);
     const limit = await weeklyLimit(tx, ctx.orgId, site.id, weekStart);
     const around = await personShifts(tx, ctx.orgId, ids, addDays(weekStart, -1), addDays(weekStart, 8));
     const timeOff = await approvedTimeOffBetween(tx, ctx.orgId, weekStart, addDays(weekStart, 6), ids);
     const patterns = await loadAvailability(tx, ctx.orgId, ids);
-    const cleared = await clearanceFor(tx, ctx.orgId, open.flatMap(({ shift }) => ids.map((personId) => ({ personId, shiftId: shift.id }))));
-    const onShift = new Set((await tx.select({ shiftId: shiftAssignments.shiftId, personId: shiftAssignments.personId }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), inArray(shiftAssignments.shiftId, open.map(({ shift }) => shift.id)), isNull(shiftAssignments.deletedAt)))).map((row) => `${row.shiftId}|${row.personId}`));
+    const cleared = await clearanceFor(
+      tx,
+      ctx.orgId,
+      open.flatMap(({ shift }) => ids.map((personId) => ({ personId, shiftId: shift.id }))),
+    );
+    const onShift = new Set(
+      (
+        await tx
+          .select({ shiftId: shiftAssignments.shiftId, personId: shiftAssignments.personId })
+          .from(shiftAssignments)
+          .where(
+            and(
+              eq(shiftAssignments.orgId, ctx.orgId),
+              inArray(
+                shiftAssignments.shiftId,
+                open.map(({ shift }) => shift.id),
+              ),
+              isNull(shiftAssignments.deletedAt),
+            ),
+          )
+      ).map((row) => `${row.shiftId}|${row.personId}`),
+    );
 
-    const toShift = (row: { shiftId: string; workDate: string; startAt: Date; endAt: Date; unpaidBreakMinutes: number }): PersonShift => ({ ...row, inWeek: row.workDate >= weekStart && row.workDate <= addDays(weekStart, 6) });
+    const toShift = (row: {
+      shiftId: string;
+      workDate: string;
+      startAt: Date;
+      endAt: Date;
+      unpaidBreakMinutes: number;
+    }): PersonShift => ({
+      ...row,
+      inWeek: row.workDate >= weekStart && row.workDate <= addDays(weekStart, 6),
+    });
     const held = new Map<string, PersonShift[]>();
     for (const row of around) held.set(row.personId, [...(held.get(row.personId) ?? []), toShift(row)]);
-    const weekMinutes = (personId: string) => (held.get(personId) ?? []).filter((entry) => entry.inWeek).reduce((sum, entry) => sum + paidMinutes(entry.startAt, entry.endAt, entry.unpaidBreakMinutes), 0);
+    const weekMinutes = (personId: string) =>
+      (held.get(personId) ?? [])
+        .filter((entry) => entry.inWeek)
+        .reduce((sum, entry) => sum + paidMinutes(entry.startAt, entry.endAt, entry.unpaidBreakMinutes), 0);
 
     let filled = 0;
     let stillOpen = 0;
     for (const { shift, taken } of open) {
-      const target = toShift({ shiftId: shift.id, workDate: shift.workDate, startAt: shift.startAt, endAt: shift.endAt, unpaidBreakMinutes: shift.unpaidBreakMinutes });
+      const target = toShift({
+        shiftId: shift.id,
+        workDate: shift.workDate,
+        startAt: shift.startAt,
+        endAt: shift.endAt,
+        unpaidBreakMinutes: shift.unpaidBreakMinutes,
+      });
       const fits = pool.filter((person) => {
         if (onShift.has(`${shift.id}|${person.id}`)) return false;
-        if (timeOff.some((row) => row.personId === person.id && row.startDate <= shift.workDate && row.endDate >= shift.workDate)) return false;
+        if (
+          timeOff.some(
+            (row) =>
+              row.personId === person.id && row.startDate <= shift.workDate && row.endDate >= shift.workDate,
+          )
+        )
+          return false;
         const warnings = assignmentWarnings({
           target,
           others: held.get(person.id) ?? [],
@@ -99,7 +191,13 @@ export const fillOpenSpots = scoped(async function fillOpenSpots(ctx: DomainCont
         });
         return warnings.length === 0;
       });
-      const ranked = [...fits].sort((a, b) => Number(b.areaId !== null && b.areaId === shift.areaId) - Number(a.areaId !== null && a.areaId === shift.areaId) || weekMinutes(a.id) - weekMinutes(b.id) || a.lastName.localeCompare(b.lastName));
+      const ranked = [...fits].sort(
+        (a, b) =>
+          Number(b.areaId !== null && b.areaId === shift.areaId) -
+            Number(a.areaId !== null && a.areaId === shift.areaId) ||
+          weekMinutes(a.id) - weekMinutes(b.id) ||
+          a.lastName.localeCompare(b.lastName),
+      );
       let spots = shift.headcount - taken;
       for (const person of ranked) {
         if (spots === 0) break;
@@ -118,7 +216,11 @@ export const fillOpenSpots = scoped(async function fillOpenSpots(ctx: DomainCont
     }
     if (filled > 0) {
       await markChanged(tx, ctx.orgId, site.id, weekStart);
-      await logActivity(tx, ctx, { verb: 'schedule.auto_filled', entityType: 'schedule_week', after: { siteId: site.id, weekStart, date: input.date ?? null, filled, stillOpen } });
+      await logActivity(tx, ctx, {
+        verb: 'schedule.auto_filled',
+        entityType: 'schedule_week',
+        after: { siteId: site.id, weekStart, date: input.date ?? null, filled, stillOpen },
+      });
     }
     return { filled, stillOpen, shifts: open.length };
   });

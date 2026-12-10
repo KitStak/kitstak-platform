@@ -128,7 +128,11 @@ export function parseHandoff(params: ParamSource): SignupHandoff {
 function cleanIdentityValue(value: string | undefined | null): string | undefined {
   if (typeof value !== 'string') return undefined;
   // Control characters never belong in a name, an email or a company.
-  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, IDENTITY_MAX).trim();
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, IDENTITY_MAX)
+    .trim();
   return cleaned === '' ? undefined : cleaned;
 }
 

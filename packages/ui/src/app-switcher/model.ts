@@ -91,7 +91,12 @@ export const SWITCHER_APPS: readonly AppMeta[] = [
   { id: 'projects', name: 'KitStak Projects', label: 'Projects', descriptor: 'Projects, programs and tasks' },
   { id: 'pulse', name: 'KitStak Pulse', label: 'Pulse', descriptor: 'Profit by job, client and service' },
   { id: 'crew', name: 'KitStak Crew', label: 'Crew', descriptor: 'People, shifts and the time clock' },
-  { id: 'ledger', name: 'KitStak Ledger', label: 'Ledger', descriptor: 'Invoices, bills and month end close' },
+  {
+    id: 'ledger',
+    name: 'KitStak Ledger',
+    label: 'Ledger',
+    descriptor: 'Invoices, bills and month end close',
+  },
 ];
 
 /** The words for each app on a search row ("CRM"), Portal pages included. */
@@ -194,7 +199,9 @@ export function readSearchAnswer(body: unknown): SwitcherSearchAnswer | null {
   const answer = body as { ok?: unknown; results?: unknown; error?: unknown };
   if (typeof answer.ok !== 'boolean' || !Array.isArray(answer.results)) return null;
   // App rows come from the tiles here, not from the server: the server only knows the Portal's links.
-  const results = answer.results.filter(isResult).filter((row) => row.kind !== 'app' && row.kind !== 'question');
+  const results = answer.results
+    .filter(isResult)
+    .filter((row) => row.kind !== 'app' && row.kind !== 'question');
   return {
     ok: answer.ok,
     results: results.map((row) => ({ ...row, subtitle: row.subtitle ?? null })),

@@ -21,27 +21,27 @@ The preview lists the **Steps every task moves through**, the tasks and subtasks
 
 ## Built-in templates
 
-| Template | Category | Length | Tasks | Subtasks | Milestones | Automations |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Product launch** | Marketing | 42 days | 11 | 3 | 2 | 1 |
-| **Client onboarding** | Customer success | 30 days | 8 | 3 | 1 | 1 |
-| **Warehouse go-live** | Operations | 35 days | 11 | 3 | 2 | 0 |
-| **Sales deal handoff** | Sales | 21 days | 9 | 3 | 2 | 2 |
-| **Two-week sprint** | Engineering | 2 weeks | 6 | 0 | 0 | 1 |
-| **Event plan** | Marketing | 60 days | 10 | 0 | 1 | 0 |
-| **Marketing campaign** | Marketing | 30 days | 7 | 3 | 0 | 1 |
+| Template               | Category         | Length  | Tasks | Subtasks | Milestones | Automations |
+| ---------------------- | ---------------- | ------- | ----- | -------- | ---------- | ----------- |
+| **Product launch**     | Marketing        | 42 days | 11    | 3        | 2          | 1           |
+| **Client onboarding**  | Customer success | 30 days | 8     | 3        | 1          | 1           |
+| **Warehouse go-live**  | Operations       | 35 days | 11    | 3        | 2          | 0           |
+| **Sales deal handoff** | Sales            | 21 days | 9     | 3        | 2          | 2           |
+| **Two-week sprint**    | Engineering      | 2 weeks | 6     | 0        | 0          | 1           |
+| **Event plan**         | Marketing        | 60 days | 10    | 0        | 1          | 0           |
+| **Marketing campaign** | Marketing        | 30 days | 7     | 3        | 0          | 1           |
 
 ### What each one sets up
 
-| Template | Statuses | Sections | Labels and fields |
-| --- | --- | --- | --- |
-| **Product launch** | To do, In progress, In review, Done | Plan, Build the launch kit, Launch week, After launch | Copy, Design, Sales |
-| **Client onboarding** | Not started, Working on it, Waiting on client, Done | Kickoff, Set up, Go live | Client action |
-| **Warehouse go-live** | To do, In progress, In review, Done | Setup, Receiving and stock, Orders and shipping | WMS setup, Warehouse floor |
-| **Sales deal handoff** | To do, In progress, Needs sales input, Done | Handoff, Kickoff, First delivery | Sales, Delivery, Billing, and a Deal value money field |
-| **Two-week sprint** | Backlog, Ready, In progress, Code review, Done | None | Bug, Feature, Chore, and an Area choice field |
-| **Event plan** | To do, In progress, In review, Done | Planning, Promotion, Event day, Follow-up | A Cost money field |
-| **Marketing campaign** | Ideas, Writing, Needs approval, Scheduled, Published | None | Email, Social, Ads, Blog |
+| Template               | Statuses                                             | Sections                                              | Labels and fields                                      |
+| ---------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ |
+| **Product launch**     | To do, In progress, In review, Done                  | Plan, Build the launch kit, Launch week, After launch | Copy, Design, Sales                                    |
+| **Client onboarding**  | Not started, Working on it, Waiting on client, Done  | Kickoff, Set up, Go live                              | Client action                                          |
+| **Warehouse go-live**  | To do, In progress, In review, Done                  | Setup, Receiving and stock, Orders and shipping       | WMS setup, Warehouse floor                             |
+| **Sales deal handoff** | To do, In progress, Needs sales input, Done          | Handoff, Kickoff, First delivery                      | Sales, Delivery, Billing, and a Deal value money field |
+| **Two-week sprint**    | Backlog, Ready, In progress, Code review, Done       | None                                                  | Bug, Feature, Chore, and an Area choice field          |
+| **Event plan**         | To do, In progress, In review, Done                  | Planning, Promotion, Event day, Follow-up             | A Cost money field                                     |
+| **Marketing campaign** | Ideas, Writing, Needs approval, Scheduled, Published | None                                                  | Email, Social, Ads, Blog                               |
 
 Client onboarding, Warehouse go-live and Sales deal handoff ask which client the project is for. The Two-week sprint limits **In progress** to 5 tasks and **Code review** to 3.
 

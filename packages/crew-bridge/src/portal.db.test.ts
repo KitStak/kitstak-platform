@@ -19,7 +19,9 @@ const db = drizzle(pool) as unknown as BridgeExecutor;
 
 async function findOrg(): Promise<string | null> {
   try {
-    const { rows } = await pool.query<{ ok: boolean }>("select to_regclass('crew.week_approvals') is not null as ok");
+    const { rows } = await pool.query<{ ok: boolean }>(
+      "select to_regclass('crew.week_approvals') is not null as ok",
+    );
     if (rows[0]?.ok !== true) return null;
     const org = await pool.query<{ id: string }>(
       `select o.id from core.organization o where exists (select 1 from crew.sites s where s.org_id = o.id) order by o.slug = 'kitstak' desc limit 1`,

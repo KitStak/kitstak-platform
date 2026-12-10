@@ -44,12 +44,18 @@ const cache = new WeakMap<object, { readonly at: number; readonly value: CrewAva
  * Whether the Crew schema exists in this database, `to_regclass('crew.people')` (cached for a
  * minute per executor). Never throws: any error reads as "not installed".
  */
-export async function crewAvailability(db: BridgeExecutor, now: number = Date.now()): Promise<CrewAvailability> {
+export async function crewAvailability(
+  db: BridgeExecutor,
+  now: number = Date.now(),
+): Promise<CrewAvailability> {
   const cached = cache.get(db);
   if (cached && now - cached.at < AVAILABILITY_TTL_MS) return cached.value;
   let value: CrewAvailability = { installed: false };
   try {
-    const row = await queryOne<{ installed: boolean }>(db, sql`select to_regclass('crew.people') is not null as installed`);
+    const row = await queryOne<{ installed: boolean }>(
+      db,
+      sql`select to_regclass('crew.people') is not null as installed`,
+    );
     value = { installed: row?.installed === true };
   } catch {
     value = { installed: false };

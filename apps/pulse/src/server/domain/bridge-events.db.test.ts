@@ -6,7 +6,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
-import { BRIDGE_EVENT_MAX_ATTEMPTS, claimBridgeEvents, finishBridgeEvents, syncIfStale } from './test-exports';
+import {
+  BRIDGE_EVENT_MAX_ATTEMPTS,
+  claimBridgeEvents,
+  finishBridgeEvents,
+  syncIfStale,
+} from './test-exports';
 
 const ready = await databaseReady();
 const TARGET = '00000000-0000-4000-8000-0000000000e1';
@@ -36,10 +41,22 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
   });
 
   const addEvent = async (kind = 'crm_deal_stage_changed'): Promise<string> =>
-    (await org.query<{ id: string }>(`insert into pulse.bridge_events (org_id, kind, target_id, payload) values ($1, $2, $3, '{}'::jsonb) returning id::text as id`, [org.orgId, kind, TARGET]))[0]!.id;
+    (
+      await org.query<{ id: string }>(
+        `insert into pulse.bridge_events (org_id, kind, target_id, payload) values ($1, $2, $3, '{}'::jsonb) returning id::text as id`,
+        [org.orgId, kind, TARGET],
+      )
+    )[0]!.id;
   const events = () =>
-    org.query<EventRow>('select id::text as id, attempts, claimed_at is not null as claimed, processed_at is not null as processed, last_error from pulse.bridge_events where org_id = $1 order by created_at', [org.orgId]);
-  const ageClaims = () => org.query("update pulse.bridge_events set claimed_at = now() - interval '6 minutes' where org_id = $1 and claimed_at is not null", [org.orgId]);
+    org.query<EventRow>(
+      'select id::text as id, attempts, claimed_at is not null as claimed, processed_at is not null as processed, last_error from pulse.bridge_events where org_id = $1 order by created_at',
+      [org.orgId],
+    );
+  const ageClaims = () =>
+    org.query(
+      "update pulse.bridge_events set claimed_at = now() - interval '6 minutes' where org_id = $1 and claimed_at is not null",
+      [org.orgId],
+    );
 
   it('a claim is a lease, not done: processed_at waits for the note to be handled', async () => {
     const id = await addEvent();
@@ -59,7 +76,11 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
       expect(claimed.bySource.get('crm')).toEqual([id]);
       await finishBridgeEvents(owner, [id], { outcome: 'failed', error: `CRM did not answer (${attempt})` });
       const [row] = await events();
-      expect(row).toMatchObject({ attempts: attempt, last_error: `CRM did not answer (${attempt})`, processed: attempt === BRIDGE_EVENT_MAX_ATTEMPTS });
+      expect(row).toMatchObject({
+        attempts: attempt,
+        last_error: `CRM did not answer (${attempt})`,
+        processed: attempt === BRIDGE_EVENT_MAX_ATTEMPTS,
+      });
       if (attempt < BRIDGE_EVENT_MAX_ATTEMPTS) {
         // Still inside the lease: not taken again yet.
         expect((await claimBridgeEvents(owner)).bySource.size).toBe(0);
@@ -74,7 +95,10 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
 
   it('a note dropped mid run is retaken after five minutes, and parked once it used its tries', async () => {
     const id = await addEvent();
-    await org.query(`update pulse.bridge_events set attempts = $2, claimed_at = now() - interval '6 minutes' where id = $1`, [id, BRIDGE_EVENT_MAX_ATTEMPTS]);
+    await org.query(
+      `update pulse.bridge_events set attempts = $2, claimed_at = now() - interval '6 minutes' where id = $1`,
+      [id, BRIDGE_EVENT_MAX_ATTEMPTS],
+    );
     expect((await claimBridgeEvents(owner)).bySource.size).toBe(0);
     const [row] = await events();
     expect(row).toMatchObject({ processed: true });

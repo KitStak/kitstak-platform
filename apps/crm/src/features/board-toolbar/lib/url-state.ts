@@ -31,10 +31,16 @@ const overlaySchema = z
         groups: z.array(leafGroupSchema).max(10).optional(),
       })
       .optional(),
-    sort: z.array(z.object({ columnKey: key, direction: z.enum(['asc', 'desc']) })).max(10).optional(),
+    sort: z
+      .array(z.object({ columnKey: key, direction: z.enum(['asc', 'desc']) }))
+      .max(10)
+      .optional(),
     personFilter: z.string().max(64).nullable().optional(),
     hiddenColumnKeys: z.array(key).max(200).optional(),
-    groupBy: z.object({ columnKey: key, bucket: z.enum(DATE_BUCKETS).optional() }).nullable().optional(),
+    groupBy: z
+      .object({ columnKey: key, bucket: z.enum(DATE_BUCKETS).optional() })
+      .nullable()
+      .optional(),
   })
   .strip();
 
@@ -81,16 +87,24 @@ function allowedOperators(column: ColumnDto): ReadonlySet<string> {
   return allowed;
 }
 
-function sanitizeGroup(group: FilterGroup, byKey: ReadonlyMap<string, ColumnDto>, depth: number): FilterGroup {
+function sanitizeGroup(
+  group: FilterGroup,
+  byKey: ReadonlyMap<string, ColumnDto>,
+  depth: number,
+): FilterGroup {
   const rules = group.rules.filter((rule: FilterRule) => {
     const column = byKey.get(rule.columnKey);
     return Boolean(column && isFilterable(column) && allowedOperators(column).has(rule.operator));
   });
   const groups =
     depth === 0
-      ? (group.groups ?? []).map((child) => sanitizeGroup(child, byKey, depth + 1)).filter((child) => child.rules.length > 0)
+      ? (group.groups ?? [])
+          .map((child) => sanitizeGroup(child, byKey, depth + 1))
+          .filter((child) => child.rules.length > 0)
       : [];
-  return groups.length ? { conjunction: group.conjunction, rules, groups } : { conjunction: group.conjunction, rules };
+  return groups.length
+    ? { conjunction: group.conjunction, rules, groups }
+    : { conjunction: group.conjunction, rules };
 }
 
 /**
@@ -108,7 +122,8 @@ export function sanitizeOverlay(
   const out: Record<string, unknown> = {};
   if (overlay.filters) out.filters = sanitizeGroup(overlay.filters, byKey, 0);
   if (overlay.sort) out.sort = overlay.sort.filter((rule) => byKey.has(rule.columnKey));
-  if (overlay.hiddenColumnKeys) out.hiddenColumnKeys = overlay.hiddenColumnKeys.filter((entry) => byKey.has(entry));
+  if (overlay.hiddenColumnKeys)
+    out.hiddenColumnKeys = overlay.hiddenColumnKeys.filter((entry) => byKey.has(entry));
   if (overlay.groupBy !== undefined) {
     const column = overlay.groupBy ? byKey.get(overlay.groupBy.columnKey) : undefined;
     if (overlay.groupBy === null) out.groupBy = null;

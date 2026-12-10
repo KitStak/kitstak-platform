@@ -41,10 +41,15 @@ export interface WmsCodeLinksState {
 
 const codeOf = (record: ResolvedTargetDTO): string => {
   const fromMeta = record.meta?.code;
-  return (typeof fromMeta === 'string' ? fromMeta : record.title.split(' · ')[0] ?? '').trim().toUpperCase();
+  return (typeof fromMeta === 'string' ? fromMeta : (record.title.split(' · ')[0] ?? ''))
+    .trim()
+    .toUpperCase();
 };
 
-export function useWmsCodeLinks(title: string, { enabled = true }: { readonly enabled?: boolean } = {}): WmsCodeLinksState {
+export function useWmsCodeLinks(
+  title: string,
+  { enabled = true }: { readonly enabled?: boolean } = {},
+): WmsCodeLinksState {
   const status = useIntegrationStatus({ enabled });
   const wmsOn = Boolean(status.data?.wms);
   const debounced = useDebouncedValue(title, 250);
@@ -54,7 +59,8 @@ export function useWmsCodeLinks(title: string, { enabled = true }: { readonly en
   const results = useQueries({
     queries: matches.map((match) => ({
       queryKey: qk.integrationSearch(match.type, match.code),
-      queryFn: () => apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type: match.type, q: match.code })),
+      queryFn: () =>
+        apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type: match.type, q: match.code })),
       enabled: enabled && wmsOn,
       staleTime: 60_000,
     })),
@@ -67,7 +73,10 @@ export function useWmsCodeLinks(title: string, { enabled = true }: { readonly en
     if (record) links.push({ match, record });
   });
 
-  const normalize = useCallback((text: string) => (wmsOn ? normalizeWmsCodes(text, findWmsCodes(text)) : text), [wmsOn]);
+  const normalize = useCallback(
+    (text: string) => (wmsOn ? normalizeWmsCodes(text, findWmsCodes(text)) : text),
+    [wmsOn],
+  );
 
   const queryClient = useQueryClient();
   const linkTo = useCallback(
@@ -79,7 +88,10 @@ export function useWmsCodeLinks(title: string, { enabled = true }: { readonly en
         try {
           const found = await queryClient.fetchQuery({
             queryKey: qk.integrationSearch(match.type, match.code),
-            queryFn: () => apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type: match.type, q: match.code })),
+            queryFn: () =>
+              apiGet<ResolvedTargetDTO[]>(
+                apiPath('integrations/search', { type: match.type, q: match.code }),
+              ),
             staleTime: 60_000,
           });
           const record = found.find((candidate) => codeOf(candidate) === match.code);
@@ -95,13 +107,22 @@ export function useWmsCodeLinks(title: string, { enabled = true }: { readonly en
     [dismissed, queryClient, wmsOn],
   );
 
-  const dismiss = useCallback((code: string) => setDismissed((list) => (list.includes(code) ? list : [...list, code])), []);
+  const dismiss = useCallback(
+    (code: string) => setDismissed((list) => (list.includes(code) ? list : [...list, code])),
+    [],
+  );
   const reset = useCallback(() => setDismissed([]), []);
   return { links, dismiss, normalize, linkTo, reset };
 }
 
 /** "Links to PO002240 · Purchase order" chips under the quick-add title. */
-export function WmsCodeLinkChips({ state, className }: { readonly state: WmsCodeLinksState; readonly className?: string }) {
+export function WmsCodeLinkChips({
+  state,
+  className,
+}: {
+  readonly state: WmsCodeLinksState;
+  readonly className?: string;
+}) {
   if (state.links.length === 0) return null;
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)} data-testid="quick-add-wms-links">

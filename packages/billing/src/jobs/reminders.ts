@@ -25,7 +25,10 @@ const REMINDER_DAYS: readonly number[] = CATALOG.trialReminderDays.filter((days)
 const MAX_ORGS_PER_RUN = 500;
 
 async function orgName(db: BillingReadDb, orgId: string): Promise<string> {
-  const [row] = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, orgId));
+  const [row] = await db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, orgId));
   return row?.name ?? 'your organization';
 }
 
@@ -106,13 +109,19 @@ export async function queueGraceReminders(rt: BillingRuntime): Promise<number> {
       const state = await getPlanState(rt, orgId);
       if (state.phase !== 'past_due' || !state.pastDue) continue;
       if (daysLeft(state.pastDue.accessChangesAt, now) !== 1) continue;
-      queued += await enqueueNew(rt, orgId, `grace:${orgId}:${state.pastDue.since.toISOString()}`, 'grace_ending', {
-        orgName: await orgName(rt.db, orgId),
-        portalUrl: rt.portalUrl,
-        amountDueCents: state.pastDue.amountDueCents,
-        accessChangesAt: state.pastDue.accessChangesAt.toISOString(),
-        asOf: now.toISOString(),
-      });
+      queued += await enqueueNew(
+        rt,
+        orgId,
+        `grace:${orgId}:${state.pastDue.since.toISOString()}`,
+        'grace_ending',
+        {
+          orgName: await orgName(rt.db, orgId),
+          portalUrl: rt.portalUrl,
+          amountDueCents: state.pastDue.amountDueCents,
+          accessChangesAt: state.pastDue.accessChangesAt.toISOString(),
+          asOf: now.toISOString(),
+        },
+      );
     } catch (error) {
       logBilling('error', 'grace reminder failed for one organization', { orgId, error: errorText(error) });
     }

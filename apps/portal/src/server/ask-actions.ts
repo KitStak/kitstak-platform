@@ -38,8 +38,10 @@ function mailEnv(): NodeJS.ProcessEnv {
 export async function askForAppAction(input: unknown): Promise<AskResult> {
   const context = await getBillingContext();
   if (!context) return { ok: false, error: SIGN_IN_AGAIN };
-  const product = typeof input === 'object' && input !== null ? (input as { product?: unknown }).product : null;
-  if (typeof product !== 'string' || !isProductId(product)) return { ok: false, error: 'Pick an app to ask for.' };
+  const product =
+    typeof input === 'object' && input !== null ? (input as { product?: unknown }).product : null;
+  if (typeof product !== 'string' || !isProductId(product))
+    return { ok: false, error: 'Pick an app to ask for.' };
   const { org, session, access } = context;
   const name = CATALOG.products[product].shortName;
 
@@ -47,23 +49,35 @@ export async function askForAppAction(input: unknown): Promise<AskResult> {
   if (access.canManage) return { ok: false, error: `You can add ${name} yourself in Billing.` };
   const plan = await getOrgPlan(org.id);
   const app = plan.modules.find((entry) => entry.module === product);
-  if (!app || app.plan.inPlan || app.badge === 'included') return { ok: false, error: `${name} is already in your plan.` };
+  if (!app || app.plan.inPlan || app.badge === 'included')
+    return { ok: false, error: `${name} is already in your plan.` };
 
   const userId = session.user.id;
   // Asked today already: the button reads "Asked today". Nothing is sent twice.
   if ((await appsAskedToday(org.id, userId)).includes(product)) return { ok: true };
-  if (!(await enforceRateLimit(db, { key: `portal:ask:${userId}`, windowSeconds: 600, max: 8 }))) return { ok: false, error: TOO_MANY_TRIES };
+  if (!(await enforceRateLimit(db, { key: `portal:ask:${userId}`, windowSeconds: 600, max: 8 })))
+    return { ok: false, error: TOO_MANY_TRIES };
 
-  const recipients = (await billingRecipients(db, org.id)).filter((to) => to !== session.user.email.trim().toLowerCase());
-  if (recipients.length === 0) return { ok: false, error: 'Nobody manages billing for your organization yet. Ask your organization owner.' };
+  const recipients = (await billingRecipients(db, org.id)).filter(
+    (to) => to !== session.user.email.trim().toLowerCase(),
+  );
+  if (recipients.length === 0)
+    return {
+      ok: false,
+      error: 'Nobody manages billing for your organization yet. Ask your organization owner.',
+    };
 
   // The price is said only for a paid plan, as a difference of two quotes. Never math of our own.
   let priceLine: string | undefined;
   if (plan.state.hasSubscription) {
     const now = quote(plan.state.selection);
-    const then = quote({ ...plan.state.selection, products: toStack([...plan.state.selection.products, product]) });
+    const then = quote({
+      ...plan.state.selection,
+      products: toStack([...plan.state.selection.products, product]),
+    });
     const more = then.totalCents - now.totalCents;
-    if (more > 0) priceLine = `It adds ${formatMoney(more)} ${then.interval === 'yearly' ? 'per year' : 'per month'}.`;
+    if (more > 0)
+      priceLine = `It adds ${formatMoney(more)} ${then.interval === 'yearly' ? 'per year' : 'per month'}.`;
   }
 
   const key = askKey(org.id, userId, product, askDay());
@@ -88,7 +102,10 @@ export async function askForAppAction(input: unknown): Promise<AskResult> {
         { env: mailEnv() },
       );
       // Not out yet is still queued: the one minute job sends it. The ask counts.
-      if (!result.ok) console.error(`[portal] the app request email is not out yet and stays queued: ${result.error ?? 'no detail'}`);
+      if (!result.ok)
+        console.error(
+          `[portal] the app request email is not out yet and stays queued: ${result.error ?? 'no detail'}`,
+        );
       sent += 1;
     } catch (error: unknown) {
       console.error('[portal] could not send the app request email', error);

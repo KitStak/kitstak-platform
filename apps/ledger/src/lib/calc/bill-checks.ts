@@ -95,7 +95,10 @@ export function receiptLineWords(line: ReceiptLineCheck): string {
   const po = line.poCode ?? 'the purchase order';
   if (line.flags.includes('po_line_missing')) return `The warehouse has no line like this on ${po} anymore.`;
   const parts: string[] = [];
-  if (line.flags.includes('over_received')) parts.push(`bills ${line.billedQty} but the warehouse received ${line.receivedQty} on ${po}, ${line.overQty} more than arrived`);
+  if (line.flags.includes('over_received'))
+    parts.push(
+      `bills ${line.billedQty} but the warehouse received ${line.receivedQty} on ${po}, ${line.overQty} more than arrived`,
+    );
   if (line.flags.includes('price_above_po')) parts.push(`the price is above the ${po} cost`);
   if (parts.length === 0) return `Matches what the warehouse received on ${po}.`;
   const text = parts.join(', and ');
@@ -114,7 +117,12 @@ export interface AgencyCheck {
 const HRS = 2;
 
 /** Billed hours against Crew's approved hours (4.7.3). Hours are decimal text, the rate whole cents. */
-export function agencyCheck(input: { readonly billedHours: string; readonly crewHours: string; readonly rateCents: Cents | null; readonly toleranceHours: string }): AgencyCheck {
+export function agencyCheck(input: {
+  readonly billedHours: string;
+  readonly crewHours: string;
+  readonly rateCents: Cents | null;
+  readonly toleranceHours: string;
+}): AgencyCheck {
   const billed = toScaled(input.billedHours, HRS);
   const crew = toScaled(input.crewHours, HRS);
   const diff = billed - crew;
@@ -145,14 +153,23 @@ export interface AgencyCheckWords {
 }
 
 /** The words of the agency hours row on a temp agency bill (4.7.3). */
-export function agencyCheckWords(check: AgencyCheck, toleranceHours: string, weeksWaiting = 0): AgencyCheckWords {
+export function agencyCheckWords(
+  check: AgencyCheck,
+  toleranceHours: string,
+  weeksWaiting = 0,
+): AgencyCheckWords {
   const headline = `Agency billed ${hoursWords(check.billedHours)} hours. Crew recorded ${hoursWords(check.crewHours)}.`;
   const gap = hoursWords(check.diffHours);
   const over = !check.diffHours.startsWith('-');
-  const waiting = weeksWaiting > 0 ? ` Some of this week's hours are not approved in Crew yet, so Crew may be low.` : '';
+  const waiting =
+    weeksWaiting > 0 ? ` Some of this week's hours are not approved in Crew yet, so Crew may be low.` : '';
   if (!check.flagged) {
     const same = /^-?0(\.0+)?$/.test(check.diffHours);
-    return { headline, detail: `${same ? 'The hours match.' : `That is within ${hoursWords(toleranceHours)} hours, so it passes.`}${waiting}`, flagged: false };
+    return {
+      headline,
+      detail: `${same ? 'The hours match.' : `That is within ${hoursWords(toleranceHours)} hours, so it passes.`}${waiting}`,
+      flagged: false,
+    };
   }
   return {
     headline,

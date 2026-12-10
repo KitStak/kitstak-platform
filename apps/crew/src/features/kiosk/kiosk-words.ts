@@ -121,11 +121,13 @@ const EN: Words = {
   offline: 'Offline',
   sending: 'Sending',
   notFound: 'We could not find that number. Check it and try again.',
-  wrongPin: (left) => (left === 1 ? 'That PIN is not right. 1 try left.' : `That PIN is not right. ${left} tries left.`),
+  wrongPin: (left) =>
+    left === 1 ? 'That PIN is not right. 1 try left.' : `That PIN is not right. ${left} tries left.`,
   locked: (time) => `Too many wrong PINs. Try again after ${time}, or ask your supervisor.`,
   noPin: 'You do not have a PIN yet. Ask your supervisor for a PIN slip.',
   alreadyDone: 'Already done. You do not need to tap again.',
-  alreadyIn: (since) => (since ? `You are already clocked in since ${since}.` : 'You are already clocked in.'),
+  alreadyIn: (since) =>
+    since ? `You are already clocked in since ${since}.` : 'You are already clocked in.',
   notIn: 'You are not clocked in. Clock in first.',
   onBreakNow: 'You are on a break. End your break first.',
   notOnBreak: 'You are not on a break.',
@@ -165,7 +167,8 @@ const ES: Words = {
   clear: 'Borrar',
   cancel: 'Cancelar',
   hi: (name) => `Hola ${name}`,
-  working: (since, area) => (area ? `Trabajando desde las ${since} en ${area}` : `Trabajando desde las ${since}`),
+  working: (since, area) =>
+    area ? `Trabajando desde las ${since} en ${area}` : `Trabajando desde las ${since}`,
   onMeal: (since) => `En comida desde las ${since}`,
   onRest: (since) => `En descanso desde las ${since}`,
   notClockedIn: 'No ha marcado entrada.',
@@ -195,7 +198,10 @@ const ES: Words = {
   offline: 'Sin conexión',
   sending: 'Enviando',
   notFound: 'No encontramos ese número. Revíselo e intente otra vez.',
-  wrongPin: (left) => (left === 1 ? 'Ese PIN no es correcto. Le queda 1 intento.' : `Ese PIN no es correcto. Le quedan ${left} intentos.`),
+  wrongPin: (left) =>
+    left === 1
+      ? 'Ese PIN no es correcto. Le queda 1 intento.'
+      : `Ese PIN no es correcto. Le quedan ${left} intentos.`,
   locked: (time) => `Demasiados PIN incorrectos. Intente después de las ${time} o hable con su supervisor.`,
   noPin: 'Todavía no tiene PIN. Pida a su supervisor una hoja con su PIN.',
   alreadyDone: 'Ya quedó. No necesita marcar otra vez.',

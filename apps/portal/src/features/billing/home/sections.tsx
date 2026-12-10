@@ -4,9 +4,25 @@
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowRight, CalendarClock, CreditCard, FileText, Layers, Receipt, UsersRound, Wallet } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarClock,
+  CreditCard,
+  FileText,
+  Layers,
+  Receipt,
+  UsersRound,
+  Wallet,
+} from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
-import { CATALOG, PRODUCT_IDS, formatDay, formatMoney, percentLabel, type ProductId } from '@kitstak/billing/catalog';
+import {
+  CATALOG,
+  PRODUCT_IDS,
+  formatDay,
+  formatMoney,
+  percentLabel,
+  type ProductId,
+} from '@kitstak/billing/catalog';
 import { quote as quoteFor } from '@kitstak/billing/quote';
 import { PLAN_BADGE_LABELS, creditLine, type PlanBadge, type PlanState } from '@kitstak/billing/plan-state';
 import type { BillingManagerRow, BillingProfile, InvoiceRow } from '@kitstak/billing/server';
@@ -30,14 +46,15 @@ import type { PhaseCopy } from '../phase-copy';
 import { HomeActionButton } from './home-actions';
 import { MathDialog } from './math-dialog';
 
-export const BADGE_TONE: Readonly<Record<PlanBadge, 'info' | 'success' | 'warning' | 'danger' | 'neutral'>> = {
-  trial: 'info',
-  active: 'success',
-  past_due: 'warning',
-  view_only: 'danger',
-  not_in_plan: 'neutral',
-  included: 'success',
-};
+export const BADGE_TONE: Readonly<Record<PlanBadge, 'info' | 'success' | 'warning' | 'danger' | 'neutral'>> =
+  {
+    trial: 'info',
+    active: 'success',
+    past_due: 'warning',
+    view_only: 'danger',
+    not_in_plan: 'neutral',
+    included: 'success',
+  };
 
 function CardShell({
   title,
@@ -59,7 +76,10 @@ function CardShell({
       id={id}
       data-testid={testId}
       aria-label={title}
-      className={cn('flex scroll-mt-24 flex-col p-5 sm:min-h-[212px]', highlight && 'ring-2 ring-focus ring-offset-2 ring-offset-app')}
+      className={cn(
+        'flex scroll-mt-24 flex-col p-5 sm:min-h-[212px]',
+        highlight && 'ring-2 ring-focus ring-offset-2 ring-offset-app',
+      )}
     >
       <div className="flex items-center gap-2">
         <span className="text-icon [&_svg]:size-4">{icon}</span>
@@ -70,7 +90,15 @@ function CardShell({
   );
 }
 
-function AppChip({ product, muted = false, note }: { readonly product: ProductId; readonly muted?: boolean; readonly note?: string }) {
+function AppChip({
+  product,
+  muted = false,
+  note,
+}: {
+  readonly product: ProductId;
+  readonly muted?: boolean;
+  readonly note?: string;
+}) {
   return (
     <span
       className={cn(
@@ -97,9 +125,22 @@ export interface PlanCardsProps {
   readonly highlightPayment: boolean;
 }
 
-export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, billingOff, highlightPayment }: PlanCardsProps) {
+export function PlanCards({
+  state,
+  copy,
+  nextCharge,
+  canManage,
+  canStartTrial,
+  billingOff,
+  highlightPayment,
+}: PlanCardsProps) {
   const inPlan = PRODUCT_IDS.filter((id) => state.modules[id].inPlan);
-  const included = PRODUCT_IDS.filter((id) => !state.modules[id].inPlan && state.modules[id].source === 'manual' && state.modules[id].access === 'full');
+  const included = PRODUCT_IDS.filter(
+    (id) =>
+      !state.modules[id].inPlan &&
+      state.modules[id].source === 'manual' &&
+      state.modules[id].access === 'full',
+  );
   const shown = inPlan.length > 0 ? inPlan : state.selection.products;
   const hasPlanShape = shown.length > 0 && state.phase !== 'none';
   // With no paid plan the cards show the plan the team can buy: the saved cart, with a seat for
@@ -115,11 +156,13 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
   }
   // Admins can read billing and can start or change a trial. Paid plans need an owner or a billing manager.
   const trialStep = copy.primary.id === 'start_trial' || copy.primary.id === 'change_apps';
-  const mayAct = (id: PhaseCopy['primary']['id']) => canManage || (canStartTrial && (id === 'start_trial' || id === 'change_apps'));
+  const mayAct = (id: PhaseCopy['primary']['id']) =>
+    canManage || (canStartTrial && (id === 'start_trial' || id === 'change_apps'));
   const primaryAllowed = mayAct(copy.primary.id);
   const others = copy.others.filter((action) => mayAct(action.id));
   const showCost = hasPlanShape && quote.lines.length > 0;
-  const costLabel = state.phase === 'trial' || (state.phase === 'active' && state.trial) ? 'After your trial' : undefined;
+  const costLabel =
+    state.phase === 'trial' || (state.phase === 'active' && state.trial) ? 'After your trial' : undefined;
   const method = state.paymentMethod;
 
   return (
@@ -130,13 +173,22 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
           {included.map((id) => (
             <AppChip key={id} product={id} note="Included" />
           ))}
-          {!hasPlanShape && included.length === 0 ? <span className="text-lg font-semibold text-fg">No plan yet</span> : null}
+          {!hasPlanShape && included.length === 0 ? (
+            <span className="text-lg font-semibold text-fg">No plan yet</span>
+          ) : null}
         </div>
         {facts.length > 0 ? <p className="mt-2 text-sm text-fg-secondary">{facts.join(' · ')}</p> : null}
         <p className="mt-2 text-sm font-medium text-fg">{copy.line}</p>
         <div className="mt-auto flex flex-col gap-2 pt-4">
           {primaryAllowed ? (
-            <HomeActionButton action={copy.primary} variant="primary" size="xl" fullWidth withTestId billingOff={billingOff} />
+            <HomeActionButton
+              action={copy.primary}
+              variant="primary"
+              size="xl"
+              fullWidth
+              withTestId
+              billingOff={billingOff}
+            />
           ) : !trialStep ? (
             <p className="text-xs text-fg-muted">
               {copy.primary.id === 'pick_plan'
@@ -171,14 +223,21 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
         {showCost ? (
           <>
             <p className="mt-3 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">
-              {formatMoney(quote.totalCents)} <span className="text-sm font-medium tracking-normal text-fg-secondary">{perPeriod(quote.interval)}</span>
+              {formatMoney(quote.totalCents)}{' '}
+              <span className="text-sm font-medium tracking-normal text-fg-secondary">
+                {perPeriod(quote.interval)}
+              </span>
             </p>
             {quote.periodMonths === 12 ? (
-              <p className="mt-0.5 text-sm text-fg-secondary">That is {formatMoney(quote.monthlyEquivalentCents)} per month.</p>
+              <p className="mt-0.5 text-sm text-fg-secondary">
+                That is {formatMoney(quote.monthlyEquivalentCents)} per month.
+              </p>
             ) : null}
             <p className="mt-2 text-sm text-fg-secondary">
               {costLabel ? 'This is your price after the free trial. ' : ''}
-              {quote.isBundle ? `Includes your ${percentLabel(CATALOG.bundlePercentOff)} bundle discount.` : ''}
+              {quote.isBundle
+                ? `Includes your ${percentLabel(CATALOG.bundlePercentOff)} bundle discount.`
+                : ''}
               {!quote.isBundle && !costLabel ? 'Before tax, if any applies.' : ''}
             </p>
             <div className="mt-auto pt-4">
@@ -187,9 +246,13 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
           </>
         ) : (
           <>
-            <p className="mt-3 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">{formatMoney(0)}</p>
+            <p className="mt-3 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">
+              {formatMoney(0)}
+            </p>
             <p className="mt-2 text-sm text-fg-secondary">
-              {included.length > 0 ? 'Your apps are included. There is nothing to pay.' : 'You pay nothing until you pick a plan.'}
+              {included.length > 0
+                ? 'Your apps are included. There is nothing to pay.'
+                : 'You pay nothing until you pick a plan.'}
             </p>
           </>
         )}
@@ -205,7 +268,13 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
         ) : null}
       </CardShell>
 
-      <CardShell title="Payment method" icon={<CreditCard aria-hidden />} testId="billing-payment-method" id="payment-method" highlight={highlightPayment}>
+      <CardShell
+        title="Payment method"
+        icon={<CreditCard aria-hidden />}
+        testId="billing-payment-method"
+        id="payment-method"
+        highlight={highlightPayment}
+      >
         {method ? (
           <>
             <p className="mt-3 text-lg font-semibold text-fg">{cardLabel(method)}</p>
@@ -215,7 +284,9 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
           <>
             <p className="mt-3 text-lg font-semibold text-fg">No card yet</p>
             <p className="mt-1 text-sm text-fg-secondary">
-              {state.phase === 'trial' ? 'You do not need one during your free trial. You add it when you pick a plan.' : 'You add one when you pick a plan.'}
+              {state.phase === 'trial'
+                ? 'You do not need one during your free trial. You add it when you pick a plan.'
+                : 'You add one when you pick a plan.'}
             </p>
           </>
         )}
@@ -223,7 +294,12 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
           <div className="mt-auto pt-4">
             {/* The Plan card holds the one filled "Pick a plan" button of this row. No second button here. */}
             {method && state.hasSubscription ? (
-              <HomeActionButton action={{ id: 'update_card', label: 'Update card' }} variant="secondary" size="lg" billingOff={billingOff} />
+              <HomeActionButton
+                action={{ id: 'update_card', label: 'Update card' }}
+                variant="secondary"
+                size="lg"
+                billingOff={billingOff}
+              />
             ) : null}
           </div>
         ) : null}
@@ -239,7 +315,19 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
  * that hold a place without using it yet (open invites hold a seat). `text` is what a screen
  * reader says, so the two parts are told apart in words, never by color alone.
  */
-function Meter({ used, held = 0, total, label, text }: { readonly used: number; readonly held?: number; readonly total: number; readonly label: string; readonly text?: string }) {
+function Meter({
+  used,
+  held = 0,
+  total,
+  label,
+  text,
+}: {
+  readonly used: number;
+  readonly held?: number;
+  readonly total: number;
+  readonly label: string;
+  readonly text?: string;
+}) {
   const share = (count: number): number => (total <= 0 ? 0 : Math.min(100, (count / total) * 100));
   const usedPercent = share(used);
   const heldPercent = Math.min(100 - usedPercent, share(held));
@@ -254,15 +342,36 @@ function Meter({ used, held = 0, total, label, text }: { readonly used: number; 
       aria-valuetext={text ?? `${used + held} of ${total} in use`}
       className="flex h-2 w-full overflow-hidden rounded-full bg-sunken"
     >
-      <div className={cn('h-full', heldPercent > 0 ? 'rounded-l-full' : 'rounded-full', full ? 'bg-warning' : 'bg-primary')} style={{ width: `${usedPercent}%` }} />
+      <div
+        className={cn(
+          'h-full',
+          heldPercent > 0 ? 'rounded-l-full' : 'rounded-full',
+          full ? 'bg-warning' : 'bg-primary',
+        )}
+        style={{ width: `${usedPercent}%` }}
+      />
       {heldPercent > 0 ? (
-        <div data-testid="meter-held" className={cn('h-full rounded-r-full opacity-45', usedPercent === 0 && 'rounded-l-full', full ? 'bg-warning' : 'bg-primary')} style={{ width: `${heldPercent}%` }} />
+        <div
+          data-testid="meter-held"
+          className={cn(
+            'h-full rounded-r-full opacity-45',
+            usedPercent === 0 && 'rounded-l-full',
+            full ? 'bg-warning' : 'bg-primary',
+          )}
+          style={{ width: `${heldPercent}%` }}
+        />
       ) : null}
     </div>
   );
 }
 
-export function UsageSection({ state, canManage }: { readonly state: PlanState; readonly canManage: boolean }) {
+export function UsageSection({
+  state,
+  canManage,
+}: {
+  readonly state: PlanState;
+  readonly canManage: boolean;
+}) {
   const { usage, selection } = state;
   const period = perPeriod(selection.interval);
   const perUser = usesSeats(selection) && state.hasSubscription;
@@ -334,7 +443,10 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
                 : `Seats: ${plural(usage.seatsUsed, 'person', 'people')} on your team`}
             </p>
             {canManage && perUser ? (
-              <Link href="/billing/plan?focus=seats" className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+              <Link
+                href="/billing/plan?focus=seats"
+                className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+              >
                 Change seats
               </Link>
             ) : null}
@@ -346,7 +458,11 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
                 held={usage.pendingInvites}
                 total={usage.seatsPaid}
                 label="Seats in use"
-                text={usage.pendingInvites > 0 ? `${seatsHeld} of ${usage.seatsPaid} in use: ${seatParts}` : undefined}
+                text={
+                  usage.pendingInvites > 0
+                    ? `${seatsHeld} of ${usage.seatsPaid} in use: ${seatParts}`
+                    : undefined
+                }
               />
             </div>
           ) : null}
@@ -373,19 +489,28 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
                     : `Warehouses: ${plural(usage.warehousesUsed, 'warehouse', 'warehouses')} in the WMS`}
               </p>
               {canManage && usage.warehousesPaid !== null ? (
-                <Link href="/billing/plan?focus=warehouses" className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+                <Link
+                  href="/billing/plan?focus=warehouses"
+                  className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+                >
                   Change warehouses
                 </Link>
               ) : null}
             </div>
             {usage.warehousesPaid !== null ? (
               <div className="mt-2">
-                <Meter used={usage.warehousesUsed ?? 0} total={usage.warehousesPaid} label="Warehouses used" />
+                <Meter
+                  used={usage.warehousesUsed ?? 0}
+                  total={usage.warehousesPaid}
+                  label="Warehouses used"
+                />
               </div>
             ) : null}
             {warehouseHint ? <p className="mt-2 text-sm text-fg-secondary">{warehouseHint}</p> : null}
             {usage.warehousesPaid !== null && usage.warehousesUsed === null ? (
-              <p className="mt-2 text-sm text-fg-secondary">No warehouse is set up yet. Open the WMS to add your first one.</p>
+              <p className="mt-2 text-sm text-fg-secondary">
+                No warehouse is set up yet. Open the WMS to add your first one.
+              </p>
             ) : null}
             {usage.warehousesPaid === null && state.phase === 'trial' ? (
               <p className="mt-2 text-sm text-fg-secondary">No warehouse limit during your free trial.</p>
@@ -404,19 +529,29 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
                     : `People on the floor: ${plural(peopleUsed, 'person', 'people')} active in Crew`}
               </p>
               {canManage && peoplePaid !== null ? (
-                <Link href="/billing/plan?focus=people" className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+                <Link
+                  href="/billing/plan?focus=people"
+                  className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+                >
                   Change people
                 </Link>
               ) : null}
             </div>
             {peoplePaid !== null ? (
               <div className="mt-2">
-                <Meter used={Math.min(peopleUsed ?? 0, peoplePaid)} total={peoplePaid} label="People on the floor" text={`${peopleUsed ?? 0} of ${peoplePaid} active`} />
+                <Meter
+                  used={Math.min(peopleUsed ?? 0, peoplePaid)}
+                  total={peoplePaid}
+                  label="People on the floor"
+                  text={`${peopleUsed ?? 0} of ${peoplePaid} active`}
+                />
               </div>
             ) : null}
             {peopleHint ? <p className="mt-2 text-sm text-fg-secondary">{peopleHint}</p> : null}
             {peoplePaid !== null && peopleUsed === null ? (
-              <p className="mt-2 text-sm text-fg-secondary">No one is in Crew yet. Open Crew to add your people.</p>
+              <p className="mt-2 text-sm text-fg-secondary">
+                No one is in Crew yet. Open Crew to add your people.
+              </p>
             ) : null}
             {peoplePaid === null && state.phase === 'trial' ? (
               <p className="mt-2 text-sm text-fg-secondary">No limit on people during your free trial.</p>
@@ -452,7 +587,12 @@ export function AppsSection({ state, badges, canAdd }: AppsSectionProps) {
           const priceNote = addable ? addAppPriceNote(state, id) : null;
           return (
             <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-              <span className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken', badge === 'not_in_plan' && 'opacity-60 grayscale')}>
+              <span
+                className={cn(
+                  'inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken',
+                  badge === 'not_in_plan' && 'opacity-60 grayscale',
+                )}
+              >
                 <AppIcon app={id} size={34} />
               </span>
               <div className="min-w-0 flex-1 basis-40">
@@ -463,7 +603,12 @@ export function AppsSection({ state, badges, canAdd }: AppsSectionProps) {
                 <p className="mt-0.5 text-sm text-fg-secondary">{priceNote ?? pricing.tagline}</p>
               </div>
               {addable && canAdd ? (
-                <LinkButton href={`/billing/plan?add=${id}`} variant="secondary" size="lg" aria-label={`Add ${pricing.shortName}`}>
+                <LinkButton
+                  href={`/billing/plan?add=${id}`}
+                  variant="secondary"
+                  size="lg"
+                  aria-label={`Add ${pricing.shortName}`}
+                >
                   Add
                 </LinkButton>
               ) : null}
@@ -477,7 +622,13 @@ export function AppsSection({ state, badges, canAdd }: AppsSectionProps) {
 
 /* ===== right column ===== */
 
-export function InvoicesPreview({ invoices, timeZone }: { readonly invoices: readonly InvoiceRow[]; readonly timeZone: string }) {
+export function InvoicesPreview({
+  invoices,
+  timeZone,
+}: {
+  readonly invoices: readonly InvoiceRow[];
+  readonly timeZone: string;
+}) {
   return (
     <Card data-testid="billing-invoices-preview" aria-labelledby="billing-invoices-heading" className="p-5">
       <div className="flex items-center gap-2">
@@ -497,14 +648,28 @@ export function InvoicesPreview({ invoices, timeZone }: { readonly invoices: rea
             return (
               <li key={invoice.id} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/billing/invoices/${invoice.id}`} className="block truncate text-sm font-semibold text-fg hover:underline">
+                  <Link
+                    href={`/billing/invoices/${invoice.id}`}
+                    className="block truncate text-sm font-semibold text-fg hover:underline"
+                  >
                     {formatDay(invoice.issuedAt, timeZone)}
                   </Link>
                   <p className="truncate text-xs text-fg-muted">{invoiceTitle(invoice)}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold text-fg tabular-nums">{formatMoney(invoice.totalCents)}</p>
-                  <p className={cn('text-xs font-medium', status.tone === 'success' ? 'text-success-text' : status.tone === 'warning' ? 'text-warning-text' : 'text-fg-muted')}>
+                  <p className="text-sm font-semibold text-fg tabular-nums">
+                    {formatMoney(invoice.totalCents)}
+                  </p>
+                  <p
+                    className={cn(
+                      'text-xs font-medium',
+                      status.tone === 'success'
+                        ? 'text-success-text'
+                        : status.tone === 'warning'
+                          ? 'text-warning-text'
+                          : 'text-fg-muted',
+                    )}
+                  >
                     {status.label}
                   </p>
                 </div>
@@ -522,7 +687,10 @@ export function InvoicesPreview({ invoices, timeZone }: { readonly invoices: rea
           })}
         </ul>
       )}
-      <Link href="/billing/invoices" className="mt-3 inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1 text-sm font-semibold text-fg hover:underline">
+      <Link
+        href="/billing/invoices"
+        className="mt-3 inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1 text-sm font-semibold text-fg hover:underline"
+      >
         See all invoices
         <ArrowRight aria-hidden className="size-4" />
       </Link>
@@ -530,7 +698,15 @@ export function InvoicesPreview({ invoices, timeZone }: { readonly invoices: rea
   );
 }
 
-export function DetailsCard({ profile, orgName, canManage }: { readonly profile: BillingProfile; readonly orgName: string; readonly canManage: boolean }) {
+export function DetailsCard({
+  profile,
+  orgName,
+  canManage,
+}: {
+  readonly profile: BillingProfile;
+  readonly orgName: string;
+  readonly canManage: boolean;
+}) {
   const rows: readonly [string, string][] = [
     ['Company', profile.companyName ?? orgName],
     ['Billing email', profile.billingEmail ?? 'Not set. Receipts go to owners and billing managers.'],
@@ -540,7 +716,10 @@ export function DetailsCard({ profile, orgName, canManage }: { readonly profile:
     <Card aria-labelledby="billing-details-heading" className="p-5">
       <div className="flex items-center justify-between gap-3">
         <Eyebrow id="billing-details-heading">Billing details</Eyebrow>
-        <Link href="/billing/details" className="inline-flex min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+        <Link
+          href="/billing/details"
+          className="inline-flex min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+        >
           {canManage ? 'Edit' : 'View'}
         </Link>
       </div>
@@ -556,7 +735,13 @@ export function DetailsCard({ profile, orgName, canManage }: { readonly profile:
   );
 }
 
-export function TeamCard({ holders, canAssign }: { readonly holders: readonly BillingManagerRow[]; readonly canAssign: boolean }) {
+export function TeamCard({
+  holders,
+  canAssign,
+}: {
+  readonly holders: readonly BillingManagerRow[];
+  readonly canAssign: boolean;
+}) {
   const first = holders[0];
   const others = holders.length - 1;
   const line = !first
@@ -571,12 +756,17 @@ export function TeamCard({ holders, canAssign }: { readonly holders: readonly Bi
           <UsersRound aria-hidden className="size-4 text-icon" />
           <Eyebrow id="billing-team-heading">Billing team</Eyebrow>
         </div>
-        <Link href="/billing/team" className="inline-flex min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+        <Link
+          href="/billing/team"
+          className="inline-flex min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+        >
           {canAssign ? 'Manage' : 'View'}
         </Link>
       </div>
       <p className="mt-2 text-sm font-medium text-fg">{line}</p>
-      {holders.length === 1 ? <p className="mt-1 text-sm text-fg-secondary">Add a second person so billing never gets stuck.</p> : null}
+      {holders.length === 1 ? (
+        <p className="mt-1 text-sm text-fg-secondary">Add a second person so billing never gets stuck.</p>
+      ) : null}
     </Card>
   );
 }

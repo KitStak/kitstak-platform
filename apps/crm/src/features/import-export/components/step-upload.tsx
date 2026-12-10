@@ -29,10 +29,13 @@ export interface StepUploadProps {
 
 function validateLocal(file: File): string | null {
   const lower = file.name.toLowerCase();
-  if (lower.endsWith('.xls')) return 'Legacy .xls workbooks are not supported. Save the file as .xlsx or .csv and try again.';
-  if (!ACCEPTED_EXTENSIONS.some((extension) => lower.endsWith(extension))) return 'Upload a .csv, .tsv or .xlsx file.';
+  if (lower.endsWith('.xls'))
+    return 'Legacy .xls workbooks are not supported. Save the file as .xlsx or .csv and try again.';
+  if (!ACCEPTED_EXTENSIONS.some((extension) => lower.endsWith(extension)))
+    return 'Upload a .csv, .tsv or .xlsx file.';
   if (file.size === 0) return 'This file is empty.';
-  if (file.size > IMPORT_LIMITS.maxFileBytes) return 'This file is larger than 10 MB. Split it into smaller files and import them one at a time.';
+  if (file.size > IMPORT_LIMITS.maxFileBytes)
+    return 'This file is larger than 10 MB. Split it into smaller files and import them one at a time.';
   return null;
 }
 
@@ -71,12 +74,12 @@ export function StepUpload(props: StepUploadProps) {
           )}
           <div className="grid gap-2 text-sm text-fg-secondary sm:grid-cols-2">
             <p className="rounded-md border border-border-subtle bg-sunken px-3 py-2.5">
-              <span className="font-semibold text-fg">From Google Sheets?</span> Choose File → Download → .xlsx or .csv, then drop
-              the file here.
+              <span className="font-semibold text-fg">From Google Sheets?</span> Choose File → Download →
+              .xlsx or .csv, then drop the file here.
             </p>
             <p className="rounded-md border border-border-subtle bg-sunken px-3 py-2.5">
-              <span className="font-semibold text-fg">Moving from another CRM?</span> Export contacts, companies or deals to CSV or
-              Excel. Duplicates can be matched by email or name.
+              <span className="font-semibold text-fg">Moving from another CRM?</span> Export contacts,
+              companies or deals to CSV or Excel. Duplicates can be matched by email or name.
             </p>
           </div>
         </>
@@ -87,7 +90,13 @@ export function StepUpload(props: StepUploadProps) {
 
 const MISSING_FILE = 'Choose a file or drop one here to continue.';
 
-function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps['onParsed']; readonly showErrors: boolean }) {
+function DropZone({
+  onParsed,
+  showErrors,
+}: {
+  readonly onParsed: StepUploadProps['onParsed'];
+  readonly showErrors: boolean;
+}) {
   const orgId = useOrgId();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -105,12 +114,20 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
     setProgress(0);
     abort.current = new AbortController();
     try {
-      const parsed = await uploadForParse(orgId, file, (fraction) => setProgress(fraction), abort.current.signal);
+      const parsed = await uploadForParse(
+        orgId,
+        file,
+        (fraction) => setProgress(fraction),
+        abort.current.signal,
+      );
       const first = parsed.sheets[0];
       onParsed(parsed, first ? detectHeaderRow(first.rows) : 0);
     } catch (thrown) {
       if (thrown instanceof DOMException && thrown.name === 'AbortError') setError(null);
-      else setError(errorMessage(thrown, "We couldn't read this file. Check that it's a .csv or .xlsx and try again."));
+      else
+        setError(
+          errorMessage(thrown, "We couldn't read this file. Check that it's a .csv or .xlsx and try again."),
+        );
     } finally {
       setProgress(null);
       setPendingName(null);
@@ -154,7 +171,9 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
         </span>
         {uploading ? (
           <div className="flex w-full max-w-sm flex-col gap-2" data-testid="import-upload-progress">
-            <p className="truncate text-base font-semibold text-fg">{(progress ?? 0) < 1 ? 'Uploading' : 'Reading'} {pendingName}</p>
+            <p className="truncate text-base font-semibold text-fg">
+              {(progress ?? 0) < 1 ? 'Uploading' : 'Reading'} {pendingName}
+            </p>
             {/* Determinate while bytes upload, indeterminate while the server parses. */}
             <ProgressBar
               value={(progress ?? 0) < 1 ? Math.round((progress ?? 0) * 100) : undefined}
@@ -162,9 +181,17 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
               size="sm"
             />
             <p className="text-xs text-fg-muted" aria-live="polite">
-              {(progress ?? 0) < 1 ? `${Math.round((progress ?? 0) * 100)}% uploaded` : 'Detecting the header row and column types…'}
+              {(progress ?? 0) < 1
+                ? `${Math.round((progress ?? 0) * 100)}% uploaded`
+                : 'Detecting the header row and column types…'}
             </p>
-            <Button variant="tertiary" size="sm" className="self-center" onClick={() => abort.current?.abort()} data-testid="import-upload-cancel">
+            <Button
+              variant="tertiary"
+              size="sm"
+              className="self-center"
+              onClick={() => abort.current?.abort()}
+              data-testid="import-upload-cancel"
+            >
               Cancel
             </Button>
           </div>
@@ -182,7 +209,9 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
                 browse
               </button>
             </p>
-            <p className="text-sm text-fg-secondary">Accepts .xlsx, .csv and .tsv up to 10 MB and 10,000 rows</p>
+            <p className="text-sm text-fg-secondary">
+              Accepts .xlsx, .csv and .tsv up to 10 MB and 10,000 rows
+            </p>
           </>
         )}
         <input
@@ -197,7 +226,12 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
         />
       </div>
       {message ? (
-        <p id="import-upload-error" role="alert" className="flex items-start gap-2 text-sm text-danger-text" data-testid="import-upload-error">
+        <p
+          id="import-upload-error"
+          role="alert"
+          className="flex items-start gap-2 text-sm text-danger-text"
+          data-testid="import-upload-error"
+        >
           <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{message}</span>
         </p>
@@ -206,12 +240,22 @@ function DropZone({ onParsed, showErrors }: { readonly onParsed: StepUploadProps
   );
 }
 
-function PasteArea({ onParsed, showErrors }: { readonly onParsed: StepUploadProps['onParsed']; readonly showErrors: boolean }) {
+function PasteArea({
+  onParsed,
+  showErrors,
+}: {
+  readonly onParsed: StepUploadProps['onParsed'];
+  readonly showErrors: boolean;
+}) {
   const [text, setText] = useState('');
   const [localError, setError] = useState<string | null>(null);
-  const error = localError ?? (showErrors ? 'Paste your rows, then choose “Use these rows” to continue.' : null);
+  const error =
+    localError ?? (showErrors ? 'Paste your rows, then choose “Use these rows” to continue.' : null);
   const submit = () => {
-    const parsed = parseCsv(text, { maxRows: IMPORT_LIMITS.maxRows + 10, maxColumns: IMPORT_LIMITS.maxColumns });
+    const parsed = parseCsv(text, {
+      maxRows: IMPORT_LIMITS.maxRows + 10,
+      maxColumns: IMPORT_LIMITS.maxColumns,
+    });
     if (parsed.rows.length === 0) {
       setError('Paste at least one row of data.');
       return;
@@ -219,7 +263,9 @@ function PasteArea({ onParsed, showErrors }: { readonly onParsed: StepUploadProp
     const result: ParseFileResult = {
       fileName: 'Pasted data',
       format: 'csv',
-      sheets: [{ name: 'Pasted data', rows: parsed.rows, totalRows: parsed.totalRows, truncated: parsed.truncated }],
+      sheets: [
+        { name: 'Pasted data', rows: parsed.rows, totalRows: parsed.totalRows, truncated: parsed.truncated },
+      ],
     };
     onParsed(result, detectHeaderRow(parsed.rows));
   };
@@ -247,14 +293,26 @@ function PasteArea({ onParsed, showErrors }: { readonly onParsed: StepUploadProp
           {error}
         </p>
       ) : null}
-      <Button className="self-start" onClick={submit} disabled={!text.trim()} data-testid="import-paste-submit">
+      <Button
+        className="self-start"
+        onClick={submit}
+        disabled={!text.trim()}
+        data-testid="import-paste-submit"
+      >
         Use these rows
       </Button>
     </div>
   );
 }
 
-function ParsedSummary({ file, sheetIndex, headerRow, onSheet, onHeaderRow, onClear }: StepUploadProps & { readonly file: ParseFileResult }) {
+function ParsedSummary({
+  file,
+  sheetIndex,
+  headerRow,
+  onSheet,
+  onHeaderRow,
+  onClear,
+}: StepUploadProps & { readonly file: ParseFileResult }) {
   const sheet = file.sheets[sheetIndex] ?? file.sheets[0];
   const rows = sheet?.rows ?? [];
   const width = Math.max(0, ...rows.slice(0, 50).map((row) => row.length));
@@ -277,8 +335,12 @@ function ParsedSummary({ file, sheetIndex, headerRow, onSheet, onHeaderRow, onCl
         <IconButton label="Choose a different file" icon={<X aria-hidden />} size="sm" onClick={onClear} />
       </div>
       {sheet && dataCount > IMPORT_LIMITS.maxRows ? (
-        <p role="status" className="rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm text-warning-text">
-          Only the first {IMPORT_LIMITS.maxRows.toLocaleString('en-US')} rows will be imported. Split larger files and import them one at a time.
+        <p
+          role="status"
+          className="rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm text-warning-text"
+        >
+          Only the first {IMPORT_LIMITS.maxRows.toLocaleString('en-US')} rows will be imported. Split larger
+          files and import them one at a time.
         </p>
       ) : null}
       {file.sheets.length > 1 ? (
@@ -311,7 +373,11 @@ function ParsedSummary({ file, sheetIndex, headerRow, onSheet, onHeaderRow, onCl
         checked={headerRow >= 0}
         onCheckedChange={(checked) => onHeaderRow(checked ? Math.max(0, detectHeaderRow(rows)) : -1)}
         label="First row contains column names"
-        description={headerRow > 0 ? `Detected on row ${headerRow + 1}; the rows above it are skipped.` : 'Turn off if your file starts with data.'}
+        description={
+          headerRow > 0
+            ? `Detected on row ${headerRow + 1}; the rows above it are skipped.`
+            : 'Turn off if your file starts with data.'
+        }
       />
       {preview.length ? (
         <div className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
@@ -319,9 +385,21 @@ function ParsedSummary({ file, sheetIndex, headerRow, onSheet, onHeaderRow, onCl
             <table className="w-full min-w-max border-collapse text-sm">
               <tbody>
                 {preview.map((row, rowIndex) => (
-                  <tr key={rowIndex} className={cn(rowIndex === 0 && headerRow >= 0 ? 'bg-sunken font-semibold text-fg' : 'text-fg-secondary', 'border-b border-border-subtle last:border-b-0')}>
+                  <tr
+                    key={rowIndex}
+                    className={cn(
+                      rowIndex === 0 && headerRow >= 0
+                        ? 'bg-sunken font-semibold text-fg'
+                        : 'text-fg-secondary',
+                      'border-b border-border-subtle last:border-b-0',
+                    )}
+                  >
                     {Array.from({ length: Math.min(width, 12) }, (_, col) => (
-                      <td key={col} className="max-w-[220px] min-w-[96px] truncate px-3 py-2" title={row[col] ?? ''}>
+                      <td
+                        key={col}
+                        className="max-w-[220px] min-w-[96px] truncate px-3 py-2"
+                        title={row[col] ?? ''}
+                      >
                         {row[col] ?? ''}
                       </td>
                     ))}
@@ -331,7 +409,10 @@ function ParsedSummary({ file, sheetIndex, headerRow, onSheet, onHeaderRow, onCl
             </table>
           </ScrollFade>
           {width > 12 || overflowing ? (
-            <p className="flex items-center gap-1.5 border-t border-border-subtle bg-sunken px-3 py-1.5 text-xs text-fg-muted" data-testid="import-preview-hint">
+            <p
+              className="flex items-center gap-1.5 border-t border-border-subtle bg-sunken px-3 py-1.5 text-xs text-fg-muted"
+              data-testid="import-preview-hint"
+            >
               <Info aria-hidden className="size-3" />
               {width > 12 ? `Showing 12 of ${width} columns. ` : `${width} columns. `}
               {overflowing ? (

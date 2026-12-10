@@ -51,10 +51,21 @@ export interface CollectionsAttention {
 }
 
 /** The lists behind Home's write off, missed promise and dispute items, oldest first. */
-export const collectionsAttention = scoped(async function collectionsAttention(ctx: DomainContext): Promise<CollectionsAttention> {
+export const collectionsAttention = scoped(async function collectionsAttention(
+  ctx: DomainContext,
+): Promise<CollectionsAttention> {
   await requireRight(ctx, 'money:read');
   const [writeOffs, promises, disputes] = await Promise.all([
-    db.execute<{ id: string; number: string; customer_id: string; customer: string; amount: string; date: string; reason: string; asked_by: string | null }>(
+    db.execute<{
+      id: string;
+      number: string;
+      customer_id: string;
+      customer: string;
+      amount: string;
+      date: string;
+      reason: string;
+      asked_by: string | null;
+    }>(
       sql`select w.id, coalesce(i.number, 'Draft') as number, i.customer_id, c.name as customer, w.amount_cents::text as amount,
                  w.write_off_date::text as date, w.reason, u.name as asked_by
             from ledger.write_offs w
@@ -64,7 +75,16 @@ export const collectionsAttention = scoped(async function collectionsAttention(c
            where w.org_id = ${ctx.orgId}::uuid and w.status = 'waiting_approval'
            order by w.created_at, w.id`,
     ),
-    db.execute<{ id: string; customer_id: string; customer: string; promised_date: string; amount: string | null; note: string | null; numbers: string[] | null; missed_on: string }>(
+    db.execute<{
+      id: string;
+      customer_id: string;
+      customer: string;
+      promised_date: string;
+      amount: string | null;
+      note: string | null;
+      numbers: string[] | null;
+      missed_on: string;
+    }>(
       sql`select p.id, p.customer_id, c.name as customer, p.promised_date::text, p.amount_cents::text as amount, p.note,
                  (select array_agg(i.number order by i.number) from ledger.invoices i
                    where i.org_id = p.org_id and i.id = any(p.invoice_ids) and i.number is not null) as numbers,
@@ -74,7 +94,16 @@ export const collectionsAttention = scoped(async function collectionsAttention(c
            where p.org_id = ${ctx.orgId}::uuid and p.status = 'missed' and p.resolved_at > now() - interval '30 days'
            order by p.resolved_at desc, p.id`,
     ),
-    db.execute<{ id: string; number: string; customer_id: string; customer: string; line: string; amount: string; reason: string; opened_on: string }>(
+    db.execute<{
+      id: string;
+      number: string;
+      customer_id: string;
+      customer: string;
+      line: string;
+      amount: string;
+      reason: string;
+      opened_on: string;
+    }>(
       sql`select d.id, coalesce(i.number, 'Draft') as number, i.customer_id, c.name as customer, coalesce(l.description, 'A line') as line,
                  d.amount_cents::text as amount, d.reason, d.opened_on::text
             from ledger.disputes d
@@ -86,8 +115,35 @@ export const collectionsAttention = scoped(async function collectionsAttention(c
     ),
   ]);
   return {
-    writeOffsWaiting: writeOffs.rows.map((row) => ({ id: row.id, invoiceNumber: row.number, customerId: row.customer_id, customerName: row.customer, amountCents: row.amount, date: row.date, reason: row.reason, askedBy: row.asked_by })),
-    promisesMissed: promises.rows.map((row) => ({ id: row.id, customerId: row.customer_id, customerName: row.customer, promisedDate: row.promised_date, amountCents: row.amount, note: row.note, invoiceNumbers: row.numbers ?? [], missedOn: row.missed_on })),
-    disputesOpen: disputes.rows.map((row) => ({ id: row.id, invoiceNumber: row.number, customerId: row.customer_id, customerName: row.customer, lineDescription: row.line, amountCents: row.amount, reason: row.reason, openedOn: row.opened_on })),
+    writeOffsWaiting: writeOffs.rows.map((row) => ({
+      id: row.id,
+      invoiceNumber: row.number,
+      customerId: row.customer_id,
+      customerName: row.customer,
+      amountCents: row.amount,
+      date: row.date,
+      reason: row.reason,
+      askedBy: row.asked_by,
+    })),
+    promisesMissed: promises.rows.map((row) => ({
+      id: row.id,
+      customerId: row.customer_id,
+      customerName: row.customer,
+      promisedDate: row.promised_date,
+      amountCents: row.amount,
+      note: row.note,
+      invoiceNumbers: row.numbers ?? [],
+      missedOn: row.missed_on,
+    })),
+    disputesOpen: disputes.rows.map((row) => ({
+      id: row.id,
+      invoiceNumber: row.number,
+      customerId: row.customer_id,
+      customerName: row.customer,
+      lineDescription: row.line,
+      amountCents: row.amount,
+      reason: row.reason,
+      openedOn: row.opened_on,
+    })),
   };
 });

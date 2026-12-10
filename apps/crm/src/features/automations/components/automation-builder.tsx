@@ -7,7 +7,17 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, Clock, ListPlus, Plus, Trash2, Zap } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  ListPlus,
+  Plus,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import {
   Button,
   ConfirmDialog,
@@ -190,7 +200,10 @@ function BuilderBody({
   const targetGroups = useTargetGroupMap(draft, baseContext.boardId);
   const context = useMemo(() => ({ ...baseContext, targetGroups }), [baseContext, targetGroups]);
   const resolver = useMemo(() => createResolver(context), [context]);
-  const where = useMemo<ClauseAvailability>(() => ({ boardKind: context.boardKind ?? null, ledger: context.ledger === true }), [context.boardKind, context.ledger]);
+  const where = useMemo<ClauseAvailability>(
+    () => ({ boardKind: context.boardKind ?? null, ledger: context.ledger === true }),
+    [context.boardKind, context.ledger],
+  );
   const missing = missingTokens(draft);
   const generatedName = autoName(draft, resolver);
   const effectiveName = nameTouched ? name : generatedName;
@@ -490,9 +503,7 @@ function BuilderBody({
         >
           {mode === 'steps' ? (
             <div>
-              <h3 className="text-xs font-semibold text-fg-muted ">
-                In plain English
-              </h3>
+              <h3 className="text-xs font-semibold text-fg-muted ">In plain English</h3>
               <p className="mt-1 text-base leading-6 text-fg" data-testid="automation-summary">
                 <SentenceText parts={draftParts(draft, resolver)} term={resolver.term} />
               </p>
@@ -610,7 +621,8 @@ function StepCard({
 
 function groupedClauses(role: ClauseRole, where: ClauseAvailability) {
   const groups = new Map<string, ReturnType<typeof clausesFor>[number][]>();
-  for (const def of clausesFor(role, where)) groups.set(def.menuGroup, [...(groups.get(def.menuGroup) ?? []), def]);
+  for (const def of clausesFor(role, where))
+    groups.set(def.menuGroup, [...(groups.get(def.menuGroup) ?? []), def]);
   return [...groups.entries()];
 }
 
@@ -650,7 +662,13 @@ function ClauseMenu({
   );
 }
 
-function TriggerChooser({ onPick, where }: { readonly onPick: (type: string) => void; readonly where: ClauseAvailability }) {
+function TriggerChooser({
+  onPick,
+  where,
+}: {
+  readonly onPick: (type: string) => void;
+  readonly where: ClauseAvailability;
+}) {
   return (
     <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Choose a trigger">
       {clausesFor('trigger', where).map((def) => (

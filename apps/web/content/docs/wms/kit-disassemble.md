@@ -34,13 +34,13 @@ If the warehouse has no free stock of the kit, the kit field reads "No free stoc
 
 ## Fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Source location / LP** | The kit stock to take apart. | Yes |
-| **Kit quantity** | How many kits to disassemble. At least 1. | Yes |
-| **Target location** | Where the components go. | Yes |
-| **Target LP** | An LP for the components. | No |
-| **Lot number**, **Expiry date**, **Production date** | Per component, for tracked components. | When the component tracks it |
+| Field                                                | What it does                              | Required                     |
+| ---------------------------------------------------- | ----------------------------------------- | ---------------------------- |
+| **Source location / LP**                             | The kit stock to take apart.              | Yes                          |
+| **Kit quantity**                                     | How many kits to disassemble. At least 1. | Yes                          |
+| **Target location**                                  | Where the components go.                  | Yes                          |
+| **Target LP**                                        | An LP for the components.                 | No                           |
+| **Lot number**, **Expiry date**, **Production date** | Per component, for tracked components.    | When the component tracks it |
 
 The component list shows, for each SKU, the **Component SKU qty** per kit, the **Component total qty** for the quantity you entered and the **Stock qty at target**. Use the edit icon on a component to change its lot or dates, and the print icon to print its barcode.
 

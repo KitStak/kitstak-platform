@@ -130,7 +130,9 @@ function PaletteItem({
       <span className="flex size-7 shrink-0 items-center justify-center rounded-sm text-icon">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{children}</span>
-        {meta ? <span className="flex min-w-0 items-center gap-1 truncate text-xs text-fg-muted">{meta}</span> : null}
+        {meta ? (
+          <span className="flex min-w-0 items-center gap-1 truncate text-xs text-fg-muted">{meta}</span>
+        ) : null}
       </span>
       {hint ? <span className="flex shrink-0 items-center text-xs text-fg-muted">{hint}</span> : null}
       <span
@@ -183,7 +185,13 @@ const NAV_ICON: Record<NavIconKey, ReactNode> = {
 
 function resultCount(data: PaletteSearchDto | undefined): number {
   if (!data) return 0;
-  return data.items.length + data.boards.length + data.dashboards.length + data.people.length + data.workspaces.length;
+  return (
+    data.items.length +
+    data.boards.length +
+    data.dashboards.length +
+    data.people.length +
+    data.workspaces.length
+  );
 }
 
 export interface CommandPaletteProps {
@@ -274,18 +282,33 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     const list = buildNavCommands({
       orgSlug: org.slug,
       crmBoards: crmBoards.data?.primary,
-      workspaces: (canReadWorkspaces ? workspaceList.data : undefined)?.map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color })),
+      workspaces: (canReadWorkspaces ? workspaceList.data : undefined)?.map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        color: workspace.color,
+      })),
       canAdmin,
     }).map((command) => ({
       ...command,
       icon:
         command.icon === 'workspace' ? (
-          <WorkspaceTile workspace={{ name: command.label, color: command.color ?? 'primary', icon: null }} size={20} />
+          <WorkspaceTile
+            workspace={{ name: command.label, color: command.color ?? 'primary', icon: null }}
+            size={20}
+          />
         ) : (
           NAV_ICON[command.icon]
         ),
     }));
-    const actions: { id: string; label: string; keywords: string; icon: ReactNode; hint?: string; href?: string; run?: () => void }[] = [];
+    const actions: {
+      id: string;
+      label: string;
+      keywords: string;
+      icon: ReactNode;
+      hint?: string;
+      href?: string;
+      run?: () => void;
+    }[] = [];
     if (canCreateBoard && activeWorkspaceId) {
       actions.push({
         id: 'new-board',
@@ -298,26 +321,74 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
         },
       });
     }
-    actions.push({ id: 'import', label: 'Import data', keywords: 'import csv excel upload', icon: <Upload aria-hidden className="size-4" />, href: routes.importData(org.slug) });
+    actions.push({
+      id: 'import',
+      label: 'Import data',
+      keywords: 'import csv excel upload',
+      icon: <Upload aria-hidden className="size-4" />,
+      href: routes.importData(org.slug),
+    });
     if (canInvite) {
-      actions.push({ id: 'invite', label: 'Invite members', keywords: 'invite teammates people add users', icon: <UserPlus aria-hidden className="size-4" />, run: () => openPanel('invite') });
+      actions.push({
+        id: 'invite',
+        label: 'Invite members',
+        keywords: 'invite teammates people add users',
+        icon: <UserPlus aria-hidden className="size-4" />,
+        run: () => openPanel('invite'),
+      });
     }
     actions.push(
       {
         id: 'theme',
         label: `Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`,
         keywords: 'theme dark light mode appearance',
-        icon: resolved === 'dark' ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />,
+        icon:
+          resolved === 'dark' ? (
+            <Sun aria-hidden className="size-4" />
+          ) : (
+            <Moon aria-hidden className="size-4" />
+          ),
         run: () => {
           setPreference(resolved === 'dark' ? 'light' : 'dark');
           close();
         },
       },
-      { id: 'sidebar', label: 'Open the Workspaces menu', keywords: 'sidebar workspaces boards folders navigation', icon: <PanelLeft aria-hidden className="size-4" />, run: () => { toggleSidebar(); close(); } },
-      { id: 'shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard shortcuts help hotkeys', icon: <Keyboard aria-hidden className="size-4" />, hint: '?', run: () => openPanel('shortcuts') },
+      {
+        id: 'sidebar',
+        label: 'Open the Workspaces menu',
+        keywords: 'sidebar workspaces boards folders navigation',
+        icon: <PanelLeft aria-hidden className="size-4" />,
+        run: () => {
+          toggleSidebar();
+          close();
+        },
+      },
+      {
+        id: 'shortcuts',
+        label: 'Keyboard shortcuts',
+        keywords: 'keyboard shortcuts help hotkeys',
+        icon: <Keyboard aria-hidden className="size-4" />,
+        hint: '?',
+        run: () => openPanel('shortcuts'),
+      },
     );
     return { nav: list, actions };
-  }, [org.slug, crmBoards.data, workspaceList.data, canAdmin, canReadWorkspaces, canCreateBoard, canInvite, activeWorkspaceId, resolved, close, requestCreate, openPanel, setPreference, toggleSidebar]);
+  }, [
+    org.slug,
+    crmBoards.data,
+    workspaceList.data,
+    canAdmin,
+    canReadWorkspaces,
+    canCreateBoard,
+    canInvite,
+    activeWorkspaceId,
+    resolved,
+    close,
+    requestCreate,
+    openPanel,
+    setPreference,
+    toggleSidebar,
+  ]);
 
   const navMatches = searching
     ? commands.nav
@@ -415,7 +486,11 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
         <Command.Group key="recent" heading="Recent" className={groupClass}>
           {recentList.map((visit) => {
             const href = entityHref(org.slug, visit.entityType, visit.entityId) ?? routes.home(org.slug);
-            const entry = register({ value: `recent:${visit.entityType}:${visit.entityId}`, href, run: () => go(href) });
+            const entry = register({
+              value: `recent:${visit.entityType}:${visit.entityId}`,
+              href,
+              run: () => go(href),
+            });
             return (
               <PaletteItem
                 key={entry.value}
@@ -475,7 +550,11 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
                 }
                 hint={
                   item.status ? (
-                    <StatusPill label={item.status.name} color={toLabelColor(item.status.color)} className="max-w-28" />
+                    <StatusPill
+                      label={item.status.name}
+                      color={toLabelColor(item.status.color)}
+                      className="max-w-28"
+                    />
                   ) : null
                 }
                 external
@@ -549,7 +628,12 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
                 value={entry.value}
                 onSelect={entry.run}
                 icon={<Avatar name={person.name} src={person.image} colorKey={person.id} size="sm" />}
-                meta={<HighlightText text={person.title ? `${person.title} · ${person.email}` : person.email} query={query} />}
+                meta={
+                  <HighlightText
+                    text={person.title ? `${person.title} · ${person.email}` : person.email}
+                    query={query}
+                  />
+                }
                 external
               >
                 <HighlightText text={person.name} query={query} />
@@ -579,7 +663,12 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
                 key={entry.value}
                 value={entry.value}
                 onSelect={entry.run}
-                icon={<WorkspaceTile workspace={{ name: workspace.name, color: workspace.color, icon: null }} size={22} />}
+                icon={
+                  <WorkspaceTile
+                    workspace={{ name: workspace.name, color: workspace.color, icon: null }}
+                    size={22}
+                  />
+                }
                 meta={workspace.kind === 'closed' ? 'Closed workspace' : 'Workspace'}
                 external
               >
@@ -642,7 +731,13 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
             run: command.run ?? (() => command.href && go(command.href)),
           });
           return (
-            <PaletteItem key={entry.value} value={entry.value} onSelect={entry.run} icon={command.icon} hint={command.hint ? <Kbd>{command.hint}</Kbd> : null}>
+            <PaletteItem
+              key={entry.value}
+              value={entry.value}
+              onSelect={entry.run}
+              icon={command.icon}
+              hint={command.hint ? <Kbd>{command.hint}</Kbd> : null}
+            >
               <HighlightText text={command.label} query={query} />
             </PaletteItem>
           );
@@ -651,12 +746,16 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     );
   }
 
-
   const showError = searching && search.isError && !results;
   // Loading whenever nothing is visible yet, even if an older query had returned results.
   const showSkeleton = searching && settling && rows.length === 0 && !showError;
   const showEmpty =
-    searching && !settling && !showError && !hasResults && navMatches.length === 0 && actionMatches.length === 0;
+    searching &&
+    !settling &&
+    !showError &&
+    !hasResults &&
+    navMatches.length === 0 &&
+    actionMatches.length === 0;
   if (showEmpty && !expanded) {
     const term = query.trim();
     const fallbacks: ReactNode[] = [];
@@ -669,7 +768,13 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
         },
       });
       fallbacks.push(
-        <PaletteItem key={entry.value} value={entry.value} onSelect={entry.run} icon={<Plus aria-hidden className="size-4" />} testId="palette-fallback">
+        <PaletteItem
+          key={entry.value}
+          value={entry.value}
+          onSelect={entry.run}
+          icon={<Plus aria-hidden className="size-4" />}
+          testId="palette-fallback"
+        >
           Create board “{term}”
         </PaletteItem>,
       );
@@ -677,14 +782,26 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     const myWork = routes.myWork(org.slug);
     const workEntry = register({ value: 'fallback:my-work', href: myWork, run: () => go(myWork) });
     fallbacks.push(
-      <PaletteItem key={workEntry.value} value={workEntry.value} onSelect={workEntry.run} icon={<CalendarCheck2 aria-hidden className="size-4" />} testId="palette-fallback">
+      <PaletteItem
+        key={workEntry.value}
+        value={workEntry.value}
+        onSelect={workEntry.run}
+        icon={<CalendarCheck2 aria-hidden className="size-4" />}
+        testId="palette-fallback"
+      >
         Look in My work
       </PaletteItem>,
     );
     const inbox = routes.inbox(org.slug);
     const inboxEntry = register({ value: 'fallback:inbox', href: inbox, run: () => go(inbox) });
     fallbacks.push(
-      <PaletteItem key={inboxEntry.value} value={inboxEntry.value} onSelect={inboxEntry.run} icon={<Inbox aria-hidden className="size-4" />} testId="palette-fallback">
+      <PaletteItem
+        key={inboxEntry.value}
+        value={inboxEntry.value}
+        onSelect={inboxEntry.run}
+        icon={<Inbox aria-hidden className="size-4" />}
+        testId="palette-fallback"
+      >
         Look in Inbox updates
       </PaletteItem>,
     );
@@ -706,7 +823,10 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     }
     if (settling) return;
     pendingEnterRef.current = false;
-    const target = pickEnterTarget(selected, [...entries.keys()].filter((key) => !key.startsWith('fallback:')));
+    const target = pickEnterTarget(
+      selected,
+      [...entries.keys()].filter((key) => !key.startsWith('fallback:')),
+    );
     if (target) entries.get(target)?.run();
   });
 
@@ -765,7 +885,11 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
             </div>
             {showSkeleton ? <ResultSkeleton /> : null}
             {showError ? (
-              <div role="alert" className="flex flex-col items-center gap-2 px-6 py-8 text-center" data-testid="palette-error">
+              <div
+                role="alert"
+                className="flex flex-col items-center gap-2 px-6 py-8 text-center"
+                data-testid="palette-error"
+              >
                 <Illustration name="error" size={88} />
                 <span className="font-semibold text-fg">Search is unavailable right now</span>
                 <button

@@ -11,7 +11,12 @@ export const metadata: Metadata = {
   title: 'Terms of service - KitStak',
   description: DESCRIPTION,
   alternates: { canonical: '/terms' },
-  openGraph: { title: 'KitStak terms of service', description: DESCRIPTION, url: '/terms', images: [SITE_CARD] },
+  openGraph: {
+    title: 'KitStak terms of service',
+    description: DESCRIPTION,
+    url: '/terms',
+    images: [SITE_CARD],
+  },
 };
 
 export default function TermsPage() {

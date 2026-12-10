@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ANYTIME_GREETINGS, TIME_GREETINGS, dayPartOf, firstNameOf, localTime, pickGreeting } from './greetings';
+import {
+  ANYTIME_GREETINGS,
+  TIME_GREETINGS,
+  dayPartOf,
+  firstNameOf,
+  localTime,
+  pickGreeting,
+} from './greetings';
 
 // Tuesday 2026-12-01 at 14:30 UTC.
 const TUESDAY_AFTERNOON_UTC = new Date('2026-12-01T14:30:00Z');

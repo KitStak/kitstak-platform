@@ -113,7 +113,9 @@ export function EstimateActions({
             ? 'The customer accepted this estimate. Change it only if they told you they changed their mind. It can no longer be turned into an invoice until it is accepted again.'
             : 'Use this when they told you by phone or in person. The view link then shows their answer.'
         }
-        confirmLabel={confirm === 'accepted' ? 'Mark accepted' : changing ? 'Change to turned down' : 'Mark declined'}
+        confirmLabel={
+          confirm === 'accepted' ? 'Mark accepted' : changing ? 'Change to turned down' : 'Mark declined'
+        }
         destructive={changing && confirm === 'declined'}
         loading={pending}
         onConfirm={() => decide(confirm === 'declined' ? 'declined' : 'accepted')}

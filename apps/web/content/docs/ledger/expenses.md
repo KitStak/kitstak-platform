@@ -9,9 +9,9 @@ Not everything arrives as a bill. Someone buys tape on the company card, or pays
 
 ## Two kinds of expense
 
-| Kind | What it is |
-| --- | --- |
-| Card spend | A charge on a company card. |
+| Kind          | What it is                             |
+| ------------- | -------------------------------------- |
+| Card spend    | A charge on a company card.            |
 | Reimbursement | Money a person spent and is paid back. |
 
 ## What an expense holds

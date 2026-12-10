@@ -106,7 +106,12 @@ export async function findOrgMembership(userId: string, orgIdOrSlug: string): Pr
 async function findOrgWithRole(
   userId: string,
   orgIdOrSlug: string,
-): Promise<{ readonly id: string; readonly name: string; readonly slug: string; readonly role: string } | null> {
+): Promise<{
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly role: string;
+} | null> {
   const key = orgIdOrSlug.trim();
   const byId = isUuid(key);
   if (!byId && !SLUG_RE.test(key)) return null;
@@ -130,7 +135,10 @@ export async function findBillingOnlyOrg(
 ): Promise<{ readonly id: string; readonly name: string; readonly slug: string } | null> {
   const row = await findOrgWithRole(userId, orgIdOrSlug);
   if (!row) return null;
-  const parts = row.role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const parts = row.role
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
   if (parts.length === 0 || !parts.every((part) => part === 'billing')) return null;
   return { id: row.id, name: row.name, slug: row.slug };
 }

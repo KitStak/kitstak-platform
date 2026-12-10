@@ -41,13 +41,13 @@ Tasks without dates wait in **No dates**. Drag them onto a day to give them a da
 
 Open **Calendar options** in the toolbar.
 
-| Option | Choices |
-| --- | --- |
-| **Color by** | **Status** or **Priority** |
-| **Show tasks on** | **Start to due** (a bar across every day) or **Due date only** |
-| **Show weekends** | Shows or hides Saturday and Sunday |
-| **Show subtasks** | Shows subtasks on the calendar |
-| **Hide done tasks** | Hides finished tasks |
+| Option              | Choices                                                        |
+| ------------------- | -------------------------------------------------------------- |
+| **Color by**        | **Status** or **Priority**                                     |
+| **Show tasks on**   | **Start to due** (a bar across every day) or **Due date only** |
+| **Show weekends**   | Shows or hides Saturday and Sunday                             |
+| **Show subtasks**   | Shows subtasks on the calendar                                 |
+| **Hide done tasks** | Hides finished tasks                                           |
 
 Save the layout as a named view with **Saved views**. See [views, filters and saved views](/docs/projects/views-and-filters).
 

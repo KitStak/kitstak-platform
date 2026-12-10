@@ -15,12 +15,24 @@ export interface TimelineGroup {
   readonly title: string;
   readonly color: LabelColor;
   /** Fields a task created in this group starts with. */
-  readonly defaults: { readonly sectionId?: string | null; readonly statusId?: string; readonly assigneeId?: string | null };
+  readonly defaults: {
+    readonly sectionId?: string | null;
+    readonly statusId?: string;
+    readonly assigneeId?: string | null;
+  };
 }
 
 export type TimelineRow =
   | { readonly kind: 'milestones'; readonly key: string }
-  | { readonly kind: 'group'; readonly key: string; readonly group: TimelineGroup; readonly count: number; readonly subtasks: number; readonly summary: Span | null; readonly collapsed: boolean }
+  | {
+      readonly kind: 'group';
+      readonly key: string;
+      readonly group: TimelineGroup;
+      readonly count: number;
+      readonly subtasks: number;
+      readonly summary: Span | null;
+      readonly collapsed: boolean;
+    }
   | {
       readonly kind: 'task';
       readonly key: string;
@@ -44,7 +56,10 @@ export interface BuildRowsInput {
   readonly milestonesRow: boolean;
   readonly canCreate: boolean;
   /** Page rows (programs group builds by variant); used when `groupBy` is `section`. */
-  readonly custom?: { readonly groups: readonly { readonly id: string; readonly title: string }[]; keyOf(task: TaskSummary): string } | null;
+  readonly custom?: {
+    readonly groups: readonly { readonly id: string; readonly title: string }[];
+    keyOf(task: TaskSummary): string;
+  } | null;
 }
 
 const ALL: TimelineGroup = { id: 'all', title: 'All tasks', color: 'gray', defaults: {} };
@@ -53,28 +68,54 @@ function groupsFor(input: BuildRowsInput): { groups: TimelineGroup[]; keyOf: (ta
   const { groupBy, tasks } = input;
   if (groupBy === 'section' && input.custom) {
     const custom = input.custom;
-    return { groups: custom.groups.map((group) => ({ id: group.id, title: group.title, color: 'gray' as LabelColor, defaults: {} })), keyOf: (task) => custom.keyOf(task) };
+    return {
+      groups: custom.groups.map((group) => ({
+        id: group.id,
+        title: group.title,
+        color: 'gray' as LabelColor,
+        defaults: {},
+      })),
+      keyOf: (task) => custom.keyOf(task),
+    };
   }
   if (groupBy === 'section' && input.sections.length > 0) {
     const groups: TimelineGroup[] = [...input.sections]
       .sort((a, b) => compareRank(a.position, b.position))
-      .map((section) => ({ id: section.id, title: section.name, color: 'gray', defaults: { sectionId: section.id } }));
+      .map((section) => ({
+        id: section.id,
+        title: section.name,
+        color: 'gray',
+        defaults: { sectionId: section.id },
+      }));
     if (tasks.some((task) => !task.sectionId || !input.sections.some((s) => s.id === task.sectionId))) {
       groups.push({ id: 'none', title: 'No section', color: 'gray', defaults: { sectionId: null } });
     }
     const known = new Set(input.sections.map((s) => s.id));
-    return { groups, keyOf: (task) => (task.sectionId && known.has(task.sectionId) ? task.sectionId : 'none') };
+    return {
+      groups,
+      keyOf: (task) => (task.sectionId && known.has(task.sectionId) ? task.sectionId : 'none'),
+    };
   }
   if (groupBy === 'status') {
     const groups: TimelineGroup[] = [...input.statuses]
       .sort((a, b) => compareRank(a.position, b.position))
-      .map((status) => ({ id: status.id, title: status.name, color: toLabelColor(status.color, 'blue'), defaults: { statusId: status.id } }));
+      .map((status) => ({
+        id: status.id,
+        title: status.name,
+        color: toLabelColor(status.color, 'blue'),
+        defaults: { statusId: status.id },
+      }));
     return { groups, keyOf: (task) => task.statusId };
   }
   if (groupBy === 'assignee') {
     const ids = [...new Set(tasks.map((task) => task.assigneeId).filter((id): id is string => Boolean(id)))];
     const groups: TimelineGroup[] = ids
-      .map((id) => ({ id, title: input.personName(id), color: 'indigo' as LabelColor, defaults: { assigneeId: id } }))
+      .map((id) => ({
+        id,
+        title: input.personName(id),
+        color: 'indigo' as LabelColor,
+        defaults: { assigneeId: id },
+      }))
       .sort((a, b) => a.title.localeCompare(b.title));
     groups.push({ id: 'none', title: 'Unassigned', color: 'gray', defaults: { assigneeId: null } });
     return { groups, keyOf: (task) => task.assigneeId ?? 'none' };
@@ -87,7 +128,8 @@ export function buildTimelineRows(input: BuildRowsInput): TimelineRow[] {
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const children = new Map<string, TaskSummary[]>();
   for (const task of tasks) {
-    if (task.parentTaskId && byId.has(task.parentTaskId)) children.set(task.parentTaskId, [...(children.get(task.parentTaskId) ?? []), task]);
+    if (task.parentTaskId && byId.has(task.parentTaskId))
+      children.set(task.parentTaskId, [...(children.get(task.parentTaskId) ?? []), task]);
   }
   // A task gets a row when it has dates, or when one of its subtasks does (so the tree stays whole).
   const included = new Map<string, boolean>();
@@ -104,7 +146,12 @@ export function buildTimelineRows(input: BuildRowsInput): TimelineRow[] {
   const roots = new Map<string, TaskSummary[]>();
   for (const task of tasks) {
     if (!isIncluded(task)) continue;
-    if (task.parentTaskId && byId.has(task.parentTaskId) && isIncluded(byId.get(task.parentTaskId) as TaskSummary)) continue;
+    if (
+      task.parentTaskId &&
+      byId.has(task.parentTaskId) &&
+      isIncluded(byId.get(task.parentTaskId) as TaskSummary)
+    )
+      continue;
     const key = keyOf(task);
     roots.set(key, [...(roots.get(key) ?? []), task]);
   }
@@ -115,7 +162,12 @@ export function buildTimelineRows(input: BuildRowsInput): TimelineRow[] {
 
   for (const group of groups) {
     // Page rows (builds by variant) read in date order; other groups keep the manual order.
-    const list = (roots.get(group.id) ?? []).sort((a, b) => (input.custom ? (spans.get(a.id)?.start ?? '').localeCompare(spans.get(b.id)?.start ?? '') || compareRank(a.position, b.position) : compareRank(a.position, b.position)));
+    const list = (roots.get(group.id) ?? []).sort((a, b) =>
+      input.custom
+        ? (spans.get(a.id)?.start ?? '').localeCompare(spans.get(b.id)?.start ?? '') ||
+          compareRank(a.position, b.position)
+        : compareRank(a.position, b.position),
+    );
     // Empty real groups stay (you can drag-create into them); empty catch-all groups don't.
     if (grouped && list.length === 0 && (!input.canCreate || group.id === 'none')) continue;
     const groupCollapsed = grouped && collapsed.has(`g:${group.id}`);
@@ -128,14 +180,40 @@ export function buildTimelineRows(input: BuildRowsInput): TimelineRow[] {
       if (depth === 0) count += 1;
       else subtasks += 1;
       const span = spans.get(task.id);
-      if (span) summary = summary ? { start: span.start < summary.start ? span.start : summary.start, end: span.end > summary.end ? span.end : summary.end } : span;
-      const kids = (children.get(task.id) ?? []).filter(isIncluded).sort((a, b) => compareRank(a.position, b.position));
+      if (span)
+        summary = summary
+          ? {
+              start: span.start < summary.start ? span.start : summary.start,
+              end: span.end > summary.end ? span.end : summary.end,
+            }
+          : span;
+      const kids = (children.get(task.id) ?? [])
+        .filter(isIncluded)
+        .sort((a, b) => compareRank(a.position, b.position));
       const folded = collapsed.has(`t:${task.id}`);
-      if (!hidden) body.push({ kind: 'task', key: `t:${task.id}`, task, depth, hasChildren: kids.length > 0, collapsed: folded, group });
+      if (!hidden)
+        body.push({
+          kind: 'task',
+          key: `t:${task.id}`,
+          task,
+          depth,
+          hasChildren: kids.length > 0,
+          collapsed: folded,
+          group,
+        });
       for (const kid of kids) visit(kid, depth + 1, hidden || folded);
     };
     for (const task of list) visit(task, 0, groupCollapsed);
-    if (grouped) rows.push({ kind: 'group', key: `g:${group.id}`, group, count, subtasks, summary, collapsed: groupCollapsed });
+    if (grouped)
+      rows.push({
+        kind: 'group',
+        key: `g:${group.id}`,
+        group,
+        count,
+        subtasks,
+        summary,
+        collapsed: groupCollapsed,
+      });
     if (!groupCollapsed) {
       rows.push(...body);
       if (input.canCreate) rows.push({ kind: 'add', key: `a:${group.id}`, group });

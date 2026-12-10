@@ -133,12 +133,15 @@ export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  const value = sorted.length % 2 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+  const value =
+    sorted.length % 2 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
   return Math.round(value * 10) / 10;
 }
 
 /** Days (one decimal, at least 0) between start and finish of a finished task. */
-export function cycleDays(row: Pick<ReportTaskRow, 'createdAt' | 'startedAt' | 'completedAt'>): number | null {
+export function cycleDays(
+  row: Pick<ReportTaskRow, 'createdAt' | 'startedAt' | 'completedAt'>,
+): number | null {
   if (!row.completedAt) return null;
   const start = new Date(row.startedAt ?? row.createdAt).getTime();
   const end = new Date(row.completedAt).getTime();
@@ -212,7 +215,14 @@ export function buildReport(input: BuildReportInput): ReportData {
   // --- status distribution
   const slices = new Map<string, ReportStatusSlice>();
   const metas = input.byCategory ? CATEGORY_SLICES : input.statuses;
-  for (const meta of metas) slices.set(meta.id, { id: meta.id, name: meta.name, category: meta.category, color: meta.color, count: 0 });
+  for (const meta of metas)
+    slices.set(meta.id, {
+      id: meta.id,
+      name: meta.name,
+      category: meta.category,
+      color: meta.color,
+      count: 0,
+    });
   for (const row of rows) {
     const id = input.byCategory ? row.category : row.statusId;
     const slice = slices.get(id);
@@ -246,8 +256,16 @@ export function buildReport(input: BuildReportInput): ReportData {
     const future = day > today;
     const scope = future ? null : countUpTo(createdDays, day);
     const finished = future ? null : countUpTo(doneDays, day);
-    const ideal = dueDate ? Math.max(0, Math.round(baseline * (1 - Math.min(1, diffDays(from, day) / idealSpan)) * 10) / 10) : null;
-    return { date: day, scope, done: finished, remaining: scope === null || finished === null ? null : scope - finished, ideal };
+    const ideal = dueDate
+      ? Math.max(0, Math.round(baseline * (1 - Math.min(1, diffDays(from, day) / idealSpan)) * 10) / 10)
+      : null;
+    return {
+      date: day,
+      scope,
+      done: finished,
+      remaining: scope === null || finished === null ? null : scope - finished,
+      ideal,
+    };
   });
 
   // --- weekly velocity + cycle time
@@ -269,11 +287,15 @@ export function buildReport(input: BuildReportInput): ReportData {
       completed: finished.length,
       points: finished.reduce((sum, row) => sum + (row.points ?? 0), 0),
       created,
-      medianCycleDays: median(finished.map((row) => cycleDays(row)).filter((value): value is number => value !== null)),
+      medianCycleDays: median(
+        finished.map((row) => cycleDays(row)).filter((value): value is number => value !== null),
+      ),
     });
   }
   const fullWeeks = weeks.slice(0, -1);
-  const averageVelocity = fullWeeks.length ? Math.round((fullWeeks.reduce((sum, week) => sum + week.completed, 0) / fullWeeks.length) * 10) / 10 : 0;
+  const averageVelocity = fullWeeks.length
+    ? Math.round((fullWeeks.reduce((sum, week) => sum + week.completed, 0) / fullWeeks.length) * 10) / 10
+    : 0;
   const windowStart = weeks[0]?.weekStart ?? thisWeek;
   const medianCycle = median(
     live
@@ -288,13 +310,21 @@ export function buildReport(input: BuildReportInput): ReportData {
   for (const row of live) {
     if (isClosed(row.category)) continue;
     const key = row.assigneeId ?? '';
-    const current = people.get(key) ?? { assigneeId: row.assigneeId, open: 0, inProgress: 0, overdue: 0, dueThisWeek: 0, points: 0 };
+    const current = people.get(key) ?? {
+      assigneeId: row.assigneeId,
+      open: 0,
+      inProgress: 0,
+      overdue: 0,
+      dueThisWeek: 0,
+      points: 0,
+    };
     people.set(key, {
       ...current,
       open: current.open + 1,
       inProgress: current.inProgress + (row.category === 'in_progress' ? 1 : 0),
       overdue: current.overdue + (row.dueDate && row.dueDate < today ? 1 : 0),
-      dueThisWeek: current.dueThisWeek + (row.dueDate && row.dueDate >= today && row.dueDate <= endOfWeek ? 1 : 0),
+      dueThisWeek:
+        current.dueThisWeek + (row.dueDate && row.dueDate >= today && row.dueDate <= endOfWeek ? 1 : 0),
       points: current.points + (row.points ?? 0),
     });
   }
@@ -304,7 +334,13 @@ export function buildReport(input: BuildReportInput): ReportData {
     .filter((row) => row.category === 'done' && row.completedAt && dayOf(row.completedAt) >= thisWeek)
     .sort((a, b) => (b.completedAt as string).localeCompare(a.completedAt as string))
     .slice(0, 25)
-    .map((row) => ({ id: row.id, key: row.key, title: row.title, assigneeId: row.assigneeId, completedAt: row.completedAt as string }));
+    .map((row) => ({
+      id: row.id,
+      key: row.key,
+      title: row.title,
+      assigneeId: row.assigneeId,
+      completedAt: row.completedAt as string,
+    }));
 
   return {
     from,

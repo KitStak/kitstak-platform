@@ -10,7 +10,14 @@ import { DashboardNextLink } from './dashboard-link';
 
 /** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
 const ORIGINS = appOriginsFromEnv();
-const SIBLING_APP_URLS = [ORIGINS.portal, ORIGINS.crm, ORIGINS.projects, ORIGINS.pulse, ORIGINS.crew, ORIGINS.ledger];
+const SIBLING_APP_URLS = [
+  ORIGINS.portal,
+  ORIGINS.crm,
+  ORIGINS.projects,
+  ORIGINS.pulse,
+  ORIGINS.crew,
+  ORIGINS.ledger,
+];
 
 /** Client providers mounted once in the root layout: TanStack Query, dashboard links (next/link) and the toast stack. */
 export function AppProviders({ children }: { readonly children: React.ReactNode }) {

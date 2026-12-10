@@ -167,8 +167,12 @@ export const notifications = crmSchema.table(
     ...timestamps(),
   },
   (t) => [
-    index('notifications_email_pending_idx').on(t.userId, t.createdAt).where(sql`${t.emailHandledAt} is null`),
-    index('notifications_emailed_idx').on(t.userId, t.emailedAt).where(sql`${t.emailedAt} is not null`),
+    index('notifications_email_pending_idx')
+      .on(t.userId, t.createdAt)
+      .where(sql`${t.emailHandledAt} is null`),
+    index('notifications_emailed_idx')
+      .on(t.userId, t.emailedAt)
+      .where(sql`${t.emailedAt} is not null`),
     index('notifications_user_created_idx').on(t.userId, t.createdAt),
     index('notifications_user_unread_idx')
       .on(t.userId)

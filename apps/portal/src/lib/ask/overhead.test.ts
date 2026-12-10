@@ -33,11 +33,15 @@ describe('overheadSentence', () => {
 
   test('says nothing is recorded, naming the app, when every category is zero', () => {
     const lines = overheadLines([{ category: 'rent', cents: 0 }]);
-    expect(overheadSentence({ source: 'ledger', period: PERIOD, totalCents: 0, lines })).toBe('No overhead is recorded in Ledger from Nov 1 to Nov 30, 2026.');
+    expect(overheadSentence({ source: 'ledger', period: PERIOD, totalCents: 0, lines })).toBe(
+      'No overhead is recorded in Ledger from Nov 1 to Nov 30, 2026.',
+    );
   });
 
   test('a single category needs no "most of it"', () => {
     const lines = overheadLines([{ category: 'rent', cents: 300_000 }]);
-    expect(overheadSentence({ source: 'pulse', period: PERIOD, totalCents: 300_000, lines })).toBe('Overhead was $3,000 from Nov 1 to Nov 30, 2026.');
+    expect(overheadSentence({ source: 'pulse', period: PERIOD, totalCents: 300_000, lines })).toBe(
+      'Overhead was $3,000 from Nov 1 to Nov 30, 2026.',
+    );
   });
 });

@@ -28,12 +28,12 @@ A target pace is your yardstick: for example 42 units per person per hour for ki
 
 Once about 20 days are logged, **Suggested from your history** shows, for each job type:
 
-| Column | What it shows |
-| --- | --- |
-| **Target now** | The target in use, if any. |
-| **History says** | The median pace of the last 20 days with units and hours. |
-| **Slowest to fastest day** | The spread, so you can see how steady the work is. |
-| **Based on** | How many days. |
+| Column                     | What it shows                                             |
+| -------------------------- | --------------------------------------------------------- |
+| **Target now**             | The target in use, if any.                                |
+| **History says**           | The median pace of the last 20 days with units and hours. |
+| **Slowest to fastest day** | The spread, so you can see how steady the work is.        |
+| **Based on**               | How many days.                                            |
 
 Select **Use it** to make the suggestion the target.
 

@@ -12,7 +12,13 @@ import type { LabelColor } from '@/server/db/schema/cell-values';
 import { BadRequestError } from '@/server/http/errors';
 import { visibleBoardsPredicate, type BoardRow, type ItemRow } from './access';
 import type { ServiceContext } from './context';
-import type { CrmBoardRefDto, CrmBoardSettings, CrmLabelDto, CrmObjectKind, CrmUserDto } from './crm-contracts';
+import type {
+  CrmBoardRefDto,
+  CrmBoardSettings,
+  CrmLabelDto,
+  CrmObjectKind,
+  CrmUserDto,
+} from './crm-contracts';
 import { domainFromUrl, type StageLabelInput } from './crm-model';
 import { loadBoardColumns, type ColumnRow } from './item-reads';
 
@@ -90,13 +96,21 @@ const RESOLVE_TTL_MS = 10_000;
  * Primary board per kind: linked from the main deals board when possible, else the biggest.
  * Cached briefly per user (visibility is per user); CRM writes invalidate the org's entries.
  */
-export async function resolveCrmBoards(ctx: ServiceContext, preferDealsBoardId?: string): Promise<ResolvedCrmBoards> {
+export async function resolveCrmBoards(
+  ctx: ServiceContext,
+  preferDealsBoardId?: string,
+): Promise<ResolvedCrmBoards> {
   if (!canUseCrmCache(ctx)) return resolveCrmBoardsUncached(ctx, preferDealsBoardId);
   const key = `resolve:${ctx.userId ?? 'system'}:${[...ctx.roles].sort().join(',')}:${preferDealsBoardId ?? ''}`;
-  return cachedCrm(ctx.orgId, key, 'v1', RESOLVE_TTL_MS, () => resolveCrmBoardsUncached(ctx, preferDealsBoardId));
+  return cachedCrm(ctx.orgId, key, 'v1', RESOLVE_TTL_MS, () =>
+    resolveCrmBoardsUncached(ctx, preferDealsBoardId),
+  );
 }
 
-async function resolveCrmBoardsUncached(ctx: ServiceContext, preferDealsBoardId?: string): Promise<ResolvedCrmBoards> {
+async function resolveCrmBoardsUncached(
+  ctx: ServiceContext,
+  preferDealsBoardId?: string,
+): Promise<ResolvedCrmBoards> {
   const all = await listCrmBoardRows(ctx);
   const ofKind = (kind: CrmObjectKind) =>
     all
@@ -114,7 +128,9 @@ async function resolveCrmBoardsUncached(ctx: ServiceContext, preferDealsBoardId?
   const wired = new Map<string, number>();
   const dealColumnsById = new Map(
     await Promise.all(
-      ofKind('deals').map(async (entry) => [entry.row.id, await loadBoardColumns(ctx, entry.row.id)] as const),
+      ofKind('deals').map(
+        async (entry) => [entry.row.id, await loadBoardColumns(ctx, entry.row.id)] as const,
+      ),
     ),
   );
   for (const [boardId, columns] of dealColumnsById) {
@@ -151,7 +167,10 @@ async function resolveCrmBoardsUncached(ctx: ServiceContext, preferDealsBoardId?
   return { primary, dealBoards: deals.map((entry) => toRef(entry.row, entry.itemCount)) };
 }
 
-export async function loadCrmBoard(ctx: ServiceContext, ref: CrmBoardRefDto | undefined): Promise<CrmBoard | null> {
+export async function loadCrmBoard(
+  ctx: ServiceContext,
+  ref: CrmBoardRefDto | undefined,
+): Promise<CrmBoard | null> {
   if (!ref) return null;
   const [row] = await ctx.db
     .select()
@@ -285,7 +304,9 @@ export function labelsOf(column: ColumnRow | undefined): StageLabelInput[] {
 export function labelDto(column: ColumnRow | undefined, labelId: unknown): CrmLabelDto | null {
   if (typeof labelId !== 'string') return null;
   const label = labelsOf(column).find((entry) => entry.id === labelId);
-  return label && !label.isDefault ? { id: label.id, name: label.name, color: label.color as LabelColor } : null;
+  return label && !label.isDefault
+    ? { id: label.id, name: label.name, color: label.color as LabelColor }
+    : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -388,5 +409,6 @@ export function currencyOf(column: ColumnRow | undefined): string {
 
 /** Number of non-empty stored values (record completeness). */
 export function filledFieldCount(values: Values): number {
-  return Object.values(values).filter((value) => value !== null && value !== undefined && value !== '').length;
+  return Object.values(values).filter((value) => value !== null && value !== undefined && value !== '')
+    .length;
 }

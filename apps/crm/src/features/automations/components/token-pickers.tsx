@@ -142,13 +142,7 @@ function LabelPicker({
       value: label.id,
       label: label.name,
       keywords: [label.color],
-      render: (
-        <StatusPill
-          label={label.name}
-          color={toLabelColor(label.color)}
-          className="max-w-48"
-        />
-      ),
+      render: <StatusPill label={label.name} color={toLabelColor(label.color)} className="max-w-48" />,
     })),
   ];
   return (

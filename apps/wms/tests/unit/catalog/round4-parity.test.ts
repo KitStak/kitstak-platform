@@ -68,16 +68,14 @@ describe('test-data purge (REQ-25)', () => {
     const clean = await make('KS-CRIT-CLEAN');
     const stocked = await make('KS-E2E-STOCK');
     const real = await make('APX-REAL-1');
-    await w.db
-      .insert(schema.inventory)
-      .values({
-        warehouseId: w.warehouseId,
-        locationId: w.loc.storageA,
-        clientId: w.clientId,
-        productId: stocked.id,
-        onHand: 3,
-        receivedAt: '2026-01-01',
-      });
+    await w.db.insert(schema.inventory).values({
+      warehouseId: w.warehouseId,
+      locationId: w.loc.storageA,
+      clientId: w.clientId,
+      productId: stocked.id,
+      onHand: 3,
+      receivedAt: '2026-01-01',
+    });
     const conn = (
       await w.db
         .insert(schema.channelConnections)

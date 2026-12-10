@@ -26,24 +26,46 @@ export function withKind(kinds: readonly string[], kind: VendorKind): VendorKind
   return [...set].sort();
 }
 
-export const upsertVendorKind = scoped(async function upsertVendorKind(executor: Executor, ctx: DomainContext, input: VendorInput): Promise<{ vendor: Vendor; created: boolean }> {
+export const upsertVendorKind = scoped(async function upsertVendorKind(
+  executor: Executor,
+  ctx: DomainContext,
+  input: VendorInput,
+): Promise<{ vendor: Vendor; created: boolean }> {
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the agency a name.', { name: 'Type a name.' });
   if (!isVendorKind(input.kind)) throw invalid('That is not a kind of vendor Crew knows.');
   const [found] = await executor
     .select()
     .from(vendors)
-    .where(and(eq(vendors.orgId, ctx.orgId), sql`lower(${vendors.name}) = lower(${name})`, isNull(vendors.archivedAt), isNull(vendors.deletedAt)))
+    .where(
+      and(
+        eq(vendors.orgId, ctx.orgId),
+        sql`lower(${vendors.name}) = lower(${name})`,
+        isNull(vendors.archivedAt),
+        isNull(vendors.deletedAt),
+      ),
+    )
     .limit(1);
   if (found) {
     if (found.kinds.includes(input.kind)) return { vendor: found, created: false };
     const kinds = withKind(found.kinds, input.kind);
     const [updated] = await executor
       .update(vendors)
-      .set({ kinds, updatedBy: ctx.actorKind === 'user' ? ctx.userId : null, updatedAt: new Date(), version: sql`${vendors.version} + 1` })
+      .set({
+        kinds,
+        updatedBy: ctx.actorKind === 'user' ? ctx.userId : null,
+        updatedAt: new Date(),
+        version: sql`${vendors.version} + 1`,
+      })
       .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, found.id)))
       .returning();
-    await logActivity(executor, ctx, { verb: 'vendor.kind_added', entityType: 'vendor', entityId: found.id, before: { kinds: found.kinds }, after: { kinds } });
+    await logActivity(executor, ctx, {
+      verb: 'vendor.kind_added',
+      entityType: 'vendor',
+      entityId: found.id,
+      before: { kinds: found.kinds },
+      after: { kinds },
+    });
     return { vendor: updated!, created: false };
   }
   const [made] = await executor
@@ -58,6 +80,11 @@ export const upsertVendorKind = scoped(async function upsertVendorKind(executor:
       updatedBy: ctx.actorKind === 'user' ? ctx.userId : null,
     })
     .returning();
-  await logActivity(executor, ctx, { verb: 'vendor.created', entityType: 'vendor', entityId: made!.id, after: { name, kinds: [input.kind] } });
+  await logActivity(executor, ctx, {
+    verb: 'vendor.created',
+    entityType: 'vendor',
+    entityId: made!.id,
+    after: { name, kinds: [input.kind] },
+  });
   return { vendor: made!, created: true };
 }, 1);

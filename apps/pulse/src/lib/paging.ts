@@ -30,7 +30,10 @@ export const ALL_ROWS_MAX = 100_000;
  * in hand. A page with no `meta` counts as the last one. A next offset that does not move
  * forward stops the read, so a wrong answer can never loop.
  */
-export async function collectPages<T>(fetchPage: (offset: number) => Promise<Page<T>>, options: { maxRows?: number } = {}): Promise<AllRows<T>> {
+export async function collectPages<T>(
+  fetchPage: (offset: number) => Promise<Page<T>>,
+  options: { maxRows?: number } = {},
+): Promise<AllRows<T>> {
   const maxRows = Math.max(1, options.maxRows ?? ALL_ROWS_MAX);
   const rows: T[] = [];
   let offset = 0;

@@ -17,11 +17,37 @@ import { conflict, invalid, isDomainError, notFound } from '@/server/errors';
 import { COMPANY_COST_CATEGORIES, isCompanyCostCategory } from '@/lib/constants';
 import { isIsoDate } from '@/lib/dates';
 import { HOURS_SCALE, ZERO, divRound, fromScaled, toCents, toScaled, type Cents } from '@/lib/money';
-import { averageMonths, dueRuns, nextRunDate, overheadMonths, repeatRef, repeatRefMonth, OVERHEAD_FULL_MONTHS } from '@/lib/overhead';
+import {
+  averageMonths,
+  dueRuns,
+  nextRunDate,
+  overheadMonths,
+  repeatRef,
+  repeatRefMonth,
+  OVERHEAD_FULL_MONTHS,
+} from '@/lib/overhead';
 import { addMonths, endOfMonth, startOfMonth } from '@/lib/profit/calendar';
 import { suggestOverheadPerHour } from '@/lib/profit/rates';
-import type { CompanyCostCategoryKey, OverheadCategoryDTO, OverheadDTO, OverheadDuplicateDTO, OverheadMonthDTO, OverheadSourceKind, RecurringCostDTO } from '@/lib/types';
-import { assertVersion, cleanText, inTx, isoRequired, isUuid, moneyOut, rows, todayInZone, type DomainContext } from './_shared';
+import type {
+  CompanyCostCategoryKey,
+  OverheadCategoryDTO,
+  OverheadDTO,
+  OverheadDuplicateDTO,
+  OverheadMonthDTO,
+  OverheadSourceKind,
+  RecurringCostDTO,
+} from '@/lib/types';
+import {
+  assertVersion,
+  cleanText,
+  inTx,
+  isoRequired,
+  isUuid,
+  moneyOut,
+  rows,
+  todayInZone,
+  type DomainContext,
+} from './_shared';
 import { requirePulse } from './access';
 import { logActivity } from './activity';
 import { getSiteRow } from './catalog';
@@ -34,7 +60,8 @@ type RecurringRow = typeof recurringCosts.$inferSelect;
 
 /** A repeating cost may start at most 12 months back (the months this page shows), so a mistyped year never backfills years of costs. */
 const MAX_REPEAT_BACKDATE_MONTHS = 12;
-const TOO_FAR_BACK = 'The first month is too far back. Pick a month in the last 12 months or later, and type older months as company costs.';
+const TOO_FAR_BACK =
+  'The first month is too far back. Pick a month in the last 12 months or later, and type older months as company costs.';
 
 const SOURCE_KINDS: readonly OverheadSourceKind[] = ['typed', 'imported', 'repeating', 'ledger', 'other'];
 /** Sources that count as "typed in Pulse" when a month and category also has a Ledger cost. */
@@ -42,9 +69,16 @@ const TYPED_KINDS: ReadonlySet<OverheadSourceKind> = new Set(['typed', 'imported
 const MAX_MONTHS = 36;
 
 /** The words the page and the API show when a write is refused because Ledger makes repeating costs. */
-export const LEDGER_MAKES_REPEATS = 'KitStak Ledger is connected, so its recurring bills make your repeating costs. Add or change the recurring bill in Ledger.';
+export const LEDGER_MAKES_REPEATS =
+  'KitStak Ledger is connected, so its recurring bills make your repeating costs. Add or change the recurring bill in Ledger.';
 
-const zeroCounts = (): Record<OverheadSourceKind, number> => ({ typed: 0, imported: 0, repeating: 0, ledger: 0, other: 0 });
+const zeroCounts = (): Record<OverheadSourceKind, number> => ({
+  typed: 0,
+  imported: 0,
+  repeating: 0,
+  ledger: 0,
+  other: 0,
+});
 const hoursText = (scaled: bigint): string => fromScaled(scaled, HOURS_SCALE);
 const hoursScaled = (value: string | null | undefined): bigint => toScaled(value ?? '0', HOURS_SCALE);
 
@@ -68,7 +102,12 @@ interface DayMonth {
 }
 
 /** Company costs in the range, by month, company category (others fold into `other`) and where they came from. */
-async function readCostCells(executor: Executor, orgId: string, from: string, to: string): Promise<CostCell[]> {
+async function readCostCells(
+  executor: Executor,
+  orgId: string,
+  from: string,
+  to: string,
+): Promise<CostCell[]> {
   const list = sql.join(
     COMPANY_COST_CATEGORIES.map((category) => sql`${category}`),
     sql`, `,
@@ -87,7 +126,12 @@ async function readCostCells(executor: Executor, orgId: string, from: string, to
 }
 
 /** `company_days` by calendar month: the rollup `getCompanyBridge` reads. */
-async function readDayMonths(executor: Executor, orgId: string, from: string, to: string): Promise<DayMonth[]> {
+async function readDayMonths(
+  executor: Executor,
+  orgId: string,
+  from: string,
+  to: string,
+): Promise<DayMonth[]> {
   return rows<DayMonth>(
     executor,
     sql`SELECT to_char(date_trunc('month', work_date), 'YYYY-MM-DD') AS month,
@@ -105,14 +149,27 @@ async function readDayMonths(executor: Executor, orgId: string, from: string, to
  * above zero counts all of them against all the overhead the rates covered that month; a month with
  * none counts no company costs and shows no gap.
  */
-export function wholeMonthBridge(day: { readonly cost: Cents; readonly absorbed: Cents }): { hasCompanyCosts: boolean; companyCost: Cents; absorbed: Cents; gap: Cents | null } {
+export function wholeMonthBridge(day: { readonly cost: Cents; readonly absorbed: Cents }): {
+  hasCompanyCosts: boolean;
+  companyCost: Cents;
+  absorbed: Cents;
+  gap: Cents | null;
+} {
   const hasCompanyCosts = day.cost > ZERO;
-  return { hasCompanyCosts, companyCost: hasCompanyCosts ? day.cost : ZERO, absorbed: day.absorbed, gap: hasCompanyCosts ? day.cost - day.absorbed : null };
+  return {
+    hasCompanyCosts,
+    companyCost: hasCompanyCosts ? day.cost : ZERO,
+    absorbed: day.absorbed,
+    gap: hasCompanyCosts ? day.cost - day.absorbed : null,
+  };
 }
 
 /** Which months each repeating cost already made (deleted rows count, so deleting one is not undone). */
 async function madeMonths(executor: Executor, orgId: string): Promise<Map<string, Set<string>>> {
-  const found = await rows<{ ref: string }>(executor, sql`SELECT source_ref AS ref FROM pulse.cost_entries WHERE org_id = ${orgId} AND source = 'system' AND source_ref LIKE 'repeat:%'`);
+  const found = await rows<{ ref: string }>(
+    executor,
+    sql`SELECT source_ref AS ref FROM pulse.cost_entries WHERE org_id = ${orgId} AND source = 'system' AND source_ref LIKE 'repeat:%'`,
+  );
   const out = new Map<string, Set<string>>();
   for (const row of found) {
     const month = repeatRefMonth(row.ref);
@@ -125,7 +182,13 @@ async function madeMonths(executor: Executor, orgId: string): Promise<Map<string
   return out;
 }
 
-function toRecurringDTO(row: RecurringRow, seesMoney: boolean, today: string, made: ReadonlySet<string>, closed: ReadonlySet<string>): RecurringCostDTO {
+function toRecurringDTO(
+  row: RecurringRow,
+  seesMoney: boolean,
+  today: string,
+  made: ReadonlySet<string>,
+  closed: ReadonlySet<string>,
+): RecurringCostDTO {
   const last = [...made].sort().at(-1) ?? null;
   return {
     id: row.id,
@@ -140,7 +203,14 @@ function toRecurringDTO(row: RecurringRow, seesMoney: boolean, today: string, ma
     active: row.active,
     version: row.version,
     lastMadeMonth: last,
-    nextRunDate: row.active ? nextRunDate({ startsOn: row.startsOn, endsOn: row.endsOn, dayOfMonth: row.dayOfMonth }, today, made, closed) : null,
+    nextRunDate: row.active
+      ? nextRunDate(
+          { startsOn: row.startsOn, endsOn: row.endsOn, dayOfMonth: row.dayOfMonth },
+          today,
+          made,
+          closed,
+        )
+      : null,
     createdAt: isoRequired(row.createdAt),
     updatedAt: isoRequired(row.updatedAt),
     moneyHidden: !seesMoney,
@@ -152,21 +222,40 @@ async function orgToday(orgId: string): Promise<string> {
 }
 
 /** Every repeating company cost, active first, then by category. */
-export const listRecurringCosts = scoped(async function listRecurringCosts(ctx: DomainContext, options: { readonly today?: string } = {}): Promise<RecurringCostDTO[]> {
+export const listRecurringCosts = scoped(async function listRecurringCosts(
+  ctx: DomainContext,
+  options: { readonly today?: string } = {},
+): Promise<RecurringCostDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const today = options.today && isIsoDate(options.today) ? options.today : await orgToday(ctx.orgId);
-  const found = await db.select().from(recurringCosts).where(eq(recurringCosts.orgId, ctx.orgId)).orderBy(asc(recurringCosts.category), asc(recurringCosts.createdAt));
+  const found = await db
+    .select()
+    .from(recurringCosts)
+    .where(eq(recurringCosts.orgId, ctx.orgId))
+    .orderBy(asc(recurringCosts.category), asc(recurringCosts.createdAt));
   const made = await madeMonths(db, ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);
   return found
     .map((row) => toRecurringDTO(row, access.seesMoney, today, made.get(row.id) ?? new Set(), closed))
-    .sort((a, b) => Number(b.active) - Number(a.active) || COMPANY_COST_CATEGORIES.indexOf(a.category) - COMPANY_COST_CATEGORIES.indexOf(b.category));
+    .sort(
+      (a, b) =>
+        Number(b.active) - Number(a.active) ||
+        COMPANY_COST_CATEGORIES.indexOf(a.category) - COMPANY_COST_CATEGORIES.indexOf(b.category),
+    );
 });
 
 /** The overhead per hour in today's rate of the default labor class at the default site. */
-async function overheadNow(orgId: string, today: string): Promise<{ cents: number | null; className: string | null; source: 'class' | 'default' | 'none' }> {
+async function overheadNow(
+  orgId: string,
+  today: string,
+): Promise<{ cents: number | null; className: string | null; source: 'class' | 'default' | 'none' }> {
   const siteId = await defaultSiteId(orgId);
-  const [rate] = await rows<{ found: boolean; source: string; overhead_cents: number; class_name: string | null }>(
+  const [rate] = await rows<{
+    found: boolean;
+    source: string;
+    overhead_cents: number;
+    class_name: string | null;
+  }>(
     db,
     sql`SELECT r.found, r.source, r.overhead_cents, lc.name AS class_name
           FROM pulse.rate_for(${orgId}::uuid, NULL::uuid, ${siteId}::uuid, ${today}::date) r
@@ -174,7 +263,11 @@ async function overheadNow(orgId: string, today: string): Promise<{ cents: numbe
          LIMIT 1`,
   );
   if (!rate || !rate.found) return { cents: null, className: rate?.class_name ?? null, source: 'none' };
-  return { cents: Number(rate.overhead_cents ?? 0), className: rate.class_name, source: rate.source === 'class' ? 'class' : 'default' };
+  return {
+    cents: Number(rate.overhead_cents ?? 0),
+    className: rate.class_name,
+    source: rate.source === 'class' ? 'class' : 'default',
+  };
 }
 
 export interface OverheadOptions {
@@ -185,7 +278,10 @@ export interface OverheadOptions {
 }
 
 /** The Overhead page: company costs by category and month, what the hourly rates covered, and repeating costs. */
-export const getOverhead = scoped(async function getOverhead(ctx: DomainContext, options: OverheadOptions = {}): Promise<OverheadDTO> {
+export const getOverhead = scoped(async function getOverhead(
+  ctx: DomainContext,
+  options: OverheadOptions = {},
+): Promise<OverheadDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const money = access.seesMoney;
   const today = options.today && isIsoDate(options.today) ? options.today : await orgToday(ctx.orgId);
@@ -203,13 +299,26 @@ export const getOverhead = scoped(async function getOverhead(ctx: DomainContext,
   ]);
 
   // cents and rows by month, category and source
-  const byMonth = new Map<string, Map<CompanyCostCategoryKey, { cents: Cents; rows: number; kinds: Record<OverheadSourceKind, { cents: Cents; rows: number }> }>>();
+  const byMonth = new Map<
+    string,
+    Map<
+      CompanyCostCategoryKey,
+      { cents: Cents; rows: number; kinds: Record<OverheadSourceKind, { cents: Cents; rows: number }> }
+    >
+  >();
   for (const cell of cells) {
     let month = byMonth.get(cell.month);
     if (!month) byMonth.set(cell.month, (month = new Map()));
     let entry = month.get(cell.category);
     if (!entry) {
-      entry = { cents: ZERO, rows: 0, kinds: Object.fromEntries(SOURCE_KINDS.map((kind) => [kind, { cents: ZERO, rows: 0 }])) as Record<OverheadSourceKind, { cents: Cents; rows: number }> };
+      entry = {
+        cents: ZERO,
+        rows: 0,
+        kinds: Object.fromEntries(SOURCE_KINDS.map((kind) => [kind, { cents: ZERO, rows: 0 }])) as Record<
+          OverheadSourceKind,
+          { cents: Cents; rows: number }
+        >,
+      };
       month.set(cell.category, entry);
     }
     const cents = toCents(cell.cents);
@@ -258,7 +367,8 @@ export const getOverhead = scoped(async function getOverhead(ctx: DomainContext,
 
   const avgMonths = averageMonths(today);
   const avgCount = BigInt(avgMonths.length);
-  const categoryCents = (month: string, category: CompanyCostCategoryKey): Cents => byMonth.get(month)?.get(category)?.cents ?? ZERO;
+  const categoryCents = (month: string, category: CompanyCostCategoryKey): Cents =>
+    byMonth.get(month)?.get(category)?.cents ?? ZERO;
   const categories: OverheadCategoryDTO[] = COMPANY_COST_CATEGORIES.map((category) => {
     const sources = zeroCounts();
     let total = ZERO;
@@ -269,10 +379,23 @@ export const getOverhead = scoped(async function getOverhead(ctx: DomainContext,
       for (const kind of SOURCE_KINDS) sources[kind] += entry.kinds[kind].rows;
     }
     const avgSum = avgMonths.reduce((sum, month) => sum + categoryCents(month, category), ZERO);
-    return { category, totalCents: moneyOut(money, total), averageCents: moneyOut(money, divRound(avgSum, avgCount)), sources };
+    return {
+      category,
+      totalCents: moneyOut(money, total),
+      averageCents: moneyOut(money, divRound(avgSum, avgCount)),
+      sources,
+    };
   });
-  const allTotal = monthList.reduce((sum, month) => COMPANY_COST_CATEGORIES.reduce((inner, category) => inner + categoryCents(month, category), sum), ZERO);
-  const avgTotal = avgMonths.reduce((sum, month) => COMPANY_COST_CATEGORIES.reduce((inner, category) => inner + categoryCents(month, category), sum), ZERO);
+  const allTotal = monthList.reduce(
+    (sum, month) =>
+      COMPANY_COST_CATEGORIES.reduce((inner, category) => inner + categoryCents(month, category), sum),
+    ZERO,
+  );
+  const avgTotal = avgMonths.reduce(
+    (sum, month) =>
+      COMPANY_COST_CATEGORIES.reduce((inner, category) => inner + categoryCents(month, category), sum),
+    ZERO,
+  );
 
   // Suggested overhead per hour: company costs of the last 3 full months over their direct hours (the Rates tab helper).
   let basisCost = ZERO;
@@ -350,34 +473,70 @@ export interface RecurringCostInput {
 }
 
 /** Checks a repeating cost and gives the values to store. Throws VALIDATION with the field notes. */
-export function checkRecurringInput(input: RecurringCostInput): { category: CompanyCostCategoryKey; amountCents: bigint; dayOfMonth: number | null; startsOn: string; endsOn: string | null } {
+export function checkRecurringInput(input: RecurringCostInput): {
+  category: CompanyCostCategoryKey;
+  amountCents: bigint;
+  dayOfMonth: number | null;
+  startsOn: string;
+  endsOn: string | null;
+} {
   const fields: Record<string, string> = {};
-  if (!isCompanyCostCategory(input.category)) fields.category = 'Pick one of the company cost kinds: rent, utilities, equipment, salaried staff, insurance or other.';
-  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) fields.amountCents = 'Enter an amount above zero.';
+  if (!isCompanyCostCategory(input.category))
+    fields.category =
+      'Pick one of the company cost kinds: rent, utilities, equipment, salaried staff, insurance or other.';
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0)
+    fields.amountCents = 'Enter an amount above zero.';
   const day = input.dayOfMonth ?? null;
-  if (day !== null && (!Number.isInteger(day) || day < 1 || day > 28)) fields.dayOfMonth = 'Pick a day from 1 to 28, or the last day of the month.';
+  if (day !== null && (!Number.isInteger(day) || day < 1 || day > 28))
+    fields.dayOfMonth = 'Pick a day from 1 to 28, or the last day of the month.';
   if (!isIsoDate(input.startsOn)) fields.startsOn = 'Pick the first month this cost counts.';
   const endsOn = input.endsOn ?? null;
   if (endsOn !== null && !isIsoDate(endsOn)) fields.endsOn = 'Pick a real date, or leave it empty.';
-  else if (endsOn !== null && isIsoDate(input.startsOn) && endsOn < input.startsOn) fields.endsOn = 'The end must be on or after the start.';
+  else if (endsOn !== null && isIsoDate(input.startsOn) && endsOn < input.startsOn)
+    fields.endsOn = 'The end must be on or after the start.';
   const keys = Object.keys(fields);
   if (keys.length > 0) throw invalid(fields[keys[0]!]!, fields);
-  return { category: input.category as CompanyCostCategoryKey, amountCents: BigInt(input.amountCents), dayOfMonth: day, startsOn: input.startsOn, endsOn };
+  return {
+    category: input.category as CompanyCostCategoryKey,
+    amountCents: BigInt(input.amountCents),
+    dayOfMonth: day,
+    startsOn: input.startsOn,
+    endsOn,
+  };
 }
 
 async function recurringRow(ctx: DomainContext, executor: Executor, id: string): Promise<RecurringRow> {
-  const [row] = isUuid(id) ? await executor.select().from(recurringCosts).where(and(eq(recurringCosts.orgId, ctx.orgId), eq(recurringCosts.id, id))) : [];
+  const [row] = isUuid(id)
+    ? await executor
+        .select()
+        .from(recurringCosts)
+        .where(and(eq(recurringCosts.orgId, ctx.orgId), eq(recurringCosts.id, id)))
+    : [];
   if (!row) throw notFound('That repeating cost');
   return row;
 }
 
-async function toDTOAfterWrite(ctx: DomainContext, executor: Executor, row: RecurringRow, seesMoney: boolean): Promise<RecurringCostDTO> {
+async function toDTOAfterWrite(
+  ctx: DomainContext,
+  executor: Executor,
+  row: RecurringRow,
+  seesMoney: boolean,
+): Promise<RecurringCostDTO> {
   const made = (await madeMonths(executor, ctx.orgId)).get(row.id) ?? new Set<string>();
-  return toRecurringDTO(row, seesMoney, await orgToday(ctx.orgId), made, await closedMonths(executor, ctx.orgId));
+  return toRecurringDTO(
+    row,
+    seesMoney,
+    await orgToday(ctx.orgId),
+    made,
+    await closedMonths(executor, ctx.orgId),
+  );
 }
 
 /** Adds or changes a repeating company cost. Refused while Ledger is connected (its recurring bills do this). */
-export const saveRecurringCost = scoped(async function saveRecurringCost(ctx: DomainContext, input: RecurringCostInput): Promise<RecurringCostDTO> {
+export const saveRecurringCost = scoped(async function saveRecurringCost(
+  ctx: DomainContext,
+  input: RecurringCostInput,
+): Promise<RecurringCostDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   const values = checkRecurringInput(input);
   if (await ledgerReady(ctx)) throw conflict(LEDGER_MAKES_REPEATS);
@@ -390,7 +549,8 @@ export const saveRecurringCost = scoped(async function saveRecurringCost(ctx: Do
       const existing = await recurringRow(ctx, tx, input.id);
       assertVersion(existing.version, input.version);
       // An old start that is kept is fine: its months are made already. Only a new start date is held to the limit.
-      if (values.startsOn !== existing.startsOn && values.startsOn < earliest) throw invalid(TOO_FAR_BACK, { startsOn: 'Too far back.' });
+      if (values.startsOn !== existing.startsOn && values.startsOn < earliest)
+        throw invalid(TOO_FAR_BACK, { startsOn: 'Too far back.' });
       [row] = (await tx
         .update(recurringCosts)
         .set({ ...next, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
@@ -400,8 +560,20 @@ export const saveRecurringCost = scoped(async function saveRecurringCost(ctx: Do
         verb: 'repeating_cost.edited',
         entityType: 'repeating_cost',
         entityId: row.id,
-        before: { category: existing.category, amountCents: existing.amountCents, dayOfMonth: existing.dayOfMonth, startsOn: existing.startsOn, endsOn: existing.endsOn },
-        after: { category: row.category, amountCents: row.amountCents, dayOfMonth: row.dayOfMonth, startsOn: row.startsOn, endsOn: row.endsOn },
+        before: {
+          category: existing.category,
+          amountCents: existing.amountCents,
+          dayOfMonth: existing.dayOfMonth,
+          startsOn: existing.startsOn,
+          endsOn: existing.endsOn,
+        },
+        after: {
+          category: row.category,
+          amountCents: row.amountCents,
+          dayOfMonth: row.dayOfMonth,
+          startsOn: row.startsOn,
+          endsOn: row.endsOn,
+        },
       });
     } else {
       if (values.startsOn < earliest) throw invalid(TOO_FAR_BACK, { startsOn: 'Too far back.' });
@@ -409,14 +581,28 @@ export const saveRecurringCost = scoped(async function saveRecurringCost(ctx: Do
         .insert(recurringCosts)
         .values({ orgId: ctx.orgId, ...next, createdBy: ctx.userId, updatedBy: ctx.userId })
         .returning()) as [RecurringRow];
-      await logActivity(tx, ctx, { verb: 'repeating_cost.created', entityType: 'repeating_cost', entityId: row.id, after: { category: row.category, amountCents: row.amountCents, dayOfMonth: row.dayOfMonth, startsOn: row.startsOn, endsOn: row.endsOn } });
+      await logActivity(tx, ctx, {
+        verb: 'repeating_cost.created',
+        entityType: 'repeating_cost',
+        entityId: row.id,
+        after: {
+          category: row.category,
+          amountCents: row.amountCents,
+          dayOfMonth: row.dayOfMonth,
+          startsOn: row.startsOn,
+          endsOn: row.endsOn,
+        },
+      });
     }
     return toDTOAfterWrite(ctx, tx, row, access.seesMoney);
   });
 });
 
 /** Pauses or resumes a repeating cost. A resumed cost catches up the months it missed on the next check. */
-export const setRecurringCostActive = scoped(async function setRecurringCostActive(ctx: DomainContext, input: { readonly id: string; readonly active: boolean; readonly version?: number | null }): Promise<RecurringCostDTO> {
+export const setRecurringCostActive = scoped(async function setRecurringCostActive(
+  ctx: DomainContext,
+  input: { readonly id: string; readonly active: boolean; readonly version?: number | null },
+): Promise<RecurringCostDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   return inTx(async (tx) => {
     const existing = await recurringRow(ctx, tx, input.id);
@@ -427,7 +613,13 @@ export const setRecurringCostActive = scoped(async function setRecurringCostActi
       .set({ active: input.active, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
       .where(eq(recurringCosts.id, existing.id))
       .returning()) as [RecurringRow];
-    await logActivity(tx, ctx, { verb: input.active ? 'repeating_cost.resumed' : 'repeating_cost.paused', entityType: 'repeating_cost', entityId: row.id, before: { active: existing.active }, after: { active: row.active } });
+    await logActivity(tx, ctx, {
+      verb: input.active ? 'repeating_cost.resumed' : 'repeating_cost.paused',
+      entityType: 'repeating_cost',
+      entityId: row.id,
+      before: { active: existing.active },
+      after: { active: row.active },
+    });
     return toDTOAfterWrite(ctx, tx, row, access.seesMoney);
   });
 });
@@ -451,7 +643,10 @@ export interface RecurringRunTally {
  * was deleted since) is left alone, a closed month is counted and skipped, nothing is dated after
  * `today`, at most 12 months per repeating cost per run. Does nothing at all while Ledger is connected.
  */
-export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(ctx: DomainContext, today?: string): Promise<RecurringRunTally> {
+export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(
+  ctx: DomainContext,
+  today?: string,
+): Promise<RecurringRunTally> {
   const tally = { made: 0, skippedClosed: 0, refused: 0, ledgerConnected: false };
   const templates = await db
     .select()
@@ -463,7 +658,12 @@ export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(c
   const made = await madeMonths(db, ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);
   for (const template of templates) {
-    const due = dueRuns({ startsOn: template.startsOn, endsOn: template.endsOn, dayOfMonth: template.dayOfMonth }, day, made.get(template.id) ?? new Set(), closed);
+    const due = dueRuns(
+      { startsOn: template.startsOn, endsOn: template.endsOn, dayOfMonth: template.dayOfMonth },
+      day,
+      made.get(template.id) ?? new Set(),
+      closed,
+    );
     tally.skippedClosed += due.closed.length;
     for (const run of due.runs) {
       try {

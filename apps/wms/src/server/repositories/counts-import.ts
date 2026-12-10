@@ -140,16 +140,14 @@ export async function importLocationRow(
     await openCountConflicts(ctx.db, { warehouseId, locationIds: [loc.id], exceptPlanId: plan.id })
   )[0];
   if (other) fail(`Location ${code} is already in open count plan ${other.planCode}`);
-  await ctx.db
-    .insert(schema.countPlanLines)
-    .values({
-      planId: plan.id,
-      locationId: loc.id,
-      status: 'Pending',
-      initialStockQty: await stock(ctx, sql`location_id = ${loc.id}`),
-      createdBy: ctx.actor.userId,
-      updatedBy: ctx.actor.userId,
-    });
+  await ctx.db.insert(schema.countPlanLines).values({
+    planId: plan.id,
+    locationId: loc.id,
+    status: 'Pending',
+    initialStockQty: await stock(ctx, sql`location_id = ${loc.id}`),
+    createdBy: ctx.actor.userId,
+    updatedBy: ctx.actor.userId,
+  });
   return {
     entityId: plan.id,
     message: created ? `Count plan ${plan.code} created` : `Added to ${plan.code}`,
@@ -192,16 +190,14 @@ export async function importSkuRow(
     await openCountConflicts(ctx.db, { warehouseId, productIds: [product.id], exceptPlanId: plan.id })
   )[0];
   if (other) fail(`SKU ${sku} is already in open count plan ${other.planCode}`);
-  await ctx.db
-    .insert(schema.countPlanLines)
-    .values({
-      planId: plan.id,
-      productId: product.id,
-      status: 'Pending',
-      initialStockQty: await stock(ctx, sql`product_id = ${product.id} AND warehouse_id = ${warehouseId}`),
-      createdBy: ctx.actor.userId,
-      updatedBy: ctx.actor.userId,
-    });
+  await ctx.db.insert(schema.countPlanLines).values({
+    planId: plan.id,
+    productId: product.id,
+    status: 'Pending',
+    initialStockQty: await stock(ctx, sql`product_id = ${product.id} AND warehouse_id = ${warehouseId}`),
+    createdBy: ctx.actor.userId,
+    updatedBy: ctx.actor.userId,
+  });
   return {
     entityId: plan.id,
     message: created ? `Count plan ${plan.code} created` : `Added to ${plan.code}`,

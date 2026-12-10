@@ -49,18 +49,41 @@ function parseArgs(argv) {
     const arg = argv[i];
     const next = () => argv[++i];
     switch (arg) {
-      case '--base': options.base = next(); break;
-      case '--out': options.out = next(); break;
-      case '--user': options.user = next(); break;
-      case '--password': options.password = next(); break;
-      case '--theme': options.themes = [next()]; break;
-      case '--width': options.width = Number(next()); break;
-      case '--height': options.height = Number(next()); break;
-      case '--full': options.full = true; break;
-      case '--wait': options.wait = Number(next()); break;
-      case '--prefix': options.prefix = next(); break;
-      case '--click': options.click = next(); break;
-      default: options.paths.push(arg);
+      case '--base':
+        options.base = next();
+        break;
+      case '--out':
+        options.out = next();
+        break;
+      case '--user':
+        options.user = next();
+        break;
+      case '--password':
+        options.password = next();
+        break;
+      case '--theme':
+        options.themes = [next()];
+        break;
+      case '--width':
+        options.width = Number(next());
+        break;
+      case '--height':
+        options.height = Number(next());
+        break;
+      case '--full':
+        options.full = true;
+        break;
+      case '--wait':
+        options.wait = Number(next());
+        break;
+      case '--prefix':
+        options.prefix = next();
+        break;
+      case '--click':
+        options.click = next();
+        break;
+      default:
+        options.paths.push(arg);
     }
   }
   if (options.paths.length === 0) options.paths = ['/'];
@@ -69,7 +92,11 @@ function parseArgs(argv) {
 }
 
 function fileName(prefix, route, theme) {
-  const slug = route.replace(/^\/+/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home';
+  const slug =
+    route
+      .replace(/^\/+/, '')
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'home';
   return `${prefix ? `${prefix}-` : ''}${slug}-${theme}.png`;
 }
 

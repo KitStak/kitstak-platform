@@ -16,13 +16,13 @@ The **Jobs** page lists every job, with the ones at risk or losing money first. 
 
 Go to **Jobs**. The tabs across the top are:
 
-| Tab | What it lists |
-| --- | --- |
-| **Open** | Active and on hold jobs. This is the default tab, sorted worst first. |
-| **All** | Every job, whatever its stage. |
-| **Completed** | Finished jobs with their final revenue, cost and margin. |
-| **Planned** | Jobs quoted or booked but not started. |
-| **Deleted** | Deleted jobs waiting to be restored. Managers only. See [Work with a job page](/docs/pulse/job-page). |
+| Tab           | What it lists                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| **Open**      | Active and on hold jobs. This is the default tab, sorted worst first.                                 |
+| **All**       | Every job, whatever its stage.                                                                        |
+| **Completed** | Finished jobs with their final revenue, cost and margin.                                              |
+| **Planned**   | Jobs quoted or booked but not started.                                                                |
+| **Deleted**   | Deleted jobs waiting to be restored. Managers only. See [Work with a job page](/docs/pulse/job-page). |
 
 ## Filter by status
 
@@ -53,11 +53,11 @@ The job starts today with the General job type, and its quote is made from the p
 
 ## Sort, group and pick columns
 
-| Control | Options |
-| --- | --- |
-| **Sort by** | **Worst first**, **Profit at finish**, **Margin now**, **Due date**, **Share done**, **Last entry**, **Client name**, **Job name**, **Job number**. |
-| **Group rows by** | **No grouping**, **Status**, **Client**, **Job type**, **Site**, **Owner**, **Stage**, **Program**. |
-| **Show columns** | **Client**, **Job type**, **Site**, **Owner**, **Stage**, **Status and reason**, **Units done**, **Labor hours**, **Margin now**, **Margin at finish**, **Profit at finish**, **Trend**, **Due**, **Last entry**. |
+| Control           | Options                                                                                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sort by**       | **Worst first**, **Profit at finish**, **Margin now**, **Due date**, **Share done**, **Last entry**, **Client name**, **Job name**, **Job number**.                                                               |
+| **Group rows by** | **No grouping**, **Status**, **Client**, **Job type**, **Site**, **Owner**, **Stage**, **Program**.                                                                                                               |
+| **Show columns**  | **Client**, **Job type**, **Site**, **Owner**, **Stage**, **Status and reason**, **Units done**, **Labor hours**, **Margin now**, **Margin at finish**, **Profit at finish**, **Trend**, **Due**, **Last entry**. |
 
 The two layout buttons switch between **List** and **Board**. The board has one column per status, worst on the left. Pulse places each job from its numbers, so you cannot drag a card: fix the cause and the card moves itself.
 

@@ -1,6 +1,14 @@
 'use server';
 import { z } from 'zod';
-import { archiveNotifications, createAlertRule, deleteAlertRule, evaluateAlerts, markNotificationsRead, updateAlert, updateAlertRule } from '@/server/domain';
+import {
+  archiveNotifications,
+  createAlertRule,
+  deleteAlertRule,
+  evaluateAlerts,
+  markNotificationsRead,
+  updateAlert,
+  updateAlertRule,
+} from '@/server/domain';
 import { runAction } from './_action';
 import { alertKind, alertSeverity, isoDate, name, pulseRole, uuid } from './schemas';
 
@@ -13,7 +21,13 @@ const ruleFields = {
     .refine((value) => /^-?\d{1,12}(\.\d{1,4})?$/.test(value), 'Type a number.')
     .nullable()
     .optional(),
-  scope: z.object({ clientId: uuid.nullable().optional(), jobTypeId: uuid.nullable().optional(), siteId: uuid.nullable().optional() }).optional(),
+  scope: z
+    .object({
+      clientId: uuid.nullable().optional(),
+      jobTypeId: uuid.nullable().optional(),
+      siteId: uuid.nullable().optional(),
+    })
+    .optional(),
   severity: alertSeverity.optional(),
   notifyRoles: z.array(pulseRole).max(6).optional(),
   notifyUserIds: z.array(uuid).max(50).optional(),
@@ -62,10 +76,15 @@ export async function evaluateAlertsAction() {
 const readSchema = z.object({ ids: z.array(uuid).max(500).optional() });
 /** Marks notifications read: the given ids, or all when `ids` is left out. */
 export async function markNotificationsReadAction(input: z.input<typeof readSchema> = {}) {
-  return runAction(readSchema, input, (data, ctx) => markNotificationsRead(ctx, data.ids), { revalidate: false, read: true });
+  return runAction(readSchema, input, (data, ctx) => markNotificationsRead(ctx, data.ids), {
+    revalidate: false,
+    read: true,
+  });
 }
 
 const archiveSchema = z.object({ ids: z.array(uuid).min(1).max(500) });
 export async function archiveNotificationsAction(input: z.input<typeof archiveSchema>) {
-  return runAction(archiveSchema, input, (data, ctx) => archiveNotifications(ctx, data.ids), { revalidate: false });
+  return runAction(archiveSchema, input, (data, ctx) => archiveNotifications(ctx, data.ids), {
+    revalidate: false,
+  });
 }

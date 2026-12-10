@@ -19,15 +19,15 @@ Customers and retailers sit next to clients on the organization tabs. A customer
 3. Fill in the **Customer** section and add at least one address.
 4. Select **Create customer**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **First name** | Up to 60 characters. | Yes |
-| **Last name** | Up to 60 characters. | Yes |
-| **E-mail** | Must be a valid email. | Yes |
-| **Phone** | At least 7 digits; digits, spaces, plus, brackets, dots and dashes only. | Yes |
-| **Client** | The client this customer belongs to. | Yes |
-| **Active** | Turn off to make the customer inactive. | No |
-| Addresses | Shipping, Billing or Return addresses, up to 50. | At least one active Shipping address |
+| Field          | What it does                                                             | Required                             |
+| -------------- | ------------------------------------------------------------------------ | ------------------------------------ |
+| **First name** | Up to 60 characters.                                                     | Yes                                  |
+| **Last name**  | Up to 60 characters.                                                     | Yes                                  |
+| **E-mail**     | Must be a valid email.                                                   | Yes                                  |
+| **Phone**      | At least 7 digits; digits, spaces, plus, brackets, dots and dashes only. | Yes                                  |
+| **Client**     | The client this customer belongs to.                                     | Yes                                  |
+| **Active**     | Turn off to make the customer inactive.                                  | No                                   |
+| Addresses      | Shipping, Billing or Return addresses, up to 50.                         | At least one active Shipping address |
 
 A customer's **Client** locks once orders use the customer. The field shows **Locked: 12 orders reference this customer**, with the real count.
 
@@ -49,26 +49,26 @@ The customer list shows **Customer name**, **E-mail**, **Phone**, **Client**, **
 
 ### General step
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Name** | The retailer name. Up to 100 characters. | Yes |
-| **Business name** | The legal business name. Up to 150 characters. | No |
-| **Description** | Up to 250 characters. | No |
-| **Status** | Inactive retailers can't be chosen on new orders. | Yes |
-| **Retailer logo** | Printed on case and LP labels for this retailer. PNG or JPG. | No |
-| **Address line 1**, **Address line 2**, **Postal code**, **City** | The retailer address. | No |
-| **Country** | The retailer's country. | Yes |
-| **State** or **Province** | Picked from the country's list. | No |
-| **Email**, **Phone number** | Contact details. | No |
+| Field                                                             | What it does                                                 | Required |
+| ----------------------------------------------------------------- | ------------------------------------------------------------ | -------- |
+| **Name**                                                          | The retailer name. Up to 100 characters.                     | Yes      |
+| **Business name**                                                 | The legal business name. Up to 150 characters.               | No       |
+| **Description**                                                   | Up to 250 characters.                                        | No       |
+| **Status**                                                        | Inactive retailers can't be chosen on new orders.            | Yes      |
+| **Retailer logo**                                                 | Printed on case and LP labels for this retailer. PNG or JPG. | No       |
+| **Address line 1**, **Address line 2**, **Postal code**, **City** | The retailer address.                                        | No       |
+| **Country**                                                       | The retailer's country.                                      | Yes      |
+| **State** or **Province**                                         | Picked from the country's list.                              | No       |
+| **Email**, **Phone number**                                       | Contact details.                                             | No       |
 
 ### Advanced step
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Create case labels for single item LPs / parent LPs** | Prints a retailer case label for every LP that holds a single item, at packing and shipment plan loading. | No |
-| **Case label print quantity** | How many copies of each case label print. 1 to 99. | Yes |
-| **LP label print quantity** | How many copies of each LP label print. 1 to 99. | Yes |
-| **Documents** | PDF or image files up to 10 MB each, such as routing guides and label specs. Up to 20 files. | No |
+| Field                                                   | What it does                                                                                              | Required |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------- |
+| **Create case labels for single item LPs / parent LPs** | Prints a retailer case label for every LP that holds a single item, at packing and shipment plan loading. | No       |
+| **Case label print quantity**                           | How many copies of each case label print. 1 to 99.                                                        | Yes      |
+| **LP label print quantity**                             | How many copies of each LP label print. 1 to 99.                                                          | Yes      |
+| **Documents**                                           | PDF or image files up to 10 MB each, such as routing guides and label specs. Up to 20 files.              | No       |
 
 ### Retailer rules
 

@@ -23,9 +23,24 @@ export interface PeopleSearch {
 }
 
 export function filtersFrom(search: PeopleSearch): PeopleFilters {
-  const kind = search.kind && (PERSON_KINDS as readonly string[]).includes(search.kind) ? (search.kind as PersonKind) : null;
-  const status = search.status === 'all' ? 'all' : search.status && (PERSON_STATUSES as readonly string[]).includes(search.status) ? (search.status as PersonStatus) : 'current';
-  return { q: search.q?.slice(0, 80) ?? null, siteId: pickId(search.site), kind, status, agencyId: pickId(search.agency), laborClassId: pickId(search.class) };
+  const kind =
+    search.kind && (PERSON_KINDS as readonly string[]).includes(search.kind)
+      ? (search.kind as PersonKind)
+      : null;
+  const status =
+    search.status === 'all'
+      ? 'all'
+      : search.status && (PERSON_STATUSES as readonly string[]).includes(search.status)
+        ? (search.status as PersonStatus)
+        : 'current';
+  return {
+    q: search.q?.slice(0, 80) ?? null,
+    siteId: pickId(search.site),
+    kind,
+    status,
+    agencyId: pickId(search.agency),
+    laborClassId: pickId(search.class),
+  };
 }
 
 /** `/people` (docs/crew/SPEC.md 6.1): the list with search, filters, bulk actions and the CSV export of the view. */
@@ -36,12 +51,23 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
   const filters = filtersFrom(search);
   const [list, options] = await Promise.all([listPeople(ctx, filters), personFormOptions(ctx)]);
   const manage = can('person:manage');
-  const filtered = Boolean(filters.q || filters.siteId || filters.kind || filters.agencyId || filters.laborClassId || filters.status !== 'current');
+  const filtered = Boolean(
+    filters.q ||
+    filters.siteId ||
+    filters.kind ||
+    filters.agencyId ||
+    filters.laborClassId ||
+    filters.status !== 'current',
+  );
   return (
     <Page
       title="People"
       icon={<Users aria-hidden className="size-6 text-icon" />}
-      subtitle={access.role === 'lead' ? 'Your crew on the floor.' : 'Everyone who works the floor, temps included. Most people never need a login.'}
+      subtitle={
+        access.role === 'lead'
+          ? 'Your crew on the floor.'
+          : 'Everyone who works the floor, temps included. Most people never need a login.'
+      }
       actions={
         manage ? (
           <>
@@ -49,7 +75,11 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
               Agencies
             </ButtonLink>
             {can('import:run') ? (
-              <ButtonLink href={routes.importCenter()} variant="secondary" icon={<FileSpreadsheet aria-hidden />}>
+              <ButtonLink
+                href={routes.importCenter()}
+                variant="secondary"
+                icon={<FileSpreadsheet aria-hidden />}
+              >
                 Import people
               </ButtonLink>
             ) : null}
@@ -66,7 +96,11 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
             testId="people-empty"
             icon={Users}
             title={access.role === 'lead' ? 'Nobody is on your crew yet' : 'Add your people'}
-            why={access.role === 'lead' ? 'A supervisor sets who you lead on each person. They show here when they do.' : 'Type the first people, or bring a whole agency crew in from one file. Crew makes numbers for temps.'}
+            why={
+              access.role === 'lead'
+                ? 'A supervisor sets who you lead on each person. They show here when they do.'
+                : 'Type the first people, or bring a whole agency crew in from one file. Crew makes numbers for temps.'
+            }
             actions={
               manage ? (
                 <>
@@ -74,7 +108,11 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
                     Add person
                   </ButtonLink>
                   {can('import:run') ? (
-                    <ButtonLink href={routes.importCenter()} variant="secondary" icon={<FileSpreadsheet aria-hidden />}>
+                    <ButtonLink
+                      href={routes.importCenter()}
+                      variant="secondary"
+                      icon={<FileSpreadsheet aria-hidden />}
+                    >
                       Import people
                     </ButtonLink>
                   ) : null}
@@ -87,7 +125,12 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
         <PeopleView
           items={list.items}
           privateHidden={list.privateHidden}
-          options={{ sites: options.sites, agencies: options.agencies, laborClasses: options.laborClasses, leads: options.leads }}
+          options={{
+            sites: options.sites,
+            agencies: options.agencies,
+            laborClasses: options.laborClasses,
+            leads: options.leads,
+          }}
           search={search}
           canManage={manage}
           canExport={can('export:run')}

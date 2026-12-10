@@ -4,7 +4,16 @@
  * Pure functions. Per unit and hourly revenue and `priceFor` live in the shared engine
  * (docs/programs/SPEC.md 3.1) and are re-exported here.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, divRound, mulQuantityPrice, quantityToScaled, toCents } from '../money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  divRound,
+  mulQuantityPrice,
+  quantityToScaled,
+  toCents,
+} from '../money';
 import type { IsoDate } from './types';
 
 export { hourlyRevenue, perUnitRevenue } from '@kitstak/programs-engine/accrual';
@@ -37,12 +46,20 @@ function compareText(a: string, b: string): number {
 /** Sorts fixed price entries into stamp order: work date, shift, labor class code, id. */
 export function sortFixedEntries<T extends FixedEntry>(entries: readonly T[]): T[] {
   return [...entries].sort(
-    (a, b) => compareText(a.workDate, b.workDate) || compareText(a.shift ?? '', b.shift ?? '') || compareText(a.laborClassCode ?? '', b.laborClassCode ?? '') || compareText(a.id, b.id),
+    (a, b) =>
+      compareText(a.workDate, b.workDate) ||
+      compareText(a.shift ?? '', b.shift ?? '') ||
+      compareText(a.laborClassCode ?? '', b.laborClassCode ?? '') ||
+      compareText(a.id, b.id),
   );
 }
 
 /** Earned revenue of a fixed price job at a running unit count: `FP x min(units, planned) / planned`. 0 with no planned units. */
-export function fixedTarget(fixedPriceCents: CentsLike, cumulativeUnits: Decimal, plannedUnits: Decimal): Cents {
+export function fixedTarget(
+  fixedPriceCents: CentsLike,
+  cumulativeUnits: Decimal,
+  plannedUnits: Decimal,
+): Cents {
   const planned = quantityToScaled(plannedUnits);
   if (planned <= ZERO) return ZERO;
   const done = quantityToScaled(cumulativeUnits);
@@ -58,9 +75,16 @@ export function fixedTarget(fixedPriceCents: CentsLike, cumulativeUnits: Decimal
  * Example: fixed price $9,400.00, 2,000 planned units, entries of 500, 700 and 900 units give
  * stamps of $2,350.00, $3,290.00 and $3,760.00.
  */
-export function fixedRevenueStamps(entries: readonly FixedEntry[], fixedPriceCents: CentsLike | null | undefined, plannedUnits: Decimal | null | undefined): FixedStamp[] {
+export function fixedRevenueStamps(
+  entries: readonly FixedEntry[],
+  fixedPriceCents: CentsLike | null | undefined,
+  plannedUnits: Decimal | null | undefined,
+): FixedStamp[] {
   const price = fixedPriceCents === null || fixedPriceCents === undefined ? ZERO : toCents(fixedPriceCents);
-  const planned = plannedUnits === null || plannedUnits === undefined || plannedUnits === '' ? ZERO : quantityToScaled(plannedUnits);
+  const planned =
+    plannedUnits === null || plannedUnits === undefined || plannedUnits === ''
+      ? ZERO
+      : quantityToScaled(plannedUnits);
   const ordered = sortFixedEntries(entries);
   let cumulative = ZERO;
   let stamped = ZERO;
@@ -89,8 +113,13 @@ export function fixedTrueUp(fixedPriceCents: CentsLike, stamps: readonly { stamp
  * Amount of one service entry: a typed flat amount wins, else `quantity x unit price`.
  * `null` means "No price set yet".
  */
-export function serviceAmount(input: { quantity: Decimal; unitPrice?: Decimal | null; flatAmountCents?: CentsLike | null }): Cents | null {
-  if (input.flatAmountCents !== null && input.flatAmountCents !== undefined) return toCents(input.flatAmountCents);
+export function serviceAmount(input: {
+  quantity: Decimal;
+  unitPrice?: Decimal | null;
+  flatAmountCents?: CentsLike | null;
+}): Cents | null {
+  if (input.flatAmountCents !== null && input.flatAmountCents !== undefined)
+    return toCents(input.flatAmountCents);
   if (input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === '') return null;
   return mulQuantityPrice(input.quantity, input.unitPrice);
 }
@@ -105,8 +134,14 @@ export interface RevenueTotals {
 }
 
 /** `revenue = base + service + other`, and `not billed yet = revenue - billed`. */
-export function revenueTotals(input: { baseCents: CentsLike; serviceCents?: CentsLike; otherCents?: CentsLike; billedCents?: CentsLike }): RevenueTotals {
-  const revenueCents = toCents(input.baseCents) + toCents(input.serviceCents ?? ZERO) + toCents(input.otherCents ?? ZERO);
+export function revenueTotals(input: {
+  baseCents: CentsLike;
+  serviceCents?: CentsLike;
+  otherCents?: CentsLike;
+  billedCents?: CentsLike;
+}): RevenueTotals {
+  const revenueCents =
+    toCents(input.baseCents) + toCents(input.serviceCents ?? ZERO) + toCents(input.otherCents ?? ZERO);
   const billedCents = toCents(input.billedCents ?? ZERO);
   return { revenueCents, billedCents, notBilledYetCents: revenueCents - billedCents };
 }

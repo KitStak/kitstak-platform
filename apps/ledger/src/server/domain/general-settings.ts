@@ -46,8 +46,20 @@ export function isTimeZone(zone: string): boolean {
   }
 }
 
-export const getGeneralSettings = scoped(async function getGeneralSettings(ctx: DomainContext): Promise<GeneralSettings> {
-  const result = await db.execute<{ company_name: string | null; org_name: string; company_address: PostalAddress | null; remit_text: string | null; timezone: string; working_days: number[]; pdf_footer_enabled: boolean; logo_attachment_id: string | null; version: number }>(
+export const getGeneralSettings = scoped(async function getGeneralSettings(
+  ctx: DomainContext,
+): Promise<GeneralSettings> {
+  const result = await db.execute<{
+    company_name: string | null;
+    org_name: string;
+    company_address: PostalAddress | null;
+    remit_text: string | null;
+    timezone: string;
+    working_days: number[];
+    pdf_footer_enabled: boolean;
+    logo_attachment_id: string | null;
+    version: number;
+  }>(
     sql`select s.company_name, o.name as org_name, s.company_address, s.remit_text, s.timezone, s.working_days, s.pdf_footer_enabled, s.logo_attachment_id, s.version
           from ledger.settings s join core.organization o on o.id = s.org_id where s.org_id = ${ctx.orgId}::uuid`,
   );
@@ -72,11 +84,19 @@ const text = (value: string | null, max: number): string | null => {
 };
 
 /** Saves General. `version` is the one the person saw; a newer save wins only after a reload. */
-export const saveGeneralSettings = scoped(async function saveGeneralSettings(ctx: DomainContext, input: GeneralInput, version: number): Promise<void> {
+export const saveGeneralSettings = scoped(async function saveGeneralSettings(
+  ctx: DomainContext,
+  input: GeneralInput,
+  version: number,
+): Promise<void> {
   await requireRight(ctx, 'settings:manage');
-  if (!isTimeZone(input.timezone)) throw invalid('Pick a time zone from the list.', { timezone: 'Pick a time zone.' });
-  const days = [...new Set(input.workingDays)].filter((day) => Number.isInteger(day) && day >= 0 && day <= 6).sort();
-  if (days.length === 0) throw invalid('Pick at least one working day.', { workingDays: 'Pick at least one day.' });
+  if (!isTimeZone(input.timezone))
+    throw invalid('Pick a time zone from the list.', { timezone: 'Pick a time zone.' });
+  const days = [...new Set(input.workingDays)]
+    .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+    .sort();
+  if (days.length === 0)
+    throw invalid('Pick at least one working day.', { workingDays: 'Pick at least one day.' });
   const after = {
     companyName: text(input.companyName, 200),
     address: cleanAddress(input.address),
@@ -86,12 +106,21 @@ export const saveGeneralSettings = scoped(async function saveGeneralSettings(ctx
     pdfFooterEnabled: input.pdfFooterEnabled,
   };
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ version: number; company_name: string | null; company_address: PostalAddress | null; remit_text: string | null; timezone: string; working_days: number[]; pdf_footer_enabled: boolean }>(
+    const found = await tx.execute<{
+      version: number;
+      company_name: string | null;
+      company_address: PostalAddress | null;
+      remit_text: string | null;
+      timezone: string;
+      working_days: number[];
+      pdf_footer_enabled: boolean;
+    }>(
       sql`select version, company_name, company_address, remit_text, timezone, working_days, pdf_footer_enabled from ledger.settings where org_id = ${ctx.orgId}::uuid for update`,
     );
     const row = found.rows[0];
     if (!row) throw conflict('Ledger is not set up for this workspace yet.');
-    if (row.version !== version) throw conflict('Someone else changed these settings. Here are the new ones.');
+    if (row.version !== version)
+      throw conflict('Someone else changed these settings. Here are the new ones.');
     await tx.execute(
       sql`update ledger.settings set company_name = ${after.companyName}, company_address = ${after.address ? JSON.stringify(after.address) : null}::jsonb, remit_text = ${after.remitText},
                  timezone = ${after.timezone}, working_days = ${`{${days.join(',')}}`}::smallint[], pdf_footer_enabled = ${after.pdfFooterEnabled}, version = version + 1, updated_at = now()
@@ -100,7 +129,15 @@ export const saveGeneralSettings = scoped(async function saveGeneralSettings(ctx
     await logActivity(tx, ctx, {
       verb: 'settings.changed',
       entityType: 'settings',
-      before: { section: 'general', companyName: row.company_name, address: row.company_address, remitText: row.remit_text, timezone: row.timezone, workingDays: row.working_days, pdfFooterEnabled: row.pdf_footer_enabled },
+      before: {
+        section: 'general',
+        companyName: row.company_name,
+        address: row.company_address,
+        remitText: row.remit_text,
+        timezone: row.timezone,
+        workingDays: row.working_days,
+        pdfFooterEnabled: row.pdf_footer_enabled,
+      },
       after: { section: 'general', ...after },
     });
   });
@@ -110,15 +147,21 @@ export const saveGeneralSettings = scoped(async function saveGeneralSettings(ctx
 export const MAX_LOGO_BYTES = 1024 * 1024;
 
 /** Stores the invoice logo (PNG or JPG) and points settings at it; the old one is removed. */
-export const uploadLogo = scoped(async function uploadLogo(ctx: DomainContext, input: { readonly name: string; readonly contentType: string; readonly bytes: Uint8Array }): Promise<{ readonly url: string }> {
+export const uploadLogo = scoped(async function uploadLogo(
+  ctx: DomainContext,
+  input: { readonly name: string; readonly contentType: string; readonly bytes: Uint8Array },
+): Promise<{ readonly url: string }> {
   await requireRight(ctx, 'settings:manage');
   if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
-  if (input.bytes.byteLength > MAX_LOGO_BYTES) throw invalid('A logo can be up to 1 MB. Save it smaller and try again.');
+  if (input.bytes.byteLength > MAX_LOGO_BYTES)
+    throw invalid('A logo can be up to 1 MB. Save it smaller and try again.');
   const type = sniffType(input.bytes, input.contentType);
   if (type !== 'image/png' && type !== 'image/jpeg') throw invalid('Use a PNG or JPG for the logo.');
   const name = input.name.replace(/[^\w. ()+-]/g, '').slice(0, 120) || 'logo';
   return db.transaction(async (tx) => {
-    const before = await tx.execute<{ logo_attachment_id: string | null }>(sql`select logo_attachment_id from ledger.settings where org_id = ${ctx.orgId}::uuid for update`);
+    const before = await tx.execute<{ logo_attachment_id: string | null }>(
+      sql`select logo_attachment_id from ledger.settings where org_id = ${ctx.orgId}::uuid for update`,
+    );
     const old = before.rows[0]?.logo_attachment_id ?? null;
     const inserted = await tx.execute<{ id: string }>(
       sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, data, uploaded_by)
@@ -126,9 +169,19 @@ export const uploadLogo = scoped(async function uploadLogo(ctx: DomainContext, i
           returning id`,
     );
     const id = inserted.rows[0]!.id;
-    await tx.execute(sql`update ledger.settings set logo_attachment_id = ${id}::uuid, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`);
-    if (old) await tx.execute(sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`);
-    await logActivity(tx, ctx, { verb: 'settings.changed', entityType: 'settings', before: { section: 'general', logo: old }, after: { section: 'general', logo: id, name } });
+    await tx.execute(
+      sql`update ledger.settings set logo_attachment_id = ${id}::uuid, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`,
+    );
+    if (old)
+      await tx.execute(
+        sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`,
+      );
+    await logActivity(tx, ctx, {
+      verb: 'settings.changed',
+      entityType: 'settings',
+      before: { section: 'general', logo: old },
+      after: { section: 'general', logo: id, name },
+    });
     return { url: `/api/v1/attachments/${id}` };
   });
 });
@@ -137,11 +190,22 @@ export const uploadLogo = scoped(async function uploadLogo(ctx: DomainContext, i
 export const removeLogo = scoped(async function removeLogo(ctx: DomainContext): Promise<void> {
   await requireRight(ctx, 'settings:manage');
   await db.transaction(async (tx) => {
-    const before = await tx.execute<{ logo_attachment_id: string | null }>(sql`select logo_attachment_id from ledger.settings where org_id = ${ctx.orgId}::uuid for update`);
+    const before = await tx.execute<{ logo_attachment_id: string | null }>(
+      sql`select logo_attachment_id from ledger.settings where org_id = ${ctx.orgId}::uuid for update`,
+    );
     const old = before.rows[0]?.logo_attachment_id ?? null;
     if (!old) return;
-    await tx.execute(sql`update ledger.settings set logo_attachment_id = null, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`);
-    await tx.execute(sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`);
-    await logActivity(tx, ctx, { verb: 'settings.changed', entityType: 'settings', before: { section: 'general', logo: old }, after: { section: 'general', logo: null } });
+    await tx.execute(
+      sql`update ledger.settings set logo_attachment_id = null, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`,
+    );
+    await tx.execute(
+      sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'settings.changed',
+      entityType: 'settings',
+      before: { section: 'general', logo: old },
+      after: { section: 'general', logo: null },
+    });
   });
 });

@@ -42,7 +42,10 @@ export function OrgSwitcher({ className }: { readonly className?: string }) {
       router.push('/');
       router.refresh();
     } catch (error) {
-      toast.error("Couldn't switch organizations", error instanceof Error ? error.message : 'Please try again.');
+      toast.error(
+        "Couldn't switch organizations",
+        error instanceof Error ? error.message : 'Please try again.',
+      );
     } finally {
       setSwitchingTo(null);
     }
@@ -58,11 +61,16 @@ export function OrgSwitcher({ className }: { readonly className?: string }) {
           className,
         )}
       >
-        <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-sunken text-2xs font-bold text-fg-secondary">
+        <span
+          aria-hidden
+          className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-sunken text-2xs font-bold text-fg-secondary"
+        >
           {orgInitials(org.name)}
         </span>
         {/* Initials only on phones and where the top nav needs the room (lg to xl); the name stays for screen readers. */}
-        <span className="sr-only sm:not-sr-only sm:truncate lg:sr-only xl:not-sr-only xl:truncate">{org.name}</span>
+        <span className="sr-only sm:not-sr-only sm:truncate lg:sr-only xl:not-sr-only xl:truncate">
+          {org.name}
+        </span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-icon" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

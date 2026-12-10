@@ -35,8 +35,7 @@ export interface RowNav {
 }
 
 function clearDomMarks(): void {
-  for (const el of document.querySelectorAll('[data-pending-nav]'))
-    el.removeAttribute('data-pending-nav');
+  for (const el of document.querySelectorAll('[data-pending-nav]')) el.removeAttribute('data-pending-nav');
 }
 
 export function useRowNav(): RowNav {

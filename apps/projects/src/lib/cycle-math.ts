@@ -7,7 +7,10 @@ import { addDaysIso, diffDays, toIsoDate, type IsoDate } from './dates';
 
 export type CycleState = 'upcoming' | 'current' | 'done';
 
-export function cycleState(cycle: { readonly startDate: IsoDate; readonly endDate: IsoDate; readonly completedAt: string | null }, today: IsoDate): CycleState {
+export function cycleState(
+  cycle: { readonly startDate: IsoDate; readonly endDate: IsoDate; readonly completedAt: string | null },
+  today: IsoDate,
+): CycleState {
   if (cycle.completedAt) return 'done';
   if (today < cycle.startDate) return 'upcoming';
   if (today > cycle.endDate) return 'done';
@@ -20,7 +23,10 @@ export function cycleDaysLeft(endDate: IsoDate, today: IsoDate): number {
 }
 
 /** Next cycle starts the day after `endDate` and has the same length. */
-export function nextCycleDates(previous: { readonly startDate: IsoDate; readonly endDate: IsoDate }): { startDate: IsoDate; endDate: IsoDate } {
+export function nextCycleDates(previous: { readonly startDate: IsoDate; readonly endDate: IsoDate }): {
+  startDate: IsoDate;
+  endDate: IsoDate;
+} {
   const length = diffDays(previous.startDate, previous.endDate);
   const startDate = addDaysIso(previous.endDate, 1);
   return { startDate, endDate: addDaysIso(startDate, length) };
@@ -84,10 +90,18 @@ export function buildCycleReport(input: {
   // Membership as day ranges. Rolled-over tasks count as in scope until the end of the cycle.
   const ranges = members.map((m) => {
     const from = dayOfTs(m.addedAt) < startDate ? startDate : dayOfTs(m.addedAt);
-    const to = m.removedAt ? (m.removedReason === 'rolled_over' ? endDate : addDaysIso(dayOfTs(m.removedAt), -1)) : null;
+    const to = m.removedAt
+      ? m.removedReason === 'rolled_over'
+        ? endDate
+        : addDaysIso(dayOfTs(m.removedAt), -1)
+      : null;
     return { member: m, from, to };
   });
-  const inScope = (day: IsoDate) => ranges.filter((r) => r.from <= day && (r.to === null || r.to >= day) && !(r.member.cancelled && !r.member.completedAt));
+  const inScope = (day: IsoDate) =>
+    ranges.filter(
+      (r) =>
+        r.from <= day && (r.to === null || r.to >= day) && !(r.member.cancelled && !r.member.completedAt),
+    );
   const isDone = (m: CycleMember, day: IsoDate) => Boolean(m.completedAt && dayOfTs(m.completedAt) <= day);
 
   const firstScope = inScope(startDate).length;
@@ -98,9 +112,23 @@ export function buildCycleReport(input: {
     const list = inScope(date);
     const done = list.filter((r) => isDone(r.member, date)).length;
     const added = i === 0 ? 0 : ranges.filter((r) => r.from === date).length;
-    const removed = i === 0 ? 0 : ranges.filter((r) => r.to !== null && r.member.removedReason !== 'rolled_over' && addDaysIso(r.to, 1) === date).length;
+    const removed =
+      i === 0
+        ? 0
+        : ranges.filter(
+            (r) => r.to !== null && r.member.removedReason !== 'rolled_over' && addDaysIso(r.to, 1) === date,
+          ).length;
     const ideal = length === 0 ? 0 : Math.round(firstScope * (1 - i / length) * 10) / 10;
-    days.push({ date, scope: list.length, done, remaining: list.length - done, ideal, added, removed, future });
+    days.push({
+      date,
+      scope: list.length,
+      done,
+      remaining: list.length - done,
+      ideal,
+      added,
+      removed,
+      future,
+    });
   }
 
   const active = members.filter((m) => m.removedAt === null || m.removedReason === 'rolled_over');

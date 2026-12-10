@@ -57,13 +57,23 @@ describe('parsePeriod', () => {
 
   test('last quarter and last month cross the year', () => {
     const january: Day = { year: 2026, month: 1, day: 15 };
-    expect(parsePeriod('last quarter', january)?.period).toMatchObject({ from: '2025-10-01', to: '2025-12-31' });
-    expect(parsePeriod('last month', january)?.period).toMatchObject({ from: '2025-12-01', to: '2025-12-31' });
+    expect(parsePeriod('last quarter', january)?.period).toMatchObject({
+      from: '2025-10-01',
+      to: '2025-12-31',
+    });
+    expect(parsePeriod('last month', january)?.period).toMatchObject({
+      from: '2025-12-01',
+      to: '2025-12-31',
+    });
   });
 
   test('gives back the text without the period words', () => {
-    expect(parsePeriod('what was our margin on mahco last quarter', TODAY)?.rest).toBe('what was our margin on mahco');
-    expect(parsePeriod('profit for mahco in september 2025 please', TODAY)?.rest).toBe('profit for mahco please');
+    expect(parsePeriod('what was our margin on mahco last quarter', TODAY)?.rest).toBe(
+      'what was our margin on mahco',
+    );
+    expect(parsePeriod('profit for mahco in september 2025 please', TODAY)?.rest).toBe(
+      'profit for mahco please',
+    );
     expect(parsePeriod('profit mahco since september', TODAY)?.rest).toBe('profit mahco');
   });
 

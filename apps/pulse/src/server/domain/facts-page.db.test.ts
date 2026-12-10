@@ -25,7 +25,14 @@ describe.skipIf(!ready)('profit facts are paged, with a flag when the list is cu
     org = await createTestOrg('pulse-facts-page');
     owner = await org.member('owner', 'Paging Owner');
     await seedMinimal(owner);
-    total = Number((await org.query<{ n: string }>(`select count(*) as n from pulse.v_facts f left join pulse.jobs j on j.id = f.job_id where f.org_id = $1 and (f.job_id is null or j.deleted_at is null)`, [org.orgId]))[0]?.n ?? 0);
+    total = Number(
+      (
+        await org.query<{ n: string }>(
+          `select count(*) as n from pulse.v_facts f left join pulse.jobs j on j.id = f.job_id where f.org_id = $1 and (f.job_id is null or j.deleted_at is null)`,
+          [org.orgId],
+        )
+      )[0]?.n ?? 0,
+    );
   }, 180_000);
 
   afterAll(async () => {
@@ -58,7 +65,10 @@ describe.skipIf(!ready)('profit facts are paged, with a flag when the list is cu
   it('the page size has a default and a ceiling', async () => {
     expect((await listFactsPage(owner, RANGE)).limit).toBe(FACTS_PAGE_DEFAULT);
     expect((await listFactsPage(owner, { ...RANGE, limit: 999_999 })).limit).toBe(FACTS_PAGE_MAX);
-    expect((await listFactsPage(owner, { ...RANGE, limit: 0, offset: -5 }))).toMatchObject({ limit: 1, offset: 0 });
+    expect(await listFactsPage(owner, { ...RANGE, limit: 0, offset: -5 })).toMatchObject({
+      limit: 1,
+      offset: 0,
+    });
   });
 
   it('reading every page gives every row once, and the total of the rollup', async () => {
@@ -69,8 +79,12 @@ describe.skipIf(!ready)('profit facts are paged, with a flag when the list is cu
     expect(paged.truncated).toBe(false);
     expect(paged.rows).toHaveLength(total);
     expect(new Set(paged.rows.map(key)).size).toBe(total);
-    const sum = (rows: readonly FactRowDTO[], kind: string): number => rows.filter((row) => row.kind === kind).reduce((cents, row) => cents + (row.amountCents ?? 0), 0);
-    const rollup = await org.query<{ kind: string; cents: string }>(`select kind, sum(amount_cents)::text as cents from pulse.fact_days where org_id = $1 group by kind`, [org.orgId]);
+    const sum = (rows: readonly FactRowDTO[], kind: string): number =>
+      rows.filter((row) => row.kind === kind).reduce((cents, row) => cents + (row.amountCents ?? 0), 0);
+    const rollup = await org.query<{ kind: string; cents: string }>(
+      `select kind, sum(amount_cents)::text as cents from pulse.fact_days where org_id = $1 group by kind`,
+      [org.orgId],
+    );
     expect(rollup.length).toBeGreaterThan(3);
     for (const line of rollup) expect(sum(paged.rows, line.kind), line.kind).toBe(Number(line.cents));
     // One small page alone comes up short: this is the mistake the flag is there to prevent.

@@ -124,7 +124,9 @@ async function relay(
   let response: Response;
   try {
     const url = new URL(`/api/auth${path}`, env.BETTER_AUTH_URL);
-    response = await auth.handler(new Request(url, { method: 'POST', headers: forwarded, body: JSON.stringify(body) }));
+    response = await auth.handler(
+      new Request(url, { method: 'POST', headers: forwarded, body: JSON.stringify(body) }),
+    );
   } catch (error: unknown) {
     console.error(`[portal] auth relay failed (${path})`, error instanceof Error ? error.message : error);
     return { ok: false, error: { status: 500 } };
@@ -135,7 +137,10 @@ async function relay(
       try {
         await onSuccess(await response.clone().json());
       } catch (error: unknown) {
-        console.error(`[portal] auth relay follow up failed (${path})`, error instanceof Error ? error.message : error);
+        console.error(
+          `[portal] auth relay follow up failed (${path})`,
+          error instanceof Error ? error.message : error,
+        );
       }
     }
     return { ok: true, error: null };
@@ -156,7 +161,10 @@ async function relay(
   };
 }
 
-const BAD_INPUT: AuthRelayResult = { ok: false, error: { status: 400, code: 'INVALID_INPUT', message: 'Check what you entered and try again.' } };
+const BAD_INPUT: AuthRelayResult = {
+  ok: false,
+  error: { status: 400, code: 'INVALID_INPUT', message: 'Check what you entered and try again.' },
+};
 
 const signInSchema = z.object({
   email: z.string().min(1).max(320),
@@ -209,7 +217,9 @@ export async function signUpAction(input: unknown): Promise<AuthRelayResult> {
       const created = (payload as { user?: { id?: unknown; email?: unknown } } | null)?.user;
       if (typeof created?.id !== 'string' || typeof created.email !== 'string') return;
       if (created.email.trim().toLowerCase() !== rest.email.trim().toLowerCase()) return;
-      await db.delete(account).where(and(eq(account.userId, created.id), eq(account.providerId, 'credential')));
+      await db
+        .delete(account)
+        .where(and(eq(account.userId, created.id), eq(account.providerId, 'credential')));
     });
   }
   if (!password) return BAD_INPUT;
@@ -241,7 +251,11 @@ const resendSchema = z.object({
 
 const INVITE_GONE: AuthRelayResult = {
   ok: false,
-  error: { status: 404, code: 'INVITATION_NOT_FOUND', message: 'That invite is no longer open. Reload the page.' },
+  error: {
+    status: 404,
+    code: 'INVITATION_NOT_FOUND',
+    message: 'That invite is no longer open. Reload the page.',
+  },
 };
 
 /**
@@ -255,7 +269,11 @@ export async function resendInvitationAction(input: unknown): Promise<AuthRelayR
   if (!parsed.success) return BAD_INPUT;
   const { invitationId, organizationId } = parsed.data;
   const session = await getSession();
-  if (!session) return { ok: false, error: { status: 401, code: 'UNAUTHORIZED', message: 'Sign in again to resend this invite.' } };
+  if (!session)
+    return {
+      ok: false,
+      error: { status: 401, code: 'UNAUTHORIZED', message: 'Sign in again to resend this invite.' },
+    };
   // The same answer for "no such invite" and "not your organization", so ids cannot be probed.
   if (!(await isActiveOrgMember(session.user.id, organizationId))) return INVITE_GONE;
   const [open] = await db
@@ -267,7 +285,13 @@ export async function resendInvitationAction(input: unknown): Promise<AuthRelayR
       organizationId: invitation.organizationId,
     })
     .from(invitation)
-    .where(and(eq(invitation.id, invitationId), eq(invitation.organizationId, organizationId), eq(invitation.status, 'pending')))
+    .where(
+      and(
+        eq(invitation.id, invitationId),
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.status, 'pending'),
+      ),
+    )
     .limit(1);
   if (!open) return INVITE_GONE;
   let delivery: 'sent' | 'queued' = 'queued';

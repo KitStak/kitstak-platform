@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { bestCert, certNoticeDue, certStatus, clearanceCheck, daysLeft, endsText, expiresFrom, levelLabel, mergeNeeds, type NeededItem } from './certs';
+import {
+  bestCert,
+  certNoticeDue,
+  certStatus,
+  clearanceCheck,
+  daysLeft,
+  endsText,
+  expiresFrom,
+  levelLabel,
+  mergeNeeds,
+  type NeededItem,
+} from './certs';
 
 const FORKLIFT: NeededItem = { kind: 'cert', typeId: 'fl', typeName: 'Forklift' };
 const KIT: NeededItem = { kind: 'skill', skillId: 'k1', skillName: 'Kit A100', minLevel: 1 };
@@ -42,17 +53,49 @@ describe('expiresFrom: the last valid day from the months a type is good for', (
 describe('clearanceCheck: the warnings behind the schedule', () => {
   const base = { needs: [FORKLIFT], skills: new Map<string, number>(), today: '2026-12-02' };
   it('says the card ends before the shift (the spec sentence)', () => {
-    const warnings = clearanceCheck({ ...base, certs: [{ typeId: 'fl', earnedOn: '2023-12-11', expiresOn: '2026-12-10' }], shiftDate: '2026-12-12' });
-    expect(warnings).toEqual([{ kind: 'not_cleared', text: 'Forklift card ends Dec 10, before this shift on Dec 12.' }]);
+    const warnings = clearanceCheck({
+      ...base,
+      certs: [{ typeId: 'fl', earnedOn: '2023-12-11', expiresOn: '2026-12-10' }],
+      shiftDate: '2026-12-12',
+    });
+    expect(warnings).toEqual([
+      { kind: 'not_cleared', text: 'Forklift card ends Dec 10, before this shift on Dec 12.' },
+    ]);
   });
   it('is clear when the card lasts through the shift day', () => {
-    expect(clearanceCheck({ ...base, certs: [{ typeId: 'fl', earnedOn: null, expiresOn: '2026-12-12' }], shiftDate: '2026-12-12' })).toEqual([]);
-    expect(clearanceCheck({ ...base, certs: [{ typeId: 'fl', earnedOn: null, expiresOn: null }], shiftDate: '2027-06-01' })).toEqual([]);
+    expect(
+      clearanceCheck({
+        ...base,
+        certs: [{ typeId: 'fl', earnedOn: null, expiresOn: '2026-12-12' }],
+        shiftDate: '2026-12-12',
+      }),
+    ).toEqual([]);
+    expect(
+      clearanceCheck({
+        ...base,
+        certs: [{ typeId: 'fl', earnedOn: null, expiresOn: null }],
+        shiftDate: '2027-06-01',
+      }),
+    ).toEqual([]);
   });
   it('says a card is missing, expired or not earned yet', () => {
-    expect(clearanceCheck({ ...base, certs: [], shiftDate: '2026-12-12' })[0]?.text).toBe('No Forklift card on file.');
-    expect(clearanceCheck({ ...base, certs: [{ typeId: 'fl', earnedOn: null, expiresOn: '2026-11-20' }], shiftDate: '2026-12-12' })[0]?.text).toBe('Forklift card ended Nov 20. It has expired.');
-    expect(clearanceCheck({ ...base, certs: [{ typeId: 'fl', earnedOn: '2026-12-15', expiresOn: null }], shiftDate: '2026-12-12' })[0]?.text).toBe('Forklift card starts Dec 15, after this shift on Dec 12.');
+    expect(clearanceCheck({ ...base, certs: [], shiftDate: '2026-12-12' })[0]?.text).toBe(
+      'No Forklift card on file.',
+    );
+    expect(
+      clearanceCheck({
+        ...base,
+        certs: [{ typeId: 'fl', earnedOn: null, expiresOn: '2026-11-20' }],
+        shiftDate: '2026-12-12',
+      })[0]?.text,
+    ).toBe('Forklift card ended Nov 20. It has expired.');
+    expect(
+      clearanceCheck({
+        ...base,
+        certs: [{ typeId: 'fl', earnedOn: '2026-12-15', expiresOn: null }],
+        shiftDate: '2026-12-12',
+      })[0]?.text,
+    ).toBe('Forklift card starts Dec 15, after this shift on Dec 12.');
   });
   it('uses the card that lasts longest', () => {
     const certs = [
@@ -64,9 +107,16 @@ describe('clearanceCheck: the warnings behind the schedule', () => {
   });
   it('says a skill is missing or below the level asked', () => {
     const needs = [KIT];
-    expect(clearanceCheck({ ...base, needs, certs: [], shiftDate: '2026-12-12' })[0]?.text).toBe('Not trained on Kit A100 yet. This shift needs Can do it.');
-    expect(clearanceCheck({ ...base, needs, certs: [], skills: new Map([['k1', 0]]), shiftDate: '2026-12-12' })[0]?.text).toBe('Kit A100 is at In training. This shift needs Can do it.');
-    expect(clearanceCheck({ ...base, needs, certs: [], skills: new Map([['k1', 2]]), shiftDate: '2026-12-12' })).toEqual([]);
+    expect(clearanceCheck({ ...base, needs, certs: [], shiftDate: '2026-12-12' })[0]?.text).toBe(
+      'Not trained on Kit A100 yet. This shift needs Can do it.',
+    );
+    expect(
+      clearanceCheck({ ...base, needs, certs: [], skills: new Map([['k1', 0]]), shiftDate: '2026-12-12' })[0]
+        ?.text,
+    ).toBe('Kit A100 is at In training. This shift needs Can do it.');
+    expect(
+      clearanceCheck({ ...base, needs, certs: [], skills: new Map([['k1', 2]]), shiftDate: '2026-12-12' }),
+    ).toEqual([]);
   });
   it('joins needs from the area, template and shift: one card, the highest level', () => {
     const merged = mergeNeeds([FORKLIFT, KIT, FORKLIFT, { ...KIT, minLevel: 3 }]);
@@ -85,7 +135,9 @@ describe('certNoticeDue: once when ending soon, once when expired', () => {
   });
   it('tells once when it expires, even when soon was told', () => {
     expect(certNoticeDue({ ...card, warnedSoonAt: new Date() }, '2026-12-21')).toBe('expired');
-    expect(certNoticeDue({ ...card, warnedSoonAt: new Date(), warnedExpiredAt: new Date() }, '2026-12-22')).toBeNull();
+    expect(
+      certNoticeDue({ ...card, warnedSoonAt: new Date(), warnedExpiredAt: new Date() }, '2026-12-22'),
+    ).toBeNull();
   });
   it('a card first seen already expired gets only the expired notice', () => {
     expect(certNoticeDue(card, '2027-01-05')).toBe('expired');

@@ -13,7 +13,12 @@ import {
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
 const READY = env({ RESEND_API_KEY: 're_test_123', EMAIL_FROM: 'KitStak <onboarding@resend.dev>' });
-const MESSAGE = { to: 'ana@example.com', subject: 'Reset your password', text: 'Open this link.', audience: 'account' as const };
+const MESSAGE = {
+  to: 'ana@example.com',
+  subject: 'Reset your password',
+  text: 'Open this link.',
+  audience: 'account' as const,
+};
 
 interface Call {
   readonly url: string;
@@ -191,16 +196,35 @@ describe('attachments', () => {
     );
     expect(result).toEqual({ ok: true, messageId: 'm' });
     expect(calls[0]!.body.attachments).toEqual([
-      { filename: 'INV-1042.pdf', content: Buffer.from(bytes).toString('base64'), content_type: 'application/pdf' },
+      {
+        filename: 'INV-1042.pdf',
+        content: Buffer.from(bytes).toString('base64'),
+        content_type: 'application/pdf',
+      },
       { filename: 'note.txt', content: 'aGk=' },
     ]);
   });
 
   it('refuses a bad file name or bad base64 without calling Resend', async () => {
     const { fetch, calls } = fakeResend(200, '{}');
-    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: '../x.pdf', base64: 'aGk=' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
-    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: 'x.pdf', base64: 'not base64!' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
-    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: '  ', base64: 'aGk=' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(
+      await sendWithResend(
+        { ...MESSAGE, attachments: [{ filename: '../x.pdf', base64: 'aGk=' }] },
+        { env: READY, fetch },
+      ),
+    ).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(
+      await sendWithResend(
+        { ...MESSAGE, attachments: [{ filename: 'x.pdf', base64: 'not base64!' }] },
+        { env: READY, fetch },
+      ),
+    ).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(
+      await sendWithResend(
+        { ...MESSAGE, attachments: [{ filename: '  ', base64: 'aGk=' }] },
+        { env: READY, fetch },
+      ),
+    ).toMatchObject({ ok: false, kind: 'fatal' });
     expect(calls).toHaveLength(0);
   });
 
@@ -220,11 +244,15 @@ describe('customer email hold', () => {
   });
 
   it.each(['on', 'true', '1', 'YES'])('sends customer mail when EMAIL_CUSTOMER_SENDS is %s', (value) => {
-    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: value }))).toBe(true);
+    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: value }))).toBe(
+      true,
+    );
   });
 
   it('keeps holding for any other EMAIL_CUSTOMER_SENDS value', () => {
-    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: 'off' }))).toBe(false);
+    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: 'off' }))).toBe(
+      false,
+    );
   });
 
   it('lets allowlisted addresses and domains through while customer mail is off', () => {
@@ -253,7 +281,10 @@ describe('customer email hold', () => {
 
   it('sends customer mail once EMAIL_CUSTOMER_SENDS is on', async () => {
     const { fetch, calls } = fakeResend(200, '{"id":"x"}');
-    const result = await sendWithResend({ ...MESSAGE, audience: 'customer' }, { env: env({ ...READY, EMAIL_CUSTOMER_SENDS: 'on' } as Record<string, string>), fetch });
+    const result = await sendWithResend(
+      { ...MESSAGE, audience: 'customer' },
+      { env: env({ ...READY, EMAIL_CUSTOMER_SENDS: 'on' } as Record<string, string>), fetch },
+    );
     expect(result).toEqual({ ok: true, messageId: 'x' });
     expect(calls).toHaveLength(1);
   });

@@ -57,7 +57,12 @@ export interface SyncResult {
   readonly message: string;
 }
 
-const APP_NAMES: Readonly<Record<SiblingApp, string>> = { pulse: 'Pulse', projects: 'Projects', wms: 'WMS', crm: 'CRM' };
+const APP_NAMES: Readonly<Record<SiblingApp, string>> = {
+  pulse: 'Pulse',
+  projects: 'Projects',
+  wms: 'WMS',
+  crm: 'CRM',
+};
 
 const actor = (ctx: DomainContext): string | null => (ctx.actorKind === 'user' ? ctx.userId : null);
 
@@ -73,7 +78,15 @@ interface SiteRow {
 
 async function liveSites(executor: Executor, orgId: string): Promise<SiteRow[]> {
   return executor
-    .select({ id: sites.id, code: sites.code, name: sites.name, timezone: sites.timezone, isDefault: sites.isDefault, pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
+    .select({
+      id: sites.id,
+      code: sites.code,
+      name: sites.name,
+      timezone: sites.timezone,
+      isDefault: sites.isDefault,
+      pulseSiteId: sites.pulseSiteId,
+      wmsWarehouseId: sites.wmsWarehouseId,
+    })
     .from(sites)
     .where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)));
 }
@@ -101,7 +114,14 @@ interface WantedInput {
 
 const LOCKED = ['label', 'units', 'work_date'];
 
-async function upsertInputs(tx: Executor, ctx: DomainContext, source: 'projects' | 'wms', wanted: readonly WantedInput[], window: { from: string; to: string }, tally: SyncTally): Promise<void> {
+async function upsertInputs(
+  tx: Executor,
+  ctx: DomainContext,
+  source: 'projects' | 'wms',
+  wanted: readonly WantedInput[],
+  window: { from: string; to: string },
+  tally: SyncTally,
+): Promise<void> {
   const held = await tx
     .select()
     .from(planInputs)
@@ -144,16 +164,36 @@ async function upsertInputs(tx: Executor, ctx: DomainContext, source: 'projects'
     // The site, the pace, the setup hours and the note a supervisor typed are theirs; the rest follows the other app.
     await tx
       .update(planInputs)
-      .set({ siteId: want.siteId, workDate: want.workDate, label: want.label, units: want.units, pulseJobId: want.pulseJobId, note: want.note, updatedBy: actor(ctx), updatedAt: new Date(), version: sql`${planInputs.version} + 1` })
+      .set({
+        siteId: want.siteId,
+        workDate: want.workDate,
+        label: want.label,
+        units: want.units,
+        pulseJobId: want.pulseJobId,
+        note: want.note,
+        updatedBy: actor(ctx),
+        updatedAt: new Date(),
+        version: sql`${planInputs.version} + 1`,
+      })
       .where(and(eq(planInputs.orgId, ctx.orgId), eq(planInputs.id, have.id)));
     tally.updated += 1;
   }
-  const gone = held.filter((row) => !seen.has(row.sourceRef ?? '') && row.workDate >= window.from && row.workDate <= window.to);
+  const gone = held.filter(
+    (row) => !seen.has(row.sourceRef ?? '') && row.workDate >= window.from && row.workDate <= window.to,
+  );
   if (gone.length > 0) {
     await tx
       .update(planInputs)
       .set({ deletedAt: new Date(), updatedBy: actor(ctx), updatedAt: new Date() })
-      .where(and(eq(planInputs.orgId, ctx.orgId), inArray(planInputs.id, gone.map((row) => row.id))));
+      .where(
+        and(
+          eq(planInputs.orgId, ctx.orgId),
+          inArray(
+            planInputs.id,
+            gone.map((row) => row.id),
+          ),
+        ),
+      );
     tally.removed += gone.length;
   }
 }
@@ -170,39 +210,95 @@ async function syncPulse(ctx: DomainContext, tally: SyncTally): Promise<void> {
     for (const site of list) {
       if (site.pulseSiteId) continue;
       const match =
-        (site.wmsWarehouseId ? setup.sites.find((row) => row.wmsWarehouseId === site.wmsWarehouseId && !taken.has(row.id)) : undefined) ??
-        pickSiteLink(site, setup.sites, taken, unlinked);
+        (site.wmsWarehouseId
+          ? setup.sites.find((row) => row.wmsWarehouseId === site.wmsWarehouseId && !taken.has(row.id))
+          : undefined) ?? pickSiteLink(site, setup.sites, taken, unlinked);
       if (!match || taken.has(match.id)) continue;
       taken.add(match.id);
-      await tx.update(sites).set({ pulseSiteId: match.id, updatedAt: new Date() }).where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
-      await logActivity(tx, ctx, { verb: 'site.linked', entityType: 'site', entityId: site.id, after: { pulseSiteId: match.id }, meta: { via: 'pulse' } });
+      await tx
+        .update(sites)
+        .set({ pulseSiteId: match.id, updatedAt: new Date() })
+        .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
+      await logActivity(tx, ctx, {
+        verb: 'site.linked',
+        entityType: 'site',
+        entityId: site.id,
+        after: { pulseSiteId: match.id },
+        meta: { via: 'pulse' },
+      });
       tally.updated += 1;
     }
-    const classes = await tx.select().from(laborClasses).where(and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt)));
+    const classes = await tx
+      .select()
+      .from(laborClasses)
+      .where(and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt)));
     const live = setup.classes.filter((row) => !row.archived);
     const liveIds = new Set(live.map((row) => row.id));
     for (const pulse of live) {
       const mine =
         classes.find((row) => row.pulseLaborClassId === pulse.id) ??
-        classes.find((row) => row.pulseLaborClassId === null && row.code.toLowerCase() === pulse.code.toLowerCase()) ??
-        classes.find((row) => row.pulseLaborClassId === null && row.deletedAt === null && row.name.trim().toLowerCase() === pulse.name.trim().toLowerCase());
+        classes.find(
+          (row) => row.pulseLaborClassId === null && row.code.toLowerCase() === pulse.code.toLowerCase(),
+        ) ??
+        classes.find(
+          (row) =>
+            row.pulseLaborClassId === null &&
+            row.deletedAt === null &&
+            row.name.trim().toLowerCase() === pulse.name.trim().toLowerCase(),
+        );
       const kind = pulse.kind === 'temp_agency' ? 'temp_agency' : 'employee';
       if (!mine) {
-        await tx.insert(laborClasses).values({ orgId: ctx.orgId, code: pulse.code, name: pulse.name, kind, pulseLaborClassId: pulse.id, source: 'pulse', sourceRef: `pulse_class:${pulse.id}`, createdBy: actor(ctx), updatedBy: actor(ctx) });
+        await tx.insert(laborClasses).values({
+          orgId: ctx.orgId,
+          code: pulse.code,
+          name: pulse.name,
+          kind,
+          pulseLaborClassId: pulse.id,
+          source: 'pulse',
+          sourceRef: `pulse_class:${pulse.id}`,
+          createdBy: actor(ctx),
+          updatedBy: actor(ctx),
+        });
         tally.created += 1;
         continue;
       }
-      if (mine.pulseLaborClassId === pulse.id && mine.name === pulse.name && mine.code === pulse.code && mine.kind === kind && mine.archivedAt === null && mine.source === 'pulse') continue;
+      if (
+        mine.pulseLaborClassId === pulse.id &&
+        mine.name === pulse.name &&
+        mine.code === pulse.code &&
+        mine.kind === kind &&
+        mine.archivedAt === null &&
+        mine.source === 'pulse'
+      )
+        continue;
       await tx
         .update(laborClasses)
-        .set({ code: pulse.code, name: pulse.name, kind, pulseLaborClassId: pulse.id, source: 'pulse', sourceRef: `pulse_class:${pulse.id}`, archivedAt: null, updatedBy: actor(ctx), updatedAt: new Date() })
+        .set({
+          code: pulse.code,
+          name: pulse.name,
+          kind,
+          pulseLaborClassId: pulse.id,
+          source: 'pulse',
+          sourceRef: `pulse_class:${pulse.id}`,
+          archivedAt: null,
+          updatedBy: actor(ctx),
+          updatedAt: new Date(),
+        })
         .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, mine.id)));
       tally.updated += 1;
     }
     tally.updated += await mergeSameNameClasses(tx, ctx);
-    const orphans = classes.filter((row) => row.source === 'pulse' && row.archivedAt === null && (!row.pulseLaborClassId || !liveIds.has(row.pulseLaborClassId)));
+    const orphans = classes.filter(
+      (row) =>
+        row.source === 'pulse' &&
+        row.archivedAt === null &&
+        (!row.pulseLaborClassId || !liveIds.has(row.pulseLaborClassId)),
+    );
     for (const row of orphans) {
-      await tx.update(laborClasses).set({ archivedAt: new Date(), updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, row.id)));
+      await tx
+        .update(laborClasses)
+        .set({ archivedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, row.id)));
       tally.removed += 1;
     }
   });
@@ -217,18 +313,41 @@ async function mergeSameNameClasses(tx: Executor, ctx: DomainContext): Promise<n
   const open = await tx
     .select()
     .from(laborClasses)
-    .where(and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt), isNull(laborClasses.archivedAt)));
+    .where(
+      and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt), isNull(laborClasses.archivedAt)),
+    );
   const key = (name: string): string => name.trim().toLowerCase();
-  const pulseByName = new Map(open.filter((row) => row.pulseLaborClassId !== null).map((row) => [key(row.name), row]));
+  const pulseByName = new Map(
+    open.filter((row) => row.pulseLaborClassId !== null).map((row) => [key(row.name), row]),
+  );
   let folded = 0;
   for (const own of open.filter((row) => row.pulseLaborClassId === null)) {
     const target = pulseByName.get(key(own.name));
     if (!target) continue;
-    await tx.update(people).set({ laborClassId: target.id, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.laborClassId, own.id)));
-    await tx.update(settings).set({ planTempClassId: target.id }).where(and(eq(settings.orgId, ctx.orgId), eq(settings.planTempClassId, own.id)));
-    await tx.update(laborClasses).set({ archivedAt: new Date(), isDefault: false, updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, own.id)));
-    if (own.isDefault) await tx.update(laborClasses).set({ isDefault: true, updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, target.id)));
-    await logActivity(tx, ctx, { verb: 'labor_class.merged', entityType: 'labor_class', entityId: own.id, after: { into: target.id }, meta: { via: 'pulse' } });
+    await tx
+      .update(people)
+      .set({ laborClassId: target.id, updatedAt: new Date() })
+      .where(and(eq(people.orgId, ctx.orgId), eq(people.laborClassId, own.id)));
+    await tx
+      .update(settings)
+      .set({ planTempClassId: target.id })
+      .where(and(eq(settings.orgId, ctx.orgId), eq(settings.planTempClassId, own.id)));
+    await tx
+      .update(laborClasses)
+      .set({ archivedAt: new Date(), isDefault: false, updatedAt: new Date() })
+      .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, own.id)));
+    if (own.isDefault)
+      await tx
+        .update(laborClasses)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, target.id)));
+    await logActivity(tx, ctx, {
+      verb: 'labor_class.merged',
+      entityType: 'labor_class',
+      entityId: own.id,
+      after: { into: target.id },
+      meta: { via: 'pulse' },
+    });
     folded += 1;
   }
   return folded;
@@ -248,10 +367,17 @@ async function syncProjects(ctx: DomainContext, tally: SyncTally): Promise<void>
     return;
   }
   // The site of a build's Pulse job, through the Crew site linked to that Pulse site.
-  const jobIds = [...new Set(builds.rows.map((row) => row.pulseJobId).filter((id): id is string => Boolean(id)))];
+  const jobIds = [
+    ...new Set(builds.rows.map((row) => row.pulseJobId).filter((id): id is string => Boolean(id))),
+  ];
   const jobSites = new Map<string, string>();
   if (jobIds.length > 0) {
-    const found = await siblingRows<{ id: string; site_id: string }>(sql`select id::text as id, site_id::text as site_id from pulse.jobs where org_id = ${ctx.orgId} and id in (${sql.join(jobIds.map((id) => sql`${id}::uuid`), sql`, `)})`).catch(() => []);
+    const found = await siblingRows<{ id: string; site_id: string }>(
+      sql`select id::text as id, site_id::text as site_id from pulse.jobs where org_id = ${ctx.orgId} and id in (${sql.join(
+        jobIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`,
+    ).catch(() => []);
     for (const row of found) jobSites.set(row.id, row.site_id);
   }
   const wanted: WantedInput[] = [];
@@ -271,7 +397,9 @@ async function syncProjects(ctx: DomainContext, tally: SyncTally): Promise<void>
       pulseJobId: build.pulseJobId,
       pmBuildId: null,
       wmsRef: null,
-      note: behind ? `Behind: ${build.builtQty} of ${build.plannedQty} built. Not moved, so the plan shows it on its own day.` : null,
+      note: behind
+        ? `Behind: ${build.builtQty} of ${build.plannedQty} built. Not moved, so the plan shows it on its own day.`
+        : null,
     });
   }
   await inTx((tx) => upsertInputs(tx, ctx, 'projects', wanted, window, tally));
@@ -294,7 +422,10 @@ async function syncWms(ctx: DomainContext, tally: SyncTally): Promise<void> {
       const match = pickSiteLink(site, setup.warehouses, taken, unlinked);
       if (!match || taken.has(match.id)) continue;
       taken.add(match.id);
-      await tx.update(sites).set({ wmsWarehouseId: match.id, updatedAt: new Date() }).where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
+      await tx
+        .update(sites)
+        .set({ wmsWarehouseId: match.id, updatedAt: new Date() })
+        .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
       tally.updated += 1;
     }
     // People link to WMS users by email (SPEC 8.4). A user already linked to someone is left alone.
@@ -309,8 +440,17 @@ async function syncWms(ctx: DomainContext, tally: SyncTally): Promise<void> {
       const userId = userByEmail.get(person.email.trim().toLowerCase());
       if (!userId || linked.has(userId)) continue;
       linked.add(userId);
-      await tx.update(people).set({ wmsUserId: userId, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, person.id)));
-      await logActivity(tx, ctx, { verb: 'person.linked', entityType: 'person', entityId: person.id, after: { wmsUserId: userId }, meta: { via: 'wms', match: 'email' } });
+      await tx
+        .update(people)
+        .set({ wmsUserId: userId, updatedAt: new Date() })
+        .where(and(eq(people.orgId, ctx.orgId), eq(people.id, person.id)));
+      await logActivity(tx, ctx, {
+        verb: 'person.linked',
+        entityType: 'person',
+        entityId: person.id,
+        after: { wmsUserId: userId },
+        meta: { via: 'wms', match: 'email' },
+      });
       tally.updated += 1;
     }
   });
@@ -343,7 +483,10 @@ async function syncWms(ctx: DomainContext, tally: SyncTally): Promise<void> {
     });
   }
   tally.skipped += unmapped;
-  if (unmapped > 0) tally.notes.push(`${unmapped} ${unmapped === 1 ? 'piece of work is' : 'pieces of work are'} at a warehouse no Crew site is linked to.`);
+  if (unmapped > 0)
+    tally.notes.push(
+      `${unmapped} ${unmapped === 1 ? 'piece of work is' : 'pieces of work are'} at a warehouse no Crew site is linked to.`,
+    );
   await inTx((tx) => upsertInputs(tx, ctx, 'wms', wanted, { from: window.from, to: window.to }, tally));
 }
 
@@ -355,7 +498,12 @@ async function syncCrm(ctx: DomainContext, tally: SyncTally): Promise<void> {
   const deals = await readWonDeals(ctx.orgId, { from: today, to: addDays(today, SIGNAL_DAYS) });
   if (!deals.available) throw new Error('CRM could not be read just now.');
   await inTx(async (tx) => {
-    const held = await tx.select().from(planSignals).where(and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.source, 'crm'), isNull(planSignals.deletedAt)));
+    const held = await tx
+      .select()
+      .from(planSignals)
+      .where(
+        and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.source, 'crm'), isNull(planSignals.deletedAt)),
+      );
     const byRef = new Map(held.map((row) => [row.sourceRef ?? '', row]));
     const seen = new Set<string>();
     for (const deal of deals.rows) {
@@ -364,38 +512,82 @@ async function syncCrm(ctx: DomainContext, tally: SyncTally): Promise<void> {
       const title = deal.name.slice(0, 160);
       const have = byRef.get(ref);
       if (!have) {
-        await tx.insert(planSignals).values({ orgId: ctx.orgId, crmDealItemId: deal.id, title, startDate: deal.startDate, source: 'crm', sourceRef: ref, createdBy: actor(ctx), updatedBy: actor(ctx) });
+        await tx.insert(planSignals).values({
+          orgId: ctx.orgId,
+          crmDealItemId: deal.id,
+          title,
+          startDate: deal.startDate,
+          source: 'crm',
+          sourceRef: ref,
+          createdBy: actor(ctx),
+          updatedBy: actor(ctx),
+        });
         tally.created += 1;
       } else if (have.title !== title || have.startDate !== deal.startDate) {
-        await tx.update(planSignals).set({ title, startDate: deal.startDate, updatedAt: new Date(), version: sql`${planSignals.version} + 1` }).where(and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, have.id)));
+        await tx
+          .update(planSignals)
+          .set({
+            title,
+            startDate: deal.startDate,
+            updatedAt: new Date(),
+            version: sql`${planSignals.version} + 1`,
+          })
+          .where(and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, have.id)));
         tally.updated += 1;
       }
     }
     // A deal that is no longer won, or moved out of the next 120 days, leaves the list. Past starts stay as history.
     const gone = held.filter((row) => !seen.has(row.sourceRef ?? '') && row.startDate >= today);
     if (gone.length > 0) {
-      await tx.update(planSignals).set({ deletedAt: new Date(), updatedAt: new Date() }).where(and(eq(planSignals.orgId, ctx.orgId), inArray(planSignals.id, gone.map((row) => row.id))));
+      await tx
+        .update(planSignals)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            eq(planSignals.orgId, ctx.orgId),
+            inArray(
+              planSignals.id,
+              gone.map((row) => row.id),
+            ),
+          ),
+        );
       tally.removed += gone.length;
     }
   });
 }
 
-const WORKERS: Readonly<Record<SiblingApp, (ctx: DomainContext, tally: SyncTally) => Promise<void>>> = { pulse: syncPulse, projects: syncProjects, wms: syncWms, crm: syncCrm };
+const WORKERS: Readonly<Record<SiblingApp, (ctx: DomainContext, tally: SyncTally) => Promise<void>>> = {
+  pulse: syncPulse,
+  projects: syncProjects,
+  wms: syncWms,
+  crm: syncCrm,
+};
 
 function message(app: SiblingApp, tally: SyncTally): string {
   const parts: string[] = [];
   if (tally.created > 0) parts.push(`${tally.created} added`);
   if (tally.updated > 0) parts.push(`${tally.updated} updated`);
   if (tally.removed > 0) parts.push(`${tally.removed} taken out`);
-  const head = parts.length === 0 ? `${APP_NAMES[app]}: nothing new.` : `${APP_NAMES[app]}: ${parts.join(', ')}.`;
+  const head =
+    parts.length === 0 ? `${APP_NAMES[app]}: nothing new.` : `${APP_NAMES[app]}: ${parts.join(', ')}.`;
   return [head, ...tally.notes].join(' ');
 }
 
 /** One app with the lease. Never throws: a failure is kept on `sync_state` and comes back as `failed`. */
-export const runAppSync = scoped(async function runAppSync(ctx: DomainContext, app: SiblingApp, trigger: SyncTrigger): Promise<SyncResult> {
+export const runAppSync = scoped(async function runAppSync(
+  ctx: DomainContext,
+  app: SiblingApp,
+  trigger: SyncTrigger,
+): Promise<SyncResult> {
   const none = { created: 0, updated: 0, removed: 0, skipped: 0 };
   const states = await siblingStates(ctx.orgId);
-  if (states[app].state !== 'connected') return { app, ...none, status: 'skipped', message: `${APP_NAMES[app]} is not connected to this workspace.` };
+  if (states[app].state !== 'connected')
+    return {
+      app,
+      ...none,
+      status: 'skipped',
+      message: `${APP_NAMES[app]} is not connected to this workspace.`,
+    };
   const [lease] = await rows<{ org_id: string }>(
     db,
     sql`insert into crew.sync_state (org_id, source, locked_until) values (${ctx.orgId}, ${app}, now() + make_interval(mins => ${LEASE_MINUTES}))
@@ -403,20 +595,41 @@ export const runAppSync = scoped(async function runAppSync(ctx: DomainContext, a
           where crew.sync_state.locked_until is null or crew.sync_state.locked_until < now()
         returning org_id`,
   );
-  if (!lease) return { app, ...none, status: 'skipped', message: `${APP_NAMES[app]} is already syncing. Try again in a minute.` };
-  const [run] = await rows<{ id: string }>(db, sql`insert into crew.sync_runs (org_id, source, status, trigger) values (${ctx.orgId}, ${app}, 'running', ${trigger}) returning id`);
+  if (!lease)
+    return {
+      app,
+      ...none,
+      status: 'skipped',
+      message: `${APP_NAMES[app]} is already syncing. Try again in a minute.`,
+    };
+  const [run] = await rows<{ id: string }>(
+    db,
+    sql`insert into crew.sync_runs (org_id, source, status, trigger) values (${ctx.orgId}, ${app}, 'running', ${trigger}) returning id`,
+  );
   const tally: SyncTally = { created: 0, updated: 0, removed: 0, skipped: 0, notes: [] };
   let failure: string | null = null;
   try {
     await WORKERS[app]({ ...ctx, actorKind: trigger === 'manual' ? ctx.actorKind : 'integration' }, tally);
   } catch (error) {
     failure = `${APP_NAMES[app]} could not be read just now. Nothing was half written. Try again in a minute.`;
-    console.error('[crew] sync failed', { orgId: ctx.orgId, app, error: error instanceof Error ? error.message : String(error) });
+    console.error('[crew] sync failed', {
+      orgId: ctx.orgId,
+      app,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
   const status = failure ? 'failed' : 'ok';
-  const counts = { created: tally.created, updated: tally.updated, removed: tally.removed, skipped: tally.skipped };
+  const counts = {
+    created: tally.created,
+    updated: tally.updated,
+    removed: tally.removed,
+    skipped: tally.skipped,
+  };
   try {
-    if (run) await db.execute(sql`update crew.sync_runs set finished_at = now(), status = ${status}, created = ${tally.created}, updated = ${tally.updated + tally.removed}, skipped = ${tally.skipped}, error = ${failure}, updated_at = now() where org_id = ${ctx.orgId} and id = ${run.id}`);
+    if (run)
+      await db.execute(
+        sql`update crew.sync_runs set finished_at = now(), status = ${status}, created = ${tally.created}, updated = ${tally.updated + tally.removed}, skipped = ${tally.skipped}, error = ${failure}, updated_at = now() where org_id = ${ctx.orgId} and id = ${run.id}`,
+      );
     await db.execute(
       sql`update crew.sync_state set locked_until = null, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = case when ${status} = 'ok' then now() else last_ok_at end,
@@ -424,13 +637,20 @@ export const runAppSync = scoped(async function runAppSync(ctx: DomainContext, a
            where org_id = ${ctx.orgId} and source = ${app}`,
     );
   } catch (error) {
-    console.error('[crew] sync state not saved', { orgId: ctx.orgId, app, error: error instanceof Error ? error.message : String(error) });
+    console.error('[crew] sync state not saved', {
+      orgId: ctx.orgId,
+      app,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
   return { app, ...counts, status, message: failure ?? message(app, tally) };
 });
 
 /** "Sync now" on Connected apps: one app or all of them. Needs `settings:manage`. */
-export const syncNow = scoped(async function syncNow(ctx: DomainContext, app: SiblingApp | 'all'): Promise<SyncResult[]> {
+export const syncNow = scoped(async function syncNow(
+  ctx: DomainContext,
+  app: SiblingApp | 'all',
+): Promise<SyncResult[]> {
   await requireCrew(ctx, 'settings:manage');
   const apps = app === 'all' ? SIBLING_APPS : [app];
   const out: SyncResult[] = [];
@@ -440,12 +660,18 @@ export const syncNow = scoped(async function syncNow(ctx: DomainContext, app: Si
 });
 
 /** Background refresh (page load or cron): every connected app whose last run is older than 10 minutes. Never throws. */
-export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext, trigger: 'page' | 'cron' = 'page'): Promise<void> {
+export const syncIfStale = scoped(async function syncIfStale(
+  ctx: DomainContext,
+  trigger: 'page' | 'cron' = 'page',
+): Promise<void> {
   try {
     const states = await siblingStates(ctx.orgId);
     const fresh = new Set(
       (
-        await rows<{ source: string }>(db, sql`select source from crew.sync_state where org_id = ${ctx.orgId} and last_run_at > now() - make_interval(mins => ${STALE_MINUTES})`)
+        await rows<{ source: string }>(
+          db,
+          sql`select source from crew.sync_state where org_id = ${ctx.orgId} and last_run_at > now() - make_interval(mins => ${STALE_MINUTES})`,
+        )
       ).map((row) => row.source),
     );
     for (const app of SIBLING_APPS) {
@@ -453,6 +679,9 @@ export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext,
       await runAppSync(ctx, app, trigger);
     }
   } catch (error) {
-    console.error('[crew] background sync skipped', { orgId: ctx.orgId, error: error instanceof Error ? error.message : String(error) });
+    console.error('[crew] background sync skipped', {
+      orgId: ctx.orgId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 });

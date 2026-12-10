@@ -130,10 +130,15 @@ export async function runTick(): Promise<TickResult> {
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
         // Its own guard: a recurring bill problem never holds up the steps after it.
-        const billRun = await makeDueRecurringBills(ctx, todayInZone(org.timezone)).catch((error: unknown) => {
-          console.error('[ledger] recurring bills step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
-          return null;
-        });
+        const billRun = await makeDueRecurringBills(ctx, todayInZone(org.timezone)).catch(
+          (error: unknown) => {
+            console.error('[ledger] recurring bills step failed', {
+              orgId: org.id,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            return null;
+          },
+        );
         recurringBills += billRun?.made ?? 0;
         recurringBillsClosedMonth += billRun?.closedMonth ?? 0;
         failures += billRun ? billRun.failed : 1;

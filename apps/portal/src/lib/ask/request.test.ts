@@ -5,11 +5,24 @@ const ID = '3f2b8c1e-6a4d-4e2b-9c1a-5d7e8f9a0b1c';
 
 describe('parseAskRequest', () => {
   test('reads a question on its own', () => {
-    expect(parseAskRequest({ q: '  What was our  margin on Mahco? ' })).toEqual({ question: 'What was our margin on Mahco?', clientId: null, period: null, today: null });
+    expect(parseAskRequest({ q: '  What was our  margin on Mahco? ' })).toEqual({
+      question: 'What was our margin on Mahco?',
+      clientId: null,
+      period: null,
+      today: null,
+    });
   });
 
   test('reads a chosen customer, a chosen period and the day it is for the person', () => {
-    expect(parseAskRequest({ q: 'margin on mahco', clientId: ID, from: '2026-07-01', to: '2026-09-30', today: '2026-12-02' })).toEqual({
+    expect(
+      parseAskRequest({
+        q: 'margin on mahco',
+        clientId: ID,
+        from: '2026-07-01',
+        to: '2026-09-30',
+        today: '2026-12-02',
+      }),
+    ).toEqual({
       question: 'margin on mahco',
       clientId: ID,
       period: { from: '2026-07-01', to: '2026-09-30' },

@@ -44,14 +44,21 @@ export function Lightbox({ files, index, onIndexChange, fileUrl, uploaderName }:
           <header className="flex items-center gap-3 bg-raised px-4 py-2.5 shadow-sm">
             <FileKindIcon mime={file.mime} name={file.name} size={28} />
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-base font-medium text-fg">{file.name}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="truncate text-base font-medium text-fg">
+                {file.name}
+              </DialogPrimitive.Title>
               <p className="truncate text-xs text-fg-muted">
                 {formatBytes(file.size)} · {by ? `${by} · ` : ''}
                 {formatExact(file.createdAt)}
                 {files.length > 1 ? ` · ${index + 1} of ${files.length}` : ''}
               </p>
             </div>
-            <Button variant="secondary" size="sm" leadingIcon={<ExternalLink aria-hidden />} onClick={() => window.open(fileUrl(file.id), '_blank', 'noopener')}>
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon={<ExternalLink aria-hidden />}
+              onClick={() => window.open(fileUrl(file.id), '_blank', 'noopener')}
+            >
               <span className="hidden sm:inline">Open</span>
             </Button>
             <a
@@ -81,13 +88,17 @@ export function Lightbox({ files, index, onIndexChange, fileUrl, uploaderName }:
                   <p className="text-md font-semibold break-all text-fg">{file.name}</p>
                   <p className="text-sm text-fg-secondary">
                     {kind === 'pdf'
-                        ? 'PDFs open in your browser’s viewer, so you can search, zoom and print.'
-                        : 'No inline preview for this file type.'}
+                      ? 'PDFs open in your browser’s viewer, so you can search, zoom and print.'
+                      : 'No inline preview for this file type.'}
                   </p>
                 </div>
                 <div className="flex gap-2">
                   {kind === 'pdf' || kind === 'media' || kind === 'text' ? (
-                    <Button variant="primary" leadingIcon={<ExternalLink aria-hidden />} onClick={() => window.open(fileUrl(file.id), '_blank', 'noopener')}>
+                    <Button
+                      variant="primary"
+                      leadingIcon={<ExternalLink aria-hidden />}
+                      onClick={() => window.open(fileUrl(file.id), '_blank', 'noopener')}
+                    >
                       Open preview
                     </Button>
                   ) : null}
@@ -133,14 +144,22 @@ export function Lightbox({ files, index, onIndexChange, fileUrl, uploaderName }:
   );
 }
 
-function LightboxImage({ file, fileUrl }: { readonly file: FileDto; readonly fileUrl: (fileId: string, download?: boolean) => string }) {
+function LightboxImage({
+  file,
+  fileUrl,
+}: {
+  readonly file: FileDto;
+  readonly fileUrl: (fileId: string, download?: boolean) => string;
+}) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
       <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl bg-raised p-8 text-center shadow-lg">
         <FileKindIcon mime={file.mime} name={file.name} size={64} className="rounded-xl" />
-        <p className="text-sm text-fg-secondary">This image could not be displayed. Try downloading it instead.</p>
+        <p className="text-sm text-fg-secondary">
+          This image could not be displayed. Try downloading it instead.
+        </p>
       </div>
     );
   }

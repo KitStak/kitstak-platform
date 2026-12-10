@@ -897,7 +897,8 @@ export async function releaseWorkflowBlock(
       .where(and(eq(so.id, order.id), eq(so.version, version)))
       .returning()
   )[0];
-  if (!after) throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
+  if (!after)
+    throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
   await changeLog.recordUpdate(tx, ctx, {
     entityType: 'shipment_order',
     entityId: order.id,

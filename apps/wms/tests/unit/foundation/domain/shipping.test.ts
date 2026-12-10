@@ -128,14 +128,12 @@ describe('rate shopping', () => {
     expect(r.errors).toEqual([]);
     expect(r.quotes.length).toBe(3);
     expect(r.selected?.price).toBe(Math.min(...r.quotes.map((q) => q.price)));
-    await w.db
-      .insert(schema.carrierConnectionClients)
-      .values({
-        connectionId: w.carrierConnectionId,
-        clientId: w.clientId,
-        markupType: 'Percentage',
-        markupAmount: 10,
-      });
+    await w.db.insert(schema.carrierConnectionClients).values({
+      connectionId: w.carrierConnectionId,
+      clientId: w.clientId,
+      markupType: 'Percentage',
+      markupAmount: 10,
+    });
     const conn = (await w.db.select().from(schema.carrierConnections).limit(1))[0];
     expect(await applyMarkup(w.db, conn as NonNullable<typeof conn>, w.clientId, 10)).toBe(11);
     expect(

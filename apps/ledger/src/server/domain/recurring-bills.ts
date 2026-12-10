@@ -17,7 +17,13 @@ import { db, type Transaction } from '@/server/db';
 import { recurringBillLines, recurringBills } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { cadenceProblem, dueRuns, firstRunOnOrAfter, type Cadence, type CadenceRule } from '@/lib/calc/recurring';
+import {
+  cadenceProblem,
+  dueRuns,
+  firstRunOnOrAfter,
+  type Cadence,
+  type CadenceRule,
+} from '@/lib/calc/recurring';
 import { monthlyCents } from '@/lib/calc/overhead';
 import { addDays, isIsoDate } from '@/lib/dates';
 import { inCentsBounds, ZERO, type Cents } from '@/lib/money';
@@ -123,21 +129,40 @@ const toRow = (row: RecurringBillDbRow): RecurringBillRow => ({
 });
 
 /** The recurring bills of the workspace, active first, by next run. */
-export const listRecurringBills = scoped(async function listRecurringBills(ctx: DomainContext): Promise<readonly RecurringBillRow[]> {
+export const listRecurringBills = scoped(async function listRecurringBills(
+  ctx: DomainContext,
+): Promise<readonly RecurringBillRow[]> {
   await requireRight(ctx, 'ap:read', 'bill:enter');
-  const result = await db.execute<RecurringBillDbRow>(sql`${SELECT} where r.org_id = ${ctx.orgId}::uuid order by r.active desc, r.next_run_date, lower(r.name)`);
+  const result = await db.execute<RecurringBillDbRow>(
+    sql`${SELECT} where r.org_id = ${ctx.orgId}::uuid order by r.active desc, r.next_run_date, lower(r.name)`,
+  );
   return result.rows.map(toRow);
 });
 
 export interface RecurringBillDetail extends RecurringBillRow {
-  readonly lines: readonly { readonly description: string; readonly accountId: string; readonly amountCents: string }[];
-  readonly bills: readonly { readonly id: string; readonly number: string | null; readonly status: string; readonly billDate: string; readonly totalCents: string }[];
+  readonly lines: readonly {
+    readonly description: string;
+    readonly accountId: string;
+    readonly amountCents: string;
+  }[];
+  readonly bills: readonly {
+    readonly id: string;
+    readonly number: string | null;
+    readonly status: string;
+    readonly billDate: string;
+    readonly totalCents: string;
+  }[];
 }
 
-export const getRecurringBill = scoped(async function getRecurringBill(ctx: DomainContext, id: string): Promise<RecurringBillDetail | null> {
+export const getRecurringBill = scoped(async function getRecurringBill(
+  ctx: DomainContext,
+  id: string,
+): Promise<RecurringBillDetail | null> {
   await requireRight(ctx, 'ap:read', 'bill:enter');
   if (!isUuid(id)) return null;
-  const found = await db.execute<RecurringBillDbRow>(sql`${SELECT} where r.org_id = ${ctx.orgId}::uuid and r.id = ${id}::uuid`);
+  const found = await db.execute<RecurringBillDbRow>(
+    sql`${SELECT} where r.org_id = ${ctx.orgId}::uuid and r.id = ${id}::uuid`,
+  );
   const row = found.rows[0];
   if (!row) return null;
   const [lines, bills] = await Promise.all([
@@ -153,8 +178,18 @@ export const getRecurringBill = scoped(async function getRecurringBill(ctx: Doma
   ]);
   return {
     ...toRow(row),
-    lines: lines.rows.map((line) => ({ description: line.description, accountId: line.account_id, amountCents: line.amount })),
-    bills: bills.rows.map((bill) => ({ id: bill.id, number: bill.number, status: bill.status, billDate: bill.bill_date, totalCents: bill.total })),
+    lines: lines.rows.map((line) => ({
+      description: line.description,
+      accountId: line.account_id,
+      amountCents: line.amount,
+    })),
+    bills: bills.rows.map((bill) => ({
+      id: bill.id,
+      number: bill.number,
+      status: bill.status,
+      billDate: bill.bill_date,
+      totalCents: bill.total,
+    })),
   };
 });
 
@@ -179,50 +214,94 @@ async function checkVendor(tx: Transaction, ctx: DomainContext, vendorId: string
   );
   const vendor = found.rows[0];
   if (!vendor) throw invalid('That vendor is not in this workspace.', { vendorId: 'Pick a vendor.' });
-  if (vendor.archived) throw invalid(`${vendor.name} is archived. Bring the vendor back first.`, { vendorId: 'Archived.' });
+  if (vendor.archived)
+    throw invalid(`${vendor.name} is archived. Bring the vendor back first.`, { vendorId: 'Archived.' });
 }
 
 /** Checks each line: an account a bill may use (no bank, card, money owed or owing, revenue or equity) and an amount. */
-async function checkLines(tx: Transaction, ctx: DomainContext, lines: readonly RecurringBillLineInput[]): Promise<void> {
-  if (lines.length === 0) throw invalid('Add at least one line: what the bill is for and how much.', { lines: 'Add a line.' });
+async function checkLines(
+  tx: Transaction,
+  ctx: DomainContext,
+  lines: readonly RecurringBillLineInput[],
+): Promise<void> {
+  if (lines.length === 0)
+    throw invalid('Add at least one line: what the bill is for and how much.', { lines: 'Add a line.' });
   if (lines.length > MAX_BILL_LINES) throw invalid(`A bill has ${MAX_BILL_LINES} lines at most.`);
   const ids = [...new Set(lines.map((line) => line.accountId))];
-  if (ids.some((id) => !isUuid(id))) throw invalid('Pick an account for every line.', { lines: 'Pick an account for every line.' });
+  if (ids.some((id) => !isUuid(id)))
+    throw invalid('Pick an account for every line.', { lines: 'Pick an account for every line.' });
   const found = await tx.execute<{ id: string; type: string; subtype: string; archived: boolean }>(
     sql`select id, type, subtype, archived_at is not null as archived from ledger.accounts
-         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
+         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
+           ids.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )})`,
   );
   const accounts = new Map(found.rows.map((row) => [row.id, row]));
   let total = ZERO;
   lines.forEach((line, index) => {
     const field = `lines.${index}`;
     const account = accounts.get(line.accountId);
-    if (!account || account.archived) throw invalid('Pick an account for this line.', { [`${field}.accountId`]: 'Pick an account.' });
-    if (LINE_ACCOUNT_SUBTYPES_REFUSED.includes(account.subtype) || account.type === 'revenue' || account.type === 'equity')
-      throw invalid('A bill line goes to an expense, a cost or something you own, like equipment. Pick another account.', { [`${field}.accountId`]: 'Pick an expense account.' });
-    if (line.amountCents < ZERO || !inCentsBounds(line.amountCents)) throw invalid('Type an amount for this line, like 2500.00.', { [`${field}.amount`]: 'Type an amount.' });
-    if (line.description.length > 500) throw invalid('Keep the line under 500 letters.', { [`${field}.description`]: 'Too long.' });
+    if (!account || account.archived)
+      throw invalid('Pick an account for this line.', { [`${field}.accountId`]: 'Pick an account.' });
+    if (
+      LINE_ACCOUNT_SUBTYPES_REFUSED.includes(account.subtype) ||
+      account.type === 'revenue' ||
+      account.type === 'equity'
+    )
+      throw invalid(
+        'A bill line goes to an expense, a cost or something you own, like equipment. Pick another account.',
+        { [`${field}.accountId`]: 'Pick an expense account.' },
+      );
+    if (line.amountCents < ZERO || !inCentsBounds(line.amountCents))
+      throw invalid('Type an amount for this line, like 2500.00.', {
+        [`${field}.amount`]: 'Type an amount.',
+      });
+    if (line.description.length > 500)
+      throw invalid('Keep the line under 500 letters.', { [`${field}.description`]: 'Too long.' });
     total += line.amountCents;
   });
   if (total <= ZERO) throw invalid('A recurring bill needs a total above zero.', { lines: 'Above zero.' });
 }
 
-async function writeLines(tx: Transaction, ctx: DomainContext, id: string, lines: readonly RecurringBillLineInput[]): Promise<void> {
-  await tx.execute(sql`delete from ledger.recurring_bill_lines where org_id = ${ctx.orgId}::uuid and recurring_bill_id = ${id}::uuid`);
+async function writeLines(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+  lines: readonly RecurringBillLineInput[],
+): Promise<void> {
+  await tx.execute(
+    sql`delete from ledger.recurring_bill_lines where org_id = ${ctx.orgId}::uuid and recurring_bill_id = ${id}::uuid`,
+  );
   await tx.insert(recurringBillLines).values(
-    lines.map((line, position) => ({ orgId: ctx.orgId, recurringBillId: id, position, description: line.description.trim(), accountId: line.accountId, amountCents: line.amountCents })),
+    lines.map((line, position) => ({
+      orgId: ctx.orgId,
+      recurringBillId: id,
+      position,
+      description: line.description.trim(),
+      accountId: line.accountId,
+      amountCents: line.amountCents,
+    })),
   );
 }
 
 /** Adds or saves a recurring bill. `id` null adds one; `version` is the version the person saw. */
-export const saveRecurringBill = scoped(async function saveRecurringBill(ctx: DomainContext, id: string | null, input: RecurringBillInput, version: number | null): Promise<string> {
+export const saveRecurringBill = scoped(async function saveRecurringBill(
+  ctx: DomainContext,
+  id: string | null,
+  input: RecurringBillInput,
+  version: number | null,
+): Promise<string> {
   await requireRight(ctx, 'bill:enter');
   assertSingleLines({ name: input.name });
   const name = input.name.trim();
-  if (name === '' || name.length > 200) throw invalid('Give the recurring bill a name, like Rent.', { name: 'Needed.' });
+  if (name === '' || name.length > 200)
+    throw invalid('Give the recurring bill a name, like Rent.', { name: 'Needed.' });
   if (!isIsoDate(input.startDate)) throw invalid('Pick the first run date.', { startDate: 'Not a date.' });
   if (input.startDate < addDays(await orgToday(ctx), -MAX_BACKDATE_DAYS))
-    throw invalid('The first run is too far back. Pick a date in the last 3 months or later.', { startDate: 'Too far back.' });
+    throw invalid('The first run is too far back. Pick a date in the last 3 months or later.', {
+      startDate: 'Too far back.',
+    });
   if (input.endDate !== null && (!isIsoDate(input.endDate) || input.endDate < input.startDate))
     throw invalid('The end date is after the first run.', { endDate: 'After the first run.' });
   const rule = cleanRule(input);
@@ -233,8 +312,13 @@ export const saveRecurringBill = scoped(async function saveRecurringBill(ctx: Do
       await checkVendor(tx, ctx, input.vendorId);
       await checkLines(tx, ctx, input.lines);
       if (input.termsId !== null) {
-        const terms = isUuid(input.termsId) ? await tx.execute(sql`select 1 from ledger.terms where org_id = ${ctx.orgId}::uuid and id = ${input.termsId}::uuid`) : { rows: [] };
-        if (terms.rows.length === 0) throw invalid('Those terms are not in this workspace.', { termsId: 'Pick again.' });
+        const terms = isUuid(input.termsId)
+          ? await tx.execute(
+              sql`select 1 from ledger.terms where org_id = ${ctx.orgId}::uuid and id = ${input.termsId}::uuid`,
+            )
+          : { rows: [] };
+        if (terms.rows.length === 0)
+          throw invalid('Those terms are not in this workspace.', { termsId: 'Pick again.' });
       }
       const by = actorUserId(ctx);
       let templateId = id;
@@ -268,14 +352,20 @@ export const saveRecurringBill = scoped(async function saveRecurringBill(ctx: Do
                      version = version + 1, updated_at = now()
                where org_id = ${ctx.orgId}::uuid and id = ${templateId}::uuid ${version === null ? sql`` : sql`and version = ${version}`}`,
         );
-        if ((updated.rowCount ?? 0) === 0) throw conflict('Someone else changed this recurring bill. Here is the new one.');
+        if ((updated.rowCount ?? 0) === 0)
+          throw conflict('Someone else changed this recurring bill. Here is the new one.');
       }
       await writeLines(tx, ctx, templateId, input.lines);
       await logActivity(tx, ctx, {
         verb: id ? 'recurring_bill.edited' : 'recurring_bill.created',
         entityType: 'recurring_bill',
         entityId: templateId,
-        after: { name, nextRunDate, cadence: rule.cadence, totalCents: input.lines.reduce((sum, line) => sum + line.amountCents, ZERO).toString() },
+        after: {
+          name,
+          nextRunDate,
+          cadence: rule.cadence,
+          totalCents: input.lines.reduce((sum, line) => sum + line.amountCents, ZERO).toString(),
+        },
       });
       return templateId;
     });
@@ -285,25 +375,47 @@ export const saveRecurringBill = scoped(async function saveRecurringBill(ctx: Do
 });
 
 /** Pauses or resumes a recurring bill. A paused one makes nothing until it is resumed. */
-export const setRecurringBillActive = scoped(async function setRecurringBillActive(ctx: DomainContext, id: string, active: boolean): Promise<void> {
+export const setRecurringBillActive = scoped(async function setRecurringBillActive(
+  ctx: DomainContext,
+  id: string,
+  active: boolean,
+): Promise<void> {
   await requireRight(ctx, 'bill:enter');
   if (!isUuid(id)) throw notFound('That recurring bill');
   const today = await orgToday(ctx);
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ cadence: Cadence; weekday: number | null; day_of_month: number | null; last_day: boolean; month_of_quarter: number | null; next_run_date: string }>(
+    const found = await tx.execute<{
+      cadence: Cadence;
+      weekday: number | null;
+      day_of_month: number | null;
+      last_day: boolean;
+      month_of_quarter: number | null;
+      next_run_date: string;
+    }>(
       sql`select cadence, weekday, day_of_month, last_day, month_of_quarter, next_run_date::text
             from ledger.recurring_bills where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid for update`,
     );
     const row = found.rows[0];
     if (!row) throw notFound('That recurring bill');
     // Resumed after a pause: start again from today, so the paused months never come back as a pile of backdated drafts.
-    const rule: CadenceRule = { cadence: row.cadence, weekday: row.weekday, dayOfMonth: row.day_of_month, lastDay: row.last_day, monthOfQuarter: row.month_of_quarter };
-    const nextRunDate = active && row.next_run_date < today ? firstRunOnOrAfter(rule, today) : row.next_run_date;
+    const rule: CadenceRule = {
+      cadence: row.cadence,
+      weekday: row.weekday,
+      dayOfMonth: row.day_of_month,
+      lastDay: row.last_day,
+      monthOfQuarter: row.month_of_quarter,
+    };
+    const nextRunDate =
+      active && row.next_run_date < today ? firstRunOnOrAfter(rule, today) : row.next_run_date;
     await tx.execute(
       sql`update ledger.recurring_bills set active = ${active}, next_run_date = ${nextRunDate}::date, updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
            where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
     );
-    await logActivity(tx, ctx, { verb: active ? 'recurring_bill.resumed' : 'recurring_bill.paused', entityType: 'recurring_bill', entityId: id });
+    await logActivity(tx, ctx, {
+      verb: active ? 'recurring_bill.resumed' : 'recurring_bill.paused',
+      entityType: 'recurring_bill',
+      entityId: id,
+    });
   });
 });
 
@@ -324,7 +436,10 @@ export interface RecurringBillRunResult {
  * and moves each one's next run date on. No rights check: the cron tick (as Ledger, no person) and
  * `runRecurringBillsNow` call it. Never approves, never posts, never sends email.
  */
-export const makeDueRecurringBills = scoped(async function makeDueRecurringBills(ctx: DomainContext, today: string): Promise<RecurringBillRunResult> {
+export const makeDueRecurringBills = scoped(async function makeDueRecurringBills(
+  ctx: DomainContext,
+  today: string,
+): Promise<RecurringBillRunResult> {
   const due = await db.execute<{ id: string }>(
     sql`select id from ledger.recurring_bills where org_id = ${ctx.orgId}::uuid and active and next_run_date <= ${today}::date
          and (end_date is null or next_run_date <= end_date) order by next_run_date`,
@@ -336,7 +451,11 @@ export const makeDueRecurringBills = scoped(async function makeDueRecurringBills
   const billIds: string[] = [];
   for (const { id } of due.rows) {
     const run = await runOneTemplate(ctx, id, today).catch((error: unknown) => {
-      console.error('[ledger] recurring bill run failed', { orgId: ctx.orgId, templateId: id, error: error instanceof Error ? error.message : String(error) });
+      console.error('[ledger] recurring bill run failed', {
+        orgId: ctx.orgId,
+        templateId: id,
+        error: error instanceof Error ? error.message : String(error),
+      });
       return null;
     });
     if (!run) {
@@ -351,7 +470,11 @@ export const makeDueRecurringBills = scoped(async function makeDueRecurringBills
   return { made, alreadyMade, closedMonth, failed, billIds };
 });
 
-type TemplateRun = { readonly alreadyMade: number; readonly closedMonth: number; readonly billIds: readonly string[] };
+type TemplateRun = {
+  readonly alreadyMade: number;
+  readonly closedMonth: number;
+  readonly billIds: readonly string[];
+};
 
 /** One template's due runs, in one transaction with the template locked: its counts only count when it commits. */
 async function runOneTemplate(ctx: DomainContext, id: string, today: string): Promise<TemplateRun> {
@@ -378,20 +501,30 @@ async function runOneTemplate(ctx: DomainContext, id: string, today: string): Pr
     );
     const template = found.rows[0];
     if (!template) return { alreadyMade, closedMonth, billIds };
-    const rule: CadenceRule = { cadence: template.cadence, weekday: template.weekday, dayOfMonth: template.day_of_month, lastDay: template.last_day, monthOfQuarter: template.month_of_quarter };
+    const rule: CadenceRule = {
+      cadence: template.cadence,
+      weekday: template.weekday,
+      dayOfMonth: template.day_of_month,
+      lastDay: template.last_day,
+      monthOfQuarter: template.month_of_quarter,
+    };
     const runs = dueRuns(rule, template.next_run_date, today, template.end_date);
     const lines = await tx.execute<{ description: string; account_id: string; amount: string }>(
       sql`select description, account_id, amount_cents::text as amount from ledger.recurring_bill_lines
            where org_id = ${ctx.orgId}::uuid and recurring_bill_id = ${id}::uuid order by position`,
     );
     for (const runDate of runs.dates) {
-      const closed = await tx.execute(sql`select ledger.closed_month_of(${ctx.orgId}::uuid, ${runDate}::date) is not null as closed`);
+      const closed = await tx.execute(
+        sql`select ledger.closed_month_of(${ctx.orgId}::uuid, ${runDate}::date) is not null as closed`,
+      );
       if ((closed.rows[0] as { closed?: boolean } | undefined)?.closed) {
         closedMonth += 1;
         continue;
       }
       const sourceRef = runRef(id, runDate);
-      const made = await tx.execute(sql`select 1 from ledger.bills where org_id = ${ctx.orgId}::uuid and source = 'recurring' and source_ref = ${sourceRef} limit 1`);
+      const made = await tx.execute(
+        sql`select 1 from ledger.bills where org_id = ${ctx.orgId}::uuid and source = 'recurring' and source_ref = ${sourceRef} limit 1`,
+      );
       if (made.rows.length > 0) {
         alreadyMade += 1;
         continue;
@@ -406,22 +539,45 @@ async function runOneTemplate(ctx: DomainContext, id: string, today: string): Pr
           billDate: runDate,
           dueDate: null,
           termsId: template.terms_id,
-          memo: template.memo ? `${template.memo}\nMade by the recurring bill ${template.name}.` : `Made by the recurring bill ${template.name}.`,
-          lines: lines.rows.map((line) => ({ description: line.description, accountId: line.account_id, quantity: null, unitPrice: null, amountCents: BigInt(line.amount) })),
+          memo: template.memo
+            ? `${template.memo}\nMade by the recurring bill ${template.name}.`
+            : `Made by the recurring bill ${template.name}.`,
+          lines: lines.rows.map((line) => ({
+            description: line.description,
+            accountId: line.account_id,
+            quantity: null,
+            unitPrice: null,
+            amountCents: BigInt(line.amount),
+          })),
         },
         // A draft only: never approved on entry, the same vendor and amount each month is expected.
-        { draftOnly: true, allowDuplicate: true, source: 'recurring', sourceRef, isSample: template.is_sample },
+        {
+          draftOnly: true,
+          allowDuplicate: true,
+          source: 'recurring',
+          sourceRef,
+          isSample: template.is_sample,
+        },
       );
-      await logActivity(tx, ctx, { verb: 'recurring_bill.ran', entityType: 'recurring_bill', entityId: id, after: { billId: saved.id, number: saved.number, runDate } });
+      await logActivity(tx, ctx, {
+        verb: 'recurring_bill.ran',
+        entityType: 'recurring_bill',
+        entityId: id,
+        after: { billId: saved.id, number: saved.number, runDate },
+      });
       billIds.push(saved.id);
     }
-    await tx.execute(sql`update ledger.recurring_bills set next_run_date = ${runs.next}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await tx.execute(
+      sql`update ledger.recurring_bills set next_run_date = ${runs.next}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
+    );
     return { alreadyMade, closedMonth, billIds };
   });
 }
 
 /** "Make due bills now" on the recurring bills list: the same run the tick does, for today. */
-export const runRecurringBillsNow = scoped(async function runRecurringBillsNow(ctx: DomainContext): Promise<RecurringBillRunResult> {
+export const runRecurringBillsNow = scoped(async function runRecurringBillsNow(
+  ctx: DomainContext,
+): Promise<RecurringBillRunResult> {
   await requireRight(ctx, 'bill:enter');
   try {
     return await makeDueRecurringBills(ctx, await orgToday(ctx));

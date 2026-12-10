@@ -24,12 +24,16 @@ interface SelectionCommandsState {
 
 export const useSelectionCommands = create<SelectionCommandsState>(() => ({ heading: null, commands: [] }));
 
-export function useRegisterSelectionCommands(heading: string | null, commands: readonly SelectionCommand[]): void {
+export function useRegisterSelectionCommands(
+  heading: string | null,
+  commands: readonly SelectionCommand[],
+): void {
   useEffect(() => {
     if (!heading) return undefined;
     useSelectionCommands.setState({ heading, commands });
     return () => {
-      if (useSelectionCommands.getState().commands === commands) useSelectionCommands.setState({ heading: null, commands: [] });
+      if (useSelectionCommands.getState().commands === commands)
+        useSelectionCommands.setState({ heading: null, commands: [] });
     };
   }, [heading, commands]);
 }

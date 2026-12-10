@@ -2,15 +2,7 @@
 /** Small CRM building blocks: cards, stage pills, user chips, error blocks. KPI tiles are the shared StatTile. */
 import type { ReactNode } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
-import {
-  Avatar,
-  Button,
-  Skeleton,
-  StatusPill,
-  cn,
-  labelColorStyle,
-  toLabelColor,
-} from '@/components/ui';
+import { Avatar, Button, Skeleton, StatusPill, cn, labelColorStyle, toLabelColor } from '@/components/ui';
 import { errorMessage } from '@/lib/hooks/cache';
 import type { CrmLabelDto, CrmUserDto } from '@/server/services/crm-contracts';
 
@@ -39,7 +31,10 @@ export function CrmCard({
       id={id}
       aria-labelledby={headingId}
       data-testid={testId}
-      className={cn('flex min-w-0 flex-col rounded-lg border border-border-subtle bg-panel shadow-xs', className)}
+      className={cn(
+        'flex min-w-0 flex-col rounded-lg border border-border-subtle bg-panel shadow-xs',
+        className,
+      )}
     >
       <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-2.5 sm:px-5">
         <div className="min-w-0">
@@ -55,9 +50,21 @@ export function CrmCard({
   );
 }
 
-export function StagePill({ label, className }: { readonly label: CrmLabelDto | null; readonly className?: string }) {
+export function StagePill({
+  label,
+  className,
+}: {
+  readonly label: CrmLabelDto | null;
+  readonly className?: string;
+}) {
   if (!label) return <span className={cn('text-sm text-fg-muted', className)}>No stage</span>;
-  return <StatusPill label={label.name} color={toLabelColor(label.color)} className={cn('min-w-0 max-w-40', className)} />;
+  return (
+    <StatusPill
+      label={label.name}
+      color={toLabelColor(label.color)}
+      className={cn('min-w-0 max-w-40', className)}
+    />
+  );
 }
 
 /** Soft label chip (tags, health) — tinted surface with AA text in both themes. */
@@ -73,7 +80,13 @@ export function SoftLabel({ label }: { readonly label: CrmLabelDto }) {
   );
 }
 
-export function UserChip({ user, size = 'sm' }: { readonly user: CrmUserDto | null; readonly size?: 'xs' | 'sm' }) {
+export function UserChip({
+  user,
+  size = 'sm',
+}: {
+  readonly user: CrmUserDto | null;
+  readonly size?: 'xs' | 'sm';
+}) {
   if (!user) return <span className="text-sm text-fg-muted">Unassigned</span>;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -97,7 +110,10 @@ export function ErrorBlock({
   return (
     <div
       role="alert"
-      className={cn('flex flex-col items-start gap-3 rounded-lg border border-danger-subtle bg-danger-subtle/40 p-4', className)}
+      className={cn(
+        'flex flex-col items-start gap-3 rounded-lg border border-danger-subtle bg-danger-subtle/40 p-4',
+        className,
+      )}
     >
       <div className="flex items-start gap-2">
         <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger-text" />
@@ -161,13 +177,24 @@ export function Radio({
           checked ? 'border-primary bg-primary' : 'border-border-strong',
         )}
       >
-        <span className={cn('size-1.5 rounded-full bg-primary-fg transition-transform duration-[var(--duration-fast)]', checked ? 'scale-100' : 'scale-0')} />
+        <span
+          className={cn(
+            'size-1.5 rounded-full bg-primary-fg transition-transform duration-[var(--duration-fast)]',
+            checked ? 'scale-100' : 'scale-0',
+          )}
+        />
       </span>
     </span>
   );
 }
 
-export function CardSkeleton({ rows = 4, height = 32 }: { readonly rows?: number; readonly height?: number }) {
+export function CardSkeleton({
+  rows = 4,
+  height = 32,
+}: {
+  readonly rows?: number;
+  readonly height?: number;
+}) {
   return (
     <div className="flex flex-col gap-2" data-skeleton>
       {Array.from({ length: rows }, (_, index) => (

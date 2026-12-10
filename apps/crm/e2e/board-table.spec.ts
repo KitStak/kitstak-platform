@@ -21,11 +21,22 @@ async function openDeals(page: Page) {
 async function axeViolations(page: Page) {
   await page.addScriptTag({ path: path.resolve('node_modules/axe-core/axe.min.js') });
   return page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run: (ctx: unknown) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }> } }).axe;
+    const axe = (
+      window as unknown as {
+        axe: {
+          run: (
+            ctx: unknown,
+          ) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }>;
+        };
+      }
+    ).axe;
     const result = await axe.run('[data-testid="board-table-root"]');
     return result.violations
       .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
-      .map((violation) => `${violation.impact} ${violation.id} x${violation.nodes.length} ${violation.nodes[0]?.target.join(' ')}`);
+      .map(
+        (violation) =>
+          `${violation.impact} ${violation.id} x${violation.nodes.length} ${violation.nodes[0]?.target.join(' ')}`,
+      );
   });
 }
 

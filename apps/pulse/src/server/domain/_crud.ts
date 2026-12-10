@@ -28,14 +28,32 @@ export type SoftTable =
   | 'saved_views';
 
 /** Marks a live row deleted. Throws NOT_FOUND when there is no live row. */
-export const softDeleteRow = scoped(async function softDeleteRow(executor: Executor, orgId: string, table: SoftTable, id: string, what: string): Promise<void> {
-  const found = await rows(executor, sql`UPDATE pulse.${sql.raw(table)} SET deleted_at = now(), updated_at = now() WHERE org_id = ${orgId} AND id = ${id} AND deleted_at IS NULL RETURNING id`);
+export const softDeleteRow = scoped(async function softDeleteRow(
+  executor: Executor,
+  orgId: string,
+  table: SoftTable,
+  id: string,
+  what: string,
+): Promise<void> {
+  const found = await rows(
+    executor,
+    sql`UPDATE pulse.${sql.raw(table)} SET deleted_at = now(), updated_at = now() WHERE org_id = ${orgId} AND id = ${id} AND deleted_at IS NULL RETURNING id`,
+  );
   if (found.length === 0) throw notFound(what);
 }, 1);
 
 /** Brings a deleted row back. Throws NOT_FOUND when there is no deleted row. */
-export const restoreRow = scoped(async function restoreRow(executor: Executor, orgId: string, table: SoftTable, id: string, what: string): Promise<void> {
-  const found = await rows(executor, sql`UPDATE pulse.${sql.raw(table)} SET deleted_at = NULL, updated_at = now() WHERE org_id = ${orgId} AND id = ${id} AND deleted_at IS NOT NULL RETURNING id`);
+export const restoreRow = scoped(async function restoreRow(
+  executor: Executor,
+  orgId: string,
+  table: SoftTable,
+  id: string,
+  what: string,
+): Promise<void> {
+  const found = await rows(
+    executor,
+    sql`UPDATE pulse.${sql.raw(table)} SET deleted_at = NULL, updated_at = now() WHERE org_id = ${orgId} AND id = ${id} AND deleted_at IS NOT NULL RETURNING id`,
+  );
   if (found.length === 0) throw notFound(what);
 }, 1);
 
@@ -52,9 +70,19 @@ export function codeFromName(name: string, max = 16): string {
 }
 
 /** First free code for a table with a live unique `lower(code)` key: CODE, CODE-2, CODE-3. */
-export const freeCode = scoped(async function freeCode(executor: Executor, orgId: string, table: 'clients' | 'job_types' | 'labor_classes' | 'vas_services' | 'sites', wanted: string): Promise<string> {
+export const freeCode = scoped(async function freeCode(
+  executor: Executor,
+  orgId: string,
+  table: 'clients' | 'job_types' | 'labor_classes' | 'vas_services' | 'sites',
+  wanted: string,
+): Promise<string> {
   const taken = new Set(
-    (await rows<{ code: string }>(executor, sql`SELECT lower(code) AS code FROM pulse.${sql.raw(table)} WHERE org_id = ${orgId} AND deleted_at IS NULL AND lower(code) LIKE ${`${wanted.toLowerCase()}%`}`)).map((row) => row.code),
+    (
+      await rows<{ code: string }>(
+        executor,
+        sql`SELECT lower(code) AS code FROM pulse.${sql.raw(table)} WHERE org_id = ${orgId} AND deleted_at IS NULL AND lower(code) LIKE ${`${wanted.toLowerCase()}%`}`,
+      )
+    ).map((row) => row.code),
   );
   if (!taken.has(wanted.toLowerCase())) return wanted;
   for (let n = 2; n < 10_000; n += 1) {

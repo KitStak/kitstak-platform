@@ -13,11 +13,27 @@ const PROJECT = '00000000-0000-4000-8000-0000000000f1';
 
 vi.mock('@/server/integrations/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/integrations/projects')>();
-  const project: PmProject = { id: PROJECT, key: 'OPS', name: 'Ops project', status: 'active', health: 'on_track', dueDate: null, coreCustomerId: null, crmItemId: null, percentDone: null, path: '/p/OPS' };
+  const project: PmProject = {
+    id: PROJECT,
+    key: 'OPS',
+    name: 'Ops project',
+    status: 'active',
+    health: 'on_track',
+    dueDate: null,
+    coreCustomerId: null,
+    crmItemId: null,
+    percentDone: null,
+    path: '/p/OPS',
+  };
   return {
     ...real,
     getProjects: async (_ctx: unknown, ids: readonly string[]) => (ids.includes(PROJECT) ? [project] : []),
-    projectTimeByDay: async (_ctx: unknown, _ids: readonly string[], _tz: string, options: { throwOnError?: boolean } = {}) => {
+    projectTimeByDay: async (
+      _ctx: unknown,
+      _ids: readonly string[],
+      _tz: string,
+      options: { throwOnError?: boolean } = {},
+    ) => {
       if (fake.fail) {
         if (options.throwOnError) throw new Error('Projects did not answer');
         return [];
@@ -43,7 +59,12 @@ describe.skipIf(!ready)('project time that was deleted in Projects', () => {
     owner = await org.member('owner', 'Projects Owner');
     const client = await createClient(owner, { name: 'Projects Client' });
     const job = await createJob(owner, { name: 'Project job', clientId: client.id, status: 'active' });
-    await addJobLink(owner, job.id, { targetType: 'pm_project', targetId: PROJECT, title: 'Ops project', importsTime: true });
+    await addJobLink(owner, job.id, {
+      targetType: 'pm_project',
+      targetId: PROJECT,
+      title: 'Ops project',
+      importsTime: true,
+    });
   }, 60_000);
   afterAll(async () => {
     await org?.destroy();

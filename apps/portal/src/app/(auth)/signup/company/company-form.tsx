@@ -27,7 +27,8 @@ export function CompanyForm({ firstName, email }: { readonly firstName: string; 
 
   useEffect(() => {
     // Desktop only: on a phone the keyboard would cover the page before it is read.
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.current?.focus({ preventScroll: true });
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      input.current?.focus({ preventScroll: true });
   }, []);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -70,9 +71,19 @@ export function CompanyForm({ firstName, email }: { readonly firstName: string; 
       <AuthHeading
         eyebrow={<StepEyebrow step={1} total={2} label="Your organization" />}
         title="Name your organization"
-        subtitle={firstName ? `Good to meet you, ${firstName}. What is your company or team called?` : 'What is your company or team called?'}
+        subtitle={
+          firstName
+            ? `Good to meet you, ${firstName}. What is your company or team called?`
+            : 'What is your company or team called?'
+        }
       />
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" data-testid="company-form" aria-busy={busy}>
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+        data-testid="company-form"
+        aria-busy={busy}
+      >
         {formError ? <FormAlert>{formError}</FormAlert> : null}
         <Field label="Company or team" error={fieldError} hint="You can change this later.">
           {({ inputId, describedBy, invalid }) => (
@@ -103,7 +114,11 @@ export function CompanyForm({ firstName, email }: { readonly firstName: string; 
       </form>
       <p className="mt-7 text-center text-base text-fg-secondary">
         Signed in as <EmailText email={email} className="font-medium text-fg" after="." />{' '}
-        <button type="button" onClick={onSignOut} className={`${TAP_BUTTON} font-semibold text-fg-link hover:underline`}>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className={`${TAP_BUTTON} font-semibold text-fg-link hover:underline`}
+        >
           Sign out
         </button>
       </p>

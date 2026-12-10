@@ -34,10 +34,24 @@ export interface FoundPeriod {
 /** The period a question gets when it names none. */
 export const DEFAULT_PERIOD_WORDS = 'this month';
 
-const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const MONTH_NAMES = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Full names, three letter forms, and "sept". */
-const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MONTH =
+  '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 /** A year standing alone: not part of a longer number, a code or a job number such as J-2025. */
 const YEAR = '(20\\d{2})';
 const BEFORE = '(?<![\\w-])';
@@ -60,7 +74,10 @@ function addDays(day: Day, count: number): Date {
 
 /** Month `month` (1 to 12, or outside it: 0 is December of the year before) of `year`, whole. */
 function wholeMonths(year: number, month: number, count = 1): Period {
-  return { from: iso(new Date(Date.UTC(year, month - 1, 1))), to: iso(new Date(Date.UTC(year, month - 1 + count, 0))) };
+  return {
+    from: iso(new Date(Date.UTC(year, month - 1, 1))),
+    to: iso(new Date(Date.UTC(year, month - 1 + count, 0))),
+  };
 }
 
 function quarterOf(month: number): number {
@@ -81,12 +98,19 @@ function latestYearOfMonth(month: number, today: Day): number {
 }
 
 /** `nameLike`: the words could be part of a name, so they count only where a period stands (see the top). */
-type Rule = readonly [pattern: string, read: (match: RegExpExecArray, today: Day) => Period, nameLike?: boolean];
+type Rule = readonly [
+  pattern: string,
+  read: (match: RegExpExecArray, today: Day) => Period,
+  nameLike?: boolean,
+];
 
 function relative(unit: string, back: number, today: Day): Period {
   if (unit === 'week') {
     const sinceMonday = (toDate(today).getUTCDay() + 6) % 7;
-    return { from: iso(addDays(today, -sinceMonday - back * 7)), to: iso(addDays(today, 6 - sinceMonday - back * 7)) };
+    return {
+      from: iso(addDays(today, -sinceMonday - back * 7)),
+      to: iso(addDays(today, 6 - sinceMonday - back * 7)),
+    };
   }
   if (unit === 'month') return wholeMonths(today.year, today.month - back);
   if (unit === 'quarter') return wholeMonths(today.year, (quarterOf(today.month) - 1 - back) * 3 + 1, 3);
@@ -113,8 +137,14 @@ const RULES: readonly Rule[] = [
     },
     true,
   ],
-  [`${LEAD}(this|last)\\s+(week|month|quarter|year)`, (m, today) => relative(m[2]!, m[1] === 'last' ? 1 : 0, today)],
-  [`(?:year\\s+to\\s+date|ytd)`, (_m, today) => ({ from: wholeMonths(today.year, 1).from, to: iso(toDate(today)) })],
+  [
+    `${LEAD}(this|last)\\s+(week|month|quarter|year)`,
+    (m, today) => relative(m[2]!, m[1] === 'last' ? 1 : 0, today),
+  ],
+  [
+    `(?:year\\s+to\\s+date|ytd)`,
+    (_m, today) => ({ from: wholeMonths(today.year, 1).from, to: iso(toDate(today)) }),
+  ],
   [
     `${LEAD}(?:the\\s+)?(?:last|past)\\s+([1-9]\\d{0,2})\\s+days`,
     (m, today) => ({ from: iso(addDays(today, 1 - Math.max(1, Number(m[1])))), to: iso(toDate(today)) }),
@@ -139,16 +169,22 @@ const ONLY_AN_ENDING = /^[\s?.!]*(?:please)?[\s?.!]*$/;
 
 function standsAsPeriod(clean: string, match: RegExpMatchArray): boolean {
   const start = match.index ?? 0;
-  return start === 0 || PERIOD_LEAD.test(match[0]) || ONLY_AN_ENDING.test(clean.slice(start + match[0].length));
+  return (
+    start === 0 || PERIOD_LEAD.test(match[0]) || ONLY_AN_ENDING.test(clean.slice(start + match[0].length))
+  );
 }
 
 /** The first period named in `text`, and the text without those words. Null when it names none. */
 export function parsePeriod(text: string, today: Day): FoundPeriod | null {
   const clean = text.toLowerCase().replace(/\s+/g, ' ').trim();
   for (const [pattern, read, nameLike] of RULES) {
-    const match = [...clean.matchAll(new RegExp(`${BEFORE}${pattern}${AFTER}`, 'g'))].find((found) => !nameLike || standsAsPeriod(clean, found));
+    const match = [...clean.matchAll(new RegExp(`${BEFORE}${pattern}${AFTER}`, 'g'))].find(
+      (found) => !nameLike || standsAsPeriod(clean, found),
+    );
     if (!match) continue;
-    const rest = `${clean.slice(0, match.index)} ${clean.slice(match.index + match[0].length)}`.replace(/\s+/g, ' ').trim();
+    const rest = `${clean.slice(0, match.index)} ${clean.slice(match.index + match[0].length)}`
+      .replace(/\s+/g, ' ')
+      .trim();
     return { period: read(match, today), rest };
   }
   return null;

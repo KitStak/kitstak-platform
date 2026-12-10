@@ -8,7 +8,17 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
-import { Button, Combobox, ConfirmDialog, Field, GridSelect, Input, IsoDatePicker, Textarea, toast } from '@/components/ui';
+import {
+  Button,
+  Combobox,
+  ConfirmDialog,
+  Field,
+  GridSelect,
+  Input,
+  IsoDatePicker,
+  Textarea,
+  toast,
+} from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { openInvoicesAction, recordPaymentAction } from '@/server/actions/collections';
 import type { OpenInvoiceOption, PaymentFormData } from '@/server/domain/payment-reads';
@@ -23,14 +33,31 @@ type Errors = Readonly<Record<string, string>>;
 const ZERO = BigInt(0);
 
 export function rowsFor(invoices: readonly OpenInvoiceOption[], amount: bigint | null): ApplyRow[] {
-  const split = suggestAllocation(amount ?? ZERO, invoices.map((row) => ({ id: row.id, number: row.number, dueDate: row.dueDate, balanceCents: BigInt(row.balanceCents), disputedCents: BigInt(row.disputedCents) })));
+  const split = suggestAllocation(
+    amount ?? ZERO,
+    invoices.map((row) => ({
+      id: row.id,
+      number: row.number,
+      dueDate: row.dueDate,
+      balanceCents: BigInt(row.balanceCents),
+      disputedCents: BigInt(row.disputedCents),
+    })),
+  );
   return invoices.map((invoice) => {
     const applied = split.applications.find((app) => app.invoiceId === invoice.id)?.amountCents ?? ZERO;
     return { invoice, amount: applied > ZERO ? centsToInput(applied) : '' };
   });
 }
 
-export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { readonly data: PaymentFormData; readonly initialCustomerId: string | null; readonly focusInvoiceId: string | null }) {
+export function PaymentForm({
+  data,
+  initialCustomerId,
+  focusInvoiceId,
+}: {
+  readonly data: PaymentFormData;
+  readonly initialCustomerId: string | null;
+  readonly focusInvoiceId: string | null;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [loading, startLoading] = useTransition();
@@ -39,7 +66,9 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
   const [method, setMethod] = useState<PaymentMethod>('check');
   const [reference, setReference] = useState('');
   const focus = data.invoices.find((row) => row.id === focusInvoiceId) ?? null;
-  const [amount, setAmount] = useState(() => (focus ? centsToInput(BigInt(focus.balanceCents) - BigInt(focus.disputedCents)) : ''));
+  const [amount, setAmount] = useState(() =>
+    focus ? centsToInput(BigInt(focus.balanceCents) - BigInt(focus.disputedCents)) : '',
+  );
   const [depositTo, setDepositTo] = useState<string | undefined>(data.depositAccounts[0]?.id);
   const [memo, setMemo] = useState('');
   const [invoices, setInvoices] = useState<readonly OpenInvoiceOption[]>(data.invoices);
@@ -50,7 +79,10 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
 
   const amountCents = parseMoney(amount);
   const rows = useMemo(() => typedRows ?? rowsFor(invoices, amountCents), [typedRows, invoices, amountCents]);
-  const applied = useMemo(() => rows.reduce((sum, row) => sum + (parseMoney(row.amount || '0') ?? ZERO), ZERO), [rows]);
+  const applied = useMemo(
+    () => rows.reduce((sum, row) => sum + (parseMoney(row.amount || '0') ?? ZERO), ZERO),
+    [rows],
+  );
   const left = amountCents === null ? null : amountCents - applied;
   const customer = data.customers.find((row) => row.id === customerId) ?? null;
 
@@ -73,12 +105,15 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
     const next: Record<string, string> = {};
     if (!customerId) next.customerId = 'Pick who paid.';
     if (amountCents === null || amountCents <= ZERO) next.amount = 'Type the amount received, like 1,250.00.';
-    if (left !== null && left < ZERO) next.applications = `The split is ${formatCents(-left)} more than the payment. Lower an amount.`;
+    if (left !== null && left < ZERO)
+      next.applications = `The split is ${formatCents(-left)} more than the payment. Lower an amount.`;
     rows.forEach((row, index) => {
       const cents = row.amount.trim() === '' ? ZERO : parseMoney(row.amount);
       if (cents === null || cents < ZERO) next[`applications.${index}.amount`] = 'Type an amount.';
-      else if (cents > BigInt(row.invoice.balanceCents)) next[`applications.${index}.amount`] = `At most ${formatCents(row.invoice.balanceCents)}.`;
-      if (cents !== null && cents > ZERO && row.invoice.issueDate > receivedOn) next[`applications.${index}.amount`] = 'This invoice is dated after the payment.';
+      else if (cents > BigInt(row.invoice.balanceCents))
+        next[`applications.${index}.amount`] = `At most ${formatCents(row.invoice.balanceCents)}.`;
+      if (cents !== null && cents > ZERO && row.invoice.issueDate > receivedOn)
+        next[`applications.${index}.amount`] = 'This invoice is dated after the payment.';
     });
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -94,7 +129,9 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
         amount,
         depositToAccountId: depositTo ?? null,
         memo,
-        applications: rows.filter((row) => row.amount.trim() !== '').map((row) => ({ invoiceId: row.invoice.id, amount: row.amount })),
+        applications: rows
+          .filter((row) => row.amount.trim() !== '')
+          .map((row) => ({ invoiceId: row.invoice.id, amount: row.amount })),
       });
       setConfirming(false);
       if (!result.ok) {
@@ -134,27 +171,89 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
                   placeholder="Pick a customer"
                   searchPlaceholder="Search customers"
                   emptyMessage="No customer by that name."
-                  options={data.customers.map((row) => ({ value: row.id, label: row.name, description: row.openCount > 0 ? `${formatCents(row.openCents)} open on ${row.openCount} ${row.openCount === 1 ? 'invoice' : 'invoices'}` : 'Nothing open', keywords: [row.code] }))}
+                  options={data.customers.map((row) => ({
+                    value: row.id,
+                    label: row.name,
+                    description:
+                      row.openCount > 0
+                        ? `${formatCents(row.openCents)} open on ${row.openCount} ${row.openCount === 1 ? 'invoice' : 'invoices'}`
+                        : 'Nothing open',
+                    keywords: [row.code],
+                  }))}
                   aria-label="Customer"
                 />
               )}
             </Field>
-            <Field label="Amount received" required error={errors.amount} hint="The full amount on the check or transfer.">
+            <Field
+              label="Amount received"
+              required
+              error={errors.amount}
+              hint="The full amount on the check or transfer."
+            >
               {({ inputId, invalid, describedBy }) => (
-                <Input id={inputId} invalid={invalid} aria-describedby={describedBy} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" className="text-right tabular-nums" data-testid="payment-amount" autoFocus={Boolean(initialCustomerId)} />
+                <Input
+                  id={inputId}
+                  invalid={invalid}
+                  aria-describedby={describedBy}
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  placeholder="0.00"
+                  className="text-right tabular-nums"
+                  data-testid="payment-amount"
+                  autoFocus={Boolean(initialCustomerId)}
+                />
               )}
             </Field>
             <Field label="Date received" required error={errors.receivedOn}>
-              {({ inputId }) => <IsoDatePicker id={inputId} value={receivedOn} onChange={(value) => value && setReceivedOn(value)} />}
+              {({ inputId }) => (
+                <IsoDatePicker
+                  id={inputId}
+                  value={receivedOn}
+                  onChange={(value) => value && setReceivedOn(value)}
+                />
+              )}
             </Field>
             <Field label="How they paid">
-              {({ inputId }) => <GridSelect id={inputId} value={method} onValueChange={(value) => setMethod(value as PaymentMethod)} options={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))} aria-label="How they paid" />}
+              {({ inputId }) => (
+                <GridSelect
+                  id={inputId}
+                  value={method}
+                  onValueChange={(value) => setMethod(value as PaymentMethod)}
+                  options={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))}
+                  aria-label="How they paid"
+                />
+              )}
             </Field>
-            <Field label={method === 'check' ? 'Check number' : 'Reference'} hint="Optional. It helps when you match the bank later.">
-              {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} />}
+            <Field
+              label={method === 'check' ? 'Check number' : 'Reference'}
+              hint="Optional. It helps when you match the bank later."
+            >
+              {({ inputId, describedBy }) => (
+                <Input
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  maxLength={100}
+                />
+              )}
             </Field>
-            <Field label="Where the money went" error={errors.depositTo} hint="Most checks wait to be deposited together. Pick the bank when it went straight in.">
-              {({ inputId, describedBy }) => <GridSelect id={inputId} aria-describedby={describedBy} value={depositTo} onValueChange={setDepositTo} options={data.depositAccounts.map((row) => ({ value: row.id, label: row.label }))} aria-label="Where the money went" />}
+            <Field
+              label="Where the money went"
+              error={errors.depositTo}
+              hint="Most checks wait to be deposited together. Pick the bank when it went straight in."
+            >
+              {({ inputId, describedBy }) => (
+                <GridSelect
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={depositTo}
+                  onValueChange={setDepositTo}
+                  options={data.depositAccounts.map((row) => ({ value: row.id, label: row.label }))}
+                  aria-label="Where the money went"
+                />
+              )}
             </Field>
           </div>
         </Panel>
@@ -181,20 +280,37 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
           ) : loading ? (
             <p className="p-4 text-sm text-fg-secondary">Loading their open invoices.</p>
           ) : invoices.length === 0 ? (
-            <p className="p-4 text-sm text-fg-secondary">{customer?.name ?? 'This customer'} has nothing open. The whole payment is kept as their credit, to apply when you send the next invoice.</p>
+            <p className="p-4 text-sm text-fg-secondary">
+              {customer?.name ?? 'This customer'} has nothing open. The whole payment is kept as their credit,
+              to apply when you send the next invoice.
+            </p>
           ) : (
             <ApplyGrid
               rows={rows}
               errors={errors}
-              onChange={(index, value) => setTypedRows(rows.map((row, at) => (at === index ? { ...row, amount: value } : row)))}
+              onChange={(index, value) =>
+                setTypedRows(rows.map((row, at) => (at === index ? { ...row, amount: value } : row)))
+              }
             />
           )}
-          {errors.applications ? <p className="px-4 pb-3 text-xs font-medium text-danger-text" role="alert">{errors.applications}</p> : null}
+          {errors.applications ? (
+            <p className="px-4 pb-3 text-xs font-medium text-danger-text" role="alert">
+              {errors.applications}
+            </p>
+          ) : null}
         </Panel>
 
         <Panel title="Note">
           <Field label="Note for your team" hint="Optional. Not sent to the customer.">
-            {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} value={memo} onChange={(event) => setMemo(event.target.value)} rows={2} />}
+            {({ inputId, describedBy }) => (
+              <Textarea
+                id={inputId}
+                aria-describedby={describedBy}
+                value={memo}
+                onChange={(event) => setMemo(event.target.value)}
+                rows={2}
+              />
+            )}
           </Field>
         </Panel>
       </div>
@@ -203,17 +319,24 @@ export function PaymentForm({ data, initialCustomerId, focusInvoiceId }: { reado
         <Panel title="What happens">
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
             <dt className="text-fg-secondary">Received</dt>
-            <dd className="text-right tabular-nums">{amountCents ? formatCents(amountCents) : formatCents(0)}</dd>
+            <dd className="text-right tabular-nums">
+              {amountCents ? formatCents(amountCents) : formatCents(0)}
+            </dd>
             <dt className="text-fg-secondary">Applied to invoices</dt>
             <dd className="text-right tabular-nums" data-testid="applied-total">
               {formatCents(applied)}
             </dd>
             <dt className="font-semibold text-fg">Kept as their credit</dt>
-            <dd className={`text-right font-semibold tabular-nums ${left !== null && left < ZERO ? 'text-danger-text' : ''}`} data-testid="unapplied-total">
+            <dd
+              className={`text-right font-semibold tabular-nums ${left !== null && left < ZERO ? 'text-danger-text' : ''}`}
+              data-testid="unapplied-total"
+            >
               {left === null ? formatCents(0) : formatCents(left)}
             </dd>
           </dl>
-          <p className="mt-3 text-xs text-fg-muted">A credit shows on the customer and in Collections. Apply it to a later invoice, or pay it back.</p>
+          <p className="mt-3 text-xs text-fg-muted">
+            A credit shows on the customer and in Collections. Apply it to a later invoice, or pay it back.
+          </p>
           <div className="mt-4 flex flex-col gap-2">
             <Button type="submit" fullWidth loading={pending} data-testid="record-payment">
               Record payment

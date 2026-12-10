@@ -260,7 +260,10 @@ export function useMarkRead() {
             onUndo: async () => {
               const changed = await pendingIds.promise;
               for (let index = 0; index < changed.length; index += UNDO_BATCH) {
-                await mutation.mutateAsync({ ids: changed.slice(index, index + UNDO_BATCH), read: !input.read });
+                await mutation.mutateAsync({
+                  ids: changed.slice(index, index + UNDO_BATCH),
+                  read: !input.read,
+                });
               }
             },
           },
@@ -362,42 +365,45 @@ function reinsert(queryClient: QueryClient, positions: readonly RowPosition[], e
 export function useDeleteNotification() {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
-  return useCallback((entry: NotificationDto) => {
-    const positions = positionsOf(queryClient, orgId, entry.id);
-    patchFeeds(queryClient, orgId, (row) => (row.id === entry.id ? null : row));
-    const before = currentUnread(queryClient, orgId);
-    if (before !== null && !entry.readAt) setUnreadEverywhere(queryClient, orgId, Math.max(0, before - 1));
+  return useCallback(
+    (entry: NotificationDto) => {
+      const positions = positionsOf(queryClient, orgId, entry.id);
+      patchFeeds(queryClient, orgId, (row) => (row.id === entry.id ? null : row));
+      const before = currentUnread(queryClient, orgId);
+      if (before !== null && !entry.readAt) setUnreadEverywhere(queryClient, orgId, Math.max(0, before - 1));
 
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const commit = () => {
-      if (!pendingDeletes.has(entry.id)) return;
-      pendingDeletes.delete(entry.id);
-      if (timer) clearTimeout(timer);
-      apiRequest<{ id: string; unreadCount: number }>(`/notifications/${entry.id}`, {
-        orgId,
-        method: 'DELETE',
-        keepalive: true,
-      })
-        .then((result) => setUnreadEverywhere(queryClient, orgId, result.unreadCount))
-        .catch((error: unknown) => {
-          reinsert(queryClient, positions, entry);
-          void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot(orgId) });
-          toastError(error, 'Could not delete the notification');
-        });
-    };
-    pendingDeletes.set(entry.id, commit);
-    timer = setTimeout(commit, DELETE_DELAY_MS);
-    toast.undo('Notification deleted', {
-      duration: DELETE_DELAY_MS,
-      onUndo: () => {
-        if (!pendingDeletes.delete(entry.id)) return;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const commit = () => {
+        if (!pendingDeletes.has(entry.id)) return;
+        pendingDeletes.delete(entry.id);
         if (timer) clearTimeout(timer);
-        reinsert(queryClient, positions, entry);
-        const now = currentUnread(queryClient, orgId);
-        if (now !== null && !entry.readAt) setUnreadEverywhere(queryClient, orgId, now + 1);
-      },
-    });
-  }, [orgId, queryClient]);
+        apiRequest<{ id: string; unreadCount: number }>(`/notifications/${entry.id}`, {
+          orgId,
+          method: 'DELETE',
+          keepalive: true,
+        })
+          .then((result) => setUnreadEverywhere(queryClient, orgId, result.unreadCount))
+          .catch((error: unknown) => {
+            reinsert(queryClient, positions, entry);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot(orgId) });
+            toastError(error, 'Could not delete the notification');
+          });
+      };
+      pendingDeletes.set(entry.id, commit);
+      timer = setTimeout(commit, DELETE_DELAY_MS);
+      toast.undo('Notification deleted', {
+        duration: DELETE_DELAY_MS,
+        onUndo: () => {
+          if (!pendingDeletes.delete(entry.id)) return;
+          if (timer) clearTimeout(timer);
+          reinsert(queryClient, positions, entry);
+          const now = currentUnread(queryClient, orgId);
+          if (now !== null && !entry.readAt) setUnreadEverywhere(queryClient, orgId, now + 1);
+        },
+      });
+    },
+    [orgId, queryClient],
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

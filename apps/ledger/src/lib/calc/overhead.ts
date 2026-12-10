@@ -53,7 +53,12 @@ export interface OverheadRow {
  * total across those months and the average of `average` months (rounded half away from zero).
  * Keys with no amount still get a row when listed in `keys`.
  */
-export function overheadRows(keys: readonly string[], months: readonly string[], average: readonly string[], amounts: readonly OverheadAmount[]): OverheadRow[] {
+export function overheadRows(
+  keys: readonly string[],
+  months: readonly string[],
+  average: readonly string[],
+  amounts: readonly OverheadAmount[],
+): OverheadRow[] {
   const cell = new Map<string, Cents>();
   for (const amount of amounts) {
     const at = `${amount.key}|${amount.month}`;
@@ -70,7 +75,9 @@ export function overheadRows(keys: readonly string[], months: readonly string[],
 
 /** The column totals of some rows: one per month, the grand total and the average. */
 export function overheadTotals(rows: readonly OverheadRow[], monthCount: number): OverheadRow {
-  const byMonth = Array.from({ length: monthCount }, (_, index) => rows.reduce((sum, row) => sum + (row.byMonth[index] ?? ZERO), ZERO));
+  const byMonth = Array.from({ length: monthCount }, (_, index) =>
+    rows.reduce((sum, row) => sum + (row.byMonth[index] ?? ZERO), ZERO),
+  );
   return {
     key: 'total',
     byMonth,

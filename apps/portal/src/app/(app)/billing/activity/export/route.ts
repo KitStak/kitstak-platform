@@ -23,7 +23,11 @@ export async function GET(request: Request): Promise<Response> {
 
   const lines = [['When (UTC)', 'Kind', 'Who', 'What happened'].map(csvCell).join(',')];
   for (const row of rows) {
-    lines.push([row.at.toISOString(), KIND_WORDS[kindOf(row.action)], row.actorLabel, row.summary].map(csvCell).join(','));
+    lines.push(
+      [row.at.toISOString(), KIND_WORDS[kindOf(row.action)], row.actorLabel, row.summary]
+        .map(csvCell)
+        .join(','),
+    );
   }
   const day = context.rt.now().toISOString().slice(0, 10);
   const slug = context.org.slug.replace(/[^a-z0-9-]/gi, '') || 'organization';

@@ -8,8 +8,22 @@
  */
 import { useState } from 'react';
 import { Download, FileUp, RotateCcw, Upload } from 'lucide-react';
-import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, toast } from '@/components/ui';
-import { checkBalanceImportAction, commitBalanceImportAction, undoBalanceImportAction } from '@/server/actions/attendance';
+import {
+  Badge,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  toast,
+} from '@/components/ui';
+import {
+  checkBalanceImportAction,
+  commitBalanceImportAction,
+  undoBalanceImportAction,
+} from '@/server/actions/attendance';
 import type { ImportCheck, ImportRowInput } from '@/server/domain/time-off-balances';
 import type { BalanceImportDto } from '@/server/domain/time-off-balances';
 import { useRun } from '@/features/people/bits';
@@ -27,7 +41,10 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
     const text = await picked.text();
     const { rows, missing } = readBalanceFile(text);
     if (missing.length > 0) {
-      toast.error('Some columns are missing', `The file needs these columns: ${missing.join(', ')}. Download the template to see the layout.`);
+      toast.error(
+        'Some columns are missing',
+        `The file needs these columns: ${missing.join(', ')}. Download the template to see the layout.`,
+      );
       return;
     }
     if (rows.length === 0) {
@@ -35,13 +52,20 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
       return;
     }
     setFile({ name: picked.name, rows });
-    const result = await run('check', () => checkBalanceImportAction({ rows }), { refresh: false, failure: 'Could not check the file' });
+    const result = await run('check', () => checkBalanceImportAction({ rows }), {
+      refresh: false,
+      failure: 'Could not check the file',
+    });
     setCheck(result);
   };
 
   const commit = async () => {
     if (!file) return;
-    const done = await run('commit', () => commitBalanceImportAction({ rows: file.rows, fileName: file.name }), { success: 'Balances saved' });
+    const done = await run(
+      'commit',
+      () => commitBalanceImportAction({ rows: file.rows, fileName: file.name }),
+      { success: 'Balances saved' },
+    );
     if (done) {
       setFile(null);
       setCheck(null);
@@ -54,16 +78,32 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
         <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover focus-within:outline-2 focus-within:outline-focus">
           <Upload aria-hidden className="size-4" />
           Import balances
-          <input type="file" accept=".csv,text/csv,.txt,text/plain" className="sr-only" onChange={(event) => void read(event.target.files?.[0])} data-testid="balance-file" />
+          <input
+            type="file"
+            accept=".csv,text/csv,.txt,text/plain"
+            className="sr-only"
+            onChange={(event) => void read(event.target.files?.[0])}
+            data-testid="balance-file"
+          />
         </label>
-        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(BALANCE_TEMPLATE)}`} download="crew-time-off-balances-template.csv" className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-link hover:underline">
+        <a
+          href={`data:text/csv;charset=utf-8,${encodeURIComponent(BALANCE_TEMPLATE)}`}
+          download="crew-time-off-balances-template.csv"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-link hover:underline"
+        >
           <Download aria-hidden className="size-4" />
           Template
         </a>
-        <span className="text-xs text-fg-secondary">One row per person and kind: employee number, time off code (PTO, SICK), balance hours and the as of date. Mode set or add is optional.</span>
+        <span className="text-xs text-fg-secondary">
+          One row per person and kind: employee number, time off code (PTO, SICK), balance hours and the as of
+          date. Mode set or add is optional.
+        </span>
       </div>
       {check && file ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-border-subtle p-3" data-testid="balance-check">
+        <div
+          className="flex flex-col gap-2 rounded-lg border border-border-subtle p-3"
+          data-testid="balance-check"
+        >
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <FileUp aria-hidden className="size-4 text-icon" />
             <span className="font-medium text-fg">{file.name}</span>
@@ -101,12 +141,28 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
               ))}
             </TableBody>
           </Table>
-          <p className="text-xs text-fg-secondary">A balance is what was left on its as of date. Time off used after that date still counts, so the balance now can be lower than the file says.</p>
+          <p className="text-xs text-fg-secondary">
+            A balance is what was left on its as of date. Time off used after that date still counts, so the
+            balance now can be lower than the file says.
+          </p>
           <div className="flex flex-wrap gap-2">
-            <Button loading={pending === 'commit'} disabled={check.ok === 0} onClick={() => void commit()} data-testid="balance-commit">
-              {check.errors > 0 ? `Save ${check.ok} and skip ${check.errors}` : `Save ${check.ok} ${check.ok === 1 ? 'balance' : 'balances'}`}
+            <Button
+              loading={pending === 'commit'}
+              disabled={check.ok === 0}
+              onClick={() => void commit()}
+              data-testid="balance-commit"
+            >
+              {check.errors > 0
+                ? `Save ${check.ok} and skip ${check.errors}`
+                : `Save ${check.ok} ${check.ok === 1 ? 'balance' : 'balances'}`}
             </Button>
-            <Button variant="ghost" onClick={() => { setFile(null); setCheck(null); }}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFile(null);
+                setCheck(null);
+              }}
+            >
               Throw it away
             </Button>
           </div>
@@ -117,9 +173,24 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
           {imports.map((entry) => (
             <li key={entry.importRef} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="text-fg">{entry.note ?? 'Balance file'}</span>
-              <span className="text-xs text-fg-secondary">{entry.rows} rows, {formatWhen(entry.at)}</span>
+              <span className="text-xs text-fg-secondary">
+                {entry.rows} rows, {formatWhen(entry.at)}
+              </span>
               {entry.canUndo ? (
-                <Button size="xs" variant="ghost" className="ml-auto" leadingIcon={<RotateCcw aria-hidden />} loading={pending === `undo-${entry.importRef}`} onClick={() => void run(`undo-${entry.importRef}`, () => undoBalanceImportAction({ importRef: entry.importRef }), { success: 'Import undone' })}>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="ml-auto"
+                  leadingIcon={<RotateCcw aria-hidden />}
+                  loading={pending === `undo-${entry.importRef}`}
+                  onClick={() =>
+                    void run(
+                      `undo-${entry.importRef}`,
+                      () => undoBalanceImportAction({ importRef: entry.importRef }),
+                      { success: 'Import undone' },
+                    )
+                  }
+                >
                   Undo
                 </Button>
               ) : null}
@@ -132,7 +203,15 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
 }
 
 /** "40.00 h to 32.00 h" when a row changes a balance, just the balance when it does not. */
-function BeforeAfter({ before, after, changed }: { readonly before: number | null; readonly after: number | null; readonly changed: boolean }) {
+function BeforeAfter({
+  before,
+  after,
+  changed,
+}: {
+  readonly before: number | null;
+  readonly after: number | null;
+  readonly changed: boolean;
+}) {
   if (before === null || after === null) return null;
   if (!changed) return <span className="text-fg-muted">{balanceText(after)}</span>;
   return (

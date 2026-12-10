@@ -10,12 +10,23 @@ export interface SearchParamsState {
   readonly assignee: string | null;
 }
 
-export const SEARCH_TYPES: readonly FullSearchType[] = ['all', 'tasks', 'comments', 'projects', 'programs', 'people', 'goals'];
+export const SEARCH_TYPES: readonly FullSearchType[] = [
+  'all',
+  'tasks',
+  'comments',
+  'projects',
+  'programs',
+  'people',
+  'goals',
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const one = (value: string | string[] | null | undefined): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
+const one = (value: string | string[] | null | undefined): string =>
+  Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 
-export function parseSearchParams(raw: Record<string, string | string[] | undefined> | URLSearchParams): SearchParamsState {
+export function parseSearchParams(
+  raw: Record<string, string | string[] | undefined> | URLSearchParams,
+): SearchParamsState {
   const get = (key: string) => (raw instanceof URLSearchParams ? (raw.get(key) ?? '') : one(raw[key]));
   const type = get('type') as FullSearchType;
   const status = get('status');

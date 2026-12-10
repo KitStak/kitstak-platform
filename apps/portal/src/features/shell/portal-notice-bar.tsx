@@ -36,7 +36,14 @@ export function PortalNoticeBar({ notice }: { readonly notice: NoticeBarNotice }
         )}
       >
         <Icon aria-hidden className={cn('shrink-0', notice.tone === 'test' ? 'size-3.5' : 'size-4')} />
-        <p className={cn('min-w-0 flex-1 font-medium text-pretty', notice.tone === 'test' ? 'text-xs' : 'text-sm')}>{notice.text}</p>
+        <p
+          className={cn(
+            'min-w-0 flex-1 font-medium text-pretty',
+            notice.tone === 'test' ? 'text-xs' : 'text-sm',
+          )}
+        >
+          {notice.text}
+        </p>
         {notice.action ? (
           <a
             href={notice.action.href}

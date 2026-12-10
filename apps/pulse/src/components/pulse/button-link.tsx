@@ -23,7 +23,11 @@ export function ButtonLink({
   readonly testId?: string;
 }) {
   return (
-    <Link href={href} data-testid={testId} className={cn(buttonVariants({ variant, size }), 'no-underline', className)}>
+    <Link
+      href={href}
+      data-testid={testId}
+      className={cn(buttonVariants({ variant, size }), 'no-underline', className)}
+    >
       {icon}
       {children}
     </Link>

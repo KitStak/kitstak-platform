@@ -193,7 +193,10 @@ export function BoardSetupForm({
                   value={state.workspaceId ?? undefined}
                   placeholder="Choose a workspace"
                   onValueChange={(workspaceId) => onChange({ workspaceId, folderId: null })}
-                  options={(workspaces ?? []).map((workspace) => ({ value: workspace.id, label: workspace.name }))}
+                  options={(workspaces ?? []).map((workspace) => ({
+                    value: workspace.id,
+                    label: workspace.name,
+                  }))}
                   aria-describedby={describedBy}
                   invalid={invalid}
                   disabled={disabled}
@@ -201,7 +204,10 @@ export function BoardSetupForm({
               )
             }
           </Field>
-          <Field label="Folder" hint={tree.isError ? 'Folders couldn’t load. The board goes to the workspace root.' : undefined}>
+          <Field
+            label="Folder"
+            hint={tree.isError ? 'Folders couldn’t load. The board goes to the workspace root.' : undefined}
+          >
             {({ inputId, describedBy }) =>
               tree.isLoading && state.workspaceId ? (
                 <Skeleton height={40} className="w-full" />
@@ -267,7 +273,11 @@ function MiniPreview({
   const color = toLabelColor(group?.color ?? 'blue');
   const PrivacyIcon = privacy === 'private' ? Lock : privacy === 'shareable' ? Share2 : Globe;
   return (
-    <aside aria-label="Board preview" className="hidden flex-col gap-2 md:flex" data-testid="board-mini-preview">
+    <aside
+      aria-label="Board preview"
+      className="hidden flex-col gap-2 md:flex"
+      data-testid="board-mini-preview"
+    >
       <span className="text-sm font-semibold text-fg-secondary">Preview</span>
       <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-sunken p-4">
         <div className="flex items-center gap-1.5">
@@ -285,11 +295,17 @@ function MiniPreview({
             <span className="text-sm font-semibold" style={{ color: `var(--label-${color}-text)` }}>
               {group?.title}
             </span>
-            <div className="overflow-hidden rounded-md border border-border-subtle bg-raised" style={{ borderLeft: `4px solid var(--label-${color})` }}>
+            <div
+              className="overflow-hidden rounded-md border border-border-subtle bg-raised"
+              style={{ borderLeft: `4px solid var(--label-${color})` }}
+            >
               <div className="grid grid-cols-[1fr_64px_64px] border-b border-border-subtle text-2xs text-fg-muted">
                 <span className="truncate px-2 py-1">{term || 'Item'}</span>
                 {columns.map((column) => (
-                  <span key={column.key} className="truncate border-l border-border-subtle px-1 py-1 text-center">
+                  <span
+                    key={column.key}
+                    className="truncate border-l border-border-subtle px-1 py-1 text-center"
+                  >
                     {column.title}
                   </span>
                 ))}
@@ -310,7 +326,10 @@ function MiniPreview({
                   })}
                 </div>
               ))}
-              <div className="flex h-7 items-center gap-1 px-2 text-xs text-fg-muted" data-testid="mini-preview-add">
+              <div
+                className="flex h-7 items-center gap-1 px-2 text-xs text-fg-muted"
+                data-testid="mini-preview-add"
+              >
                 <Plus aria-hidden className="size-3" />
                 {addItemLabel(term || 'Item')}
               </div>

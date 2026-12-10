@@ -8,7 +8,16 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, ChevronDown, Contact, CopyCheck, Gauge, Handshake, PhoneCall, UserPlus } from 'lucide-react';
+import {
+  Building2,
+  ChevronDown,
+  Contact,
+  CopyCheck,
+  Gauge,
+  Handshake,
+  PhoneCall,
+  UserPlus,
+} from 'lucide-react';
 import { Skeleton, Tooltip, cn } from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
 import { NavRow } from '@/features/shell/sidebar/nav-row';
@@ -57,7 +66,13 @@ export function useCrmNavItems(): CrmNavItem[] | null {
     if (!board) continue;
     const href = `/${org.slug}/boards/${board.id}`;
     const inRecordPage = pathname.startsWith(`${base}/${object.kind}/`);
-    items.push({ key: object.kind, label: object.label, href, icon: object.icon, active: pathname.startsWith(href) || inRecordPage });
+    items.push({
+      key: object.kind,
+      label: object.label,
+      href,
+      icon: object.icon,
+      active: pathname.startsWith(href) || inRecordPage,
+    });
   }
   if (primary.contacts || primary.accounts) {
     items.push({
@@ -78,7 +93,11 @@ const RAIL_PLACEHOLDERS = 5;
 function SectionSkeleton({ collapsed }: { readonly collapsed: boolean }) {
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center gap-1 border-t border-border-subtle pt-3" aria-hidden data-testid="crm-rail-skeleton">
+      <div
+        className="flex flex-col items-center gap-1 border-t border-border-subtle pt-3"
+        aria-hidden
+        data-testid="crm-rail-skeleton"
+      >
         {Array.from({ length: RAIL_PLACEHOLDERS }, (_, index) => (
           <Skeleton key={index} width={36} height={36} rounded="md" />
         ))}
@@ -86,7 +105,12 @@ function SectionSkeleton({ collapsed }: { readonly collapsed: boolean }) {
     );
   }
   return (
-    <section aria-label="CRM (loading)" aria-busy="true" className="flex shrink-0 flex-col gap-1" data-testid="crm-sidebar-skeleton">
+    <section
+      aria-label="CRM (loading)"
+      aria-busy="true"
+      className="flex shrink-0 flex-col gap-1"
+      data-testid="crm-sidebar-skeleton"
+    >
       <div className="flex h-7 items-center pl-2">
         <span className="font-sans text-sm font-medium text-fg-secondary">CRM</span>
       </div>
@@ -110,7 +134,10 @@ export function CrmSidebarSection({ collapsed = false }: { readonly collapsed?: 
   if (items.length === 0) return null;
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center gap-1 border-t border-border-subtle pt-3" data-testid="crm-rail">
+      <div
+        className="flex flex-col items-center gap-1 border-t border-border-subtle pt-3"
+        data-testid="crm-rail"
+      >
         {items
           .filter((item) => item.key !== 'activities' && item.key !== 'duplicates')
           .map((item) => (
@@ -129,7 +156,11 @@ export function CrmSidebarSection({ collapsed = false }: { readonly collapsed?: 
     );
   }
   return (
-    <section aria-labelledby="sidebar-crm" className="flex shrink-0 flex-col gap-1" data-testid="crm-sidebar-section">
+    <section
+      aria-labelledby="sidebar-crm"
+      className="flex shrink-0 flex-col gap-1"
+      data-testid="crm-sidebar-section"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -142,14 +173,23 @@ export function CrmSidebarSection({ collapsed = false }: { readonly collapsed?: 
         </h2>
         <ChevronDown
           aria-hidden
-          className={cn('size-4 text-icon transition-transform duration-[var(--duration-fast)]', !open && '-rotate-90')}
+          className={cn(
+            'size-4 text-icon transition-transform duration-[var(--duration-fast)]',
+            !open && '-rotate-90',
+          )}
         />
       </button>
       {open ? (
         <ul id="sidebar-crm-list" className="flex flex-col gap-px">
           {items.map((item) => (
             <li key={item.key}>
-              <NavRow href={item.href} icon={item.icon} label={item.label} active={item.active} testId={`crm-nav-${item.key}`} />
+              <NavRow
+                href={item.href}
+                icon={item.icon}
+                label={item.label}
+                active={item.active}
+                testId={`crm-nav-${item.key}`}
+              />
             </li>
           ))}
         </ul>

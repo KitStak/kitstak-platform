@@ -23,8 +23,16 @@ export function ClearHistoryButton() {
   if (step === 'confirm' || step === 'pending') {
     return (
       <div className="flex flex-wrap items-center gap-2" data-testid="clear-history-confirm">
-        <span className="text-sm text-fg-secondary">Delete your whole search history? This cannot be undone.</span>
-        <Button variant="danger" size="lg" disabled={step === 'pending'} onClick={() => void clear()} data-testid="clear-history-yes">
+        <span className="text-sm text-fg-secondary">
+          Delete your whole search history? This cannot be undone.
+        </span>
+        <Button
+          variant="danger"
+          size="lg"
+          disabled={step === 'pending'}
+          onClick={() => void clear()}
+          data-testid="clear-history-yes"
+        >
           {step === 'pending' ? 'Deleting…' : 'Delete'}
         </Button>
         <Button variant="secondary" size="lg" disabled={step === 'pending'} onClick={() => setStep('idle')}>

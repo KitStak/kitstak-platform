@@ -14,7 +14,8 @@ export function PageBlocked({ title, role }: { readonly title: string; readonly 
           </span>
           <h2 className="text-lg font-semibold text-fg">This page is not part of your role</h2>
           <p className="text-base text-fg-secondary">
-            Your Ledger role is {LEDGER_ROLE_LABELS[role]}. Money pages open only for people who were given that right. Ask an admin of your workspace if you need it.
+            Your Ledger role is {LEDGER_ROLE_LABELS[role]}. Money pages open only for people who were given
+            that right. Ask an admin of your workspace if you need it.
           </p>
           <ButtonLink href={landingPath(role)}>Go to my start page</ButtonLink>
         </div>

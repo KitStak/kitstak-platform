@@ -495,15 +495,13 @@ async function syncPackTypes(tx: AppDb, ctx: ScopedCtx, productId: string, v: Pr
 async function syncChildren(tx: AppDb, productId: string, v: ProductValue): Promise<void> {
   await tx.delete(kc).where(eq(kc.kitProductId, productId));
   if (v.productCategory === 'Kit' && v.components.length) {
-    await tx
-      .insert(kc)
-      .values(
-        v.components.map((c) => ({
-          kitProductId: productId,
-          componentProductId: c.productId,
-          quantity: c.quantity,
-        })),
-      );
+    await tx.insert(kc).values(
+      v.components.map((c) => ({
+        kitProductId: productId,
+        componentProductId: c.productId,
+        quantity: c.quantity,
+      })),
+    );
   }
   await tx.delete(prl).where(eq(prl.productId, productId));
   if (
@@ -511,16 +509,14 @@ async function syncChildren(tx: AppDb, productId: string, v: ProductValue): Prom
     v.replenishmentStrategy === 'Per Warehouse' &&
     v.replenishmentLevels.length
   ) {
-    await tx
-      .insert(prl)
-      .values(
-        v.replenishmentLevels.map((l) => ({
-          productId,
-          warehouseId: l.warehouseId,
-          minLevel: l.minLevel,
-          maxLevel: l.maxLevel,
-        })),
-      );
+    await tx.insert(prl).values(
+      v.replenishmentLevels.map((l) => ({
+        productId,
+        warehouseId: l.warehouseId,
+        minLevel: l.minLevel,
+        maxLevel: l.maxLevel,
+      })),
+    );
   }
   await tx.delete(pca).where(eq(pca.productId, productId));
   if (v.productCategory !== 'Packaging Material' && v.channelAllocations.length) {

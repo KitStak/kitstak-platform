@@ -39,13 +39,13 @@ The station card then reads **Receiving at** the station, **into** the target.
 7. Fill in lot, expiry, production date or serials for tracked SKUs.
 8. Select **Complete return**.
 
-| Per item field | What it does | Required |
-| --- | --- | --- |
-| **Condition** | Where the units go. | Yes |
-| Damage reason | Why the item is damaged. | Yes, for **Damaged** |
-| Actual return reason | The reason you found, which may differ from the RMA. | No |
-| Note | Up to 500 characters. | No |
-| Photo | Saved on the RMA under **Photos & documents**. | No |
+| Per item field                       | What it does                                                 | Required                    |
+| ------------------------------------ | ------------------------------------------------------------ | --------------------------- |
+| **Condition**                        | Where the units go.                                          | Yes                         |
+| Damage reason                        | Why the item is damaged.                                     | Yes, for **Damaged**        |
+| Actual return reason                 | The reason you found, which may differ from the RMA.         | No                          |
+| Note                                 | Up to 500 characters.                                        | No                          |
+| Photo                                | Saved on the RMA under **Photos & documents**.               | No                          |
 | Lot, expiry, production date, serial | For tracked SKUs. The shipped values are offered as choices. | When the rules require them |
 
 If the RMA belongs to another warehouse, the screen shows **Found in** that warehouse with **Switch to**. Switching changes the receiving warehouse and its return station, then loads the return. If every unit is already in, the screen reads **Nothing left to receive**.

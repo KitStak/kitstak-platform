@@ -60,10 +60,7 @@ export function StepComponents() {
   const add = (o: ComponentOption) => {
     // A second click used to add 1 to the quantity. Change the quantity on the line instead.
     if (added.has(o.id)) return;
-    commit([
-      ...components,
-      { productId: o.id, sku: o.sku, name: o.name, imageUrl: o.imageUrl, quantity: 1 },
-    ]);
+    commit([...components, { productId: o.id, sku: o.sku, name: o.name, imageUrl: o.imageUrl, quantity: 1 }]);
   };
 
   return (

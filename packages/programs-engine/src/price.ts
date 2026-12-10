@@ -7,7 +7,15 @@
 import { formatCents, formatUnitPrice } from './format';
 import { type ValueProblem, valueMessage } from './messages';
 import { type Cents, ZERO, fromScaled, priceToScaled, toCents } from './money';
-import type { CardLine, CardVersion, IsoDate, JobPriceRow, PriceLineKind, PriceSource, RateRule } from './types';
+import type {
+  CardLine,
+  CardVersion,
+  IsoDate,
+  JobPriceRow,
+  PriceLineKind,
+  PriceSource,
+  RateRule,
+} from './types';
 
 /** A dated row (`pulse.job_prices`, a card version). */
 export interface DatedRow {
@@ -58,12 +66,20 @@ function isBlank(value: string | null | undefined): value is null | undefined {
 }
 
 /** The `kind` line of a version for a variant, falling back to the card default line. Lines that fail `isUsableLine` are skipped. */
-function lineFor(version: CardVersion, kind: PriceLineKind, variantId: string | null): { line: CardLine; byVariant: boolean } | null {
+function lineFor(
+  version: CardVersion,
+  kind: PriceLineKind,
+  variantId: string | null,
+): { line: CardLine; byVariant: boolean } | null {
   if (variantId !== null) {
-    const own = version.lines.find((line) => line.kind === kind && line.variantId === variantId && isUsableLine(line));
+    const own = version.lines.find(
+      (line) => line.kind === kind && line.variantId === variantId && isUsableLine(line),
+    );
     if (own) return { line: own, byVariant: true };
   }
-  const card = version.lines.find((line) => line.kind === kind && line.variantId === null && isUsableLine(line));
+  const card = version.lines.find(
+    (line) => line.kind === kind && line.variantId === null && isUsableLine(line),
+  );
   return card ? { line: card, byVariant: false } : null;
 }
 
@@ -100,7 +116,12 @@ const GROUPED_WHOLE = /^[1-9]\d{0,2}(,\d{3})+$/;
  * refused (unless `allowNegative`, for an "add" rate rule that takes off), and a
  * value at or above $1,000,000 (the database CHECK) is refused. Nothing is rounded quietly.
  */
-export function readRateText(text: string | number, options: { readonly allowNegative?: boolean } = {}): { readonly ok: true; readonly scaled: bigint; readonly price: string } | { readonly ok: false; readonly problem: RateTextProblem } {
+export function readRateText(
+  text: string | number,
+  options: { readonly allowNegative?: boolean } = {},
+):
+  | { readonly ok: true; readonly scaled: bigint; readonly price: string }
+  | { readonly ok: false; readonly problem: RateTextProblem } {
   let body = String(text).trim().replace(/\s+/g, '');
   let sign = '';
   if (body.startsWith('-') || body.startsWith('+')) {
@@ -120,7 +141,8 @@ export function readRateText(text: string | number, options: { readonly allowNeg
   }
   if (!PLAIN_DECIMAL.test(body)) return { ok: false, problem: 'not_number' };
   const frac = body.split('.')[1] ?? '';
-  if (frac.length > MAX_RATE_DECIMALS && /[1-9]/.test(frac.slice(MAX_RATE_DECIMALS))) return { ok: false, problem: 'too_many_decimals' };
+  if (frac.length > MAX_RATE_DECIMALS && /[1-9]/.test(frac.slice(MAX_RATE_DECIMALS)))
+    return { ok: false, problem: 'too_many_decimals' };
   const scaled = priceToScaled(`${sign}${body}`);
   if (scaled < ZERO && !options.allowNegative) return { ok: false, problem: 'below_zero' };
   if (scaled > MAX_RATE_SCALED || -scaled > MAX_RATE_SCALED) return { ok: false, problem: 'too_large' };
@@ -184,7 +206,9 @@ const AMOUNT_WORDS: Readonly<Record<'per_order' | 'flat_monthly' | 'monthly_mini
  * The engine skips any line with a problem (`isUsableLine`), so a bad line can never post
  * negative revenue, even if it reaches a published version.
  */
-export function cardLineProblem(line: Pick<CardLine, 'kind' | 'unitPrice' | 'rateCents' | 'amountCents'>): string | null {
+export function cardLineProblem(
+  line: Pick<CardLine, 'kind' | 'unitPrice' | 'rateCents' | 'amountCents'>,
+): string | null {
   switch (line.kind) {
     case 'per_unit': {
       if (isBlank(line.unitPrice)) return null;
@@ -214,7 +238,9 @@ function linePrice(line: CardLine): string {
 }
 
 /** True when a card line has a value and no problem (`cardLineProblem`), so it can charge. */
-export function isUsableLine(line: Pick<CardLine, 'kind' | 'unitPrice' | 'rateCents' | 'amountCents'>): boolean {
+export function isUsableLine(
+  line: Pick<CardLine, 'kind' | 'unitPrice' | 'rateCents' | 'amountCents'>,
+): boolean {
   switch (line.kind) {
     case 'per_unit':
       return !isBlank(line.unitPrice) && cardLineProblem(line) === null;
@@ -243,7 +269,12 @@ export function resolveUnitPrice(input: ResolveInput): ResolvedPrice {
   if (version) {
     const found = lineFor(version, 'per_unit', input.variantId);
     if (found) {
-      return { unitPrice: linePrice(found.line), source: found.byVariant ? 'variant' : 'card', versionId: version.id, lineId: found.line.id };
+      return {
+        unitPrice: linePrice(found.line),
+        source: found.byVariant ? 'variant' : 'card',
+        versionId: version.id,
+        lineId: found.line.id,
+      };
     }
   }
   if (input.jobPrices) {
@@ -255,7 +286,11 @@ export function resolveUnitPrice(input: ResolveInput): ResolvedPrice {
 }
 
 /** The per batch line that charges a build finished on `finishedOn` (variant line, then the card default). */
-export function orderLineFor(versions: readonly CardVersion[], variantId: string | null, finishedOn: IsoDate): { line: CardLine; version: CardVersion } | null {
+export function orderLineFor(
+  versions: readonly CardVersion[],
+  variantId: string | null,
+  finishedOn: IsoDate,
+): { line: CardLine; version: CardVersion } | null {
   const version = versionFor(versions, finishedOn);
   if (!version) return null;
   const found = lineFor(version, 'per_order', variantId);
@@ -263,23 +298,38 @@ export function orderLineFor(versions: readonly CardVersion[], variantId: string
 }
 
 /** The per batch charge of a build finished on `finishedOn`, or null when the card has no per batch line that day. */
-export function resolveOrderCharge(versions: readonly CardVersion[], variantId: string | null, finishedOn: IsoDate): { amountCents: Cents; versionId: string; lineId: string } | null {
+export function resolveOrderCharge(
+  versions: readonly CardVersion[],
+  variantId: string | null,
+  finishedOn: IsoDate,
+): { amountCents: Cents; versionId: string; lineId: string } | null {
   const found = orderLineFor(versions, variantId, finishedOn);
   if (!found) return null;
-  return { amountCents: toCents(found.line.amountCents as string), versionId: found.version.id, lineId: found.line.id };
+  return {
+    amountCents: toCents(found.line.amountCents as string),
+    versionId: found.version.id,
+    lineId: found.line.id,
+  };
 }
 
 /** The per hour line in force on a work date. */
-export function hourLineFor(versions: readonly CardVersion[], workDate: IsoDate): { line: CardLine; version: CardVersion } | null {
+export function hourLineFor(
+  versions: readonly CardVersion[],
+  workDate: IsoDate,
+): { line: CardLine; version: CardVersion } | null {
   const version = versionFor(versions, workDate);
   if (!version) return null;
   const usable = (line: CardLine): boolean => line.kind === 'per_hour' && isUsableLine(line);
-  const line = version.lines.find((row) => usable(row) && row.variantId === null) ?? version.lines.find(usable);
+  const line =
+    version.lines.find((row) => usable(row) && row.variantId === null) ?? version.lines.find(usable);
   return line ? { line, version } : null;
 }
 
 /** The hourly rate in force on a work date, or null when the card has no per hour line that day. */
-export function resolveHourRate(versions: readonly CardVersion[], workDate: IsoDate): { rateCents: number; versionId: string; lineId: string } | null {
+export function resolveHourRate(
+  versions: readonly CardVersion[],
+  workDate: IsoDate,
+): { rateCents: number; versionId: string; lineId: string } | null {
   const found = hourLineFor(versions, workDate);
   if (!found) return null;
   return { rateCents: found.line.rateCents as number, versionId: found.version.id, lineId: found.line.id };
@@ -298,13 +348,20 @@ export interface CompileRateRulesInput {
   /** In position order. */
   readonly rules: readonly RateRule[];
   /** `attributes` maps attribute id to value id. */
-  readonly variants: readonly { readonly id: string; readonly attributes: Readonly<Record<string, string>> }[];
+  readonly variants: readonly {
+    readonly id: string;
+    readonly attributes: Readonly<Record<string, string>>;
+  }[];
   /** Hand typed variant rates. They always win over rules. */
   readonly handLines: readonly { readonly variantId: string; readonly unitPrice: string }[];
 }
 
 export interface CompiledRateRules {
-  readonly lines: readonly { readonly variantId: string; readonly unitPrice: string; readonly ruleId: string }[];
+  readonly lines: readonly {
+    readonly variantId: string;
+    readonly unitPrice: string;
+    readonly ruleId: string;
+  }[];
   /**
    * `amount` and `problem` are set for `bad_amount`: the text that could not be read (a rule
    * amount, or the card default when `ruleIds` is empty of a bad rule) and why.
@@ -336,7 +393,9 @@ export function compileRateRules(input: CompileRateRulesInput): CompiledRateRule
   type Read = { ok: true; scaled: bigint } | { ok: false; amount: string; problem: RateTextProblem };
   const read = (text: string, allowNegative: boolean): Read => {
     const result = readRateText(text, { allowNegative });
-    return result.ok ? { ok: true, scaled: result.scaled } : { ok: false, amount: String(text).trim(), problem: result.problem };
+    return result.ok
+      ? { ok: true, scaled: result.scaled }
+      : { ok: false, amount: String(text).trim(), problem: result.problem };
   };
   let defaultRead: Read | null = null;
   if (!isBlank(input.defaultUnitPrice)) {
@@ -359,31 +418,60 @@ export function compileRateRules(input: CompileRateRulesInput): CompiledRateRule
     const bad = matching.find((rule) => !(ruleReads.get(rule.id) as Read).ok);
     if (bad) {
       const problem = ruleReads.get(bad.id) as Extract<Read, { ok: false }>;
-      if (problem.problem === 'below_zero') conflicts.push({ variantId: variant.id, ruleIds: [bad.id], reason: 'below_zero' });
-      else conflicts.push({ variantId: variant.id, ruleIds: [bad.id], reason: 'bad_amount', amount: problem.amount, problem: problem.problem });
+      if (problem.problem === 'below_zero')
+        conflicts.push({ variantId: variant.id, ruleIds: [bad.id], reason: 'below_zero' });
+      else
+        conflicts.push({
+          variantId: variant.id,
+          ruleIds: [bad.id],
+          reason: 'bad_amount',
+          amount: problem.amount,
+          problem: problem.problem,
+        });
       continue;
     }
     let base: bigint;
-    if (sets.length === 1) base = (ruleReads.get((sets[0] as RateRule).id) as Extract<Read, { ok: true }>).scaled;
+    if (sets.length === 1)
+      base = (ruleReads.get((sets[0] as RateRule).id) as Extract<Read, { ok: true }>).scaled;
     else if (defaultRead === null) {
       conflicts.push({ variantId: variant.id, ruleIds: adds.map((rule) => rule.id), reason: 'no_default' });
       continue;
     } else if (!defaultRead.ok) {
-      conflicts.push({ variantId: variant.id, ruleIds: adds.map((rule) => rule.id), reason: 'bad_amount', amount: defaultRead.amount, problem: defaultRead.problem });
+      conflicts.push({
+        variantId: variant.id,
+        ruleIds: adds.map((rule) => rule.id),
+        reason: 'bad_amount',
+        amount: defaultRead.amount,
+        problem: defaultRead.problem,
+      });
       continue;
     } else base = defaultRead.scaled;
     let price = base;
     for (const rule of adds) price += (ruleReads.get(rule.id) as Extract<Read, { ok: true }>).scaled;
     if (price < ZERO) {
-      conflicts.push({ variantId: variant.id, ruleIds: matching.map((rule) => rule.id), reason: 'below_zero' });
+      conflicts.push({
+        variantId: variant.id,
+        ruleIds: matching.map((rule) => rule.id),
+        reason: 'below_zero',
+      });
       continue;
     }
     // The database takes rates below $1,000,000, so a sum at or above it is refused here.
     if (price > MAX_RATE_SCALED) {
-      conflicts.push({ variantId: variant.id, ruleIds: matching.map((rule) => rule.id), reason: 'bad_amount', amount: fromScaled(price, 4), problem: 'too_large' });
+      conflicts.push({
+        variantId: variant.id,
+        ruleIds: matching.map((rule) => rule.id),
+        reason: 'bad_amount',
+        amount: fromScaled(price, 4),
+        problem: 'too_large',
+      });
       continue;
     }
-    lines.push({ variantId: variant.id, unitPrice: fromScaled(price, 4), ruleId: (matching[0] as RateRule).id });
+    lines.push({
+      variantId: variant.id,
+      unitPrice: fromScaled(price, 4),
+      ruleId: (matching[0] as RateRule).id,
+    });
   }
   return { lines, conflicts };
 }
@@ -393,7 +481,11 @@ export function compileRateRules(input: CompileRateRulesInput): CompiledRateRule
  * pass the conflict's `amount` and `problem`: "Use up to 4 decimals for a rate.", "The rate abc
  * is not a number." or "The rate is too large. Use up to $999,999.9999."
  */
-export function rateConflictMessage(reason: RateConflictReason, variantName: string, detail: { readonly amount?: string; readonly problem?: RateTextProblem } = {}): string {
+export function rateConflictMessage(
+  reason: RateConflictReason,
+  variantName: string,
+  detail: { readonly amount?: string; readonly problem?: RateTextProblem } = {},
+): string {
   switch (reason) {
     case 'bad_amount':
       return rateTextMessage(detail.problem ?? 'not_number', detail.amount ?? '');
@@ -407,12 +499,17 @@ export function rateConflictMessage(reason: RateConflictReason, variantName: str
 }
 
 /** A rate rule as words: "Size is XL: add $0.25". */
-export function describeRateRule(rule: Pick<RateRule, 'op' | 'amount'>, attributeName: string, valueLabel: string): string {
+export function describeRateRule(
+  rule: Pick<RateRule, 'op' | 'amount'>,
+  attributeName: string,
+  valueLabel: string,
+): string {
   const read = readRateText(rule.amount, { allowNegative: true });
   // An amount that cannot be read is shown as typed (the editor flags it with rateTextMessage).
   if (!read.ok) return `${attributeName} is ${valueLabel}: ${rule.op} ${String(rule.amount).trim()}`;
   const scaled = read.scaled;
-  if (rule.op === 'set') return `${attributeName} is ${valueLabel}: set ${formatUnitPrice(fromScaled(scaled, 4))}`;
+  if (rule.op === 'set')
+    return `${attributeName} is ${valueLabel}: set ${formatUnitPrice(fromScaled(scaled, 4))}`;
   const verb = scaled < ZERO ? 'take off' : 'add';
   return `${attributeName} is ${valueLabel}: ${verb} ${formatUnitPrice(fromScaled(scaled < ZERO ? -scaled : scaled, 4))}`;
 }
@@ -439,12 +536,20 @@ export function cardSummary(version: CardVersion | null, unitSingular: string): 
   const cardUnit = perUnit.find((line) => line.variantId === null);
   if (cardUnit) parts.push(`${formatUnitPrice(linePrice(cardUnit))} per ${unit}`);
   else if (perUnit.length > 0) {
-    const prices = perUnit.map((line) => priceToScaled(linePrice(line))).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const prices = perUnit
+      .map((line) => priceToScaled(linePrice(line)))
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const low = prices[0] as bigint;
     const high = prices[prices.length - 1] as bigint;
-    parts.push(low === high ? `${formatUnitPrice(fromScaled(low, 4))} per ${unit}` : `${formatUnitPrice(fromScaled(low, 4))} to ${formatUnitPrice(fromScaled(high, 4))} per ${unit}`);
+    parts.push(
+      low === high
+        ? `${formatUnitPrice(fromScaled(low, 4))} per ${unit}`
+        : `${formatUnitPrice(fromScaled(low, 4))} to ${formatUnitPrice(fromScaled(high, 4))} per ${unit}`,
+    );
   }
-  const order = version.lines.find((line) => line.kind === 'per_order' && line.variantId === null && isUsableLine(line));
+  const order = version.lines.find(
+    (line) => line.kind === 'per_order' && line.variantId === null && isUsableLine(line),
+  );
   if (order) parts.push(`${money(order.amountCents as string)} per batch`);
   const hour = version.lines.find((line) => line.kind === 'per_hour' && isUsableLine(line));
   if (hour) parts.push(`${money(String(hour.rateCents))} per hour`);

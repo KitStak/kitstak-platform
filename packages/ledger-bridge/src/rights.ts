@@ -39,7 +39,11 @@ const TABLE: Readonly<Record<LedgerRight, Holders>> = {
 /** Every right a role holds. `canApproveBills` is the bookkeeper switch for `bill:approve`. */
 export function rightsFor(role: LedgerRole, canApproveBills = false): readonly LedgerRight[] {
   if (role === 'none') return [];
-  return LEDGER_RIGHTS.filter((right) => (TABLE[right] as readonly string[]).includes(role) || (right === 'bill:approve' && role === 'bookkeeper' && canApproveBills));
+  return LEDGER_RIGHTS.filter(
+    (right) =>
+      (TABLE[right] as readonly string[]).includes(role) ||
+      (right === 'bill:approve' && role === 'bookkeeper' && canApproveBills),
+  );
 }
 
 export function roleHas(role: LedgerRole, right: LedgerRight, canApproveBills = false): boolean {

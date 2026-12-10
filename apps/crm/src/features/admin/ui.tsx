@@ -26,7 +26,9 @@ export function SectionHeader({
         <h2 className="text-xl font-semibold tracking-[-0.01em] text-fg">{title}</h2>
         {description ? <p className="mt-1 max-w-2xl text-base text-fg-secondary">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">{actions}</div> : null}
+      {actions ? (
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">{actions}</div>
+      ) : null}
     </header>
   );
 }
@@ -133,7 +135,9 @@ export function ErrorPanel({
       </span>
       <div>
         <p className="text-md font-semibold text-fg">{title}</p>
-        <p className="mt-1 max-w-sm text-sm text-fg-muted">{message ?? 'Check your connection and try again.'}</p>
+        <p className="mt-1 max-w-sm text-sm text-fg-muted">
+          {message ?? 'Check your connection and try again.'}
+        </p>
       </div>
       {onRetry ? (
         <Button variant="secondary" size="sm" leadingIcon={<RotateCw aria-hidden />} onClick={onRetry}>
@@ -149,7 +153,10 @@ export function SettingsSkeleton({ rows = 3 }: { readonly rows?: number }) {
   return (
     <div data-skeleton aria-busy="true" aria-label="Loading" className="flex flex-col">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="grid gap-2 border-b border-border-subtle py-4 first:pt-0 last:border-b-0 sm:grid-cols-[1fr_1.25fr] sm:gap-8">
+        <div
+          key={index}
+          className="grid gap-2 border-b border-border-subtle py-4 first:pt-0 last:border-b-0 sm:grid-cols-[1fr_1.25fr] sm:gap-8"
+        >
           <div className="flex flex-col gap-2">
             <Skeleton width="40%" height={12} rounded="full" />
             <Skeleton width="70%" height={10} rounded="full" />
@@ -162,7 +169,13 @@ export function SettingsSkeleton({ rows = 3 }: { readonly rows?: number }) {
 }
 
 /** Table skeleton with fixed 52px rows. */
-export function TableSkeleton({ rows = 6, columns = 4 }: { readonly rows?: number; readonly columns?: number }) {
+export function TableSkeleton({
+  rows = 6,
+  columns = 4,
+}: {
+  readonly rows?: number;
+  readonly columns?: number;
+}) {
   return (
     <div data-skeleton aria-busy="true" aria-label="Loading" className="divide-y divide-border-subtle">
       {Array.from({ length: rows }, (_, row) => (
@@ -185,7 +198,8 @@ export function DemoBadge({ children = 'Demo' }: { readonly children?: ReactNode
 export const TABLE_HEAD =
   'h-9 px-4 text-left text-xs font-semibold whitespace-nowrap text-fg-muted first:pl-5 last:pr-5';
 export const TABLE_CELL = 'px-4 py-2.5 align-middle first:pl-5 last:pr-5';
-export const TABLE_ROW = 'border-b border-border-subtle transition-colors duration-[var(--duration-instant)] last:border-b-0 hover:bg-hover';
+export const TABLE_ROW =
+  'border-b border-border-subtle transition-colors duration-[var(--duration-instant)] last:border-b-0 hover:bg-hover';
 
 /**
  * Top-of-page title shared by Admin, Profile and Trash so H1 size, icon and rhythm match. The icon
@@ -206,7 +220,10 @@ export function PageTitle({
     <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
       <div className="flex min-w-0 items-center gap-3">
         {icon ? (
-          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-panel text-icon [&_svg]:size-5">
+          <span
+            aria-hidden
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-panel text-icon [&_svg]:size-5"
+          >
             {icon}
           </span>
         ) : null}
@@ -273,7 +290,13 @@ export function SortableHeader<K extends string>({
         )}
       >
         {label}
-        <Icon aria-hidden className={cn('size-3.5 shrink-0', active ? 'text-icon-strong' : 'text-icon opacity-60 group-hover:opacity-100')} />
+        <Icon
+          aria-hidden
+          className={cn(
+            'size-3.5 shrink-0',
+            active ? 'text-icon-strong' : 'text-icon opacity-60 group-hover:opacity-100',
+          )}
+        />
       </button>
     </th>
   );

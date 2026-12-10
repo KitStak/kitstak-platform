@@ -44,7 +44,11 @@ export function ProjectProvider({
     initialDataUpdatedAt: loadedAt,
     notifyOnChangeProps: [],
   });
-  usePeople({ initialData: initialPeople ? [...initialPeople] : undefined, initialDataUpdatedAt: loadedAt, notifyOnChangeProps: [] });
+  usePeople({
+    initialData: initialPeople ? [...initialPeople] : undefined,
+    initialDataUpdatedAt: loadedAt,
+    notifyOnChangeProps: [],
+  });
   const project = query.data ?? initial;
   const value = useMemo<ProjectContextValue>(
     () => ({

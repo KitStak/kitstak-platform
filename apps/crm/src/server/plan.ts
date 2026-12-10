@@ -7,7 +7,14 @@
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
-import { billingMode, getAppPlanView, getBillingAccess, getPlanState, userTimeZone, type AppPlanView } from '@kitstak/billing/server';
+import {
+  billingMode,
+  getAppPlanView,
+  getBillingAccess,
+  getPlanState,
+  userTimeZone,
+  type AppPlanView,
+} from '@kitstak/billing/server';
 import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-model';
 import { resolveAppOrigin } from '@kitstak/ui/app-urls';
 import { db } from '@/server/db';
@@ -15,7 +22,10 @@ import { entitlementsAllowAll } from '@/server/entitlements';
 
 /** Portal origin, no trailing slash. Unset: the dev port in dev, the real domain in a production build (F-70). */
 export function portalUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, { nodeEnv: env.NODE_ENV, vercelEnv: env.VERCEL_ENV });
+  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, {
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  });
 }
 
 /** Marketing site origin, for "Talk to us". */
@@ -40,8 +50,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in the CRM. */

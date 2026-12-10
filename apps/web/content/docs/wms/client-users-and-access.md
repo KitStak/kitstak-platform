@@ -27,13 +27,13 @@ The welcome email holds a link to choose a password that is valid for 3 days. It
 
 ## What decides what a user sees
 
-| Control | Where you set it | Effect |
-| --- | --- | --- |
-| **User type** | **User info** step | **Client** marks the person as a client user. The tip reads **Client users only see their own clients' data**. |
-| **Client access** | **Client** step | **All clients** gives access to all existing and future clients. **Select manually** limits the user to the ticked clients. |
-| **Warehouses** | **Warehouse** step | Data from other warehouses is hidden in every grid, report and API call. |
-| **Roles** | **Roles** step | Which screens and actions the user has. Permissions are the union of every assigned role. |
-| **Restrictions** | On the role | Hide carrier cost, carrier account data and rate shopping data. |
+| Control           | Where you set it   | Effect                                                                                                                      |
+| ----------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| **User type**     | **User info** step | **Client** marks the person as a client user. The tip reads **Client users only see their own clients' data**.              |
+| **Client access** | **Client** step    | **All clients** gives access to all existing and future clients. **Select manually** limits the user to the ticked clients. |
+| **Warehouses**    | **Warehouse** step | Data from other warehouses is hidden in every grid, report and API call.                                                    |
+| **Roles**         | **Roles** step     | Which screens and actions the user has. Permissions are the union of every assigned role.                                   |
+| **Restrictions**  | On the role        | Hide carrier cost, carrier account data and rate shopping data.                                                             |
 
 With **Select manually**, the user sees orders, inventory and reports of the ticked clients only. A user must have at least one client, or **All clients**. KitStak shows **Select at least one client, or give access to all clients** otherwise.
 

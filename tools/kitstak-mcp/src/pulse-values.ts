@@ -29,7 +29,8 @@ export function codedOf<T extends Coded>(what: string, list: readonly T[], wante
 
 /** Whole cents, as the number Pulse takes. */
 export const centsNumber = (value: string | number, what?: string): number => Number(centsOf(value, what));
-export const centsOrNull = (value: string | number | null | undefined, what?: string) => optional(value, (amount) => centsNumber(amount, what));
+export const centsOrNull = (value: string | number | null | undefined, what?: string) =>
+  optional(value, (amount) => centsNumber(amount, what));
 export const priceOrNull = (value: string | number | null | undefined) => optional(value, priceOf);
 
 /** 25 or "12.5%" as basis points. */
@@ -51,7 +52,8 @@ export function numberText(value: string | number): string {
   return text.replace(/,/g, '');
 }
 export const numberOrNull = (value: string | number | null | undefined) => optional(value, numberText);
-export const numberMaybe = (value: string | number | undefined): string | undefined => (value === undefined ? undefined : numberText(value));
+export const numberMaybe = (value: string | number | undefined): string | undefined =>
+  value === undefined ? undefined : numberText(value);
 
 /** Records looked up by one tool call: each list is read once, and only when something names it. */
 export class PulseLookup {
@@ -102,7 +104,10 @@ export class PulseLookup {
   }
 
   /** `undefined` stays out of the request; `null` clears. */
-  async idOf(kind: 'site' | 'client' | 'jobType' | 'laborClass' | 'service', wanted: string | null | undefined): Promise<string | null | undefined> {
+  async idOf(
+    kind: 'site' | 'client' | 'jobType' | 'laborClass' | 'service',
+    wanted: string | null | undefined,
+  ): Promise<string | null | undefined> {
     return wanted === undefined || wanted === null ? wanted : (await this[kind](wanted)).id;
   }
   async jobId(number: string | undefined): Promise<string | undefined> {
@@ -112,7 +117,10 @@ export class PulseLookup {
 
 /** Leaves out what was not given, so a list answer stays short. */
 export function brief(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null && value !== undefined && value !== ''));
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== null && value !== undefined && value !== ''),
+  );
 }
 
-export const dollars = (cents: number | null | undefined): number | null => (cents === null || cents === undefined ? null : cents / 100);
+export const dollars = (cents: number | null | undefined): number | null =>
+  cents === null || cents === undefined ? null : cents / 100;

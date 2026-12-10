@@ -53,7 +53,9 @@ function renderMarks(text: string, node: RichNode, key: string): ReactNode {
 }
 
 function renderChildren(node: RichNode, key: string, options: ViewOptions): ReactNode[] {
-  return (node.content ?? []).filter(isRichNode).map((child, index) => renderNode(child, `${key}.${index}`, options));
+  return (node.content ?? [])
+    .filter(isRichNode)
+    .map((child, index) => renderNode(child, `${key}.${index}`, options));
 }
 
 function renderNode(node: RichNode, key: string, options: ViewOptions): ReactNode {
@@ -99,7 +101,13 @@ function renderNode(node: RichNode, key: string, options: ViewOptions): ReactNod
       return (
         <li key={key} data-checked={checked ? 'true' : 'false'}>
           <label>
-            <input type="checkbox" checked={checked} readOnly disabled aria-label={checked ? 'Done' : 'Not done'} />
+            <input
+              type="checkbox"
+              checked={checked}
+              readOnly
+              disabled
+              aria-label={checked ? 'Done' : 'Not done'}
+            />
           </label>
           <div>{children()}</div>
         </li>
@@ -130,5 +138,9 @@ export function RichTextView({
   readonly className?: string;
 }) {
   const nodes = (doc.content ?? []).filter(isRichNode);
-  return <div className={cn('ks-rich', className)}>{nodes.map((node, index) => renderNode(node, String(index), { meId }))}</div>;
+  return (
+    <div className={cn('ks-rich', className)}>
+      {nodes.map((node, index) => renderNode(node, String(index), { meId }))}
+    </div>
+  );
 }

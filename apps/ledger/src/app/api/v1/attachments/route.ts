@@ -1,5 +1,10 @@
 import { apiUploadRoute } from '@/server/http/api';
-import { uploadBillFile, uploadEstimateFile, uploadExpenseFile, uploadInvoiceFile } from '@/server/domain/attachments';
+import {
+  uploadBillFile,
+  uploadEstimateFile,
+  uploadExpenseFile,
+  uploadInvoiceFile,
+} from '@/server/domain/attachments';
 import { uploadLogo } from '@/server/domain/general-settings';
 import { DomainError } from '@/server/errors';
 

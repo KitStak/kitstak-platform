@@ -27,7 +27,11 @@ export const SETTINGS_PANEL_WIDTH = 392;
 
 /** True while a Radix popper (select, menu, popover, tooltip) is open inside the page. */
 function innerLayerOpen(): boolean {
-  return document.querySelector('[data-radix-popper-content-wrapper] [data-state="open"], [role="listbox"][data-state="open"], [role="menu"][data-state="open"]') !== null;
+  return (
+    document.querySelector(
+      '[data-radix-popper-content-wrapper] [data-state="open"], [role="listbox"][data-state="open"], [role="menu"][data-state="open"]',
+    ) !== null
+  );
 }
 
 export interface WidgetSettingsPanelProps {
@@ -37,7 +41,10 @@ export interface WidgetSettingsPanelProps {
   readonly dashboardBoardIds: readonly string[];
   readonly filters: InsightFilters;
   readonly onClose: () => void;
-  readonly onSave: (widget: DashboardWidgetDto, patch: { title?: string; config?: Record<string, unknown> }) => void;
+  readonly onSave: (
+    widget: DashboardWidgetDto,
+    patch: { title?: string; config?: Record<string, unknown> },
+  ) => void;
   /** Focus target after the panel closes (the widget's settings button). */
   readonly onCloseAutoFocus?: (event: Event) => void;
 }
@@ -86,7 +93,14 @@ export function WidgetSettingsPanel(props: WidgetSettingsPanelProps) {
   );
 }
 
-function PanelBody({ dashboardId, widget, sources, dashboardBoardIds, filters, onSave }: WidgetSettingsPanelProps & { readonly widget: DashboardWidgetDto }) {
+function PanelBody({
+  dashboardId,
+  widget,
+  sources,
+  dashboardBoardIds,
+  filters,
+  onSave,
+}: WidgetSettingsPanelProps & { readonly widget: DashboardWidgetDto }) {
   const kind = widgetKindOf(widget.type, widget.config);
   const [title, setTitle] = useState(widget.title);
   const [config, setConfig] = useState<Record<string, unknown>>(widget.config);
@@ -104,7 +118,10 @@ function PanelBody({ dashboardId, widget, sources, dashboardBoardIds, filters, o
     timer.current = window.setTimeout(() => {
       timer.current = null;
       setPending(false);
-      const patch = { ...(next.title !== undefined && next.title.trim() ? { title: next.title.trim() } : {}), ...(next.config ? { config: next.config } : {}) };
+      const patch = {
+        ...(next.title !== undefined && next.title.trim() ? { title: next.title.trim() } : {}),
+        ...(next.config ? { config: next.config } : {}),
+      };
       if (Object.keys(patch).length > 0) onSave(widget, patch);
     }, AUTOSAVE_MS);
   };
@@ -115,7 +132,10 @@ function PanelBody({ dashboardId, widget, sources, dashboardBoardIds, filters, o
       if (timer.current) {
         window.clearTimeout(timer.current);
         const { title: pendingTitle, config: pendingConfig } = latest.current;
-        onSave(widget, { ...(pendingTitle.trim() ? { title: pendingTitle.trim() } : {}), config: pendingConfig });
+        onSave(widget, {
+          ...(pendingTitle.trim() ? { title: pendingTitle.trim() } : {}),
+          config: pendingConfig,
+        });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- flush once on unmount only
@@ -123,7 +143,9 @@ function PanelBody({ dashboardId, widget, sources, dashboardBoardIds, filters, o
   );
 
   const reset = () => {
-    const boards = (sources?.boards ?? []).filter((board) => (parseWidgetSettings(config).boardIds ?? dashboardBoardIds).includes(board.id));
+    const boards = (sources?.boards ?? []).filter((board) =>
+      (parseWidgetSettings(config).boardIds ?? dashboardBoardIds).includes(board.id),
+    );
     const defaults = defaultWidget(kind, boards);
     setConfig(defaults.config);
     schedule({ config: defaults.config });

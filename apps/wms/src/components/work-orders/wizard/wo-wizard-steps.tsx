@@ -716,8 +716,8 @@ export function KitStep({
               ) : (
                 <>
                   Without picking, every component needs a source. Use the pencil to choose the location, LP
-                  and lot, or auto-assign sources (storage before pick faces, first expiry first). Locations locked by a count plan can&rsquo;t be
-                  used.
+                  and lot, or auto-assign sources (storage before pick faces, first expiry first). Locations
+                  locked by a count plan can&rsquo;t be used.
                 </>
               )}
             </Callout>

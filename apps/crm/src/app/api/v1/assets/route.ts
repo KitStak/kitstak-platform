@@ -8,7 +8,8 @@ const MULTIPART_OVERHEAD = 16 * 1024;
 /** Upload a profile photo or organization logo (multipart `file`, image only, 2 MB). */
 export const POST = withApi({ org: 'none' }, async (ctx) => {
   const contentType = ctx.request.headers.get('content-type') ?? '';
-  if (!contentType.toLowerCase().startsWith('multipart/form-data')) throw new BadRequestError('Expected multipart/form-data');
+  if (!contentType.toLowerCase().startsWith('multipart/form-data'))
+    throw new BadRequestError('Expected multipart/form-data');
   const declared = Number(ctx.request.headers.get('content-length') ?? '0');
   if (Number.isFinite(declared) && declared > ASSET_MAX_BYTES + MULTIPART_OVERHEAD) {
     throw new PayloadTooLargeError(ASSET_MAX_BYTES);

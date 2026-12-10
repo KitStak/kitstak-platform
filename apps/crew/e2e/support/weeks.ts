@@ -29,7 +29,12 @@ const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 /** The start of last week on the site's clock (`week_start` 0 = Sunday). */
 function lastWeekStart(timezone: string, weekStartDay: number, now = new Date()): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
   const day = new Date(`${today}T12:00:00Z`);
   const back = (day.getUTCDay() - weekStartDay + 7) % 7;
   day.setUTCDate(day.getUTCDate() - back - 7);
@@ -44,18 +49,32 @@ async function siteWeek(client: Client, code: string): Promise<SiteWeek> {
   );
   const site = rows[0];
   if (!site) throw new Error(`No site ${code} in ${ORG_SLUG}. Run pnpm -F kitstak-crew db:seed.`);
-  return { siteId: site.id, siteName: site.name, code, weekStart: lastWeekStart(site.timezone, site.week_start) };
+  return {
+    siteId: site.id,
+    siteName: site.name,
+    code,
+    weekStart: lastWeekStart(site.timezone, site.week_start),
+  };
 }
 
-export const lastWeekAt = (code: 'MLT1' | 'KS2'): Promise<SiteWeek> => withDb((client) => siteWeek(client, code));
+export const lastWeekAt = (code: 'MLT1' | 'KS2'): Promise<SiteWeek> =>
+  withDb((client) => siteWeek(client, code));
 
 /** The seeded waiting week at MLT1 with its forgotten clock out, or null when a run already changed it. */
 async function findWaiting(): Promise<MissingOut | null> {
   return withDb(async (client) => {
     const week = await siteWeek(client, 'MLT1');
-    const approval = await client.query(`select 1 from crew.week_approvals where site_id = $1 and week_start = $2`, [week.siteId, week.weekStart]);
+    const approval = await client.query(
+      `select 1 from crew.week_approvals where site_id = $1 and week_start = $2`,
+      [week.siteId, week.weekStart],
+    );
     if (approval.rows.length > 0) return null;
-    const { rows } = await client.query<{ person_id: string; name: string; work_date: string; edits: number }>(
+    const { rows } = await client.query<{
+      person_id: string;
+      name: string;
+      work_date: string;
+      edits: number;
+    }>(
       `select d.person_id, p.first_name || ' ' || p.last_name as name, d.work_date::text as work_date,
               (select count(*)::int from crew.punch_edits e where e.org_id = d.org_id and e.person_id = d.person_id and e.work_date = d.work_date) as edits
          from crew.time_days d join crew.people p on p.org_id = d.org_id and p.id = d.person_id
@@ -79,14 +98,21 @@ export function reseedClock(extra: readonly string[] = []): void {
   const tsx = createRequire(path.join(CREW_DIR, 'package.json')).resolve('tsx/cli');
   let last = '';
   for (let attempt = 1; attempt <= SEED_TRIES; attempt += 1) {
-    const result = spawnSync(process.execPath, [tsx, '--conditions=react-server', 'src/server/db/seed/index.ts', '--reset-clock', ...extra], {
-      cwd: CREW_DIR,
-      encoding: 'utf8',
-      timeout: 400_000,
-      env: e2eDbEnv(),
-    });
+    const result = spawnSync(
+      process.execPath,
+      [tsx, '--conditions=react-server', 'src/server/db/seed/index.ts', '--reset-clock', ...extra],
+      {
+        cwd: CREW_DIR,
+        encoding: 'utf8',
+        timeout: 400_000,
+        env: e2eDbEnv(),
+      },
+    );
     if (result.status === 0) return;
-    const status = typeof result.status === 'number' ? `exit status ${result.status} (0x${(result.status >>> 0).toString(16).toUpperCase()})` : String(result.error ?? result.signal);
+    const status =
+      typeof result.status === 'number'
+        ? `exit status ${result.status} (0x${(result.status >>> 0).toString(16).toUpperCase()})`
+        : String(result.error ?? result.signal);
     last = `${status}
 stderr:
 ${(result.stderr ?? '').slice(-1500)}
@@ -102,7 +128,10 @@ ${last}`);
 /** The waiting MLT1 week with a forgotten clock out. The snapshot always holds it (global setup). */
 export async function ensureWaitingWeek(): Promise<MissingOut> {
   const found = await findWaiting();
-  if (!found) throw new Error('MLT1 last week has no forgotten clock out to fix in the seed snapshot. Run again with E2E_RESEED=1.');
+  if (!found)
+    throw new Error(
+      'MLT1 last week has no forgotten clock out to fix in the seed snapshot. Run again with E2E_RESEED=1.',
+    );
   return found;
 }
 
@@ -143,7 +172,9 @@ export async function shiftEnd(person: MissingOut, later = 0): Promise<ClockTime
 /** The login's display name, as the time card history and the approval stamp show it. */
 export async function userName(email: string): Promise<string> {
   return withDb(async (client) => {
-    const { rows } = await client.query<{ name: string }>(`select name from core."user" where email = $1`, [email]);
+    const { rows } = await client.query<{ name: string }>(`select name from core."user" where email = $1`, [
+      email,
+    ]);
     if (!rows[0]) throw new Error(`No login ${email}. Run the seeds first.`);
     return rows[0].name;
   });
@@ -157,7 +188,10 @@ export function hundredths(text: string): number {
 }
 
 /** A small CSV reader (quoted cells, doubled quotes, CRLF), enough for the payroll files. */
-export function parseCsv(text: string): { readonly header: readonly string[]; readonly rows: readonly Record<string, string>[] } {
+export function parseCsv(text: string): {
+  readonly header: readonly string[];
+  readonly rows: readonly Record<string, string>[];
+} {
   const records: string[][] = [];
   let cell = '';
   let row: string[] = [];
@@ -188,5 +222,8 @@ export function parseCsv(text: string): { readonly header: readonly string[]; re
     records.push(row);
   }
   const [header = [], ...data] = records;
-  return { header, rows: data.map((values) => Object.fromEntries(header.map((name, index) => [name, values[index] ?? '']))) };
+  return {
+    header,
+    rows: data.map((values) => Object.fromEntries(header.map((name, index) => [name, values[index] ?? '']))),
+  };
 }

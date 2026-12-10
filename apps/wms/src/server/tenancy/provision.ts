@@ -54,14 +54,23 @@ export interface ProvisionDeps {
  * `createdAt`, so a concurrent cleanup can never remove a newer attempt's row mid-seed.
  * Returns false when that row is already gone (someone else cleaned up).
  */
-async function dropTenant(platformDb: AppDb, orgId: string, schemaName: string, createdAt: Date): Promise<boolean> {
+async function dropTenant(
+  platformDb: AppDb,
+  orgId: string,
+  schemaName: string,
+  createdAt: Date,
+): Promise<boolean> {
   const schema = assertWmsSchemaName(schemaName);
   if (schema === 'wms') throw new Error('Refusing to drop the platform schema');
   return await platformDb.transaction(async (tx) => {
     const removed = await tx
       .delete(wmsTenants)
       .where(
-        and(eq(wmsTenants.orgId, orgId), eq(wmsTenants.status, 'provisioning'), eq(wmsTenants.createdAt, createdAt)),
+        and(
+          eq(wmsTenants.orgId, orgId),
+          eq(wmsTenants.status, 'provisioning'),
+          eq(wmsTenants.createdAt, createdAt),
+        ),
       )
       .returning({ orgId: wmsTenants.orgId });
     if (removed.length === 0) return false;
@@ -102,9 +111,13 @@ export async function provisionWarehouse(
   const now = deps.now ?? (() => new Date());
   const caller = await loadCaller(platformDb, input.orgId, input.userId);
   if (!(await wmsModuleEntitledForOrg(platformDb, input.orgId))) {
-    throw new AppError('ENTITLEMENT_MISSING', 'WMS is not in your plan yet. Add it in the Portal to use it.', {
-      details: { module: 'wms' },
-    });
+    throw new AppError(
+      'ENTITLEMENT_MISSING',
+      'WMS is not in your plan yet. Add it in the Portal to use it.',
+      {
+        details: { module: 'wms' },
+      },
+    );
   }
   // The first warehouse of a paid plan counts toward the plan's warehouse limit (always covered:
   // a plan with WMS pays for at least one). No limit during a free trial.
@@ -114,14 +127,18 @@ export async function provisionWarehouse(
   const existing = (
     await platformDb.select().from(wmsTenants).where(eq(wmsTenants.orgId, input.orgId)).limit(1)
   )[0];
-  if (existing?.status === 'active') throw new AppError('INVALID_STATE', 'This organization already has a warehouse');
+  if (existing?.status === 'active')
+    throw new AppError('INVALID_STATE', 'This organization already has a warehouse');
   if (existing) {
     if (now().getTime() - existing.createdAt.getTime() < STALE_MS) {
       throw new AppError('BUSY', 'The warehouse is already being set up. Try again in a minute.', {
         headers: { 'Retry-After': '30' },
       });
     }
-    log.warn('cleaning up a stale warehouse provisioning', { orgId: input.orgId, schema: existing.schemaName });
+    log.warn('cleaning up a stale warehouse provisioning', {
+      orgId: input.orgId,
+      schema: existing.schemaName,
+    });
     if (!(await dropTenant(platformDb, input.orgId, existing.schemaName, existing.createdAt))) {
       throw new AppError('BUSY', 'The warehouse is already being set up. Try again in a minute.');
     }
@@ -132,13 +149,17 @@ export async function provisionWarehouse(
   const attemptAt = now();
   try {
     clone = await platformDb.transaction(async (tx) => {
-      await tx.insert(wmsTenants).values({ orgId: input.orgId, schemaName, status: 'provisioning', createdAt: attemptAt });
+      await tx
+        .insert(wmsTenants)
+        .values({ orgId: input.orgId, schemaName, status: 'provisioning', createdAt: attemptAt });
       return await cloneWmsSchema(tx, schemaName);
     });
   } catch (error: unknown) {
     // A concurrent attempt won the registry insert (PK): report it as busy, not a crash.
-    if ((error as { code?: string; cause?: { code?: string } }).code === '23505' ||
-        (error as { cause?: { code?: string } }).cause?.code === '23505') {
+    if (
+      (error as { code?: string; cause?: { code?: string } }).code === '23505' ||
+      (error as { cause?: { code?: string } }).cause?.code === '23505'
+    ) {
       throw new AppError('BUSY', 'The warehouse is already being set up. Try again in a minute.');
     }
     throw error;
@@ -147,14 +168,16 @@ export async function provisionWarehouse(
   // 3 + 4. Starter data on the new tenant, then activate. Any failure: drop and unregister.
   try {
     const tenant = await deps.tenantDb(schemaName);
-    const seeded = await withWriteTx(tenant, async (tx) =>
-      await seedStarterWarehouse(tx, {
-        orgId: input.orgId,
-        orgName: caller.orgName,
-        schemaName,
-        admin: { userId: input.userId, email: caller.email, name: caller.name },
-        warehouse: input.warehouse,
-      }),
+    const seeded = await withWriteTx(
+      tenant,
+      async (tx) =>
+        await seedStarterWarehouse(tx, {
+          orgId: input.orgId,
+          orgName: caller.orgName,
+          schemaName,
+          admin: { userId: input.userId, email: caller.email, name: caller.name },
+          warehouse: input.warehouse,
+        }),
     );
     await platformDb
       .update(wmsTenants)
@@ -164,7 +187,11 @@ export async function provisionWarehouse(
     log.info('warehouse provisioned', { orgId: input.orgId, schema: schemaName, ms: result.ms });
     return result;
   } catch (error: unknown) {
-    log.error('warehouse provisioning failed; rolling back', { orgId: input.orgId, schema: schemaName, err: error });
+    log.error('warehouse provisioning failed; rolling back', {
+      orgId: input.orgId,
+      schema: schemaName,
+      err: error,
+    });
     try {
       await dropTenant(platformDb, input.orgId, schemaName, attemptAt);
     } catch (cleanupError: unknown) {

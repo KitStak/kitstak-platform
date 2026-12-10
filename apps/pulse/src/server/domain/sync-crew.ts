@@ -40,7 +40,6 @@ export const CREW_SYNC_DAYS = 119;
 const LEASE_MINUTES = 5;
 const STALE_MINUTES = 10;
 
-
 export interface CrewSyncTally {
   created: number;
   updated: number;
@@ -103,15 +102,25 @@ interface Held {
 const sameNumber = (a: string, b: string): boolean => Number(a) === Number(b);
 
 /** The work of one run, inside one transaction. Exported for the database test. */
-export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainContext, tally: CrewSyncTally, today: string = isoDay(new Date())): Promise<void> {
+export const syncCrewHours = scoped(async function syncCrewHours(
+  ctx: DomainContext,
+  tally: CrewSyncTally,
+  today: string = isoDay(new Date()),
+): Promise<void> {
   const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - CREW_SYNC_DAYS * 86_400_000));
   const answer = await crewApprovedHours(ctx, { from, to: today });
   if (!answer.available) {
     if (answer.reason === 'not_installed') return;
     throw invalid('Crew could not be read just now. Nothing was changed. Try again in a minute.');
   }
-  const sites = await rows<{ id: string; code: string }>(db, sql`SELECT id, code FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`);
-  const classes = await rows<{ id: string; code: string }>(db, sql`SELECT id, code FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`);
+  const sites = await rows<{ id: string; code: string }>(
+    db,
+    sql`SELECT id, code FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+  );
+  const classes = await rows<{ id: string; code: string }>(
+    db,
+    sql`SELECT id, code FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+  );
   const siteIds = new Set(sites.map((site) => site.id));
   const siteByCode = new Map(sites.map((site) => [site.code.toLowerCase(), site.id]));
   const classIds = new Set(classes.map((row) => row.id));
@@ -119,15 +128,33 @@ export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainCont
   const wanted = new Map<string, Wanted>();
   let unmapped = 0;
   for (const row of answer.rows) {
-    const siteId = row.pulseSiteId && siteIds.has(row.pulseSiteId) ? row.pulseSiteId : (siteByCode.get(row.siteCode.toLowerCase()) ?? null);
+    const siteId =
+      row.pulseSiteId && siteIds.has(row.pulseSiteId)
+        ? row.pulseSiteId
+        : (siteByCode.get(row.siteCode.toLowerCase()) ?? null);
     if (!siteId) {
       unmapped += 1;
       continue;
     }
-    const laborClassId = row.pulseLaborClassId && classIds.has(row.pulseLaborClassId) ? row.pulseLaborClassId : row.laborClassCode ? (classByCode.get(row.laborClassCode.toLowerCase()) ?? null) : null;
+    const laborClassId =
+      row.pulseLaborClassId && classIds.has(row.pulseLaborClassId)
+        ? row.pulseLaborClassId
+        : row.laborClassCode
+          ? (classByCode.get(row.laborClassCode.toLowerCase()) ?? null)
+          : null;
     const ref = `crew:${row.personId}:${row.workDate}:${row.laborClassId ?? 'none'}`;
-    const overtime100 = Math.round(Number(row.overtimeHours) * 100) + Math.round(Number(row.doubleTimeHours) * 100);
-    wanted.set(ref, { ref, siteId, workDate: row.workDate, employeeCode: row.number, employeeName: row.name, laborClassId, hours: row.totalHours, overtime: (overtime100 / 100).toFixed(2) });
+    const overtime100 =
+      Math.round(Number(row.overtimeHours) * 100) + Math.round(Number(row.doubleTimeHours) * 100);
+    wanted.set(ref, {
+      ref,
+      siteId,
+      workDate: row.workDate,
+      employeeCode: row.number,
+      employeeName: row.name,
+      laborClassId,
+      hours: row.totalHours,
+      overtime: (overtime100 / 100).toFixed(2),
+    });
   }
   tally.skipped += unmapped;
   await inTx(async (tx: Executor) => {
@@ -142,7 +169,8 @@ export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainCont
     const days: { siteId: string; date: string }[] = [];
     for (const want of wanted.values()) {
       if (closed.has(monthStart(want.workDate))) {
-        if (!heldByRef.has(want.ref) || !sameNumber(heldByRef.get(want.ref)!.hours, want.hours)) tally.skippedClosed += 1;
+        if (!heldByRef.has(want.ref) || !sameNumber(heldByRef.get(want.ref)!.hours, want.hours))
+          tally.skippedClosed += 1;
         continue;
       }
       const have = heldByRef.get(want.ref);
@@ -160,7 +188,10 @@ export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainCont
                      hours = ${want.hours}::numeric, overtime_hours = ${want.overtime}::numeric, version = version + 1, updated_by = ${ctx.userId}, updated_at = now()
                WHERE id = ${have.id}`,
         );
-        days.push({ siteId: have.site_id, date: have.work_date }, { siteId: want.siteId, date: want.workDate });
+        days.push(
+          { siteId: have.site_id, date: have.work_date },
+          { siteId: want.siteId, date: want.workDate },
+        );
         tally.updated += 1;
       } else {
         await tx.execute(
@@ -177,7 +208,9 @@ export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainCont
         tally.skippedClosed += 1;
         continue;
       }
-      await tx.execute(sql`UPDATE pulse.time_punches SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE id = ${have.id}`);
+      await tx.execute(
+        sql`UPDATE pulse.time_punches SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE id = ${have.id}`,
+      );
       days.push({ siteId: have.site_id, date: have.work_date });
       tally.removed += 1;
     }
@@ -187,7 +220,13 @@ export const syncCrewHours = scoped(async function syncCrewHours(ctx: DomainCont
     await logActivity(tx, ctx, {
       verb: 'production.logged',
       entityType: 'time_punch',
-      meta: { via: 'crew', created: tally.created, updated: tally.updated, removed: tally.removed, skippedClosed: tally.skippedClosed },
+      meta: {
+        via: 'crew',
+        created: tally.created,
+        updated: tally.updated,
+        removed: tally.removed,
+        skippedClosed: tally.skippedClosed,
+      },
     });
     await finishWrite(tx, ctx, touched);
   });
@@ -206,17 +245,24 @@ function resultMessage(tally: CrewSyncTally): string {
   if (tally.updated > 0) parts.push(`${tally.updated} updated`);
   if (tally.removed > 0) parts.push(`${tally.removed} taken out because the week was reopened`);
   if (tally.skippedClosed > 0) parts.push(`${tally.skippedClosed} left out because the month is closed`);
-  if (tally.skipped > 0) parts.push(`${tally.skipped} skipped because their Crew site is not linked to a Pulse site`);
-  return parts.length === 0 ? 'Every approved week in Crew is already here.' : `Hours from Crew: ${parts.join(', ')}.`;
+  if (tally.skipped > 0)
+    parts.push(`${tally.skipped} skipped because their Crew site is not linked to a Pulse site`);
+  return parts.length === 0
+    ? 'Every approved week in Crew is already here.'
+    : `Hours from Crew: ${parts.join(', ')}.`;
 }
 
 /**
  * One Crew sync with the lease. Never throws: a failure is stored on the run and on `sync_state`
  * and comes back as `status: 'failed'` with a plain sentence.
  */
-export const runCrewSync = scoped(async function runCrewSync(ctx: DomainContext, trigger: 'manual' | 'page' | 'cron'): Promise<CrewSyncResultDTO> {
+export const runCrewSync = scoped(async function runCrewSync(
+  ctx: DomainContext,
+  trigger: 'manual' | 'page' | 'cron',
+): Promise<CrewSyncResultDTO> {
   const none = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0 };
-  if (!(await crewReady(ctx))) return { ...none, status: 'skipped', message: 'KitStak Crew is not connected for this workspace.' };
+  if (!(await crewReady(ctx)))
+    return { ...none, status: 'skipped', message: 'KitStak Crew is not connected for this workspace.' };
   try {
     const [lease] = await rows<{ org_id: string }>(
       db,
@@ -225,17 +271,23 @@ export const runCrewSync = scoped(async function runCrewSync(ctx: DomainContext,
             WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
           RETURNING org_id`,
     );
-    if (!lease) return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+    if (!lease)
+      return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
-  const [run] = await rows<{ id: string }>(db, sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'crew', 'running', ${trigger}) RETURNING id`);
+  const [run] = await rows<{ id: string }>(
+    db,
+    sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'crew', 'running', ${trigger}) RETURNING id`,
+  );
   const tally: CrewSyncTally = { ...none, counts: {} };
   let failure: string | null = null;
   try {
     await syncCrewHours({ ...ctx, actorKind: 'integration' }, tally);
   } catch (error) {
-    failure = isDomainError(error) ? error.message : 'Something went wrong while reading Crew. Nothing was half written. Try again.';
+    failure = isDomainError(error)
+      ? error.message
+      : 'Something went wrong while reading Crew. Nothing was half written. Try again.';
     console.error('[pulse] crew sync failed', { orgId: ctx.orgId, error });
   }
   const status = failure ? 'failed' : 'ok';
@@ -256,7 +308,15 @@ export const runCrewSync = scoped(async function runCrewSync(ctx: DomainContext,
   } catch (error) {
     console.error('[pulse] crew sync state not saved', { orgId: ctx.orgId, error });
   }
-  return { status, created: tally.created, updated: tally.updated, removed: tally.removed, skipped: tally.skipped, skippedClosed: tally.skippedClosed, message: failure ?? resultMessage(tally) };
+  return {
+    status,
+    created: tally.created,
+    updated: tally.updated,
+    removed: tally.removed,
+    skipped: tally.skipped,
+    skippedClosed: tally.skippedClosed,
+    message: failure ?? resultMessage(tally),
+  };
 });
 
 /** "Sync now" on Connected apps: a manager pulls Crew hours. */
@@ -266,7 +326,10 @@ export const syncCrewNow = scoped(async function syncCrewNow(ctx: DomainContext)
 });
 
 /** Background refresh from a page load or the cron tick: runs when the last run is older than 10 minutes. Never throws. */
-export const crewSyncIfStale = scoped(async function crewSyncIfStale(ctx: DomainContext, trigger: 'page' | 'cron' = 'page'): Promise<void> {
+export const crewSyncIfStale = scoped(async function crewSyncIfStale(
+  ctx: DomainContext,
+  trigger: 'page' | 'cron' = 'page',
+): Promise<void> {
   try {
     if (!(await crewReady(ctx))) return;
     const [state] = await rows<{ stale: boolean }>(
@@ -281,15 +344,26 @@ export const crewSyncIfStale = scoped(async function crewSyncIfStale(ctx: Domain
 });
 
 /** The Crew card on Connected apps. */
-export const getCrewConnection = scoped(async function getCrewConnection(ctx: DomainContext): Promise<CrewConnectionDTO> {
+export const getCrewConnection = scoped(async function getCrewConnection(
+  ctx: DomainContext,
+): Promise<CrewConnectionDTO> {
   await requirePulse(ctx, 'pulse:read');
   const ready = await crewReady(ctx);
-  const [state] = await rows<{ last_ok_at: string | null; last_status: string | null; last_error: string | null; counts: Record<string, number> | null; running: boolean }>(
+  const [state] = await rows<{
+    last_ok_at: string | null;
+    last_status: string | null;
+    last_error: string | null;
+    counts: Record<string, number> | null;
+    running: boolean;
+  }>(
     db,
     sql`SELECT to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > now()) AS running
           FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'crew'`,
   );
-  const [live] = await rows<{ n: number }>(db, sql`SELECT count(*)::int AS n FROM pulse.time_punches WHERE org_id = ${ctx.orgId} AND source = 'crew' AND deleted_at IS NULL`);
+  const [live] = await rows<{ n: number }>(
+    db,
+    sql`SELECT count(*)::int AS n FROM pulse.time_punches WHERE org_id = ${ctx.orgId} AND source = 'crew' AND deleted_at IS NULL`,
+  );
   return {
     state: ready ? 'connected' : 'not_set_up',
     url: crewUrl(),
@@ -307,7 +381,10 @@ export const getCrewConnection = scoped(async function getCrewConnection(ctx: Do
  * 6 people". Read only: nothing is written until the supervisor saves the row. Empty when Crew is
  * not here.
  */
-export const crewJobSuggestions = scoped(async function crewJobSuggestions(ctx: DomainContext, input: { siteId: string; date: string }): Promise<readonly CrewSuggestedJobHours[]> {
+export const crewJobSuggestions = scoped(async function crewJobSuggestions(
+  ctx: DomainContext,
+  input: { siteId: string; date: string },
+): Promise<readonly CrewSuggestedJobHours[]> {
   await requirePulse(ctx, 'pulse:read');
   if (!(await crewReady(ctx))) return [];
   const answer = await crewSuggestedHours(ctx, input);

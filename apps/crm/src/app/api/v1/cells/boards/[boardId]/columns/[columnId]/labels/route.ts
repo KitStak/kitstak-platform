@@ -1,5 +1,11 @@
 import { withApi } from '@/server/api';
-import { addLabels, addLabelsInputSchema, labelUsage, saveLabelsInputSchema, saveLabelsWithReassign } from '@/server/services/cells-support';
+import {
+  addLabels,
+  addLabelsInputSchema,
+  labelUsage,
+  saveLabelsInputSchema,
+  saveLabelsWithReassign,
+} from '@/server/services/cells-support';
 import { svc, uuidParams } from '../../../../../../_lib/route-helpers';
 
 const params = uuidParams('boardId', 'columnId');

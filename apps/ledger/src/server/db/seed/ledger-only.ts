@@ -27,19 +27,79 @@ import { addDays, daysInMonth, isoOf } from '@/lib/dates';
 import { centsToInput } from '@/lib/money';
 
 /** Oldest last. Customers are on Net 30, so `daysAgo - 30` is how late each one is today. */
-const INVOICES: readonly { readonly daysAgo: number; readonly customer: string; readonly lines: readonly (readonly [string, string, string?])[] }[] = [
-  { daysAgo: 160, customer: 'BRK', lines: [['STOR', '22'], ['PICK', '140']] },
+const INVOICES: readonly {
+  readonly daysAgo: number;
+  readonly customer: string;
+  readonly lines: readonly (readonly [string, string, string?])[];
+}[] = [
+  {
+    daysAgo: 160,
+    customer: 'BRK',
+    lines: [
+      ['STOR', '22'],
+      ['PICK', '140'],
+    ],
+  },
   { daysAgo: 130, customer: 'TDL', lines: [['KIT', '300']] },
-  { daysAgo: 110, customer: 'ORC', lines: [['STOR', '30'], ['RECV', '120']] },
+  {
+    daysAgo: 110,
+    customer: 'ORC',
+    lines: [
+      ['STOR', '30'],
+      ['RECV', '120'],
+    ],
+  },
   { daysAgo: 100, customer: 'JNP', lines: [['PICK', '260']] },
   { daysAgo: 95, customer: 'BRK', lines: [['VAS', '400']] },
-  { daysAgo: 80, customer: 'TDL', lines: [['STOR', '26'], ['PICK', '190']] },
-  { daysAgo: 70, customer: 'JNP', lines: [['KIT', '220'], ['VAS', '220']] },
-  { daysAgo: 52, customer: 'ORC', lines: [['STOR', '31'], ['PICK', '310']] },
-  { daysAgo: 45, customer: 'BRK', lines: [['RECV', '90'], ['STOR', '20']] },
+  {
+    daysAgo: 80,
+    customer: 'TDL',
+    lines: [
+      ['STOR', '26'],
+      ['PICK', '190'],
+    ],
+  },
+  {
+    daysAgo: 70,
+    customer: 'JNP',
+    lines: [
+      ['KIT', '220'],
+      ['VAS', '220'],
+    ],
+  },
+  {
+    daysAgo: 52,
+    customer: 'ORC',
+    lines: [
+      ['STOR', '31'],
+      ['PICK', '310'],
+    ],
+  },
+  {
+    daysAgo: 45,
+    customer: 'BRK',
+    lines: [
+      ['RECV', '90'],
+      ['STOR', '20'],
+    ],
+  },
   { daysAgo: 24, customer: 'TDL', lines: [['PICK', '205']] },
-  { daysAgo: 18, customer: 'JNP', lines: [['STOR', '28'], ['PICK', '240']] },
-  { daysAgo: 5, customer: 'ORC', lines: [['STOR', '32'], ['KIT', '150']] },
+  {
+    daysAgo: 18,
+    customer: 'JNP',
+    lines: [
+      ['STOR', '28'],
+      ['PICK', '240'],
+    ],
+  },
+  {
+    daysAgo: 5,
+    customer: 'ORC',
+    lines: [
+      ['STOR', '32'],
+      ['KIT', '150'],
+    ],
+  },
 ];
 
 const SETTINGS = {
@@ -72,15 +132,32 @@ function need(map: Map<string, string>, key: string, what: string): string {
 
 async function seedReceivables(owner: DomainContext, today: string): Promise<void> {
   const orgId = owner.orgId;
-  const customers = await mapOf(sql`select code as key, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`);
-  const itemRows = await db.execute<{ code: string; id: string; name: string; price: string; account_id: string; tax_rate_id: string | null }>(
+  const customers = await mapOf(
+    sql`select code as key, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`,
+  );
+  const itemRows = await db.execute<{
+    code: string;
+    id: string;
+    name: string;
+    price: string;
+    account_id: string;
+    tax_rate_id: string | null;
+  }>(
     sql`select code, id, name, default_price::text as price, account_id, tax_rate_id from ledger.items where org_id = ${orgId}::uuid`,
   );
   const items = new Map(itemRows.rows.map((row) => [row.code, row]));
   const lineOf = ([code, quantity, price]: readonly [string, string, string?]) => {
     const item = items.get(code);
     if (!item) throw new Error(`The ledger-only seed needs item ${code}.`);
-    return { itemId: item.id, description: item.name, quantity, unitPrice: price ?? item.price, accountId: item.account_id, taxRateId: item.tax_rate_id, serviceDate: null };
+    return {
+      itemId: item.id,
+      description: item.name,
+      quantity,
+      unitPrice: price ?? item.price,
+      accountId: item.account_id,
+      taxRateId: item.tax_rate_id,
+      serviceDate: null,
+    };
   };
   for (const invoice of INVOICES) {
     const input: InvoiceInput = {
@@ -97,7 +174,14 @@ async function seedReceivables(owner: DomainContext, today: string): Promise<voi
     await sendInvoice(owner, id, { email: false });
   }
   const stor = items.get('STOR')!;
-  const nextMonth = addDays(isoOf(Number(today.slice(0, 4)), Number(today.slice(5, 7)), daysInMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7)))), 1);
+  const nextMonth = addDays(
+    isoOf(
+      Number(today.slice(0, 4)),
+      Number(today.slice(5, 7)),
+      daysInMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7))),
+    ),
+    1,
+  );
   await saveRecurring(
     owner,
     null,
@@ -113,7 +197,17 @@ async function seedReceivables(owner: DomainContext, today: string): Promise<voi
       lastDay: false,
       startDate: nextMonth,
       memo: 'Storage minimum for the month.',
-      lines: [{ itemId: stor.id, description: 'Storage minimum', quantity: '1', unitPrice: '450.0000', accountId: stor.account_id, taxRateId: null, serviceDate: null }],
+      lines: [
+        {
+          itemId: stor.id,
+          description: 'Storage minimum',
+          quantity: '1',
+          unitPrice: '450.0000',
+          accountId: stor.account_id,
+          taxRateId: null,
+          serviceDate: null,
+        },
+      ],
     },
     null,
   );
@@ -126,22 +220,62 @@ interface PaidBill {
 }
 
 /** 10 bills: rent and power for 3 months, 4 packaging bills. The newest power and packaging bills wait for the owner. */
-async function seedPayables(owner: DomainContext, bookkeeper: DomainContext, today: string, accounts: Map<string, string>): Promise<{ count: number; paid: PaidBill[] }> {
-  const vendors = await mapOf(sql`select lower(v.name) as key, v.id from core.vendors v where v.org_id = ${owner.orgId}::uuid and v.deleted_at is null`);
+async function seedPayables(
+  owner: DomainContext,
+  bookkeeper: DomainContext,
+  today: string,
+  accounts: Map<string, string>,
+): Promise<{ count: number; paid: PaidBill[] }> {
+  const vendors = await mapOf(
+    sql`select lower(v.name) as key, v.id from core.vendors v where v.org_id = ${owner.orgId}::uuid and v.deleted_at is null`,
+  );
   const rent = need(vendors, 'maple industrial properties', 'vendor');
   const power = need(vendors, 'city power and light', 'vendor');
   const boxes = need(vendors, 'ridgeway packaging', 'vendor');
-  const typed = (description: string, account: string, cents: number): BillLineInput => ({ description, accountId: need(accounts, account, 'account'), quantity: null, unitPrice: null, amountCents: B(cents) });
+  const typed = (description: string, account: string, cents: number): BillLineInput => ({
+    description,
+    accountId: need(accounts, account, 'account'),
+    quantity: null,
+    unitPrice: null,
+    amountCents: B(cents),
+  });
   const monthStart = (back: number) => {
     const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
     const index = y * 12 + (m - 1) - back;
     return isoOf(Math.floor(index / 12), (index % 12) + 1, 1);
   };
   const plan: { vendor: string; name: string; date: string; line: BillLineInput; approve: boolean }[] = [];
-  for (const back of [3, 2, 1]) plan.push({ vendor: rent, name: 'Maple Industrial Properties', date: monthStart(back), line: typed('Warehouse rent', '6000', 420_000), approve: true });
-  for (const back of [3, 2, 1]) plan.push({ vendor: power, name: 'City Power and Light', date: addDays(monthStart(back), 14), line: typed('Electric service', '6100', 61_000 + back * 2_350), approve: true });
-  for (const daysAgo of [95, 62, 33]) plan.push({ vendor: boxes, name: 'Ridgeway Packaging', date: addDays(today, -daysAgo), line: typed('Corrugated cartons', '5200', 138_500 + daysAgo * 100), approve: true });
-  plan.push({ vendor: boxes, name: 'Ridgeway Packaging', date: addDays(today, -3), line: typed('Corrugated cartons and tape', '5200', 96_400), approve: false });
+  for (const back of [3, 2, 1])
+    plan.push({
+      vendor: rent,
+      name: 'Maple Industrial Properties',
+      date: monthStart(back),
+      line: typed('Warehouse rent', '6000', 420_000),
+      approve: true,
+    });
+  for (const back of [3, 2, 1])
+    plan.push({
+      vendor: power,
+      name: 'City Power and Light',
+      date: addDays(monthStart(back), 14),
+      line: typed('Electric service', '6100', 61_000 + back * 2_350),
+      approve: true,
+    });
+  for (const daysAgo of [95, 62, 33])
+    plan.push({
+      vendor: boxes,
+      name: 'Ridgeway Packaging',
+      date: addDays(today, -daysAgo),
+      line: typed('Corrugated cartons', '5200', 138_500 + daysAgo * 100),
+      approve: true,
+    });
+  plan.push({
+    vendor: boxes,
+    name: 'Ridgeway Packaging',
+    date: addDays(today, -3),
+    line: typed('Corrugated cartons and tape', '5200', 96_400),
+    approve: false,
+  });
   // The newest power bill waits too: 2 bills waiting for approval.
   plan[5] = { ...plan[5]!, approve: false };
 
@@ -149,20 +283,48 @@ async function seedPayables(owner: DomainContext, bookkeeper: DomainContext, tod
   const checking = need(accounts, '1000', 'account');
   const thisMonth = monthStart(0);
   for (const bill of plan) {
-    const saved = await createBill(bookkeeper, { kind: 'bill', vendorId: bill.vendor, vendorRef: null, billDate: bill.date, dueDate: null, termsId: null, memo: null, lines: [bill.line] }, { submit: { approverId: owner.userId } });
+    const saved = await createBill(
+      bookkeeper,
+      {
+        kind: 'bill',
+        vendorId: bill.vendor,
+        vendorRef: null,
+        billDate: bill.date,
+        dueDate: null,
+        termsId: null,
+        memo: null,
+        lines: [bill.line],
+      },
+      { submit: { approverId: owner.userId } },
+    );
     if (!bill.approve || saved.status !== 'draft') continue;
     await approveBill(owner, saved.id);
     if (bill.date >= monthStart(1) && bill.vendor !== rent) continue; // last month's power and packaging stay open
     const paidOn = addDays(bill.date, 10) < thisMonth ? addDays(bill.date, 10) : addDays(thisMonth, -1);
-    await recordBillPayment(bookkeeper, { vendorId: bill.vendor, paidOn, accountId: checking, method: 'ach', reference: null, memo: null, applications: [{ billId: saved.id, amountCents: bill.line.amountCents! }] });
+    await recordBillPayment(bookkeeper, {
+      vendorId: bill.vendor,
+      paidOn,
+      accountId: checking,
+      method: 'ach',
+      reference: null,
+      memo: null,
+      applications: [{ billId: saved.id, amountCents: bill.line.amountCents! }],
+    });
     paid.push({ vendor: bill.name, paidOn, cents: bill.line.amountCents! });
   }
   return { count: plan.length, paid };
 }
 
 /** 6 card expenses the bookkeeper enters on the company card and the owner approves. */
-async function seedSpend(owner: DomainContext, bookkeeper: DomainContext, today: string, accounts: Map<string, string>): Promise<number> {
-  await db.execute(sql`update ledger.settings set receipt_required_above_cents = 100000 where org_id = ${owner.orgId}::uuid`);
+async function seedSpend(
+  owner: DomainContext,
+  bookkeeper: DomainContext,
+  today: string,
+  accounts: Map<string, string>,
+): Promise<number> {
+  await db.execute(
+    sql`update ledger.settings set receipt_required_above_cents = 100000 where org_id = ${owner.orgId}::uuid`,
+  );
   const card = need(accounts, '2100', 'account');
   const spend = [
     { daysAgo: 4, merchant: 'Shell', account: '6700', cents: 5_840, memo: 'Van fuel for deliveries.' },
@@ -175,7 +337,16 @@ async function seedSpend(owner: DomainContext, bookkeeper: DomainContext, today:
   for (const row of spend) {
     const saved = await createExpense(
       bookkeeper,
-      { kind: 'card', spentOn: addDays(today, -row.daysAgo), merchant: row.merchant, paidFromAccountId: card, amountCents: B(row.cents), memo: row.memo, lines: [{ accountId: need(accounts, row.account, 'account'), amountCents: B(row.cents) }], attachmentIds: [] },
+      {
+        kind: 'card',
+        spentOn: addDays(today, -row.daysAgo),
+        merchant: row.merchant,
+        paidFromAccountId: card,
+        amountCents: B(row.cents),
+        memo: row.memo,
+        lines: [{ accountId: need(accounts, row.account, 'account'), amountCents: B(row.cents) }],
+        attachmentIds: [],
+      },
       { submit: { approverId: owner.userId }, isSample: false },
     );
     if (saved.status !== 'approved') await approveExpense(owner, saved.id);
@@ -184,13 +355,23 @@ async function seedSpend(owner: DomainContext, bookkeeper: DomainContext, today:
 }
 
 /** Last month's checking statement as CSV: the bill payments that cleared, a customer deposit and the bank fee. */
-async function seedStatement(bookkeeper: DomainContext, today: string, paid: readonly PaidBill[]): Promise<number> {
+async function seedStatement(
+  bookkeeper: DomainContext,
+  today: string,
+  paid: readonly PaidBill[],
+): Promise<number> {
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
   const [y, m] = month === 1 ? [year - 1, 12] : [year, month - 1];
   const start = isoOf(y, m, 1);
   const end = isoOf(y, m, daysInMonth(y, m));
   const lines = [
-    ...paid.filter((row) => row.paidOn >= start && row.paidOn <= end).map((row) => ({ postedOn: row.paidOn, amountCents: -row.cents, description: `ACH ${row.vendor.toUpperCase()}` })),
+    ...paid
+      .filter((row) => row.paidOn >= start && row.paidOn <= end)
+      .map((row) => ({
+        postedOn: row.paidOn,
+        amountCents: -row.cents,
+        description: `ACH ${row.vendor.toUpperCase()}`,
+      })),
     { postedOn: isoOf(y, m, 12), amountCents: B(250_000), description: 'MOBILE DEPOSIT' },
     { postedOn: end, amountCents: B(-1_500), description: 'MONTHLY SERVICE FEE' },
   ].sort((a, b) => a.postedOn.localeCompare(b.postedOn));
@@ -199,27 +380,47 @@ async function seedStatement(bookkeeper: DomainContext, today: string, paid: rea
     ['Date', 'Description', 'Amount', 'Balance'],
     lines.map((line) => {
       running += line.amountCents;
-      return [`${line.postedOn.slice(5, 7)}/${line.postedOn.slice(8, 10)}/${line.postedOn.slice(0, 4)}`, line.description, rawCell(centsToInput(line.amountCents)), rawCell(centsToInput(running))];
+      return [
+        `${line.postedOn.slice(5, 7)}/${line.postedOn.slice(8, 10)}/${line.postedOn.slice(0, 4)}`,
+        line.description,
+        rawCell(centsToInput(line.amountCents)),
+        rawCell(centsToInput(running)),
+      ];
     }),
     { bom: false },
   );
   const checking = (await bankOverview(bookkeeper)).accounts.find((row) => row.number === '1000');
   if (!checking) throw new Error('The ledger-only seed needs the checking account 1000.');
-  await saveBankAccountDetails(bookkeeper, checking.id, { last4: '3310', openingBalanceCents: CHECKING_OPENING, openingDate: addDays(start, -1) });
-  const result = await importStatement(bookkeeper, { bankAccountId: checking.id, fileName: `ledger-only-checking-${start.slice(0, 7)}.csv`, text: csv });
+  await saveBankAccountDetails(bookkeeper, checking.id, {
+    last4: '3310',
+    openingBalanceCents: CHECKING_OPENING,
+    openingDate: addDays(start, -1),
+  });
+  const result = await importStatement(bookkeeper, {
+    bankAccountId: checking.id,
+    fileName: `ledger-only-checking-${start.slice(0, 7)}.csv`,
+    text: csv,
+  });
   if (result.fatal) throw new Error(`The ledger-only statement did not import: ${result.fatal}`);
   return result.lineCount;
 }
 
-export async function seedLedgerOnly(owner: DomainContext, bookkeeper: DomainContext): Promise<LedgerOnlySeedResult> {
+export async function seedLedgerOnly(
+  owner: DomainContext,
+  bookkeeper: DomainContext,
+): Promise<LedgerOnlySeedResult> {
   return withOrg(owner.orgId, async () => {
     const orgId = owner.orgId;
     await db.execute(
       sql`update ledger.settings set company_name = ${SETTINGS.company}, company_address = ${JSON.stringify(SETTINGS.address)}::jsonb, remit_text = ${SETTINGS.remit} where org_id = ${orgId}::uuid`,
     );
-    await db.execute(sql`update ledger.number_sequences set next_value = ${FIRST_INVOICE_NUMBER} where org_id = ${orgId}::uuid and doc_type = 'invoice'`);
+    await db.execute(
+      sql`update ledger.number_sequences set next_value = ${FIRST_INVOICE_NUMBER} where org_id = ${orgId}::uuid and doc_type = 'invoice'`,
+    );
     const today = await orgToday(owner);
-    const accounts = await mapOf(sql`select number as key, id from ledger.accounts where org_id = ${orgId}::uuid and archived_at is null`);
+    const accounts = await mapOf(
+      sql`select number as key, id from ledger.accounts where org_id = ${orgId}::uuid and archived_at is null`,
+    );
     await seedReceivables(owner, today);
     const { count: bills, paid } = await seedPayables(owner, bookkeeper, today, accounts);
     const expenses = await seedSpend(owner, bookkeeper, today, accounts);
@@ -243,7 +444,9 @@ export async function seedLedgerOnly(owner: DomainContext, bookkeeper: DomainCon
       buckets,
       checks: {
         trialBalanceBalances: books.balanced,
-        oneInEveryAgingBucket: ['current', '1-30', '31-60', '61-90', '90+'].every((bucket) => (buckets[bucket] ?? 0) >= 1),
+        oneInEveryAgingBucket: ['current', '1-30', '31-60', '61-90', '90+'].every(
+          (bucket) => (buckets[bucket] ?? 0) >= 1,
+        ),
         onlyTypedInvoices: (sibling.rows[0]?.n ?? 1) === 0,
         statementImported: statementLines > 0,
       },

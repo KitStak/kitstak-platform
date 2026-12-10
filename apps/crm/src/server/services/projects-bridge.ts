@@ -85,14 +85,20 @@ async function sendWake(orgId: string): Promise<void> {
   try {
     const response = await fetch(`${projectsUrl()}/api/v1/integrations/events`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', [EVENT_WAKE_HEADER]: eventWakeToken(env.BETTER_AUTH_SECRET, orgId) },
+      headers: {
+        'content-type': 'application/json',
+        [EVENT_WAKE_HEADER]: eventWakeToken(env.BETTER_AUTH_SECRET, orgId),
+      },
       body: JSON.stringify({ orgId }),
       signal: AbortSignal.timeout(WAKE_TIMEOUT_MS),
       cache: 'no-store',
     });
     if (!response.ok) logger.warn('projects.wake_refused', { orgId, status: response.status });
   } catch (error) {
-    logger.warn('projects.wake_failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+    logger.warn('projects.wake_failed', {
+      orgId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 
@@ -107,7 +113,10 @@ function wakeProjects(orgId: string): void {
     after(() => sendWake(orgId));
     pendingWakes.add(orgId);
   } catch (error) {
-    logger.warn('projects.wake_deferred_failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+    logger.warn('projects.wake_deferred_failed', {
+      orgId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 

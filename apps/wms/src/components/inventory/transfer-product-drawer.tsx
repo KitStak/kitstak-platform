@@ -289,7 +289,9 @@ function BulkTransferForm({
   const [outcomes, setOutcomes] = React.useState<readonly RowOutcome[]>([]);
   const warehouses = new Set(rows.map((r) => r.warehouseId));
   // "600 Case, 12 Each": free quantities in each row's pack type, never all called units (F-19).
-  const totalFree = formatPackTotals(sumByPack(rows.map((r) => ({ packType: r.packType, qty: r.freePackQty }))));
+  const totalFree = formatPackTotals(
+    sumByPack(rows.map((r) => ({ packType: r.packType, qty: r.freePackQty }))),
+  );
   const done = new Set(outcomes.filter((o) => o.ok).map((o) => o.id));
   const remaining = rows.filter((r) => !done.has(r.id));
 
@@ -345,8 +347,8 @@ function BulkTransferForm({
             {rows.length} rows · {totalFree} free to move
           </div>
           <p className="text-xs text-secondary">
-            Each row moves everything that is free. Allocated stock stays where it is. To move part of a
-            row, transfer it on its own.
+            Each row moves everything that is free. Allocated stock stays where it is. To move part of a row,
+            transfer it on its own.
           </p>
           <ul className="mt-2 max-h-48 overflow-auto">
             {rows.map((r) => {

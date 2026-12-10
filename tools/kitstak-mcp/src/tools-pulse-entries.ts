@@ -7,7 +7,22 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { PulseApi } from './pulse-api.js';
 import { optional } from './projects-values.js';
-import { amountArg, centsNumber, centsOrNull, dayArg, dollars, jobArg, moneyArg, namedArg, numberMaybe, numberOrNull, numberText, priceArg, priceOrNull, PulseLookup } from './pulse-values.js';
+import {
+  amountArg,
+  centsNumber,
+  centsOrNull,
+  dayArg,
+  dollars,
+  jobArg,
+  moneyArg,
+  namedArg,
+  numberMaybe,
+  numberOrNull,
+  numberText,
+  priceArg,
+  priceOrNull,
+  PulseLookup,
+} from './pulse-values.js';
 import { CHANGE, dryRunArg, Refusal, type Runner } from './write-run.js';
 
 const MAX_ENTRIES = 100;
@@ -16,7 +31,12 @@ const MAX_LINES = 500;
 
 const editArgs = {
   id: z.string().optional().describe('The entry to change (pulse_list_entries). Leave it out to add one.'),
-  version: z.number().int().positive().optional().describe('The version of the entry you read. Needed with id.'),
+  version: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('The version of the entry you read. Needed with id.'),
 };
 const noteArg = z.string().max(1000).nullable().optional();
 const hoursArg = amountArg.describe('Labor hours in all, like 12.5.');
@@ -28,8 +48,10 @@ type Row = Readonly<Record<string, unknown>>;
 export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: Runner): void {
   /** An edit without the version could write over a change it never saw. */
   function edit(entry: { readonly id?: string; readonly version?: number }) {
-    if (entry.id !== undefined && entry.version === undefined) throw new Refusal('Give the version of each entry you change.');
-    if (entry.id === undefined && entry.version !== undefined) throw new Refusal('A version goes with the id of the entry to change.');
+    if (entry.id !== undefined && entry.version === undefined)
+      throw new Refusal('Give the version of each entry you change.');
+    if (entry.id === undefined && entry.version !== undefined)
+      throw new Refusal('A version goes with the id of the entry to change.');
     return { id: entry.id, version: entry.version };
   }
 
@@ -48,13 +70,18 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
   });
   /** Null when an amount is hidden from this person or not known yet, so it never looks like zero. */
   const sumOf = (saved: readonly Row[], field: string) =>
-    saved.some((row) => row[field] === null || row[field] === undefined) ? null : dollars(saved.reduce((sum, row) => sum + Number(row[field]), 0));
+    saved.some((row) => row[field] === null || row[field] === undefined)
+      ? null
+      : dollars(saved.reduce((sum, row) => sum + Number(row[field]), 0));
 
   /** An edit that leaves one of these out would change it, so it has to say what it is now. */
   function restate(entry: Readonly<Record<string, unknown>>, names: readonly string[]): void {
     if (entry.id === undefined) return;
     const missing = names.filter((name) => entry[name] === undefined);
-    if (missing.length > 0) throw new Refusal(`To change this entry, also give ${missing.join(', ')}: what it is now, or null for none.`);
+    if (missing.length > 0)
+      throw new Refusal(
+        `To change this entry, also give ${missing.join(', ')}: what it is now, or null for none.`,
+      );
   }
 
   server.registerTool(
@@ -105,11 +132,29 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
           setupHours: numberMaybe(line.setup_hours),
           note: line.note,
         }));
-        const done = await save((dry) => api.write<{ entries: readonly Row[]; created: number; updated: number }>('production.save_many', { entries }, dry));
+        const done = await save((dry) =>
+          api.write<{ entries: readonly Row[]; created: number; updated: number }>(
+            'production.save_many',
+            { entries },
+            dry,
+          ),
+        );
         const hours = done.entries.reduce((sum, row) => sum + Number(row.hours ?? 0), 0);
         const units = new Map<string, number>();
-        for (const row of done.entries) units.set(String(row.jobNumber), (units.get(String(row.jobNumber)) ?? 0) + Number(row.unitsGood ?? 0));
-        return { added: done.created, changed: done.updated, total_hours: hours, units_good_by_job: Object.fromEntries(units), labor_cost: sumOf(done.entries, 'laborCostCents'), revenue: sumOf(done.entries, 'baseRevenueCents'), ...(!dryRun && { ids: done.entries.map((row) => row.id) }) };
+        for (const row of done.entries)
+          units.set(
+            String(row.jobNumber),
+            (units.get(String(row.jobNumber)) ?? 0) + Number(row.unitsGood ?? 0),
+          );
+        return {
+          added: done.created,
+          changed: done.updated,
+          total_hours: hours,
+          units_good_by_job: Object.fromEntries(units),
+          labor_cost: sumOf(done.entries, 'laborCostCents'),
+          revenue: sumOf(done.entries, 'baseRevenueCents'),
+          ...(!dryRun && { ids: done.entries.map((row) => row.id) }),
+        };
       }),
   );
 
@@ -153,7 +198,10 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
           siteId: (await look.idOf('site', entry.site)) ?? undefined,
           note: entry.note,
         }));
-        return summary(await save((dry) => api.write<readonly Row[]>('indirect.save_many', { entries }, dry)), dryRun);
+        return summary(
+          await save((dry) => api.write<readonly Row[]>('indirect.save_many', { entries }, dry)),
+          dryRun,
+        );
       }),
   );
 
@@ -171,7 +219,12 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
               site: namedArg('Site').optional(),
               hours: hoursArg,
               paid: moneyArg.nullable().optional().describe('Real gross pay for the day, in dollars.'),
-              version: z.number().int().positive().optional().describe('Of the row that is there (pulse_list_entries).'),
+              version: z
+                .number()
+                .int()
+                .positive()
+                .optional()
+                .describe('Of the row that is there (pulse_list_entries).'),
             }),
           )
           .min(1)
@@ -191,7 +244,10 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
           paidCents: centsOrNull(entry.paid, 'pay'),
           version: entry.version,
         }));
-        return summary(await save((dry) => api.write<readonly Row[]>('paid_hours.save_many', { entries }, dry)), dryRun);
+        return summary(
+          await save((dry) => api.write<readonly Row[]>('paid_hours.save_many', { entries }, dry)),
+          dryRun,
+        );
       }),
   );
 
@@ -262,7 +318,20 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
               client: namedArg('Client').nullable().optional(),
               site: namedArg('Site').nullable().optional(),
               date: dayArg,
-              category: z.enum(['freight', 'packaging', 'equipment', 'outside_service', 'rework', 'supplies', 'storage', 'rent', 'utilities', 'salaried_staff', 'insurance', 'other']),
+              category: z.enum([
+                'freight',
+                'packaging',
+                'equipment',
+                'outside_service',
+                'rework',
+                'supplies',
+                'storage',
+                'rent',
+                'utilities',
+                'salaried_staff',
+                'insurance',
+                'other',
+              ]),
               amount: moneyArg,
               vendor: z.string().max(200).nullable().optional(),
               reference: z.string().max(120).nullable().optional(),
@@ -346,7 +415,14 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
         const saved = await save((dry) => api.write<readonly Row[]>('revenue.save_many', { entries }, dry));
         // An invoice is a record of what was billed: it is not more revenue.
         const billed = saved.filter((row) => row.kind === 'invoice');
-        return { ...summary(saved, dryRun), revenue_total: sumOf(saved.filter((row) => row.kind !== 'invoice'), 'amountCents'), invoiced_total: sumOf(billed, 'amountCents') };
+        return {
+          ...summary(saved, dryRun),
+          revenue_total: sumOf(
+            saved.filter((row) => row.kind !== 'invoice'),
+            'amountCents',
+          ),
+          invoiced_total: sumOf(billed, 'amountCents'),
+        };
       }),
   );
 
@@ -400,10 +476,13 @@ export function registerPulseEntryTools(server: McpServer, api: PulseApi, run: R
           headcount: numberOrNull(entry.people),
           hours: numberMaybe(entry.hours),
           overtimeHours: numberMaybe(entry.overtime_hours),
-          materialCents: entry.material_cost === undefined ? undefined : centsNumber(entry.material_cost, 'material cost'),
+          materialCents:
+            entry.material_cost === undefined ? undefined : centsNumber(entry.material_cost, 'material cost'),
           note: entry.note,
         }));
-        const saved = await save((dry) => api.write<readonly Row[]>('service_entries.save_many', { entries }, dry));
+        const saved = await save((dry) =>
+          api.write<readonly Row[]>('service_entries.save_many', { entries }, dry),
+        );
         return summary(saved, dryRun, sumOf(saved, 'amountCents'));
       }),
   );

@@ -4,7 +4,10 @@ import { accrualRowsFromPulse, monthEnd, planAccrual, reversalDate } from './acc
 const B = (n: number) => BigInt(n);
 
 describe('accrual rows from Pulse earned and billed', () => {
-  const names = new Map([['apex', 'Apex Threads'], ['blue', 'Blue Harbor']]);
+  const names = new Map([
+    ['apex', 'Apex Threads'],
+    ['blue', 'Blue Harbor'],
+  ]);
 
   it('sums jobs per customer and books the Apex example: 3,500.00 on Oct 31, reversed Nov 1', () => {
     const rows = accrualRowsFromPulse(
@@ -14,8 +17,16 @@ describe('accrual rows from Pulse earned and billed', () => {
       ],
       names,
     );
-    expect(rows).toEqual([{ customerId: 'apex', label: 'Apex Threads', earnedCents: '1250000', billedCents: '900000' }]);
-    const plan = planAccrual(rows.map((row) => ({ ...row, earnedCents: BigInt(row.earnedCents), billedCents: BigInt(row.billedCents) })));
+    expect(rows).toEqual([
+      { customerId: 'apex', label: 'Apex Threads', earnedCents: '1250000', billedCents: '900000' },
+    ]);
+    const plan = planAccrual(
+      rows.map((row) => ({
+        ...row,
+        earnedCents: BigInt(row.earnedCents),
+        billedCents: BigInt(row.billedCents),
+      })),
+    );
     expect(plan.totalCents).toBe(B(350_000));
     expect(monthEnd('2026-10')).toBe('2026-10-31');
     expect(reversalDate('2026-10')).toBe('2026-11-01');

@@ -15,10 +15,34 @@ import {
 } from './index';
 
 const b = (n: number): bigint => BigInt(n);
-const NOTHING: ActualTotals = { unitsGood: 0, hours: 0, revenueCents: b(0), laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) };
+const NOTHING: ActualTotals = {
+  unitsGood: 0,
+  hours: 0,
+  revenueCents: b(0),
+  laborCents: b(0),
+  materialCents: b(0),
+  otherCents: b(0),
+  sharedCents: b(0),
+};
 /** What the quick add row saves: units and the revenue from the price, nothing on the cost side. */
-const PRICE_ONLY: PlanTotals = { units: 1000, revenueCents: b(125000), laborHours: 0, laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) };
-const FULL: PlanTotals = { units: 1000, revenueCents: b(125000), laborHours: 25, laborCents: b(55000), materialCents: b(20000), otherCents: b(0), sharedCents: b(5000) };
+const PRICE_ONLY: PlanTotals = {
+  units: 1000,
+  revenueCents: b(125000),
+  laborHours: 0,
+  laborCents: b(0),
+  materialCents: b(0),
+  otherCents: b(0),
+  sharedCents: b(0),
+};
+const FULL: PlanTotals = {
+  units: 1000,
+  revenueCents: b(125000),
+  laborHours: 25,
+  laborCents: b(55000),
+  materialCents: b(20000),
+  otherCents: b(0),
+  sharedCents: b(5000),
+};
 
 const QUICK_ADDED: ProjectionInput = {
   status: 'active',
@@ -44,7 +68,13 @@ const risk = (input: ProjectionInput) =>
     plannedUnits: input.plannedUnits,
     targetMarginBp: 3000,
     evidenceDays: input.evidenceDays,
-    window: input.window ? { uph: Number(input.window.unitsGood) / Number(input.window.paceHours), paceHours: input.window.paceHours, unitsGood: input.window.unitsGood } : null,
+    window: input.window
+      ? {
+          uph: Number(input.window.unitsGood) / Number(input.window.paceHours),
+          paceHours: input.window.paceHours,
+          unitsGood: input.window.unitsGood,
+        }
+      : null,
     targetPace: input.targetPace,
     unitPrice: input.unitPrice,
     today: input.today,
@@ -81,7 +111,15 @@ describe('projection with no cost plan', () => {
   it('knows the cost once a day is logged', () => {
     const p = projectJob({
       ...QUICK_ADDED,
-      actual: { unitsGood: 400, hours: 32, revenueCents: b(50000), laborCents: b(76800), materialCents: b(0), otherCents: b(0), sharedCents: b(0) },
+      actual: {
+        unitsGood: 400,
+        hours: 32,
+        revenueCents: b(50000),
+        laborCents: b(76800),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
       window: { days: 1, unitsGood: 400, paceHours: 32, hours: 32, laborCostCents: b(76800) },
       evidenceDays: 1,
     });
@@ -104,7 +142,9 @@ describe('rule D4: no plan yet', () => {
     expect(result.headline?.nextStep).toBe('add_plan');
     expect(result.laborMissing).toBe(true);
     expect(riskHeadline(result)).toBe('No plan yet, so Pulse cannot tell if this job will make money.');
-    expect(riskHeadline(result, { seesMoney: false })).toBe('No plan yet, so Pulse cannot tell how this job will go.');
+    expect(riskHeadline(result, { seesMoney: false })).toBe(
+      'No plan yet, so Pulse cannot tell how this job will go.',
+    );
     expect(riskHeadline(result)).not.toMatch(/On track|100%/);
     // W7 says the same thing in weaker words, so it does not fire next to D4.
     expect(result.reasons.map((reason) => reason.rule)).not.toContain('W7');
@@ -115,7 +155,15 @@ describe('rule D4: no plan yet', () => {
   it('gives way to W7 once a day is logged, and the job is judged on what happened', () => {
     const result = risk({
       ...QUICK_ADDED,
-      actual: { unitsGood: 400, hours: 32, revenueCents: b(50000), laborCents: b(30000), materialCents: b(0), otherCents: b(0), sharedCents: b(0) },
+      actual: {
+        unitsGood: 400,
+        hours: 32,
+        revenueCents: b(50000),
+        laborCents: b(30000),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
       window: { days: 1, unitsGood: 400, paceHours: 32, hours: 32, laborCostCents: b(30000) },
       evidenceDays: 1,
     });
@@ -123,10 +171,14 @@ describe('rule D4: no plan yet', () => {
     expect(rules).not.toContain('D4');
     expect(rules).toContain('W7');
     const w7 = result.reasons.find((reason) => reason.rule === 'W7');
-    expect(riskSentence(w7 as never)).toBe('This job has a price but no cost plan, so Pulse cannot compare it with anything.');
+    expect(riskSentence(w7 as never)).toBe(
+      'This job has a price but no cost plan, so Pulse cannot compare it with anything.',
+    );
   });
   it('keeps W7 words for a job with no plan at all', () => {
-    expect(riskSentence({ rule: 'W7', params: {} })).toBe('This job has no plan, so Pulse cannot compare it with anything.');
+    expect(riskSentence({ rule: 'W7', params: {} })).toBe(
+      'This job has no plan, so Pulse cannot compare it with anything.',
+    );
   });
   it('does not fire on a job with a full plan', () => {
     const rules = risk({ ...QUICK_ADDED, plan: FULL }).reasons.map((reason) => reason.rule);

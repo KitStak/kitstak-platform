@@ -16,7 +16,11 @@ export const GET = withApi(
       q: ctx.query.q,
     };
     const { csv, count } = await exportAuditCsv(svc(ctx), filters);
-    await ctx.audit({ action: 'data.exported', targetType: 'audit_log', metadata: { rows: count, format: 'csv', filters } });
+    await ctx.audit({
+      action: 'data.exported',
+      targetType: 'audit_log',
+      metadata: { rows: count, format: 'csv', filters },
+    });
     return csvResponse(csv, 'kitstak-audit-log');
   },
 );

@@ -9,7 +9,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
-const ready = await databaseReady(['pm.projects', 'pm.builds', 'pm.program_settings', 'core.record_links', 'pm.record_trigger_runs']);
+const ready = await databaseReady([
+  'pm.projects',
+  'pm.builds',
+  'pm.program_settings',
+  'core.record_links',
+  'pm.record_trigger_runs',
+]);
 
 describe.skipIf(!ready)('record triggers: start a program from a won deal', () => {
   let org: TestOrg;
@@ -23,7 +29,10 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
     programs.setProgramClock(() => new Date('2026-11-25T15:00:00Z'));
     org = await createTestOrg('deal-won-program');
     owner = await org.member('owner', 'Maya Owner');
-    await org.query(`insert into pm.org_calendar (org_id, timezone, working_days) values ($1, 'America/Chicago', '{1,2,3,4,5}')`, [org.orgId]);
+    await org.query(
+      `insert into pm.org_calendar (org_id, timezone, working_days) values ($1, 'America/Chicago', '{1,2,3,4,5}')`,
+      [org.orgId],
+    );
   });
 
   afterAll(async () => {
@@ -31,7 +40,13 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
     await org?.destroy();
   });
 
-  const actor = (): DomainContext => ({ ...owner, userName: 'Automation', orgRole: 'owner', actorKind: 'automation', automationDepth: 1 });
+  const actor = (): DomainContext => ({
+    ...owner,
+    userName: 'Automation',
+    orgRole: 'owner',
+    actorKind: 'automation',
+    automationDepth: 1,
+  });
 
   it('makes one program for two events at once, then skips a retry', async () => {
     const deal = { id: randomUUID(), title: 'Gripwell Safety Supply · Glove kitting program' };
@@ -53,7 +68,10 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
     );
     expect(edges.map((edge) => edge.relation)).toContain('created_from');
     expect(await triggers.fireDealWonForTest(actor(), config, deal, randomUUID())).toBe(false);
-    const after = await org.query(`select 1 from pm.projects where org_id = $1 and kind = 'program' and deleted_at is null`, [org.orgId]);
+    const after = await org.query(
+      `select 1 from pm.projects where org_id = $1 and kind = 'program' and deleted_at is null`,
+      [org.orgId],
+    );
     expect(after).toHaveLength(1);
   });
 
