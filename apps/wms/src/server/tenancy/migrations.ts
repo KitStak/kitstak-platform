@@ -227,6 +227,12 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     ].join('\n--> statement-breakpoint\n'),
   },
   { name: '0021_more_return_reasons', sql: MORE_RETURN_REASONS },
+  {
+    // F-78: when a shipment plan shipped the order on its Manifest/BOL. Null for an order that shipped
+    // another way, before the plan did (db:verify shipped_without_label exempts only plan-shipped orders).
+    name: '0022_plan_orders_shipped_at',
+    sql: 'ALTER TABLE __TENANT__.shipment_plan_orders ADD COLUMN IF NOT EXISTS shipped_at text',
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

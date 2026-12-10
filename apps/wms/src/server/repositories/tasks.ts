@@ -13,6 +13,7 @@ import * as schema from '@/server/db/schema';
 import { recordUpdate } from '@/server/domain/change-log';
 import { assertUserInWarehouse } from '@/server/domain/jobs';
 import { getTask } from '@/server/domain/tasks';
+import type { TaskRow } from '@/server/domain/task-handlers';
 import type { BulkResult, DomainCtx } from '@/server/domain/types';
 import type { GridQuery } from '@/server/query/grid-query';
 import { pageOffset } from '@/server/query/paginate';
@@ -288,6 +289,43 @@ export async function listTasks(
     })),
     total,
   };
+}
+
+/** Why the task screen can't execute packing tasks (F-79). */
+export function packingTaskMessage(taskNos: readonly number[], orderCodes: readonly string[]): string {
+  const tasks = `${taskNos.length === 1 ? 'Task' : 'Tasks'} ${taskNos.join(', ')}`;
+  const orders = orderCodes.length
+    ? `${orderCodes.length === 1 ? 'order' : 'orders'} ${orderCodes.join(', ')}`
+    : 'the order';
+  return `Packing can't be completed from the task screen (${tasks}). Pack ${orders} at the packing station, which records each box with its size and weight.`;
+}
+
+/**
+ * Task Details Execute is a supervisor force-complete with only a target location. A packing task
+ * done that way moved the order to Ready to Ship with no box, size or weight (F-79), so packing
+ * tasks are refused here; the packing station executes them with the package data.
+ */
+export async function assertNoPackingTasks(db: AppDb, ctx: DomainCtx, ids: readonly string[]): Promise<void> {
+  const packing: TaskRow[] = [];
+  for (const id of new Set(ids)) {
+    const task = await getTask(db, ctx, id);
+    if (task.taskType === 'Packing') packing.push(task);
+  }
+  if (packing.length === 0) return;
+  const orderIds = [...new Set(packing.flatMap((p) => (p.orderId ? [p.orderId] : [])))];
+  const orders = orderIds.length
+    ? await db
+        .select({ code: schema.shipmentOrders.code })
+        .from(schema.shipmentOrders)
+        .where(inArray(schema.shipmentOrders.id, orderIds))
+    : [];
+  throw new AppError(
+    'INVALID_STATE',
+    packingTaskMessage(
+      packing.map((p) => p.taskNo),
+      orders.map((o) => o.code).sort(),
+    ),
+  );
 }
 
 /** Assigns (or clears) the assignee of pending/started tasks. Same-warehouse guard like jobs. */

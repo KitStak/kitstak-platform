@@ -132,15 +132,27 @@ export function orderShippedEmail(input: {
   const brand = input.brand || 'your order';
   const first = input.packages.find((p) => p.trackingUrl);
   const many = input.packages.length > 1;
+  const hi = `Hi ${input.customerName.split(' ')[0] || 'there'}, your order ${input.orderNumber} from ${brand} is on the way.`;
+  // No packages: the order went out on a shipment plan's Manifest/BOL with no parcel label (F-78).
+  if (input.packages.length === 0)
+    return {
+      subject: `Your order ${input.orderNumber} has shipped`,
+      preheader: 'Your order is on the way.',
+      heading: 'Your order has shipped',
+      blocks: [
+        { kind: 'text', text: hi },
+        { kind: 'note', text: 'It ships by freight, so it has no parcel tracking number.' },
+      ],
+      button: null,
+      footer: `You get this email because you placed order ${input.orderNumber} with ${brand}.`,
+      style: style('notice', 'Shipped'),
+    };
   return {
     subject: `Your order ${input.orderNumber} has shipped`,
     preheader: many ? `${input.packages.length} packages are on the way.` : 'Your package is on the way.',
     heading: 'Your order has shipped',
     blocks: [
-      {
-        kind: 'text',
-        text: `Hi ${input.customerName.split(' ')[0] || 'there'}, your order ${input.orderNumber} from ${brand} is on the way.`,
-      },
+      { kind: 'text', text: hi },
       {
         kind: 'facts',
         rows: input.packages.map((p, i) => ({

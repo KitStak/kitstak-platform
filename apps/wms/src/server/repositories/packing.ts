@@ -95,6 +95,8 @@ export interface PackContext {
     readonly priority: string;
     /** Customer pickup (will call): packed without a label, then shipped as picked up (F-06). */
     readonly customerPickup: boolean;
+    /** Ships with no carrier label: a pickup or an order type that allows it (F-78). */
+    readonly shipsWithoutLabel: boolean;
   };
   readonly lines: readonly PackLine[];
   readonly packages: readonly PackPackageType[];
@@ -318,6 +320,8 @@ export async function packContext(
       jobCode: job?.code ?? null,
       priority: o.priority,
       customerPickup: isCustomerPickup(o),
+      // A pickup or an order type that allows shipment without label ships without a carrier label (F-78).
+      shipsWithoutLabel: await shipping.shipsWithoutLabel(db, o),
       retailerName: o.retailerId
         ? ((
             await db
@@ -747,6 +751,11 @@ export async function completePacking(
     if (!shipped) warnings.push(`Auto-ship failed: ${r.failed[0]?.message ?? 'unknown error'}`);
   }
   const final = await loadPackOrder(db, ctx.scope, order.id);
+  // Packed without a label: say how it can ship before anyone tries Ship (F-78).
+  if (!input.withLabel && !context.order.shipsWithoutLabel && final.status === 'Ready to Ship')
+    warnings.push(
+      `${order.code} is Ready to Ship without a label. Create a label from the order before you ship it, or add it to a shipment plan to ship it on the plan's Manifest/BOL.`,
+    );
   return {
     orderId: order.id,
     orderCode: order.code,

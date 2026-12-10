@@ -161,6 +161,8 @@ export const shipmentPlanOrders = wmsSchema.table(
       .references(() => shipmentOrders.id),
     status: text('status', { enum: SHIPMENT_PLAN_STATUSES }).notNull().default('Open'),
     addedAt: text('added_at').notNull().$defaultFn(nowIso),
+    /** When the plan shipped this order on its Manifest/BOL (F-78); null if it shipped before the plan. */
+    shippedAt: text('shipped_at'),
   },
   (t) => [primaryKey({ columns: [t.planId, t.orderId] }), index('spo_order_idx').on(t.orderId)],
 );

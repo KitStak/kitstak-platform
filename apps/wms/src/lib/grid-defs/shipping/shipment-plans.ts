@@ -260,25 +260,20 @@ export function planEditBlockReason(status: string): string | null {
 }
 
 /**
- * Why Ship is unavailable. `unlabeledReady` counts Ready to Ship orders with no active shipping label
- * (every shipped order needs one: the label is the tracking record and the EOD manifest line).
+ * Why Ship is unavailable. A parcel label is not one of the reasons: a plan ships its orders on the
+ * plan's Manifest/BOL, so a Ready to Ship order without a label ships too (F-78).
  */
 export function planShipBlockReason(
   status: string,
   orderCount: number,
   loadedCount?: number,
   shippedCount = 0,
-  unlabeledReady = 0,
-  unlabeledCodes?: string | null,
 ): string | null {
   if (status === 'Shipped') return 'This plan is already shipped';
   if (status === 'Cancelled') return "Cancelled plans can't be shipped";
   if (orderCount === 0) return 'Add at least one order before shipping';
   if (loadedCount !== undefined && loadedCount - shippedCount <= 0 && shippedCount < orderCount) {
     return "None of the plan's orders are Ready to Ship yet. Pick and pack them first";
-  }
-  if (loadedCount !== undefined && unlabeledReady > 0 && loadedCount - shippedCount - unlabeledReady <= 0) {
-    return `${unlabeledLabel(unlabeledReady, unlabeledCodes)}. Create a shipping label first`;
   }
   return null;
 }
@@ -296,13 +291,6 @@ export function unlabeledLabel(count: number, codes?: string | null): string {
   if (count === 1 && list.length === 1) return `${list[0]} has no active shipping label`;
   const shown = list.slice(0, 3).join(', ');
   return `${count} Ready to Ship ${count === 1 ? 'order has' : 'orders have'} no active shipping label${shown ? ` (${shown}${list.length > 3 ? ', …' : ''})` : ''}`;
-}
-
-/** Per-order ship refusal for an order without an active label (voided labels named so the fix is obvious). */
-export function noActiveLabelMessage(orderCode: string, voidedLabels: number): string {
-  return voidedLabels > 0
-    ? `${orderCode} has no active shipping label: ${voidedLabels === 1 ? 'its label was' : `all ${voidedLabels} labels were`} voided. Create a new label first.`
-    : `${orderCode} has no active shipping label. Create a label first.`;
 }
 
 /** Graded readiness of an order for loading (order picker READINESS column). */

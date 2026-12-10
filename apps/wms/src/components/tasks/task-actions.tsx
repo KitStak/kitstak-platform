@@ -533,7 +533,9 @@ export function TaskActions({
       ? 'Only pending or started tasks can be executed'
       : multiWarehouse
         ? 'Select tasks of one warehouse'
-        : null);
+        : tasks.some((t) => t.taskType === 'Packing')
+          ? 'Packing tasks are completed at the packing station, which records each box with its size and weight'
+          : null);
   const updateReason =
     none ??
     perm('update') ??

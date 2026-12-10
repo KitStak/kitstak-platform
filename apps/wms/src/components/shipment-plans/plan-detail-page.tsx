@@ -554,12 +554,12 @@ export function PlanDetailPage({ id }: { readonly id: string }) {
               {p.unlabeledReadyCount > 0 && p.status !== 'Shipped' && p.status !== 'Cancelled' ? (
                 <span
                   role="status"
-                  className="rounded-full border border-danger/40 bg-danger-soft px-2 py-0.5 text-2xs font-semibold text-danger"
-                  title={`${unlabeledLabel(p.unlabeledReadyCount, p.unlabeledReadyCodes)}. Ship skips orders without an active label.`}
+                  className="rounded-full border border-border bg-surface-sunken px-2 py-0.5 text-2xs font-semibold text-secondary"
+                  title={`${unlabeledLabel(p.unlabeledReadyCount, p.unlabeledReadyCodes)}. Ship sends ${p.unlabeledReadyCount === 1 ? 'it' : 'them'} on this plan's Manifest/BOL with no parcel tracking number.`}
                 >
                   {p.unlabeledReadyCount === 1
-                    ? '1 order has no label'
-                    : `${p.unlabeledReadyCount} orders have no label`}
+                    ? '1 order ships on the BOL only'
+                    : `${p.unlabeledReadyCount} orders ship on the BOL only`}
                 </span>
               ) : null}
               {loadMismatch ? (

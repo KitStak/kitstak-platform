@@ -1728,7 +1728,11 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
         variant="attention"
         icon={PackageX}
         title={`Pack ${ctx?.order.code ?? ''} without a label?`}
-        description="Packing completes and the order moves to Ready to Ship with no tracking number. Create or upload the label later from the order."
+        description={
+          ctx?.order.shipsWithoutLabel
+            ? 'Packing completes and the order moves to Ready to Ship. It ships without a carrier label.'
+            : "Packing completes and the order moves to Ready to Ship with no tracking number. It can't ship until it has a label: create one later from the order, or add the order to a shipment plan to ship it on the plan's Manifest/BOL."
+        }
         confirmLabel="Yes, pack without label"
         cancelLabel="No"
         onConfirm={() => complete(false)}
