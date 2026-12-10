@@ -88,6 +88,8 @@ export interface PickFaceNeed {
  * Pick faces with a location min / max (location product capacity) that are below their min,
  * each topped up to its max (F-80). Free stock on the face and open replenishment tasks into it
  * both count. An empty face is always below its min, so a 0 to N setting refills when empty.
+ * Open tasks hold units, whatever their pack type, except a pack-converted pick (Case of 12 to
+ * Each), which counts in its higher pack; the put task it leaves behind holds units again.
  * `productIds` lists every product with such a setting in the warehouse, whether or not it needs
  * stock now: those products are only ever replenished into these faces.
  */
@@ -111,7 +113,10 @@ export async function capacityReplenishmentNeeds(
       COALESCE((SELECT SUM(i.on_hand - i.allocated) FROM inventory i
         WHERE i.location_id = c.location_id AND i.product_id = c.product_id
           AND i.status = 'Stock' AND i.damage_reason IS NULL), 0) AS "onFace",
-      COALESCE((SELECT SUM((t.planned_qty - t.actual_qty) * COALESCE(NULLIF(tp.uom_qty, 0), 1)) FROM tasks t
+      COALESCE((SELECT SUM((t.planned_qty - t.actual_qty) * CASE
+          WHEN t.to_pack_type IS NOT NULL AND t.to_pack_type <> t.pack_type
+            AND COALESCE(t.replenishment_phase, '') <> 'Replenishment Put Phase'
+          THEN COALESCE(NULLIF(tp.uom_qty, 0), 1) ELSE 1 END) FROM tasks t
         LEFT JOIN product_pack_types tp ON tp.product_id = t.product_id AND tp.pack_type = t.pack_type
         WHERE t.target_location_id = c.location_id AND t.product_id = c.product_id
           AND t.task_type = 'Replenishment' AND t.status IN ('Pending','Started')), 0) AS "openQty"

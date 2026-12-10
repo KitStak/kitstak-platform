@@ -12,7 +12,12 @@ import * as schema from '@/server/db/schema';
 import { allocateOrders } from '@/server/domain/allocation';
 import { ledger } from '@/server/domain/ledger';
 import { createOrder } from '@/server/domain/orders';
-import { createReplenishmentJob, replenishmentSources } from '@/server/domain/task-handlers/replenishment';
+import {
+  capacityReplenishmentNeeds,
+  createReplenishmentJob,
+  executeReplenishment,
+  replenishmentSources,
+} from '@/server/domain/task-handlers/replenishment';
 import { transferProduct } from '@/server/repositories/inventory-commands';
 import { createWorld, locationRow, orderInput, type World } from '../foundation/domain/fixtures';
 
@@ -31,7 +36,11 @@ async function location(code: string, extra: Partial<typeof schema.locations.$in
   )[0].id;
 }
 
-async function stock(locationId: string, qty: number, extra: { lpId?: string; receivedAt?: string } = {}) {
+async function stock(
+  locationId: string,
+  qty: number,
+  extra: { lpId?: string; receivedAt?: string; packType?: string } = {},
+) {
   await ledger.add(w.db, w.ctx, {
     warehouseId: w.warehouseId,
     clientId: w.clientId,
@@ -54,7 +63,7 @@ async function capacity(locationId: string, minQty: number, maxQty: number) {
   });
 }
 
-async function directPutType(): Promise<string> {
+async function replenishmentType(replenishment: Record<string, unknown>): Promise<string> {
   return (
     await w.db
       .insert(schema.jobTypes)
@@ -63,10 +72,23 @@ async function directPutType(): Promise<string> {
         description: 'Dyn',
         warehouseId: w.warehouseId,
         operationType: 'Replenishment',
-        settings: jobTypeSettingsSchema.parse({ replenishment: { type: 'Dynamic', flow: 'Direct Put' } }),
+        settings: jobTypeSettingsSchema.parse({ replenishment: { type: 'Dynamic', ...replenishment } }),
       })
       .returning()
   )[0].id;
+}
+
+const directPutType = () => replenishmentType({ flow: 'Direct Put' });
+
+/** The product also comes in a Case of 12. */
+async function casePack() {
+  await w.db.insert(schema.productPackTypes).values({
+    productId: w.productId,
+    packType: 'Case',
+    kind: 'Hierarchical',
+    childQty: 12,
+    uomQty: 12,
+  });
 }
 
 const tasksOf = async (jobId: string | null) =>
@@ -130,6 +152,60 @@ describe('F-80 replenishment targets the pick face with a min / max', () => {
     // A second run counts the open tasks: nothing more is needed for P01.
     const again = await createReplenishmentJob(w.db, w.ctx, { warehouseId: w.warehouseId, jobTypeId });
     expect((await tasksOf(again.jobId)).filter((t) => t.targetLocationId === p01)).toEqual([]);
+  });
+});
+
+describe('F-80 open replenishment tasks count in units', () => {
+  const needFor = async (face: string) =>
+    (await capacityReplenishmentNeeds(w.db, w.warehouseId)).needs.find((n) => n.locationId === face)
+      ?.toReplenish;
+
+  it('counts a task from a Case bucket in units, not Cases', async () => {
+    await casePack();
+    const p01 = await location('P01', { areaType: 'Picking', replenishmentType: 'Target' });
+    await capacity(p01, 50, 60);
+    await stock(w.loc.storageA, 24, { packType: 'Case' });
+
+    const res = await createReplenishmentJob(w.db, w.ctx, {
+      warehouseId: w.warehouseId,
+      jobTypeId: await directPutType(),
+    });
+    expect(await tasksOf(res.jobId)).toMatchObject([{ packType: 'Case', plannedQty: 24 }]);
+    // 24 units are on the way, so the face still needs 36 to reach its max of 60.
+    expect(await needFor(p01)).toBe(36);
+  });
+
+  it('counts a put-phase task in units', async () => {
+    await casePack();
+    const p01 = await location('P01', { areaType: 'Picking', replenishmentType: 'Target' });
+    await capacity(p01, 50, 60);
+    await stock(w.loc.storageA, 24, { packType: 'Case' });
+
+    const res = await createReplenishmentJob(w.db, w.ctx, {
+      warehouseId: w.warehouseId,
+      jobTypeId: await replenishmentType({ flow: 'Pick & Put' }),
+    });
+    const [pick] = await tasksOf(res.jobId);
+    await executeReplenishment(w.db, w.ctx, pick!, { targetLocationId: w.loc.pick });
+    const open = (await tasksOf(res.jobId)).filter((t) => t.status === 'Pending');
+    expect(open).toMatchObject([
+      { replenishmentPhase: 'Replenishment Put Phase', packType: 'Case', plannedQty: 24 },
+    ]);
+    expect(await needFor(p01)).toBe(36);
+  });
+
+  it('still counts a pack-converted pick task in its higher pack', async () => {
+    await casePack();
+    const p01 = await location('P01', { areaType: 'Picking', replenishmentType: 'Target' });
+    await capacity(p01, 50, 60);
+    await stock(w.loc.storageA, 24);
+
+    const res = await createReplenishmentJob(w.db, w.ctx, {
+      warehouseId: w.warehouseId,
+      jobTypeId: await replenishmentType({ flow: 'Direct Put', allowHigherPackTypeConversion: true }),
+    });
+    expect(await tasksOf(res.jobId)).toMatchObject([{ packType: 'Case', toPackType: 'Each', plannedQty: 2 }]);
+    expect(await needFor(p01)).toBe(36);
   });
 });
 
