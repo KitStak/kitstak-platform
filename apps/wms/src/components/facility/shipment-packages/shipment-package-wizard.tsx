@@ -723,9 +723,7 @@ export function ShipmentPackageWizardDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={
-        editId ? `Edit shipment package ${detail.data?.data.code ?? ''}`.trim() : 'New shipment package'
-      }
+      title={editId ? `Edit shipment package ${detail.data?.data.code ?? ''}`.trim() : 'New shipment package'}
     >
       {editId && detail.isError ? (
         <EmptyState

@@ -15,11 +15,11 @@ The **Labor** page has three tabs. **Rates** builds the real cost of an hour (se
 
 The less time that goes missing, the more your profit can be trusted.
 
-| Tile | What it shows |
-| --- | --- |
-| **Hours on jobs** | People times hours each on every work log row, plus the labor hours typed on extra service entries. |
-| **Time not on a job** | Hours typed as cleaning, meetings, training and waiting on parts, with their cost. |
-| **Paid time not on any job** | Paid hours minus all logged hours, with the cost of those hours. Shown once paid hours are typed and some are not on any job. |
+| Tile                           | What it shows                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Hours on jobs**              | People times hours each on every work log row, plus the labor hours typed on extra service entries.                                        |
+| **Time not on a job**          | Hours typed as cleaning, meetings, training and waiting on parts, with their cost.                                                         |
+| **Paid time not on any job**   | Paid hours minus all logged hours, with the cost of those hours. Shown once paid hours are typed and some are not on any job.              |
 | **Share of paid time on jobs** | Hours on jobs divided by paid hours. With no paid hours for the days, it is hours on jobs divided by hours on jobs plus time not on a job. |
 
 Below the tiles:
@@ -42,15 +42,15 @@ When time not on a job is a fixed percent of labor (see [Cost rules and risk lim
 
 ## The Cost tab
 
-| Tile or table | What it shows |
-| --- | --- |
-| Labor cost on jobs | Every hour logged on a job, times the real cost of an hour for that labor class on that day. Overtime hours cost more. |
-| **Real cost of an hour, on average** | Labor cost on jobs divided by labor hours. |
-| **Labor as a share of revenue** | Labor cost on jobs divided by the revenue the work earned in the same days. |
-| **Overtime share** | Overtime hours divided by all labor hours, on jobs and not on a job. |
-| **Labor cost by labor class** | Hours and cost on jobs and not on a job, the cost of an hour and the overtime share, for each class. |
-| **Labor cost by job type** | Labor hours and cost for each job type. |
-| **Labor cost by client** | Labor hours and cost for each client. |
+| Tile or table                        | What it shows                                                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Labor cost on jobs                   | Every hour logged on a job, times the real cost of an hour for that labor class on that day. Overtime hours cost more. |
+| **Real cost of an hour, on average** | Labor cost on jobs divided by labor hours.                                                                             |
+| **Labor as a share of revenue**      | Labor cost on jobs divided by the revenue the work earned in the same days.                                            |
+| **Overtime share**                   | Overtime hours divided by all labor hours, on jobs and not on a job.                                                   |
+| **Labor cost by labor class**        | Hours and cost on jobs and not on a job, the cost of an hour and the overtime share, for each class.                   |
+| **Labor cost by job type**           | Labor hours and cost for each job type.                                                                                |
+| **Labor cost by client**             | Labor hours and cost for each client.                                                                                  |
 
 Every tab can save its rows as a CSV file. Each figure has a **How we got this** button. See [See how Pulse got a number](/docs/pulse/how-we-got-this).
 

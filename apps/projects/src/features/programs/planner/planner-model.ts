@@ -5,7 +5,16 @@
  * totals and the rows sent to `createBuildsAction`. No React; unit tested in
  * `planner-model.test.ts`. Quantities are 3 decimal strings summed as scaled bigints.
  */
-import { addDays, divRound, fromScaled, isWorkDay, mulQuantityPrice, quantityToScaled, startOfWeek, weekday } from '@kitstak/programs-engine';
+import {
+  addDays,
+  divRound,
+  fromScaled,
+  isWorkDay,
+  mulQuantityPrice,
+  quantityToScaled,
+  startOfWeek,
+  weekday,
+} from '@kitstak/programs-engine';
 import type { IsoDate } from '@/lib/program-types';
 import { readQty, trimQty } from '../kit/qty-input';
 
@@ -42,8 +51,13 @@ export type Cells = ReadonlyMap<string, string>;
 export const cellKey = (variantId: string, date: IsoDate) => `${variantId}|${date}`;
 
 /** One cell can hold more than one build: `10+20` or a newline. Empty parts are ignored. */
-export function cellQtys(raw: string): { readonly ok: true; readonly qtys: readonly string[] } | { readonly ok: false } {
-  const parts = raw.split(/[+\n]/).map((part) => part.trim()).filter(Boolean);
+export function cellQtys(
+  raw: string,
+): { readonly ok: true; readonly qtys: readonly string[] } | { readonly ok: false } {
+  const parts = raw
+    .split(/[+\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length === 0) return { ok: true, qtys: [] };
   const qtys: string[] = [];
   for (const part of parts) {
@@ -79,13 +93,24 @@ export interface CalendarLike {
   readonly extraWorkDays: readonly IsoDate[];
 }
 
-export function dayInfo(date: IsoDate, calendar: CalendarLike, holidays: ReadonlyMap<IsoDate, string>, lockedThrough: IsoDate | null): DayInfo {
+export function dayInfo(
+  date: IsoDate,
+  calendar: CalendarLike,
+  holidays: ReadonlyMap<IsoDate, string>,
+  lockedThrough: IsoDate | null,
+): DayInfo {
   const holiday = holidays.get(date) ?? null;
   const off = calendar.daysOff.includes(date);
-  const work = calendar.extraWorkDays.includes(date) || (!off && !holiday && isWorkDay(date, calendar.workingDays));
+  const work =
+    calendar.extraWorkDays.includes(date) || (!off && !holiday && isWorkDay(date, calendar.workingDays));
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const restName = weekday === 0 || weekday === 6 ? 'Weekend' : 'Not a work day';
-  return { date, work, offName: work ? null : holiday ?? (off ? 'Day off' : restName), locked: Boolean(lockedThrough && date <= lockedThrough) };
+  return {
+    date,
+    work,
+    offName: work ? null : (holiday ?? (off ? 'Day off' : restName)),
+    locked: Boolean(lockedThrough && date <= lockedThrough),
+  };
 }
 
 /** Existing builds per cell (cancelled ones do not count). */
@@ -104,7 +129,14 @@ function settable(day: DayInfo | undefined): boolean {
 }
 
 /** Copies each day's plan from `offset` days earlier (yesterday: -1, last week: -7). Existing builds and typed cells both count as the source. */
-export function copyFrom(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, history: ReadonlyMap<string, ExistingBuild[]>, offset: number): Map<string, string> {
+export function copyFrom(
+  cells: Cells,
+  variants: readonly PlannerVariant[],
+  days: readonly DayInfo[],
+  existing: ReadonlyMap<string, ExistingBuild[]>,
+  history: ReadonlyMap<string, ExistingBuild[]>,
+  offset: number,
+): Map<string, string> {
   const next = new Map(cells);
   for (const day of days) {
     if (!settable(day) || !day.work) continue;
@@ -115,7 +147,12 @@ export function copyFrom(cells: Cells, variants: readonly PlannerVariant[], days
       const from = cellKey(variant.id, source);
       const typed = cells.get(from);
       const builds = existing.get(from) ?? history.get(from);
-      const qty = typed && q(typed) > ZERO ? typed : builds ? text(builds.reduce((sum, build) => sum + quantityToScaled(build.plannedQty), ZERO)) : null;
+      const qty =
+        typed && q(typed) > ZERO
+          ? typed
+          : builds
+            ? text(builds.reduce((sum, build) => sum + quantityToScaled(build.plannedQty), ZERO))
+            : null;
       if (qty && q(qty) > ZERO) next.set(key, qty);
     }
   }
@@ -123,7 +160,12 @@ export function copyFrom(cells: Cells, variants: readonly PlannerVariant[], days
 }
 
 /** Fills empty work day cells with each variant's default qty. */
-export function fillDefaultQty(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>): Map<string, string> {
+export function fillDefaultQty(
+  cells: Cells,
+  variants: readonly PlannerVariant[],
+  days: readonly DayInfo[],
+  existing: ReadonlyMap<string, ExistingBuild[]>,
+): Map<string, string> {
   const next = new Map(cells);
   for (const day of days) {
     if (!settable(day) || !day.work) continue;
@@ -140,7 +182,11 @@ export function fillDefaultQty(cells: Cells, variants: readonly PlannerVariant[]
 export interface ScheduleLike {
   readonly days: readonly number[];
   readonly pattern: string;
-  readonly lines: readonly { readonly variantId: string; readonly qty: string; readonly qtyByWeekday: Readonly<Record<string, string>> | null }[];
+  readonly lines: readonly {
+    readonly variantId: string;
+    readonly qty: string;
+    readonly qtyByWeekday: Readonly<Record<string, string>> | null;
+  }[];
 }
 
 export function scheduleRuns(schedule: ScheduleLike, date: IsoDate, calendar: CalendarLike): boolean {
@@ -149,7 +195,13 @@ export function scheduleRuns(schedule: ScheduleLike, date: IsoDate, calendar: Ca
   return schedule.days.includes(weekday(date));
 }
 
-export function applySchedule(cells: Cells, schedule: ScheduleLike, days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, calendar: CalendarLike): Map<string, string> {
+export function applySchedule(
+  cells: Cells,
+  schedule: ScheduleLike,
+  days: readonly DayInfo[],
+  existing: ReadonlyMap<string, ExistingBuild[]>,
+  calendar: CalendarLike,
+): Map<string, string> {
   const next = new Map(cells);
   for (const day of days) {
     if (!settable(day) || !day.work || !scheduleRuns(schedule, day.date, calendar)) continue;
@@ -165,7 +217,13 @@ export function applySchedule(cells: Cells, schedule: ScheduleLike, days: readon
 }
 
 /** The average built per variant per weekday over the history window, rounded to whole units. Returns the filled cells and which keys were suggested. */
-export function suggestFromHistory(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, history: readonly ExistingBuild[]): { cells: Map<string, string>; suggested: Set<string> } {
+export function suggestFromHistory(
+  cells: Cells,
+  variants: readonly PlannerVariant[],
+  days: readonly DayInfo[],
+  existing: ReadonlyMap<string, ExistingBuild[]>,
+  history: readonly ExistingBuild[],
+): { cells: Map<string, string>; suggested: Set<string> } {
   const sums = new Map<string, { total: bigint; days: Set<IsoDate> }>();
   for (const build of history) {
     if (!build.variantId || build.cancelled) continue;
@@ -201,7 +259,11 @@ export interface Block {
   readonly days: readonly IsoDate[];
 }
 
-export function fillRight(cells: Cells, block: Block, dayInfoOf: (date: IsoDate) => DayInfo | undefined): Map<string, string> {
+export function fillRight(
+  cells: Cells,
+  block: Block,
+  dayInfoOf: (date: IsoDate) => DayInfo | undefined,
+): Map<string, string> {
   const next = new Map(cells);
   const first = block.days[0];
   if (!first) return next;
@@ -212,7 +274,11 @@ export function fillRight(cells: Cells, block: Block, dayInfoOf: (date: IsoDate)
   return next;
 }
 
-export function fillDown(cells: Cells, block: Block, dayInfoOf: (date: IsoDate) => DayInfo | undefined): Map<string, string> {
+export function fillDown(
+  cells: Cells,
+  block: Block,
+  dayInfoOf: (date: IsoDate) => DayInfo | undefined,
+): Map<string, string> {
   const next = new Map(cells);
   const first = block.rows[0];
   if (!first) return next;
@@ -224,9 +290,15 @@ export function fillDown(cells: Cells, block: Block, dayInfoOf: (date: IsoDate) 
   return next;
 }
 
-export function setBlock(cells: Cells, block: Block, value: string, dayInfoOf: (date: IsoDate) => DayInfo | undefined): Map<string, string> {
+export function setBlock(
+  cells: Cells,
+  block: Block,
+  value: string,
+  dayInfoOf: (date: IsoDate) => DayInfo | undefined,
+): Map<string, string> {
   const next = new Map(cells);
-  for (const row of block.rows) for (const day of block.days) if (settable(dayInfoOf(day))) next.set(cellKey(row, day), value);
+  for (const row of block.rows)
+    for (const day of block.days) if (settable(dayInfoOf(day))) next.set(cellKey(row, day), value);
   return next;
 }
 
@@ -259,7 +331,11 @@ export interface PlanTotals {
   readonly invalid: number;
 }
 
-export function totalsOf(cells: Cells, variants: readonly PlannerVariant[], days: readonly IsoDate[]): PlanTotals {
+export function totalsOf(
+  cells: Cells,
+  variants: readonly PlannerVariant[],
+  days: readonly IsoDate[],
+): PlanTotals {
   let builds = 0;
   let units = ZERO;
   let cents = ZERO;
@@ -317,11 +393,25 @@ export interface CreateRow {
   readonly buildDate: IsoDate;
   readonly plannedQty: string;
   readonly assigneeId: string | null;
+  /** Text every new build's title carries after the variant, like a WO number. */
+  readonly titleNote?: string;
 }
 
 /** Rows for `createBuildsAction`; with one per variant per day on, cells that already have a build are skipped and counted. */
-export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, options: { readonly onePerDay: boolean; readonly assigneeId: string | null }): { rows: CreateRow[]; alreadyExisted: number } {
+export function rowsToCreate(
+  cells: Cells,
+  variants: readonly PlannerVariant[],
+  days: readonly DayInfo[],
+  existing: ReadonlyMap<string, ExistingBuild[]>,
+  options: {
+    readonly onePerDay: boolean;
+    readonly assigneeId: string | null;
+    readonly titleNote?: string | null;
+  },
+): { rows: CreateRow[]; alreadyExisted: number } {
   const rows: CreateRow[] = [];
+  const titleNote = options.titleNote?.trim();
+  const note = titleNote ? { titleNote } : {};
   let alreadyExisted = 0;
   for (const day of days) {
     if (day.locked) continue;
@@ -333,13 +423,40 @@ export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], 
         alreadyExisted += parts.qtys.length;
         continue;
       }
-      for (const qty of parts.qtys) rows.push({ variantId: variant.id, buildDate: day.date, plannedQty: qty, assigneeId: options.assigneeId });
+      for (const qty of parts.qtys)
+        rows.push({
+          variantId: variant.id,
+          buildDate: day.date,
+          plannedQty: qty,
+          assigneeId: options.assigneeId,
+          ...note,
+        });
     }
   }
   return { rows, alreadyExisted };
 }
 
-/** Title pattern preview: "{variant} · {date}" style patterns with the first new build. */
-export function titlePreview(pattern: string, variant: string, date: string, key: string): string {
-  return pattern.replace(/\{variant\}/gi, variant).replace(/\{date\}/gi, date).replace(/\{program\}/gi, key).replace(/\{sku\}/gi, variant);
+/**
+ * Title pattern preview: "{variant} · {date}" style patterns with the first new build. A title note
+ * (a WO number) goes after the variant, or at the end when the pattern has no variant, as the
+ * server writes it ("DW-FP-18-10 · WO1462 · Dec 4").
+ */
+export function titlePreview(
+  pattern: string,
+  variant: string,
+  date: string,
+  key: string,
+  note?: string | null,
+): string {
+  const extra = note?.trim();
+  const base = extra
+    ? /\{variant\}/i.test(pattern)
+      ? pattern.replace(/\{variant\}/i, `{variant} · ${extra}`)
+      : `${pattern} · ${extra}`
+    : pattern;
+  return base
+    .replace(/\{variant\}/gi, variant)
+    .replace(/\{date\}/gi, date)
+    .replace(/\{program\}/gi, key)
+    .replace(/\{sku\}/gi, variant);
 }

@@ -19,8 +19,12 @@ import {
   BILLING_SEARCH_FIELDS,
   BILLING_SORT_FIELDS,
   chargeUnit,
+  conditionCoverageWarnings,
   conditionText,
-  periodEnd,
+  firstPeriod,
+  includedPieces,
+  LABEL_COST,
+  usesBillDay,
   type ContractSave,
   type FeeSave,
   splitOneTime,
@@ -123,6 +127,7 @@ export interface ContractRow {
   readonly calcStartDate: string;
   readonly lastCalculatedAt: string | null;
   readonly frequency: (typeof c.$inferSelect)['frequency'];
+  readonly billDay: number | null;
   readonly nextPeriodStart: string | null;
   readonly createdByName: string | null;
   readonly createdAt: string;
@@ -142,6 +147,7 @@ const ROW = {
   calcStartDate: c.calcStartDate,
   lastCalculatedAt: lastCalcSql,
   frequency: c.frequency,
+  billDay: c.billDay,
   nextPeriodStart: c.nextPeriodStart,
   createdByName: createdByNameSql,
   createdAt: c.createdAt,
@@ -202,6 +208,8 @@ export interface FeeView {
   readonly standardRate: number | null;
   readonly alternateRate: number | null;
   readonly chargeOneTime: boolean;
+  readonly chargeOn: string | null;
+  readonly markupPct: number | null;
   readonly pricingMode: PricingMode;
   readonly conditions: readonly { field: string; comparator: string; value: unknown; text: string }[];
   readonly tiers: readonly { id: string; fromQty: number | null; toQty: number | null; rate: number }[];
@@ -239,10 +247,15 @@ export async function feesOf(db: AppDb, contractId: string): Promise<FeeView[]> 
       fee.calculationType === 'Split Month Storage'
         ? (fee.standardRate ?? 0)
         : (own[0]?.rate ?? fee.standardRate ?? 0);
+    const mode = splitOneTime(fee.conditions).pricingMode;
     const strip =
-      own.length > 1
-        ? `${own.length} tiers from ${rate.toFixed(2)} per ${chargeUnit(fee.chargeBy)}`
-        : `${rate.toFixed(2)} per ${chargeUnit(fee.chargeBy)}`;
+      fee.chargeBy === LABEL_COST
+        ? `Carrier label cost${fee.markupPct ? ` + ${fee.markupPct}%` : ''}`
+        : mode === 'additionalPiece'
+          ? `${rate.toFixed(2)} per ${chargeUnit(fee.chargeBy)} after the first ${includedPieces(own)} per order`
+          : own.length > 1
+            ? `${own.length} tiers from ${rate.toFixed(2)} per ${chargeUnit(fee.chargeBy)}`
+            : `${rate.toFixed(2)} per ${chargeUnit(fee.chargeBy)}`;
     return {
       id: fee.id,
       name: fee.name,
@@ -260,7 +273,9 @@ export async function feesOf(db: AppDb, contractId: string): Promise<FeeView[]> 
       standardRate: fee.standardRate,
       alternateRate: fee.alternateRate,
       chargeOneTime: Boolean(fee.chargeOneTime) || splitOneTime(fee.conditions).chargeOneTime,
-      pricingMode: splitOneTime(fee.conditions).pricingMode,
+      chargeOn: fee.chargeOn ?? null,
+      markupPct: fee.markupPct ?? null,
+      pricingMode: mode,
       conditions: splitOneTime(fee.conditions).conditions.map((x) => ({ ...x, text: conditionText(x) })),
       tiers: own.length ? own : [{ id: 'standard', fromQty: 1, toQty: null, rate: fee.standardRate ?? 0 }],
       priceStrip: strip,
@@ -324,6 +339,7 @@ async function display(db: AppDb, row: typeof c.$inferSelect): Promise<Record<st
     warehouseId: wh.get(row.warehouseId) ?? '',
     calcStartDate: row.calcStartDate,
     frequency: row.frequency,
+    billDay: row.billDay ? String(row.billDay) : '',
     approvalStatus: row.approvalStatus,
   };
 }
@@ -341,6 +357,10 @@ async function assertNameFree(db: AppDb, clientId: string, name: string, exceptI
       fieldErrors: { name: ['This client already has a billing form with this name'] },
     });
 }
+
+/** The saved bill day: only monthly frequencies keep one. */
+const billDayOf = (input: Pick<ContractSave, 'frequency' | 'billDay'>): number | null =>
+  input.billDay && usesBillDay(input.frequency) ? input.billDay : null;
 
 export async function createContract(
   tx: AppDb,
@@ -371,8 +391,9 @@ export async function createContract(
         warehouseId: input.warehouseId,
         calcStartDate: input.calcStartDate,
         frequency: input.frequency,
+        billDay: billDayOf(input),
         approvalStatus: 'Draft',
-        nextPeriodStart: periodEnd(input.calcStartDate, input.frequency),
+        nextPeriodStart: firstPeriod(input.calcStartDate, input.frequency, billDayOf(input)).end,
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
@@ -407,8 +428,11 @@ export async function updateContract(
     });
   }
   // The schedule is fixed by live bills: changing it would re-align every future period against bills already issued.
+  const billDay = billDayOf(input);
   if (
-    (input.calcStartDate !== before.calcStartDate || input.frequency !== before.frequency) &&
+    (input.calcStartDate !== before.calcStartDate ||
+      input.frequency !== before.frequency ||
+      billDay !== (before.billDay ?? null)) &&
     (await liveBillCount(tx, id)) > 0
   ) {
     const fieldErrors: Record<string, string[]> = {};
@@ -416,9 +440,11 @@ export async function updateContract(
       fieldErrors.calcStartDate = ['Locked: this contract already has bills'];
     if (input.frequency !== before.frequency)
       fieldErrors.frequency = ['Locked: this contract already has bills'];
+    if (billDay !== (before.billDay ?? null))
+      fieldErrors.billDay = ['Locked: this contract already has bills'];
     throw new AppError(
       'VALIDATION',
-      'Calc start date and frequency are locked once bills exist. Cancel the bills, or duplicate the contract to start a new schedule.',
+      'Calc start date, frequency and bill day are locked once bills exist. Cancel the bills, or duplicate the contract to start a new schedule.',
       { fieldErrors },
     );
   }
@@ -432,9 +458,10 @@ export async function updateContract(
         warehouseId: input.warehouseId,
         calcStartDate: input.calcStartDate,
         frequency: input.frequency,
+        billDay,
         nextPeriodStart: before.lastCalculatedAt
           ? before.nextPeriodStart
-          : periodEnd(input.calcStartDate, input.frequency),
+          : firstPeriod(input.calcStartDate, input.frequency, billDay).end,
         updatedBy: actor.userId,
         version: sql`${c.version} + 1`,
       })
@@ -643,8 +670,9 @@ export async function duplicateContracts(
           warehouseId: row.warehouseId,
           calcStartDate: row.calcStartDate,
           frequency: row.frequency,
+          billDay: row.billDay,
           approvalStatus: 'Draft',
-          nextPeriodStart: periodEnd(row.calcStartDate, row.frequency),
+          nextPeriodStart: firstPeriod(row.calcStartDate, row.frequency, row.billDay).end,
           createdBy: actor.userId,
           updatedBy: actor.userId,
         })
@@ -664,17 +692,15 @@ export async function duplicateContracts(
       )[0];
       const tiers = await inner.select().from(s.billingFeeTiers).where(eq(s.billingFeeTiers.feeId, feeId));
       if (tiers.length)
-        await inner
-          .insert(s.billingFeeTiers)
-          .values(
-            tiers.map((t) => ({
-              feeId: newFee.id,
-              fromQty: t.fromQty,
-              toQty: t.toQty,
-              rate: t.rate,
-              percentage: t.percentage,
-            })),
-          );
+        await inner.insert(s.billingFeeTiers).values(
+          tiers.map((t) => ({
+            feeId: newFee.id,
+            fromQty: t.fromQty,
+            toQty: t.toQty,
+            rate: t.rate,
+            percentage: t.percentage,
+          })),
+        );
     }
     await logCreate(inner, ctx, CONTRACT_ENTITY, copy.id, copy.name);
     createdRows.push(copy);
@@ -706,6 +732,8 @@ function feeColumns(input: FeeSave) {
     standardRate: split ? round(input.standardRate ?? 0, 4) : round(input.tiers[0]?.rate ?? 0, 4),
     alternateRate: split ? round(input.alternateRate ?? 0, 4) : null,
     chargeOneTime: input.operationType === 'Recurring' && input.chargeOneTime,
+    chargeOn: input.operationType === 'Recurring' && input.chargeOneTime ? (input.chargeOn ?? null) : null,
+    markupPct: input.chargeBy === LABEL_COST ? round(input.markupPct ?? 0, 4) : null,
     conditions: withOneTime(
       input.conditions,
       false,
@@ -718,7 +746,11 @@ function feeSummary(input: FeeSave): string {
   const split = input.calculationType === 'Split Month Storage';
   const price = split
     ? `${(input.standardRate ?? 0).toFixed(2)}/${(input.alternateRate ?? 0).toFixed(2)} split day ${input.splitDay}`
-    : `${PRICING_MODE_META[input.pricingMode ?? 'graduated'].title}: ${input.tiers.map((t) => `${t.fromQty} to ${t.toQty ?? '∞'} @ ${t.rate.toFixed(2)}`).join('; ')}`;
+    : input.chargeBy === LABEL_COST
+      ? `carrier label cost${input.markupPct ? ` + ${input.markupPct}%` : ''}`
+      : input.pricingMode === 'additionalPiece'
+        ? `${PRICING_MODE_META.additionalPiece.title}: first ${includedPieces(input.tiers)} per order included, then ${(input.tiers[0]?.rate ?? 0).toFixed(2)} each`
+        : `${PRICING_MODE_META[input.pricingMode ?? 'graduated'].title}: ${input.tiers.map((t) => `${t.fromQty} to ${t.toQty ?? '∞'} @ ${t.rate.toFixed(2)}`).join('; ')}`;
   const calc = input.calculationType ? ` · ${input.calculationType}` : '';
   const mm = [
     input.useMinPrice ? `min ${input.minPrice}` : '',
@@ -726,7 +758,10 @@ function feeSummary(input: FeeSave): string {
   ]
     .filter(Boolean)
     .join(', ');
-  const once = input.operationType === 'Recurring' && input.chargeOneTime ? ' · charge one time' : '';
+  const once =
+    input.operationType === 'Recurring' && input.chargeOneTime
+      ? ` · charge one time${input.chargeOn ? ` on ${input.chargeOn}` : ''}`
+      : '';
   const cond = input.conditions.length ? ` · if ${input.conditions.map(conditionText).join(' and ')}` : '';
   return `${input.operationType}${calc} · ${input.feeBy} · ${input.chargeBy} · ${price}${mm ? ` (${mm})` : ''}${once}${cond}`;
 }
@@ -768,6 +803,33 @@ async function writeTiers(tx: AppDb, feeId: string, input: FeeSave): Promise<voi
     .values(input.tiers.map((t) => ({ feeId, fromQty: t.fromQty, toQty: t.toQty, rate: round(t.rate, 4) })));
 }
 
+/**
+ * Charge If gaps or double matches against the contract's other fees of the same family
+ * ("Weight < 40" next to "Weight > 40"). Warnings only: the fee still saves.
+ */
+async function coverageWarnings(
+  db: AppDb,
+  contractId: string,
+  input: FeeSave,
+  exceptFeeId?: string,
+): Promise<string[]> {
+  const others = (await db.select().from(f).where(eq(f.contractId, contractId))).filter(
+    (x) => x.id !== exceptFeeId,
+  );
+  return conditionCoverageWarnings(
+    { ...input, name: input.name.trim() },
+    others.map((x) => ({
+      name: x.name,
+      operationType: x.operationType,
+      calculationType: x.calculationType,
+      feeBy: x.feeBy,
+      chargeBy: x.chargeBy,
+      vasTypeId: x.vasTypeId,
+      conditions: splitOneTime(x.conditions).conditions,
+    })),
+  );
+}
+
 function lockedForFees(row: typeof c.$inferSelect): void {
   if (row.approvalStatus === 'Approved')
     throw new AppError('INVALID_STATE', 'Cancel the approval before changing fees');
@@ -779,7 +841,7 @@ export async function createFee(
   actor: Actor,
   contractId: string,
   input: FeeSave,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; warnings: string[] }> {
   const contract = await loadContract(tx, auth, contractId);
   lockedForFees(contract);
   await assertFeeName(tx, contractId, input.name.trim());
@@ -802,7 +864,7 @@ export async function createFee(
     to: feeSummary(input),
     message: `Fee ${row.name} is created. ${feeSummary(input)}`,
   });
-  return row;
+  return { ...row, warnings: await coverageWarnings(tx, contractId, input, row.id) };
 }
 
 async function loadFee(db: AppDb, contractId: string, feeId: string): Promise<typeof f.$inferSelect> {
@@ -839,6 +901,8 @@ async function storedFeeSummary(db: AppDb, fee: typeof f.$inferSelect): Promise<
     alternateRate: fee.alternateRate,
     ...splitOneTime(fee.conditions),
     chargeOneTime: Boolean(fee.chargeOneTime) || splitOneTime(fee.conditions).chargeOneTime,
+    chargeOn: fee.chargeOn ?? null,
+    markupPct: fee.markupPct ?? null,
     tiers: tiers.length
       ? tiers.map((t) => ({ fromQty: t.fromQty ?? 0, toQty: t.toQty, rate: t.rate }))
       : [{ fromQty: 1, toQty: null, rate: fee.standardRate ?? 0 }],
@@ -852,7 +916,7 @@ export async function updateFee(
   contractId: string,
   feeId: string,
   input: FeeSave,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; warnings: string[] }> {
   const contract = await loadContract(tx, auth, contractId);
   lockedForFees(contract);
   const before = await loadFee(tx, contractId, feeId);
@@ -880,7 +944,11 @@ export async function updateFee(
       to: now,
       message: modifiedMessage(label, old, now),
     });
-  return { id: feeId, name: input.name.trim() };
+  return {
+    id: feeId,
+    name: input.name.trim(),
+    warnings: await coverageWarnings(tx, contractId, input, feeId),
+  };
 }
 
 export async function deleteFee(

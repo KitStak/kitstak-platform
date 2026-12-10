@@ -2,7 +2,8 @@
  * Invitation accept page rules (pure): which state a copied invite link lands in for the
  * signed-in user. Mirrors Better Auth's own checks so the page explains a refusal up front.
  */
-export type InviteAcceptState = 'invalid' | 'revoked' | 'accepted' | 'expired' | 'mismatch' | 'member' | 'ready';
+export type InviteAcceptState =
+  'invalid' | 'revoked' | 'accepted' | 'expired' | 'mismatch' | 'member' | 'ready';
 
 export interface InviteAcceptInput {
   readonly status: string;

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clientNameKey, clientNamesLookAlike, clientWordStem, matchClientName, nameList, CLIENT_NEEDED, clientBoxProblem, clientLookAlikeMessage } from './client-names';
+import {
+  clientNameKey,
+  clientNamesLookAlike,
+  clientWordStem,
+  matchClientName,
+  nameList,
+  CLIENT_NEEDED,
+  clientBoxProblem,
+  clientLookAlikeMessage,
+} from './client-names';
 import { CLIENT_LIST, TYPED_SLIPS } from './client-names.fixture';
 
 const clients = [
@@ -72,7 +81,11 @@ describe('plurals and slips in more than one word (round four, ops buyer issue 4
   it('catches every slip in a list of ${TYPED_SLIPS.length} typed names, and names no other client', () => {
     const missed = TYPED_SLIPS.filter(([typed, means]) => !clientNamesLookAlike(typed, means));
     expect(missed).toEqual([]);
-    const wrong = TYPED_SLIPS.flatMap(([typed, means]) => CLIENT_LIST.filter((name) => name !== means && clientNamesLookAlike(typed, name)).map((name) => `${typed} ~ ${name}`));
+    const wrong = TYPED_SLIPS.flatMap(([typed, means]) =>
+      CLIENT_LIST.filter((name) => name !== means && clientNamesLookAlike(typed, name)).map(
+        (name) => `${typed} ~ ${name}`,
+      ),
+    );
     expect(wrong).toEqual([]);
   });
 
@@ -82,7 +95,9 @@ describe('plurals and slips in more than one word (round four, ops buyer issue 4
     expect(CLIENT_LIST.length).toBeGreaterThanOrEqual(50);
     const flagged: string[] = [];
     for (let i = 0; i < CLIENT_LIST.length; i += 1) {
-      for (let j = i + 1; j < CLIENT_LIST.length; j += 1) if (clientNamesLookAlike(CLIENT_LIST[i]!, CLIENT_LIST[j]!)) flagged.push(`${CLIENT_LIST[i]} ~ ${CLIENT_LIST[j]}`);
+      for (let j = i + 1; j < CLIENT_LIST.length; j += 1)
+        if (clientNamesLookAlike(CLIENT_LIST[i]!, CLIENT_LIST[j]!))
+          flagged.push(`${CLIENT_LIST[i]} ~ ${CLIENT_LIST[j]}`);
     }
     expect(flagged).toEqual([]);
   });
@@ -122,15 +137,22 @@ describe('nameList', () => {
 });
 
 describe('clientBoxProblem', () => {
-  const box = (text: string, clientId: string | null = null, createNew = false) => clientBoxProblem({ text, clientId, createNew }, clients);
+  const box = (text: string, clientId: string | null = null, createNew = false) =>
+    clientBoxProblem({ text, clientId, createNew }, clients);
 
   it('is the one message set of every client box', () => {
     expect(box('')).toBe(CLIENT_NEEDED);
     // A close name: pick it, or choose Create. The server sends the same words.
-    expect(box('Harbor Roast Collectiv')).toBe(clientLookAlikeMessage('Harbor Roast Collectiv', ['Harbor Roast Collective']));
-    expect(box('Harbor Roast Collectiv')).toContain('Pick it from the list, or choose Create "Harbor Roast Collectiv" to add a new client.');
+    expect(box('Harbor Roast Collectiv')).toBe(
+      clientLookAlikeMessage('Harbor Roast Collectiv', ['Harbor Roast Collective']),
+    );
+    expect(box('Harbor Roast Collectiv')).toContain(
+      'Pick it from the list, or choose Create "Harbor Roast Collectiv" to add a new client.',
+    );
     // Loose text close to nothing: a client is only made from the Create row.
-    expect(box('Summit Supply')).toBe('Summit Supply is not a client yet. Choose Create "Summit Supply" in the list to add it.');
+    expect(box('Summit Supply')).toBe(
+      'Summit Supply is not a client yet. Choose Create "Summit Supply" in the list to add it.',
+    );
   });
 
   it('is quiet for a picked client, a confirmed new client and an exact name', () => {

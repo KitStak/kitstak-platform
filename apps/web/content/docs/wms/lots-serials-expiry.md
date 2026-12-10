@@ -14,12 +14,12 @@ When a product tracks lots, expiry dates, production dates or serial numbers, Ki
 
 ## What is asked at receiving
 
-| Product setting | What you enter at receiving | Message when missing |
-| --- | --- | --- |
-| **Lot/batch tracking** | **Lot batch number** | **MUG-11OZ-BLK is lot tracked: enter a lot/batch number.** |
-| **Expiry date tracking** | **Expiry date** | **MUG-11OZ-BLK is expiry tracked: enter an expiry date.** |
-| Production date tracking **Active** | **Production date** | **MUG-11OZ-BLK tracks production date: enter one.** |
-| **Track serial number** | One serial per unit | **12 serial numbers required; 10 entered.** |
+| Product setting                     | What you enter at receiving | Message when missing                                       |
+| ----------------------------------- | --------------------------- | ---------------------------------------------------------- |
+| **Lot/batch tracking**              | **Lot batch number**        | **MUG-11OZ-BLK is lot tracked: enter a lot/batch number.** |
+| **Expiry date tracking**            | **Expiry date**             | **MUG-11OZ-BLK is expiry tracked: enter an expiry date.**  |
+| Production date tracking **Active** | **Production date**         | **MUG-11OZ-BLK tracks production date: enter one.**        |
+| **Track serial number**             | One serial per unit         | **12 serial numbers required; 10 entered.**                |
 
 Messages show your own SKU and counts.
 

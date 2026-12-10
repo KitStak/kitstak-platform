@@ -2,7 +2,7 @@
 import { index, integer, doublePrecision, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { wmsSchema } from './_schema';
 import { RETURN_DISPOSITIONS, RETURN_SOURCES, RETURN_STATUSES } from '../../../lib/enums';
-import { json, pk, stamps } from '../columns';
+import { bool, json, pk, stamps } from '../columns';
 import { shipmentOrders } from './outbound';
 
 export const returnOrders = wmsSchema.table(
@@ -29,10 +29,16 @@ export const returnOrders = wmsSchema.table(
     returnShippingCost: doublePrecision('return_shipping_cost'),
     /** Every return tracking number of this RMA (stations-returns R4-1). */
     returnTrackingNumbers: json<string[]>('return_tracking_numbers'),
+    /**
+     * Restock flag set at Create RMA (F-26): true or null = the Return Station starts each item
+     * as Restock; false = it starts as Quarantine (held for inspection).
+     */
+    restock: bool('restock'),
     ...stamps(),
   },
   (t) => [
-    uniqueIndex('rma_code_idx').on(t.rmaCode),
+    // RMA codes are unique per client (F-26: a client's own codes can be typed at Create RMA).
+    uniqueIndex('return_orders_client_rma_code_idx').on(t.clientId, t.rmaCode),
     index('return_orders_so_idx').on(t.shipmentOrderId),
     // Return Orders grid / summary: scope filter and default sort (stations-returns REQ-10).
     index('return_orders_scope_idx').on(t.warehouseId, t.clientId, t.status),

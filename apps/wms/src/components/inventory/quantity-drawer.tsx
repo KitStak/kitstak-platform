@@ -21,7 +21,11 @@ import { BucketCard } from './bucket-card';
 import { DrawerFooter, QtyInput, isLargeQty, qtyIssue } from './inventory-form-kit';
 import { NOTE_FOCUS, formatQty, useInventoryReasons, useInventoryRefresh } from './inventory-shared';
 import { countLockReason, type BucketRow, type QuantityMode } from './by-location-types';
-import { reasonAllows, reasonDirectionMessage } from '@/lib/grid-defs/inventory/reason-direction';
+import {
+  reasonAllows,
+  reasonDirectionMessage,
+  reasonFilterDelta,
+} from '@/lib/grid-defs/inventory/reason-direction';
 
 const TITLES: Readonly<Record<QuantityMode, string>> = {
   add: 'Add inventory',
@@ -209,8 +213,10 @@ function QuantityForm({
     selectedReason && !reasonAllows(selectedReason.direction ?? 'both', unitDelta)
       ? reasonDirectionMessage(selectedReason.name, selectedReason.direction ?? 'both')
       : null;
+  // Add and Remove filter by their mode before a quantity is typed, so Remove never offers "Found".
+  const filterDelta = reasonFilterDelta(mode, unitDelta);
   const reasonOptions = allReasons
-    .filter((r) => r.id === reasonId || reasonAllows(r.direction ?? 'both', unitDelta))
+    .filter((r) => r.id === reasonId || reasonAllows(r.direction ?? 'both', filterDelta))
     .map((r) => ({
       value: r.id,
       label: r.direction && r.direction !== 'both' ? `${r.name} (${r.direction})` : r.name,

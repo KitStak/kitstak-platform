@@ -204,7 +204,9 @@ function EstimateEditor() {
               {error}
             </p>
           ) : (
-            <p className="text-xs text-fg-muted" aria-live="polite">{hint ?? 'Leave a box empty to clear it.'}</p>
+            <p className="text-xs text-fg-muted" aria-live="polite">
+              {hint ?? 'Leave a box empty to clear it.'}
+            </p>
           )}
           <div className="flex justify-end gap-1.5">
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
@@ -423,59 +425,75 @@ export function TaskProperties({ compact = false }: { readonly compact?: boolean
       {/* Builds keep their day in the Build block; estimates and dates do not apply (SPEC 5.8). */}
       {task.kind === 'build' ? null : (
         <>
-      <PropertyRow icon={<CalendarClock aria-hidden />} label="Start date">
-        <DuePicker
-          value={task.startDate}
-          onChange={(startDate) => changeDate('startDate', startDate)}
-          disabled={!canEdit}
-          align="start"
-          title="Start date"
-          shade={task.dueDate ? { after: task.dueDate, hint: 'Moves due too', note: 'Shaded days are after the due date. Picking one moves the due date too.' } : undefined}
-        >
-          <button type="button" className={PROPERTY_TRIGGER} disabled={!canEdit}>
-            {task.startDate ? (
-              <span className="tabular-nums">{formatDue(task.startDate)}</span>
-            ) : (
-              <span className={EMPTY}>No start date</span>
-            )}
-          </button>
-        </DuePicker>
-      </PropertyRow>
+          <PropertyRow icon={<CalendarClock aria-hidden />} label="Start date">
+            <DuePicker
+              value={task.startDate}
+              onChange={(startDate) => changeDate('startDate', startDate)}
+              disabled={!canEdit}
+              align="start"
+              title="Start date"
+              shade={
+                task.dueDate
+                  ? {
+                      after: task.dueDate,
+                      hint: 'Moves due too',
+                      note: 'Shaded days are after the due date. Picking one moves the due date too.',
+                    }
+                  : undefined
+              }
+            >
+              <button type="button" className={PROPERTY_TRIGGER} disabled={!canEdit}>
+                {task.startDate ? (
+                  <span className="tabular-nums">{formatDue(task.startDate)}</span>
+                ) : (
+                  <span className={EMPTY}>No start date</span>
+                )}
+              </button>
+            </DuePicker>
+          </PropertyRow>
 
-      <PropertyRow icon={<CalendarDays aria-hidden />} label="Due date">
-        <DuePicker
-          value={task.dueDate}
-          onChange={(dueDate) => changeDate('dueDate', dueDate)}
-          disabled={!canEdit}
-          align="start"
-          shade={task.startDate ? { before: task.startDate, hint: 'Moves start too', note: 'Shaded days are before the start date. Picking one moves the start date too.' } : undefined}
-        >
-          <button
-            type="button"
-            className={PROPERTY_TRIGGER}
-            disabled={!canEdit}
-            data-testid="task-due-trigger"
-            data-task-field="due"
-          >
-            {task.dueDate ? (
-              <DueDate date={task.dueDate} done={done} className="text-sm" />
-            ) : (
-              <span className={EMPTY}>No due date</span>
-            )}
-          </button>
-        </DuePicker>
-        {datesBackwards ? (
-          <Tooltip content="The start date is after the due date.">
-            <span className="ml-1 shrink-0 rounded-sm bg-warning-subtle px-1.5 py-0.5 text-2xs font-medium text-warning-text">
-              Check dates
-            </span>
-          </Tooltip>
-        ) : null}
-      </PropertyRow>
+          <PropertyRow icon={<CalendarDays aria-hidden />} label="Due date">
+            <DuePicker
+              value={task.dueDate}
+              onChange={(dueDate) => changeDate('dueDate', dueDate)}
+              disabled={!canEdit}
+              align="start"
+              shade={
+                task.startDate
+                  ? {
+                      before: task.startDate,
+                      hint: 'Moves start too',
+                      note: 'Shaded days are before the start date. Picking one moves the start date too.',
+                    }
+                  : undefined
+              }
+            >
+              <button
+                type="button"
+                className={PROPERTY_TRIGGER}
+                disabled={!canEdit}
+                data-testid="task-due-trigger"
+                data-task-field="due"
+              >
+                {task.dueDate ? (
+                  <DueDate date={task.dueDate} done={done} className="text-sm" />
+                ) : (
+                  <span className={EMPTY}>No due date</span>
+                )}
+              </button>
+            </DuePicker>
+            {datesBackwards ? (
+              <Tooltip content="The start date is after the due date.">
+                <span className="ml-1 shrink-0 rounded-sm bg-warning-subtle px-1.5 py-0.5 text-2xs font-medium text-warning-text">
+                  Check dates
+                </span>
+              </Tooltip>
+            ) : null}
+          </PropertyRow>
 
-      <PropertyRow icon={<Gauge aria-hidden />} label="Estimate">
-        <EstimateEditor />
-      </PropertyRow>
+          <PropertyRow icon={<Gauge aria-hidden />} label="Estimate">
+            <EstimateEditor />
+          </PropertyRow>
         </>
       )}
 

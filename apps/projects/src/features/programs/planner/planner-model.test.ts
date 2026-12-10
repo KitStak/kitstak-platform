@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { addTenPercent, applySchedule, cellKey, cellQtys, copyFrom, dayInfo, daysFor, existingByCell, fillDown, fillRight, rowsToCreate, suggestFromHistory, totalsOf, fillDefaultQty, type DayInfo, type ExistingBuild, type PlannerVariant } from './planner-model';
+import {
+  addTenPercent,
+  applySchedule,
+  cellKey,
+  cellQtys,
+  copyFrom,
+  dayInfo,
+  daysFor,
+  existingByCell,
+  fillDown,
+  fillRight,
+  rowsToCreate,
+  suggestFromHistory,
+  titlePreview,
+  totalsOf,
+  fillDefaultQty,
+  type DayInfo,
+  type ExistingBuild,
+  type PlannerVariant,
+} from './planner-model';
 
 const calendar = { workingDays: [1, 2, 3, 4, 5], daysOff: [] as string[], extraWorkDays: [] as string[] };
 const holidays = new Map([['2026-11-26', 'Thanksgiving']]);
@@ -11,7 +30,21 @@ const variants: PlannerVariant[] = [
   { id: 'a', name: 'Small Brown', defaultQty: '100.000', unitPrice: '1.9500', stdMinutesPerUnit: '1.500' },
   { id: 'b', name: 'XL Brown', defaultQty: null, unitPrice: '2.2000', stdMinutesPerUnit: null },
 ];
-const build = (id: string, variantId: string, date: string, planned: string, built = '0.000'): ExistingBuild => ({ id, key: `G-${id}`, variantId, date, plannedQty: planned, builtQty: built, cancelled: false });
+const build = (
+  id: string,
+  variantId: string,
+  date: string,
+  planned: string,
+  built = '0.000',
+): ExistingBuild => ({
+  id,
+  key: `G-${id}`,
+  variantId,
+  date,
+  plannedQty: planned,
+  builtQty: built,
+  cancelled: false,
+});
 
 describe('days', () => {
   it('shows Monday to Sunday and marks holidays and weekends', () => {
@@ -41,14 +74,27 @@ describe('fills', () => {
   });
 
   it('applies a schedule with qty by weekday', () => {
-    const cells = applySchedule(new Map(), { pattern: 'weekdays', days: [], lines: [{ variantId: 'a', qty: '100.000', qtyByWeekday: { '5': '50' } }] }, infos, new Map(), calendar);
+    const cells = applySchedule(
+      new Map(),
+      {
+        pattern: 'weekdays',
+        days: [],
+        lines: [{ variantId: 'a', qty: '100.000', qtyByWeekday: { '5': '50' } }],
+      },
+      infos,
+      new Map(),
+      calendar,
+    );
     expect(cells.get(cellKey('a', '2026-11-27'))).toBe('50');
     expect(cells.get(cellKey('a', '2026-11-25'))).toBe('100');
     expect(cells.has(cellKey('a', '2026-11-26'))).toBe(false);
   });
 
   it('suggests the average built per weekday in whole units', () => {
-    const history = [build('1', 'b', '2026-11-16', '100.000', '90.000'), build('2', 'b', '2026-11-09', '100.000', '95.000')];
+    const history = [
+      build('1', 'b', '2026-11-16', '100.000', '90.000'),
+      build('2', 'b', '2026-11-09', '100.000', '95.000'),
+    ];
     const result = suggestFromHistory(new Map(), variants, infos, new Map(), history);
     expect(result.cells.get(cellKey('b', '2026-11-23'))).toBe('93');
     expect(result.suggested.has(cellKey('b', '2026-11-23'))).toBe(true);
@@ -91,17 +137,51 @@ describe('totals and rows', () => {
       [cellKey('a', '2026-11-24'), '100'],
     ]);
     const existing = existingByCell([build('1', 'a', '2026-11-23', '100.000')]);
-    expect(rowsToCreate(cells, variants, infos, existing, { onePerDay: true, assigneeId: null })).toEqual({ rows: [{ variantId: 'a', buildDate: '2026-11-24', plannedQty: '100.000', assigneeId: null }], alreadyExisted: 1 });
-    expect(rowsToCreate(cells, variants, infos, existing, { onePerDay: false, assigneeId: 'u' }).rows).toHaveLength(2);
+    expect(rowsToCreate(cells, variants, infos, existing, { onePerDay: true, assigneeId: null })).toEqual({
+      rows: [{ variantId: 'a', buildDate: '2026-11-24', plannedQty: '100.000', assigneeId: null }],
+      alreadyExisted: 1,
+    });
+    expect(
+      rowsToCreate(cells, variants, infos, existing, { onePerDay: false, assigneeId: 'u' }).rows,
+    ).toHaveLength(2);
   });
 
   it('keeps two quantities in one cell as two builds', () => {
     const cells = new Map([[cellKey('a', '2026-11-24'), '10+20']]);
-    const made = rowsToCreate(cells, variants, infos, existingByCell([]), { onePerDay: false, assigneeId: null });
+    const made = rowsToCreate(cells, variants, infos, existingByCell([]), {
+      onePerDay: false,
+      assigneeId: null,
+    });
     expect(made.rows.map((row) => row.plannedQty)).toEqual(['10.000', '20.000']);
     expect(made.rows.every((row) => row.buildDate === '2026-11-24' && row.variantId === 'a')).toBe(true);
     expect(totalsOf(cells, variants, week).builds).toBe(2);
     expect(totalsOf(cells, variants, week).units).toBe('30.000');
     expect(cellQtys('10+nope').ok).toBe(false);
+  });
+
+  it('puts the typed title note (a WO) on every new build and in the preview after the variant', () => {
+    const cells = new Map([
+      [cellKey('a', '2026-11-23'), '100'],
+      [cellKey('a', '2026-11-24'), '50'],
+    ]);
+    const made = rowsToCreate(cells, variants, infos, existingByCell([]), {
+      onePerDay: false,
+      assigneeId: null,
+      titleNote: '  WO1462 ',
+    });
+    expect(made.rows.map((row) => row.titleNote)).toEqual(['WO1462', 'WO1462']);
+    const blank = rowsToCreate(cells, variants, infos, existingByCell([]), {
+      onePerDay: false,
+      assigneeId: null,
+      titleNote: '  ',
+    });
+    expect(blank.rows.every((row) => !('titleNote' in row))).toBe(true);
+    expect(titlePreview('{variant} · {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE', 'WO1462')).toBe(
+      'DW-FP-18-10 · WO1462 · Dec 4',
+    );
+    expect(titlePreview('{program} {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE', 'WO1462')).toBe(
+      'DUDE Dec 4 · WO1462',
+    );
+    expect(titlePreview('{variant} · {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE')).toBe('DW-FP-18-10 · Dec 4');
   });
 });

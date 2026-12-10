@@ -79,10 +79,7 @@ export function ProfilePage() {
           </div>
         </header>
         <section className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
-          <div
-            aria-hidden
-            className="h-24 border-b border-border-subtle bg-sunken sm:h-28"
-          />
+          <div aria-hidden className="h-24 border-b border-border-subtle bg-sunken sm:h-28" />
           <div className="-mt-12 flex flex-col gap-4 px-5 pb-5 sm:-mt-14 sm:flex-row sm:items-start sm:gap-6 sm:px-6">
             <div className="w-fit rounded-full bg-panel p-1 shadow-sm">
               {data ? (
@@ -104,14 +101,20 @@ export function ProfilePage() {
             <div className="min-w-0 pb-1 sm:pt-16" data-testid="profile-identity">
               {data ? (
                 <>
-                  <h2 className="h-8 truncate text-2xl leading-8 font-semibold tracking-[-0.01em] text-fg">{data.user.name}</h2>
+                  <h2 className="h-8 truncate text-2xl leading-8 font-semibold tracking-[-0.01em] text-fg">
+                    {data.user.name}
+                  </h2>
                   <p className="mt-0.5 flex min-h-6 flex-wrap items-center gap-x-2 text-base text-fg-secondary">
                     <span>{data.user.title ?? 'No title yet'}</span>
-                    <span aria-hidden className="text-fg-muted">·</span>
+                    <span aria-hidden className="text-fg-muted">
+                      ·
+                    </span>
                     <span>{data.user.email}</span>
                     <Badge>{ROLE_LABEL[data.role]}</Badge>
                   </p>
-                  <p className="mt-1 h-5 text-sm leading-5 text-fg-muted">Member since {formatDate(data.user.createdAt)}</p>
+                  <p className="mt-1 h-5 text-sm leading-5 text-fg-muted">
+                    Member since {formatDate(data.user.createdAt)}
+                  </p>
                 </>
               ) : (
                 <div data-skeleton aria-busy="true" aria-label="Loading profile">
@@ -136,9 +139,18 @@ export function ProfilePage() {
           </section>
         ) : (
           <Tabs value={tab} onValueChange={setTab}>
-            <TabsList aria-label="Profile sections" className="overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
+            <TabsList
+              aria-label="Profile sections"
+              className="overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+            >
               {tabs.map((entry) => (
-                <TabsTrigger key={entry.value} value={entry.value} icon={entry.icon} className="shrink-0" data-testid={`profile-tab-${entry.value}`}>
+                <TabsTrigger
+                  key={entry.value}
+                  value={entry.value}
+                  icon={entry.icon}
+                  className="shrink-0"
+                  data-testid={`profile-tab-${entry.value}`}
+                >
                   {entry.label}
                 </TabsTrigger>
               ))}

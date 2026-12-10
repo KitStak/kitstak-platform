@@ -16,15 +16,21 @@ function result(over: Partial<SearchResult> & Pick<SearchResult, 'title'>): Sear
 
 describe('scoreMatch', () => {
   test('an exact title beats a title that starts with the query', () => {
-    expect(scoreMatch(result({ title: 'Mahco' }), 'mahco')).toBeGreaterThan(scoreMatch(result({ title: 'Mahco Inc' }), 'mahco'));
+    expect(scoreMatch(result({ title: 'Mahco' }), 'mahco')).toBeGreaterThan(
+      scoreMatch(result({ title: 'Mahco Inc' }), 'mahco'),
+    );
   });
 
   test('a title that starts with the query beats a later word that starts with it', () => {
-    expect(scoreMatch(result({ title: 'Mahco Inc' }), 'mah')).toBeGreaterThan(scoreMatch(result({ title: 'Acme Mahco' }), 'mah'));
+    expect(scoreMatch(result({ title: 'Mahco Inc' }), 'mah')).toBeGreaterThan(
+      scoreMatch(result({ title: 'Acme Mahco' }), 'mah'),
+    );
   });
 
   test('a word start beats a match in the middle of a word', () => {
-    expect(scoreMatch(result({ title: 'Acme Mahco' }), 'mah')).toBeGreaterThan(scoreMatch(result({ title: 'Yamaha' }), 'mah'));
+    expect(scoreMatch(result({ title: 'Acme Mahco' }), 'mah')).toBeGreaterThan(
+      scoreMatch(result({ title: 'Yamaha' }), 'mah'),
+    );
   });
 
   test('a title match beats a subtitle match', () => {
@@ -45,7 +51,9 @@ describe('scoreMatch', () => {
   });
 
   test('ignores case', () => {
-    expect(scoreMatch(result({ title: 'MAHCO' }), 'mahco')).toBe(scoreMatch(result({ title: 'mahco' }), 'MAHCO'));
+    expect(scoreMatch(result({ title: 'MAHCO' }), 'mahco')).toBe(
+      scoreMatch(result({ title: 'mahco' }), 'MAHCO'),
+    );
   });
 
   test('no match scores zero', () => {
@@ -56,7 +64,12 @@ describe('scoreMatch', () => {
 describe('rankResults', () => {
   test('puts the best match first and drops rows that do not match', () => {
     const ranked = rankResults(
-      [result({ title: 'Yamaha' }), result({ title: 'Mahco Inc' }), result({ title: 'Acme' }), result({ title: 'Mahco' })],
+      [
+        result({ title: 'Yamaha' }),
+        result({ title: 'Mahco Inc' }),
+        result({ title: 'Acme' }),
+        result({ title: 'Mahco' }),
+      ],
       'mahco',
       10,
     );
@@ -70,7 +83,10 @@ describe('rankResults', () => {
 
   test('shows a record once when two sources return the same link', () => {
     const ranked = rankResults(
-      [result({ title: 'Mahco', href: 'https://x.test/a' }), result({ title: 'Mahco', href: 'https://x.test/a' })],
+      [
+        result({ title: 'Mahco', href: 'https://x.test/a' }),
+        result({ title: 'Mahco', href: 'https://x.test/a' }),
+      ],
       'mahco',
       10,
     );
@@ -90,7 +106,9 @@ describe('rankResults', () => {
   });
 
   test('one kind cannot fill the whole list', () => {
-    const orders = Array.from({ length: 20 }, (_, index) => result({ title: `Mahco order ${index}`, kind: 'order' }));
+    const orders = Array.from({ length: 20 }, (_, index) =>
+      result({ title: `Mahco order ${index}`, kind: 'order' }),
+    );
     const customer = result({ title: 'Zeta Mahco', kind: 'customer' });
     const ranked = rankResults([...orders, customer], 'mahco', 8);
     expect(ranked.some((row) => row.kind === 'customer')).toBe(true);

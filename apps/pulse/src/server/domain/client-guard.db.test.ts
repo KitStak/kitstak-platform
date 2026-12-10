@@ -44,36 +44,76 @@ describe.skipIf(!ready)('look alike client guard', () => {
   });
 
   it('createJob (the wizard) refuses a typed close name, takes the exact name, and makes the client on a clear yes', async () => {
-    await expect(createJob(owner, { name: 'Wizard job', clientName: 'Harbor Roast Collectiv' }, GUARD)).rejects.toMatchObject({
+    await expect(
+      createJob(owner, { name: 'Wizard job', clientName: 'Harbor Roast Collectiv' }, GUARD),
+    ).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringContaining('looks like'),
       fields: { clientId: expect.any(String), clientName: expect.any(String) },
     });
     expect(await names()).not.toContain('Harbor Roast Collectiv');
-    const same = await createJob(owner, { name: 'Same client job', clientName: 'harbor roast collective' }, GUARD);
+    const same = await createJob(
+      owner,
+      { name: 'Same client job', clientName: 'harbor roast collective' },
+      GUARD,
+    );
     expect(same.clientName).toBe('Harbor Roast Collective');
-    const made = await createJob(owner, { name: 'New client job', clientName: 'Harbor Roast Collectiv', createClient: true }, GUARD);
+    const made = await createJob(
+      owner,
+      { name: 'New client job', clientName: 'Harbor Roast Collectiv', createClient: true },
+      GUARD,
+    );
     expect(made.clientName).toBe('Harbor Roast Collectiv');
   });
 
   it('updateClient (a rename in Settings) asks the same way, and leaves other edits and small fixes alone', async () => {
-    const summit = (await listClients(owner, {})).find((client) => client.name === 'Summit Supply') ?? (await createClient(owner, { name: 'Summit Supply' }, GUARD));
+    const summit =
+      (await listClients(owner, {})).find((client) => client.name === 'Summit Supply') ??
+      (await createClient(owner, { name: 'Summit Supply' }, GUARD));
     // A new name close to another client is refused, and nothing is saved.
-    await expect(updateClient(owner, summit.id, { name: 'Harbor Roast' }, summit.version, GUARD)).rejects.toMatchObject({
+    await expect(
+      updateClient(owner, summit.id, { name: 'Harbor Roast' }, summit.version, GUARD),
+    ).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringContaining('Harbor Roast looks like'),
-      fields: { name: expect.any(String), clientLookAlike: expect.stringContaining('Harbor Roast Collective') },
+      fields: {
+        name: expect.any(String),
+        clientLookAlike: expect.stringContaining('Harbor Roast Collective'),
+      },
     });
     expect(await names()).toContain('Summit Supply');
     // The exact name of another client is never taken, even with a yes.
-    await expect(updateClient(owner, summit.id, { name: 'harbor roast collective', confirmNew: true }, summit.version, GUARD)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('already have a client called') });
+    await expect(
+      updateClient(
+        owner,
+        summit.id,
+        { name: 'harbor roast collective', confirmNew: true },
+        summit.version,
+        GUARD,
+      ),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('already have a client called'),
+    });
     // Other edits with the same name, and a fix of its own name, go through with no question.
-    const edited = await updateClient(owner, summit.id, { name: 'Summit Supply', notes: 'Pays on time' }, summit.version, GUARD);
+    const edited = await updateClient(
+      owner,
+      summit.id,
+      { name: 'Summit Supply', notes: 'Pays on time' },
+      summit.version,
+      GUARD,
+    );
     expect(edited.notes).toBe('Pays on time');
     const fixed = await updateClient(owner, summit.id, { name: 'Summit Supply Co' }, edited.version, GUARD);
     expect(fixed.name).toBe('Summit Supply Co');
     // A clear yes renames it.
-    const renamed = await updateClient(owner, summit.id, { name: 'Harbor Roast', confirmNew: true }, fixed.version, GUARD);
+    const renamed = await updateClient(
+      owner,
+      summit.id,
+      { name: 'Harbor Roast', confirmNew: true },
+      fixed.version,
+      GUARD,
+    );
     expect(renamed.name).toBe('Harbor Roast');
     // Callers with no guard (no person typing) are not asked.
     const back = await updateClient(owner, summit.id, { name: 'Harbor Roasters' }, renamed.version);

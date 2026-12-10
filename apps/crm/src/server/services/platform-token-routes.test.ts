@@ -25,7 +25,8 @@ function flagged(): string[] {
     return handlers.flatMap((handler) => {
       const method = /export const (\w+)/.exec(handler)?.[1] ?? '';
       const level = /platformToken:\s*\{\s*level:\s*'(read|write)'/.exec(handler)?.[1];
-      if (handler.includes('platformToken:') && !level) throw new Error(`Unreadable platformToken in ${route}`);
+      if (handler.includes('platformToken:') && !level)
+        throw new Error(`Unreadable platformToken in ${route}`);
       return level ? [`${method} ${route} ${level}`] : [];
     });
   });

@@ -12,33 +12,123 @@ import { invalid } from '@/server/errors';
 import type { AlertKind, AlertSeverity } from '@/lib/constants';
 import { isPulseRole, type PulseRole } from '@/lib/permissions';
 import type { SettingsDTO } from '@/lib/types';
-import { defined, diff, hideUnless, inTx, iso, isValidTimezone, moneyOut, type DomainContext } from './_shared';
+import {
+  defined,
+  diff,
+  hideUnless,
+  inTx,
+  iso,
+  isValidTimezone,
+  moneyOut,
+  type DomainContext,
+} from './_shared';
 import { requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 
 export type SettingsRow = typeof settings.$inferSelect;
 
 /** The twelve system rules every org starts with (SPEC 5.4). Names are plain sentences. */
-export const SYSTEM_ALERT_RULES: readonly { kind: AlertKind; name: string; severity: AlertSeverity; threshold: string | null; roles: readonly string[] }[] = [
-  { kind: 'job_losing', name: 'Tell me when a job is losing money', severity: 'critical', threshold: null, roles: ['owner', 'admin', 'manager'] },
-  { kind: 'job_at_risk', name: 'Tell me when a job is at risk', severity: 'warning', threshold: null, roles: ['owner', 'admin', 'manager'] },
-  { kind: 'no_entry_days', name: 'Tell me when an active job has nothing logged for a few work days', severity: 'warning', threshold: null, roles: ['manager', 'supervisor'] },
-  { kind: 'due_soon_behind', name: 'Tell me when a job is due soon and behind', severity: 'warning', threshold: null, roles: ['manager', 'supervisor'] },
-  { kind: 'missing_rate', name: 'Tell me when hours have no labor rate', severity: 'warning', threshold: null, roles: ['owner', 'admin'] },
-  { kind: 'missing_price', name: 'Tell me when a job has no price', severity: 'warning', threshold: null, roles: ['owner', 'admin', 'manager'] },
-  { kind: 'missing_hours', name: 'Tell me when days have units and no hours', severity: 'warning', threshold: null, roles: ['manager', 'supervisor'] },
-  { kind: 'unbilled_above', name: 'Tell me when finished work stays not billed', severity: 'info', threshold: null, roles: ['owner', 'admin', 'manager'] },
-  { kind: 'missing_time_above', name: 'Tell me when paid time is not on any job', severity: 'info', threshold: '2000.0000', roles: ['owner', 'admin'] },
-  { kind: 'overhead_rate_off', name: 'Tell me when my overhead rate is off', severity: 'info', threshold: '1000.0000', roles: ['owner', 'admin'] },
-  { kind: 'wms_shortage', name: 'Tell me when the warehouse is short on parts for a job', severity: 'warning', threshold: null, roles: ['manager', 'supervisor'] },
-  { kind: 'month_ready_to_close', name: 'Tell me when a month is ready to close', severity: 'info', threshold: null, roles: ['owner', 'admin'] },
+export const SYSTEM_ALERT_RULES: readonly {
+  kind: AlertKind;
+  name: string;
+  severity: AlertSeverity;
+  threshold: string | null;
+  roles: readonly string[];
+}[] = [
+  {
+    kind: 'job_losing',
+    name: 'Tell me when a job is losing money',
+    severity: 'critical',
+    threshold: null,
+    roles: ['owner', 'admin', 'manager'],
+  },
+  {
+    kind: 'job_at_risk',
+    name: 'Tell me when a job is at risk',
+    severity: 'warning',
+    threshold: null,
+    roles: ['owner', 'admin', 'manager'],
+  },
+  {
+    kind: 'no_entry_days',
+    name: 'Tell me when an active job has nothing logged for a few work days',
+    severity: 'warning',
+    threshold: null,
+    roles: ['manager', 'supervisor'],
+  },
+  {
+    kind: 'due_soon_behind',
+    name: 'Tell me when a job is due soon and behind',
+    severity: 'warning',
+    threshold: null,
+    roles: ['manager', 'supervisor'],
+  },
+  {
+    kind: 'missing_rate',
+    name: 'Tell me when hours have no labor rate',
+    severity: 'warning',
+    threshold: null,
+    roles: ['owner', 'admin'],
+  },
+  {
+    kind: 'missing_price',
+    name: 'Tell me when a job has no price',
+    severity: 'warning',
+    threshold: null,
+    roles: ['owner', 'admin', 'manager'],
+  },
+  {
+    kind: 'missing_hours',
+    name: 'Tell me when days have units and no hours',
+    severity: 'warning',
+    threshold: null,
+    roles: ['manager', 'supervisor'],
+  },
+  {
+    kind: 'unbilled_above',
+    name: 'Tell me when finished work stays not billed',
+    severity: 'info',
+    threshold: null,
+    roles: ['owner', 'admin', 'manager'],
+  },
+  {
+    kind: 'missing_time_above',
+    name: 'Tell me when paid time is not on any job',
+    severity: 'info',
+    threshold: '2000.0000',
+    roles: ['owner', 'admin'],
+  },
+  {
+    kind: 'overhead_rate_off',
+    name: 'Tell me when my overhead rate is off',
+    severity: 'info',
+    threshold: '1000.0000',
+    roles: ['owner', 'admin'],
+  },
+  {
+    kind: 'wms_shortage',
+    name: 'Tell me when the warehouse is short on parts for a job',
+    severity: 'warning',
+    threshold: null,
+    roles: ['manager', 'supervisor'],
+  },
+  {
+    kind: 'month_ready_to_close',
+    name: 'Tell me when a month is ready to close',
+    severity: 'info',
+    threshold: null,
+    roles: ['owner', 'admin'],
+  },
 ];
 
 /**
  * The org's settings row. The first call for an org inserts it and, for the winner of that
  * insert only, the default site, the General job type and the system alert rules.
  */
-export const loadSettings = scoped(async function loadSettings(orgId: string, executor: Executor = db): Promise<SettingsRow> {
+export const loadSettings = scoped(async function loadSettings(
+  orgId: string,
+  executor: Executor = db,
+): Promise<SettingsRow> {
   const [existing] = await executor.select().from(settings).where(eq(settings.orgId, orgId));
   if (existing) return existing;
   return inTx(async (tx) => {
@@ -72,27 +162,42 @@ export const loadSettings = scoped(async function loadSettings(orgId: string, ex
 });
 
 /** The org's default site id (created with the settings row). */
-export const defaultSiteId = scoped(async function defaultSiteId(orgId: string, executor: Executor = db): Promise<string> {
+export const defaultSiteId = scoped(async function defaultSiteId(
+  orgId: string,
+  executor: Executor = db,
+): Promise<string> {
   await loadSettings(orgId, executor);
   const [row] = await executor
     .select({ id: sites.id })
     .from(sites)
     .where(and(eq(sites.orgId, orgId), eq(sites.isDefault, true), isNull(sites.deletedAt)));
   if (row) return row.id;
-  const [any] = await executor.select({ id: sites.id }).from(sites).where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt))).limit(1);
+  const [any] = await executor
+    .select({ id: sites.id })
+    .from(sites)
+    .where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt)))
+    .limit(1);
   if (!any) throw invalid('This workspace has no site yet. Add one in Settings.');
   return any.id;
 });
 
 /** The built in "General" job type id. */
-export const generalJobTypeId = scoped(async function generalJobTypeId(orgId: string, executor: Executor = db): Promise<string> {
+export const generalJobTypeId = scoped(async function generalJobTypeId(
+  orgId: string,
+  executor: Executor = db,
+): Promise<string> {
   await loadSettings(orgId, executor);
   const [row] = await executor
     .select({ id: jobTypes.id })
     .from(jobTypes)
-    .where(and(eq(jobTypes.orgId, orgId), sql`lower(${jobTypes.code}) = 'general'`, isNull(jobTypes.deletedAt)));
+    .where(
+      and(eq(jobTypes.orgId, orgId), sql`lower(${jobTypes.code}) = 'general'`, isNull(jobTypes.deletedAt)),
+    );
   if (row) return row.id;
-  const [created] = await executor.insert(jobTypes).values({ orgId, code: 'GENERAL', name: 'General', isBuiltin: true }).returning({ id: jobTypes.id });
+  const [created] = await executor
+    .insert(jobTypes)
+    .values({ orgId, code: 'GENERAL', name: 'General', isBuiltin: true })
+    .returning({ id: jobTypes.id });
   return created!.id;
 });
 
@@ -101,7 +206,10 @@ export const generalJobTypeId = scoped(async function generalJobTypeId(orgId: st
  * burden defaults (payroll taxes, benefits, other burden, overhead per hour) need `wage:read`,
  * the same as the wage detail of a labor rate.
  */
-export function toSettingsDTO(row: SettingsRow, access: Pick<PulseAccess, 'seesMoney' | 'seesWages'>): SettingsDTO {
+export function toSettingsDTO(
+  row: SettingsRow,
+  access: Pick<PulseAccess, 'seesMoney' | 'seesWages'>,
+): SettingsDTO {
   const money = access.seesMoney;
   const wages = access.seesWages && money;
   return {
@@ -141,7 +249,6 @@ export function toSettingsDTO(row: SettingsRow, access: Pick<PulseAccess, 'seesM
     wmsSyncVas: row.wmsSyncVas,
     wmsSyncBilling: row.wmsSyncBilling,
     wmsContractPrices: row.wmsContractPrices,
-    wmsBillingOpsInProfit: row.wmsBillingOpsInProfit,
     crmSuggestJobs: row.crmSuggestJobs,
     projectsTimeImport: row.projectsTimeImport,
     recalcStartedAt: iso(row.recalcStartedAt),
@@ -194,7 +301,6 @@ export interface SettingsPatch {
   wmsSyncVas?: boolean;
   wmsSyncBilling?: boolean;
   wmsContractPrices?: boolean;
-  wmsBillingOpsInProfit?: string[];
   crmSuggestJobs?: boolean;
   projectsTimeImport?: boolean;
 }
@@ -220,11 +326,17 @@ const RECALC_KEYS: readonly (keyof SettingsPatch)[] = [
   'workingDays',
 ];
 
-export const updateSettings = scoped(async function updateSettings(ctx: DomainContext, patch: SettingsPatch): Promise<SettingsDTO> {
+export const updateSettings = scoped(async function updateSettings(
+  ctx: DomainContext,
+  patch: SettingsPatch,
+): Promise<SettingsDTO> {
   const access = await requirePulse(ctx, 'settings:manage');
-  if (patch.timezone !== undefined && !isValidTimezone(patch.timezone)) throw invalid('Pick a time zone from the list.', { timezone: 'Pick a time zone from the list.' });
-  if (patch.workingDays !== undefined && patch.workingDays.length === 0) throw invalid('Pick at least one working day.', { workingDays: 'Pick at least one working day.' });
-  if (patch.jobNumberPrefix !== undefined && patch.jobNumberPrefix.length > 12) throw invalid('Keep the job number prefix to 12 characters or fewer.');
+  if (patch.timezone !== undefined && !isValidTimezone(patch.timezone))
+    throw invalid('Pick a time zone from the list.', { timezone: 'Pick a time zone from the list.' });
+  if (patch.workingDays !== undefined && patch.workingDays.length === 0)
+    throw invalid('Pick at least one working day.', { workingDays: 'Pick at least one working day.' });
+  if (patch.jobNumberPrefix !== undefined && patch.jobNumberPrefix.length > 12)
+    throw invalid('Keep the job number prefix to 12 characters or fewer.');
   return inTx(async (tx) => {
     const before = await loadSettings(ctx.orgId, tx);
     const { unbilledAlertCents, workingDays, ...rest } = patch;
@@ -237,7 +349,12 @@ export const updateSettings = scoped(async function updateSettings(ctx: DomainCo
     const [after] = await tx.update(settings).set(values).where(eq(settings.orgId, ctx.orgId)).returning();
     const change = diff(before as unknown as Record<string, unknown>, values as Record<string, unknown>);
     if (change) {
-      await logActivity(tx, ctx, { verb: 'settings.changed', entityType: 'settings', before: change.before, after: change.after });
+      await logActivity(tx, ctx, {
+        verb: 'settings.changed',
+        entityType: 'settings',
+        before: change.before,
+        after: change.after,
+      });
       if (RECALC_KEYS.some((key) => key in change.after)) {
         const { recalcOrg } = await import('./recalc');
         await recalcOrg(tx, ctx);
@@ -248,7 +365,11 @@ export const updateSettings = scoped(async function updateSettings(ctx: DomainCo
 });
 
 /** Marks an onboarding step done or stores a small onboarding value (welcome flow, checklist). */
-export const setOnboarding = scoped(async function setOnboarding(ctx: DomainContext, key: string, value: unknown): Promise<SettingsDTO> {
+export const setOnboarding = scoped(async function setOnboarding(
+  ctx: DomainContext,
+  key: string,
+  value: unknown,
+): Promise<SettingsDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   await loadSettings(ctx.orgId);
   const [after] = await db

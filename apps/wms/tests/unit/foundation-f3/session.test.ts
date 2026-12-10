@@ -118,10 +118,7 @@ describe('sessions (shared Better Auth core.session)', () => {
     // The seeded credential is a bcrypt hash: a successful sign-in IS the compat proof.
     const cookie = await signInCookie(current.db, 'viewer@kitstak.io');
     expect((await resolveSession(current.db, headersWith(cookie))).ok).toBe(true);
-    const [row] = await current.db
-      .select({ n: coreSession.id })
-      .from(coreSession)
-      .limit(1);
+    const [row] = await current.db.select({ n: coreSession.id }).from(coreSession).limit(1);
     expect(row).toBeTruthy();
     forgetSignInCookies(current.db);
     await expect(signInCookie(current.db, 'viewer@kitstak.io', 'Wrong!password9')).rejects.toThrow(/401/);

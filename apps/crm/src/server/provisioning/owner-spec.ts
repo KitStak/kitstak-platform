@@ -37,7 +37,11 @@ The password is never passed as a flag: it is asked for without echo, or read fr
 PROVISION_PASSWORD environment variable when there is no terminal.`;
 
 /** Reads `--flag value` and bare `--flag` pairs. Unknown flags are reported, not ignored. */
-function readFlags(argv: readonly string[]): { values: Map<string, string>; switches: Set<string>; errors: string[] } {
+function readFlags(argv: readonly string[]): {
+  values: Map<string, string>;
+  switches: Set<string>;
+  errors: string[];
+} {
   const valueFlags = new Set(['email', 'name', 'org', 'slug', 'modules']);
   const switchFlags = new Set(['keep-onboarding', 'no-password-change', 'dry-run', 'yes']);
   const values = new Map<string, string>();
@@ -77,7 +81,9 @@ export function parseOwnerSpec(argv: readonly string[]): SpecResult {
     ...errors,
     ...(EMAIL.test(email) ? [] : ['--email must be a valid email address.']),
     ...(name.length > 0 && name.length <= MAX_NAME ? [] : ['--name is required (up to 120 characters).']),
-    ...(orgName.length > 0 && orgName.length <= MAX_NAME ? [] : ['--org is required (up to 120 characters).']),
+    ...(orgName.length > 0 && orgName.length <= MAX_NAME
+      ? []
+      : ['--org is required (up to 120 characters).']),
     ...(SLUG.test(orgSlug) ? [] : ['--slug must be lowercase letters, digits and hyphens (e.g. midland).']),
     ...(moduleNames.length > 0 ? [] : [`--modules needs at least one of: ${MODULES.join(', ')}.`]),
     ...moduleNames.filter((entry) => !isModule(entry)).map((entry) => `Unknown module '${entry}'.`),
@@ -105,7 +111,10 @@ export function parseOwnerSpec(argv: readonly string[]): SpecResult {
 }
 
 /** The same policy sign-up enforces, so a provisioned password is never weaker than a chosen one. */
-export function passwordProblems(password: string, spec: Pick<OwnerSpec, 'email' | 'name'>): readonly string[] {
+export function passwordProblems(
+  password: string,
+  spec: Pick<OwnerSpec, 'email' | 'name'>,
+): readonly string[] {
   return validatePassword(password, DEFAULT_PASSWORD_POLICY, { email: spec.email, name: spec.name });
 }
 
@@ -114,9 +123,12 @@ export function passwordProblems(password: string, spec: Pick<OwnerSpec, 'email'
  * and a completed profile so a direct visit to the portal's /welcome passes straight through
  * (docs/integration/ONBOARDING.md).
  */
-export function onboardingRows(
-  spec: Pick<OwnerSpec, 'modules'>,
-): readonly { scope: 'portal' | 'crm' | 'wms'; stepKey: string; status: 'completed' | 'dismissed'; payload: Record<string, unknown> }[] {
+export function onboardingRows(spec: Pick<OwnerSpec, 'modules'>): readonly {
+  scope: 'portal' | 'crm' | 'wms';
+  stepKey: string;
+  status: 'completed' | 'dismissed';
+  payload: Record<string, unknown>;
+}[] {
   const hasCrm = spec.modules.includes('crm');
   const hasWms = spec.modules.includes('wms');
   return [
@@ -132,7 +144,11 @@ export function onboardingRows(
       },
     },
     { scope: 'portal', stepKey: 'guide', status: 'dismissed', payload: {} },
-    ...(hasCrm ? [{ scope: 'crm' as const, stepKey: 'guide', status: 'dismissed' as const, payload: {} }] : []),
-    ...(hasWms ? [{ scope: 'wms' as const, stepKey: 'guide', status: 'dismissed' as const, payload: {} }] : []),
+    ...(hasCrm
+      ? [{ scope: 'crm' as const, stepKey: 'guide', status: 'dismissed' as const, payload: {} }]
+      : []),
+    ...(hasWms
+      ? [{ scope: 'wms' as const, stepKey: 'guide', status: 'dismissed' as const, payload: {} }]
+      : []),
   ];
 }

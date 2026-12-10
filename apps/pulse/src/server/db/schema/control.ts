@@ -13,6 +13,10 @@ export const periods = pulseSchema.table('periods', {
   reopenReason: text('reopen_reason'),
   snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
   checklist: jsonb('checklist').$type<Record<string, unknown>>(),
+  /** 'pulse' or 'ledger': who closed the month (migration 0018). */
+  closedVia: text('closed_via').notNull().default('pulse'),
+  /** Ledger closed the month; Pulse fills its snapshot on its next request (migration 0018). */
+  snapshotPending: boolean('snapshot_pending').notNull().default(false),
 });
 
 export const dayReviews = pulseSchema.table('day_reviews', {

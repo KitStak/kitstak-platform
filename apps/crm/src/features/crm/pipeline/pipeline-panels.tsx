@@ -22,7 +22,14 @@ export function QuotaTable({
   readonly hasPeriodQuota: boolean;
 }) {
   if (reps.length === 0) {
-    return <EmptyState size="sm" illustration="search" title="No reps in this view" description="No deals match the current filters." />;
+    return (
+      <EmptyState
+        size="sm"
+        illustration="search"
+        title="No reps in this view"
+        description="No deals match the current filters."
+      />
+    );
   }
   const anyQuota = reps.some((rep) => rep.quota !== null);
   return (
@@ -44,9 +51,19 @@ export function QuotaTable({
         {reps.map((rep) => {
           const attainment = rep.attainment;
           // The data color until the rep crosses a line that matters: quota met (success) or under 60% (warning).
-          const tone = attainment === null ? 'var(--dash-data)' : attainment >= 1 ? 'var(--success)' : attainment >= 0.6 ? 'var(--dash-data)' : 'var(--warning)';
+          const tone =
+            attainment === null
+              ? 'var(--dash-data)'
+              : attainment >= 1
+                ? 'var(--success)'
+                : attainment >= 0.6
+                  ? 'var(--dash-data)'
+                  : 'var(--warning)';
           return (
-            <li key={rep.user.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-2.5 first:pt-0 last:pb-0">
+            <li
+              key={rep.user.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-2.5 first:pt-0 last:pb-0"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <Avatar name={rep.user.name} src={rep.user.image} size="sm" colorKey={rep.user.id} />
                 <span className="truncate text-base font-medium text-fg">{rep.user.name}</span>
@@ -56,7 +73,10 @@ export function QuotaTable({
               </div>
               <div className="text-right text-sm tabular-nums">
                 <span className="font-semibold text-fg">{formatMoney(rep.won, currency)}</span>
-                <span className="text-fg-muted"> / {rep.quota !== null ? formatMoney(rep.quota, currency) : 'no quota'}</span>
+                <span className="text-fg-muted">
+                  {' '}
+                  / {rep.quota !== null ? formatMoney(rep.quota, currency) : 'no quota'}
+                </span>
               </div>
               {rep.quota !== null ? (
                 <>
@@ -116,41 +136,43 @@ export function AtRiskList({
   const shown = expanded ? deals : deals.slice(0, limit);
   return (
     <div className="flex flex-col gap-2">
-    <ul className="-mx-2 flex flex-col" data-testid="crm-at-risk">
-      {shown.map((deal) => (
-        <li key={deal.id}>
-          <Link
-            href={routes.item(orgSlug, boardId, deal.id)}
-            className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 outline-none transition-colors duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-          >
-            <span className="truncate text-base font-medium text-fg" title={deal.name}>
-              {deal.name}
-            </span>
-            <span className="text-right text-base font-semibold tabular-nums text-fg">
-              <Tooltip content={formatExactMoney(deal.value, currency)}>
-                <span>{formatMoney(deal.value, currency)}</span>
-              </Tooltip>
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <StagePill label={deal.stage} className="h-5 min-w-0 text-xs" />
-              {deal.reasons.includes('stale') ? (
-                <Badge tone="warning" icon={<Clock3 aria-hidden />}>
-                  {deal.daysSinceActivity !== null ? `${deal.daysSinceActivity}d no activity` : 'No activity'}
-                </Badge>
-              ) : null}
-              {deal.reasons.includes('overdue') ? (
-                <Badge tone="danger" icon={<CalendarX2 aria-hidden />}>
-                  Close date passed {formatDay(deal.closeDate)}
-                </Badge>
-              ) : null}
-            </span>
-            <span className="justify-self-end">
-              <UserChip user={deal.owner} size="xs" />
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+      <ul className="-mx-2 flex flex-col" data-testid="crm-at-risk">
+        {shown.map((deal) => (
+          <li key={deal.id}>
+            <Link
+              href={routes.item(orgSlug, boardId, deal.id)}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 outline-none transition-colors duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            >
+              <span className="truncate text-base font-medium text-fg" title={deal.name}>
+                {deal.name}
+              </span>
+              <span className="text-right text-base font-semibold tabular-nums text-fg">
+                <Tooltip content={formatExactMoney(deal.value, currency)}>
+                  <span>{formatMoney(deal.value, currency)}</span>
+                </Tooltip>
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <StagePill label={deal.stage} className="h-5 min-w-0 text-xs" />
+                {deal.reasons.includes('stale') ? (
+                  <Badge tone="warning" icon={<Clock3 aria-hidden />}>
+                    {deal.daysSinceActivity !== null
+                      ? `${deal.daysSinceActivity}d no activity`
+                      : 'No activity'}
+                  </Badge>
+                ) : null}
+                {deal.reasons.includes('overdue') ? (
+                  <Badge tone="danger" icon={<CalendarX2 aria-hidden />}>
+                    Close date passed {formatDay(deal.closeDate)}
+                  </Badge>
+                ) : null}
+              </span>
+              <span className="justify-self-end">
+                <UserChip user={deal.owner} size="xs" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
       {deals.length > limit ? (
         <Button
           variant="ghost"
@@ -196,13 +218,22 @@ export function VelocityStrip({ stages }: { readonly stages: readonly StageVeloc
               </span>
               <span className="text-sm text-fg-secondary">avg days in stage</span>
             </div>
-            <Meter value={stage.avgDays ?? 0} max={max} color={isSlowest ? 'var(--warning)' : 'var(--dash-data)'} />
+            <Meter
+              value={stage.avgDays ?? 0}
+              max={max}
+              color={isSlowest ? 'var(--warning)' : 'var(--dash-data)'}
+            />
             <dl className="grid grid-cols-2 gap-x-3 text-xs">
               <div className="flex flex-col">
                 <dt className="text-fg-muted">Here now</dt>
                 <dd className="font-medium tabular-nums text-fg">
                   {stage.currentCount}
-                  {stage.currentAvgDays !== null ? <span className="font-normal text-fg-muted"> · {Math.round(stage.currentAvgDays)}d old</span> : null}
+                  {stage.currentAvgDays !== null ? (
+                    <span className="font-normal text-fg-muted">
+                      {' '}
+                      · {Math.round(stage.currentAvgDays)}d old
+                    </span>
+                  ) : null}
                 </dd>
               </div>
               <div className="flex flex-col">

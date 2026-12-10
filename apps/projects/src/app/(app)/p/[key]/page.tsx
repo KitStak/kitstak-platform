@@ -1,13 +1,22 @@
 import { ProjectOverview } from '@/features/projects';
 import type { OverviewInitial } from '@/features/projects/project-overview';
-import { listGoalsForProject, listLinks, listProjectActivity, listProjectUpdates, requireProject } from '@/server/domain';
+import {
+  listGoalsForProject,
+  listLinks,
+  listProjectActivity,
+  listProjectUpdates,
+  requireProject,
+} from '@/server/domain';
 import { availableTargetTypes, integrationAvailability } from '@/server/integrations';
 import { customer360 } from '@/server/integrations/customer360';
 import { pageContext } from '@/server/page';
 
 /** Resolves to undefined when a read fails or takes longer than `ms` (the client then loads it). */
 function soft<T>(promise: Promise<T>, ms = 1500): Promise<T | undefined> {
-  return Promise.race([promise.catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms))]);
+  return Promise.race([
+    promise.catch(() => undefined),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms)),
+  ]);
 }
 
 /** Everything the Overview shows besides the project itself (which the layout loads). */

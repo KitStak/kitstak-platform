@@ -15,7 +15,12 @@ import { UnauthenticatedError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { hashToken } from './admin-security';
 import type { Permission } from '@/server/rbac';
-import { parseBearerToken, permissionsForScopes, shouldTouchLastUsed, TOKEN_LAST_USED_THROTTLE_MS } from './admin-token-scopes';
+import {
+  parseBearerToken,
+  permissionsForScopes,
+  shouldTouchLastUsed,
+  TOKEN_LAST_USED_THROTTLE_MS,
+} from './admin-token-scopes';
 
 export interface TokenPrincipal {
   /** `crm`: CRM's own `ks_live_` token. `platform`: `ks_pat_` (`platform-token.ts`). */
@@ -34,7 +39,13 @@ export interface TokenPrincipal {
 /** A session shaped principal for a token request. */
 export function tokenSession(
   owner: typeof user.$inferSelect,
-  token: { readonly tokenId: string; readonly orgId: string; readonly expiresAt: Date; readonly createdAt?: Date; readonly headers: Headers },
+  token: {
+    readonly tokenId: string;
+    readonly orgId: string;
+    readonly expiresAt: Date;
+    readonly createdAt?: Date;
+    readonly headers: Headers;
+  },
 ): Session {
   const now = new Date();
   return {

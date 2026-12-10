@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, doneOfText, healthBasisText, keyInitials, lockText, moneyOrNull, paletteColor, qtyOfText, qtyPercent, qtyTone, rangeLabel, runLineText, targetText, targetTone } from './format';
+import {
+  dayLabel,
+  doneOfText,
+  healthBasisText,
+  keyInitials,
+  lockText,
+  moneyOrNull,
+  paletteColor,
+  qtyOfText,
+  qtyPercent,
+  qtyTone,
+  rangeLabel,
+  runLineText,
+  targetText,
+  targetTone,
+} from './format';
 import { readQty, remainingText, trimQty } from './qty-input';
 
 const kits = { singular: 'kit', plural: 'kits' };
@@ -17,8 +32,26 @@ describe('kit format', () => {
     expect(doneOfText(5, 8)).toBe('5 of 8 builds done');
     expect(doneOfText(1, 1)).toBe('1 of 1 build done');
     expect(doneOfText(5, 8, 'done')).toBe('5 of 8 done');
-    expect(runLineText({ date: '2026-11-25', name: 'Weekday glove run', builtUnits: '560.000', plannedUnits: '800.000', done: 5, builds: 8 }, kits)).toBe('Wed Nov 25 · Weekday glove run · 560 of 800 kits · 5 of 8 done');
-    expect(runLineText({ date: '2026-11-25', name: 'Unscheduled', builtUnits: '0', plannedUnits: '10', done: 0, builds: 1 }, kits, { withDate: false })).toBe('Unscheduled · 0 of 10 kits · 0 of 1 done');
+    expect(
+      runLineText(
+        {
+          date: '2026-11-25',
+          name: 'Weekday glove run',
+          builtUnits: '560.000',
+          plannedUnits: '800.000',
+          done: 5,
+          builds: 8,
+        },
+        kits,
+      ),
+    ).toBe('Wed Nov 25 · Weekday glove run · 560 of 800 kits · 5 of 8 done');
+    expect(
+      runLineText(
+        { date: '2026-11-25', name: 'Unscheduled', builtUnits: '0', plannedUnits: '10', done: 0, builds: 1 },
+        kits,
+        { withDate: false },
+      ),
+    ).toBe('Unscheduled · 0 of 10 kits · 0 of 1 done');
   });
 
   it('picks progress percent and tone without float money math', () => {

@@ -32,6 +32,7 @@ export const REPORT_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Units and SKUs per location against its capacity, with over-full and empty bins.',
   '/reports/order-lines':
     "Every open and shipped-today order line with its pick and pack progress (the dashboard's Order Lines drilldown).",
+  '/reports/billing-lines': 'Fee lines of draft and approved bills, by client and billing period.',
   '/analytics/labor/average-task': 'Average time per task type over time, by job type and client.',
   '/analytics/labor/associate-task': 'Tasks and time per associate, split by task type.',
   '/analytics/labor/performance-quadrant': 'Speed versus volume per associate, plotted in four quadrants.',

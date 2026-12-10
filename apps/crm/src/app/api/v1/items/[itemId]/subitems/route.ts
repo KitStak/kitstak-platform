@@ -11,8 +11,11 @@ export const GET = withApi({ permission: 'item:read', platformToken: { level: 'r
   listSubitems(svc(ctx), ctx.params.itemId),
 );
 
-export const POST = withApi({ permission: 'item:write', platformToken: { level: 'write' }, params, body: createItemSchema }, async (ctx) => {
-  const service = svc(ctx);
-  const { item } = await requireItem(service, ctx.params.itemId, 'write');
-  return created(await createItem(service, item.boardId, { ...ctx.body, parentItemId: item.id }));
-});
+export const POST = withApi(
+  { permission: 'item:write', platformToken: { level: 'write' }, params, body: createItemSchema },
+  async (ctx) => {
+    const service = svc(ctx);
+    const { item } = await requireItem(service, ctx.params.itemId, 'write');
+    return created(await createItem(service, item.boardId, { ...ctx.body, parentItemId: item.id }));
+  },
+);

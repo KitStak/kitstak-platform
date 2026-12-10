@@ -69,9 +69,19 @@ export function ProgramOverlaysHost() {
   }
   if (plan === 'week' || plan === 'day' || plan === '2weeks') {
     const from = search.get('from');
-    return <BuildPlanner key={key} programKey={key} mode={plan} from={from && ISO.test(from) ? from : null} onClose={close} />;
+    return (
+      <BuildPlanner
+        key={key}
+        programKey={key}
+        mode={plan}
+        from={from && ISO.test(from) ? from : null}
+        onClose={close}
+      />
+    );
   }
-  if (importKind === 'output' || importKind === 'plan') return <ImportDialog key={`${key}:${importKind}`} programKey={key} kind={importKind} onClose={close} />;
-  if (report) return <ShareReportDialog key={`${key}:${report}`} programKey={key} target={report} onClose={close} />;
+  if (importKind === 'output' || importKind === 'plan')
+    return <ImportDialog key={`${key}:${importKind}`} programKey={key} kind={importKind} onClose={close} />;
+  if (report)
+    return <ShareReportDialog key={`${key}:${report}`} programKey={key} target={report} onClose={close} />;
   return null;
 }

@@ -48,7 +48,8 @@ vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 describe.skipIf(!available)('withApi entitlement gate (integration)', async () => {
   const { eq } = await import('drizzle-orm');
   const { entitlements } = await import('@kitstak/db/schema');
-  const { clearEntitlementsCache, grantModule, revokeModule, setEntitlement } = await import('@kitstak/entitlements');
+  const { clearEntitlementsCache, grantModule, revokeModule, setEntitlement } =
+    await import('@kitstak/entitlements');
   type EntitlementsDbType = import('@kitstak/entitlements').EntitlementsDb;
   const { withApi } = await import('./api');
   const { db } = await import('@/server/db');

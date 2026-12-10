@@ -20,14 +20,26 @@ const endpoint = createAgentEndpoint<DomainContext>({
   withCore: (work) => work(db),
   caller: async (userId, orgId) => {
     const context = await tokenContext(userId, orgId);
-    return context && { ctx: toDomainContext(context), org: context.org, user: context.user, role: context.orgRole };
+    return (
+      context && {
+        ctx: toDomainContext(context),
+        org: context.org,
+        user: context.user,
+        role: context.orgRole,
+      }
+    );
   },
   assertPlan: assertPlanAllows,
   read: (_caller, work) => work(),
   write: (_caller, work, options) => runUnitOfWork(getDb(), work, options),
   describeError: (error) => {
     const { code, message, fields } = toActionError(error);
-    return { status: isDomainError(error) ? error.status : code === 'VALIDATION' ? 422 : 500, code, message, fields };
+    return {
+      status: isDomainError(error) ? error.status : code === 'VALIDATION' ? 422 : 500,
+      code,
+      message,
+      fields,
+    };
   },
   afterWrite: () => revalidatePath('/', 'layout'),
 });

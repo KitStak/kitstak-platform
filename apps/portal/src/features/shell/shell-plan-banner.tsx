@@ -33,7 +33,13 @@ export function shellNoticeFor(notice: PlanBannerNotice | null, pathname: string
   return notice;
 }
 
-export function ShellPlanBanner({ notice, className }: { readonly notice: PlanBannerNotice | null; readonly className?: string }) {
+export function ShellPlanBanner({
+  notice,
+  className,
+}: {
+  readonly notice: PlanBannerNotice | null;
+  readonly className?: string;
+}) {
   const pathname = usePathname();
   return <PlanBanner notice={shellNoticeFor(notice, pathname)} dismissible className={className} />;
 }

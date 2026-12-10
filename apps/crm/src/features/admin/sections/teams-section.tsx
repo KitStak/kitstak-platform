@@ -38,7 +38,10 @@ export function TeamsSection() {
 
   const list = useMemo(() => teams.data ?? [], [teams.data]);
   const selected = list.find((entry) => entry.id === selectedId) ?? list[0] ?? null;
-  const memberById = useMemo(() => new Map((members.data ?? []).map((entry) => [entry.userId, entry])), [members.data]);
+  const memberById = useMemo(
+    () => new Map((members.data ?? []).map((entry) => [entry.userId, entry])),
+    [members.data],
+  );
   const owners = org.data?.settings.teamOwners ?? {};
 
   const create = () => {
@@ -92,7 +95,12 @@ export function TeamsSection() {
               </p>
             ) : null}
           </div>
-          <Button type="submit" leadingIcon={<Plus aria-hidden />} loading={mutations.create.isPending} data-testid="team-create">
+          <Button
+            type="submit"
+            leadingIcon={<Plus aria-hidden />}
+            loading={mutations.create.isPending}
+            data-testid="team-create"
+          >
             Create team
           </Button>
         </form>
@@ -125,10 +133,17 @@ export function TeamsSection() {
                   >
                     <Avatar name={team.name} shape="square" size="md" />
                     <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate font-medium', team.id === selected?.id ? 'text-primary-text' : 'text-fg')}>
+                      <span
+                        className={cn(
+                          'block truncate font-medium',
+                          team.id === selected?.id ? 'text-primary-text' : 'text-fg',
+                        )}
+                      >
                         {team.name}
                       </span>
-                      <span className="block text-sm text-fg-muted">{pluralize(team.memberIds.length, 'member')}</span>
+                      <span className="block text-sm text-fg-muted">
+                        {pluralize(team.memberIds.length, 'member')}
+                      </span>
                     </span>
                     <AvatarGroup
                       size="sm"
@@ -202,9 +217,13 @@ function TeamDetail({
       { teamId: team.id, userIds: [entry.userId] },
       {
         onSuccess: () => {
-          if (ownerIds.includes(entry.userId)) setOwners.mutate({ teamId: team.id, userIds: ownerIds.filter((id) => id !== entry.userId) });
+          if (ownerIds.includes(entry.userId))
+            setOwners.mutate({ teamId: team.id, userIds: ownerIds.filter((id) => id !== entry.userId) });
           toast.undo(`${entry.name} removed from ${team.name}`, {
-            onUndo: () => mutations.addMembers.mutateAsync({ teamId: team.id, userIds: [entry.userId] }).then(() => undefined),
+            onUndo: () =>
+              mutations.addMembers
+                .mutateAsync({ teamId: team.id, userIds: [entry.userId] })
+                .then(() => undefined),
           });
         },
       },
@@ -241,21 +260,33 @@ function TeamDetail({
             className="group inline-flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 text-lg font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
           >
             <span className="truncate">{team.name}</span>
-            <Pencil aria-hidden className="size-3.5 text-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <Pencil
+              aria-hidden
+              className="size-3.5 text-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
             <span className="sr-only">Rename team</span>
           </button>
         )}
         <Badge>{pluralize(team.memberIds.length, 'member')}</Badge>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label="Team options" icon={<MoreHorizontal aria-hidden />} size="sm" className="ml-auto" />
+            <IconButton
+              label="Team options"
+              icon={<MoreHorizontal aria-hidden />}
+              size="sm"
+              className="ml-auto"
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem icon={<Pencil aria-hidden />} onSelect={() => setRenaming(true)}>
               Rename
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem icon={<Trash2 aria-hidden />} variant="danger" onSelect={() => setConfirmDelete(true)}>
+            <DropdownMenuItem
+              icon={<Trash2 aria-hidden />}
+              variant="danger"
+              onSelect={() => setConfirmDelete(true)}
+            >
               Delete team…
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -271,7 +302,12 @@ function TeamDetail({
           emptyMessage="Everyone is already in this team"
           value={adding}
           onValueChange={setAdding}
-          options={candidates.map((entry) => ({ value: entry.userId, label: entry.name, description: entry.email, keywords: [entry.email] }))}
+          options={candidates.map((entry) => ({
+            value: entry.userId,
+            label: entry.name,
+            description: entry.email,
+            keywords: [entry.email],
+          }))}
         />
         <Button
           variant="secondary"
@@ -294,22 +330,26 @@ function TeamDetail({
         </Button>
       </div>
       {inTeam.length === 0 ? (
-        <EmptyState size="sm" illustration="workspace" title="No members yet" description="Add people above." />
+        <EmptyState
+          size="sm"
+          illustration="workspace"
+          title="No members yet"
+          description="Add people above."
+        />
       ) : (
         <ul aria-label={`Members of ${team.name}`} className="divide-y divide-border-subtle">
           {inTeam.map((entry) => {
             const isOwner = ownerIds.includes(entry.userId);
             return (
-              <li key={entry.userId} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-hover">
+              <li
+                key={entry.userId}
+                className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-hover"
+              >
                 <Avatar name={entry.name} src={entry.image} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate font-medium text-fg">{entry.name}</span>
-                    {isOwner ? (
-                      <Badge icon={<Crown aria-hidden />}>
-                        Owner
-                      </Badge>
-                    ) : null}
+                    {isOwner ? <Badge icon={<Crown aria-hidden />}>Owner</Badge> : null}
                   </span>
                   <span className="block truncate text-sm text-fg-muted">{entry.title ?? entry.email}</span>
                 </span>
@@ -325,7 +365,12 @@ function TeamDetail({
                     <span className="hidden sm:inline">{isOwner ? 'Owner' : 'Make owner'}</span>
                   </Button>
                 </Tooltip>
-                <IconButton label={`Remove ${entry.name} from team`} icon={<UserMinus aria-hidden />} size="sm" onClick={() => removeMember(entry)} />
+                <IconButton
+                  label={`Remove ${entry.name} from team`}
+                  icon={<UserMinus aria-hidden />}
+                  size="sm"
+                  onClick={() => removeMember(entry)}
+                />
               </li>
             );
           })}

@@ -26,10 +26,10 @@ When it is done, select **Open count** in the message to see the plan.
 
 ## What happens to the plan
 
-| Case | Result |
-| --- | --- |
-| No difference | The plan closes as **Inventory Updated** with no stock change. |
-| Differences and **Update inventory now** on | The differences post as Count transactions and the plan closes as **Inventory Updated**. |
+| Case                                         | Result                                                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No difference                                | The plan closes as **Inventory Updated** with no stock change.                                                                                     |
+| Differences and **Update inventory now** on  | The differences post as Count transactions and the plan closes as **Inventory Updated**.                                                           |
 | Differences and **Update inventory now** off | The differences wait on the plan. Post them later with **Update Inv.** See [Update inventory from counts](/docs/wms/update-inventory-from-counts). |
 
 Quick count lines can't be recounted. Run a new quick count instead.

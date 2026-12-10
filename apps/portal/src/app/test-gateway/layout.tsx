@@ -15,7 +15,11 @@ export default function TestGatewayLayout({ children }: { readonly children: Rea
     <div className="flex min-h-dvh flex-col bg-app">
       <header className="border-b border-border-subtle bg-panel">
         <div className="mx-auto flex h-14 w-full max-w-[960px] items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/billing" aria-label="Back to Billing" className="inline-flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+          <Link
+            href="/billing"
+            aria-label="Back to Billing"
+            className="inline-flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          >
             <Logo size={26} />
           </Link>
           <ThemeToggle />

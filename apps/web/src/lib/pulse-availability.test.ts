@@ -13,7 +13,8 @@ import { metadata as getStartedMetadata } from '@/app/get-started/page';
 import { Footer } from '@/components/footer';
 import { MobileMenu } from '@/components/nav/mobile-menu';
 import { PRODUCT_NAV } from '@/components/nav/nav-data';
-import { ProductsMenu } from '@/components/nav/products-menu';
+import { MegaPanel } from '@/components/nav/mega-panel';
+import { MEGA_MENUS } from '@/components/nav/menus';
 import { PriceBand } from '@/components/product/price-band';
 import { Lineup, StackHero, StartSteps } from '@/components/products/products-sections';
 import { CLOSING, FAQ } from '@/components/pulse/pulse-content';
@@ -50,7 +51,14 @@ const SURFACES: Readonly<Record<string, string>> = {
   'pulse price band': renderToStaticMarkup(createElement(PriceBand, { product: 'pulse', included: [] })),
   'pulse bundle band': renderToStaticMarkup(createElement(PulseBundleSection, { visual: null })),
   'products menu': renderToStaticMarkup(
-    createElement(ProductsMenu, { id: 'menu', isOpen: true, pathname: '/', onNavigate: noop }),
+    createElement(MegaPanel, {
+      id: 'menu',
+      labelledBy: 'trigger',
+      menu: MEGA_MENUS.find((menu) => menu.id === 'products')!,
+      isOpen: true,
+      pathname: '/pulse',
+      onNavigate: noop,
+    }),
   ),
   'mobile drawer': renderToStaticMarkup(
     createElement(MobileMenu, { id: 'drawer', isOpen: true, pathname: '/', onClose: noop }),
@@ -156,7 +164,9 @@ describe.skipIf(PULSE_IS_LIVE)('while Pulse is coming soon', () => {
     ]) {
       expect(SURFACES[name]).toContain('>Coming soon<');
     }
-    expect(SURFACES['products cards']).toContain('href="/contact?topic=demo&amp;product=pulse">Book a walkthrough<');
+    expect(SURFACES['products cards']).toContain(
+      'href="/contact?topic=demo&amp;product=pulse">Book a walkthrough<',
+    );
   });
 
   test('the Pulse page copy says it is coming soon and does not read as open today', () => {
@@ -181,7 +191,9 @@ describe.skipIf(PULSE_IS_LIVE)('while Pulse is coming soon', () => {
 
   test('the wizard page does not offer Pulse as a choice in its description', () => {
     expect(String(getStartedMetadata.description)).not.toMatch(/Pulse/);
-    expect(String(getStartedMetadata.description)).toMatch(/the CRM, the WMS, Projects(, Crew)?(, Ledger)? or any mix/);
+    expect(String(getStartedMetadata.description)).toMatch(
+      /the CRM, the WMS, Projects(, Crew)?(, Ledger)? or any mix/,
+    );
   });
 });
 
@@ -190,8 +202,13 @@ describe.skipIf(!PULSE_IS_LIVE)('once Pulse is open', () => {
     expect(getStartedHref('pulse')).toBe('/get-started?stack=pulse');
     expect(getStartedHref(FULL_STACK)).toBe('/get-started?stack=crm,wms,projects,pulse,crew,ledger');
     // A product's own start button takes the short road: straight to portal sign-up with that app on.
-    expect(startLink('pulse')).toEqual({ href: startFreeHref('pulse', 'product'), label: 'Start with Pulse' });
-    expect(startFreeHref('pulse', 'product')).toBe(`${LINKS.portal}/signup?products=pulse&seats=1&warehouses=1&people=1&billing=monthly&src=product`);
+    expect(startLink('pulse')).toEqual({
+      href: startFreeHref('pulse', 'product'),
+      label: 'Start with Pulse',
+    });
+    expect(startFreeHref('pulse', 'product')).toBe(
+      `${LINKS.portal}/signup?products=pulse&seats=1&warehouses=1&people=1&billing=monthly&src=product`,
+    );
     expect(STARTABLE_STACK).toEqual(FULL_STACK);
     expect(availabilityLabel('pulse')).toBeNull();
     expect(SURFACES['products cards']).toContain('Start with Pulse');
@@ -207,7 +224,9 @@ describe('availability in general', () => {
     for (const id of ['crm', 'wms', 'projects', 'crew', 'ledger'] as const) {
       expect(isAppLive(id)).toBe(true);
       expect(availabilityLabel(id)).toBeNull();
-      expect(startLink(id).href).toBe(`${LINKS.portal}/signup?products=${id}&seats=1&warehouses=1&people=1&billing=monthly&src=product`);
+      expect(startLink(id).href).toBe(
+        `${LINKS.portal}/signup?products=${id}&seats=1&warehouses=1&people=1&billing=monthly&src=product`,
+      );
     }
     expect(isAppLive('pulse')).toBe(PULSE_IS_LIVE);
   });

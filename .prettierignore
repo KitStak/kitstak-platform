@@ -17,3 +17,5 @@ apps/wms/seed-snapshot
 apps/wms/public
 apps/crm/public
 apps/web/public/google*.html
+# Written by apps/web/scripts/sync-projects.ts (byte copies of Projects code); its --check test compares them.
+apps/web/src/generated

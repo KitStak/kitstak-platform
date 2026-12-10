@@ -41,7 +41,12 @@ export function NoticesBell({ unread }: { readonly unread: number }) {
       }}
     >
       <PopoverTrigger asChild>
-        <IconButton label={unread > 0 ? `Notices, ${unread} new` : 'Notices'} icon={<Bell aria-hidden />} data-testid="topbar-notifications" badge={unread > 0 ? <CountBadge count={unread} tone="critical" label="new notices" /> : undefined} />
+        <IconButton
+          label={unread > 0 ? `Notices, ${unread} new` : 'Notices'}
+          icon={<Bell aria-hidden />}
+          data-testid="topbar-notifications"
+          badge={unread > 0 ? <CountBadge count={unread} tone="critical" label="new notices" /> : undefined}
+        />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2">
@@ -53,14 +58,22 @@ export function NoticesBell({ unread }: { readonly unread: number }) {
           ) : null}
         </div>
         <div className="max-h-96 overflow-y-auto">
-          {failed ? <p className="px-3 py-4 text-sm text-fg-muted">Notices did not load. Try again.</p> : items === null ? <p className="px-3 py-4 text-sm text-fg-muted">Loading...</p> : items.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-fg-muted">No notices yet. You get one when your schedule is published or a request is decided.</p>
+          {failed ? (
+            <p className="px-3 py-4 text-sm text-fg-muted">Notices did not load. Try again.</p>
+          ) : items === null ? (
+            <p className="px-3 py-4 text-sm text-fg-muted">Loading...</p>
+          ) : items.length === 0 ? (
+            <p className="px-3 py-4 text-sm text-fg-muted">
+              No notices yet. You get one when your schedule is published or a request is decided.
+            </p>
           ) : (
             <ul className="divide-y divide-border-subtle" data-testid="notices-list">
               {items.map((item) => (
                 <li key={item.id} className="px-3 py-2">
                   <p className="text-sm font-medium text-fg">
-                    {item.read ? null : <span className="mr-1.5 inline-block size-2 rounded-full bg-primary" aria-label="New" />}
+                    {item.read ? null : (
+                      <span className="mr-1.5 inline-block size-2 rounded-full bg-primary" aria-label="New" />
+                    )}
                     {item.title}
                   </p>
                   <p className="text-xs text-fg-secondary">{item.body}</p>
@@ -71,7 +84,11 @@ export function NoticesBell({ unread }: { readonly unread: number }) {
           )}
         </div>
         <div className="border-t border-border-subtle px-3 py-2">
-          <Link href={routes.me()} className="text-sm font-medium text-fg-link hover:underline" onClick={() => setOpen(false)}>
+          <Link
+            href={routes.me()}
+            className="text-sm font-medium text-fg-link hover:underline"
+            onClick={() => setOpen(false)}
+          >
             Open My work
           </Link>
         </div>

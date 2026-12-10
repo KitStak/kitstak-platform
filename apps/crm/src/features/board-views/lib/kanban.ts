@@ -25,7 +25,12 @@ export function buildLanes(
   if (groupBy === GROUP_KEY) {
     lanes = groups
       .filter((group) => !group.archivedAt)
-      .map((group) => ({ id: group.id, title: group.title, color: toLabelColor(group.color, 'blue'), value: group.id }));
+      .map((group) => ({
+        id: group.id,
+        title: group.title,
+        color: toLabelColor(group.color, 'blue'),
+        value: group.id,
+      }));
   } else {
     const column = columns.find((entry) => entry.key === groupBy);
     const labels = columnLabels(column).filter((label) => !label.isDefault);
@@ -37,7 +42,12 @@ export function buildLanes(
         value: label.id,
         ...(label.isDone && { isDone: true }),
       })),
-      { id: EMPTY_LANE, title: `No ${column?.title.toLowerCase() ?? 'value'}`, color: 'gray' as LabelColor, value: null },
+      {
+        id: EMPTY_LANE,
+        title: `No ${column?.title.toLowerCase() ?? 'value'}`,
+        color: 'gray' as LabelColor,
+        value: null,
+      },
     ];
   }
   if (laneOrder.length === 0) return lanes;
@@ -57,7 +67,8 @@ export function laneIdForItem(item: ItemDto, groupBy: string, column: ColumnDto 
   return known ? id : EMPTY_LANE;
 }
 
-const byPosition = (a: ItemDto, b: ItemDto) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0);
+const byPosition = (a: ItemDto, b: ItemDto) =>
+  a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
 
 /** Cards per lane, honouring the per-view manual order and falling back to board position. */
 export function groupIntoLanes(
@@ -96,7 +107,11 @@ export interface LaneTotals {
 }
 
 /** Σ value and Σ(value × probability%) for a lane. */
-export function laneTotals(items: readonly ItemDto[], sumKey: string | null, weightKey: string | null): LaneTotals {
+export function laneTotals(
+  items: readonly ItemDto[],
+  sumKey: string | null,
+  weightKey: string | null,
+): LaneTotals {
   if (!sumKey) return { count: items.length, sum: null, weighted: null };
   let sum = 0;
   let weighted = 0;

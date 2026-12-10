@@ -31,7 +31,7 @@ import {
 } from '@/lib/grid-defs/products/kit-buildability';
 import { ProductThumb, type ProductDetailData } from './catalog-shared';
 import { PackHierarchy, PackTypesEditor, hierarchyFromView } from './product-pack-types-editor';
-import { nonZero, setItems } from './product-set-values';
+import { dimensionsText, nonZero, setItems } from './product-set-values';
 
 type D = ProductDetailData;
 
@@ -136,6 +136,7 @@ export function MiniTable<T>({
 
 const yes = (v: boolean) => <YesNoPill value={v} />;
 const n = (v: number | null | undefined, d = 2) => (v ?? 0).toFixed(d);
+const notSet = <span className="text-faint">Not set</span>;
 
 export function OverviewTab({ data }: { readonly data: D }) {
   const fmt = useFormat();
@@ -398,20 +399,17 @@ export function PackTypesTab({
               <dl className="grid grid-cols-3 gap-3 px-4 py-3 text-sm">
                 <div>
                   <dt className="text-2xs text-faint">L × W × H</dt>
-                  <dd>
-                    {n(pt.length)} × {n(pt.width)} × {n(pt.height)} {pt.dimensionUnit.toLowerCase()}
-                  </dd>
+                  {/* A pack type nobody measured reads "Not set", not "0.00 × 0.00 × 0.00". */}
+                  <dd>{dimensionsText(pt.length, pt.width, pt.height, pt.dimensionUnit) ?? notSet}</dd>
                 </div>
                 <div>
                   <dt className="text-2xs text-faint">Weight</dt>
-                  <dd>
-                    {n(pt.weight)} {pt.weightUnit.toLowerCase()}
-                  </dd>
+                  <dd>{nonZero(pt.weight, (w) => `${n(w)} ${pt.weightUnit.toLowerCase()}`) ?? notSet}</dd>
                 </div>
                 <div>
                   <dt className="text-2xs text-faint">Volume</dt>
                   <dd>
-                    {formatVolume(pt.volume)} {pt.volumeUnit.toLowerCase()}
+                    {nonZero(pt.volume, (v) => `${formatVolume(v)} ${pt.volumeUnit.toLowerCase()}`) ?? notSet}
                   </dd>
                 </div>
               </dl>
@@ -451,11 +449,18 @@ export function PackTypesTab({
 
 export function InventoryTab({ data }: { readonly data: D }) {
   const fmt = useFormat();
+  const isKit = data.product.productCategory === 'Kit' || data.product.isKit;
   return (
     <div className="flex flex-col gap-4">
       <Section
         title="Available to promise by warehouse"
-        description="Current ATP = undamaged on hand − open order demand (allocated or not). Planned ATP adds open purchase orders. The header's Unallocated figure is on hand − allocated − damaged, so it can be higher than ATP while orders wait for allocation."
+        description={
+          data.product.isKit && data.product.kitType === 'Kit to Order'
+            ? 'A Kit to Order kit has no stock of its own: ATP and Pickable are the whole kits its components cover after their own open orders. Buildable is the kits the free component stock builds now.'
+            : isKit
+              ? 'Current ATP = built kits on hand − open order demand. Buildable is the kits the free component stock builds now, so a negative ATP with Buildable above it can be covered by a work order.'
+              : "Current ATP = undamaged on hand − open order demand (allocated or not). Planned ATP adds open purchase orders. The header's Unallocated figure is on hand − allocated − damaged, so it can be higher than ATP while orders wait for allocation."
+        }
       >
         <MiniTable
           rows={data.atp}
@@ -486,6 +491,16 @@ export function InventoryTab({ data }: { readonly data: D }) {
             },
             { key: 'pickable', label: 'Pickable', align: 'right', render: (r) => fmt.quantity(r.pickable) },
             { key: 'openPo', label: 'Inbound (PO)', align: 'right', render: (r) => fmt.quantity(r.openPo) },
+            ...(isKit
+              ? [
+                  {
+                    key: 'buildable',
+                    label: 'Buildable',
+                    align: 'right' as const,
+                    render: (r: D['atp'][number]) => fmt.quantity(r.buildable ?? 0),
+                  },
+                ]
+              : []),
             {
               key: 'atp',
               label: 'Current ATP',
@@ -751,7 +766,9 @@ function KitLimitMessage({
     return (
       <p className={className}>
         {zero
-          ? 'No component has enough stock for one kit.'
+          ? components.some((c) => c.onHand > c.available)
+            ? 'No component has enough free stock for one kit. Stock that is allocated, damaged or in a locked location does not count.'
+            : 'No component has enough stock for one kit.'
           : 'Every component runs out at the same number of kits.'}
       </p>
     );

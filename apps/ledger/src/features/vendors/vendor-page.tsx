@@ -2,7 +2,8 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge } from '@/components/ui';
+import { VendorBills } from '@/features/bills/vendor-bills';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { Fact, addressText } from '@/features/setup/parts';
 import { listPaymentTerms } from '@/server/domain/terms';
@@ -14,7 +15,7 @@ import { VENDOR_KIND_LABELS } from '@/lib/vendor-kinds';
 import { VendorArchiveButton, VendorForm } from './vendor-form';
 import { billAccountOptions } from './vendors-page';
 
-/** `/vendors/[id]` (SPEC 6): contact, kinds, terms, default account and the 1099 switches. Bills fill in with Phase 4. */
+/** `/vendors/[id]` (SPEC 6): contact, kinds, terms, default account and the 1099 switches, with its bills, payments, totals by year and who approves its bills. */
 export async function VendorPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/vendors/${id}`, 'vendors');
   if (page.locked) return null;
@@ -25,7 +26,9 @@ export async function VendorPage({ id }: { readonly id: string }) {
   });
   if (!vendor) notFound();
   const canWrite = page.can('bill:enter');
-  const [terms, accounts] = canWrite ? await Promise.all([listPaymentTerms(page.ctx), billAccountOptions(page)]) : [[], []];
+  const [terms, accounts] = canWrite
+    ? await Promise.all([listPaymentTerms(page.ctx), billAccountOptions(page)])
+    : [[], []];
   const foreignKinds = vendor.kinds.filter((kind) => !vendor.ledgerKinds.includes(kind));
   return (
     <Page
@@ -38,8 +41,17 @@ export async function VendorPage({ id }: { readonly id: string }) {
           </ButtonLink>
           {canWrite ? (
             <>
-              <VendorArchiveButton id={vendor.id} name={vendor.name} archived={Boolean(vendor.archivedAt)} isTempAgency={vendor.kinds.includes('temp_agency')} />
-              <VendorForm vendor={vendor} terms={terms.map((row) => ({ value: row.id, label: row.name }))} accounts={accounts} />
+              <VendorArchiveButton
+                id={vendor.id}
+                name={vendor.name}
+                archived={Boolean(vendor.archivedAt)}
+                isTempAgency={vendor.kinds.includes('temp_agency')}
+              />
+              <VendorForm
+                vendor={vendor}
+                terms={terms.map((row) => ({ value: row.id, label: row.name }))}
+                accounts={accounts}
+              />
             </>
           ) : null}
         </div>
@@ -56,10 +68,21 @@ export async function VendorPage({ id }: { readonly id: string }) {
         </Panel>
         <Panel title="How Ledger handles their bills">
           <div className="mb-3 flex flex-wrap gap-1" data-testid="vendor-kinds">
-            {vendor.kinds.length > 0 ? vendor.kinds.map((kind) => <Badge key={kind} tone="outline">{VENDOR_KIND_LABELS[kind]}</Badge>) : <span className="text-sm text-fg-muted">No kinds yet</span>}
+            {vendor.kinds.length > 0 ? (
+              vendor.kinds.map((kind) => (
+                <Badge key={kind} tone="outline">
+                  {VENDOR_KIND_LABELS[kind]}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-sm text-fg-muted">No kinds yet</span>
+            )}
           </div>
           {foreignKinds.length > 0 ? (
-            <p className="mb-3 text-sm text-fg-secondary">{foreignKinds.map((kind) => VENDOR_KIND_LABELS[kind]).join(' and ')} came from another KitStak app.</p>
+            <p className="mb-3 text-sm text-fg-secondary">
+              {foreignKinds.map((kind) => VENDOR_KIND_LABELS[kind]).join(' and ')} came from another KitStak
+              app.
+            </p>
           ) : null}
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Terms" value={vendor.termsName ?? 'Workspace default'} />
@@ -68,9 +91,7 @@ export async function VendorPage({ id }: { readonly id: string }) {
             <Fact label="W 9" value={vendor.w9OnFile ? 'On file' : 'Not on file'} />
           </dl>
         </Panel>
-        <Panel title="Bills and payments" className="lg:col-span-2">
-          <EmptyState title="No bills yet" description="Open bills, payments and totals by year for this vendor show here once they bill you." illustration="board" />
-        </Panel>
+        <VendorBills page={page} vendorId={vendor.id} vendorName={vendor.name} />
       </div>
     </Page>
   );

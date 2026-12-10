@@ -75,7 +75,10 @@ export function formatMoney(cents: CentsLike | Missing, options: MoneyFormatOpti
 }
 
 /** Whole dollars, for big headline numbers: "$48,210". */
-export function formatMoneyWhole(cents: CentsLike | Missing, options: Omit<MoneyFormatOptions, 'cents'> = {}): string {
+export function formatMoneyWhole(
+  cents: CentsLike | Missing,
+  options: Omit<MoneyFormatOptions, 'cents'> = {},
+): string {
   return formatMoney(cents, { ...options, cents: false });
 }
 
@@ -111,7 +114,11 @@ export function formatMoneyPerHour(cents: CentsLike | Missing, options: MoneyFor
 }
 
 /** Money for each unit: "$3.12 a unit" (or "a kit" with a unit word). */
-export function formatMoneyPerUnit(cents: CentsLike | Missing, unitLabel = 'unit', options: MoneyFormatOptions = {}): string {
+export function formatMoneyPerUnit(
+  cents: CentsLike | Missing,
+  unitLabel = 'unit',
+  options: MoneyFormatOptions = {},
+): string {
   if (isMissing(cents)) return options.empty ?? '';
   return `${formatMoney(cents, options)} a ${unitLabel}`;
 }
@@ -127,14 +134,20 @@ export interface NumberFormatOptions extends FormatOptions {
 export function formatNumber(value: Decimal | bigint | Missing, options: NumberFormatOptions = {}): string {
   if (isMissing(value) || value === '') return options.empty ?? '';
   const max = options.maxDigits ?? 2;
-  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, { minimumFractionDigits: Math.min(options.minDigits ?? 0, max), maximumFractionDigits: max });
+  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, {
+    minimumFractionDigits: Math.min(options.minDigits ?? 0, max),
+    maximumFractionDigits: max,
+  });
   return typeof value === 'bigint' ? formatter.format(value) : formatter.format(toNumber(value));
 }
 
 /** A short count for tiles: "950", "12.5K", "1.2M". */
 export function formatCompactNumber(value: Decimal | bigint | Missing, options: FormatOptions = {}): string {
   if (isMissing(value) || value === '') return options.empty ?? '';
-  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
+  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
   return typeof value === 'bigint' ? formatter.format(value) : formatter.format(toNumber(value));
 }
 
@@ -155,7 +168,11 @@ export function formatPercentBp(bp: number | bigint | Missing, options: PercentF
 export function formatPercent(ratio: number | Missing, options: PercentFormatOptions = {}): string {
   if (isMissing(ratio) || !Number.isFinite(ratio)) return options.empty ?? '';
   const digits = options.digits ?? 1;
-  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, { style: 'percent', minimumFractionDigits: options.fixed ? digits : 0, maximumFractionDigits: digits });
+  const formatter = numberFormat(options.locale ?? DEFAULT_LOCALE, {
+    style: 'percent',
+    minimumFractionDigits: options.fixed ? digits : 0,
+    maximumFractionDigits: digits,
+  });
   const text = formatter.format(ratio);
   return /^-0(?:[.,]0+)?\s?%$/.test(text) ? text.slice(1) : text;
 }
@@ -195,7 +212,11 @@ export function formatHours(hours: Decimal | Missing, options: HoursFormatOption
 }
 
 /** Units finished, with an optional unit word: "3,000", "3,000 kits", "1 kit". */
-export function formatUnits(quantity: Decimal | Missing, unitLabel?: string | null, options: NumberFormatOptions = {}): string {
+export function formatUnits(
+  quantity: Decimal | Missing,
+  unitLabel?: string | null,
+  options: NumberFormatOptions = {},
+): string {
   if (isMissing(quantity) || quantity === '') return options.empty ?? '';
   const text = formatNumber(quantity, { maxDigits: 3, ...options });
   if (!unitLabel) return text;
@@ -245,7 +266,10 @@ export function formatMoneyDelta(cents: CentsLike | Missing, options: MoneyForma
 }
 
 /** A percent change with its sign, from basis points: "+12.5%", "-3.0%", "0%". */
-export function formatPercentDelta(bp: number | bigint | Missing, options: PercentFormatOptions = {}): string {
+export function formatPercentDelta(
+  bp: number | bigint | Missing,
+  options: PercentFormatOptions = {},
+): string {
   if (isMissing(bp)) return options.empty ?? '';
   const value = Number(bp);
   const body = formatPercentBp(Math.abs(value), options);
@@ -286,15 +310,17 @@ export function formatHoursDelta(hours: Decimal | Missing, options: FormatOption
  */
 export function deltaTone(delta: number | bigint | Missing, goodWhen: 'up' | 'down'): Tone {
   if (isMissing(delta)) return 'neutral';
-  const sign = typeof delta === 'bigint' ? (delta > BigInt(0) ? 1 : delta < BigInt(0) ? -1 : 0) : Math.sign(delta);
+  const sign =
+    typeof delta === 'bigint' ? (delta > BigInt(0) ? 1 : delta < BigInt(0) ? -1 : 0) : Math.sign(delta);
   if (sign === 0 || Number.isNaN(sign)) return 'neutral';
-  return (sign > 0) === (goodWhen === 'up') ? 'good' : 'bad';
+  return sign > 0 === (goodWhen === 'up') ? 'good' : 'bad';
 }
 
 /** "up", "down" or "flat" for arrows next to a change. */
 export function deltaDirection(delta: number | bigint | Missing): 'up' | 'down' | 'flat' {
   if (isMissing(delta)) return 'flat';
-  const sign = typeof delta === 'bigint' ? (delta > BigInt(0) ? 1 : delta < BigInt(0) ? -1 : 0) : Math.sign(delta);
+  const sign =
+    typeof delta === 'bigint' ? (delta > BigInt(0) ? 1 : delta < BigInt(0) ? -1 : 0) : Math.sign(delta);
   return sign > 0 ? 'up' : sign < 0 ? 'down' : 'flat';
 }
 
@@ -305,7 +331,11 @@ export function formatMoneyPlain(cents: CentsLike | Missing, options: FormatOpti
 }
 
 /** A decimal trimmed for inputs and CSV cells: "96.00" is "96", "7.50" is "7.5". */
-export function formatDecimalPlain(value: Decimal | Missing, scale: number, options: FormatOptions = {}): string {
+export function formatDecimalPlain(
+  value: Decimal | Missing,
+  scale: number,
+  options: FormatOptions = {},
+): string {
   if (isMissing(value) || value === '') return options.empty ?? '';
   const fixed = fromScaled(toScaled(value, scale), scale);
   return fixed.includes('.') ? fixed.replace(/0+$/, '').replace(/\.$/, '') : fixed;

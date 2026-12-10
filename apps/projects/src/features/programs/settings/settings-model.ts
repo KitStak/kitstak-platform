@@ -9,7 +9,10 @@ import type { IsoDate, IsoMonth, UnitLabel } from '@/lib/program-types';
  * The title a build would get: `{variant}`, `{date}`, `{qty}`, `{program}` and `{sku}`, with an
  * example variant ("Small Brown · Nov 25").
  */
-export function buildTitlePreview(pattern: string, sample: { readonly programKey: string; readonly unit: UnitLabel; readonly date?: IsoDate }): string {
+export function buildTitlePreview(
+  pattern: string,
+  sample: { readonly programKey: string; readonly unit: UnitLabel; readonly date?: IsoDate },
+): string {
   const date = sample.date ?? '2026-11-25';
   const text = (pattern || '{variant} · {date}')
     .replaceAll('{variant}', 'Small Brown')
@@ -27,7 +30,12 @@ export function buildTitlePreview(pattern: string, sample: { readonly programKey
 export function closeMonthsFor(startDate: IsoDate | null, today: IsoDate): IsoMonth[] {
   if (!startDate || startDate > today) return [];
   const out: IsoMonth[] = [];
-  for (let month = monthOf(today); month >= monthOf(startDate) && out.length < 24; month = shiftMonth(month, -1)) out.push(month);
+  for (
+    let month = monthOf(today);
+    month >= monthOf(startDate) && out.length < 24;
+    month = shiftMonth(month, -1)
+  )
+    out.push(month);
   return out;
 }
 
@@ -37,14 +45,20 @@ export interface SettingsSectionLink {
 }
 
 /** The sections this person sees, in page order. */
-export function settingsSectionsFor(input: { readonly canManage: boolean; readonly seesSync: boolean; readonly moneyHidden: boolean; readonly hasPulseJob: boolean }): SettingsSectionLink[] {
+export function settingsSectionsFor(input: {
+  readonly canManage: boolean;
+  readonly seesSync: boolean;
+  readonly moneyHidden: boolean;
+  readonly hasPulseJob: boolean;
+}): SettingsSectionLink[] {
   const out: SettingsSectionLink[] = [
     { id: 'general', label: 'General' },
     { id: 'units', label: 'Units and calendar' },
   ];
   if (!input.moneyHidden) out.push({ id: 'money', label: 'Money' }, { id: 'close', label: 'Month close' });
   out.push({ id: 'people', label: 'People' });
-  if (input.hasPulseJob && input.seesSync && !input.moneyHidden) out.push({ id: 'pulse', label: 'Pulse check' });
+  if (input.hasPulseJob && input.seesSync && !input.moneyHidden)
+    out.push({ id: 'pulse', label: 'Pulse check' });
   if (input.canManage) out.push({ id: 'danger', label: 'Danger zone' });
   return out;
 }

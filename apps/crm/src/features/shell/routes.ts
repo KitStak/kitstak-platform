@@ -27,6 +27,8 @@ export const routes = {
   members: (orgSlug: string) => `/${orgSlug}/admin/members`,
   profile: (orgSlug: string) => `/${orgSlug}/settings/profile`,
   trash: (orgSlug: string) => `/${orgSlug}/trash`,
+  /** Archived boards, groups and items, with restore. */
+  archive: (orgSlug: string) => `/${orgSlug}/archive`,
 } as const;
 
 export type EntityRouteType = 'board' | 'dashboard' | 'workspace';

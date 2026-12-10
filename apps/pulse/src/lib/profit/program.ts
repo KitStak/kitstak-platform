@@ -19,7 +19,15 @@
 import { forecastMonth, type ForecastMethod, type ForecastResult } from '@kitstak/programs-engine/forecast';
 import { monthCharges } from '@kitstak/programs-engine/month';
 import { resolveOrderCharge, resolveUnitPrice } from '@kitstak/programs-engine/price';
-import type { CardVersion, FinishedBuild, IsoMonth, OneTimeCharge, OutputRow, ProgramCalendar, TimeDay } from '@kitstak/programs-engine/types';
+import type {
+  CardVersion,
+  FinishedBuild,
+  IsoMonth,
+  OneTimeCharge,
+  OutputRow,
+  ProgramCalendar,
+  TimeDay,
+} from '@kitstak/programs-engine/types';
 import {
   type Cents,
   type CentsLike,
@@ -34,7 +42,16 @@ import {
   ratioBp,
   toCents,
 } from '../money';
-import { addDays, eachDay, firstDayOfMonth, isPlannableDay, isRealDate, isRealMonth, lastDayOfMonth, monthOf } from './calendar';
+import {
+  addDays,
+  eachDay,
+  firstDayOfMonth,
+  isPlannableDay,
+  isRealDate,
+  isRealMonth,
+  lastDayOfMonth,
+  monthOf,
+} from './calendar';
 import { targetMarginBp } from './pace';
 import type { IsoDate } from './types';
 
@@ -157,7 +174,10 @@ export interface ProgramMonth {
   readonly byVariant: readonly ProgramVariantFigures[];
   /** Job cost on days with no units, plus build lines with no variant. */
   readonly notTiedToVariant: ProgramVariantFigures;
-  readonly fees: { readonly totalCents: Cents; readonly byKind: readonly { readonly kind: string; readonly cents: Cents }[] };
+  readonly fees: {
+    readonly totalCents: Cents;
+    readonly byKind: readonly { readonly kind: string; readonly cents: Cents }[];
+  };
   /** Days with any activity, oldest first. */
   readonly days: readonly ProgramDayFigures[];
 }
@@ -173,11 +193,23 @@ interface Bucket {
   shared: bigint;
 }
 
-const emptyBucket = (): Bucket => ({ units: ZERO, scrap: ZERO, hours: ZERO, revenue: ZERO, labor: ZERO, material: ZERO, other: ZERO, shared: ZERO });
+const emptyBucket = (): Bucket => ({
+  units: ZERO,
+  scrap: ZERO,
+  hours: ZERO,
+  revenue: ZERO,
+  labor: ZERO,
+  material: ZERO,
+  other: ZERO,
+  shared: ZERO,
+});
 
-const cents = (value: CentsLike | null | undefined): Cents => (value === null || value === undefined ? ZERO : toCents(value));
-const qty = (value: Decimal | null | undefined): bigint => (value === null || value === undefined || value === '' ? ZERO : quantityToScaled(value));
-const hrs = (value: Decimal | null | undefined): bigint => (value === null || value === undefined || value === '' ? ZERO : hoursToScaled(value));
+const cents = (value: CentsLike | null | undefined): Cents =>
+  value === null || value === undefined ? ZERO : toCents(value);
+const qty = (value: Decimal | null | undefined): bigint =>
+  value === null || value === undefined || value === '' ? ZERO : quantityToScaled(value);
+const hrs = (value: Decimal | null | undefined): bigint =>
+  value === null || value === undefined || value === '' ? ZERO : hoursToScaled(value);
 const costOf = (bucket: Bucket): Cents => bucket.labor + bucket.material + bucket.other + bucket.shared;
 
 /** Money divided by thousandths of a unit, as whole cents a unit. Null with no units. */
@@ -191,7 +223,8 @@ export function unitsPerHourText(units1000: bigint, hours100: bigint): string | 
 }
 
 function inMonth(month: IsoMonth, date: IsoDate, what: string): void {
-  if (!isRealDate(date) || monthOf(date) !== month) throw new RangeError(`${what} dated ${String(date)} is not in ${month}.`);
+  if (!isRealDate(date) || monthOf(date) !== month)
+    throw new RangeError(`${what} dated ${String(date)} is not in ${month}.`);
 }
 
 function variantRow(variantId: string | null, bucket: Bucket, totalRevenue: Cents): ProgramVariantFigures {
@@ -296,7 +329,9 @@ export function programMonthFigures(input: ProgramMonthFiguresInput): ProgramMon
     target.material += cost.material;
     target.other += cost.other;
     target.shared += cost.shared;
-    const split = [...(weights.get(date)?.entries() ?? [])].filter(([, units]) => units > ZERO).sort(([a], [b]) => byKey(a, b));
+    const split = [...(weights.get(date)?.entries() ?? [])]
+      .filter(([, units]) => units > ZERO)
+      .sort(([a], [b]) => byKey(a, b));
     if (split.length === 0) {
       const notTied = row(null);
       notTied.hours += cost.hours;
@@ -352,7 +387,13 @@ export function programMonthFigures(input: ProgramMonthFiguresInput): ProgramMon
   const byVariant = [...rows.entries()]
     .filter(([variantId]) => variantId !== null)
     .map(([variantId, bucket]) => variantRow(variantId, bucket, revenueCents))
-    .sort((a, b) => (a.revenueCents === b.revenueCents ? byKey(a.variantId, b.variantId) : a.revenueCents > b.revenueCents ? -1 : 1));
+    .sort((a, b) =>
+      a.revenueCents === b.revenueCents
+        ? byKey(a.variantId, b.variantId)
+        : a.revenueCents > b.revenueCents
+          ? -1
+          : 1,
+    );
 
   const dayRows: ProgramDayFigures[] = [...days.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -398,7 +439,12 @@ export function programMonthFigures(input: ProgramMonthFiguresInput): ProgramMon
     },
     byVariant,
     notTiedToVariant: variantRow(null, rows.get(null) ?? emptyBucket(), revenueCents),
-    fees: { totalCents: feeTotal, byKind: [...feeKinds.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([kind, value]) => ({ kind, cents: value })) },
+    fees: {
+      totalCents: feeTotal,
+      byKind: [...feeKinds.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([kind, value]) => ({ kind, cents: value })),
+    },
     days: dayRows,
   };
 }
@@ -471,7 +517,11 @@ export interface ProgramMonthPlan {
   /** Built so far plus what open builds dated `asOf` to month end still have to make. */
   readonly plannedUnits: string;
   /** The same per variant. A null `variantId` holds builds with no variant. */
-  readonly plannedByVariant: readonly { readonly variantId: string | null; readonly units: string; readonly builtUnits: string }[];
+  readonly plannedByVariant: readonly {
+    readonly variantId: string | null;
+    readonly units: string;
+    readonly builtUnits: string;
+  }[];
   /** Planned qty of every build dated that day, for each day of the month (the Days tab). */
   readonly plannedByDay: readonly { readonly date: IsoDate; readonly units: string }[];
   readonly forecastCents: Cents;
@@ -523,12 +573,24 @@ export function programMonthPlan(input: ProgramMonthPlanInput): ProgramMonthPlan
       const remaining = remainingScaled > ZERO ? remainingScaled : ZERO;
       let unitPrice = '0.0000';
       try {
-        unitPrice = resolveUnitPrice({ workDate: build.date, variantId: build.variantId, buildOverride: build.rate, versions }).unitPrice;
+        unitPrice = resolveUnitPrice({
+          workDate: build.date,
+          variantId: build.variantId,
+          buildOverride: build.rate,
+          versions,
+        }).unitPrice;
       } catch {
         unitPrice = '0.0000';
       }
       const order = remaining > ZERO ? resolveOrderCharge(versions, build.variantId, build.date) : null;
-      return { buildId: build.id, variantId: build.variantId, date: build.date, remainingQty: fromScaled(remaining, 3), unitPrice, orderCents: order ? order.amountCents : null };
+      return {
+        buildId: build.id,
+        variantId: build.variantId,
+        date: build.date,
+        remainingQty: fromScaled(remaining, 3),
+        unitPrice,
+        orderCents: order ? order.amountCents : null,
+      };
     })
     .filter((build) => quantityToScaled(build.remainingQty) > ZERO);
   const trailingFrom = addDays(asOf, -45);
@@ -538,7 +600,10 @@ export function programMonthPlan(input: ProgramMonthPlanInput): ProgramMonthPlan
     .filter((day) => isPlannableDay(calendar, day.date))
     .slice(-20)
     .map((day) => ({ date: day.date, workCents: toCents(day.cents), units: day.units }));
-  const targetCents = input.monthlyTargetCents === null || input.monthlyTargetCents === undefined ? null : toCents(input.monthlyTargetCents);
+  const targetCents =
+    input.monthlyTargetCents === null || input.monthlyTargetCents === undefined
+      ? null
+      : toCents(input.monthlyTargetCents);
   const raw = forecastMonth({
     month,
     asOf,
@@ -546,13 +611,21 @@ export function programMonthPlan(input: ProgramMonthPlanInput): ProgramMonthPlan
     versions,
     result,
     trailingDaily,
-    planned: planned.map(({ buildId, date, remainingQty, unitPrice, orderCents }) => ({ buildId, date, remainingQty, unitPrice, orderCents })),
+    planned: planned.map(({ buildId, date, remainingQty, unitPrice, orderCents }) => ({
+      buildId,
+      date,
+      remainingQty,
+      unitPrice,
+      orderCents,
+    })),
     oneTime: monthInputs.oneTime,
     targetCents,
   });
   // Percent of target counts work and fixed charges only, never the minimum top up (as Projects does).
   const forecast: ForecastResult =
-    raw.targetBp !== null && targetCents !== null && targetCents > ZERO && raw.projectedGapCents > ZERO ? { ...raw, targetBp: ratioBp(raw.forecastCents - raw.projectedGapCents, targetCents) } : raw;
+    raw.targetBp !== null && targetCents !== null && targetCents > ZERO && raw.projectedGapCents > ZERO
+      ? { ...raw, targetBp: ratioBp(raw.forecastCents - raw.projectedGapCents, targetCents) }
+      : raw;
 
   const built = new Map<string | null, bigint>();
   for (const row of monthInputs.output) {
@@ -560,7 +633,8 @@ export function programMonthPlan(input: ProgramMonthPlanInput): ProgramMonthPlan
     built.set(row.variantId, (built.get(row.variantId) ?? ZERO) + quantityToScaled(row.qty));
   }
   const open = new Map<string | null, bigint>();
-  for (const build of planned) open.set(build.variantId, (open.get(build.variantId) ?? ZERO) + quantityToScaled(build.remainingQty));
+  for (const build of planned)
+    open.set(build.variantId, (open.get(build.variantId) ?? ZERO) + quantityToScaled(build.remainingQty));
   const variantIds = [...new Set([...built.keys(), ...open.keys()])].sort(byKey);
   const plannedByVariant = variantIds.map((variantId) => ({
     variantId,
@@ -573,7 +647,8 @@ export function programMonthPlan(input: ProgramMonthPlanInput): ProgramMonthPlan
   for (const value of open.values()) openTotal += value;
 
   const byDay = new Map<IsoDate, bigint>();
-  for (const build of builds) byDay.set(build.date, (byDay.get(build.date) ?? ZERO) + quantityToScaled(build.planned));
+  for (const build of builds)
+    byDay.set(build.date, (byDay.get(build.date) ?? ZERO) + quantityToScaled(build.planned));
 
   return {
     month,
@@ -608,7 +683,10 @@ export interface ProgramCostDay {
 
 export interface ProgramCostForecastInput {
   /** This month so far. */
-  readonly figures: { readonly totals: Pick<ProgramTotals, 'units' | 'costCents'>; readonly days: readonly ProgramCostDay[] };
+  readonly figures: {
+    readonly totals: Pick<ProgramTotals, 'units' | 'costCents'>;
+    readonly days: readonly ProgramCostDay[];
+  };
   /** `ProgramMonthPlan.plannedUnits`. */
   readonly plannedUnits: Decimal;
   /** `ProgramMonthPlan.forecastCents`. */
@@ -656,7 +734,9 @@ export function programCostForecast(input: ProgramCostForecastInput): ProgramCos
   const remaining = planned > unitsSoFar ? planned - unitsSoFar : ZERO;
   const revenue = toCents(input.forecastRevenueCents);
 
-  const monthDays = input.figures.days.filter((day) => qty(day.units) > ZERO || cents(day.costCents) !== ZERO);
+  const monthDays = input.figures.days.filter(
+    (day) => qty(day.units) > ZERO || cents(day.costCents) !== ZERO,
+  );
   const monthWorkDays = monthDays.filter((day) => qty(day.units) > ZERO).length;
   const basis: CostForecastBasis = monthWorkDays < COST_FORECAST_MIN_DAYS ? 'recent_days' : 'month';
   let basisCost = costSoFar;
@@ -664,7 +744,12 @@ export function programCostForecast(input: ProgramCostForecastInput): ProgramCos
   let daysUsed = monthWorkDays;
   if (basis === 'recent_days') {
     const seen = new Set(monthDays.map((day) => day.date));
-    const window = [...monthDays, ...input.priorDays.filter((day) => !seen.has(day.date) && (qty(day.units) > ZERO || cents(day.costCents) !== ZERO))]
+    const window = [
+      ...monthDays,
+      ...input.priorDays.filter(
+        (day) => !seen.has(day.date) && (qty(day.units) > ZERO || cents(day.costCents) !== ZERO),
+      ),
+    ]
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .slice(-COST_FORECAST_RECENT_DAYS);
     basisCost = ZERO;
@@ -688,9 +773,15 @@ export function programCostForecast(input: ProgramCostForecastInput): ProgramCos
   const noForecast = { ...base, forecastCostCents: null, forecastProfitCents: null, forecastMarginBp: null };
   if (costSoFar === ZERO) return noForecast;
   if (remaining > ZERO && basisUnits <= ZERO) return noForecast;
-  const forecastCostCents = remaining > ZERO ? costSoFar + divRound(basisCost * remaining, basisUnits) : costSoFar;
+  const forecastCostCents =
+    remaining > ZERO ? costSoFar + divRound(basisCost * remaining, basisUnits) : costSoFar;
   const forecastProfitCents = revenue - forecastCostCents;
-  return { ...base, forecastCostCents, forecastProfitCents, forecastMarginBp: marginBp(forecastProfitCents, revenue) };
+  return {
+    ...base,
+    forecastCostCents,
+    forecastProfitCents,
+    forecastMarginBp: marginBp(forecastProfitCents, revenue),
+  };
 }
 
 /* 3.5: target margin */
@@ -706,7 +797,13 @@ export interface ProgramTargetMargin {
  * (`settings.default_target_margin_bp`, 30% when unset). A target typed on the program job or its
  * job type is never read, so every program of a customer is judged the same way.
  */
-export function programTargetMargin(input: { readonly clientTargetMarginBp?: number | null; readonly orgDefaultBp?: number | null }): ProgramTargetMargin {
+export function programTargetMargin(input: {
+  readonly clientTargetMarginBp?: number | null;
+  readonly orgDefaultBp?: number | null;
+}): ProgramTargetMargin {
   const client = input.clientTargetMarginBp ?? null;
-  return { targetMarginBp: targetMarginBp({ client, orgDefault: input.orgDefaultBp ?? null }), source: client === null ? 'org' : 'client' };
+  return {
+    targetMarginBp: targetMarginBp({ client, orgDefault: input.orgDefaultBp ?? null }),
+    source: client === null ? 'org' : 'client',
+  };
 }

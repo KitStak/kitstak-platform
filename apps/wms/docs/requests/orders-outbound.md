@@ -1,30 +1,35 @@
 # Requests from M01 orders-outbound
 
 ## REQ-1 — Extend `orderHeaderSchema` with the wizard's extra columns
+
 - **File:** `src/server/domain/orders/schemas.ts` (and `create-update.ts` so `createOrder`/`updateOrder` persist them).
 - **Change:** add these optional fields (all columns already exist on `shipment_orders`): `taxType`, `taxId`, `useShipAsBilling`, `billingAddress`, `scheduledPickupDate`, `scheduledShipmentDate`, `shippingChargesBillingType`, `taxDutiesBillingType`, `shippingAccountNumber`, `taxDutiesAccountNumber`, `shipmentPackageId`, `totalShippingCost`, `discount`, `trackingNumber`, `trackingNumbers`, `reasonForExport`, `returnAddressId`, `returnCarrierServiceId`, `returnShippingCost`, `returnTrackingNumbers`, `fraud`, `packingWarningTypeId`, `retailerId`, `bol`, `pro`, `retailerPo`, `dept`, `markFor`, `retailerCustomerAccount`, `customerId`, `priorityRank`. Change-log labels should resolve ids to names (retailer, lookup, package, carrier service, address).
 - **Reason:** the create/edit wizard (spec 01 §2) edits all of them. Until this lands, `src/server/repositories/orders-commands.ts` (`orderExtrasSchema` + `applyExtras`) writes them in the same transaction and logs them.
 - **Status:** applied (F-patch 2026-11-06): `orderHeaderSchema` carries every listed field (same validation as M01's `orderExtrasSchema`; `billingAddress` normalised to `AddressValue | null`), so `createOrder` / `updateOrder` persist them. Change-log values of id fields resolve to names (REQ-8). M01 can drop `applyExtras` (`createOrderBodySchema.extend(orderExtrasSchema.shape)` still parses).
 
 ## REQ-2 — `createOrder` should log one change-log entry per line
+
 - **File:** `src/server/domain/orders/create-update.ts`.
 - **Change:** after inserting lines, call `recordLine(... field: "quantity", from: 0, to: qty)` per line (Logiwa: "<SKU> → Shipment Order Line is created").
 - **Reason:** acceptance "Change Log shows the Create entry plus one entry per line". Done locally in `orders-commands.createOrder` for UI/API creates; imports and channel creates still miss it.
 - **Status:** applied (F-patch 2026-11-06): `createOrder` writes one `recordLine` per line ("<SKU> -> Quantity is modified. 0 --> n") for UI, import and channel creates. **M01: delete the local loop in `orders-commands.createOrder` (lines ~159-163), it now duplicates the entries.**
 
 ## REQ-3 — `ledger.unassignOrderSerials` / `ledger.assignOrderSerial`
+
 - **File:** `src/server/domain/ledger/**`.
 - **Change:** domain functions to attach/detach registered serial numbers to an order line (writes `serial_transactions`).
 - **Reason:** Delete ▾ → Remove Serial Number and the SO serials import. Local adapters live in `orders-commands.removeSerials` and `orders-import.ts`.
 - **Status:** applied (F-patch 2026-11-06): `ledger.assignOrderSerial(tx, ctx, { orderLineId, serial })` and `ledger.unassignOrderSerials(tx, ctx, { orderLineId })` in `src/server/domain/ledger/serials.ts` (scope-checked, line-level change_log). Assignment moves no stock, so no `serial_transactions` row is written (that table needs an inventory transaction id); picking/shipping keep writing them.
 
 ## REQ-4 — Wizard: optional rail header/footer slot
+
 - **File:** `src/components/ui/wizard/wizard.tsx`.
 - **Change:** accept `railExtra?: (values) => ReactNode` rendered below the rail card (outside the sticky Save card) so detail pages can stack Assigned Jobs / Printouts cards under the Summary.
 - **Reason:** the order detail right rail (spec 01 §3). M01 composes `useWizard` + `WizardStepper` + `WizardRail` itself in the meantime (`src/components/orders/wizard/order-wizard-shell.tsx`).
 - **Status:** applied (F-patch 2026-11-06): `Wizard` accepts `railExtra?: (values) => ReactNode`, rendered under the rail card (outside its Save card); without it the layout is unchanged.
 
 ## REQ-5 — Create Job from Open orders must allocate (and modal/API body mismatch)
+
 - **Files:** `src/server/domain/jobs.ts` (`createJobsFromOrders` / `mergeIntoJob` eligibility), `src/components/shared/create-job-modal.tsx`, `src/server/repositories/platform-ops.ts`.
 - **Change:**
   1. `createJobsFromOrders` / `mergeIntoJob` should allocate Open / Shortage orders (warehouse algorithm, full mode) inside the same transaction before adding them to the job — Logiwa's Picking/Job Operations does this, and acceptance says "Create New Job sets the order to Ready to Pick". Today it throws `INVALID_STATE` "only Ready to Pick orders can be added to a job".
@@ -33,28 +38,33 @@
 - **Status:** applied (F-patch 2026-11-06): (1) `jobs` eligibility allocates Open / Shortage orders (warehouse algorithm, full mode) before adding them to a new or existing job; a short order stays Shortage with its exception and is reported as failed. (2) `/api/ops/jobs` and `/api/ops/jobs/eligibility` accept `ids` (mapped to `orderIds` / `workOrderIds` / `countPlanIds`); eligibility with no job type / job returns the pre-check plus `jobTypes` (active Picking types of the orders' warehouses), and every ineligible row carries `reason`. The shared `CreateJobModal` works end-to-end again.
 
 ## REQ-6 — Drizzle renders bare column names in single-table selects (correlated subqueries bind to the wrong table)
-- **Files:** any repository using `sql\`(SELECT … FROM other o WHERE o.x = ${table.id})\`` in a select without joins — e.g. `src/server/repositories/locations*.ts`, `products*.ts`, `purchase-orders*.ts` (worth a grep).
+
+- **Files:** any repository using `sql\`(SELECT … FROM other o WHERE o.x = ${table.id})\``in a select without joins — e.g.`src/server/repositories/locations*.ts`, `products*.ts`, `purchase-orders*.ts` (worth a grep).
 - **Change:** in a single-table `db.select().from(t)`, drizzle 0.45 renders `${t.id}` as `"id"`, so `WHERE l.order_id = "id"` binds to the subquery's own `id` (silently wrong) or fails with `ambiguous column name: id`. M01 fixed its own paths with a table-qualified map (`q` in `src/server/repositories/orders-grid.ts`). Suggest a shared `qualified(table)` helper in `src/server/query/` and an audit.
 - **Reason:** this made `GET /api/orders` return 500 (the Backlog grid was empty) and made `hasActiveTask`, tags and allocated quantity read the wrong rows.
 - **Status:** applied (F-patch 2026-11-06): shared helper `qualified(table)` in `src/server/query/qualified.ts` (renders `"table"."column"`). Audit of other modules is theirs; foundation's new SQL uses qualified refs.
 
 ## REQ-7 — Foundation unit tests import removed M01 files
+
 - **Files:** `tests/unit/foundation-fix3/fix3-pure.test.ts` (imports `@/components/orders/detail/order-presenter`), `tests/unit/foundation-fix4/fix4-pure.test.ts` (imports `@/components/orders/orders-page`).
 - **Change:** drop those cases; M01 deleted the SYNTH presenter and the old list page per checklist item 13 (cleanup). Equivalent coverage now lives in `tests/unit/orders-outbound/*`.
 - **Status:** applied (verified by F-patch 2026-11-06): the stale cases were already removed in foundation-fix7; neither test imports the deleted M01 files.
 
 ## REQ-8 — Change log must never store raw lookup ids (cancel reason)
+
 - **Files:** `src/server/domain/orders/commands.ts` (`cancelOrders` → `setStatus(..., { cancelReasonId })`) and/or `src/server/domain/change-log.ts` (value formatting for `*Id` fields).
 - **Change:** log `cancelReasonId` with the lookup name ("Customer request"), not the id; ideally a shared id→name resolver in `change-log.ts` for `cancelReasonId`, `shipmentPackageId`, `warehouseId`, `clientId`, `masterOrderId`, `packingWarningTypeId`, `retailerId` (jobId already resolves to the job code).
 - **Reason:** "No raw UUIDs anywhere in UI": the shared ChangeLogDrawer showed "Cancel Reason is modified. --> 3d543cd1-…". M01 local adapter `labelCancelReason` in `src/server/repositories/orders-bulk.ts` rewrites the row in the same transaction for UI/API cancels; historical rows written before the adapter (seed/earlier runs) still carry ids and need a one-off backfill by the DB owner.
 - **Status:** applied (F-patch 2026-11-06): `recordUpdate` resolves id-valued fields to display values (`cancelReasonId`, `packingWarningTypeId`, `orderTypeId`, `shipmentPackageId`, `warehouseId`, `clientId`, `masterOrderId`, `mergedIntoOrderId`, `retailerId`, `carrierServiceId`, `customerId`, `vendorId`, `productId`, `locationId`, `*UserId`, …; unknown ids keep the id). One-off backfill run on the live DB: 144 historical change_log rows (cancelReasonId, assignedToUserId, shipmentPackageId, packingWarningTypeId, retailerId, masterOrderId) rewritten to names. `labelCancelReason` is now a no-op and can go.
 
 ## REQ-5 update
+
 - The shared `CreateJobModal` still posts `ids` (server wants `orderIds`) and expects `jobTypes` in the eligibility response. M01 no longer uses it: `src/components/orders/bulk/order-job-modal.tsx` is a full local Picking/Job Operations modal (allocate → choose → merge/create, live `/api/ops/jobs/eligibility` dry run with `orderIds`) backed by the new `GET /api/orders/job-options`. Item 2 of REQ-5 is still pending for the other modules that use the shared modal.
 - **Status:** applied (verified by F-patch 2026-11-06, M14 round 1): this note predates the REQ-5 patch. `src/server/repositories/platform-ops.ts` maps `ids` to `orderIds` / `workOrderIds` / `countPlanIds`, and eligibility returns `jobTypes` plus `reason` on every ineligible row, so the shared `CreateJobModal` works as it is. Keeping M01's local modal is fine.
 - **Foundation pass 1 (2026-11-09):** verified all REQs above are DONE (pass 1); no further shared change pending.
 
 ## Round 2 requests
+
 - REQ-R2-1 (owner: ui/status-pill): shipmentOrder domain tones should match Logiwa: Open #17874D on #D3F0E3, Ready to Pick #0D36A3 on #D5E5F2, Ready to Ship #621DB8 on #DFCEF5, Shortage #A13406 on #F7E9E4 (via theme tokens, dark-mode variants).
 - **Foundation pass 2 (2026-11-09):** re-verified against the code; all REQs above DONE (pass 2), no further shared change pending.
 
@@ -68,7 +78,7 @@
 
 ## Round 2 requests (round 3 additions, 2026-11-09)
 
-- **platform-pickers (foundation) — product picker ATP.** `src/server/repositories/platform-pickers.ts` `products` picker: when `query.warehouseId` is set, add `atp` to `meta`, e.g. `atp: sql<number>\`COALESCE((SELECT SUM(i.on_hand - i.allocated) FROM inventory i WHERE i.product_id = ${t.id} AND i.warehouse_id = ${query.warehouseId}), 0)\`` (use the same available-to-promise expression the ledger uses, excluding damaged/held). `ProductSearchAdd` already renders `atp`; today it shows "—" for every result in the order wizard Step 3.
+- **platform-pickers (foundation) — product picker ATP.** `src/server/repositories/platform-pickers.ts` `products` picker: when `query.warehouseId` is set, add `atp` to `meta`, e.g. `atp: sql<number>\`COALESCE((SELECT SUM(i.on_hand - i.allocated) FROM inventory i WHERE i.product_id = ${t.id} AND i.warehouse_id = ${query.warehouseId}), 0)\``(use the same available-to-promise expression the ledger uses, excluding damaged/held).`ProductSearchAdd`already renders`atp`; today it shows "—" for every result in the order wizard Step 3.
 - **M04 stations-returns + nav-config — Return Orders placement.** `/orders/returns` is in the Shipment Orders tab strip but `src/config/nav-config.ts:200` files it under Inventory, so the breadcrumb reads "Home > Inventory > Return Orders". Move the nav item under Fulfillment > Orders (Logiwa parity). In `src/components/returns/return-columns.tsx` give "From country name", "Status" and "Requested qty" column widths so headers don't overlap at 1440 px (truncate + title tooltip).
 - **M14 organization-billing — build error.** `billing-edit-page.tsx`: "useBillingDates is defined multiple times" triggers full reloads app-wide; please fix.
 
@@ -85,6 +95,7 @@
 - **shared `src/components/shared/product-search-add.tsx`.** Still shows ATP "—" (the picker has no `atp`; see the platform-pickers request above). Orders no longer depends on it (local `order-product-search.tsx`), but other modules do.
 
 ## Round 2 requests (round 4 additions, 2026-11-09)
+
 - **shared `src/components/shared` `NotesPanel` / `DocumentsViewer` (+ `src/app/api/notes`, `src/app/api/attachments`).** `GET /api/notes?entityType=shipment_order&entityId=…` and `GET /api/attachments?entityType=shipment_order&entityId=…` returned HTTP 500 with an HTML body for a valid order id (dc55137a-…, SO010863) on 2026-11-09 23:00, while `/api/change-log` and `/api/orders/:id/billing-charges` returned 200 for the same id. Please (1) fix the 500, and (2) render an error state with Retry in both panels on any query error. They currently stay on the skeleton forever.
 - **shared `ActivityTimeline` / `ChangeLogDrawer` / `src/app/api/change-log`.** Measured 2-27 s on the shared dev server, which is overloaded, so the number is not reliable. Please check that the query is indexed on `(entity_type, entity_id, created_at desc)`. The "Show change log" and "Download billing charges" triggers should look enabled while their data is loading (spinner, not disabled styling).
 - **ui `src/components/ui/status-pill.tsx`: dark-mode tokens.** The `Open` pill (mint fill, dark text) and the `Ready to Pick` / `Ready to Pack` pills (blue on a dark tint) fail AA in dark mode. Please use translucent tinted backgrounds with light text. Orders' local pick/pack-short "Open" pill now uses `bg-warning-soft text-warning`.
@@ -92,12 +103,14 @@
 - **`src/app/api/pickers/products`.** A SKU search for "APX-TEE" took about 2.9 s. The target is under 500 ms; a trigram/prefix index on sku/name/barcode filtered by client would get there.
 
 ## Round 2 requests (Round 5 additions, 2026-11-09)
+
 - **foundation / dev server (blocker for order Notes + Documents):** every route that imports `src/server/repositories/platform-files.ts` (`/api/notes`, `/api/attachments`, `/api/files`) returns an empty-body 500 in the running dev server. `.next/dev/logs/next-development.log` shows Turbopack "Module [project]/src/server/repositories/inventory-commands.ts ... was instantiated because it was required from module src/server/imports/handlers/inventory.ts ... but the module factory is not available" (chain: platform-files -> imports/registry -> handlers/inventory -> inventory-commands). The module loads fine under `tsx`, so this is a stale HMR graph. Fix: restart `next dev` (owner of the dev server), and consider making platform-files lazy-import `@/server/imports/registry` only inside `canReadOwned` so notes/attachments do not depend on the import-handler graph. The shared NotesPanel / DocumentsViewer already show "could not be loaded · Retry" after react-query's retries finish.
 - **stations-returns (owner of `src/app/(app)/orders/returns/**`):** critic R4: the breadcrumb reads Home > Inventory > Return Orders and the top nav highlights Inventory. It should read Fulfillment > Shipment Orders > Return Orders with Fulfillment active. The grid also needs SKU, Requested qty and Returned qty visible by default (rows look duplicated without them), the all-dash Company name column hidden by default, and no clipping on From country. Load time is 26 s for the list and 23 s for /new.
 - **foundation (grid):** support a column-def default pin, e.g. `meta.defaultPinned: true` read by `defaultGridPrefs().pinned`, so `/orders` can pin Order code at 768 px.
 - **foundation (forbidden page):** `/forbidden` should render with status 200 or with no failed resource, so a viewer hitting `/orders/new` does not log a console 403 error.
 
 ## Round 2 requests (Round 6 additions, 2026-11-09)
+
 - **fulfillment-jobs (blocker, in-flight edit):** `src/server/repositories/waves-run.ts:25` imports `plannedWindow` from `./jobs-planning`, but the new `jobs-planning.ts` exports only `slaWindow`, `taskWindow`, `PlannedWindow` and the SLA constants. Turbopack fails the whole build, so every route returns 500, including `/api/orders`, `/api/notes` and `/api/attachments`. (Resolved during R6.) After it cleared, `/api/notes` and `/api/attachments` still return 500 from the stale Turbopack factory for `inventory-commands.ts`. **Dev-server owner: please restart `next dev`.**
 - **foundation (platform-files):** the notes/attachments repo pulls in `@/server/imports/registry`, which loads every import handler. A broken file in any module then takes out order notes and documents (R4: inventory-commands, R6: waves-run). Make `canReadOwned` lazy-import the registry, or move the ownership check into a small leaf module.
 - **foundation (status-colors):** `statusTone()` returns fixed light hex `bg`/`fg`, so `StatusPill` ("Open" mint) glares in dark mode. Return CSS variables (e.g. `var(--status-success-bg)`) that are redefined under `.dark`, or add a `dark` pair and pick it in `status-pill.tsx`.
@@ -124,7 +137,7 @@
 
 - **REQ-R5-1 → orchestrator / dev-server owner (blocker for verification):** at 02:51 on 2026-11-10 nothing was listening on :3000. PID 47592 (`next dev`, 5.5 GB working set, started 01:19) was still alive but no longer bound the port after the repeated `uncaughtException: write EPIPE`. The dev log also shows `Failed to generate static paths for /api/grid-prefs/[gridKey]: Jest worker encountered 2 child process exceptions` (and the same for `/api/billing/[id]/fees`, `/imports/[key]`, `/counts/[id]`). That is the static-paths worker crashing under memory pressure, not route code: `getGridPrefs` itself runs in under 1 ms. Please restart `next dev` under a supervisor that restarts it on exit and caps the heap (`NODE_OPTIONS=--max-old-space-size=4096`). M01 was told not to start or kill it.
 - **REQ-R5-2 → foundation (`/api/ops/allocate`, `platform-ops.ts allocateOps`):** a standalone allocate leaves an order Ready to Pick with no picking job, which Logiwa never does. Either remove the route, or have it create the picking job in the same transaction. M01 now deallocates stranded orders back to Open once 15 minutes have passed (`revertStrandedAllocations`, swept from the backlog list at most once a minute). The 15-minute window keeps the Backorder → Create job hand-off safe.
-- **REQ-R5-3 → foundation (`src/server/domain/change-log.ts recordUpdate`, REQ-R4-2 again):** jobs, shipping and merge still write raw rows on orders ("Job is modified.  --> Job005319", "Merged Into Order Id"). M01 repairs them when the order detail loads and backfilled 1,748 historical rows, but the drawer opened from the grid kebab can show a raw row written since the last detail view. The real fix is in `recordUpdate`: write "—" for an empty side, format `*At`/`*Date` ISO values, and strip a trailing " Id" from labels. M01 exports `formatLogDateTime`, `logSide` and `orderLogLabel` from `orders-change-log.ts`, ready to move.
+- **REQ-R5-3 → foundation (`src/server/domain/change-log.ts recordUpdate`, REQ-R4-2 again):** jobs, shipping and merge still write raw rows on orders ("Job is modified. --> Job005319", "Merged Into Order Id"). M01 repairs them when the order detail loads and backfilled 1,748 historical rows, but the drawer opened from the grid kebab can show a raw row written since the last detail view. The real fix is in `recordUpdate`: write "—" for an empty side, format `*At`/`*Date` ISO values, and strip a trailing " Id" from labels. M01 exports `formatLogDateTime`, `logSide` and `orderLogLabel` from `orders-change-log.ts`, ready to move.
 - **REQ-R5-4 → foundation grid (`data-grid-header.tsx`):** the header label `<span>` should be `min-w-0 truncate` with `title={name}`, so no module can overprint a neighbour when a user resizes a column narrower than its label. M01 avoids this for its own columns: each column's default width and `minSize` now fit the label (`headerFitWidth`).
 - **REQ-R5-5 → foundation (`useFormat().gridDateTime`):** Logiwa grids show seconds and AM/PM ("11/9/2026 8:42:33 AM"). Grids show "10/14/2026 16:50" for users on a 24-hour preference. Add seconds to the grid format, or a per-user "Logiwa style" option. Shared formatter, so M01 did not change it.
 - **REQ-R5-6 → foundation tests (`tests/unit/foundation-fix4/fix4-pure.test.ts:100`):** "rejects unknown filter and sort fields" expects `orderGridParams` to throw. Since round 4, M01 skips an unknown `f.*` or sort field with one `console.warn`, so a stale saved view or URL can't take the backlog down with a 500 (critic r3 major). Please change the assertion: the unknown field is dropped and the request still parses. This test has failed since round 4; round 5 did not cause it.
@@ -142,10 +155,12 @@
 - **REQ-R6-6 → foundation (`src/server/domain/change-log.ts` recordUpdate, REQ-R5-3 again):** M01 now writes change-log datetimes with the zone abbreviation ("11/10/2026 4:43:51 AM CST"), so they can be read next to the drawer's OPERATION DATE (viewer zone). Rows written by other modules on orders get the same treatment when the order detail loads (repair pass). Please move `formatLogDateTime` into `recordUpdate` so every entity gets it.
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** REQ-R2-1 / R3-3 (Logiwa shipment-order palette in `status-colors.ts`, dark variants via `pillStyle`), round 2 F-grid tooltip (header labels truncate with `title`; cell tooltips not added), round 2 ChangeLogDrawer `changeLogQueryKey`, round 3 product picker `meta.atp` when a warehouse is given, r2 `order_line` → "Shipment Order Line" (1 dev-DB backfill: 744 rows) and `shipmentPackageId` → "Shipment Package", r2 `control-styles itemClass` disabled opacity, r2 ActionCards 3 columns, r2 Combobox `loading`, round 5 `meta.defaultPinned`, round 6 platform-files no longer imports the import registry, round 6 status pills dark mode, REQ-R3-1 / R4-2 / R5-3 / R6-6 (`recordUpdate`: "—" for an empty side, zoned datetimes, labels drop a trailing " Id"), REQ-R3-2 (`cancelOrders` no longer writes the note into the order), REQ-R3-4 (`PrintOptionsModal onPrinted`), REQ-R3-5 ("Shipped & Canceled Orders"), REQ-R4-3 (5xx retried once, already), REQ-R5-4 (header label `min-w-0 truncate` + `title`), REQ-R6-1 (tag apply `mode: "set"`; empty `tagIds` allowed for set), REQ-R6-2 part (b): ship refuses an order whose labels were all voided, REQ-R6-5 (Selected always shown), RA-R6-4 (orders grids get the viewer's offset through the request scope).
 - **Not done:** REQ-R2-2 optional ship-to address (product decision), REQ-R2-3 bulk `errorCode` rename, r2 LABELABLE pre-pick labels and wizard attention badge, REQ-R4-1 line allocation change-log, REQ-R5-2 standalone allocate, REQ-R5-5 seconds in grid dates, REQ-R5-6 (fix4 test), REQ-R6-2 (a) void reverts Ready to Ship, round 4 notes/attachments error panels, picker perf indexes.
 
 ## Round 2 requests (blind-judge repair round 1, 2026-11-10)
+
 - **REQ-B1-1 → foundation schema (`order_lines` + `CUSTOM_FIELD_ENTITIES` in `src/lib/enums.ts`), minor:** the Logiwa line edit drawer has per-line custom fields. KitStaks has no `order_lines.custom_fields` column and no `shipment_order_line` custom-field entity, so the Step 3 line drawer can't show them. Needs a migration (`custom_fields` json on `order_lines`) and the entity value; M01 will then add a `CustomFieldsSection entityType="shipment_order_line"` to `wizard/line-drawer.tsx` and carry it through `lineBody`.
 - **REQ-B1-2 → foundation (`src/components/layout/page-header.tsx`), FYI (applied by M01, backward compatible):** on phones the title block now takes the full row (`basis-full sm:basis-0`), so header CTAs wrap under the H1 instead of squeezing the helper to one word per line. No change at ≥640 px.
 - **REQ-B1-3 → foundation grid (`GridToolbar`), minor:** at 390 px the Refresh button sits alone on its own row when a module hides its trailing menus. Put Refresh in the same row as Filter / Views on phones.

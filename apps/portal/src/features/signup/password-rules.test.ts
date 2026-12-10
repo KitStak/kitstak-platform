@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_PASSWORD_POLICY, mergePasswordPolicy, validatePassword } from '@kitstak/auth/password-policy';
+import {
+  DEFAULT_PASSWORD_POLICY,
+  mergePasswordPolicy,
+  validatePassword,
+} from '@kitstak/auth/password-policy';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -45,7 +49,11 @@ describe('passwordIssue', () => {
         if (sample === '') continue;
         const shared = validatePassword(sample, DEFAULT_PASSWORD_POLICY, { email });
         const local = passwordIssue(sample, { email });
-        expect({ sample, email, allowed: local === null }).toEqual({ sample, email, allowed: shared.length === 0 });
+        expect({ sample, email, allowed: local === null }).toEqual({
+          sample,
+          email,
+          allowed: shared.length === 0,
+        });
       }
     }
   });
@@ -65,15 +73,23 @@ describe('passwordIssue', () => {
     expect(passwordIssue('ALLUPPERCASE1!')).toBe(`Your password still needs a small letter.${OR}`);
     expect(passwordIssue('NoNumberHere!')).toBe(`Your password still needs a number.${OR}`);
     expect(passwordIssue('NoSymbol12345')).toBe(`Your password still needs a symbol, like ! or #.${OR}`);
-    expect(passwordIssue('abcdefghijklmn')).toBe(`Your password still needs a capital letter, a number and a symbol, like ! or #.${OR}`);
+    expect(passwordIssue('abcdefghijklmn')).toBe(
+      `Your password still needs a capital letter, a number and a symbol, like ! or #.${OR}`,
+    );
     // A long passphrase is a good password. No capital, number or symbol is asked for (review round 2).
     expect(passwordIssue('correct horse battery staple')).toBeNull();
     expect(passwordIssue('correcthorsebatterystaple')).toBeNull();
     expect(passwordIssue('sevenbluekitesfly')).toBeNull();
     // Length alone is not enough for a password a guessing program tries first (review round 3).
-    expect(passwordIssue('abcdefghijklmno')).toBe('That one is too easy to guess. Try a few words that do not go together.');
-    expect(passwordIssue('abc')).toBe('Your password still needs 10 or more characters, a capital letter, a number and a symbol, like ! or #.');
-    expect(passwordIssue('1234')).toBe('Your password still needs 10 or more characters, a capital and a small letter and a symbol, like ! or #.');
+    expect(passwordIssue('abcdefghijklmno')).toBe(
+      'That one is too easy to guess. Try a few words that do not go together.',
+    );
+    expect(passwordIssue('abc')).toBe(
+      'Your password still needs 10 or more characters, a capital letter, a number and a symbol, like ! or #.',
+    );
+    expect(passwordIssue('1234')).toBe(
+      'Your password still needs 10 or more characters, a capital and a small letter and a symbol, like ! or #.',
+    );
     expect(passwordIssue('Maya-Secret-12!', { email: 'maya@northwind.example' })).toBe(
       'Do not use your email name in your password.',
     );
@@ -112,7 +128,10 @@ describe('passwordRules', () => {
       if (new TextEncoder().encode(sample).length > PASSWORD_MAX_LENGTH) continue;
       const allMet = passwordRules(sample).every((rule) => rule.met);
       // Every tick on, and not a password that is easy to guess (review round 3).
-      expect({ sample, ok: passwordIssue(sample) === null }).toEqual({ sample, ok: allMet && !isEasyToGuess(sample) });
+      expect({ sample, ok: passwordIssue(sample) === null }).toEqual({
+        sample,
+        ok: allMet && !isEasyToGuess(sample),
+      });
     }
   });
 });
@@ -136,17 +155,33 @@ describe('the shared policy: 15 characters or more needs nothing else', () => {
   test('the server accepts a long passphrase and still refuses a short one without the three kinds', () => {
     expect(validatePassword('correct horse battery staple', DEFAULT_PASSWORD_POLICY)).toEqual([]);
     expect(validatePassword('sevenbluekitesfly', DEFAULT_PASSWORD_POLICY)).toEqual([]);
-    expect(validatePassword('abcdefghijklmno', DEFAULT_PASSWORD_POLICY)).toEqual(['That one is too easy to guess. Try a few words that do not go together.']);
-    expect(validatePassword('abcdefghijklmn', DEFAULT_PASSWORD_POLICY)).toEqual(['Include an uppercase letter.', 'Include a number.', 'Include a symbol.']);
+    expect(validatePassword('abcdefghijklmno', DEFAULT_PASSWORD_POLICY)).toEqual([
+      'That one is too easy to guess. Try a few words that do not go together.',
+    ]);
+    expect(validatePassword('abcdefghijklmn', DEFAULT_PASSWORD_POLICY)).toEqual([
+      'Include an uppercase letter.',
+      'Include a number.',
+      'Include a symbol.',
+    ]);
     // The two rules that are not about kinds of characters stay for every length.
     expect(validatePassword('x'.repeat(80), DEFAULT_PASSWORD_POLICY)).toEqual(['Use at most 72 bytes.']);
-    expect(validatePassword('maya likes long walks', DEFAULT_PASSWORD_POLICY, { email: 'maya@northwind.example' })).toEqual(['Do not include your email name.']);
+    expect(
+      validatePassword('maya likes long walks', DEFAULT_PASSWORD_POLICY, { email: 'maya@northwind.example' }),
+    ).toEqual(['Do not include your email name.']);
   });
 
   test('a company that set its own character rules keeps them for every length', () => {
-    const company = mergePasswordPolicy({ minLength: 12, requireUpper: true, requireNumber: true, requireSymbol: false });
+    const company = mergePasswordPolicy({
+      minLength: 12,
+      requireUpper: true,
+      requireNumber: true,
+      requireSymbol: false,
+    });
     expect(company.passphraseLength).toBeUndefined();
-    expect(validatePassword('correct horse battery staple', company)).toEqual(['Include an uppercase letter.', 'Include a number.']);
+    expect(validatePassword('correct horse battery staple', company)).toEqual([
+      'Include an uppercase letter.',
+      'Include a number.',
+    ]);
     // Unless it names a passphrase length itself.
     const both = mergePasswordPolicy({ requireUpper: true, passphraseLength: 20 });
     expect(validatePassword('correct horse battery staple', both)).toEqual([]);

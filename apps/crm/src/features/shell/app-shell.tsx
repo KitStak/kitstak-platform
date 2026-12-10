@@ -76,7 +76,8 @@ function CreateDialogs({ slots }: { readonly slots?: AppShellSlots }) {
       />
     );
   }
-  if (request.kind === 'workspace' && slots?.createWorkspace) return <>{slots.createWorkspace(request, clear)}</>;
+  if (request.kind === 'workspace' && slots?.createWorkspace)
+    return <>{slots.createWorkspace(request, clear)}</>;
   if (request.kind === 'folder' && slots?.createFolder) return <>{slots.createFolder(request, clear)}</>;
   return (
     <CreateSimpleDialog
@@ -118,7 +119,9 @@ function Panels({ slots, orgSlug }: { readonly slots?: AppShellSlots; readonly o
     <>
       <CommandPalette extraGroups={slots?.searchGroups} />
       {inviteBlocked ? null : slots?.invite ? (
-        panel === 'invite' ? slots.invite(closePanel) : null
+        panel === 'invite' ? (
+          slots.invite(closePanel)
+        ) : null
       ) : (
         <InviteDialog open={panel === 'invite'} onOpenChange={onOpenChange} />
       )}
@@ -155,7 +158,11 @@ export function AppShell({ context, slots, children }: AppShellProps) {
         <Suspense fallback={null}>
           <SetupCallout />
         </Suspense>
-        <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none"
+        >
           <div className="h-full overflow-auto">
             {/* The import wizard opened by its address in view only: the message takes its place, inside the app frame. */}
             {context.plan?.access === 'read_only' && isWritePath(pathname, CRM_WRITE_PATHS) ? (

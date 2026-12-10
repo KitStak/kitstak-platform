@@ -30,7 +30,13 @@ const column = (title: string, type: string, settings: CrmColumn['settings'] = n
 
 const COLUMNS: CrmColumn[] = [
   column('Name', 'name'),
-  column('Stage', 'status', { labels: [{ id: 'won', name: 'Won' }, { id: 'lost', name: 'Lost' }, { id: 'default', name: '', isDefault: true }] }),
+  column('Stage', 'status', {
+    labels: [
+      { id: 'won', name: 'Won' },
+      { id: 'lost', name: 'Lost' },
+      { id: 'default', name: '', isDefault: true },
+    ],
+  }),
   column('Source', 'dropdown', { labels: [{ id: 'ref', name: 'Referral' }] }),
   column('Owner', 'people'),
   column('Close date', 'date'),
@@ -86,7 +92,16 @@ describe('convertFields', () => {
 
   it('reports every problem and guesses nothing', () => {
     const { values, problems } = convertFields(
-      { Stage: 'Maybe', Owner: 'Sam Roy', Nope: 1, Score: 5, 'Close date': '12/01/2026', Units: 'many', Name: 'x', Account: 'Acme' },
+      {
+        Stage: 'Maybe',
+        Owner: 'Sam Roy',
+        Nope: 1,
+        Score: 5,
+        'Close date': '12/01/2026',
+        Units: 'many',
+        Name: 'x',
+        Account: 'Acme',
+      },
       COLUMNS,
       MEMBERS,
     );
@@ -101,7 +116,11 @@ describe('convertFields', () => {
   });
 
   it('refuses clearing a computed column, an empty number and a column given twice', () => {
-    const { problems } = convertFields({ Score: null, Units: '', Stage: 'Won', stage: 'Lost' }, COLUMNS, MEMBERS);
+    const { problems } = convertFields(
+      { Score: null, Units: '', Stage: 'Won', stage: 'Lost' },
+      COLUMNS,
+      MEMBERS,
+    );
     assert.equal(problems.length, 3);
   });
 
@@ -111,18 +130,26 @@ describe('convertFields', () => {
       assert.deepEqual(values, {}, JSON.stringify(fields));
       assert.equal(problems.length, 1, JSON.stringify(fields));
     };
-    for (const value of ['1,5', '1.234,56', '1,25', ' ', '$', ',', '0x10', '1e3', 'NaN', Number.NaN, true]) bad({ Units: value });
+    for (const value of ['1,5', '1.234,56', '1,25', ' ', '$', ',', '0x10', '1e3', 'NaN', Number.NaN, true])
+      bad({ Units: value });
     for (const value of ['1,5', { amount: ' ', currency: 'USD' }, '12 USD']) bad({ Value: value });
     for (const value of ['2026-02-30', '2026-13-01', '2026-12-01 25:99']) bad({ 'Close date': value });
-    for (const value of ['2026-01-01 to 2026-02-01 to 2026-03-01', '2026-03-01 to 2026-02-01', '2026-03-01']) bad({ Run: value });
-    assert.deepEqual(convertFields({ Units: '-1,250.5', Value: 12 }, COLUMNS, MEMBERS).values, { units: -1250.5, value: { amount: 12, currency: 'USD' } });
+    for (const value of ['2026-01-01 to 2026-02-01 to 2026-03-01', '2026-03-01 to 2026-02-01', '2026-03-01'])
+      bad({ Run: value });
+    assert.deepEqual(convertFields({ Units: '-1,250.5', Value: 12 }, COLUMNS, MEMBERS).values, {
+      units: -1250.5,
+      value: { amount: 12, currency: 'USD' },
+    });
   });
 
   it('sets a column whose key is an object property name', () => {
     const columns = [column('Constructor', 'text'), column('toString', 'text')];
     const { values, problems } = convertFields({ Constructor: 'a', toString: 'b' }, columns, []);
     assert.deepEqual(problems, []);
-    assert.deepEqual(Object.entries(values), [['constructor', 'a'], ['tostring', 'b']]);
+    assert.deepEqual(Object.entries(values), [
+      ['constructor', 'a'],
+      ['tostring', 'b'],
+    ]);
   });
 
   it('makes a comment with no mentions', () => {
@@ -153,8 +180,14 @@ describe('config', () => {
   });
 });
 
-const reply = (data: unknown, init: { status?: number; meta?: unknown; headers?: Record<string, string> } = {}) =>
-  new Response(JSON.stringify({ ok: true, data, ...(init.meta ? { meta: init.meta } : {}) }), { status: init.status ?? 200, headers: init.headers });
+const reply = (
+  data: unknown,
+  init: { status?: number; meta?: unknown; headers?: Record<string, string> } = {},
+) =>
+  new Response(JSON.stringify({ ok: true, data, ...(init.meta ? { meta: init.meta } : {}) }), {
+    status: init.status ?? 200,
+    headers: init.headers,
+  });
 
 describe('CrmApi', () => {
   it('never follows a redirect with the token', async () => {
@@ -188,13 +221,27 @@ describe('CrmApi', () => {
 
   it('passes on refusals, field problems and wait times', async () => {
     const refuse = (status: number, error: unknown, headers?: Record<string, string>) =>
-      new CrmApi('https://crm.test', TOKEN, async () => new Response(JSON.stringify({ ok: false, error }), { status, headers }));
+      new CrmApi(
+        'https://crm.test',
+        TOKEN,
+        async () => new Response(JSON.stringify({ ok: false, error }), { status, headers }),
+      );
     await assert.rejects(
-      refuse(422, { code: 'VALIDATION_FAILED', message: 'Some fields are invalid', details: { issues: [{ path: 'body.name', message: 'Too long' }] } }).members(),
+      refuse(422, {
+        code: 'VALIDATION_FAILED',
+        message: 'Some fields are invalid',
+        details: { issues: [{ path: 'body.name', message: 'Too long' }] },
+      }).members(),
       /Some fields are invalid\nbody\.name: Too long/,
     );
-    await assert.rejects(refuse(429, { message: 'Too many requests.' }, { 'retry-after': '12' }).members(), /Try again in 12 seconds/);
-    await assert.rejects(new CrmApi('https://crm.test', TOKEN, async () => new Response('<html>', { status: 502 })).members(), /status 502/);
+    await assert.rejects(
+      refuse(429, { message: 'Too many requests.' }, { 'retry-after': '12' }).members(),
+      /Try again in 12 seconds/,
+    );
+    await assert.rejects(
+      new CrmApi('https://crm.test', TOKEN, async () => new Response('<html>', { status: 502 })).members(),
+      /status 502/,
+    );
   });
 });
 
@@ -214,25 +261,53 @@ describe('CRM write tools', () => {
     const path = new URL(String(input)).pathname;
     const method = init?.method ?? 'GET';
     if (method === 'GET') {
-      if (path === '/api/v1/boards') return reply([{ id: BOARD, name: 'Deals', kind: 'deals', workspaceId: 'w' }, { id: LINKED, name: 'Twin' }, { id: ITEM, name: 'Twin' }]);
+      if (path === '/api/v1/boards')
+        return reply([
+          { id: BOARD, name: 'Deals', kind: 'deals', workspaceId: 'w' },
+          { id: LINKED, name: 'Twin' },
+          { id: ITEM, name: 'Twin' },
+        ]);
       if (path.endsWith('/columns')) return reply(COLUMNS);
-      if (path.endsWith('/groups')) return reply([{ id: 'g1', title: 'Open' }, { id: 'g2', title: 'Closed' }]);
+      if (path.endsWith('/groups'))
+        return reply([
+          { id: 'g1', title: 'Open' },
+          { id: 'g2', title: 'Closed' },
+        ]);
       if (path === '/api/v1/members') return reply(MEMBERS);
       if (path === `/api/v1/items/${ITEM}`) {
-        return reply({ item: { id: ITEM, boardId: BOARD, groupId: 'g1', parentItemId: null, name: 'Acme', values: { stage: { labelId: 'lost' } } }, columns: COLUMNS });
+        return reply({
+          item: {
+            id: ITEM,
+            boardId: BOARD,
+            groupId: 'g1',
+            parentItemId: null,
+            name: 'Acme',
+            values: { stage: { labelId: 'lost' } },
+          },
+          columns: COLUMNS,
+        });
       }
       return new Response(JSON.stringify({ ok: false, error: { message: 'not faked' } }), { status: 404 });
     }
     const dry = (init?.headers as Record<string, string>)['x-kitstak-dry-run'] === '1';
-    const body = JSON.parse(String(init?.body)) as { items?: { name: string; values: unknown }[]; name?: string; values?: unknown };
+    const body = JSON.parse(String(init?.body)) as {
+      items?: { name: string; values: unknown }[];
+      name?: string;
+      values?: unknown;
+    };
     writes.push({ method, path, dry, body });
     if (oddReply) return reply(null);
-    const made = body.items ? body.items.map((item) => ({ id: ITEM, ...item })) : { id: ITEM, name: body.name ?? 'Acme', values: body.values ?? {} };
+    const made = body.items
+      ? body.items.map((item) => ({ id: ITEM, ...item }))
+      : { id: ITEM, name: body.name ?? 'Acme', values: body.values ?? {} };
     return reply(made, { meta: dry ? { dryRun: true } : undefined });
   };
 
   async function call(name: string, args: Record<string, unknown>) {
-    const result = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+    const result = (await client.callTool({ name, arguments: args })) as {
+      content: { text: string }[];
+      isError?: boolean;
+    };
     return { isError: result.isError === true, text: result.content[0]?.text ?? '' };
   }
 
@@ -253,7 +328,8 @@ describe('CRM write tools', () => {
     for (const tool of tools) {
       assert.ok(!/delete|purge|remove/.test(tool.name), tool.name);
       assert.equal(tool.annotations?.readOnlyHint, tool.name === 'crm_get_board_fields', tool.name);
-      if (tool.name !== 'crm_get_board_fields') assert.ok('dry_run' in (tool.inputSchema.properties ?? {}), tool.name);
+      if (tool.name !== 'crm_get_board_fields')
+        assert.ok('dry_run' in (tool.inputSchema.properties ?? {}), tool.name);
     }
   });
 
@@ -289,20 +365,30 @@ describe('CRM write tools', () => {
     assert.equal(other.isError, true);
     assert.ok(writes.every((write) => write.dry));
     // The order of keys does not matter.
-    assert.equal((await call('crm_update_item', { fields: { Stage: 'Won' }, dry_run: false, item_id: ITEM })).isError, false);
+    assert.equal(
+      (await call('crm_update_item', { fields: { Stage: 'Won' }, dry_run: false, item_id: ITEM })).isError,
+      false,
+    );
   });
 
   it('never reports a confirmed save as failed', async () => {
     await call('crm_create_items', { board: 'Deals', items: [{ name: 'Odd' }] });
     oddReply = true;
-    const result = await call('crm_create_items', { board: 'Deals', items: [{ name: 'Odd' }], dry_run: false });
+    const result = await call('crm_create_items', {
+      board: 'Deals',
+      items: [{ name: 'Odd' }],
+      dry_run: false,
+    });
     assert.equal(result.isError, false);
     assert.match(result.text, /"saved": true/);
     assert.match(result.text, /do not save it again/);
   });
 
   it('sends nothing when a value is wrong, and names the record', async () => {
-    const result = await call('crm_create_items', { board: 'Deals', items: [{ name: 'Good' }, { name: 'Bad', fields: { Stage: 'Huh' } }] });
+    const result = await call('crm_create_items', {
+      board: 'Deals',
+      items: [{ name: 'Good' }, { name: 'Bad', fields: { Stage: 'Huh' } }],
+    });
     assert.equal(result.isError, true);
     assert.match(result.text, /Record 2 \(Bad\), Stage: no label "Huh"/);
     assert.equal(writes.length, 0);
@@ -311,13 +397,22 @@ describe('CRM write tools', () => {
   it('a failed dry run does not unlock saving', async () => {
     const bad = { board: 'Deals', items: [{ name: 'Bad', fields: { Nope: 1 } }] };
     await call('crm_create_items', bad);
-    assert.match((await call('crm_create_items', { ...bad, dry_run: false })).text, /exactly this change first/);
+    assert.match(
+      (await call('crm_create_items', { ...bad, dry_run: false })).text,
+      /exactly this change first/,
+    );
     assert.equal(writes.length, 0);
   });
 
   it('refuses an unclear board and caps the batch', async () => {
-    assert.match((await call('crm_create_items', { board: 'Twin', items: [{ name: 'x' }] })).text, /More than one board/);
-    assert.match((await call('crm_create_items', { board: 'Missing', items: [{ name: 'x' }] })).text, /No board/);
+    assert.match(
+      (await call('crm_create_items', { board: 'Twin', items: [{ name: 'x' }] })).text,
+      /More than one board/,
+    );
+    assert.match(
+      (await call('crm_create_items', { board: 'Missing', items: [{ name: 'x' }] })).text,
+      /No board/,
+    );
     const many = Array.from({ length: 101 }, () => ({ name: 'x' }));
     assert.equal((await call('crm_create_items', { board: 'Deals', items: many })).isError, true);
     assert.equal(writes.length, 0);
@@ -326,14 +421,25 @@ describe('CRM write tools', () => {
   it('shows before and after for an update', async () => {
     const result = await call('crm_update_item', { item_id: ITEM, fields: { Stage: 'Won' } });
     const data = JSON.parse(result.text) as { changed: unknown };
-    assert.deepEqual(data.changed, [{ field: 'Stage', before: { labelId: 'lost' }, after: { labelId: 'won' } }]);
+    assert.deepEqual(data.changed, [
+      { field: 'Stage', before: { labelId: 'lost' }, after: { labelId: 'won' } },
+    ]);
     assert.match((await call('crm_update_item', { item_id: ITEM })).text, /at least one field/);
   });
 
   it('does not add a column or group that is already there', async () => {
-    assert.match((await call('crm_add_column', { board: 'Deals', title: 'stage', type: 'text' })).text, /already has a column/);
-    assert.match((await call('crm_add_group', { board: 'Deals', title: 'open' })).text, /already has a group/);
-    assert.match((await call('crm_add_column', { board: 'Deals', title: 'Acc', type: 'connect_boards' })).text, /connect_to/);
+    assert.match(
+      (await call('crm_add_column', { board: 'Deals', title: 'stage', type: 'text' })).text,
+      /already has a column/,
+    );
+    assert.match(
+      (await call('crm_add_group', { board: 'Deals', title: 'open' })).text,
+      /already has a group/,
+    );
+    assert.match(
+      (await call('crm_add_column', { board: 'Deals', title: 'Acc', type: 'connect_boards' })).text,
+      /connect_to/,
+    );
     assert.equal(writes.length, 0);
   });
 });

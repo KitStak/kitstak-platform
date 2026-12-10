@@ -64,7 +64,9 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
   };
   const usesSeats = stack.some(signsIn);
   const perUser = stack.filter((id) => priceOf(id).quantityFrom === 'seats').map((id) => START_NAME[id]);
-  const flatTeam = stack.filter((id) => signsIn(id) && priceOf(id).quantityFrom === 'flat').map((id) => START_NAME[id]);
+  const flatTeam = stack
+    .filter((id) => signsIn(id) && priceOf(id).quantityFrom === 'flat')
+    .map((id) => START_NAME[id]);
   const seatApps = PRODUCT_IDS.filter(signsIn).map((id) => START_NAME[id]);
   const usesWarehouses = stack.some((id) => priceOf(id).quantityFrom === 'warehouses');
   // Crew is priced per person on the floor, temps included, whether or not they sign in.
@@ -119,8 +121,8 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
             {isEmpty
               ? 'Pick at least one app.'
               : bundled
-                ? `Bundle discount applied: ${BUNDLE_OFF} off all ${stack.length} apps.`
-                : `Add a second app and save ${BUNDLE_OFF} on both.`}
+                ? `Bundle discount applied: ${BUNDLE_OFF} off every app but your largest.`
+                : `Add a second app and save ${BUNDLE_OFF} on the smaller one.`}
           </p>
         </fieldset>
 
@@ -245,7 +247,11 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
         ) : null}
         <div className={styles.more}>
           <Link
-            href={isEmpty ? ROUTES.getStarted : wizardHref({ stack, seats, warehouses, people, billing: interval })}
+            href={
+              isEmpty
+                ? ROUTES.getStarted
+                : wizardHref({ stack, seats, warehouses, people, billing: interval })
+            }
             className={styles.talk}
           >
             {HELP_LABEL}

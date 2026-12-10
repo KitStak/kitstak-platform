@@ -23,39 +23,55 @@ const archiveSchema = z.object({ id: z.uuid(), archived: z.boolean() });
 
 /* ------------------------------------------------------------------------------- items */
 
-export async function createItemAction(input: z.input<typeof createItemOperation.schema>): Promise<ActionResult<{ id: string }>> {
+export async function createItemAction(
+  input: z.input<typeof createItemOperation.schema>,
+): Promise<ActionResult<{ id: string }>> {
   return runAction(createItemOperation.schema, input, createItemOperation.run);
 }
 
-export async function updateItemAction(input: z.input<typeof updateItemOperation.schema>): Promise<ActionResult<void>> {
+export async function updateItemAction(
+  input: z.input<typeof updateItemOperation.schema>,
+): Promise<ActionResult<void>> {
   return runAction(updateItemOperation.schema, input, updateItemOperation.run);
 }
 
-export async function setItemArchivedAction(input: z.input<typeof archiveSchema>): Promise<ActionResult<void>> {
+export async function setItemArchivedAction(
+  input: z.input<typeof archiveSchema>,
+): Promise<ActionResult<void>> {
   return runAction(archiveSchema, input, (data, ctx) => setItemArchived(ctx, data.id, data.archived));
 }
 
 /* --------------------------------------------------------------------------- tax rates */
 
-export async function createTaxRateAction(input: z.input<typeof createTaxRateOperation.schema>): Promise<ActionResult<{ id: string }>> {
+export async function createTaxRateAction(
+  input: z.input<typeof createTaxRateOperation.schema>,
+): Promise<ActionResult<{ id: string }>> {
   return runAction(createTaxRateOperation.schema, input, createTaxRateOperation.run);
 }
 
-export async function updateTaxRateAction(input: z.input<typeof updateTaxRateOperation.schema>): Promise<ActionResult<void>> {
+export async function updateTaxRateAction(
+  input: z.input<typeof updateTaxRateOperation.schema>,
+): Promise<ActionResult<void>> {
   return runAction(updateTaxRateOperation.schema, input, updateTaxRateOperation.run);
 }
 
-export async function setTaxRateArchivedAction(input: z.input<typeof archiveSchema>): Promise<ActionResult<void>> {
+export async function setTaxRateArchivedAction(
+  input: z.input<typeof archiveSchema>,
+): Promise<ActionResult<void>> {
   return runAction(archiveSchema, input, (data, ctx) => setTaxRateArchived(ctx, data.id, data.archived));
 }
 
 /* ------------------------------------------------------------------------------- terms */
 
-export async function createTermsAction(input: z.input<typeof createTermsOperation.schema>): Promise<ActionResult<{ id: string }>> {
+export async function createTermsAction(
+  input: z.input<typeof createTermsOperation.schema>,
+): Promise<ActionResult<{ id: string }>> {
   return runAction(createTermsOperation.schema, input, createTermsOperation.run);
 }
 
-export async function updateTermsAction(input: z.input<typeof updateTermsOperation.schema>): Promise<ActionResult<void>> {
+export async function updateTermsAction(
+  input: z.input<typeof updateTermsOperation.schema>,
+): Promise<ActionResult<void>> {
   return runAction(updateTermsOperation.schema, input, updateTermsOperation.run);
 }
 
@@ -63,27 +79,39 @@ export async function setDefaultTermsAction(input: { readonly id: string }): Pro
   return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => setDefaultTerms(ctx, data.id));
 }
 
-export async function setTermsArchivedAction(input: z.input<typeof archiveSchema>): Promise<ActionResult<void>> {
+export async function setTermsArchivedAction(
+  input: z.input<typeof archiveSchema>,
+): Promise<ActionResult<void>> {
   return runAction(archiveSchema, input, (data, ctx) => setTermsArchived(ctx, data.id, data.archived));
 }
 
 /* ---------------------------------------------------------------------------- accounts */
 
-export async function createAccountAction(input: z.input<typeof createAccountOperation.schema>): Promise<ActionResult<{ id: string }>> {
+export async function createAccountAction(
+  input: z.input<typeof createAccountOperation.schema>,
+): Promise<ActionResult<{ id: string }>> {
   return runAction(createAccountOperation.schema, input, createAccountOperation.run);
 }
 
-export async function updateAccountAction(input: z.input<typeof updateAccountOperation.schema>): Promise<ActionResult<void>> {
+export async function updateAccountAction(
+  input: z.input<typeof updateAccountOperation.schema>,
+): Promise<ActionResult<void>> {
   return runAction(updateAccountOperation.schema, input, updateAccountOperation.run);
 }
 
-export async function setAccountArchivedAction(input: z.input<typeof archiveSchema>): Promise<ActionResult<void>> {
+export async function setAccountArchivedAction(
+  input: z.input<typeof archiveSchema>,
+): Promise<ActionResult<void>> {
   return runAction(archiveSchema, input, (data, ctx) => setAccountArchived(ctx, data.id, data.archived));
 }
 
 /* ---------------------------------------------------------------------------- mappings */
 
-const mappingSchema = z.object({ source: z.enum(MAPPING_SOURCES), key: text(80).min(1), itemId: z.uuid().nullable() });
+const mappingSchema = z.object({
+  source: z.enum(MAPPING_SOURCES),
+  key: text(80).min(1),
+  itemId: z.uuid().nullable(),
+});
 
 export async function setMappingAction(input: z.input<typeof mappingSchema>): Promise<ActionResult<void>> {
   return runAction(mappingSchema, input, (data, ctx) => setMapping(ctx, data.source, data.key, data.itemId));

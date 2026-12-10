@@ -29,15 +29,15 @@ See [automation triggers, conditions and actions](/docs/projects/automation-refe
 
 ## Limits and rules the builder checks
 
-| Rule | Message |
-| --- | --- |
-| At least one step | **Add at least one thing for the automation to do.** |
-| Every part filled in | **Finish the highlighted parts first.** |
-| Up to 10 conditions | **Add a rule** turns off at 10 |
-| Up to 10 steps | **Add another step** turns off at 10 |
-| Status and section steps need one project | **Pick a project at the top first** |
-| Variant conditions need one program | **Pick a program at the top first** |
-| A move needs a different project | **Pick a different project than this one.** |
+| Rule                                      | Message                                              |
+| ----------------------------------------- | ---------------------------------------------------- |
+| At least one step                         | **Add at least one thing for the automation to do.** |
+| Every part filled in                      | **Finish the highlighted parts first.**              |
+| Up to 10 conditions                       | **Add a rule** turns off at 10                       |
+| Up to 10 steps                            | **Add another step** turns off at 10                 |
+| Status and section steps need one project | **Pick a project at the top first**                  |
+| Variant conditions need one program       | **Pick a program at the top first**                  |
+| A move needs a different project          | **Pick a different project than this one.**          |
 
 Rules that use CRM or WMS show a note when that app isn't connected to your workspace yet; they won't run until it is.
 

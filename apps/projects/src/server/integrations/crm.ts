@@ -37,7 +37,9 @@ type Row = {
 };
 
 function toRef(ctx: DomainContext, row: Row): CrmItemRef {
-  const labels = Array.isArray(row.labels) ? (row.labels as { id: string; name: string; color?: string }[]) : [];
+  const labels = Array.isArray(row.labels)
+    ? (row.labels as { id: string; name: string; color?: string }[])
+    : [];
   const label = row.status_id ? labels.find((entry) => entry.id === row.status_id) : undefined;
   return {
     id: row.id,
@@ -79,7 +81,10 @@ export async function searchCrmItems(
 }
 
 /** Resolve CRM items by id (chips, link refresh). Missing/foreign ids are omitted. */
-export async function getCrmItems(ctx: DomainContext, ids: readonly string[]): Promise<Map<string, CrmItemRef>> {
+export async function getCrmItems(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, CrmItemRef>> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0 || !(await integrationAvailability(ctx)).crm) return new Map();
   try {
@@ -97,11 +102,46 @@ export async function getCrmItems(ctx: DomainContext, ids: readonly string[]): P
  * account and the rates read from the deal's columns, through the shared reader in
  * `@kitstak/db/crm-deal-facts`. Null when CRM is not installed or the deal is not in this org.
  */
-export async function dealFactsFor(ctx: DomainContext, itemId: string): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
+export async function dealFactsFor(
+  ctx: DomainContext,
+  itemId: string,
+): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   try {
     return await dealFacts(db as unknown as import('@kitstak/db/crm-deal-facts').Executor, ctx.orgId, itemId);
   } catch {
     return null;
   }
+}
+
+/** What a new project can take from a CRM deal or account (fix list F-29). */
+export interface CrmRecordPrefill {
+  /** The deal or account name. */
+  readonly name: string;
+  /** The client (core customer) the account is linked to, with its name. Null when it has none. */
+  readonly customer: { readonly id: string; readonly title: string } | null;
+}
+
+/**
+ * The name and linked client of a CRM deal or account, so a project started from it does not need
+ * them typed again: a deal's account, and that account's linked WMS client (`crm.customer_links`).
+ * Null when CRM is not available or the record is not in this org.
+ */
+export async function crmRecordPrefill(ctx: DomainContext, itemId: string): Promise<CrmRecordPrefill | null> {
+  if (!(await integrationAvailability(ctx)).crm) return null;
+  const facts = await dealFactsFor(ctx, itemId);
+  if (!facts) return null;
+  let customer: CrmRecordPrefill['customer'] = null;
+  if (facts.coreCustomerId) {
+    try {
+      const result = await db.execute<{ name: string }>(
+        sql`select name from core.customers where id = ${facts.coreCustomerId}::uuid and org_id = ${ctx.orgId}::uuid and deleted_at is null`,
+      );
+      const name = result.rows[0]?.name;
+      if (name) customer = { id: facts.coreCustomerId, title: name };
+    } catch (error) {
+      console.error('[projects] CRM client lookup failed', error);
+    }
+  }
+  return { name: facts.name, customer };
 }

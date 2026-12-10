@@ -209,6 +209,26 @@ export const BINDABLE_FIELDS: readonly BindableField[] = [
   { key: 'companyName', label: 'Company name', sample: 'KitStaks' },
   { key: 'printedAt', label: 'Printed date', sample: '11/10/2026' },
 ];
+
+/**
+ * Product Label fields: the product plus the lot / work order / quantity a kit build or receipt
+ * prints with it. Shipping-order fields (ship-to, carrier, store order #) don't apply here.
+ */
+export const PRODUCT_LABEL_FIELDS: readonly BindableField[] = [
+  { key: 'code', label: 'SKU', sample: 'BMS-M8-BLK' },
+  { key: 'clientName', label: 'Client', sample: 'Apex Threads Co.' },
+  { key: 'lotNumber', label: 'Lot number', sample: 'L2611' },
+  { key: 'expiryDate', label: 'Expiry date', sample: '6/30/2027' },
+  { key: 'workOrderCode', label: 'Work order', sample: 'WO-1042' },
+  { key: 'quantity', label: 'Quantity', sample: '12' },
+  { key: 'companyName', label: 'Company name', sample: 'KitStaks' },
+  { key: 'printedAt', label: 'Printed date', sample: '11/10/2026' },
+];
+
+/** Built-in fields the designer offers for a printout type. */
+export function bindableFieldsFor(typeKey: string): readonly BindableField[] {
+  return typeKey === 'product-label' ? PRODUCT_LABEL_FIELDS : BINDABLE_FIELDS;
+}
 export const CUSTOM_FIELD_PREFIX = 'custom:';
 
 /** A printable record (order, label subject) as the renderers and the canvas preview see it. */
@@ -234,6 +254,11 @@ export interface PrintRecord {
   readonly notes?: string;
   /** Label details (location / LP / product labels). */
   readonly details?: readonly string[];
+  /** Product label: lot, expiry (YYYY-MM-DD), work order and quantity of the labelled stock. */
+  readonly lotNumber?: string;
+  readonly expiryDate?: string;
+  readonly workOrderCode?: string;
+  readonly quantity?: number;
   /** Custom field values keyed `custom:<slot>`. */
   readonly fields?: Readonly<Record<string, string>>;
 }
@@ -281,6 +306,14 @@ export function printFieldValue(
       return opts.companyName;
     case 'printedAt':
       return printDate(undefined, now);
+    case 'lotNumber':
+      return record.lotNumber ?? '';
+    case 'expiryDate':
+      return record.expiryDate ? printDate(record.expiryDate, now) : '';
+    case 'workOrderCode':
+      return record.workOrderCode ?? '';
+    case 'quantity':
+      return record.quantity === undefined ? '' : String(record.quantity);
     default:
       return '';
   }
@@ -338,7 +371,7 @@ export const blockIdOf = (key: string): string | null =>
   key.startsWith(BLOCK_PREFIX) ? key.slice(BLOCK_PREFIX.length) : null;
 
 export function bindableLabel(key: string, custom: readonly BindableField[] = []): string {
-  return [...BINDABLE_FIELDS, ...custom].find((f) => f.key === key)?.label ?? key;
+  return [...BINDABLE_FIELDS, ...PRODUCT_LABEL_FIELDS, ...custom].find((f) => f.key === key)?.label ?? key;
 }
 
 /** Short, human description of a block for the sections list. */

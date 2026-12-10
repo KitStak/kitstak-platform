@@ -54,7 +54,15 @@ export function formatMoment(iso: string | null | undefined, style: TimeStyle, l
 }
 
 /** A moment in the reader's own time zone: "Nov 18, 2026, 3:42 PM". */
-export function LocalTime({ iso, style = 'dayTime', className }: { readonly iso: string | null | undefined; readonly style?: TimeStyle; readonly className?: string }) {
+export function LocalTime({
+  iso,
+  style = 'dayTime',
+  className,
+}: {
+  readonly iso: string | null | undefined;
+  readonly style?: TimeStyle;
+  readonly className?: string;
+}) {
   const hydrated = useHydrated();
   if (!iso) return null;
   return (
@@ -65,7 +73,13 @@ export function LocalTime({ iso, style = 'dayTime', className }: { readonly iso:
 }
 
 /** "5 minutes ago", "yesterday", "Mar 3", kept fresh while the page stays open. The first paint shows the day. */
-export function RelativeTime({ iso, className }: { readonly iso: string | null | undefined; readonly className?: string }) {
+export function RelativeTime({
+  iso,
+  className,
+}: {
+  readonly iso: string | null | undefined;
+  readonly className?: string;
+}) {
   const hydrated = useHydrated();
   const [, setTick] = useState(0);
   useEffect(() => {

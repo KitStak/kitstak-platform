@@ -27,16 +27,16 @@ Nothing is saved until you press **Save scenario**.
 
 ## Read the answer
 
-| Figure | What it means |
-| --- | --- |
-| **Price per unit for your target margin** | All cost divided by one minus your target margin, per unit, rounded up so the target is always met. |
-| **Total for the job** | Units times the price per unit, plus what the extra services bring in. |
-| **Job margin** | Profit divided by revenue, after every cost. Its last line, **Before time not on a job**, leaves that time out. |
-| **All cost of the job** | Labor, material, other costs, the cost of extra services and time not on a job. |
-| **Break even price** | Where revenue just covers all cost. Profit is zero at this price. |
-| **Break even units** | Units needed to win back setup and other fixed costs. |
-| **Lowest price worth taking** | Covers labor, material and other costs, before time not on a job. Under this, say no. |
-| **Cost per unit** | All cost divided by the units, split by kind. |
+| Figure                                    | What it means                                                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Price per unit for your target margin** | All cost divided by one minus your target margin, per unit, rounded up so the target is always met.             |
+| **Total for the job**                     | Units times the price per unit, plus what the extra services bring in.                                          |
+| **Job margin**                            | Profit divided by revenue, after every cost. Its last line, **Before time not on a job**, leaves that time out. |
+| **All cost of the job**                   | Labor, material, other costs, the cost of extra services and time not on a job.                                 |
+| **Break even price**                      | Where revenue just covers all cost. Profit is zero at this price.                                               |
+| **Break even units**                      | Units needed to win back setup and other fixed costs.                                                           |
+| **Lowest price worth taking**             | Covers labor, material and other costs, before time not on a job. Under this, say no.                           |
+| **Cost per unit**                         | All cost divided by the units, split by kind.                                                                   |
 
 **Time not on a job** is filled from your last 90 days, or 0 if your workspace does not spread it.
 
@@ -50,14 +50,14 @@ The grid **If the crew is slower or faster** shows each pace from 20% under the 
 
 ## Save, compare and turn into a job
 
-| Button | What it does |
-| --- | --- |
-| **Save scenario** | Saves the numbers under the **Scenario name**, like "Holiday kit at 40 an hour". |
-| **Save as new** | Saves a copy of an open scenario. |
-| **Scenarios** | Opens **Saved scenarios**. Each one has a status: **Draft**, **Sent to the client**, **Won** or **Lost**. |
-| **Compare** | **Compare two scenarios** side by side. The last column is the second less the first. |
+| Button                     | What it does                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Save scenario**          | Saves the numbers under the **Scenario name**, like "Holiday kit at 40 an hour".                                       |
+| **Save as new**            | Saves a copy of an open scenario.                                                                                      |
+| **Scenarios**              | Opens **Saved scenarios**. Each one has a status: **Draft**, **Sent to the client**, **Won** or **Lost**.              |
+| **Compare**                | **Compare two scenarios** side by side. The last column is the second less the first.                                  |
 | **Create a job from this** | The price, pace, crew and costs become a new planned job and its quote, so plan vs actual starts from what you quoted. |
-| **Start over** | Clears the form. |
+| **Start over**             | Clears the form.                                                                                                       |
 
 ## Test a what if on a real job
 

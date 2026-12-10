@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { PlanBanner, type PlanBannerNotice } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
 import { PRODUCT_NAME } from '@/config/brand';
@@ -74,16 +75,11 @@ function Logo() {
   );
 }
 
-/** Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6); dev defaults match the dev ports. */
-const APP_URLS = {
-  portal: process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300',
-  crm: process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
-} as const;
+/**
+ * Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6). A production build with a missing
+ * variable points at the real domains, never localhost (fix list F-70).
+ */
+const APP_URLS = appOriginsFromEnv();
 
 type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
@@ -98,6 +94,8 @@ export interface ShellPlan {
   readonly addHrefs: Readonly<Record<ProductId, string>>;
   /** Set when the plan has no room for one more warehouse: the sentence with the price, and the link. */
   readonly warehouseLimit?: { readonly message: string; readonly planUrl: string } | null;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
 }
 
 const ShellPlanContext = React.createContext<ShellPlan | null>(null);
@@ -111,7 +109,11 @@ export function useShellPlan(): ShellPlan | null {
  * WMS screens that are a form from the first pixel: every "new" screen (orders, returns, receipts,
  * products, workflows, billing forms, printouts) and the file import screens.
  */
-const WMS_WRITE_PATHS: readonly (string | RegExp)[] = [/\/new$/, /^\/imports\/[^/]+$/, /^\/receiving\/import$/];
+const WMS_WRITE_PATHS: readonly (string | RegExp)[] = [
+  /\/new$/,
+  /^\/imports\/[^/]+$/,
+  /^\/receiving\/import$/,
+];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). The WMS has hundreds of create
@@ -202,7 +204,7 @@ function TopBar({
             urls={APP_URLS}
             entitled={entitledApps}
             planBadges={plan?.badges}
-            addHref={plan ? (app) => (app === 'portal' ? `${APP_URLS.portal}/billing/plan` : plan.addHrefs[app]) : undefined}
+            warehouseOnly={plan?.warehouseOnly ?? false}
           />
           <UserMenu />
         </div>
@@ -244,7 +246,14 @@ export function AppShell({
   readonly permissions: readonly string[];
   readonly initialContext?: InitialShellContext | null;
   readonly activeApps?: readonly string[] | null;
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
+  readonly entitledApps?: {
+    readonly crm: boolean;
+    readonly wms: boolean;
+    readonly projects: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   readonly passwordChange?: 'reset' | 'expired' | null;
   readonly idleMinutes?: number | null;
   /** The organization whose warehouse is open, and the others the user can switch to. */
@@ -263,28 +272,28 @@ export function AppShell({
       entitledApps={entitledApps}
     >
       <ShellPlanContext.Provider value={plan ?? null}>
-      <PreferencesBoundary>
-        <div className="flex min-h-screen flex-col">
-          <a
-            href="#main-content"
-            className="sr-only z-50 rounded bg-surface px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-          >
-            Skip to content
-          </a>
-          <TopBar org={org} orgs={orgs} plan={plan} />
-          {/* Trial, payment and view only notices: above the page, never over content. */}
-          <PlanBanner notice={plan?.notice ?? null} dismissible className="print:hidden" />
-          <PlanViewOnly plan={plan} />
-          {/* lg:pr-6 reserves a gutter as wide as the fixed (w-6) "Feedback" side tab so it never covers grid action columns. */}
-          <main id="main-content" className="flex min-h-0 flex-1 flex-col lg:pr-6 print:pr-0">
-            <SetupCallout />
-            <PasswordChangeGate reason={passwordChange}>
-              <PlanPage plan={plan}>{children}</PlanPage>
-            </PasswordChangeGate>
-          </main>
-          <IdleSignOut minutes={idleMinutes} />
-        </div>
-      </PreferencesBoundary>
+        <PreferencesBoundary>
+          <div className="flex min-h-screen flex-col">
+            <a
+              href="#main-content"
+              className="sr-only z-50 rounded bg-surface px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+            >
+              Skip to content
+            </a>
+            <TopBar org={org} orgs={orgs} plan={plan} />
+            {/* Trial, payment and view only notices: above the page, never over content. */}
+            <PlanBanner notice={plan?.notice ?? null} dismissible className="print:hidden" />
+            <PlanViewOnly plan={plan} />
+            {/* lg:pr-6 reserves a gutter as wide as the fixed (w-6) "Feedback" side tab so it never covers grid action columns. */}
+            <main id="main-content" className="flex min-h-0 flex-1 flex-col lg:pr-6 print:pr-0">
+              <SetupCallout />
+              <PasswordChangeGate reason={passwordChange}>
+                <PlanPage plan={plan}>{children}</PlanPage>
+              </PasswordChangeGate>
+            </main>
+            <IdleSignOut minutes={idleMinutes} />
+          </div>
+        </PreferencesBoundary>
       </ShellPlanContext.Provider>
     </ShellProvider>
   );

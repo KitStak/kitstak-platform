@@ -2,13 +2,35 @@
 /** Admin → Audit log: filterable, paginated, append-only security trail with CSV export. */
 import { Fragment, useDeferredValue, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, Download } from 'lucide-react';
-import { Avatar, Badge, Button, DatePicker, EmptyState, SearchInput, Select, cn, toast } from '@/components/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  DatePicker,
+  EmptyState,
+  SearchInput,
+  Select,
+  cn,
+  toast,
+} from '@/components/ui';
 import { toastError, useMembers, useOrgId } from '@/lib/hooks';
-import { AUDIT_CATEGORIES, type AdminAuditEntryDto, type AuditCategory } from '@/server/services/admin-contracts';
+import {
+  AUDIT_CATEGORIES,
+  type AdminAuditEntryDto,
+  type AuditCategory,
+} from '@/server/services/admin-contracts';
 import { describeAuditAction, humanizeAuditDetails, parseUserAgent } from '@/server/services/admin-policy';
 import { downloadCsv, useAdminAudit, type AuditFilters } from '../api';
 import { formatDateTime, formatIp, relativeTime } from '../format';
-import { ErrorPanel, SectionHeader, SettingsCard, TABLE_CELL, TABLE_HEAD, TABLE_ROW, TableSkeleton } from '../ui';
+import {
+  ErrorPanel,
+  SectionHeader,
+  SettingsCard,
+  TABLE_CELL,
+  TABLE_HEAD,
+  TABLE_ROW,
+  TableSkeleton,
+} from '../ui';
 
 const CATEGORY_LABEL: Readonly<Record<AuditCategory, string>> = {
   auth: 'Sign-in & access',
@@ -153,7 +175,13 @@ export function AuditSection() {
         title="Audit log"
         description="Entries can’t be edited or removed."
         actions={
-          <Button variant="secondary" leadingIcon={<Download aria-hidden />} loading={exporting} onClick={() => void exportCsv()} data-testid="audit-export">
+          <Button
+            variant="secondary"
+            leadingIcon={<Download aria-hidden />}
+            loading={exporting}
+            onClick={() => void exportCsv()}
+            data-testid="audit-export"
+          >
             Export CSV
           </Button>
         }
@@ -174,14 +202,20 @@ export function AuditSection() {
               className="w-[calc(50%-4px)] sm:w-44"
               value={category}
               onValueChange={setCategory}
-              options={[{ value: ANY, label: 'All events' }, ...AUDIT_CATEGORIES.map((key) => ({ value: key, label: CATEGORY_LABEL[key] }))]}
+              options={[
+                { value: ANY, label: 'All events' },
+                ...AUDIT_CATEGORIES.map((key) => ({ value: key, label: CATEGORY_LABEL[key] })),
+              ]}
             />
             <Select
               aria-label="Filter by person"
               className="w-[calc(50%-4px)] sm:w-40"
               value={actorId}
               onValueChange={setActorId}
-              options={[{ value: ANY, label: 'Anyone' }, ...(members.data ?? []).map((entry) => ({ value: entry.userId, label: entry.name }))]}
+              options={[
+                { value: ANY, label: 'Anyone' },
+                ...(members.data ?? []).map((entry) => ({ value: entry.userId, label: entry.name })),
+              ]}
             />
             <Select
               aria-label="Date range"
@@ -229,18 +263,38 @@ export function AuditSection() {
             size="sm"
             illustration="search"
             title={active ? 'No events match these filters' : 'No events yet'}
-            description={active ? 'Widen the date range or clear a filter.' : 'Security-relevant actions will appear here as they happen.'}
-            actions={active ? <Button variant="secondary" size="sm" onClick={reset}>Clear filters</Button> : undefined}
+            description={
+              active
+                ? 'Widen the date range or clear a filter.'
+                : 'Security-relevant actions will appear here as they happen.'
+            }
+            actions={
+              active ? (
+                <Button variant="secondary" size="sm" onClick={reset}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
-          <div className={cn('overflow-x-auto transition-opacity', audit.isFetching && !audit.isFetchingNextPage && 'opacity-70')} aria-busy={audit.isFetching || undefined}>
+          <div
+            className={cn(
+              'overflow-x-auto transition-opacity',
+              audit.isFetching && !audit.isFetchingNextPage && 'opacity-70',
+            )}
+            aria-busy={audit.isFetching || undefined}
+          >
             <table className="w-full min-w-[720px] text-base" data-testid="audit-table">
               <thead className="border-b border-border-subtle bg-sunken/60">
                 <tr>
                   <th className={cn(TABLE_HEAD, 'w-8 pr-0')}>
                     <span className="sr-only">Details</span>
                   </th>
-                  <th scope="col" aria-sort={order === 'desc' ? 'descending' : 'ascending'} className={TABLE_HEAD}>
+                  <th
+                    scope="col"
+                    aria-sort={order === 'desc' ? 'descending' : 'ascending'}
+                    className={TABLE_HEAD}
+                  >
                     <button
                       type="button"
                       onClick={() => setOrder(order === 'desc' ? 'asc' : 'desc')}
@@ -248,8 +302,14 @@ export function AuditSection() {
                       className="-mx-1.5 inline-flex h-7 items-center gap-1 rounded-sm px-1.5 text-fg transition-colors duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus active:bg-pressed"
                     >
                       When
-                      {order === 'desc' ? <ArrowDown aria-hidden className="size-3.5" /> : <ArrowUp aria-hidden className="size-3.5" />}
-                      <span className="sr-only">{order === 'desc' ? '(newest first)' : '(oldest first)'}</span>
+                      {order === 'desc' ? (
+                        <ArrowDown aria-hidden className="size-3.5" />
+                      ) : (
+                        <ArrowUp aria-hidden className="size-3.5" />
+                      )}
+                      <span className="sr-only">
+                        {order === 'desc' ? '(newest first)' : '(oldest first)'}
+                      </span>
                     </button>
                   </th>
                   <th className={TABLE_HEAD}>Who</th>
@@ -273,7 +333,12 @@ export function AuditSection() {
         )}
         {audit.hasNextPage ? (
           <div className="flex justify-center border-t border-border-subtle px-5 py-3">
-            <Button variant="secondary" size="sm" loading={audit.isFetchingNextPage} onClick={() => void audit.fetchNextPage()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={audit.isFetchingNextPage}
+              onClick={() => void audit.fetchNextPage()}
+            >
               Load older events
             </Button>
           </div>
@@ -306,7 +371,12 @@ function AuditTarget({ entry }: { readonly entry: AdminAuditEntryDto }) {
 function RawPayload({ entry }: { readonly entry: AdminAuditEntryDto }) {
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(
-    { action: entry.action, targetType: entry.targetType, targetId: entry.targetId, metadata: entry.metadata },
+    {
+      action: entry.action,
+      targetType: entry.targetType,
+      targetId: entry.targetId,
+      metadata: entry.metadata,
+    },
     null,
     2,
   );
@@ -321,9 +391,15 @@ function RawPayload({ entry }: { readonly entry: AdminAuditEntryDto }) {
     }
   };
   return (
-    <details className="group/raw mt-3 rounded-md border border-border-subtle bg-panel" data-testid="audit-raw">
+    <details
+      className="group/raw mt-3 rounded-md border border-border-subtle bg-panel"
+      data-testid="audit-raw"
+    >
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-fg-secondary hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-        <ChevronRight aria-hidden className="size-3.5 transition-transform duration-[var(--duration-fast)] group-open/raw:rotate-90" />
+        <ChevronRight
+          aria-hidden
+          className="size-3.5 transition-transform duration-[var(--duration-fast)] group-open/raw:rotate-90"
+        />
         Raw payload
       </summary>
       <div className="relative border-t border-border-subtle">
@@ -336,17 +412,32 @@ function RawPayload({ entry }: { readonly entry: AdminAuditEntryDto }) {
         >
           {copied ? 'Copied' : 'Copy'}
         </Button>
-        <pre className="max-h-72 overflow-auto px-3 py-2.5 pr-24 font-mono text-xs leading-relaxed text-fg">{json}</pre>
+        <pre className="max-h-72 overflow-auto px-3 py-2.5 pr-24 font-mono text-xs leading-relaxed text-fg">
+          {json}
+        </pre>
       </div>
     </details>
   );
 }
 
-function AuditRow({ entry, open, onToggle }: { readonly entry: AdminAuditEntryDto; readonly open: boolean; readonly onToggle: () => void }) {
+function AuditRow({
+  entry,
+  open,
+  onToggle,
+}: {
+  readonly entry: AdminAuditEntryDto;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
   const details = humanizeAuditDetails(entry.metadata);
   return (
     <Fragment>
-      <tr className={cn(TABLE_ROW, 'cursor-pointer', open && 'bg-hover')} onClick={onToggle} data-testid="audit-row" data-action={entry.action}>
+      <tr
+        className={cn(TABLE_ROW, 'cursor-pointer', open && 'bg-hover')}
+        onClick={onToggle}
+        data-testid="audit-row"
+        data-action={entry.action}
+      >
         <td className={cn(TABLE_CELL, 'w-8 pr-0')}>
           <button
             type="button"
@@ -358,10 +449,19 @@ function AuditRow({ entry, open, onToggle }: { readonly entry: AdminAuditEntryDt
             }}
             className="inline-flex size-6 items-center justify-center rounded-sm text-icon hover:bg-pressed hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-focus"
           >
-            <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-[var(--duration-fast)]', open && 'rotate-90')} />
+            <ChevronRight
+              aria-hidden
+              className={cn(
+                'size-4 transition-transform duration-[var(--duration-fast)]',
+                open && 'rotate-90',
+              )}
+            />
           </button>
         </td>
-        <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')} title={formatDateTime(entry.createdAt)}>
+        <td
+          className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')}
+          title={formatDateTime(entry.createdAt)}
+        >
           <span className="block text-fg">{relativeTime(entry.createdAt)}</span>
           <span className="block text-xs text-fg-muted">{formatDateTime(entry.createdAt)}</span>
         </td>
@@ -381,10 +481,15 @@ function AuditRow({ entry, open, onToggle }: { readonly entry: AdminAuditEntryDt
             <code className="font-mono text-2xs text-fg-muted">{entry.action}</code>
           </span>
         </td>
-        <td className={cn(TABLE_CELL, 'hidden max-w-[240px] text-sm lg:table-cell')} data-testid="audit-target">
+        <td
+          className={cn(TABLE_CELL, 'hidden max-w-[240px] text-sm lg:table-cell')}
+          data-testid="audit-target"
+        >
           <AuditTarget entry={entry} />
         </td>
-        <td className={cn(TABLE_CELL, 'hidden font-mono text-xs text-fg-secondary 2xl:table-cell')}>{formatIp(entry.ipAddress)}</td>
+        <td className={cn(TABLE_CELL, 'hidden font-mono text-xs text-fg-secondary 2xl:table-cell')}>
+          {formatIp(entry.ipAddress)}
+        </td>
       </tr>
       {open ? (
         <tr className="border-b border-border-subtle bg-sunken/50" data-testid="audit-details">
@@ -405,7 +510,9 @@ function AuditRow({ entry, open, onToggle }: { readonly entry: AdminAuditEntryDt
               <dd className="font-mono text-xs text-fg">{formatIp(entry.ipAddress)}</dd>
               <dt className="text-fg-muted">Device</dt>
               <dd className="text-fg" title={entry.userAgent ?? undefined}>
-                {entry.userAgent ? `${parseUserAgent(entry.userAgent).browser} on ${parseUserAgent(entry.userAgent).os}` : 'None'}
+                {entry.userAgent
+                  ? `${parseUserAgent(entry.userAgent).browser} on ${parseUserAgent(entry.userAgent).os}`
+                  : 'None'}
               </dd>
               {details.map((row) => (
                 <Fragment key={row.key}>

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  indexAt,
-  SETUP_LOADERS,
-  SETUP_MESSAGES,
-  shuffled,
-} from '@/lib/warehouse-setup-loader-model';
+import { indexAt, SETUP_LOADERS, SETUP_MESSAGES, shuffled } from '@/lib/warehouse-setup-loader-model';
 
 describe('warehouse setup loader content', () => {
   it('has thirty distinct warehouse chores', () => {

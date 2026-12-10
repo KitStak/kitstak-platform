@@ -97,7 +97,12 @@ export function invoiceIdOf(data: Readonly<Record<string, unknown>>): string | n
 
 /** 'YYYY-MM-DD' of a moment in a time zone. The key rows are grouped by. */
 export function dayKey(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
@@ -107,7 +112,12 @@ export function dayLabel(date: Date, now: Date, timeZone: string): string {
   const key = dayKey(date, timeZone);
   if (key === dayKey(now, timeZone)) return 'Today';
   if (key === dayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000), timeZone)) return 'Yesterday';
-  return new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
 }
 
 /** '3:42 PM'. */
@@ -160,7 +170,13 @@ export function foldRepeats(items: readonly ActivityItem[]): ActivityRow[] {
   const rows: ActivityRow[] = [];
   for (const item of items) {
     const last = rows[rows.length - 1];
-    if (last && REPEATABLE.has(item.action) && last.action === item.action && last.summary === item.summary && last.actorLabel === item.actorLabel) {
+    if (
+      last &&
+      REPEATABLE.has(item.action) &&
+      last.action === item.action &&
+      last.summary === item.summary &&
+      last.actorLabel === item.actorLabel
+    ) {
       rows[rows.length - 1] = { ...last, times: last.times + 1 };
     } else {
       rows.push({ ...item, times: 1 });
@@ -178,6 +194,9 @@ export function csvCell(value: string): string {
 export const EMPTY_COPY: Readonly<Record<ActivityFilter, { title: string; body: string }>> = {
   all: { title: 'Nothing here yet.', body: 'Billing events will show up as they happen.' },
   payments: { title: 'No payments yet.', body: 'Payments, failed tries and card changes will show up here.' },
-  plan: { title: 'No plan changes yet.', body: 'Trials, plan changes, pauses and cancels will show up here.' },
+  plan: {
+    title: 'No plan changes yet.',
+    body: 'Trials, plan changes, pauses and cancels will show up here.',
+  },
   emails: { title: 'No emails yet.', body: 'Every billing email we send will be listed here.' },
 };

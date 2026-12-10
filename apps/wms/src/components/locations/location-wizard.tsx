@@ -22,13 +22,18 @@ import {
   VOLUME_UNITS,
 } from '@/lib/enums';
 import { ERROR_TOAST_MS, withSavedOption } from '@/lib/grid-defs/facility/common';
+import { formatPackQty } from '@/lib/pack-qty';
 import {
+  capacityUnit,
   LOCATION_INFO_DEFAULTS,
+  LOCATION_OPTIONAL_SECTIONS,
   LOCATION_RULES,
   locationRecordToInfo,
   locationInfoSchema,
+  locationSectionInUse,
   REPLENISHMENT_TYPES,
   type LocationInfoInput,
+  type LocationOptionalSection,
 } from '@/lib/grid-defs/facility/locations';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -138,6 +143,24 @@ function InformationStep({
   const code = form.watch('info.code');
   const groupOptions = withSavedOption(groups.options, saved?.group, form.watch('info.locationGroupId'));
   const zoneOptions = withSavedOption(zones.options, saved?.zone, form.watch('info.locationZoneId'));
+  // Rarely used fields start collapsed. A section opens when it holds a value or a field has an error.
+  const [inUse] = React.useState(() => {
+    const values = form.getValues();
+    const customSet = Object.values(values.customFields ?? {}).some(
+      (v) => v !== null && v !== '' && v !== false,
+    );
+    return {
+      capacity: locationSectionInUse('capacity', values.info),
+      dimensions: locationSectionInUse('dimensions', values.info),
+      other: locationSectionInUse('other', values.info) || customSet,
+    };
+  });
+  const infoErrors = (form.formState.errors.info ?? {}) as Record<string, unknown>;
+  const sectionProps = (section: LocationOptionalSection) => ({
+    collapsible: true,
+    defaultOpen: inUse[section],
+    forceOpen: LOCATION_OPTIONAL_SECTIONS[section].some((f) => Boolean(infoErrors[f])),
+  });
   return (
     <div className="flex flex-col gap-5">
       <FormSection title="Identity and placement">
@@ -206,6 +229,10 @@ function InformationStep({
             max={999999}
             info="Pick-path sequence: lower numbers are visited first"
           />
+        </FormGrid>
+      </FormSection>
+      <FormSection title="Capacity limits" {...sectionProps('capacity')}>
+        <FormGrid>
           <SelectField<F>
             name="info.capacityType"
             label="Location capacity type"
@@ -214,14 +241,14 @@ function InformationStep({
           />
           <NumberField<F>
             name="info.maxCapacityQty"
-            label="Maximum capacity quantity"
+            label={`Maximum capacity quantity${capacityUnit(capacityType ?? 'None') ? ` (${capacityUnit(capacityType ?? 'None')})` : ''}`}
             disabled={capacityType === 'None'}
             required={capacityType !== 'None'}
           />
           <NumberField<F> name="info.maxSkuQty" label="Maximum SKU quantity" nullable max={10000} />
         </FormGrid>
       </FormSection>
-      <FormSection title="Dimensions" collapsible>
+      <FormSection title="Dimensions" {...sectionProps('dimensions')}>
         <FormGrid columns={3}>
           <TextInput<F> name="info.mezzanine" label="Mezzanine" maxLength={100} />
           <TextInput<F> name="info.aisle" label="Aisle" maxLength={40} />
@@ -247,7 +274,7 @@ function InformationStep({
           <NumberField<F> name="info.volume" label="Volume" decimals={5} />
         </FormGrid>
       </FormSection>
-      <FormSection title="Other information" collapsible>
+      <FormSection title="Other information" {...sectionProps('other')}>
         <FormGrid>
           <TextInput<F>
             name="info.displayMember"
@@ -401,8 +428,8 @@ function ProductCapacityStep({ form }: { readonly form: UseFormReturn<F> }) {
           { label: 'Product', render: (r) => <span className="font-medium">{r.sku ?? 'None'}</span> },
           { label: 'Client', render: (r) => r.clientName ?? 'None' },
           { label: 'Pack type', render: (r) => r.packType },
-          { label: 'Min qty', render: (r) => r.minQty, align: 'right' },
-          { label: 'Max qty', render: (r) => r.maxQty, align: 'right' },
+          { label: 'Min qty', render: (r) => formatPackQty(r.minQty ?? 0, r.packType), align: 'right' },
+          { label: 'Max qty', render: (r) => formatPackQty(r.maxQty ?? 0, r.packType), align: 'right' },
         ]}
         onAdd={() => setEditing('new')}
         addLabel="Add capacity"

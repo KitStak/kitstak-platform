@@ -23,7 +23,16 @@ interface Row {
 }
 
 let nextKey = 1;
-const blank = (): Row => ({ key: nextKey++, firstName: '', lastName: '', phone: '', email: '', agencyRef: '', startDate: '', language: 'en' });
+const blank = (): Row => ({
+  key: nextKey++,
+  firstName: '',
+  lastName: '',
+  phone: '',
+  email: '',
+  agencyRef: '',
+  startDate: '',
+  language: 'en',
+});
 const CHUNK = 50;
 
 /** Rows pasted from a spreadsheet: first name, last name, phone, email, agency id, start date, language. A header row is skipped. */
@@ -44,14 +53,25 @@ export function rowsFromPaste(text: string): Row[] {
     }));
 }
 
-export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { readonly token: string; readonly siteName: string; readonly agencyName: string; readonly remaining: number }) {
+export function AgencyJoinForm({
+  token,
+  siteName,
+  agencyName,
+  remaining,
+}: {
+  readonly token: string;
+  readonly siteName: string;
+  readonly agencyName: string;
+  readonly remaining: number;
+}) {
   const [rows, setRows] = useState<Row[]>(() => [blank(), blank(), blank()]);
   const [paste, setPaste] = useState('');
   const [showPaste, setShowPaste] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<number | null>(null);
-  const update = (key: number, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const update = (key: number, patch: Partial<Row>) =>
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   const filled = rows.filter((row) => row.firstName.trim() || row.lastName.trim());
 
   const submit = async () => {
@@ -79,16 +99,33 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
         }
         startDate = read.value;
       }
-      out.push({ firstName: row.firstName, lastName: row.lastName, phone: row.phone || null, email: row.email || null, agencyRef: row.agencyRef || null, startDate, language: row.language });
+      out.push({
+        firstName: row.firstName,
+        lastName: row.lastName,
+        phone: row.phone || null,
+        email: row.email || null,
+        agencyRef: row.agencyRef || null,
+        startDate,
+        language: row.language,
+      });
     }
     setSending(true);
     let total = 0;
     try {
       for (let at = 0; at < out.length; at += CHUNK) {
-        const response = await fetch(`/api/v1/agency/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rows: out.slice(at, at + CHUNK) }) });
-        const body = (await response.json().catch(() => null)) as { data?: { received: number }; error?: { message: string } } | null;
+        const response = await fetch(`/api/v1/agency/${encodeURIComponent(token)}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ rows: out.slice(at, at + CHUNK) }),
+        });
+        const body = (await response.json().catch(() => null)) as {
+          data?: { received: number };
+          error?: { message: string };
+        } | null;
         if (!response.ok || !body?.data) {
-          setError(`${total > 0 ? `${total} people were sent. ` : ''}${body?.error?.message ?? 'That did not send. Try again.'}`);
+          setError(
+            `${total > 0 ? `${total} people were sent. ` : ''}${body?.error?.message ?? 'That did not send. Try again.'}`,
+          );
           return;
         }
         total += body.data.received;
@@ -101,8 +138,19 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
     }
   };
 
-  const cell = (row: Row, key: keyof Omit<Row, 'key' | 'language'>, label: string, extra: { type?: string; placeholder?: string } = {}) => (
-    <Input aria-label={label} type={extra.type ?? 'text'} placeholder={extra.placeholder} value={row[key]} onChange={(event) => update(row.key, { [key]: event.target.value })} />
+  const cell = (
+    row: Row,
+    key: keyof Omit<Row, 'key' | 'language'>,
+    label: string,
+    extra: { type?: string; placeholder?: string } = {},
+  ) => (
+    <Input
+      aria-label={label}
+      type={extra.type ?? 'text'}
+      placeholder={extra.placeholder}
+      value={row[key]}
+      onChange={(event) => update(row.key, { [key]: event.target.value })}
+    />
   );
 
   return (
@@ -115,17 +163,23 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
           <div>
             <h1 className="text-2xl font-semibold text-fg">Send your people to {siteName}</h1>
             <p className="text-sm text-fg-secondary">
-              For {agencyName}. One row per person. This link takes up to {remaining} more {remaining === 1 ? 'person' : 'people'}.
+              For {agencyName}. One row per person. This link takes up to {remaining} more{' '}
+              {remaining === 1 ? 'person' : 'people'}.
             </p>
           </div>
         </header>
         {sent !== null ? (
-          <div className="rounded-2xl border border-border-subtle bg-panel p-8 text-center" data-testid="join-sent">
+          <div
+            className="rounded-2xl border border-border-subtle bg-panel p-8 text-center"
+            data-testid="join-sent"
+          >
             <CheckCircle2 aria-hidden className="mx-auto size-10 text-success" />
             <h2 className="mt-3 text-xl font-semibold text-fg">
               Thank you. {sent} {sent === 1 ? 'person was' : 'people were'} sent.
             </h2>
-            <p className="mt-1 text-base text-fg-secondary">The site checks them and adds them. You can close this page.</p>
+            <p className="mt-1 text-base text-fg-secondary">
+              The site checks them and adds them. You can close this page.
+            </p>
             <Button
               className="mt-4"
               variant="secondary"
@@ -140,23 +194,46 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
         ) : (
           <section className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-panel p-4">
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setRows((current) => [...current, blank()])}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<Plus aria-hidden />}
+                onClick={() => setRows((current) => [...current, blank()])}
+              >
                 Add a row
               </Button>
-              <Button variant="secondary" size="sm" leadingIcon={<ClipboardPaste aria-hidden />} onClick={() => setShowPaste((open) => !open)} data-testid="join-paste-toggle">
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<ClipboardPaste aria-hidden />}
+                onClick={() => setShowPaste((open) => !open)}
+                data-testid="join-paste-toggle"
+              >
                 Paste from a spreadsheet
               </Button>
             </div>
             {showPaste ? (
               <div className="flex flex-col gap-2 rounded-lg bg-sunken p-3">
-                <p className="text-sm text-fg-secondary">Copy the rows from your spreadsheet in this order: first name, last name, phone, email, agency id, start date, language. Then paste them here.</p>
-                <Textarea aria-label="Rows from a spreadsheet" rows={5} value={paste} onChange={(event) => setPaste(event.target.value)} data-testid="join-paste" />
+                <p className="text-sm text-fg-secondary">
+                  Copy the rows from your spreadsheet in this order: first name, last name, phone, email,
+                  agency id, start date, language. Then paste them here.
+                </p>
+                <Textarea
+                  aria-label="Rows from a spreadsheet"
+                  rows={5}
+                  value={paste}
+                  onChange={(event) => setPaste(event.target.value)}
+                  data-testid="join-paste"
+                />
                 <div>
                   <Button
                     size="sm"
                     onClick={() => {
                       const added = rowsFromPaste(paste);
-                      setRows((current) => [...current.filter((row) => row.firstName.trim() || row.lastName.trim()), ...added]);
+                      setRows((current) => [
+                        ...current.filter((row) => row.firstName.trim() || row.lastName.trim()),
+                        ...added,
+                      ]);
                       setPaste('');
                       setShowPaste(false);
                     }}
@@ -189,12 +266,35 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
                       <td className="px-1">{cell(row, 'phone', 'Phone', { type: 'tel' })}</td>
                       <td className="px-1">{cell(row, 'email', 'Email', { type: 'email' })}</td>
                       <td className="px-1">{cell(row, 'agencyRef', 'Your id for them')}</td>
-                      <td className="px-1">{cell(row, 'startDate', 'Start date', { placeholder: '2026-12-01' })}</td>
+                      <td className="px-1">
+                        {cell(row, 'startDate', 'Start date', { placeholder: '2026-12-01' })}
+                      </td>
                       <td className="w-32 px-1">
-                        <Select aria-label="Language" value={row.language} onValueChange={(value) => update(row.key, { language: value === 'es' ? 'es' : 'en' })} options={[{ value: 'en', label: 'English' }, { value: 'es', label: 'Spanish' }]} />
+                        <Select
+                          aria-label="Language"
+                          value={row.language}
+                          onValueChange={(value) =>
+                            update(row.key, { language: value === 'es' ? 'es' : 'en' })
+                          }
+                          options={[
+                            { value: 'en', label: 'English' },
+                            { value: 'es', label: 'Spanish' },
+                          ]}
+                        />
                       </td>
                       <td className="px-1">
-                        <IconButton label="Remove this row" icon={<Trash2 aria-hidden />} size="sm" onClick={() => setRows((current) => (current.length > 1 ? current.filter((entry) => entry.key !== row.key) : [blank()]))} />
+                        <IconButton
+                          label="Remove this row"
+                          icon={<Trash2 aria-hidden />}
+                          size="sm"
+                          onClick={() =>
+                            setRows((current) =>
+                              current.length > 1
+                                ? current.filter((entry) => entry.key !== row.key)
+                                : [blank()],
+                            )
+                          }
+                        />
                       </td>
                     </tr>
                   ))}
@@ -207,8 +307,15 @@ export function AgencyJoinForm({ token, siteName, agencyName, remaining }: { rea
               </p>
             ) : null}
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-fg-muted">We only ask for these fields. Never send tax ids or birth dates here.</p>
-              <Button leadingIcon={<Send aria-hidden />} loading={sending} onClick={() => void submit()} data-testid="join-submit">
+              <p className="text-xs text-fg-muted">
+                We only ask for these fields. Never send tax ids or birth dates here.
+              </p>
+              <Button
+                leadingIcon={<Send aria-hidden />}
+                loading={sending}
+                onClick={() => void submit()}
+                data-testid="join-submit"
+              >
                 Send {filled.length > 0 ? filled.length : ''} {filled.length === 1 ? 'person' : 'people'}
               </Button>
             </div>

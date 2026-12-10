@@ -4,10 +4,24 @@
  * combination of inputs through both resolvers and fails on the first difference.
  */
 import { describe, expect, it } from 'vitest';
-import { PULSE_STATUS_LABELS as BRIDGE_LABELS, PULSE_ROLES as BRIDGE_ROLES } from '../../../../../packages/pulse-bridge/src/types';
-import { parseOrgRole as bridgeParseOrgRole, pulseRoleFromWmsUser as bridgeWmsRole, resolveAccess as bridgeResolve } from '../../../../../packages/pulse-bridge/src/access';
+import {
+  PULSE_STATUS_LABELS as BRIDGE_LABELS,
+  PULSE_ROLES as BRIDGE_ROLES,
+} from '../../../../../packages/pulse-bridge/src/types';
+import {
+  parseOrgRole as bridgeParseOrgRole,
+  pulseRoleFromWmsUser as bridgeWmsRole,
+  resolveAccess as bridgeResolve,
+} from '../../../../../packages/pulse-bridge/src/access';
 import { PULSE_STATUS_LABELS } from '@/lib/constants';
-import { ORG_ROLES, PULSE_ROLES, canPulse, parseOrgRole, type OrgRole, type PulseRole } from '@/lib/permissions';
+import {
+  ORG_ROLES,
+  PULSE_ROLES,
+  canPulse,
+  parseOrgRole,
+  type OrgRole,
+  type PulseRole,
+} from '@/lib/permissions';
 import { pulseRoleFromWmsUser, resolveAccess } from '@/server/domain/access';
 
 describe('bridge parity', () => {
@@ -26,10 +40,20 @@ describe('bridge parity', () => {
         for (const wmsRole of wmsRoles) {
           for (const orgRole of orgRoles) {
             for (const defaultMemberRole of PULSE_ROLES) {
-              const input = { explicit: explicitRole === null ? null : { role: explicitRole, seesMoney }, wmsRole, orgRole, defaultMemberRole };
+              const input = {
+                explicit: explicitRole === null ? null : { role: explicitRole, seesMoney },
+                wmsRole,
+                orgRole,
+                defaultMemberRole,
+              };
               const ours = resolveAccess(input);
               const theirs = bridgeResolve(input);
-              expect({ role: theirs.role, source: theirs.source, seesMoney: theirs.seesMoney, seesWages: theirs.seesWages }).toEqual({
+              expect({
+                role: theirs.role,
+                source: theirs.source,
+                seesMoney: theirs.seesMoney,
+                seesWages: theirs.seesWages,
+              }).toEqual({
                 role: ours.role,
                 source: ours.source,
                 seesMoney: ours.seesMoney,
@@ -50,11 +74,22 @@ describe('bridge parity', () => {
     for (const userType of [null, 'Owner', 'Operation', 'Client', 'owner']) {
       for (const role of [null, 'Admin', 'Manager', 'Operator', 'Viewer', 'other']) {
         for (const isApiUser of [false, true]) {
-          expect(bridgeWmsRole({ userType, role, isApiUser })).toBe(pulseRoleFromWmsUser({ userType, role, isApiUser }));
+          expect(bridgeWmsRole({ userType, role, isApiUser })).toBe(
+            pulseRoleFromWmsUser({ userType, role, isApiUser }),
+          );
         }
       }
     }
-    for (const raw of [null, '', 'owner', 'member,admin', 'deactivated:member', 'guest', 'viewer,member', 'nonsense']) {
+    for (const raw of [
+      null,
+      '',
+      'owner',
+      'member,admin',
+      'deactivated:member',
+      'guest',
+      'viewer,member',
+      'nonsense',
+    ]) {
       expect(bridgeParseOrgRole(raw)).toBe(parseOrgRole(raw));
     }
   });

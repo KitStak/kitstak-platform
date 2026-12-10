@@ -8,6 +8,7 @@
  */
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Box, ClipboardList, FileText, PackageSearch, Plus, Printer, ScanLine, Truck } from 'lucide-react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
@@ -17,16 +18,17 @@ import { Callout } from '@/components/ui/callout';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Switch } from '@/components/ui/switch';
-import { TextField } from '@/components/ui/text-field';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { RailRow, Wizard, WizardRail, WizardSuccess, type WizardStep } from '@/components/ui/wizard';
 import { apiRequest } from '@/lib/api-client';
+import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 import { useFormat } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useApiQuery, type ApiQueryData } from '@/lib/query-client';
@@ -45,8 +47,7 @@ import {
   orderStepSchema,
   RMA_CODE_MAX,
   rmaProgress,
-  selectedUnits,
-  shippingStepSchema,
+  shippingStepSchemaFor,
   type RmaFormValues,
 } from './rma-form';
 
@@ -99,6 +100,20 @@ function useShippable(orderId: string) {
   return { q, order, missing: Boolean(first && 'missing' in first) };
 }
 
+/** "2 Case, 1 Each": the quantities being returned in each line's pack type (F-19). */
+function selectedAmount(lines: RmaFormValues['lines'], order: ShippableOrder | null): string {
+  return formatPackTotals(
+    sumByPack(
+      lines
+        .filter((l) => l.selected)
+        .map((l) => ({
+          packType: order?.lines.find((x) => x.orderLineId === l.orderLineId)?.packType,
+          qty: l.quantity ?? 0,
+        })),
+    ),
+  );
+}
+
 function err(form: UseFormReturn<RmaFormValues>, path: string): string | undefined {
   const state = form.getFieldState(path as never, form.formState) as {
     readonly error?: { readonly message?: string };
@@ -148,7 +163,6 @@ function OrderStep({
   onPick,
   loadError,
   onRetry,
-  manualCode,
 }: {
   readonly form: UseFormReturn<RmaFormValues>;
   readonly order: ShippableOrder | null;
@@ -157,37 +171,12 @@ function OrderStep({
   readonly onPick: () => void;
   readonly loadError: string | null;
   readonly onRetry: () => void;
-  readonly manualCode: boolean;
 }) {
   const error = err(form, 'orderId');
-  const codeError = err(form, 'rmaCode');
-  const rmaCode = useWatch({ control: form.control, name: 'rmaCode' }) ?? '';
   // A click before hydration would be dropped; the button stays disabled (with a spinner) until then.
   const hydrated = useHydrated();
   return (
-    <div className="space-y-4" data-invalid={error || codeError ? 'true' : undefined}>
-      {manualCode ? (
-        <div className="flex max-w-sm flex-col gap-1">
-          <label htmlFor="rma-code" className="text-xs font-medium text-body">
-            RMA code <span className="text-danger">*</span>
-          </label>
-          <TextField
-            id="rma-code"
-            value={rmaCode}
-            maxLength={RMA_CODE_MAX}
-            placeholder="e.g. RMA-1042"
-            invalid={Boolean(codeError)}
-            aria-invalid={Boolean(codeError) || undefined}
-            aria-describedby="rma-code-hint"
-            onChange={(e) =>
-              form.setValue('rmaCode', e.target.value, { shouldDirty: true, shouldValidate: Boolean(codeError) })
-            }
-          />
-          <p id="rma-code-hint" className={codeError ? 'text-xs text-danger' : 'text-2xs text-secondary'}>
-            {codeError ?? 'Settings › Auto code generation keeps RMA codes manual. It must be unique.'}
-          </p>
-        </div>
-      ) : null}
+    <div className="space-y-4" data-invalid={error ? 'true' : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-secondary">
           Returns start from a shipped or delivered order. Each RMA covers one order.
@@ -421,8 +410,15 @@ function ItemsStep({
         </p>
       ) : null}
       <p className="text-xs text-secondary">
-        {selectedUnits({ lines })} unit{selectedUnits({ lines }) === 1 ? '' : 's'} selected. Quantities are
-        capped at shipped minus what is already on other returns.
+        {selectedAmount(lines, order)} selected. Quantities are capped at shipped minus what is already on
+        other returns.
+      </p>
+      <p className="text-xs text-secondary">
+        Missing a return reason? Add it in{' '}
+        <Link href="/settings/data-setup/return-process" className="text-primary hover:underline">
+          Settings &gt; Data setup &gt; Return process
+        </Link>
+        .
       </p>
     </div>
   );
@@ -431,9 +427,12 @@ function ItemsStep({
 function ShippingStep({
   form,
   order,
+  codeManual,
 }: {
   readonly form: UseFormReturn<RmaFormValues>;
   readonly order: ShippableOrder | null;
+  /** Settings › Auto code generation keeps RMA codes manual: the code is required. */
+  readonly codeManual: boolean;
 }) {
   const values = form.watch();
   const labelErrors: LabelErrors = {
@@ -454,8 +453,49 @@ function ShippingStep({
   const noImplicitSubmit = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
   };
+  const codeErr = err(form, 'rmaCode');
   return (
     <div className="space-y-5" onKeyDown={noImplicitSubmit}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="rma-code" className="text-xs font-medium text-body">
+            RMA code
+          </label>
+          <Input
+            id="rma-code"
+            value={values.rmaCode ?? ''}
+            maxLength={RMA_CODE_MAX}
+            placeholder={codeManual ? 'Required' : 'Auto generated'}
+            autoComplete="off"
+            aria-invalid={codeErr ? true : undefined}
+            aria-describedby="rma-code-hint"
+            onChange={(e) =>
+              form.setValue('rmaCode', e.target.value, {
+                shouldDirty: true,
+                shouldValidate: form.formState.submitCount > 0,
+              })
+            }
+          />
+          <p id="rma-code-hint" className={`text-2xs ${codeErr ? 'text-danger' : 'text-secondary'}`}>
+            {codeErr ??
+              (codeManual
+                ? "Type the RMA code, e.g. the client's own return number. RMA codes are set to manual in Settings."
+                : "Optional. Type the client's own return number, or leave blank for the next RMA code.")}
+          </p>
+        </div>
+        <div className="flex flex-col justify-center">
+          <Switch
+            checked={values.restock !== false}
+            onCheckedChange={(c) => form.setValue('restock', c, { shouldDirty: true })}
+            label="Restock when received"
+            description={
+              values.restock === false
+                ? 'The Return Station starts each item as Quarantine, held for inspection.'
+                : 'The Return Station starts each item as Restock. It can still be changed per item.'
+            }
+          />
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
           <label htmlFor="rma-expected" className="text-xs font-medium text-body">
@@ -567,6 +607,10 @@ export function RmaCreatePage() {
   const router = useRouter();
   const params = useSearchParams();
   const invalidate = useInvalidateReturns();
+  const codeMode = useApiQuery<{ manual: boolean }>(['rma-code-mode'], '/api/returns/code-mode', {
+    staleTime: 0,
+  });
+  const codeManual = codeMode.data?.data.manual === true;
   const fmt = useFormat();
   const presetIds = React.useMemo(
     () =>
@@ -586,11 +630,6 @@ export function RmaCreatePage() {
   const reasonState = useLookupState('return_reason', order?.clientId);
   const reasons = reasonState.options;
   const reasonsLoading = reasonState.loading;
-  // Null code: Settings › Auto code generation keeps RMA codes manual, so step 1 asks for one.
-  const nextCode = useApiQuery<{ code: string | null }>(['rma-next-code'], '/api/returns/next-code', {
-    staleTime: 0,
-  });
-  const manualCode = nextCode.data?.data.code === null;
   const [railEl, setRailEl] = React.useState<HTMLElement | null>(null);
   /** Furthest step reached (the ring moves forward with the steps and never shows 100% early). */
   const [reached, setReached] = React.useState(0);
@@ -625,21 +664,26 @@ export function RmaCreatePage() {
           orderEligible: Boolean(order?.eligible),
           reachedStep: reached,
           orderState,
+          codeRequired: codeManual,
         });
         return (
           <WizardRail title="Return summary" percent={p.percent} statusLabel={p.label}>
+            <RailRow label="RMA code">
+              {v.rmaCode?.trim() || (codeManual ? 'None' : 'Auto generated')}
+            </RailRow>
             <RailRow label="Order">
               {order?.code ?? (q.isFetching && v.orderId ? 'Loading…' : 'None')}
             </RailRow>
             <RailRow label="Customer">{order?.customerName ?? 'None'}</RailRow>
             <RailRow label="Lines">{(v.lines ?? []).filter((l) => l.selected).length}</RailRow>
-            <RailRow label="Units">{selectedUnits({ lines: v.lines ?? [] })}</RailRow>
+            <RailRow label="Quantity">{selectedAmount(v.lines ?? [], order)}</RailRow>
             <RailRow label="Expected">
               {v.expectedReturnDate ? fmt.date(localDateFromIso(v.expectedReturnDate)) : 'None'}
             </RailRow>
             <RailRow label="Return address">
               {order?.returnAddresses?.find((a) => a.id === v.returnAddressId)?.label ?? 'Warehouse'}
             </RailRow>
+            <RailRow label="When received">{v.restock === false ? 'Hold for inspection' : 'Restock'}</RailRow>
             <RailRow label="Return label">
               {v.createLabel
                 ? 'Create now'
@@ -659,7 +703,7 @@ export function RmaCreatePage() {
         key: 'order',
         label: 'Order',
         icon: ClipboardList,
-        schema: orderStepSchema(order, manualCode),
+        schema: orderStepSchema(order),
         canProceed: () =>
           !orderId
             ? 'Choose a shipped order'
@@ -682,7 +726,6 @@ export function RmaCreatePage() {
                 onPick={() => setPicking(true)}
                 loadError={q.error ? errorText(q.error) : null}
                 onRetry={() => void q.refetch()}
-                manualCode={manualCode}
               />
               {rail(form, 0)}
             </>
@@ -707,17 +750,17 @@ export function RmaCreatePage() {
         key: 'shipping',
         label: 'Return shipping',
         icon: Truck,
-        schema: shippingStepSchema,
+        schema: shippingStepSchemaFor(codeManual),
         render: ({ form }) => (
           <>
-            <ShippingStep form={form} order={order} />
+            <ShippingStep form={form} order={order} codeManual={codeManual} />
             {rail(form, 2)}
           </>
         ),
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps -- rail() reads railEl / reached / order, all listed
     ],
-    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached, manualCode],
+    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached, codeManual],
   );
 
   const complete = async (values: RmaFormValues) => {
@@ -765,8 +808,9 @@ export function RmaCreatePage() {
             key={`${presetIds.join(',')}:${run}`}
             steps={steps}
             defaultValues={{
-              rmaCode: '',
               orderId,
+              rmaCode: '',
+              restock: true,
               lines: [],
               expectedReturnDate: null,
               note: '',

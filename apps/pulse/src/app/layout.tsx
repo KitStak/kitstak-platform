@@ -5,15 +5,17 @@ import { NONCE_HEADER } from '@/server/http/csp';
 import { Providers } from './providers';
 import { ThemeScript } from './theme-script';
 import '@/styles/globals.css';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 
-/** Sibling-app origins for the cross-app theme handoff; dev defaults match the dev ports. */
+/** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
+const APP_ORIGINS = appOriginsFromEnv();
 const SIBLING_APP_URLS = [
-  process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300',
-  process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
+  APP_ORIGINS.portal,
+  APP_ORIGINS.crm,
+  APP_ORIGINS.wms,
+  APP_ORIGINS.projects,
+  APP_ORIGINS.crew,
+  APP_ORIGINS.ledger,
 ];
 
 /* KitStak type: Inter for all UI text and headings (same face as Portal, CRM, WMS and Projects). */
@@ -21,7 +23,8 @@ const inter = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'sw
 
 export const metadata: Metadata = {
   title: { default: 'KitStak Pulse', template: '%s · KitStak Pulse' },
-  description: 'KitStak Pulse: profit by job, client and service for kitting, 3PL and contract packaging teams.',
+  description:
+    'KitStak Pulse: profit by job, client and service for kitting, 3PL and contract packaging teams.',
   robots: { index: false, follow: false },
   applicationName: 'KitStak Pulse',
 };

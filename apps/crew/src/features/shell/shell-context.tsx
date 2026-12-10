@@ -22,6 +22,8 @@ export interface ShellOrg {
 export interface ShellBadges {
   /** Time cards that need a fix (Phase 4). */
   readonly needsFix?: number;
+  /** Time off requests waiting for a decision (Phase 5). */
+  readonly timeOff?: number;
 }
 
 export interface ShellAppUrls {
@@ -45,7 +47,12 @@ export interface ShellPlan {
 }
 
 export interface ShellContextValue {
-  readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly image: string | null };
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly image: string | null;
+  };
   readonly org: ShellOrg;
   readonly orgRole: OrgRole;
   readonly orgs: readonly ShellOrg[];
@@ -59,6 +66,8 @@ export interface ShellContextValue {
   readonly modules: Readonly<Record<ShellProductId, boolean>>;
   /** Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included). */
   readonly planBadges?: Readonly<Partial<Record<ShellProductId, AppSwitcherPlanBadge>>>;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
   /** Where a row that is not in the plan goes: the Portal plan picker with that app turned on. */
   readonly addHrefs?: Readonly<Record<ShellProductId, string>>;
   /** The organization's plan as the shell needs it. Omitted outside the signed in app. */
@@ -75,8 +84,17 @@ interface ShellContextApi extends ShellContextValue {
 
 const ShellContext = createContext<ShellContextApi | null>(null);
 
-export function ShellProvider({ value, children }: { readonly value: ShellContextValue; readonly children: ReactNode }) {
-  const api = useMemo<ShellContextApi>(() => ({ ...value, can: (action) => canCrew(value.crewRole, action) }), [value]);
+export function ShellProvider({
+  value,
+  children,
+}: {
+  readonly value: ShellContextValue;
+  readonly children: ReactNode;
+}) {
+  const api = useMemo<ShellContextApi>(
+    () => ({ ...value, can: (action) => canCrew(value.crewRole, action) }),
+    [value],
+  );
   return <ShellContext.Provider value={api}>{children}</ShellContext.Provider>;
 }
 

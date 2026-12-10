@@ -1,7 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CreditCard, KeyRound, LayoutGrid, LogOut, Moon, Settings2, Sun, UserRound } from 'lucide-react';
+import {
+  CreditCard,
+  History,
+  KeyRound,
+  LayoutGrid,
+  LogOut,
+  Moon,
+  Settings2,
+  Sun,
+  UserRound,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -87,6 +97,13 @@ export function UserMenu({
           <Link href="/settings/api-tokens" data-testid="menu-api-tokens">
             <KeyRound aria-hidden className="size-4 text-icon" />
             API tokens
+          </Link>
+        </DropdownMenuItem>
+        {/* What the home page search remembers, and "Clear search history". */}
+        <DropdownMenuItem asChild>
+          <Link href="/settings/search" data-testid="menu-search-history">
+            <History aria-hidden className="size-4 text-icon" />
+            Search history
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={toggleTheme} data-testid="menu-theme">

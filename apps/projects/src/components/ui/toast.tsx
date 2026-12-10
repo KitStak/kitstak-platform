@@ -97,7 +97,8 @@ export interface UndoToastOptions extends ToastOptions {
 }
 
 /** The most recent change that can be undone (Ctrl/Cmd+Z runs it, see `toast.undoLast`). */
-let lastUndo: { readonly id: string | number; readonly run: () => void; readonly until: number } | null = null;
+let lastUndo: { readonly id: string | number; readonly run: () => void; readonly until: number } | null =
+  null;
 
 function runUndo(onUndo: () => void | Promise<void>): void {
   void Promise.resolve()
@@ -138,7 +139,10 @@ export const toast = {
   loading: (message: string) => sonnerToast.loading(message),
   dismiss: (id?: string | number) => sonnerToast.dismiss(id),
   promise: sonnerToast.promise,
-  undo: (message: string, { id: wantedId, description, onUndo, undoLabel = 'Undo', duration = 8000 }: UndoToastOptions) => {
+  undo: (
+    message: string,
+    { id: wantedId, description, onUndo, undoLabel = 'Undo', duration = 8000 }: UndoToastOptions,
+  ) => {
     let done = false;
     const once = () => {
       if (done) return;

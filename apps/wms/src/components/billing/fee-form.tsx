@@ -26,7 +26,9 @@ import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
 import { BILLING_OPERATION_TYPES, BILLING_CALCULATION_TYPES } from '@/lib/enums';
 import { z } from 'zod';
 import {
+  ADDITIONAL_PIECE_OPERATIONS,
   CALC_TYPE_TIPS,
+  LABEL_COST,
   CHARGE_IF_BY_KEY,
   CHARGE_IF_GROUPS_BY_OP,
   chargeIfFieldsFor,
@@ -43,6 +45,9 @@ import {
   feeByOptions,
   feeSchema,
   isLookupChargeIf,
+  isWeightChargeIf,
+  lbToOz,
+  nextTierFrom,
   priceFormula,
   priceQuantity,
   type FeeInput,
@@ -53,6 +58,7 @@ import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Form, FormField, FormGrid, FormSection, SubmitBar, useZodForm } from '@/components/ui/form';
@@ -100,6 +106,8 @@ export function feeToForm(f: FeeView): F {
     useMaxPrice: f.useMaxPrice,
     maxPrice: f.maxPrice,
     chargeOneTime: f.chargeOneTime,
+    chargeOn: f.chargeOn ?? null,
+    markupPct: f.markupPct ?? null,
     pricingMode: f.pricingMode ?? 'graduated',
     splitDay: f.splitDay ?? 15,
     standardRate: f.standardRate,
@@ -177,6 +185,9 @@ function ConditionModal({
   }, [field]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsValue = comparator !== 'isEmpty' && comparator !== 'isNotEmpty';
   const listValue = comparator === 'in' || comparator === 'notIn';
+  // Weights are typed in pounds and saved in ounces, the unit the engine compares against.
+  const weight = Boolean(def && isWeightChargeIf(def.key));
+  const stored = (n: number | null): number | null => (n === null ? null : weight ? lbToOz(n) : n);
   const value: Condition['value'] = !def
     ? null
     : !needsValue
@@ -185,8 +196,8 @@ function ConditionModal({
         ? flag
         : def.type === 'number'
           ? comparator === 'between'
-            ? [n1 ?? 0, n2 ?? 0]
-            : n1
+            ? [stored(n1) ?? 0, stored(n2) ?? 0]
+            : stored(n1)
           : lookup && !freeText
             ? [...picked]
             : listValue || freeText
@@ -258,15 +269,36 @@ function ConditionModal({
                   <YesNoToggle value={flag} onChange={setFlag} ariaLabel="Value" />
                 </div>
               ) : def.type === 'number' ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
-                    {comparator === 'between' ? 'From *' : 'Value *'}
-                    <NumberInput value={n1} onChange={setN1} decimals={3} aria-label="Value" />
-                  </label>
-                  {comparator === 'between' ? (
+                <div className="flex flex-col gap-1">
+                  <div className="grid grid-cols-2 gap-3">
                     <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
-                      To *<NumberInput value={n2} onChange={setN2} decimals={3} aria-label="To value" />
+                      {`${comparator === 'between' ? 'From' : 'Value'}${weight ? ' (lb)' : ''} *`}
+                      <NumberInput
+                        value={n1}
+                        onChange={setN1}
+                        decimals={weight ? 4 : 3}
+                        suffix={weight ? 'lb' : undefined}
+                        aria-label={weight ? 'Value in pounds' : 'Value'}
+                      />
                     </label>
+                    {comparator === 'between' ? (
+                      <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
+                        {`To${weight ? ' (lb)' : ''} *`}
+                        <NumberInput
+                          value={n2}
+                          onChange={setN2}
+                          decimals={weight ? 4 : 3}
+                          suffix={weight ? 'lb' : undefined}
+                          aria-label={weight ? 'To value in pounds' : 'To value'}
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                  {weight ? (
+                    <span className="text-2xs font-normal text-faint">
+                      Enter pounds; use decimals for ounces (8 oz = 0.5 lb). The condition is saved in ounces,
+                      the unit {def.label.toLowerCase()} is stored in.
+                    </span>
                   ) : null}
                 </div>
               ) : lookup && !freeText ? (
@@ -352,7 +384,25 @@ const MODE_OPTIONS = PRICING_MODES.map((m) => ({
   description: PRICING_MODE_META[m].description,
 }));
 
-function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit: string }) {
+const toDay = (d: Date | null): string | null =>
+  d
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    : null;
+const fromDay = (s: string | null | undefined): Date | null => {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const [y, m, d] = s.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+};
+
+function Tiers({
+  form,
+  unit,
+  operation,
+}: {
+  readonly form: UseFormReturn<F>;
+  readonly unit: string;
+  readonly operation?: OperationType;
+}) {
   const tiers = useFieldArray({ control: form.control, name: 'tiers' });
   const values = useWatch({ control: form.control, name: 'tiers' }) ?? [];
   const mode = (useWatch({ control: form.control, name: 'pricingMode' }) ?? 'graduated') as PricingMode;
@@ -367,13 +417,21 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
     rate: Number(t?.rate ?? 0),
   }));
   const preview = priceQuantity(sample ?? 0, clean, mode);
-  const single = mode === 'perUnit' || mode === 'fromQuantity';
+  const single = mode === 'perUnit' || mode === 'fromQuantity' || mode === 'additionalPiece';
+  // "Each additional piece" counts pieces within an order, so it is offered only for order activity.
+  const modeOptions = MODE_OPTIONS.filter(
+    (o) => o.value !== 'additionalPiece' || !operation || ADDITIONAL_PIECE_OPERATIONS.has(operation),
+  );
   const pickMode = (next: PricingMode) => {
     form.setValue('pricingMode', next, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
     const first = form.getValues('tiers')?.[0] ?? { fromQty: 1, toQty: null, rate: 0 };
     // Single-rate modes keep one row: from 1 (per unit) or the threshold (from quantity), open-ended.
     if (next === 'perUnit')
       form.setValue('tiers', [{ fromQty: 1, toQty: null, rate: Number(first.rate ?? 0) }], {
+        shouldDirty: true,
+      });
+    if (next === 'additionalPiece')
+      form.setValue('tiers', [{ fromQty: 2, toQty: null, rate: Number(first.rate ?? 0) }], {
         shouldDirty: true,
       });
     if (next === 'fromQuantity')
@@ -389,8 +447,8 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
     const suggestedTo = (lastFrom <= 1 ? 0 : lastFrom) + 100;
     if (last && (last.toQty === null || last.toQty === undefined))
       form.setValue(`tiers.${values.length - 1}.toQty`, suggestedTo, { shouldDirty: true });
-    // "Up to / above" boundaries: the new charge starts where the previous one ends (works for decimal units too).
-    const from = last ? (last.toQty ?? suggestedTo) : 0;
+    // From and Up to are both inclusive: the new charge starts at the next unit, so no quantity sits in two charges.
+    const from = last ? nextTierFrom(Number(last.toQty ?? suggestedTo)) : 1;
     tiers.append({ fromQty: from, toQty: null, rate: last?.rate ?? 0 });
   };
   return (
@@ -400,10 +458,48 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
         columns={2}
         value={mode}
         onChange={pickMode}
-        options={MODE_OPTIONS}
+        options={modeOptions}
         className="lg:grid-cols-4"
       />
-      {mode === 'perUnit' ? (
+      {mode === 'additionalPiece' ? (
+        <div className="flex flex-wrap items-end gap-3">
+          <FormField<F>
+            name="tiers.0.fromQty"
+            label={`Included ${unit}s per order`}
+            required
+            info={`Each order's first ${unit}s are covered by the order fee; e.g. 1 charges from the 2nd ${unit}`}
+          >
+            {(c) => (
+              <NumberInput
+                id={c.id}
+                value={typeof c.value === 'number' ? Math.max(0, c.value - 1) : null}
+                onChange={(v) => c.onChange(v === null ? null : v + 1)}
+                onBlur={c.onBlur}
+                invalid={c.invalid}
+                min={1}
+                className="w-40"
+                aria-label="Included per order"
+              />
+            )}
+          </FormField>
+          <FormField<F> name="tiers.0.rate" label={`Rate per additional ${unit}`} required>
+            {(c) => (
+              <NumberInput
+                id={c.id}
+                value={(c.value as number | null) ?? null}
+                onChange={c.onChange}
+                onBlur={c.onBlur}
+                invalid={c.invalid}
+                min={0}
+                decimals={4}
+                suffix="USD"
+                className="w-48"
+                aria-label={`Rate per additional ${unit}`}
+              />
+            )}
+          </FormField>
+        </div>
+      ) : mode === 'perUnit' ? (
         <div className="flex flex-wrap items-end gap-3">
           <FormField<F> name="tiers.0.rate" label={`Rate per ${unit}`} required>
             {(c) => (
@@ -466,7 +562,7 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
             <thead className="bg-surface-sunken text-2xs font-semibold text-secondary">
               <tr>
                 <th className="px-3 py-2 text-left">
-                  {mode === 'tierBase' ? `Total ${unit}s from` : `For each ${unit} from`}
+                  {mode === 'tierBase' ? `Total ${unit}s from (incl.)` : `For each ${unit} from (incl.)`}
                 </th>
                 <th className="px-3 py-2 text-left">Up to (incl.)</th>
                 <th className="px-3 py-2 text-left">Rate</th>
@@ -542,8 +638,9 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
             </tbody>
           </table>
           <p className="border-t border-border bg-surface-sunken/60 px-3 py-1.5 text-2xs text-faint">
-            Each charge starts where the previous one ends: 0 to 100 then 100 to 500 bills everything above
-            100 (including fractions such as 100.5) at the second rate.
+            Each charge starts at the next unit after the previous one ends: 1 to 99, then 100 to 499, then
+            500 and up. A border quantity such as 99 bills once, at the first rate; a fraction such as 99.5
+            bills at the second rate.
           </p>
         </div>
       )}
@@ -574,7 +671,8 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
             className="w-24"
             aria-label="Sample quantity"
           />{' '}
-          {unit}s →<strong className="tabular-nums text-foreground">{moneyRail(preview.total)}</strong>
+          {mode === 'additionalPiece' ? `${unit}s in one order` : `${unit}s`} →
+          <strong className="tabular-nums text-foreground">{moneyRail(preview.total)}</strong>
           <span className="tabular-nums text-faint">({priceFormula(sample ?? 0, clean, mode)})</span>
         </div>
       </div>
@@ -641,13 +739,20 @@ export function FeeForm({
     set('feeBy', fb.length === 1 ? fb[0] : '');
     const cb = fb.length === 1 ? chargeByOptions(next, fb[0]) : [];
     set('chargeBy', cb.length === 1 ? cb[0] : '');
-    const allowed = new Set(chargeIfFieldsFor(next).map((f) => f.key));
+    const allowed = new Set(chargeIfFieldsFor(next, { includeUnused: true }).map((f) => f.key));
     const kept = (form.getValues('conditions') ?? []).filter((c) => allowed.has(c.field));
     if (kept.length !== (form.getValues('conditions') ?? []).length) {
       set('conditions', kept);
       toast.info('Conditions removed', `Some conditions don't apply to ${next} fees and were removed.`);
     }
-    if (next !== 'Recurring') set('chargeOneTime', false);
+    if (next !== 'Recurring') {
+      set('chargeOneTime', false);
+      set('chargeOn', null);
+    }
+    if (form.getValues('pricingMode') === 'additionalPiece' && !ADDITIONAL_PIECE_OPERATIONS.has(next)) {
+      set('pricingMode', 'perUnit');
+      set('tiers', [{ fromQty: 1, toQty: null, rate: Number(form.getValues('tiers')?.[0]?.rate ?? 0) }]);
+    }
     // Keep a suggested name in step with the operation until the user types their own.
     const current = form.getValues('name')?.trim() ?? '';
     const suggested =
@@ -666,11 +771,17 @@ export function FeeForm({
 
   const submit = async (values: unknown) => {
     try {
-      await apiRequest(
+      const { data } = await apiRequest<{ warnings?: readonly string[] }>(
         fee ? `/api/billing/${contractId}/fees/${fee.id}` : `/api/billing/${contractId}/fees`,
         { method: fee ? 'PATCH' : 'POST', body: values },
       );
-      toast.success('Success', fee ? 'Fee updated.' : 'Fee added to the billing form.');
+      const saved = fee ? 'Fee updated.' : 'Fee added to the billing form.';
+      // Charge If gaps or double matches with the contract's other fees: saved, but worth fixing.
+      if (data?.warnings?.length)
+        toast.warning('Check the Charge If ranges', `${saved} ${data.warnings.join(' ')}`, {
+          duration: 15_000,
+        });
+      else toast.success('Success', saved);
       onDone();
     } catch (error) {
       applyServerFieldErrors(form, error);
@@ -891,6 +1002,32 @@ export function FeeForm({
             </FormField>
           </FormGrid>
         </FormSection>
+      ) : chargeBy === LABEL_COST ? (
+        <FormSection
+          title="Charges"
+          description="Each shipping label bills its actual carrier cost. Add a markup to charge more than the cost."
+        >
+          <FormField<F>
+            name="markupPct"
+            label="Markup"
+            info="Percent added to each label's carrier cost; 0 bills the cost as is"
+          >
+            {(c) => (
+              <NumberInput
+                id={c.id}
+                value={(c.value as number | null) ?? null}
+                onChange={c.onChange}
+                onBlur={c.onBlur}
+                invalid={c.invalid}
+                min={0}
+                decimals={2}
+                suffix="%"
+                className="w-40"
+                aria-label="Markup percent"
+              />
+            )}
+          </FormField>
+        </FormSection>
       ) : (
         <FormSection
           title="Charges"
@@ -900,7 +1037,7 @@ export function FeeForm({
               : 'Choose Charge by to set prices.'
           }
         >
-          <Tiers form={form} unit={chargeBy ? chargeUnit(chargeBy) : 'unit'} />
+          <Tiers form={form} unit={chargeBy ? chargeUnit(chargeBy) : 'unit'} operation={op} />
         </FormSection>
       )}
       {op === 'Recurring' ? (
@@ -908,13 +1045,34 @@ export function FeeForm({
           title="Recurrence"
           description="Recurring fees charge once per billing period unless set to charge one time."
         >
-          <div className="rounded-lg border border-border p-3">
+          <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
             <Switch
               checked={Boolean(oneTime)}
-              onCheckedChange={(v) => set('chargeOneTime', v)}
+              onCheckedChange={(v) => {
+                set('chargeOneTime', v);
+                if (!v) set('chargeOn', null);
+              }}
               label="Charge one time"
-              description="Bill this fee on the next calculation only, e.g. an onboarding or setup fee. Later periods skip it once a successful bill includes it."
+              description="Bill this fee once, e.g. a setup or programming fee. Later periods skip it once a successful bill includes it."
             />
+            {oneTime ? (
+              <FormField<F>
+                name="chargeOn"
+                label="Charge on"
+                info="Billed on the first bill whose period includes this day. Leave empty to bill it on the next bill."
+              >
+                {(c) => (
+                  <DatePicker
+                    id={c.id}
+                    value={fromDay(c.value as string | null)}
+                    onChange={(d) => c.onChange(toDay(d))}
+                    onBlur={c.onBlur}
+                    invalid={c.invalid}
+                    aria-label="Charge on"
+                  />
+                )}
+              </FormField>
+            ) : null}
           </div>
         </FormSection>
       ) : null}

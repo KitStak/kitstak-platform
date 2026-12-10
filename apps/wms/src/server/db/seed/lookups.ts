@@ -9,6 +9,32 @@ import { forEachSeq } from '@/server/db/sql';
 type Meta = Record<string, unknown>;
 type Value = string | readonly [string, Meta];
 
+/** The six customer return reasons every warehouse started with. */
+export const RETURN_REASONS_BASE = [
+  'Wrong size',
+  'Damaged in transit',
+  'Ordered by mistake',
+  'Changed mind',
+  'Defective',
+  'Item not as described',
+] as const;
+
+/**
+ * Reasons added for F-26 (six fixed reasons were not enough to record why goods came back).
+ * Existing warehouses get them through tenant migration 0021; admins edit the list in
+ * Settings > Data setup > Return process.
+ */
+export const RETURN_REASONS_ADDED = [
+  'Wrong item sent',
+  'Missing parts or accessories',
+  'Arrived too late',
+  'No longer needed',
+  'Quality not as expected',
+  'Better price elsewhere',
+  'Duplicate order',
+  'Refused or undeliverable',
+] as const;
+
 export const GLOBAL_LOOKUPS: Readonly<Partial<Record<LookupType, readonly Value[]>>> = {
   po_type: PO_TYPES,
   so_type: [
@@ -32,6 +58,8 @@ export const GLOBAL_LOOKUPS: Readonly<Partial<Record<LookupType, readonly Value[
     'Broken Seal',
     'Warehouse Handling Damage',
     'Customer Return - Damaged',
+    // Return station Quarantine receives carry it (QUARANTINE_DAMAGE_REASON): held until cleared.
+    'Quarantined',
   ],
   pack_type: ['Unit', 'Each', 'Case', 'Pallet'],
   vas_type: [
@@ -75,14 +103,7 @@ export const GLOBAL_LOOKUPS: Readonly<Partial<Record<LookupType, readonly Value[
     'Cycle count correction',
   ],
   so_cancel_reason: ['Customer request', 'Fraud', 'Duplicate', 'Address undeliverable', 'Out of stock'],
-  return_reason: [
-    'Wrong size',
-    'Damaged in transit',
-    'Ordered by mistake',
-    'Changed mind',
-    'Defective',
-    'Item not as described',
-  ],
+  return_reason: [...RETURN_REASONS_BASE, ...RETURN_REASONS_ADDED],
 };
 
 const PRODUCT_TYPES: Readonly<Record<ClientRef['category'], readonly string[]>> = {

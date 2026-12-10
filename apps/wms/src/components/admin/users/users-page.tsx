@@ -95,6 +95,11 @@ function Pills({ value, roles }: { readonly value: string | null; readonly roles
   );
 }
 
+/** Blank until the user has signed in: a "Never" in every new row is noise, not a problem. */
+export function LastSignInCell({ value }: { readonly value: string | null }) {
+  return value ? <DateCell value={value} /> : null;
+}
+
 function columns(
   onOpen: (id: string) => void,
   meId: string | null,
@@ -161,8 +166,7 @@ function columns(
       id: 'lastLoginAt',
       header: 'Last sign-in',
       size: 172,
-      cell: ({ row }) =>
-        row.original.lastLoginAt ? <DateCell value={row.original.lastLoginAt} /> : <Muted>Never</Muted>,
+      cell: ({ row }) => <LastSignInCell value={row.original.lastLoginAt} />,
     },
     {
       id: 'activeSessions',

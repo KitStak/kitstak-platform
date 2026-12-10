@@ -82,7 +82,11 @@ function toPrice(price: Stripe.Price): RemotePrice {
     billing_scheme: price.billing_scheme,
     tax_behavior: price.tax_behavior,
     recurring: price.recurring
-      ? { interval: price.recurring.interval, interval_count: price.recurring.interval_count, usage_type: price.recurring.usage_type }
+      ? {
+          interval: price.recurring.interval,
+          interval_count: price.recurring.interval_count,
+          usage_type: price.recurring.usage_type,
+        }
       : null,
     lookup_key: price.lookup_key,
     nickname: price.nickname,
@@ -186,7 +190,13 @@ function adapt(stripe: Stripe): SetupClient {
       );
     },
     async updatePriceLabels(id, change) {
-      return toPrice(await stripe.prices.update(id, { nickname: change.nickname, metadata: { ...change.metadata }, active: true }));
+      return toPrice(
+        await stripe.prices.update(id, {
+          nickname: change.nickname,
+          metadata: { ...change.metadata },
+          active: true,
+        }),
+      );
     },
     async deactivatePrice(id) {
       await stripe.prices.update(id, { active: false });
@@ -207,7 +217,9 @@ function adapt(stripe: Stripe): SetupClient {
       return toPortal(await stripe.billingPortal.configurations.create(portalParams(spec)));
     },
     async updatePortal(id, spec) {
-      return toPortal(await stripe.billingPortal.configurations.update(id, { ...portalParams(spec), active: true }));
+      return toPortal(
+        await stripe.billingPortal.configurations.update(id, { ...portalParams(spec), active: true }),
+      );
     },
   };
 }
@@ -221,7 +233,8 @@ async function main(): Promise<void> {
   const [command = 'check', ...rest] = process.argv.slice(2);
   if (command !== 'check' && command !== 'apply') fail(`Unknown command '${command}'.\n${USAGE}`);
   const extra = rest.filter((word) => word !== 'reprice');
-  if (extra.length > 0 || (command === 'check' && rest.length > 0)) fail(`Unknown word '${(extra[0] ?? rest[0]) as string}'.\n${USAGE}`);
+  if (extra.length > 0 || (command === 'check' && rest.length > 0))
+    fail(`Unknown word '${(extra[0] ?? rest[0]) as string}'.\n${USAGE}`);
   const reprice = rest.includes('reprice');
 
   const returnUrl = clean(process.env.STRIPE_PORTAL_RETURN_URL);
@@ -232,20 +245,27 @@ async function main(): Promise<void> {
   if (!key) {
     if (command === 'apply') fail('STRIPE_SECRET_KEY is not set. Nothing was changed.');
     print(`Dry run. STRIPE_SECRET_KEY is not set, so Stripe was not asked. Catalog ${spec.catalogVersion}.`);
-    print(`This is what check looks for: ${spec.products.length} products, ${spec.prices.length} prices and 1 portal configuration.`);
+    print(
+      `This is what check looks for: ${spec.products.length} products, ${spec.prices.length} prices and 1 portal configuration.`,
+    );
     print();
     for (const line of formatDryRun(spec)) print(line);
     return;
   }
 
   const live = /^(sk|rk)_live_/.test(key);
-  if (!live && !/^(sk|rk)_test_/.test(key)) fail('STRIPE_SECRET_KEY does not look like a Stripe secret key. Nothing was changed.');
-  const client = adapt(new Stripe(key, {
-    maxNetworkRetries: 2,
-    appInfo: { name: 'KitStak billing setup' },
-    ...(process.env.STRIPE_HTTP_CLIENT === 'fetch' ? { httpClient: Stripe.createFetchHttpClient() } : {}),
-  }));
-  print(`Stripe ${live ? 'LIVE mode' : 'test mode'}. Catalog ${spec.catalogVersion}. Command: ${command}${reprice ? ' reprice' : ''}.`);
+  if (!live && !/^(sk|rk)_test_/.test(key))
+    fail('STRIPE_SECRET_KEY does not look like a Stripe secret key. Nothing was changed.');
+  const client = adapt(
+    new Stripe(key, {
+      maxNetworkRetries: 2,
+      appInfo: { name: 'KitStak billing setup' },
+      ...(process.env.STRIPE_HTTP_CLIENT === 'fetch' ? { httpClient: Stripe.createFetchHttpClient() } : {}),
+    }),
+  );
+  print(
+    `Stripe ${live ? 'LIVE mode' : 'test mode'}. Catalog ${spec.catalogVersion}. Command: ${command}${reprice ? ' reprice' : ''}.`,
+  );
   print();
 
   if (command === 'check') {
@@ -255,21 +275,29 @@ async function main(): Promise<void> {
     if (report.allOk) {
       print('All ok. Stripe matches the catalog.');
       if (report.portalConfigurationId && !portalConfigurationId) {
-        print(`Portal configuration: ${report.portalConfigurationId}. Set STRIPE_PORTAL_CONFIGURATION_ID to this value.`);
+        print(
+          `Portal configuration: ${report.portalConfigurationId}. Set STRIPE_PORTAL_CONFIGURATION_ID to this value.`,
+        );
       }
       return;
     }
     const open = report.lines.filter((line) => line.status !== 'ok').length;
-    print(`${open} of ${report.lines.length} are not ok. Run "stripe:setup apply" to create what is missing.`);
+    print(
+      `${open} of ${report.lines.length} are not ok. Run "stripe:setup apply" to create what is missing.`,
+    );
     process.exit(1);
   }
 
   const report = await applyStripe(client, spec, { reprice, portalConfigurationId });
   for (const line of report.lines) print(formatApplyLine(line));
   print();
-  print(`${report.changed} changed, ${report.skipped} skipped, ${report.lines.length - report.changed - report.skipped} already ok.`);
+  print(
+    `${report.changed} changed, ${report.skipped} skipped, ${report.lines.length - report.changed - report.skipped} already ok.`,
+  );
   if (report.portalConfigurationId) {
-    print(`Portal configuration: ${report.portalConfigurationId}. Set STRIPE_PORTAL_CONFIGURATION_ID to this value.`);
+    print(
+      `Portal configuration: ${report.portalConfigurationId}. Set STRIPE_PORTAL_CONFIGURATION_ID to this value.`,
+    );
   }
   print('No webhook endpoint was created or changed. See docs/billing/GO-LIVE.md step 8.');
   if (report.skipped > 0) process.exit(1);

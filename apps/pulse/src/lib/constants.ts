@@ -23,7 +23,12 @@ export const PULSE_STATUS_LABELS: Readonly<Record<PulseStatus, string>> = {
   no_data: 'Not enough data',
 };
 
-export const DEPENDENCY_KINDS = ['finish_to_start', 'start_to_start', 'finish_to_finish', 'start_to_finish'] as const;
+export const DEPENDENCY_KINDS = [
+  'finish_to_start',
+  'start_to_start',
+  'finish_to_finish',
+  'start_to_finish',
+] as const;
 export type DependencyKind = (typeof DEPENDENCY_KINDS)[number];
 
 /** Named colors from the shared token palette (`--label-<name>-*` in @kitstak/ui tokens.css; same set as CRM). */
@@ -82,6 +87,17 @@ export const PRICING_MODEL_LABELS: Readonly<Record<PricingModelValue, string>> =
   hourly: 'Price per labor hour',
 };
 
+/**
+ * One revenue source per job (SPEC 4.8). `pulse`: the job's own pricing, services and typed revenue
+ * (program jobs: the Projects build lines). `wms_bill`: a warehouse client's bill lines, nothing else.
+ */
+export const REVENUE_SOURCE_VALUES = ['pulse', 'wms_bill'] as const;
+export type RevenueSourceValue = (typeof REVENUE_SOURCE_VALUES)[number];
+export const REVENUE_SOURCE_LABELS: Readonly<Record<RevenueSourceValue, string>> = {
+  pulse: "This job's price",
+  wms_bill: 'The warehouse bill',
+};
+
 export const MATERIAL_METHOD_VALUES = ['standard', 'actual'] as const;
 export type MaterialMethodValue = (typeof MATERIAL_METHOD_VALUES)[number];
 
@@ -99,25 +115,70 @@ export type StandardBasis = (typeof STANDARD_BASIS_VALUES)[number];
 
 export const TARGET_SCOPES = ['org', 'site', 'client', 'job_type', 'vas_service'] as const;
 export type TargetScope = (typeof TARGET_SCOPES)[number];
-export const TARGET_METRICS = ['margin_pct', 'profit', 'revenue', 'units_per_labor_hour', 'labor_pct_of_revenue', 'cost_per_unit', 'utilization_pct'] as const;
+export const TARGET_METRICS = [
+  'margin_pct',
+  'profit',
+  'revenue',
+  'units_per_labor_hour',
+  'labor_pct_of_revenue',
+  'cost_per_unit',
+  'utilization_pct',
+] as const;
 export type TargetMetric = (typeof TARGET_METRICS)[number];
 
 export const PLAN_KINDS = ['quote', 'budget'] as const;
 export type PlanKind = (typeof PLAN_KINDS)[number];
-export const PLAN_ORIGINS = ['typed', 'csv', 'calculator', 'crm_deal', 'wms_contract', 'copied_from_quote', 'sample'] as const;
+export const PLAN_ORIGINS = [
+  'typed',
+  'csv',
+  'calculator',
+  'crm_deal',
+  'wms_contract',
+  'copied_from_quote',
+  'sample',
+] as const;
 export type PlanOrigin = (typeof PLAN_ORIGINS)[number];
 export const PLAN_LINE_CATEGORIES = ['revenue', 'labor', 'setup', 'material', 'other'] as const;
 export type PlanLineCategory = (typeof PLAN_LINE_CATEGORIES)[number];
 export const PLAN_LINE_UNITS = ['unit', 'hour', 'each', 'flat'] as const;
 export type PlanLineUnit = (typeof PLAN_LINE_UNITS)[number];
 
-export const LINK_TARGET_TYPES = ['crm_deal', 'crm_account', 'wms_work_order', 'wms_shipment_order', 'wms_client', 'pm_project', 'pm_task', 'pm_program', 'pm_build'] as const;
+export const LINK_TARGET_TYPES = [
+  'crm_deal',
+  'crm_account',
+  'wms_work_order',
+  'wms_shipment_order',
+  'wms_client',
+  'pm_project',
+  'pm_task',
+  'pm_program',
+  'pm_build',
+] as const;
 export type LinkTargetType = (typeof LINK_TARGET_TYPES)[number];
 
-export const STREAM_SOURCES = ['manual', 'csv', 'wms', 'crm', 'projects', 'punch', 'system', 'sample'] as const;
+export const STREAM_SOURCES = [
+  'manual',
+  'csv',
+  'wms',
+  'crm',
+  'projects',
+  'punch',
+  'system',
+  'sample',
+  'crew',
+  'ledger',
+] as const;
 export type StreamSource = (typeof STREAM_SOURCES)[number];
 
-export const INDIRECT_REASONS = ['meeting', 'training', 'cleanup', 'waiting', 'maintenance', 'break', 'other'] as const;
+export const INDIRECT_REASONS = [
+  'meeting',
+  'training',
+  'cleanup',
+  'waiting',
+  'maintenance',
+  'break',
+  'other',
+] as const;
 export type IndirectReason = (typeof INDIRECT_REASONS)[number];
 export const INDIRECT_REASON_LABELS: Readonly<Record<IndirectReason, string>> = {
   meeting: 'Meeting',
@@ -161,6 +222,23 @@ export const COST_CATEGORY_LABELS: Readonly<Record<CostCategory, string>> = {
   other: 'Other',
 };
 
+/**
+ * The company cost categories: the overhead an hourly rate is meant to cover (docs/integration/OVERHEAD.md O1).
+ * The same list, in the same order, as `COMPANY_COST_CATEGORIES` of `@kitstak/ledger-bridge`
+ * (`overhead-model.test.ts` checks they match), so Pulse and Ledger total overhead the same way.
+ */
+export const COMPANY_COST_CATEGORIES = [
+  'rent',
+  'utilities',
+  'equipment',
+  'salaried_staff',
+  'insurance',
+  'other',
+] as const satisfies readonly CostCategory[];
+export type CompanyCostCategory = (typeof COMPANY_COST_CATEGORIES)[number];
+export const isCompanyCostCategory = (value: unknown): value is CompanyCostCategory =>
+  typeof value === 'string' && (COMPANY_COST_CATEGORIES as readonly string[]).includes(value);
+
 /** Revenue kinds a person may type. `fixed_true_up` is written by the system only. */
 export const REVENUE_KINDS = ['invoice', 'fee', 'adjustment', 'credit'] as const;
 export type RevenueKind = (typeof REVENUE_KINDS)[number];
@@ -173,12 +251,39 @@ export const REVENUE_KIND_LABELS: Readonly<Record<StoredRevenueKind, string>> = 
   fixed_true_up: 'Fixed price true up',
 };
 
-export const FACT_KINDS = ['revenue_base', 'revenue_vas', 'revenue_other', 'labor', 'material', 'other', 'shared', 'billed_memo'] as const;
+export const FACT_KINDS = [
+  'revenue_base',
+  'revenue_vas',
+  'revenue_other',
+  'labor',
+  'material',
+  'other',
+  'shared',
+  'billed_memo',
+] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
 /** Kinds that count in profit. `billed_memo` never does. */
-export const PROFIT_KINDS: readonly FactKind[] = ['revenue_base', 'revenue_vas', 'revenue_other', 'labor', 'material', 'other', 'shared'];
+export const PROFIT_KINDS: readonly FactKind[] = [
+  'revenue_base',
+  'revenue_vas',
+  'revenue_other',
+  'labor',
+  'material',
+  'other',
+  'shared',
+];
 
-export const PROFIT_GROUPS = ['job', 'client', 'type', 'service', 'site', 'program', 'month', 'week', 'day'] as const;
+export const PROFIT_GROUPS = [
+  'job',
+  'client',
+  'type',
+  'service',
+  'site',
+  'program',
+  'month',
+  'week',
+  'day',
+] as const;
 export type ProfitGroup = (typeof PROFIT_GROUPS)[number];
 
 export const SHARED_COST_RULE_VALUES = ['none', 'by_labor_hours', 'full', 'percent_of_labor'] as const;
@@ -217,10 +322,28 @@ export const ALERT_SEVERITIES = ['info', 'warning', 'critical'] as const;
 export type AlertSeverity = (typeof ALERT_SEVERITIES)[number];
 export const ALERT_STATUSES = ['open', 'snoozed', 'resolved', 'dismissed'] as const;
 export type AlertStatus = (typeof ALERT_STATUSES)[number];
-export const ALERT_ENTITY_TYPES = ['job', 'client', 'vas_service', 'site', 'period', 'import', 'sync', 'deal'] as const;
+export const ALERT_ENTITY_TYPES = [
+  'job',
+  'client',
+  'vas_service',
+  'site',
+  'period',
+  'import',
+  'sync',
+  'deal',
+] as const;
 export type AlertEntityType = (typeof ALERT_ENTITY_TYPES)[number];
 
-export const SAVED_VIEW_PAGES = ['jobs', 'profit', 'log', 'labor', 'reports', 'alerts', 'audit', 'export'] as const;
+export const SAVED_VIEW_PAGES = [
+  'jobs',
+  'profit',
+  'log',
+  'labor',
+  'reports',
+  'alerts',
+  'audit',
+  'export',
+] as const;
 export type SavedViewPage = (typeof SAVED_VIEW_PAGES)[number];
 
 export const JOB_MODE_VALUES = ['projected', 'actuals', 'final'] as const;
@@ -236,7 +359,24 @@ export type JobTab = (typeof JOB_TABS)[number];
 export const SUPERVISOR_EDIT_DAYS = 7;
 
 /* ---- "How we got this" (profit team): the numbers `GET /api/v1/explain` can explain ---- */
-export const EXPLAIN_METRICS = ['revenue', 'labor', 'material', 'other', 'shared', 'cost', 'profit', 'margin', 'margin_before_shared', 'labor_pct', 'uph', 'cost_per_unit', 'units', 'hours', 'company_profit', 'not_billed'] as const;
+export const EXPLAIN_METRICS = [
+  'revenue',
+  'labor',
+  'material',
+  'other',
+  'shared',
+  'cost',
+  'profit',
+  'margin',
+  'margin_before_shared',
+  'labor_pct',
+  'uph',
+  'cost_per_unit',
+  'units',
+  'hours',
+  'company_profit',
+  'not_billed',
+] as const;
 export type ExplainMetric = (typeof EXPLAIN_METRICS)[number];
 
 /** How many jobs the "Jobs that need you" list on Home shows. The server page reads the same number. */

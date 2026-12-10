@@ -7,14 +7,25 @@
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
-import { billingMode, getAppPlanView, getBillingAccess, getPlanState, type AppPlanView } from '@kitstak/billing/server';
+import {
+  billingMode,
+  getAppPlanView,
+  getBillingAccess,
+  getPlanState,
+  userTimeZone,
+  type AppPlanView,
+} from '@kitstak/billing/server';
 import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-model';
+import { resolveAppOrigin } from '@kitstak/ui/app-urls';
 import { db } from '@/server/db';
 import { entitlementsAllowAll } from '@/server/entitlements';
 
-/** Portal origin, no trailing slash. The dev default matches the dev port. */
+/** Portal origin, no trailing slash. Unset: the dev port in dev, the real domain in a production build (F-70). */
 export function portalUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return (env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '');
+  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, {
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  });
 }
 
 /** Marketing site origin, for "Talk to us". */
@@ -39,8 +50,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in the CRM. */
@@ -63,6 +89,8 @@ export function crmBillingLink(intent: Parameters<typeof billingLink>[1], orgId?
 /** The "Plan and payment" row on the CRM admin page (SPEC 9.5). */
 export async function getPlanSummary(input: PlanViewInput): Promise<PlanSummaryView> {
   const now = new Date();
+  // The same day as the banner and the Portal: the person's own zone, not UTC (F-46).
+  const timeZone = input.timeZone ?? (await userTimeZone(db, input.userId));
   const [view, state, access] = await Promise.all([
     getPlanView(input),
     getPlanState({ db, mode: billingMode(), now: () => now }, input.orgId),
@@ -78,6 +106,6 @@ export async function getPlanSummary(input: PlanViewInput): Promise<PlanSummaryV
     billingHref: crmBillingLink({ to: 'home' }, input.orgId),
     pulseIncludedSeats: CATALOG.products.pulse.includedSeats ?? 0,
     contactHref: `${siteUrl()}/contact`,
-    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, input.timeZone) },
+    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, timeZone ?? undefined) },
   });
 }

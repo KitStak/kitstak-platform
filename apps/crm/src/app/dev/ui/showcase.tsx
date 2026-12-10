@@ -39,11 +39,27 @@ import { EmptyStatesDemo, OverlaysDemo, PickersDemo, Row, Section } from './show
 
 const VARIANTS = ['primary', 'secondary', 'tertiary', 'ghost', 'danger'] as const;
 const SIZES = ['xs', 'sm', 'md', 'lg'] as const;
-const PEOPLE = ['Ana Duarte', 'Ben Okafor', 'Cho Min-jun', 'Devi Raman', 'Eli Novak', 'Farah Haddad', 'Gus Lindqvist'].map(
-  (name, index) => ({ id: `p${index}`, name }),
-);
+const PEOPLE = [
+  'Ana Duarte',
+  'Ben Okafor',
+  'Cho Min-jun',
+  'Devi Raman',
+  'Eli Novak',
+  'Farah Haddad',
+  'Gus Lindqvist',
+].map((name, index) => ({ id: `p${index}`, name }));
 
-const NAV = ['buttons', 'inputs', 'pickers', 'overlays', 'navigation', 'identity', 'labels', 'feedback', 'empty'];
+const NAV = [
+  'buttons',
+  'inputs',
+  'pickers',
+  'overlays',
+  'navigation',
+  'identity',
+  'labels',
+  'feedback',
+  'empty',
+];
 
 export function Showcase() {
   const { resolved, setPreference } = useTheme();
@@ -60,7 +76,11 @@ export function Showcase() {
         </div>
         <nav aria-label="Sections" className="hidden gap-1 lg:flex">
           {NAV.map((id) => (
-            <a key={id} href={`#${id}`} className="rounded-sm px-2 py-1 text-sm text-fg-secondary capitalize hover:bg-hover hover:text-fg">
+            <a
+              key={id}
+              href={`#${id}`}
+              className="rounded-sm px-2 py-1 text-sm text-fg-secondary capitalize hover:bg-hover hover:text-fg"
+            >
               {id}
             </a>
           ))}
@@ -97,7 +117,11 @@ export function Showcase() {
           ))}
           <Row label="Icon buttons">
             <IconButton label="Search" icon={<Search aria-hidden />} shortcut={['⌘', 'K']} />
-            <IconButton label="Notifications" icon={<Bell aria-hidden />} badge={<CountBadge count={7} ringClassName="ring-[var(--surface-panel)]" />} />
+            <IconButton
+              label="Notifications"
+              icon={<Bell aria-hidden />}
+              badge={<CountBadge count={7} ringClassName="ring-[var(--surface-panel)]" />}
+            />
             <IconButton label="Filter (active)" icon={<Filter aria-hidden />} active />
             <IconButton label="Add" icon={<Plus aria-hidden />} variant="solid" />
             <IconButton label="Outline" icon={<Table2 aria-hidden />} variant="outline" />
@@ -131,16 +155,27 @@ export function Showcase() {
         <Section id="inputs" title="Inputs">
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="Deal name" hint="Shown on every board view.">
-              {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} placeholder="Acme expansion" />}
+              {({ inputId, describedBy }) => (
+                <Input id={inputId} aria-describedby={describedBy} placeholder="Acme expansion" />
+              )}
             </Field>
             <Field label="Amount" error="Enter a positive number.">
               {({ inputId, describedBy, invalid }) => (
                 <Input id={inputId} aria-describedby={describedBy} invalid={invalid} defaultValue="-40" />
               )}
             </Field>
-            <Field label="Disabled">{({ inputId }) => <Input id={inputId} disabled defaultValue="Read only" />}</Field>
+            <Field label="Disabled">
+              {({ inputId }) => <Input id={inputId} disabled defaultValue="Read only" />}
+            </Field>
             <Field label="Search">
-              {({ inputId }) => <SearchInput id={inputId} value={search} onValueChange={setSearch} placeholder="Search items" />}
+              {({ inputId }) => (
+                <SearchInput
+                  id={inputId}
+                  value={search}
+                  onValueChange={setSearch}
+                  placeholder="Search items"
+                />
+              )}
             </Field>
             <Field label="Stage">
               {({ inputId }) => (
@@ -157,7 +192,9 @@ export function Showcase() {
                 />
               )}
             </Field>
-            <Field label="Notes">{({ inputId }) => <Textarea id={inputId} placeholder="Add context for the team…" />}</Field>
+            <Field label="Notes">
+              {({ inputId }) => <Textarea id={inputId} placeholder="Add context for the team…" />}
+            </Field>
           </div>
         </Section>
 
@@ -213,7 +250,12 @@ export function Showcase() {
         <Section id="identity" title="Avatars, badges & chips">
           <Row label="Avatars">
             {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
-              <Avatar key={size} name="Ana Duarte" size={size} presence={size === 'lg' ? 'online' : undefined} />
+              <Avatar
+                key={size}
+                name="Ana Duarte"
+                size={size}
+                presence={size === 'lg' ? 'online' : undefined}
+              />
             ))}
             <Avatar name="Northwind" shape="square" size="lg" />
             <AvatarGroup people={PEOPLE} max={4} size="md" />
@@ -252,11 +294,17 @@ export function Showcase() {
         <Section id="labels" title="Status label palette (white text ≥ 4.5:1)">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
             {LABEL_COLORS.map((color) => (
-              <div key={color} style={labelColorStyle(color)} className="flex flex-col overflow-hidden rounded-md border border-border-subtle">
+              <div
+                key={color}
+                style={labelColorStyle(color)}
+                className="flex flex-col overflow-hidden rounded-md border border-border-subtle"
+              >
                 <span className="flex h-9 items-center justify-center bg-[var(--lc-bg)] text-sm font-semibold text-[var(--lc-fg)] transition-colors hover:bg-[var(--lc-hover)]">
                   {LABEL_COLOR_NAMES[color]}
                 </span>
-                <span className="bg-[var(--lc-subtle)] px-2 py-1 text-center text-xs text-fg-secondary">{color}</span>
+                <span className="bg-[var(--lc-subtle)] px-2 py-1 text-center text-xs text-fg-secondary">
+                  {color}
+                </span>
               </div>
             ))}
           </div>
@@ -276,7 +324,10 @@ export function Showcase() {
             <Button variant="secondary" onClick={() => toast.error("Couldn't save", 'You are offline.')}>
               Error
             </Button>
-            <Button variant="secondary" onClick={() => toast.undo('3 items deleted', { onUndo: () => void toast.success('Restored') })}>
+            <Button
+              variant="secondary"
+              onClick={() => toast.undo('3 items deleted', { onUndo: () => void toast.success('Restored') })}
+            >
               With undo
             </Button>
           </Row>

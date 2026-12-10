@@ -34,12 +34,12 @@ Accounts that returned no rate are listed under the table. If you change the pac
 
 The main button changes as you go:
 
-| Button text | What happens |
-| --- | --- |
-| **Get rate and review** | Quotes the chosen service. Nothing is bought yet. |
-| **Buy label** with the rate, then **and complete** | Buys the label and completes packing. |
-| **Complete packing and create label** | Shown before a quote is available. |
-| **Complete packing (uploaded label)** | Completes packing with the label you uploaded. |
+| Button text                                        | What happens                                      |
+| -------------------------------------------------- | ------------------------------------------------- |
+| **Get rate and review**                            | Quotes the chosen service. Nothing is bought yet. |
+| **Buy label** with the rate, then **and complete** | Buys the label and completes packing.             |
+| **Complete packing and create label**              | Shown before a quote is available.                |
+| **Complete packing (uploaded label)**              | Completes packing with the label you uploaded.    |
 
 If no rate comes back, the screen says "No rate came back for this service. Change the service, or press F9 again to buy the label without a quote."
 

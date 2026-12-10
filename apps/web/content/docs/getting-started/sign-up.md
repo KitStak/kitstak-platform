@@ -20,12 +20,12 @@ Signing up makes three things at once: your account, your organization, and your
 4. Or fill in the four fields below the line **or use your email**.
 5. Select **Create account**. The button reads **Creating your account…** and then **Setting up your organization…** while it works.
 
-| Field | What to enter | Rule the form checks |
-| --- | --- | --- |
-| **Full name** | Your first and last name, like Jordan Lee. | 2 to 100 characters. |
-| **Work email** | The address you use for work. | Must look like a real address. A likely typo, like gmial.com, is offered back to fix in one press. |
-| **Password** | A password only you know. | See [Password rules](/docs/getting-started/password-rules). The checklist under the field ticks off each rule as you type. |
-| **Company or team** | The name of your organization, like Bluefin Packaging. | 2 to 80 characters. |
+| Field               | What to enter                                          | Rule the form checks                                                                                                       |
+| ------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| **Full name**       | Your first and last name, like Jordan Lee.             | 2 to 100 characters.                                                                                                       |
+| **Work email**      | The address you use for work.                          | Must look like a real address. A likely typo, like gmial.com, is offered back to fix in one press.                         |
+| **Password**        | A password only you know.                              | See [Password rules](/docs/getting-started/password-rules). The checklist under the field ticks off each rule as you type. |
+| **Company or team** | The name of your organization, like Bluefin Packaging. | 2 to 80 characters.                                                                                                        |
 
 Each field is checked when you leave it and again when you press the button. A problem shows under its field and the cursor moves to the first one. Nothing you typed is cleared.
 
@@ -41,13 +41,13 @@ You can set a password later in [My account](/docs/getting-started/my-account).
 
 ### Messages you may see
 
-| Message | What to do |
-| --- | --- |
-| Enter your full name. | Type at least 2 characters. |
-| Enter a valid work email. | Check the address for typos. |
-| Enter your company or team name. | Type at least 2 characters. |
-| An account with this email already exists. Sign in to keep going. | Select **Sign in**. Your email is filled in for you. |
-| We could not reach KitStak. Check your connection and try again. | Check your internet and press the button again. |
+| Message                                                                      | What to do                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Enter your full name.                                                        | Type at least 2 characters.                                   |
+| Enter a valid work email.                                                    | Check the address for typos.                                  |
+| Enter your company or team name.                                             | Type at least 2 characters.                                   |
+| An account with this email already exists. Sign in to keep going.            | Select **Sign in**. Your email is filled in for you.          |
+| We could not reach KitStak. Check your connection and try again.             | Check your internet and press the button again.               |
 | Your account is ready, but we could not set up your organization. Try again. | The form keeps only **Company or team**. Select **Continue**. |
 
 ## Step 2: pick your apps
@@ -86,13 +86,13 @@ The bottom of the screen shows **Signed in as** your email, with **Sign out** if
 
 You can close the tab at any point. When you come back and sign in, KitStak opens the step you were on.
 
-| Where you stopped | Where you land |
-| --- | --- |
-| Signed in, no organization yet | **Name your organization** |
-| Organization made, no trial or plan yet | **Pick your apps** |
-| Trial started, email not verified and not skipped | **Check your email** |
-| Welcome questions not answered | The welcome screen |
-| Everything done | The Portal home page |
+| Where you stopped                                 | Where you land             |
+| ------------------------------------------------- | -------------------------- |
+| Signed in, no organization yet                    | **Name your organization** |
+| Organization made, no trial or plan yet           | **Pick your apps**         |
+| Trial started, email not verified and not skipped | **Check your email**       |
+| Welcome questions not answered                    | The welcome screen         |
+| Everything done                                   | The Portal home page       |
 
 ## Related pages
 

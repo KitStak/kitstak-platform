@@ -31,7 +31,11 @@ export async function signInRedirectPath(fallback?: string): Promise<string> {
   const safe = asked ? safeNextPath(asked, '') : '';
   const target = safe !== '' ? safe : (fallback ?? '');
   // Sending someone "back to the launcher" needs no parameter: that is where sign in ends anyway.
-  return target !== '' && target !== '/' ? `/login?next=${encodeURIComponent(target)}` : target === '/' ? '/login?next=%2F' : '/login';
+  return target !== '' && target !== '/'
+    ? `/login?next=${encodeURIComponent(target)}`
+    : target === '/'
+      ? '/login?next=%2F'
+      : '/login';
 }
 
 /** For pages/layouts: redirects to /login (preserving the page that was asked for) instead of throwing. */

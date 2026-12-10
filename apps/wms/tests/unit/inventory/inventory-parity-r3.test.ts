@@ -18,7 +18,7 @@ import {
 } from '@/components/inventory/inventory-dates';
 import { partitionSelection, skippedSummary, type BucketRow } from '@/components/inventory/by-location-types';
 import { transferInputReason } from '@/components/inventory/transfer-product-drawer';
-import { reasonAllows, reasonDirection } from '@/lib/grid-defs/inventory/reason-direction';
+import { reasonAllows, reasonDirection, reasonFilterDelta } from '@/lib/grid-defs/inventory/reason-direction';
 import { DEFAULT_FORMAT_PREFERENCES } from '@/lib/format';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
@@ -89,6 +89,28 @@ describe('adjustment reason direction', () => {
     expect(reasonAllows('increase', -1)).toBe(false);
     expect(reasonAllows('both', 3)).toBe(true);
     expect(reasonAllows('decrease', null)).toBe(true);
+  });
+
+  it('treats an opening balance as an increase', () => {
+    expect(reasonDirection('Opening Balance')).toBe('increase');
+    expect(reasonDirection('Opening stock')).toBe('increase');
+  });
+
+  it('filters by the mode before a quantity is typed: Remove never offers increase reasons', () => {
+    const offered = (mode: 'add' | 'remove' | 'adjust', delta: number | null) =>
+      ['Inventory is missing', 'Found', 'Opening Balance', 'Cycle count correction'].filter((name) =>
+        reasonAllows(reasonDirection(name), reasonFilterDelta(mode, delta)),
+      );
+    expect(offered('remove', null)).toEqual(['Inventory is missing', 'Cycle count correction']);
+    expect(offered('remove', 0)).toEqual(['Inventory is missing', 'Cycle count correction']);
+    expect(offered('add', null)).toEqual(['Found', 'Opening Balance', 'Cycle count correction']);
+    expect(offered('adjust', null)).toEqual([
+      'Inventory is missing',
+      'Found',
+      'Opening Balance',
+      'Cycle count correction',
+    ]);
+    expect(offered('adjust', -4)).toEqual(['Inventory is missing', 'Cycle count correction']);
   });
 });
 

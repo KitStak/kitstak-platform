@@ -14,21 +14,37 @@ import { cn } from '@/lib/utils';
 import type { ClientPulseDto } from '@/server/pulse/bridge';
 import { PulseMark, PulseStatusPill } from './pulse-shared';
 
-function Figure({ label, value, tone }: { readonly label: string; readonly value: string; readonly tone?: 'danger' }) {
+function Figure({
+  label,
+  value,
+  tone,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly tone?: 'danger';
+}) {
   return (
     <span className="inline-flex items-baseline gap-1.5 text-sm">
       <span className="text-secondary">{label}</span>
-      <span className={cn('font-semibold tabular-nums', tone === 'danger' ? 'text-danger' : 'text-foreground')}>{value}</span>
+      <span
+        className={cn('font-semibold tabular-nums', tone === 'danger' ? 'text-danger' : 'text-foreground')}
+      >
+        {value}
+      </span>
     </span>
   );
 }
 
 export function ClientProfitStrip({ clientId }: { readonly clientId: string }) {
-  const query = useApiQuery<ClientPulseDto>(['client-pulse', clientId], `/api/clients/${encodeURIComponent(clientId)}/pulse`, {
-    staleTime: 15_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
+  const query = useApiQuery<ClientPulseDto>(
+    ['client-pulse', clientId],
+    `/api/clients/${encodeURIComponent(clientId)}/pulse`,
+    {
+      staleTime: 15_000,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
+  );
   const data = query.data?.data;
   if (!data?.available || !data.client || !data.period) return null;
   const risky = data.atRisk + data.losing;
@@ -39,7 +55,12 @@ export function ClientProfitStrip({ clientId }: { readonly clientId: string }) {
       className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface px-4 py-3 shadow-xs"
       data-testid="client-profit"
     >
-      <a href={data.client.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:underline">
+      <a
+        href={data.client.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:underline"
+      >
         <PulseMark />
         Client profit
         <span className="font-normal text-faint">last 30 days</span>
@@ -50,11 +71,29 @@ export function ClientProfitStrip({ clientId }: { readonly clientId: string }) {
         <>
           <Figure label="Revenue" value={formatCents(period.revenueCents)} />
           <Figure label="Cost" value={formatCents(period.costCents)} />
-          <Figure label="Margin" value={formatMarginBp(period.marginBp, { empty: 'None yet' })} tone={period.marginBp !== null && period.marginBp < 0 ? 'danger' : undefined} />
+          <Figure
+            label="Margin"
+            value={formatMarginBp(period.marginBp, { empty: 'None yet' })}
+            tone={period.marginBp !== null && period.marginBp < 0 ? 'danger' : undefined}
+          />
         </>
       )}
-      <span className={cn('text-sm', data.losing > 0 ? 'font-medium text-danger' : risky > 0 ? 'font-medium text-warning' : 'text-secondary')} data-testid="client-profit-risk">
-        {data.openJobs === 0 ? 'No open jobs' : risky === 0 ? `${data.openJobs} open ${data.openJobs === 1 ? 'job' : 'jobs'}, none at risk` : `${risky} of ${data.openJobs} open jobs at risk`}
+      <span
+        className={cn(
+          'text-sm',
+          data.losing > 0
+            ? 'font-medium text-danger'
+            : risky > 0
+              ? 'font-medium text-warning'
+              : 'text-secondary',
+        )}
+        data-testid="client-profit-risk"
+      >
+        {data.openJobs === 0
+          ? 'No open jobs'
+          : risky === 0
+            ? `${data.openJobs} open ${data.openJobs === 1 ? 'job' : 'jobs'}, none at risk`
+            : `${risky} of ${data.openJobs} open jobs at risk`}
       </span>
       <ul className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
         {data.jobs.slice(0, 2).map((job) => (
@@ -73,7 +112,12 @@ export function ClientProfitStrip({ clientId }: { readonly clientId: string }) {
           </li>
         ))}
         <li>
-          <a href={data.client.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-secondary hover:text-foreground hover:underline">
+          <a
+            href={data.client.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-secondary hover:text-foreground hover:underline"
+          >
             Open in Pulse
             <ArrowUpRight aria-hidden className="size-3" />
           </a>

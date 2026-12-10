@@ -10,7 +10,8 @@ async function signIn(page: Page) {
   expect(response.ok()).toBeTruthy();
 }
 
-const focusedKey = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.taskKey ?? null);
+const focusedKey = (page: Page) =>
+  page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.taskKey ?? null);
 
 test.describe('view cursor (j/k work the moment the page opens)', () => {
   test.beforeEach(async ({ page }) => signIn(page));
@@ -29,7 +30,9 @@ test.describe('view cursor (j/k work the moment the page opens)', () => {
     expect(await focusedKey(page)).toBe(firstKey);
     // s opens the status picker on the cursor row without opening the task.
     await page.keyboard.press('s');
-    await expect(page.getByRole('listbox').or(page.locator('[data-radix-popper-content-wrapper]')).first()).toBeVisible();
+    await expect(
+      page.getByRole('listbox').or(page.locator('[data-radix-popper-content-wrapper]')).first(),
+    ).toBeVisible();
     await expect(page.getByTestId('task-drawer')).toHaveCount(0);
   });
 
@@ -43,8 +46,16 @@ test.describe('view cursor (j/k work the moment the page opens)', () => {
     await page.keyboard.press('l');
     const next = await focusedKey(page);
     expect(next).not.toBe(first);
-    const column = await page.evaluate(() => document.activeElement?.closest('[data-testid="board-column"]')?.getAttribute('data-status-id') ?? null);
-    const firstColumn = await cards.first().evaluate((card) => card.closest('[data-testid="board-column"]')?.getAttribute('data-status-id') ?? null);
+    const column = await page.evaluate(
+      () =>
+        document.activeElement?.closest('[data-testid="board-column"]')?.getAttribute('data-status-id') ??
+        null,
+    );
+    const firstColumn = await cards
+      .first()
+      .evaluate(
+        (card) => card.closest('[data-testid="board-column"]')?.getAttribute('data-status-id') ?? null,
+      );
     expect(column).not.toBe(firstColumn);
   });
 });

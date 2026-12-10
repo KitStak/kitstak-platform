@@ -20,14 +20,21 @@ function column(type: ColumnDto['type'], settings: unknown = {}): ColumnDto {
 }
 
 function items(...values: readonly unknown[]): ItemDto[] {
-  return values.map((value, index) => ({ id: String(index), values: { col: value }, computed: {} }) as unknown as ItemDto);
+  return values.map(
+    (value, index) => ({ id: String(index), values: { col: value }, computed: {} }) as unknown as ItemDto,
+  );
 }
 
 describe('hasColumnSummary', () => {
   it('is false with nothing to sum', () => {
     expect(hasColumnSummary(column('currency'), [])).toBe(false);
     expect(hasColumnSummary(column('currency'), items(null, undefined))).toBe(false);
-    expect(hasColumnSummary(column('currency'), items({ amount: 0, currency: 'USD' }, { amount: 0, currency: 'USD' }))).toBe(false);
+    expect(
+      hasColumnSummary(
+        column('currency'),
+        items({ amount: 0, currency: 'USD' }, { amount: 0, currency: 'USD' }),
+      ),
+    ).toBe(false);
     expect(hasColumnSummary(column('number'), items(0, 0))).toBe(false);
     expect(hasColumnSummary(column('checkbox'), items(false, null))).toBe(false);
     expect(hasColumnSummary(column('people'), items({ ids: [] }, null))).toBe(false);

@@ -10,9 +10,18 @@
  * shared `passwordCompat` verifier (`$2a$/$2b$/$2y$` → bcryptjs).
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import { blockSignIn, isBcryptHash, unblockSignIn, type RawSqlExecutor } from '@kitstak/auth';
-import { account, member, organization, passwordPolicyState, user, userProfiles } from '@kitstak/db/schema';
+import { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE } from '@kitstak/auth/access-control';
+import {
+  account,
+  invitation,
+  member,
+  organization,
+  passwordPolicyState,
+  user,
+  userProfiles,
+} from '@kitstak/db/schema';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import bcrypt from 'bcryptjs';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
@@ -27,15 +36,42 @@ export const CREDENTIAL_PROVIDER = 'credential';
 
 export type WmsLegacyRole = (typeof users.$inferSelect)['role'];
 
+/** Org roles a WMS edit must never change: they are granted in the Portal or the CRM, not here. */
+const PRESERVED_ORG_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'member', 'viewer']);
 /**
- * Org-role mapping (auth review 2026-11-11, H3): a WMS `admin` is a warehouse admin,
- * NOT a platform organization admin — org `admin` would grant Better Auth's
- * /api/auth/organization/* powers (invite arbitrary emails, update member roles,
- * remove members) on every app. Everyone maps to `member`/`viewer`; only an explicitly
- * chosen platform owner is ever given org owner/admin (done manually, never here).
+ * Org roles that use no seat of a paid plan (`CATALOG.freeRoles` in @kitstak/billing). A person who
+ * holds only these keeps them when the WMS puts `warehouse` next to them.
  */
-export function orgRoleForLegacy(role: WmsLegacyRole): 'member' | 'viewer' {
-  return role === 'viewer' ? 'viewer' : 'member';
+const FREE_ORG_ROLES: ReadonlySet<string> = new Set(['guest', BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE]);
+
+/**
+ * The `core.member.role` a WMS user gets in the warehouse's organization, given the role string
+ * they hold there now (null: not a member yet). null back means "keep it as it is". PURE.
+ *
+ *  - A new person gets `warehouse` ("Warehouse only", pricing 2026-12): they sign in to the WMS and
+ *    Crew and use no CRM or Projects seat. A WMS `admin` is a warehouse admin, NOT a platform
+ *    organization admin (auth review 2026-11-11, H3): org `admin` would grant Better Auth's
+ *    /api/auth/organization/* powers on every app. WMS powers live in the WMS roles, so the org
+ *    role is the same for every WMS user. Only an owner or admin in the Portal grants more.
+ *  - A person who holds `owner`, `admin`, `member` or `viewer` is never moved down: they keep the
+ *    role and the seat they already have.
+ *  - A person who holds only free roles (a guest, a person who only manages billing) gets
+ *    `warehouse` in front of them: `warehouse,billing` still manages billing.
+ *  - A member the CRM switched off (`deactivated:...`) comes back as `warehouse` only, never with
+ *    their old role.
+ */
+export function orgRoleForWmsUser(current: string | null): string | null {
+  if (current === null || current.trim().toLowerCase().startsWith('deactivated:')) return WAREHOUSE_ONLY_ROLE;
+  const held = current
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (held.some((part) => PRESERVED_ORG_ROLES.has(part))) return null;
+  const kept = held.filter(
+    (part, index) => FREE_ORG_ROLES.has(part) && part !== WAREHOUSE_ONLY_ROLE && held.indexOf(part) === index,
+  );
+  const next = [WAREHOUSE_ONLY_ROLE, ...kept].join(',');
+  return next === held.join(',') ? null : next;
 }
 
 /**
@@ -95,13 +131,6 @@ async function findOrCreatePlatformOrg(db: AppDb, now: Date): Promise<string> {
   return raced.id;
 }
 
-/** Org roles a WMS edit must never overwrite (they are granted in the portal, not here). */
-const PRESERVED_ORG_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
-/** The role of a person who only manages billing in the Portal (`BILLING_ONLY_ROLE` in @kitstak/auth). */
-const BILLING_ONLY_ORG_ROLE = 'billing';
-/** Org roles that use no seat of a paid plan (`CATALOG.freeRoles` in @kitstak/billing). */
-const FREE_ORG_ROLES: ReadonlySet<string> = new Set(['guest', BILLING_ONLY_ORG_ROLE]);
-
 /**
  * True when the core identity belongs to NO organization other than the one owning this
  * warehouse. Only then may a WMS admin change its password, email or credential, delete it,
@@ -158,11 +187,7 @@ export async function assertIdentityManagedHere(db: AppDb, userId: string, actio
 /** The core user id registered under an email, or null. */
 export async function findCoreUserIdByEmail(db: AppDb, email: string): Promise<string | null> {
   const row = (
-    await db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, email.trim().toLowerCase()))
-      .limit(1)
+    await db.select({ id: user.id }).from(user).where(eq(user.email, email.trim().toLowerCase())).limit(1)
   )[0];
   return row?.id ?? null;
 }
@@ -178,6 +203,35 @@ export async function isWarehouseOrgMember(db: AppDb, userId: string): Promise<b
       .limit(1)
   )[0];
   return Boolean(row);
+}
+
+/**
+ * The role of the newest open invite of `email` to the organization owning this warehouse (sent
+ * in the Portal or the CRM, for example to manage billing only), or null with none. Such a person
+ * is not a member until they accept.
+ */
+export async function pendingWarehouseOrgInviteRole(
+  db: AppDb,
+  email: string,
+  now: Date = new Date(),
+): Promise<string | null> {
+  const orgId = await warehouseOrgId(db);
+  const row = (
+    await db
+      .select({ role: invitation.role })
+      .from(invitation)
+      .where(
+        and(
+          eq(invitation.organizationId, orgId),
+          sql`lower(${invitation.email}) = ${email.trim().toLowerCase()}`,
+          eq(invitation.status, 'pending'),
+          gt(invitation.expiresAt, now),
+        ),
+      )
+      .orderBy(desc(invitation.createdAt))
+      .limit(1)
+  )[0];
+  return row ? (row.role ?? 'member') : null;
 }
 
 export interface CoreIdentityInput {
@@ -217,7 +271,7 @@ export interface CoreIdentityInput {
  *
  * Multi-org safety: an identity that also belongs to ANOTHER organization keeps its own
  * name, email and credential (only the warehouse-local profile and membership are written),
- * and an existing owner/admin membership is never downgraded.
+ * and an existing owner/admin/member/viewer membership is never changed (`orgRoleForWmsUser`).
  */
 export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): Promise<void> {
   const createdAt = input.createdAt ?? new Date();
@@ -231,9 +285,7 @@ export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): P
   // admin must never be able to delete someone's account by typing their email). Reseeding
   // (`replaceEmailClash`) removes a previous seed's leftover — sessions/accounts/members/
   // profile cascade — and only when that identity belongs to no other organization.
-  const emailClash = (
-    await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1)
-  )[0];
+  const emailClash = (await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1))[0];
   if (emailClash && emailClash.id !== input.userId) {
     if (!input.replaceEmailClash || !(await identityManagedHere(db, emailClash.id))) {
       throw new AppError('VALIDATION', 'This email already belongs to another KitStak account', {
@@ -294,32 +346,25 @@ export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): P
       .where(and(eq(member.organizationId, orgId), eq(member.userId, input.userId)))
       .limit(1)
   )[0];
-  const orgRole = orgRoleForLegacy(input.legacyRole);
-  if (!membership) {
-    // A new person in the organization uses a seat of its paid plan (docs/billing/SPEC.md P6).
-    // No limit during a free trial, with no paid plan, or on a plan with WMS alone.
+  // Warehouse only for people the WMS adds; existing members keep their role (`orgRoleForWmsUser`).
+  const orgRole = orgRoleForWmsUser(membership?.role ?? null);
+  if (orgRole !== null) {
+    // Only a role that held no seat is written here, and `warehouse` uses none
+    // (`CATALOG.freeRoles`), so this passes. It stays as the guard that a role written by the WMS
+    // never goes past the plan's seats (docs/billing/SPEC.md P6, billing review round 2).
     const { assertSeatAvailable } = await import('@/server/auth/plan');
     await assertSeatAvailable(db, orgId, orgRole);
-    await db.insert(member).values({
-      id: randomUUID(),
-      organizationId: orgId,
-      userId: input.userId,
-      role: orgRole,
-      createdAt,
-    });
-  } else if (!membership.role.split(',').some((r) => PRESERVED_ORG_ROLES.has(r.trim()))) {
-    // An owner/admin role granted in the portal is kept as is.
-    const held = membership.role.split(',').map((r) => r.trim()).filter(Boolean);
-    const heldNoSeat = held.length > 0 && held.every((r) => FREE_ORG_ROLES.has(r));
-    if (heldNoSeat) {
-      // A guest, or a person who only manages billing, held no seat until now. Working in the
-      // warehouse uses one, so the plan must have room (billing review round 2).
-      const { assertSeatAvailable } = await import('@/server/auth/plan');
-      await assertSeatAvailable(db, orgId, orgRole);
+    if (!membership) {
+      await db.insert(member).values({
+        id: randomUUID(),
+        organizationId: orgId,
+        userId: input.userId,
+        role: orgRole,
+        createdAt,
+      });
+    } else {
+      await db.update(member).set({ role: orgRole }).where(eq(member.id, membership.id));
     }
-    // A billing manager stays one: the billing role is kept next to the new role.
-    const nextRole = held.includes(BILLING_ONLY_ORG_ROLE) ? `${orgRole},${BILLING_ONLY_ORG_ROLE}` : orgRole;
-    await db.update(member).set({ role: nextRole }).where(eq(member.id, membership.id));
   }
 
   await db

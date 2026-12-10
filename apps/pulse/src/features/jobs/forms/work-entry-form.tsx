@@ -149,11 +149,26 @@ export function WorkEntryForm({
         if (line.key !== key) return line;
         // People times hours each fills labor hours, the same rule as the Log work grid.
         const next = applyField(
-          { ...line, unitsGood: '', unitsScrap: '', unitsRework: '', note: '', pmTaskId: null, taskUnits: '' },
+          {
+            ...line,
+            unitsGood: '',
+            unitsScrap: '',
+            unitsRework: '',
+            note: '',
+            pmTaskId: null,
+            taskUnits: '',
+          },
           field,
           text,
         );
-        return { ...line, people: next.people, hoursEach: next.hoursEach, hours: next.hours, setup: next.setup, overtime: next.overtime };
+        return {
+          ...line,
+          people: next.people,
+          hoursEach: next.hoursEach,
+          hours: next.hours,
+          setup: next.setup,
+          overtime: next.overtime,
+        };
       }),
     );
 
@@ -179,9 +194,13 @@ export function WorkEntryForm({
     0,
   );
   const setupTotal = lines.reduce((total, line) => total + (parseTyped(line.setup) ?? 0), 0);
-  const pace = goodNumber && goodNumber > 0 && paceHours > 0 ? unitsPerHour(String(goodNumber), paceHours.toFixed(2)) : null;
+  const pace =
+    goodNumber && goodNumber > 0 && paceHours > 0
+      ? unitsPerHour(String(goodNumber), paceHours.toFixed(2))
+      : null;
   /** "Nov 17", with the year when it is not this year, so a day a year back never reads as this week. */
-  const dayWords = (value: string): string => (value.slice(0, 4) === today.slice(0, 4) ? shortDate(value) : `${shortDate(value)}, ${value.slice(0, 4)}`);
+  const dayWords = (value: string): string =>
+    value.slice(0, 4) === today.slice(0, 4) ? shortDate(value) : `${shortDate(value)}, ${value.slice(0, 4)}`;
   // The Log work grid leaves a job off the days before it starts. The form says so, and asks.
   const beforeStart =
     !clash && date && startDate && date < startDate && !(day && day.workDate === date)
@@ -192,7 +211,15 @@ export function WorkEntryForm({
     ...lines
       .map((line) =>
         crewQuestion(
-          { ...line, unitsGood: '', unitsScrap: '', unitsRework: '', note: '', pmTaskId: null, taskUnits: '' },
+          {
+            ...line,
+            unitsGood: '',
+            unitsScrap: '',
+            unitsRework: '',
+            note: '',
+            pmTaskId: null,
+            taskUnits: '',
+          },
           shiftHours,
         ),
       )
@@ -225,14 +252,24 @@ export function WorkEntryForm({
       // Every labor class on the day needs its hours. One line may stay empty when only units are known.
       if (hours === 0 && (lines.length > 1 || (people ?? 0) > 0))
         next[at('hours')] =
-          lines.length > 1 ? 'Type the hours for each labor class, or take the empty line off.' : 'Add the hours each.';
-      if ((hours ?? 0) > 0 && people === 0) next[at('headcount')] = 'Add people: how many worked these hours.';
+          lines.length > 1
+            ? 'Type the hours for each labor class, or take the empty line off.'
+            : 'Add the hours each.';
+      if ((hours ?? 0) > 0 && people === 0)
+        next[at('headcount')] = 'Add people: how many worked these hours.';
     });
     if (lines.length === 0) next.lines = 'Add at least one labor class.';
     if (!(goodNumber && goodNumber > 0) && !lines.some((line) => (parseTyped(line.hours) ?? 0) > 0))
       next.unitsGood ??= 'Type the units made, the hours worked, or both.';
-    for (const index of repeatedLaborLines(lines.map((line) => ({ laborClassId: line.laborClassId || null, shift: line.shift, pmTaskId: line.pmTaskId }))))
-      next[`laborClassId.${index}`] = 'Each labor class can only be on the day once. Put its people and hours on one line.';
+    for (const index of repeatedLaborLines(
+      lines.map((line) => ({
+        laborClassId: line.laborClassId || null,
+        shift: line.shift,
+        pmTaskId: line.pmTaskId,
+      })),
+    ))
+      next[`laborClassId.${index}`] =
+        'Each labor class can only be on the day once. Put its people and hours on one line.';
     return next;
   };
 
@@ -253,11 +290,15 @@ export function WorkEntryForm({
       jobId,
       workDate: date,
       mode: day ? 'edit' : 'create',
-      ...(day ? { fromDate: day.workDate, read: day.rows.map((row) => ({ id: row.id, version: row.version })) } : {}),
+      ...(day
+        ? { fromDate: day.workDate, read: day.rows.map((row) => ({ id: row.id, version: row.version })) }
+        : {}),
       lines: planDayLines({
         unitsGood: unitsFrom ? '0.000' : fixed(good, 3),
         unitsScrap: unitsFrom ? '0.000' : fixed(scrap, 3),
-        unitsRework: day ? day.rows.reduce((total, row) => total + Number(row.unitsRework), 0).toFixed(3) : '0',
+        unitsRework: day
+          ? day.rows.reduce((total, row) => total + Number(row.unitsRework), 0).toFixed(3)
+          : '0',
         note: note.trim() || null,
         lines: lines.map((line) => ({
           id: line.id,
@@ -281,7 +322,10 @@ export function WorkEntryForm({
           return;
         }
         if (result.reason === 'stale') {
-          toast.error('Someone else changed this day', 'Here is the day as it is now. Check it and save again.');
+          toast.error(
+            'Someone else changed this day',
+            'Here is the day as it is now. Check it and save again.',
+          );
           await onStale?.();
           return;
         }
@@ -309,9 +353,17 @@ export function WorkEntryForm({
         const taken = new Set([...days.map((item) => item.workDate), date]);
         setDate(taken.has(today) ? null : today);
       }
-      await onSaved({ mode: day ? 'edit' : 'create', before: day ?? null, entries: result.entries, workDate: date });
+      await onSaved({
+        mode: day ? 'edit' : 'create',
+        before: day ?? null,
+        entries: result.entries,
+        workDate: date,
+      });
       // The keyboard goes back to the top of the form, ready for the next day.
-      if (!editing) requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[data-testid="work-date"]')?.focus());
+      if (!editing)
+        requestAnimationFrame(() =>
+          formRef.current?.querySelector<HTMLElement>('[data-testid="work-date"]')?.focus(),
+        );
     } finally {
       setSaving(false);
     }
@@ -321,15 +373,25 @@ export function WorkEntryForm({
   // A class already on another line of the same shift is shown, marked and not offered again.
   const optionsFor = (line: LineState) =>
     laborClasses.map((item) => {
-      const other = lines.findIndex((each) => each.key !== line.key && each.laborClassId === item.id && each.shift === line.shift);
-      return other < 0 ? { value: item.id, label: item.name } : { value: item.id, label: item.name, description: `Already on line ${other + 1}`, disabled: true };
+      const other = lines.findIndex(
+        (each) => each.key !== line.key && each.laborClassId === item.id && each.shift === line.shift,
+      );
+      return other < 0
+        ? { value: item.id, label: item.name }
+        : { value: item.id, label: item.name, description: `Already on line ${other + 1}`, disabled: true };
     });
   const classNames = new Map(laborClasses.map((item) => [item.id, item.name]));
   const clashWords = clash
     ? [
         `${formatNumber(clash.unitsGood, { maxDigits: 0 })} good ${unit}`,
         clash.hoursConfirmed ? `${formatHours(clash.hours)} labor hours` : 'no hours yet',
-        [...new Set(clash.laborClassIds.map((id) => (id ? (classNames.get(id) ?? 'A labor class') : 'No labor class')))].join(', '),
+        [
+          ...new Set(
+            clash.laborClassIds.map((id) =>
+              id ? (classNames.get(id) ?? 'A labor class') : 'No labor class',
+            ),
+          ),
+        ].join(', '),
       ].join(', ')
     : '';
 
@@ -359,7 +421,9 @@ export function WorkEntryForm({
               triggerClassName={TOUCH}
               onChange={(value) => {
                 setDate(value);
-                setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'workDate')));
+                setErrors((current) =>
+                  Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'workDate')),
+                );
               }}
               data-testid="work-date"
             />
@@ -398,7 +462,10 @@ export function WorkEntryForm({
       </div>
 
       {unitsFrom ? (
-        <p className="flex items-start gap-2 rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary" data-testid="work-units-from-builds">
+        <p
+          className="flex items-start gap-2 rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary"
+          data-testid="work-units-from-builds"
+        >
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
           Units for this job come from builds in Projects ({unitsFrom}). Log hours and crew here.
         </p>
@@ -434,92 +501,98 @@ export function WorkEntryForm({
 
       {/* While the picked day already has work, nothing typed here could be saved: the boxes are off. */}
       <fieldset disabled={Boolean(clash)} className="m-0 min-w-0 border-0 p-0">
-      <div className="flex flex-col gap-2" data-testid="work-lines">
-        {lines.map((line, index) => {
-          const error = (field: string) => errors[`${field}.${index}`];
-          const testId = (name: string) => (index === 0 ? `work-${name}` : `work-${name}-${index}`);
-          const box = (field: LineField, label: string, errorKey: string, name: string) => (
-            <Field label={label}>
-              {({ inputId }) => (
-                <Input
-                  id={inputId}
-                  aria-label={`${label}, line ${index + 1}`}
-                  value={line[field]}
-                  invalid={Boolean(error(errorKey))}
-                  onChange={(event) => updateLine(line.key, field, event.target.value)}
-                  inputMode="decimal"
-                  containerClassName={TOUCH}
-                  data-testid={testId(name)}
-                />
-              )}
-            </Field>
-          );
-          return (
-            <div
-              key={line.key}
-              role="group"
-              aria-label={`Labor class line ${index + 1}`}
-              className={cn(
-                'grid grid-cols-2 items-end gap-2 rounded-lg border border-border-subtle bg-panel p-2.5',
-                'sm:grid-cols-3 md:grid-cols-[minmax(130px,1.5fr)_repeat(5,minmax(0,1fr))_40px]',
-              )}
-              data-testid={`work-line-${index}`}
-            >
-              <Field
-                label="Labor class"
-                labelAside={shiftWords(line.shift) ? <span className="text-xs font-medium text-fg-secondary">{shiftWords(line.shift)}</span> : undefined}
-                className="col-span-2 sm:col-span-3 md:col-span-1"
-              >
+        <div className="flex flex-col gap-2" data-testid="work-lines">
+          {lines.map((line, index) => {
+            const error = (field: string) => errors[`${field}.${index}`];
+            const testId = (name: string) => (index === 0 ? `work-${name}` : `work-${name}-${index}`);
+            const box = (field: LineField, label: string, errorKey: string, name: string) => (
+              <Field label={label}>
                 {({ inputId }) => (
-                  <Select
+                  <Input
                     id={inputId}
-                    aria-label={`Labor class, line ${index + 1}${shiftWords(line.shift) ? `, ${shiftWords(line.shift)?.toLowerCase()}` : ''}`}
-                    value={line.laborClassId || undefined}
-                    placeholder="Pick one"
-                    invalid={Boolean(error('laborClassId'))}
-                    className={TOUCH}
-                    onValueChange={(value) =>
-                      setLines((current) =>
-                        current.map((item) => (item.key === line.key ? { ...item, laborClassId: value } : item)),
-                      )
-                    }
-                    options={optionsFor(line)}
+                    aria-label={`${label}, line ${index + 1}`}
+                    value={line[field]}
+                    invalid={Boolean(error(errorKey))}
+                    onChange={(event) => updateLine(line.key, field, event.target.value)}
+                    inputMode="decimal"
+                    containerClassName={TOUCH}
+                    data-testid={testId(name)}
                   />
                 )}
               </Field>
-              {box('people', 'People', 'headcount', 'people')}
-              {box('hoursEach', 'Hours each', 'hoursEach', 'hours-each')}
-              {box('hours', 'Labor hours', 'hours', 'hours')}
-              {box('setup', 'Setup hours', 'setupHours', 'setup')}
-              {box('overtime', 'Overtime', 'overtimeHours', 'overtime')}
-              {lines.length > 1 ? (
-                <IconButton
-                  label={`Remove labor class, line ${index + 1}`}
-                  icon={<Trash2 aria-hidden />}
-                  size="lg"
-                  className="justify-self-end max-lg:size-11 pointer-coarse:size-11"
-                  onClick={() => removeLine(line.key)}
-                  data-testid={`work-line-remove-${index}`}
-                />
-              ) : (
-                <span aria-hidden className="hidden md:block" />
-              )}
-            </div>
-          );
-        })}
-        <div>
-          <Button
-            type="button"
-            variant="ghost"
-            className={TOUCH}
-            leadingIcon={<Plus aria-hidden />}
-            onClick={addLine}
-            data-testid="work-add-line"
-          >
-            Add a labor class
-          </Button>
+            );
+            return (
+              <div
+                key={line.key}
+                role="group"
+                aria-label={`Labor class line ${index + 1}`}
+                className={cn(
+                  'grid grid-cols-2 items-end gap-2 rounded-lg border border-border-subtle bg-panel p-2.5',
+                  'sm:grid-cols-3 md:grid-cols-[minmax(130px,1.5fr)_repeat(5,minmax(0,1fr))_40px]',
+                )}
+                data-testid={`work-line-${index}`}
+              >
+                <Field
+                  label="Labor class"
+                  labelAside={
+                    shiftWords(line.shift) ? (
+                      <span className="text-xs font-medium text-fg-secondary">{shiftWords(line.shift)}</span>
+                    ) : undefined
+                  }
+                  className="col-span-2 sm:col-span-3 md:col-span-1"
+                >
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      aria-label={`Labor class, line ${index + 1}${shiftWords(line.shift) ? `, ${shiftWords(line.shift)?.toLowerCase()}` : ''}`}
+                      value={line.laborClassId || undefined}
+                      placeholder="Pick one"
+                      invalid={Boolean(error('laborClassId'))}
+                      className={TOUCH}
+                      onValueChange={(value) =>
+                        setLines((current) =>
+                          current.map((item) =>
+                            item.key === line.key ? { ...item, laborClassId: value } : item,
+                          ),
+                        )
+                      }
+                      options={optionsFor(line)}
+                    />
+                  )}
+                </Field>
+                {box('people', 'People', 'headcount', 'people')}
+                {box('hoursEach', 'Hours each', 'hoursEach', 'hours-each')}
+                {box('hours', 'Labor hours', 'hours', 'hours')}
+                {box('setup', 'Setup hours', 'setupHours', 'setup')}
+                {box('overtime', 'Overtime', 'overtimeHours', 'overtime')}
+                {lines.length > 1 ? (
+                  <IconButton
+                    label={`Remove labor class, line ${index + 1}`}
+                    icon={<Trash2 aria-hidden />}
+                    size="lg"
+                    className="justify-self-end max-lg:size-11 pointer-coarse:size-11"
+                    onClick={() => removeLine(line.key)}
+                    data-testid={`work-line-remove-${index}`}
+                  />
+                ) : (
+                  <span aria-hidden className="hidden md:block" />
+                )}
+              </div>
+            );
+          })}
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              className={TOUCH}
+              leadingIcon={<Plus aria-hidden />}
+              onClick={addLine}
+              data-testid="work-add-line"
+            >
+              Add a labor class
+            </Button>
+          </div>
         </div>
-      </div>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -540,10 +613,22 @@ export function WorkEntryForm({
           leadingIcon={<Check aria-hidden />}
           data-testid="work-save"
         >
-          {awaitingYes ? (editing ? 'Yes, save the day' : 'Yes, add the day') : editing ? 'Save the day' : 'Add the day'}
+          {awaitingYes
+            ? editing
+              ? 'Yes, save the day'
+              : 'Yes, add the day'
+            : editing
+              ? 'Save the day'
+              : 'Add the day'}
         </Button>
         {onCancel ? (
-          <Button type="button" variant="ghost" className={TOUCH} leadingIcon={<X aria-hidden />} onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={TOUCH}
+            leadingIcon={<X aria-hidden />}
+            onClick={onCancel}
+          >
             Cancel
           </Button>
         ) : null}
@@ -561,18 +646,19 @@ export function WorkEntryForm({
         ))}
         {awaitingYes ? (
           <p role="alert" className="font-medium text-fg" data-testid="work-crew-confirm">
-            Check the hours above. If they are right, press {editing ? 'Yes, save the day' : 'Yes, add the day'}.
+            Check the hours above. If they are right, press{' '}
+            {editing ? 'Yes, save the day' : 'Yes, add the day'}.
           </p>
         ) : null}
         {firstError ? null : pace !== null ? (
           <p>
-            That is <span className="font-medium text-fg tabular-nums">{formatPace(pace)}</span> {unit} per person
-            per hour for the day{setupTotal > 0 ? ', with setup hours left out' : ''}.
+            That is <span className="font-medium text-fg tabular-nums">{formatPace(pace)}</span> {unit} per
+            person per hour for the day{setupTotal > 0 ? ', with setup hours left out' : ''}.
           </p>
         ) : (
           <p>
-            Add a line for each labor class that worked the day. Type people and hours each, and labor hours fill in.
-            Type over labor hours when people worked different hours.
+            Add a line for each labor class that worked the day. Type people and hours each, and labor hours
+            fill in. Type over labor hours when people worked different hours.
           </p>
         )}
       </div>

@@ -6,7 +6,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, Check, LayoutDashboard, Link2 } from 'lucide-react';
-import { Button, DialogBody, DialogFooter, Field, IconButton, Input, Spinner, Switch, cn, toast } from '@/components/ui';
+import {
+  Button,
+  DialogBody,
+  DialogFooter,
+  Field,
+  IconButton,
+  Input,
+  Spinner,
+  Switch,
+  cn,
+  toast,
+} from '@/components/ui';
 import type { TemplateGalleryEntry } from '@/server/services/wizards-gallery';
 import type { InstalledSolutionDto } from '@/server/services/wizards-solutions';
 import { useOrg } from '@/features/shell/org-context';
@@ -36,9 +47,15 @@ export function SolutionInstall({
   const [progress, setProgress] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const steps = [
-    ...entry.boards.map((board) => ({ id: board.templateId, label: `${board.name} board`, icon: boardTemplateIcon(board.templateId) })),
+    ...entry.boards.map((board) => ({
+      id: board.templateId,
+      label: `${board.name} board`,
+      icon: boardTemplateIcon(board.templateId),
+    })),
     { id: 'relations', label: 'Connecting boards to each other', icon: Link2 },
-    ...(entry.includesDashboard ? [{ id: 'dashboard', label: 'Sales dashboard', icon: LayoutDashboard }] : []),
+    ...(entry.includesDashboard
+      ? [{ id: 'dashboard', label: 'Sales dashboard', icon: LayoutDashboard }]
+      : []),
   ];
   const running = install.isPending || (install.isSuccess && progress < steps.length);
 
@@ -54,14 +71,20 @@ export function SolutionInstall({
     if (!running) return;
     const limit = install.isSuccess ? steps.length : steps.length - 1;
     if (progress >= limit) return;
-    const timer = window.setTimeout(() => setProgress((value) => value + 1), install.isSuccess ? 120 : TICK_MS);
+    const timer = window.setTimeout(
+      () => setProgress((value) => value + 1),
+      install.isSuccess ? 120 : TICK_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [running, progress, install.isSuccess, steps.length]);
 
   useEffect(() => {
     if (install.isSuccess && install.data && progress >= steps.length) {
       const timer = window.setTimeout(() => {
-        toast.success(`“${name.trim()}” is ready`, `${entry.boards.length} connected boards and a dashboard were created.`);
+        toast.success(
+          `“${name.trim()}” is ready`,
+          `${entry.boards.length} connected boards and a dashboard were created.`,
+        );
         onInstalled(install.data);
       }, 350);
       return () => window.clearTimeout(timer);
@@ -93,19 +116,38 @@ export function SolutionInstall({
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col" data-testid="solution-install">
+    <form
+      noValidate
+      onSubmit={submit}
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="solution-install"
+    >
       <div className="flex items-start gap-3 px-6 pt-6 pr-14 pb-4">
-        <IconButton label="Back to templates" icon={<ArrowLeft aria-hidden />} onClick={onBack} disabled={running} className="-ml-2 shrink-0" />
+        <IconButton
+          label="Back to templates"
+          icon={<ArrowLeft aria-hidden />}
+          onClick={onBack}
+          disabled={running}
+          className="-ml-2 shrink-0"
+        />
         <div className="min-w-0">
-          <DialogPrimitive.Title className="text-xl font-semibold text-fg">Install {entry.name}</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="text-xl font-semibold text-fg">
+            Install {entry.name}
+          </DialogPrimitive.Title>
           <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary [text-wrap:balance]">
-            We’ll create a workspace with every board connected, so deals link to accounts and contacts from day one.
+            We’ll create a workspace with every board connected, so deals link to accounts and contacts from
+            day one.
           </DialogPrimitive.Description>
         </div>
       </div>
       <DialogBody className="flex flex-col gap-5 pb-4">
         {running || install.isSuccess ? (
-          <ol aria-label="Setup progress" aria-live="polite" className="flex flex-col gap-1" data-testid="solution-progress">
+          <ol
+            aria-label="Setup progress"
+            aria-live="polite"
+            className="flex flex-col gap-1"
+            data-testid="solution-progress"
+          >
             {steps.map((step, index) => {
               const done = index < progress;
               const active = index === progress && running;
@@ -124,9 +166,17 @@ export function SolutionInstall({
                       done ? 'scale-100 bg-success text-white' : 'bg-muted text-icon',
                     )}
                   >
-                    {done ? <Check aria-hidden strokeWidth={3} className="size-3.5" /> : active ? <Spinner size="xs" label={null} /> : <Icon aria-hidden className="size-3.5" />}
+                    {done ? (
+                      <Check aria-hidden strokeWidth={3} className="size-3.5" />
+                    ) : active ? (
+                      <Spinner size="xs" label={null} />
+                    ) : (
+                      <Icon aria-hidden className="size-3.5" />
+                    )}
                   </span>
-                  <span className={cn('text-base', done || active ? 'text-fg' : 'text-fg-muted')}>{step.label}</span>
+                  <span className={cn('text-base', done || active ? 'text-fg' : 'text-fg-muted')}>
+                    {step.label}
+                  </span>
                   <span className="sr-only">{done ? 'done' : active ? 'in progress' : 'waiting'}</span>
                 </li>
               );
@@ -155,7 +205,10 @@ export function SolutionInstall({
             <div className="flex flex-wrap gap-2">
               {entry.boards.map((board) => {
                 return (
-                  <span key={board.templateId} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-sunken px-2.5 text-sm text-fg">
+                  <span
+                    key={board.templateId}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-sunken px-2.5 text-sm text-fg"
+                  >
                     <BoardGlyph templateId={board.templateId} className="size-4 text-icon" />
                     {board.name}
                   </span>
@@ -169,7 +222,9 @@ export function SolutionInstall({
               description="Example deals, leads and accounts. Delete them any time."
             />
             {error ? (
-              <InlineError onRetry={error.retryable ? () => submit() : undefined}>{error.message}</InlineError>
+              <InlineError onRetry={error.retryable ? () => submit() : undefined}>
+                {error.message}
+              </InlineError>
             ) : null}
           </>
         )}
@@ -178,7 +233,12 @@ export function SolutionInstall({
         <Button variant="ghost" onClick={onBack} disabled={running}>
           Back
         </Button>
-        <Button type="submit" loading={install.isPending} disabled={running && !install.isPending} data-testid="solution-install-submit">
+        <Button
+          type="submit"
+          loading={install.isPending}
+          disabled={running && !install.isPending}
+          data-testid="solution-install-submit"
+        >
           Install suite
         </Button>
       </DialogFooter>

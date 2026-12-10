@@ -58,14 +58,19 @@ export function PipelineFunnel({
                   aria-label={`Conversion from previous stage ${formatPercent(stage.conversion)}`}
                 >
                   <ChevronDown aria-hidden className="size-3.5" />
-                  <span className="font-medium tabular-nums text-fg-secondary">{formatPercent(stage.conversion)}</span>
+                  <span className="font-medium tabular-nums text-fg-secondary">
+                    {formatPercent(stage.conversion)}
+                  </span>
                   <span className="hidden sm:inline">moved on</span>
                 </div>
               ) : null}
               {/* Counts live in their own fixed column right of the bars (never inside the
                   fill), so the eye can scan one straight column of numbers. */}
               <div className="grid grid-cols-[112px_1fr_2.25rem_auto] items-center gap-3 sm:grid-cols-[136px_1fr_2.25rem_176px]">
-                <span className="flex min-w-0 items-center gap-2" style={labelColorStyle(toLabelColor(stage.label.color))}>
+                <span
+                  className="flex min-w-0 items-center gap-2"
+                  style={labelColorStyle(toLabelColor(stage.label.color))}
+                >
                   <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-[var(--lc-bg)]" />
                   <span className="truncate text-sm font-medium text-fg" title={stage.label.name}>
                     {stage.label.name}
@@ -92,7 +97,9 @@ export function PipelineFunnel({
                 </Tooltip>
                 <span className="text-right text-sm font-semibold tabular-nums text-fg">{stage.count}</span>
                 <div className="flex flex-col items-end text-right leading-tight">
-                  <span className="text-base font-semibold tabular-nums text-fg">{formatMoney(stage.value, currency)}</span>
+                  <span className="text-base font-semibold tabular-nums text-fg">
+                    {formatMoney(stage.value, currency)}
+                  </span>
                   <span className="text-xs tabular-nums text-fg-muted">
                     wtd {formatMoney(stage.weighted, currency)} · {stage.probability}%
                   </span>
@@ -105,14 +112,19 @@ export function PipelineFunnel({
       {closed.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-4 sm:grid-cols-2">
           {closed.map((stage) => (
-            <div key={stage.label.id} className="flex items-center justify-between gap-3 rounded-md bg-sunken px-3 py-2">
+            <div
+              key={stage.label.id}
+              className="flex items-center justify-between gap-3 rounded-md bg-sunken px-3 py-2"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <StagePill label={stage.label} />
                 <span className="text-sm tabular-nums text-fg-secondary">
                   {stage.count} {noun(term, stage.count)}
                 </span>
               </div>
-              <span className="text-base font-semibold tabular-nums text-fg">{formatMoney(stage.value, currency)}</span>
+              <span className="text-base font-semibold tabular-nums text-fg">
+                {formatMoney(stage.value, currency)}
+              </span>
             </div>
           ))}
         </div>

@@ -22,12 +22,14 @@ import {
   PlayCircle,
   Plus,
   Printer,
+  ScanBarcode,
   Trash2,
   Truck,
   X,
   XCircle,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
+import { shipmentCarrierText } from '@/lib/carrier-label';
 import { useFormat } from '@/lib/format';
 import { ORDER_BULK_PERMISSIONS, ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 import { Button } from '@/components/ui/button';
@@ -43,6 +45,8 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermissionSet } from '@/lib/permissions-client';
 import { TERMINAL_ORDER_STATUSES } from './order-detail-tabs';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason, Tooltip } from '@/components/ui/tooltip';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
@@ -53,6 +57,7 @@ import {
   fetchPrintRecords,
   openFiles,
   runBulk,
+  runLabels,
   useInvalidateOrders,
   type OrderDetail,
   type OrderRow,
@@ -64,10 +69,12 @@ import {
   SuccessResultDialog,
   type GuardState,
 } from '../bulk/order-modals';
+import { eligibility } from '../bulk/order-eligibility';
 import { RailCard } from '../wizard/order-summary';
 import { orderTotals } from '../wizard/order-form-model';
 
 import { CHECKING_PERMISSIONS, useOrderPermissions } from '../use-order-permissions';
+import { downloadOrderCharges } from './billing-charges-download';
 
 export function rowFromDetail(d: OrderDetail): OrderRow {
   const o = d.order;
@@ -124,6 +131,7 @@ function Row({
 }
 
 const BUSY_LABEL: Readonly<Record<string, string>> = {
+  label: 'Creating label…',
   hold: 'Putting on hold…',
   release: 'Releasing…',
   duplicate: 'Duplicating…',
@@ -171,6 +179,11 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
   });
   const row = rowFromDetail(detail);
   const codes = new Map([[o.id, o.code]]);
+  // The list's "has label" means an active shipping label; an active return label does not block one.
+  const labelRow = {
+    ...row,
+    hasLabel: detail.shipments.some((s) => s.labelStatus === 'Active' && s.labelType === 'Shipping Label'),
+  };
 
   /** Runs inside the confirm dialog (its button shows progress); a failure keeps the dialog open with the reason. */
   const simple = async (action: 'hold' | 'release', verb: string) => {
@@ -201,6 +214,21 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
     } catch (error) {
       toast.error("Couldn't duplicate the order", errorMessage(error));
       throw error;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Same path, permission and eligibility as Shipment orders > Label > Create label (F-34). */
+  const createLabel = async () => {
+    setBusy('label');
+    try {
+      const outcome = await runLabels('create', [o.id]);
+      bulkToast(outcome, 'labeled', codes);
+      openFiles(outcome.fileIds);
+      onChanged();
+    } catch (error) {
+      toast.error('Label operation failed', errorMessage(error));
     } finally {
       setBusy(null);
     }
@@ -245,6 +273,20 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[260px]">
+          <DropdownMenuItem
+            icon={ScanBarcode}
+            {...why(
+              busy === 'label'
+                ? BUSY_LABEL.label
+                : isCustomerPickup(o)
+                  ? 'Customer pickup orders need no label. Ship the order when it is picked up.'
+                  : gate(ORDER_PERMISSIONS.createLabel, eligibility.createLabel([labelRow])),
+              'Buys a label and opens the PDF in a new tab',
+            )}
+            onSelect={() => void createLabel()}
+          >
+            Create label
+          </DropdownMenuItem>
           <DropdownMenuItem
             icon={Truck}
             {...why(
@@ -398,24 +440,33 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
   );
 }
 
-/** Price and discount only when they differ from the total; nothing for an order without prices. */
-function OrderTotals({
+/**
+ * Price, discount, shipping and tax only when they make the total differ from the price; nothing
+ * for an order without prices. Store orders carry the shipping and tax the customer paid (F-50).
+ */
+export function OrderTotals({
   price,
   discount,
+  shipping = 0,
+  tax = 0,
   total,
 }: {
   readonly price: number;
   readonly discount: number;
+  readonly shipping?: number;
+  readonly tax?: number;
   readonly total: number;
 }) {
   const fmt = useFormat();
-  if (price === 0 && discount === 0 && total === 0) return null;
+  if (price === 0 && discount === 0 && shipping === 0 && tax === 0 && total === 0) return null;
   const rows: readonly (readonly [string, number])[] =
-    discount === 0
+    discount === 0 && shipping === 0 && tax === 0
       ? []
       : [
           ['Price', price],
-          ['Discount', discount],
+          ...(discount !== 0 ? [['Discount', discount] as const] : []),
+          ...(shipping !== 0 ? [['Shipping', shipping] as const] : []),
+          ...(tax !== 0 ? [['Tax', tax] as const] : []),
         ];
   return (
     <dl className="flex flex-col gap-1.5 border-t border-border pt-2 text-sm">
@@ -447,6 +498,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
       weightOz: l.weightOz,
     })),
     o.discount,
+    { shipping: o.shippingPaid, tax: o.taxAmount },
   );
   const { permissions } = usePermissionSet();
   // Read-only history: the same rule as the grid row kebab (anyone who can see the order).
@@ -500,7 +552,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
           Show change log
         </Button>
       </DisabledReason>
-      <OrderTotals price={t.price} discount={t.discount} total={t.total} />
+      <OrderTotals price={t.price} discount={t.discount} shipping={t.shipping} tax={t.tax} total={t.total} />
       <ChangeLogDrawer
         open={logOpen}
         onOpenChange={setLogOpen}
@@ -613,17 +665,6 @@ export function JobsCard({ detail, onChanged }: OrderDetailRailProps) {
       />
     </RailCard>
   );
-}
-
-interface Charge {
-  readonly feeName: string;
-  readonly operationType: string;
-  readonly sku: string | null;
-  readonly quantity: number;
-  readonly unitPrice: number;
-  readonly totalPrice: number;
-  readonly activityDate: string | null;
-  readonly reportCode: string;
 }
 
 /** The papers KitStak prints for an order, under the uploaded documents. Only what can be printed now. */
@@ -765,49 +806,7 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
   const downloadCharges = async () => {
     setBusy('billing');
     try {
-      const rows = await apiFetch<readonly Charge[]>(`/api/orders/${o.id}/billing-charges`);
-      if (rows.length === 0) {
-        toast.info(
-          'No billing charges yet',
-          `No billing report has charged ${o.code} so far. Charges appear after the next billing calculation.`,
-        );
-        return;
-      }
-      const head = [
-        'Bill number',
-        'Fee',
-        'Operation',
-        'SKU',
-        'Quantity',
-        'Unit price',
-        'Total',
-        'Activity date',
-      ];
-      const body = rows.map((r) => [
-        r.reportCode,
-        r.feeName,
-        r.operationType,
-        r.sku ?? '',
-        r.quantity,
-        r.unitPrice.toFixed(2),
-        r.totalPrice.toFixed(2),
-        r.activityDate ?? '',
-      ]);
-      const csv = [head, ...body]
-        .map((r) =>
-          r
-            .map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v)))
-            .join(','),
-        )
-        .join('\r\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${o.code}-billing-charges.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      toast.error('Download failed', errorMessage(error));
+      await downloadOrderCharges(o);
     } finally {
       setBusy(null);
     }
@@ -842,8 +841,11 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
                   <StatusPill status={s.labelStatus} size="sm" />
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs text-secondary">
-                  <span className="truncate">
-                    {s.carrierCode} · {s.serviceName} · Pkg {s.packageSeq}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate" title={shipmentCarrierText(s)}>
+                      {shipmentCarrierText(s)} · Pkg {s.packageSeq}
+                    </span>
+                    {s.isSandbox ? <TestLabelTag /> : null}
                   </span>
                   <span className="flex shrink-0 items-center">
                     <Button

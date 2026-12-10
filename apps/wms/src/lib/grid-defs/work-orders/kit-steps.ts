@@ -3,12 +3,20 @@
  * the source confirmation scan (step 1) and the signed inventory-delta preview (Summary).
  */
 
-export interface ScanComponent {
+export interface ScanSource {
   readonly locationCode: string | null;
   readonly lpNumber: string | null;
 }
 
+export interface ScanComponent extends ScanSource {
+  /** Every chosen stock row when the component draws from several lots / bins (else the fields above). */
+  readonly sources?: readonly ScanSource[];
+}
+
 const norm = (v: string): string => v.trim().toUpperCase();
+
+/** The rows a component is taken from: its source list, else its single source. */
+const rowsOf = (c: ScanComponent): readonly ScanSource[] => (c.sources?.length ? c.sources : [c]);
 
 /**
  * Codes that confirm the component source. With picking, components sit in the kitting
@@ -24,9 +32,9 @@ export function sourceScanCodes(
   if (withPicking) {
     if (outputLocationCode) codes.add(norm(outputLocationCode));
   } else {
-    for (const c of components) {
-      if (c.locationCode) codes.add(norm(c.locationCode));
-      if (c.lpNumber) codes.add(norm(c.lpNumber));
+    for (const r of components.flatMap(rowsOf)) {
+      if (r.locationCode) codes.add(norm(r.locationCode));
+      if (r.lpNumber) codes.add(norm(r.lpNumber));
     }
   }
   return [...codes];
@@ -73,7 +81,7 @@ export interface ScanGroup {
 /**
  * Sources to confirm, one scan each (judge R1: a single scan must not stand in for three locations).
  * With picking: the kitting area for every component. Without picking: one group per chosen source
- * location (its LP also confirms it). FEFO components (no chosen source) need no group of their own;
+ * location (its LP also confirms it), including every row of a component split across several bins. FEFO components (no chosen source) need no group of their own;
  * an all-FEFO work order returns [] and one scan of any usable bin is required instead.
  */
 export function sourceScanGroups(
@@ -94,12 +102,14 @@ export function sourceScanGroups(
   }
   const groups = new Map<string, { label: string; codes: Set<string>; componentIds: string[] }>();
   for (const c of components) {
-    const key = c.locationCode ? norm(c.locationCode) : c.lpNumber ? norm(c.lpNumber) : null;
-    if (!key) continue;
-    const g = groups.get(key) ?? { label: key, codes: new Set<string>([key]), componentIds: [] };
-    if (c.lpNumber) g.codes.add(norm(c.lpNumber));
-    g.componentIds.push(c.id);
-    groups.set(key, g);
+    for (const r of rowsOf(c)) {
+      const key = r.locationCode ? norm(r.locationCode) : r.lpNumber ? norm(r.lpNumber) : null;
+      if (!key) continue;
+      const g = groups.get(key) ?? { label: key, codes: new Set<string>([key]), componentIds: [] };
+      if (r.lpNumber) g.codes.add(norm(r.lpNumber));
+      if (!g.componentIds.includes(c.id)) g.componentIds.push(c.id);
+      groups.set(key, g);
+    }
   }
   return [...groups.values()].map((g) => ({
     label: g.label,
@@ -251,4 +261,111 @@ export function newIdempotencyKey(): string {
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   return `ck-${uuid}`;
+}
+
+export interface KitLabelInput {
+  readonly kit: {
+    readonly sku: string;
+    readonly barcode?: string | null;
+    readonly name: string;
+    readonly packType: string | null;
+  };
+  readonly workOrderCode: string;
+  /** Kits built (or about to be built). */
+  readonly qty: number;
+  readonly lotNumber: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate: string | null;
+}
+
+/**
+ * Product Label record for the kit barcode printed from Build kits: the kit plus the lot,
+ * expiry, work order and quantity of this build (blank values left out).
+ */
+export function kitLabelRecord(input: KitLabelInput): Record<string, string | number> {
+  const lot = input.lotNumber?.trim();
+  return {
+    sku: input.kit.sku,
+    barcode: input.kit.barcode || input.kit.sku,
+    name: input.kit.name,
+    ...(input.kit.packType ? { packType: input.kit.packType } : {}),
+    ...(lot ? { lotNumber: lot } : {}),
+    ...(input.expiryDate ? { expiryDate: input.expiryDate } : {}),
+    workOrderCode: input.workOrderCode,
+    ...(input.qty >= 1 ? { quantity: input.qty } : {}),
+  };
+}
+
+/** What a finished build posted, captured once so the Kit summary never reads live form state. */
+export interface KitBuildSummary {
+  readonly qty: number;
+  readonly status: string;
+  readonly processedQty: number;
+  readonly location: string | null;
+  /** Trimmed; null when blank. */
+  readonly lot: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate: string | null;
+  readonly workOrderCode: string;
+}
+
+/**
+ * Snapshot of a successful build. The dialog refetches after the build and may reseed its form,
+ * so everything the Kit summary shows or prints comes from this frozen copy.
+ */
+export function kitBuildSummary(input: KitBuildSummary): KitBuildSummary {
+  return Object.freeze({ ...input, lot: input.lot?.trim() || null });
+}
+
+/** Product Label record for the post-build Kit summary, built only from the build snapshot. */
+export function kitSummaryLabelRecord(
+  kit: KitLabelInput['kit'],
+  summary: KitBuildSummary,
+): Record<string, string | number> {
+  return kitLabelRecord({
+    kit,
+    workOrderCode: summary.workOrderCode,
+    qty: summary.qty,
+    lotNumber: summary.lot,
+    expiryDate: summary.expiryDate,
+  });
+}
+
+/** A WO receipt, as far as a kit label needs it. */
+export interface KitReceiptForLabel {
+  readonly type: string;
+  readonly quantity: number;
+  readonly lotNumber: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate?: string | null;
+  readonly cancelledAt: string | null;
+}
+
+export const NO_KIT_RECEIPT_REASON = 'Build kits first. The kit label prints from a Kitting receipt.';
+
+/** A live Kitting receipt: what a reprint after the build reads (lot, WO and quantity). */
+export function isKitLabelReceipt(r: KitReceiptForLabel): boolean {
+  return r.type === 'Kitting' && !r.cancelledAt && r.quantity > 0;
+}
+
+/** One label record per live Kitting receipt of the work order, with LOT / WO / QTY from it. */
+export function kitReceiptLabelRecords(
+  kit: KitLabelInput['kit'],
+  workOrderCode: string,
+  receipts: readonly KitReceiptForLabel[],
+): Record<string, string | number>[] {
+  return receipts.filter(isKitLabelReceipt).map((r) =>
+    kitLabelRecord({
+      kit,
+      workOrderCode,
+      qty: r.quantity,
+      lotNumber: r.lotNumber,
+      expiryDate: r.expiryDate ?? null,
+    }),
+  );
+}
+
+/** Why "Print kit label" is off, or null when the work order has a build to print from. */
+export function kitLabelReason(receipts: readonly KitReceiptForLabel[]): string | null {
+  return receipts.some(isKitLabelReceipt) ? null : NO_KIT_RECEIPT_REASON;
 }

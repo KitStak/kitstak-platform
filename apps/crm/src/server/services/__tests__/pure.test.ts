@@ -387,6 +387,48 @@ describe('automation matching', () => {
   });
 });
 
+describe('send email action recipe', () => {
+  const trigger = { type: 'item_created', config: {} };
+  const userId = '00000000-0000-4000-8000-000000000020';
+
+  it('accepts teammates or a person column with a subject and message', () => {
+    const recipe = automationRecipeSchema.parse({
+      trigger,
+      actions: [
+        {
+          type: 'send_email',
+          config: { peopleColumnKey: 'owner', subject: '{name} is new', body: 'Have a look at {name}.' },
+        },
+      ],
+    });
+    expect(recipe.actions[0]).toEqual({
+      type: 'send_email',
+      config: {
+        userIds: [],
+        peopleColumnKey: 'owner',
+        subject: '{name} is new',
+        body: 'Have a look at {name}.',
+      },
+    });
+    expect(referencedColumnKeys(recipe)).toContain('owner');
+    expect(
+      automationRecipeSchema.safeParse({
+        trigger,
+        actions: [{ type: 'send_email', config: { userIds: [userId], subject: 'Hi', body: 'Hello' } }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('refuses an email with nobody to send to, no subject, or an outside address', () => {
+    const parse = (config: Record<string, unknown>) =>
+      automationRecipeSchema.safeParse({ trigger, actions: [{ type: 'send_email', config }] }).success;
+    expect(parse({ subject: 'Hi', body: 'Hello' })).toBe(false);
+    expect(parse({ userIds: [userId], subject: ' ', body: 'Hello' })).toBe(false);
+    expect(parse({ userIds: ['someone@example.com'], subject: 'Hi', body: 'Hello' })).toBe(false);
+    expect(parse({ userIds: [userId], subject: 'x'.repeat(201), body: 'Hello' })).toBe(false);
+  });
+});
+
 describe('templates', () => {
   it('every template has valid column settings, a name column and a default view', () => {
     for (const template of BOARD_TEMPLATES) {
@@ -403,6 +445,16 @@ describe('templates', () => {
       const keys = template.columns.map((column) => column.key);
       expect(new Set(keys).size).toBe(keys.length);
     }
+  });
+
+  it('a new Deals board hides the extra columns in Main table, but keeps them on the board (F-43)', () => {
+    const deals = BOARD_TEMPLATES.find((template) => template.id === 'crm-deals');
+    const hidden = ['timeline', 'next_step', 'source', 'last_updated'];
+    const main = deals?.views.find((view) => view.name === 'Main table');
+    expect(main?.config).toMatchObject({ hiddenColumnKeys: hidden });
+    // Still columns of the board, so the column picker lists them.
+    const keys = deals?.columns.map((column) => column.key) ?? [];
+    expect(hidden.every((key) => keys.includes(key))).toBe(true);
   });
 });
 

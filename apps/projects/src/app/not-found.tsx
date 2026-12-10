@@ -16,7 +16,10 @@ function Message() {
         title="We couldn’t find that"
         description="It may have been moved or deleted, or you may not have access to it."
         actions={
-          <Link href="/projects" className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover">
+          <Link
+            href="/projects"
+            className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover"
+          >
             See all projects
           </Link>
         }

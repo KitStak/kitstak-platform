@@ -13,7 +13,10 @@ import {
   formatDay,
   formatDayShort,
   formatMoney,
+  bundleAnchor,
   isBundle,
+  isBundledLine,
+  trialDaysFor,
   normalizeSelection,
   type PlanSelection,
   priceTermsLabel,
@@ -153,7 +156,8 @@ export type PlanEndedReason = 'canceled' | 'canceled_unpaid' | 'payment_failed';
 
 /* ===== input rows ===== */
 
-export type PlanSubscriptionStatus = 'incomplete' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled';
+export type PlanSubscriptionStatus =
+  'incomplete' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled';
 
 /** `core.billing_accounts`, the parts the plan needs. */
 export interface PlanAccountInput {
@@ -171,7 +175,11 @@ export interface PlanSubscriptionInput {
   readonly warehouses: number;
   /** Crew people the plan pays for. Missing on rows from before 0015 (reads as 1). */
   readonly people?: number;
-  readonly items: readonly { readonly product: ProductId; readonly quantity: number; readonly unitCents: number }[];
+  readonly items: readonly {
+    readonly product: ProductId;
+    readonly quantity: number;
+    readonly unitCents: number;
+  }[];
   readonly recurringCents: number;
   readonly currentPeriodEnd: Date | null;
   readonly trialEnd: Date | null;
@@ -375,12 +383,16 @@ export function derivePlanState(input: PlanStateInput): PlanState {
     creditCents: Math.max(0, counted?.creditCents ?? 0),
     currentPeriodEnd: live?.currentPeriodEnd ?? null,
     pastDue,
-    cancelAt: live && (live.cancelAtPeriodEnd || live.cancelAt) ? (live.cancelAt ?? live.currentPeriodEnd) : null,
+    cancelAt:
+      live && (live.cancelAtPeriodEnd || live.cancelAt) ? (live.cancelAt ?? live.currentPeriodEnd) : null,
     pause:
       live && live.pauseResumesAt && (phase === 'paused' || phase === 'pause_scheduled')
         ? { startsAt: live.pauseStartsAt ?? now, resumesAt: live.pauseResumesAt }
         : null,
-    endedAt: phase === 'ended' && counted ? (counted.endedAt ?? counted.canceledAt ?? counted.currentPeriodEnd) : null,
+    endedAt:
+      phase === 'ended' && counted
+        ? (counted.endedAt ?? counted.canceledAt ?? counted.currentPeriodEnd)
+        : null,
     endedReason: phase === 'ended' && counted ? (counted.endedReason ?? null) : null,
     endedAmountCents: phase === 'ended' && counted ? (counted.endedAmountCents ?? null) : null,
     endedAttempts: phase === 'ended' && counted ? (counted.endedAttempts ?? null) : null,
@@ -404,7 +416,10 @@ export function planEndedWords(input: {
   readonly attempts: number | null;
 }): { readonly audit: string; readonly line: (endedOn: string | null) => string } {
   const amount = input.amountCents !== null && input.amountCents > 0 ? formatMoney(input.amountCents) : null;
-  const tries = input.attempts !== null && input.attempts >= 1 ? ` after ${input.attempts} ${input.attempts === 1 ? 'try' : 'tries'}` : '';
+  const tries =
+    input.attempts !== null && input.attempts >= 1
+      ? ` after ${input.attempts} ${input.attempts === 1 ? 'try' : 'tries'}`
+      : '';
   const on = (endedOn: string | null) => (endedOn ? ` on ${endedOn}` : '');
   if (input.reason === 'payment_failed') {
     const what = amount ?? 'your payment';
@@ -417,7 +432,9 @@ export function planEndedWords(input: {
     return {
       audit: 'The plan ended.',
       line: (endedOn) =>
-        amount ? `You canceled, so your plan ended${on(endedOn)}. We did not charge the ${amount}.` : `You canceled, so your plan ended${on(endedOn)}.`,
+        amount
+          ? `You canceled, so your plan ended${on(endedOn)}. We did not charge the ${amount}.`
+          : `You canceled, so your plan ended${on(endedOn)}.`,
     };
   }
   return { audit: 'The plan ended.', line: (endedOn) => `Your plan ended${on(endedOn)}.` };
@@ -426,8 +443,16 @@ export function planEndedWords(input: {
 /** The sentence for an ended plan, with its day in the viewer's time zone. null when the plan has not ended. */
 export function planEndedLine(state: PlanState, timeZone?: string, short = false): string | null {
   if (state.phase !== 'ended') return null;
-  const endedOn = state.endedAt ? (short ? formatDayShort(state.endedAt, timeZone) : formatDay(state.endedAt, timeZone)) : null;
-  return planEndedWords({ reason: state.endedReason, amountCents: state.endedAmountCents, attempts: state.endedAttempts }).line(endedOn);
+  const endedOn = state.endedAt
+    ? short
+      ? formatDayShort(state.endedAt, timeZone)
+      : formatDay(state.endedAt, timeZone)
+    : null;
+  return planEndedWords({
+    reason: state.endedReason,
+    amountCents: state.endedAmountCents,
+    attempts: state.endedAttempts,
+  }).line(endedOn);
 }
 
 /* ===== cancel: what pressing the button will do ===== */
@@ -493,7 +518,8 @@ export function cancelWords(state: PlanState, timeZone?: string): CancelWords {
       detail: null,
       instead: null,
       confirmLabel: 'Cancel my plan',
-      doneNotice: 'Your plan is set to end. You keep everything until then. You can undo this any time before that day.',
+      doneNotice:
+        'Your plan is set to end. You keep everything until then. You can undo this any time before that day.',
       openBillCents: null,
     };
   }
@@ -507,7 +533,8 @@ export function cancelWords(state: PlanState, timeZone?: string): CancelWords {
       detail: null,
       instead: null,
       confirmLabel: 'Cancel my plan',
-      doneNotice: 'Your plan is set to end. It will not start again. You can undo this any time before that day.',
+      doneNotice:
+        'Your plan is set to end. It will not start again. You can undo this any time before that day.',
       openBillCents: null,
     };
   }
@@ -518,7 +545,8 @@ export function cancelWords(state: PlanState, timeZone?: string): CancelWords {
     detail: state.selection.interval === 'yearly' && endLabel ? `You are paid up until ${endLabel}.` : null,
     instead: null,
     confirmLabel: 'Cancel my plan',
-    doneNotice: 'Your plan is set to end. You keep everything until then. You can undo this any time before that day.',
+    doneNotice:
+      'Your plan is set to end. You keep everything until then. You can undo this any time before that day.',
     openBillCents: null,
   };
 }
@@ -676,7 +704,8 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
   const from = module ?? undefined;
   const appsOpen = context.appsOpen === true;
   const day = (date: Date) => formatDayShort(date, timeZone);
-  const link = (intent: Parameters<typeof billingLink>[1]) => billingLink(portalUrl, intent, from, context.orgId);
+  const link = (intent: Parameters<typeof billingLink>[1]) =>
+    billingLink(portalUrl, intent, from, context.orgId);
   /** May pay and change a paid plan. An admin may see billing and change the apps of a free trial. */
   const payer = viewer.canManage;
   const who = askWho(viewer);
@@ -693,12 +722,22 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
       if (appsOpen) return null;
       const name = CATALOG.products[module].shortName;
       if (!viewer.canView) {
-        return notice('app_removed', 'warning', `This app is view only right now. Ask ${who} to add it.`, null);
+        return notice(
+          'app_removed',
+          'warning',
+          `This app is view only right now. Ask ${who} to add it.`,
+          null,
+        );
       }
       // The same rule as the lock screen: an admin can add an app to a free trial, not to a paid plan.
       const canAdd = payer || state.phase === 'trial';
       if (!canAdd) {
-        return notice('app_removed', 'warning', `${name} is view only because it is not in your plan. Ask ${who} to add it.`, null);
+        return notice(
+          'app_removed',
+          'warning',
+          `${name} is view only because it is not in your plan. Ask ${who} to add it.`,
+          null,
+        );
       }
       return notice(
         'app_removed',
@@ -792,7 +831,12 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
     case 'trial_ended': {
       const ended = state.trial ? ` on ${day(state.trial.endsAt)}` : '';
       if (!payer) {
-        return notice('trial_ended', 'danger', `Your free trial ended${ended}. Your data is safe. Ask ${who} to pick a plan.`, null);
+        return notice(
+          'trial_ended',
+          'danger',
+          `Your free trial ended${ended}. Your data is safe. Ask ${who} to pick a plan.`,
+          null,
+        );
       }
       return notice(
         'trial_ended',
@@ -805,9 +849,12 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
       const due = state.pastDue;
       if (!due) return null;
       const card = cardLabel(state.paymentMethod);
-      const parts = [`We could not charge ${payer ? 'your' : 'the'} ${card} for ${formatMoney(due.amountDueCents)}.`];
+      const parts = [
+        `We could not charge ${payer ? 'your' : 'the'} ${card} for ${formatMoney(due.amountDueCents)}.`,
+      ];
       // Only a try that is still ahead is named.
-      if (due.nextRetryAt && due.nextRetryAt.getTime() > context.now.getTime()) parts.push(`We will try again on ${day(due.nextRetryAt)}.`);
+      if (due.nextRetryAt && due.nextRetryAt.getTime() > context.now.getTime())
+        parts.push(`We will try again on ${day(due.nextRetryAt)}.`);
       if (!payer) {
         parts.push(`Ask ${who} to update the card by ${day(due.accessChangesAt)} to keep full access.`);
         return notice('payment_failed', 'warning', parts.join(' '), null);
@@ -825,7 +872,9 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
       return notice(
         'unpaid',
         'danger',
-        appsOpen ? `${late} Update your card to keep your apps open.` : `${late} Update your card to turn them back on.`,
+        appsOpen
+          ? `${late} Update your card to keep your apps open.`
+          : `${late} Update your card to turn them back on.`,
         { label: 'Update card', href: link({ to: 'fix_payment' }) },
       );
     }
@@ -833,7 +882,12 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
       const text = state.cancelAt
         ? `Your plan ends on ${day(state.cancelAt)}. You keep everything until then.`
         : 'Your plan is set to end. You keep everything until then.';
-      return notice('cancel_scheduled', 'info', text, payer ? { label: 'Keep my plan', href: link({ to: 'home' }) } : seePlan);
+      return notice(
+        'cancel_scheduled',
+        'info',
+        text,
+        payer ? { label: 'Keep my plan', href: link({ to: 'home' }) } : seePlan,
+      );
     }
     case 'pause_scheduled': {
       if (!state.pause) return null;
@@ -846,7 +900,9 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
     }
     case 'paused': {
       const again = state.pause ? ` It starts again on ${day(state.pause.resumesAt)}.` : '';
-      const text = appsOpen ? `Your plan is paused.${again}` : `Your plan is paused, so your apps are view only.${again}`;
+      const text = appsOpen
+        ? `Your plan is paused.${again}`
+        : `Your plan is paused, so your apps are view only.${again}`;
       if (!payer) return notice('paused', 'danger', `${text} Ask ${who} to start it sooner.`, null);
       return notice('paused', 'danger', text, {
         label: 'Start again now',
@@ -856,13 +912,12 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
     case 'ended': {
       // The reason comes first, so a customer who never canceled is told why (review round 3).
       const ended = planEndedLine(state, timeZone, true) ?? 'Your plan ended.';
-      if (!payer) return notice('ended', 'danger', `${ended} Your data is safe. Ask ${who} to pick a plan.`, null);
-      return notice(
-        'ended',
-        'danger',
-        `${ended} Your data is safe. Pick a plan to keep working.`,
-        { label: 'Pick a plan', href: link({ to: 'plan' }) },
-      );
+      if (!payer)
+        return notice('ended', 'danger', `${ended} Your data is safe. Ask ${who} to pick a plan.`, null);
+      return notice('ended', 'danger', `${ended} Your data is safe. Pick a plan to keep working.`, {
+        label: 'Pick a plan',
+        href: link({ to: 'plan' }),
+      });
     }
   }
 }
@@ -897,21 +952,25 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
       // One button that leads to the ask itself (review round 5): the member's Billing page, where
       // "Ask Dana to add Projects" for this app holds the focus and one click emails the owner.
       // An admin sees Billing in full and has no ask there, so only a member gets the button.
-      primary: viewer.canView ? null : { label: askLabel(viewer, name), href: askHref(portalUrl, module, context.orgId) },
+      primary: viewer.canView
+        ? null
+        : { label: askLabel(viewer, name), href: askHref(portalUrl, module, context.orgId) },
     };
   }
 
   const current = toStack(state.selection.products.filter((id) => id !== module));
   const after = toStack([...current, module]);
   const interval = state.selection.interval;
-  const bundleAfter = isBundle(after);
+  const afterSelection = { ...state.selection, products: after };
+  // With the bundle rule of 2026-12-07 only apps other than the largest get the discount.
+  const bundleAfter = isBundledLine(module, afterSelection);
 
   if (freeTrialOpen) {
     return {
       ...base,
       kind: 'trial_available',
       title: `${name} is not in your plan yet`,
-      body: `Try it free for ${CATALOG.trialDays} days. No card needed.`,
+      body: `Try it free for ${trialDaysFor([module])} days. No card needed.`,
       priceLine: `After that, ${name} is ${priceWords(module, 'monthly', false)}.`,
       primary: { label: 'Start free trial', href: addHref },
     };
@@ -932,9 +991,9 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
 
   let priceLine: string | null = null;
   if (bundleAfter) {
-    priceLine = isBundle(current)
-      ? 'That price includes your bundle discount.'
-      : `That price includes the bundle discount. Your other app gets ${CATALOG.bundlePercentOff}% off too.`;
+    priceLine = 'That price includes your bundle discount.';
+  } else if (isBundle(after) && bundleAnchor(afterSelection) === module) {
+    priceLine = `${name} is your largest app, so it stays at its full price. Your other ${current.length === 1 ? 'app gets' : 'apps get'} ${CATALOG.bundlePercentOff}% off.`;
   }
   return {
     ...base,

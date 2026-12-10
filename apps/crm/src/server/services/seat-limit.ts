@@ -29,7 +29,9 @@ let billingTablesSeen = false;
  */
 export async function hasBillingTables(ctx: ServiceContext): Promise<boolean> {
   if (billingTablesSeen) return true;
-  const result = await ctx.db.execute(sql`SELECT to_regclass('core.billing_subscriptions') IS NOT NULL AS "ok"`);
+  const result = await ctx.db.execute(
+    sql`SELECT to_regclass('core.billing_subscriptions') IS NOT NULL AS "ok"`,
+  );
   billingTablesSeen = rows<{ ok: boolean }>(result)[0]?.ok === true;
   return billingTablesSeen;
 }
@@ -53,7 +55,11 @@ export async function assertSeatAvailable(
   let message = check.message;
   let canManage = false;
   if (ctx.userId) {
-    const access = await getBillingAccess(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, role: ctx.roles.join(',') });
+    const access = await getBillingAccess(ctx.db, {
+      orgId: ctx.orgId,
+      userId: ctx.userId,
+      role: ctx.roles.join(','),
+    });
     canManage = access.canManage;
     if (!canManage && !check.pulseOnly) {
       const seats = check.limit === 1 ? 'seat is' : 'seats are';
@@ -97,5 +103,7 @@ export async function assertMayChangeBillingManager(
  * must never take billing rights away as a side effect.
  */
 export function keepBillingRole(previousRole: string, nextRole: string): string {
-  return hasBillingRole(previousRole) && !hasBillingRole(nextRole) ? `${nextRole},${BILLING_ONLY_ROLE}` : nextRole;
+  return hasBillingRole(previousRole) && !hasBillingRole(nextRole)
+    ? `${nextRole},${BILLING_ONLY_ROLE}`
+    : nextRole;
 }

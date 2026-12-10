@@ -5,8 +5,20 @@ const ids = (role: Parameters<typeof navFor>[0]) => navFor(role).map((entry) => 
 
 describe('Crew navigation (SPEC 6)', () => {
   it('lists Home, Schedule, Time, People, Attendance, Plan, then More: Time off, Skills, Import and export, Settings', () => {
-    expect(NAV.filter((entry) => entry.group === 'main').map((entry) => entry.label)).toEqual(['Home', 'Schedule', 'Time', 'People', 'Attendance', 'Plan']);
-    expect(NAV.filter((entry) => entry.group === 'more').map((entry) => entry.label)).toEqual(['Time off', 'Skills', 'Import and export', 'Settings']);
+    expect(NAV.filter((entry) => entry.group === 'main').map((entry) => entry.label)).toEqual([
+      'Home',
+      'Schedule',
+      'Time',
+      'People',
+      'Attendance',
+      'Plan',
+    ]);
+    expect(NAV.filter((entry) => entry.group === 'more').map((entry) => entry.label)).toEqual([
+      'Time off',
+      'Skills',
+      'Import and export',
+      'Settings',
+    ]);
     expect(NAV.filter((entry) => entry.group === 'primary').map((entry) => entry.label)).toEqual(['Today']);
   });
 
@@ -20,8 +32,9 @@ describe('Crew navigation (SPEC 6)', () => {
     expect(landingPath('supervisor')).toBe('/');
   });
 
-  it('a viewer sees the read pages only', () => {
-    expect(ids('viewer')).toEqual(['today', 'home', 'schedule', 'time', 'skills']);
+  it('a viewer sees the read pages only, and no Time cards', () => {
+    expect(ids('viewer')).toEqual(['today', 'home', 'schedule', 'skills']);
+    expect(ids('supervisor')).toContain('time');
   });
 
   it('a supervisor sees no Settings; role none sees nothing', () => {

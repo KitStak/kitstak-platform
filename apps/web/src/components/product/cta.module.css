@@ -58,34 +58,9 @@
 }
 .founderGrid {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: clamp(32px, 6vw, 96px);
-  align-items: center;
-}
-/* The mark, drawn large: two bars that slide in from the left. */
-.founderMark {
-  display: grid;
-  gap: clamp(14px, 2vw, 26px);
-}
-.founderMark span {
-  display: block;
-  height: clamp(28px, 4vw, 52px);
-  background: var(--brand-red);
-  transform-origin: left;
-}
-.founderMark span:last-child {
-  background: var(--brand-oxblood);
-  width: 100%;
-}
-:global(.js) .founderMark span {
-  transform: scaleX(0);
-  transition: transform 1100ms var(--ease-site);
-}
-:global(.js) .founderMark span:last-child {
-  transition-delay: 140ms;
-}
-:global(.js) .founderMark:global(.is-in) span {
-  transform: none;
+  align-items: end;
 }
 .founderTitle {
   max-width: 16ch;
@@ -172,9 +147,6 @@
   .founderGrid,
   .faqGrid {
     grid-template-columns: 1fr;
-  }
-  .founderMark {
-    max-width: 220px;
   }
 }
 @media (max-width: 560px) {

@@ -9,13 +9,13 @@ KitStak bills each client for the work your warehouse did for it. You describe t
 
 ## The parts
 
-| Part | What it is | Where |
-| --- | --- | --- |
-| Billing form | One client's rates for one warehouse, with a start date and a billing period. Also called a contract. | **Settings > Client setup > 3PL billing** |
-| Fee | One rate on a billing form, for one operation type, such as receiving per unit or storage per LP. | Inside the billing form |
-| Billing period | Monthly, weekly, daily, every 2 months, twice a month or every 2 weeks, counted from the start date. | On the billing form |
-| Bill | The result of one calculation: one bill per billing form and period, with consolidated and detailed lines. | **Settings > Client setup > Billing report** |
-| VAS operation | A value-added service you log by hand, such as relabeling, billed by a VAS fee. | **Settings > Client setup > VAS operations** |
+| Part           | What it is                                                                                                 | Where                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Billing form   | One client's rates for one warehouse, with a start date and a billing period. Also called a contract.      | **Settings > Client setup > 3PL billing**    |
+| Fee            | One rate on a billing form, for one operation type, such as receiving per unit or storage per LP.          | Inside the billing form                      |
+| Billing period | Monthly, weekly, daily, every 2 months, twice a month or every 2 weeks, counted from the start date.       | On the billing form                          |
+| Bill           | The result of one calculation: one bill per billing form and period, with consolidated and detailed lines. | **Settings > Client setup > Billing report** |
+| VAS operation  | A value-added service you log by hand, such as relabeling, billed by a VAS fee.                            | **Settings > Client setup > VAS operations** |
 
 The three pages share the tabs **3PL billing**, **Billing report** and **VAS operations**.
 
@@ -31,26 +31,26 @@ You can also select **Calculate** at any time to bill the last closed period, th
 
 ## What each operation type counts
 
-| Operation type | Activity counted |
-| --- | --- |
-| **Receiving** | Received units, LPs, POs and lines. |
-| **Storage** | Inventory held, from the daily inventory snapshots. |
-| **Pick & Pack** | Completed picking and packing tasks. |
-| **Shipment** | Shipped orders, labels, LPs and packages. Voided labels are left out. |
-| **Return** | Received returns (RMAs). |
-| **Work Order** | Completed work orders and kits. |
-| **VAS** | Value-added services logged as VAS operations. |
-| **Recurring** | A flat charge once per billing period. |
+| Operation type  | Activity counted                                                      |
+| --------------- | --------------------------------------------------------------------- |
+| **Receiving**   | Received units, LPs, POs and lines.                                   |
+| **Storage**     | Inventory held, from the daily inventory snapshots.                   |
+| **Pick & Pack** | Completed picking and packing tasks.                                  |
+| **Shipment**    | Shipped orders, labels, LPs and packages. Voided labels are left out. |
+| **Return**      | Received returns (RMAs).                                              |
+| **Work Order**  | Completed work orders and kits.                                       |
+| **VAS**         | Value-added services logged as VAS operations.                        |
+| **Recurring**   | A flat charge once per billing period.                                |
 
 Only the client's activity in the billing form's warehouse counts.
 
 ## Permissions
 
-| Page | Actions |
-| --- | --- |
-| **3PL billing** | **View**, **Create**, **Edit**, **Delete**, **Change log**, **Calculate**, **Copy** |
-| **Billing report** | **View**, **Delete**, **Approve**, **Cancel** |
-| **VAS operations** | **View**, **Create**, **Edit**, **Delete**, **Import File** |
+| Page               | Actions                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| **3PL billing**    | **View**, **Create**, **Edit**, **Delete**, **Change log**, **Calculate**, **Copy** |
+| **Billing report** | **View**, **Delete**, **Approve**, **Cancel**                                       |
+| **VAS operations** | **View**, **Create**, **Edit**, **Delete**, **Import File**                         |
 
 The built-in **Viewer** role can view all three billing pages. The **Warehouse Clerk** role has no billing access. See [Roles and permissions](/docs/wms/role-roles-and-permissions).
 

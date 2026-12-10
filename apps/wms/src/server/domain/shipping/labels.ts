@@ -34,6 +34,7 @@ import {
   type ShippingOptions,
 } from './common';
 import { mapSeq, withWriteTx } from '@/server/db/sql';
+import { isCustomerPickup, pickupLabelMessage } from '@/lib/customer-pickup';
 
 export type ShipmentRow = typeof schema.shipments.$inferSelect;
 
@@ -361,17 +362,15 @@ async function insertShipments(
     for (const item of items) {
       const line = lines.find((l) => l.id === item.orderLineId);
       if (!line) throw new DomainError('VALIDATION', 'Package item is not a line of this order');
-      await tx
-        .insert(schema.shipmentItems)
-        .values({
-          shipmentId: row.id,
-          orderLineId: line.id,
-          productId: line.productId,
-          packType: line.packType,
-          quantity: item.qty,
-          lotNumber: line.lotNumber,
-          expiryDate: line.expiryDate,
-        });
+      await tx.insert(schema.shipmentItems).values({
+        shipmentId: row.id,
+        orderLineId: line.id,
+        productId: line.productId,
+        packType: line.packType,
+        quantity: item.qty,
+        lotNumber: line.lotNumber,
+        expiryDate: line.expiryDate,
+      });
     }
     await writeCallLog(tx, ctx, {
       step: 'LabelGeneration',
@@ -411,6 +410,7 @@ export async function createLabel(
       'INVALID_STATE',
       `A shipping label can't be created for an order in ${order.status} status.`,
     );
+  if (isCustomerPickup(order)) throw new DomainError('INVALID_STATE', pickupLabelMessage(order.code));
   const active = (
     await db
       .select({ id: schema.shipments.id })

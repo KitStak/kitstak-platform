@@ -187,8 +187,7 @@ export interface CountPlanDrawerProps {
 
 export function CountPlanDrawer(props: CountPlanDrawerProps) {
   const [dirty, setDirty] = React.useState(false);
-  const title =
-    props.mode === 'create' ? 'New count' : props.mode === 'edit' ? 'Edit count' : 'Show details';
+  const title = props.mode === 'create' ? 'New count' : props.mode === 'edit' ? 'Edit count' : 'Show details';
   return (
     <Drawer
       open={props.open}

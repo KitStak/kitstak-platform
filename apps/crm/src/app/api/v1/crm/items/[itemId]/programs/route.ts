@@ -5,4 +5,6 @@ import { svc, uuidParams } from '../../../../_lib/route-helpers';
 const params = uuidParams('itemId');
 
 /** KitStak Programs linked to this deal or account, with this month's units and money. */
-export const GET = withApi({ permission: 'item:read', params }, (ctx) => getItemPrograms(svc(ctx), ctx.params.itemId));
+export const GET = withApi({ permission: 'item:read', params }, (ctx) =>
+  getItemPrograms(svc(ctx), ctx.params.itemId),
+);

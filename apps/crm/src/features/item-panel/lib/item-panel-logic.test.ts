@@ -9,7 +9,14 @@ import {
   isValueChange,
   matchesFilter,
 } from './activity';
-import { dayLabel, fileExtension, formatBytes, formatRelativeShort, panelFileKind, pluralize } from './format';
+import {
+  dayLabel,
+  fileExtension,
+  formatBytes,
+  formatRelativeShort,
+  panelFileKind,
+  pluralize,
+} from './format';
 import { neighbors, orderedItemIds } from './item-order';
 import { PANEL_DEFAULT_WIDTH, PANEL_MIN_WIDTH, clampPanelWidth, widthFromPointer } from './panel-width';
 import { attachmentOnlyDoc, docText, isDocEmpty, mentionIds, safeHref } from './rich-text';
@@ -52,14 +59,18 @@ describe('url state', () => {
     expect(opened).toBe(`/acme/boards/1?view=v1&item=${ITEM}`);
     const tabbed = buildPanelHref('/acme/boards/1', `view=v1&item=${ITEM}`, { tab: 'files' });
     expect(tabbed).toBe(`/acme/boards/1?view=v1&item=${ITEM}&itemTab=files`);
-    expect(buildPanelHref('/acme/boards/1', `view=v1&item=${ITEM}&itemTab=files&update=${UPDATE}`, { itemId: null })).toBe(
-      '/acme/boards/1?view=v1',
-    );
+    expect(
+      buildPanelHref('/acme/boards/1', `view=v1&item=${ITEM}&itemTab=files&update=${UPDATE}`, {
+        itemId: null,
+      }),
+    ).toBe('/acme/boards/1?view=v1');
     expect(buildPanelHref('/x', `item=${ITEM}`, { itemId: null })).toBe('/x');
   });
 
   it('builds share links to an update', () => {
-    const url = itemShareUrl({ origin: 'https://app.test', pathname: '/o/boards/1', search: '' }, ITEM, { updateId: UPDATE });
+    const url = itemShareUrl({ origin: 'https://app.test', pathname: '/o/boards/1', search: '' }, ITEM, {
+      updateId: UPDATE,
+    });
     expect(url).toBe(`https://app.test/o/boards/1?item=${ITEM}&update=${UPDATE}`);
   });
 });
@@ -140,7 +151,13 @@ describe('item order', () => {
   const groups = [{ id: 'g1' }, { id: 'g2' }] as GroupDto[];
   const item = (id: string, groupId: string, position: string, parentItemId: string | null = null) =>
     ({ id, groupId, position, parentItemId }) as ItemDto;
-  const items = [item('c', 'g2', 'a0'), item('b', 'g1', 'a1'), item('a', 'g1', 'a0'), item('s', 'g1', 'a2', 'a'), item('temp-1', 'g1', 'z')];
+  const items = [
+    item('c', 'g2', 'a0'),
+    item('b', 'g1', 'a1'),
+    item('a', 'g1', 'a0'),
+    item('s', 'g1', 'a2', 'a'),
+    item('temp-1', 'g1', 'z'),
+  ];
 
   it('orders by group then position, skipping subitems and temp rows', () => {
     expect(orderedItemIds(items, groups)).toEqual(['a', 'b', 'c']);
@@ -162,7 +179,9 @@ describe('activity', () => {
     expect(matchesFilter(entry, { columnKey: 'owner', actorId: null })).toBe(false);
     expect(matchesFilter(entry, { columnKey: 'stage', actorId: 'u1' })).toBe(true);
     expect(matchesFilter(entry, { columnKey: null, actorId: 'automation' })).toBe(false);
-    expect(matchesFilter(activity({ automationId: 'x' }), { columnKey: null, actorId: 'automation' })).toBe(true);
+    expect(matchesFilter(activity({ automationId: 'x' }), { columnKey: null, actorId: 'automation' })).toBe(
+      true,
+    );
   });
 
   it('groups consecutive entries by local day', () => {
@@ -180,15 +199,21 @@ describe('activity', () => {
 
   it('describes actions with board terminology', () => {
     expect(describeActivity(activity({}), columns, 'Deal')).toBe('changed Stage');
-    expect(describeActivity(activity({ columnKey: 'gone' }), columns, 'Deal')).toBe('changed a column that was removed');
-    expect(describeActivity(activity({ action: 'item.created', columnKey: null }), columns, 'Deal')).toBe('created this deal');
-    expect(describeActivity(activity({ action: 'file.uploaded', after: { name: 'nda.pdf' } }), columns, 'Deal')).toBe(
-      'uploaded nda.pdf',
+    expect(describeActivity(activity({ columnKey: 'gone' }), columns, 'Deal')).toBe(
+      'changed a column that was removed',
     );
+    expect(describeActivity(activity({ action: 'item.created', columnKey: null }), columns, 'Deal')).toBe(
+      'created this deal',
+    );
+    expect(
+      describeActivity(activity({ action: 'file.uploaded', after: { name: 'nda.pdf' } }), columns, 'Deal'),
+    ).toBe('uploaded nda.pdf');
     expect(describeActivity(activity({ action: 'custom.thing' }), columns, 'Deal')).toBe('custom thing');
     expect(isValueChange(activity({}))).toBe(true);
     expect(isValueChange(activity({ action: 'item.renamed' }))).toBe(false);
-    expect(activityPreview(activity({ action: 'update.created', after: { preview: 'Hello' } }))).toBe('Hello');
+    expect(activityPreview(activity({ action: 'update.created', after: { preview: 'Hello' } }))).toBe(
+      'Hello',
+    );
   });
 
   it('lists distinct actors alphabetically', () => {

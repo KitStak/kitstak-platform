@@ -112,7 +112,9 @@ export const VIEW_TYPES: readonly ViewTypeMeta[] = [
   },
 ];
 
-export const VIEW_TYPE_BY_TYPE: ReadonlyMap<ViewType, ViewTypeMeta> = new Map(VIEW_TYPES.map((meta) => [meta.type, meta]));
+export const VIEW_TYPE_BY_TYPE: ReadonlyMap<ViewType, ViewTypeMeta> = new Map(
+  VIEW_TYPES.map((meta) => [meta.type, meta]),
+);
 
 export function viewTypeMeta(type: ViewType): ViewTypeMeta | undefined {
   return VIEW_TYPE_BY_TYPE.get(type);

@@ -19,6 +19,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { hasWarehouse, type Scope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { shipping } from '@/server/domain';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import { localDate } from '@/server/domain/shipping/common';
 import type { BulkResult, DomainCtx } from '@/server/domain/types';
 import { fileStore, type FileStore } from '@/server/files';
@@ -48,6 +49,8 @@ export interface EodRow {
   readonly carrierPrefix: string;
   readonly carrierCode: string;
   readonly carrierName: string;
+  /** The carrier account is the KitStak Sandbox: its labels are tests (F-61). */
+  readonly isSandbox: boolean;
   readonly shipDate: string;
   readonly closeDate: string | null;
   readonly isPrinted: boolean;
@@ -77,6 +80,7 @@ interface ManifestRaw {
   readonly carrierPrefix: string;
   readonly carrierCode: string;
   readonly carrierName: string | null;
+  readonly carrierProvider: string | null;
   readonly shipDate: string;
   readonly closeDate: string | null;
   readonly isPrinted: number;
@@ -94,6 +98,7 @@ interface PendingLabel {
   readonly carrierConnectionId: string;
   readonly carrierPrefix: string | null;
   readonly carrierName: string | null;
+  readonly carrierProvider: string | null;
   readonly carrierCode: string;
   readonly labelCreatedAt: string;
   readonly labelStatus: string;
@@ -110,7 +115,7 @@ async function loadManifests(db: AppDb, scope: Scope, where?: SQL): Promise<Mani
     sql`
     SELECT m.id AS id, m.warehouse_id AS "warehouseId", w.code AS "warehouseCode", w.name AS "warehouseName",
       m.carrier_connection_id AS "carrierConnectionId", COALESCE(NULLIF(m.carrier_prefix, ''), cc.account_prefix, '') AS "carrierPrefix",
-      m.carrier_code AS "carrierCode", cc.setup_name AS "carrierName", m.ship_date AS "shipDate", m.close_date AS "closeDate",
+      m.carrier_code AS "carrierCode", cc.setup_name AS "carrierName", cc.provider AS "carrierProvider", m.ship_date AS "shipDate", m.close_date AS "closeDate",
       m.is_printed AS "isPrinted", m.status AS status, m.sequence AS sequence, w.timezone AS timezone, m.report_file_id AS "reportFileId", m.version AS version
     FROM end_of_day_manifests m
     JOIN warehouses w ON w.id = m.warehouse_id
@@ -161,7 +166,7 @@ async function loadPendingLabels(db: AppDb, scope: Scope, where?: SQL): Promise<
     sql`
     SELECT s.id AS id, s.warehouse_id AS "warehouseId", w.code AS "warehouseCode", w.name AS "warehouseName", w.timezone AS timezone,
       s.carrier_connection_id AS "carrierConnectionId", cc.account_prefix AS "carrierPrefix", cc.setup_name AS "carrierName",
-      s.carrier_code AS "carrierCode", s.label_created_at AS "labelCreatedAt", s.label_status AS "labelStatus",
+      cc.provider AS "carrierProvider", s.carrier_code AS "carrierCode", s.label_created_at AS "labelCreatedAt", s.label_status AS "labelStatus",
       s.scheduled_pickup_at AS "scheduledPickupAt"
     FROM shipments s
     JOIN warehouses w ON w.id = s.warehouse_id
@@ -203,6 +208,7 @@ function manifestRow(
     carrierPrefix: m.carrierPrefix,
     carrierCode: split?.carrierCode ?? m.carrierCode,
     carrierName: m.carrierName ?? m.carrierCode,
+    isSandbox: m.carrierProvider === SANDBOX_PROVIDER,
     shipDate: m.shipDate,
     closeDate: m.closeDate,
     isPrinted: Boolean(m.isPrinted),
@@ -292,6 +298,7 @@ export async function buildEodRows(db: AppDb, scope: Scope, now: Date = new Date
       carrierPrefix: g.label.carrierPrefix ?? '',
       carrierCode: g.label.carrierCode,
       carrierName: g.label.carrierName ?? g.label.carrierCode,
+      isSandbox: g.label.carrierProvider === SANDBOX_PROVIDER,
       shipDate: g.shipDate,
       closeDate: null,
       isPrinted: false,

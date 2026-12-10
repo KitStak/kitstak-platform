@@ -106,6 +106,8 @@ export const orderHeaderSchema = z.object({
   shipmentPackageId: z.string().max(64).nullish(),
   totalShippingCost: z.number().min(0).max(1_000_000).optional(),
   discount: z.number().min(0).max(1_000_000).optional(),
+  shippingPaid: z.number().min(0).max(1_000_000).optional(),
+  taxAmount: z.number().min(0).max(1_000_000).optional(),
   trackingNumber: optText(100),
   trackingNumbers: z.array(z.string().trim().min(1).max(100)).max(50).nullish(),
   reasonForExport: z.enum(EXPORT_REASONS).nullish(),
@@ -127,6 +129,8 @@ export const orderHeaderSchema = z.object({
   // Channel downloads (docs/requests/automation-integrations.md REQ-3).
   channelConnectionId: z.string().max(64).nullish(),
   channelPaymentStatus: z.string().max(50).nullish(),
+  /** The shipping method the customer chose on the store, e.g. Shopify "Express" (F-51). */
+  requestedShippingOption: optText(200),
 });
 
 export const createOrderSchema = orderHeaderSchema.extend({

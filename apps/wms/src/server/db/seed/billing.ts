@@ -391,16 +391,91 @@ const CONTRACT_RATES: readonly {
   readonly vasType?: string;
   readonly rate: number;
 }[] = [
-  { client: 'NVF', name: 'Programming (per hour)', operationType: 'VAS', feeBy: 'Operation', chargeBy: 'Operation Value', vasType: 'Programming (hours)', rate: 65 },
-  { client: 'NVF', name: 'Return Additional Item (each)', operationType: 'VAS', feeBy: 'Operation', chargeBy: 'Operation Value', vasType: 'Return Additional Item', rate: 1.75 },
-  { client: 'BLB', name: 'Return Additional Item (each)', operationType: 'VAS', feeBy: 'Operation', chargeBy: 'Operation Value', vasType: 'Return Additional Item', rate: 1.5 },
-  { client: 'CPL', name: 'Grade B Pallet (each)', operationType: 'VAS', feeBy: 'Operation', chargeBy: 'Operation Value', vasType: 'Grade B Pallet', rate: 14.5 },
-  { client: 'HRB', name: 'Grade B Pallet (each)', operationType: 'VAS', feeBy: 'Operation', chargeBy: 'Operation Value', vasType: 'Grade B Pallet', rate: 14.5 },
-  { client: 'APX', name: 'Kitting (per kit)', operationType: 'Work Order', feeBy: 'Per Kit', chargeBy: 'Kit (UOM Quantity)', rate: 2.75 },
-  { client: 'HRB', name: 'Kitting (per kit)', operationType: 'Work Order', feeBy: 'Per Kit', chargeBy: 'Kit (UOM Quantity)', rate: 6.25 },
-  { client: 'NVF', name: 'Kitting (per kit)', operationType: 'Work Order', feeBy: 'Per Kit', chargeBy: 'Kit (UOM Quantity)', rate: 9.5 },
-  { client: 'CPL', name: 'Kitting (per kit)', operationType: 'Work Order', feeBy: 'Per Kit', chargeBy: 'Kit (UOM Quantity)', rate: 4.25 },
-  { client: 'CPL', name: 'Kitting (per part)', operationType: 'Work Order', feeBy: 'Per Component', chargeBy: 'Component (UOM Quantity)', rate: 0.25 },
+  {
+    client: 'NVF',
+    name: 'Programming (per hour)',
+    operationType: 'VAS',
+    feeBy: 'Operation',
+    chargeBy: 'Operation Value',
+    vasType: 'Programming (hours)',
+    rate: 65,
+  },
+  {
+    client: 'NVF',
+    name: 'Return Additional Item (each)',
+    operationType: 'VAS',
+    feeBy: 'Operation',
+    chargeBy: 'Operation Value',
+    vasType: 'Return Additional Item',
+    rate: 1.75,
+  },
+  {
+    client: 'BLB',
+    name: 'Return Additional Item (each)',
+    operationType: 'VAS',
+    feeBy: 'Operation',
+    chargeBy: 'Operation Value',
+    vasType: 'Return Additional Item',
+    rate: 1.5,
+  },
+  {
+    client: 'CPL',
+    name: 'Grade B Pallet (each)',
+    operationType: 'VAS',
+    feeBy: 'Operation',
+    chargeBy: 'Operation Value',
+    vasType: 'Grade B Pallet',
+    rate: 14.5,
+  },
+  {
+    client: 'HRB',
+    name: 'Grade B Pallet (each)',
+    operationType: 'VAS',
+    feeBy: 'Operation',
+    chargeBy: 'Operation Value',
+    vasType: 'Grade B Pallet',
+    rate: 14.5,
+  },
+  {
+    client: 'APX',
+    name: 'Kitting (per kit)',
+    operationType: 'Work Order',
+    feeBy: 'Per Kit',
+    chargeBy: 'Kit (UOM Quantity)',
+    rate: 2.75,
+  },
+  {
+    client: 'HRB',
+    name: 'Kitting (per kit)',
+    operationType: 'Work Order',
+    feeBy: 'Per Kit',
+    chargeBy: 'Kit (UOM Quantity)',
+    rate: 6.25,
+  },
+  {
+    client: 'NVF',
+    name: 'Kitting (per kit)',
+    operationType: 'Work Order',
+    feeBy: 'Per Kit',
+    chargeBy: 'Kit (UOM Quantity)',
+    rate: 9.5,
+  },
+  {
+    client: 'CPL',
+    name: 'Kitting (per kit)',
+    operationType: 'Work Order',
+    feeBy: 'Per Kit',
+    chargeBy: 'Kit (UOM Quantity)',
+    rate: 4.25,
+  },
+  {
+    client: 'CPL',
+    name: 'Kitting (per part)',
+    operationType: 'Work Order',
+    feeBy: 'Per Component',
+    chargeBy: 'Component (UOM Quantity)',
+    rate: 0.25,
+  },
 ];
 
 /**
@@ -420,10 +495,18 @@ export async function ensureContractRates(tx: Tx): Promise<{ created: string[]; 
     );
     if (!contract) return;
     const vasTypeId = def.vasType
-      ? ((await dbGet<{ id: string }>(tx, sql`SELECT id FROM lookup_values WHERE type = 'vas_type' AND name = ${def.vasType} ORDER BY created_at LIMIT 1`))?.id ?? null)
+      ? ((
+          await dbGet<{ id: string }>(
+            tx,
+            sql`SELECT id FROM lookup_values WHERE type = 'vas_type' AND name = ${def.vasType} ORDER BY created_at LIMIT 1`,
+          )
+        )?.id ?? null)
       : null;
     if (def.vasType && !vasTypeId) return;
-    const existing = await dbGet<{ id: string }>(tx, sql`SELECT id FROM billing_fees WHERE contract_id = ${contract.id} AND name = ${def.name} LIMIT 1`);
+    const existing = await dbGet<{ id: string }>(
+      tx,
+      sql`SELECT id FROM billing_fees WHERE contract_id = ${contract.id} AND name = ${def.name} LIMIT 1`,
+    );
     if (existing) {
       skipped.push(label);
       return;
@@ -443,7 +526,12 @@ export async function ensureContractRates(tx: Tx): Promise<{ created: string[]; 
   return { created, skipped };
 }
 
-const KITTING_VAS = { client: 'HRB', vasType: 'Grade B Pallet', value: 2, note: 'Two pallets built for the gift box work order' } as const;
+const KITTING_VAS = {
+  client: 'HRB',
+  vasType: 'Grade B Pallet',
+  value: 2,
+  note: 'Two pallets built for the gift box work order',
+} as const;
 
 /**
  * One extra service done for a work order: pallets for the client's newest completed work order,
@@ -459,9 +547,15 @@ export async function ensureKittingVas(tx: Tx): Promise<{ created: string[]; ski
         WHERE c.code = ${KITTING_VAS.client} AND wo.status = 'Completed' AND wo.actual_finish_at IS NOT NULL
         ORDER BY wo.actual_finish_at DESC LIMIT 1`,
   );
-  const vasType = await dbGet<{ id: string }>(tx, sql`SELECT id FROM lookup_values WHERE type = 'vas_type' AND name = ${KITTING_VAS.vasType} ORDER BY created_at LIMIT 1`);
+  const vasType = await dbGet<{ id: string }>(
+    tx,
+    sql`SELECT id FROM lookup_values WHERE type = 'vas_type' AND name = ${KITTING_VAS.vasType} ORDER BY created_at LIMIT 1`,
+  );
   if (!order || !vasType) return { created: [], skipped: [] };
-  const existing = await dbGet<{ id: string }>(tx, sql`SELECT id FROM vas_operations WHERE client_id = ${order.clientId} AND note = ${KITTING_VAS.note} LIMIT 1`);
+  const existing = await dbGet<{ id: string }>(
+    tx,
+    sql`SELECT id FROM vas_operations WHERE client_id = ${order.clientId} AND note = ${KITTING_VAS.note} LIMIT 1`,
+  );
   if (existing) return { created: [], skipped: [label] };
   await tx.insert(schema.vasOperations).values({
     clientId: order.clientId,

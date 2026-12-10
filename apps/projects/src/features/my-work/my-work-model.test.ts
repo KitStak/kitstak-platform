@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskSummary } from '@/lib/types';
-import { compareTasks, dueDateForDrop, focusQueue, groupBuildsByRun, groupByProject, groupByWhen, matchesText, matchesWhen, showsBuildsToggle, showsFilters, whenGroup } from './my-work-model';
+import {
+  compareTasks,
+  dueDateForDrop,
+  focusQueue,
+  groupBuildsByRun,
+  groupByProject,
+  groupByWhen,
+  matchesText,
+  matchesWhen,
+  showsBuildsToggle,
+  showsFilters,
+  whenGroup,
+} from './my-work-model';
 
 const TODAY = '2026-11-11';
 
@@ -67,8 +79,20 @@ describe('groupByWhen', () => {
 });
 
 describe('compareTasks', () => {
-  const a = task('a1', { title: 'Banana', priority: 'low', dueDate: '2026-11-01', updatedAt: '2026-11-05T00:00:00Z', projectId: 'p2' });
-  const b = task('b2', { title: 'apple', priority: 'high', dueDate: '2026-11-03', updatedAt: '2026-11-09T00:00:00Z', projectId: 'p1' });
+  const a = task('a1', {
+    title: 'Banana',
+    priority: 'low',
+    dueDate: '2026-11-01',
+    updatedAt: '2026-11-05T00:00:00Z',
+    projectId: 'p2',
+  });
+  const b = task('b2', {
+    title: 'apple',
+    priority: 'high',
+    dueDate: '2026-11-03',
+    updatedAt: '2026-11-09T00:00:00Z',
+    projectId: 'p1',
+  });
   const names = (id: string) => ({ p1: 'Alpha', p2: 'Zeta' })[id] ?? '';
   it('sorts by each option', () => {
     expect([a, b].sort(compareTasks('due')).map((t) => t.id)).toEqual(['a1', 'b2']);
@@ -127,10 +151,32 @@ describe('matchesText', () => {
 });
 
 describe('groupBuildsByRun', () => {
-  const b = (id: string, projectKey: string, date: string, runId: string, status: TaskSummary['statusCategory'] = 'todo') =>
-    ({ id, key: `${projectKey}-${id}`, kind: 'build', projectKey, statusCategory: status, build: { buildDate: date, runId, plannedQty: '100', builtQty: '0' } }) as unknown as TaskSummary;
+  const b = (
+    id: string,
+    projectKey: string,
+    date: string,
+    runId: string,
+    status: TaskSummary['statusCategory'] = 'todo',
+  ) =>
+    ({
+      id,
+      key: `${projectKey}-${id}`,
+      kind: 'build',
+      projectKey,
+      statusCategory: status,
+      build: { buildDate: date, runId, plannedQty: '100', builtQty: '0' },
+    }) as unknown as TaskSummary;
   it('groups open builds of today and earlier by program and run, newest first', () => {
-    const groups = groupBuildsByRun([b('1', 'GLOVE', '2026-11-25', 'r1'), b('2', 'GLOVE', '2026-11-25', 'r1'), b('3', 'GLOVE', '2026-11-24', 'r0'), b('4', 'GLOVE', '2026-11-26', 'r2'), b('5', 'ECOMM', '2026-11-25', 'r9', 'done')], '2026-11-25');
+    const groups = groupBuildsByRun(
+      [
+        b('1', 'GLOVE', '2026-11-25', 'r1'),
+        b('2', 'GLOVE', '2026-11-25', 'r1'),
+        b('3', 'GLOVE', '2026-11-24', 'r0'),
+        b('4', 'GLOVE', '2026-11-26', 'r2'),
+        b('5', 'ECOMM', '2026-11-25', 'r9', 'done'),
+      ],
+      '2026-11-25',
+    );
     expect(groups.map((group) => [group.key, group.tasks.length, group.overdue])).toEqual([
       ['GLOVE|r1', 2, false],
       ['GLOVE|r0', 1, true],

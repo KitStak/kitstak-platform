@@ -11,13 +11,13 @@ Sending an invoice is half the job. Collections is the other half: knowing who o
 
 Ledger groups every unpaid invoice by how long it has been open:
 
-| Bucket | What it holds |
-| --- | --- |
-| Current | Not due yet. |
-| 1 to 30 days | Past due by up to a month. |
-| 31 to 60 days | Past due by one to two months. |
-| 61 to 90 days | Past due by two to three months. |
-| Over 90 days | Past due by more than three months. |
+| Bucket        | What it holds                       |
+| ------------- | ----------------------------------- |
+| Current       | Not due yet.                        |
+| 1 to 30 days  | Past due by up to a month.          |
+| 31 to 60 days | Past due by one to two months.      |
+| 61 to 90 days | Past due by two to three months.    |
+| Over 90 days  | Past due by more than three months. |
 
 You can read aging for all customers or for one.
 

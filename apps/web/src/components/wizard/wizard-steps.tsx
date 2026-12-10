@@ -237,8 +237,8 @@ export function StackStep({ answers, update }: StepProps) {
         })}
       </div>
       <p className={styles.reassure}>
-        Pick one or more. With two or more you save {BUNDLE_OFF} on each. You can add the rest later, and
-        your team and customers carry over.
+        Pick one or more. With two or more you save {BUNDLE_OFF} on every app but your largest. You can add
+        the rest later, and your team and customers carry over.
       </p>
     </fieldset>
   );
@@ -280,12 +280,7 @@ function SeatsQuantity({ answers, update }: StepProps) {
         <span className={styles.quantityName}>How many people will use it?</span>
         <span className={styles.tileNote}>Anyone who signs in to {list}.</span>
       </span>
-      <Stepper
-        label="people"
-        value={answers.seats}
-        max={MAX_SEATS}
-        onChange={(seats) => update({ seats })}
-      />
+      <Stepper label="people" value={answers.seats} max={MAX_SEATS} onChange={(seats) => update({ seats })} />
     </div>
   );
 }
@@ -379,7 +374,9 @@ export function ShapeStep({ answers, update }: StepProps) {
           <div className={styles.quantity}>
             <span>
               <span className={styles.quantityName}>How many people on the floor?</span>
-              <span className={styles.tileNote}>Everyone Crew schedules, temps included. They do not need a login.</span>
+              <span className={styles.tileNote}>
+                Everyone Crew schedules, temps included. They do not need a login.
+              </span>
             </span>
             <Stepper
               label="people on the floor"

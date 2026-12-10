@@ -5,6 +5,7 @@
  * dialog that saves the current view (filters, sort, search, visible columns) as a daily or
  * weekly XLSX / CSV delivery, and lists the report's existing schedules with Send now, Pause
  * and Delete. The Report Hub lists every schedule (`ScheduledReportsCard`).
+ * A schedule can be limited to one client (F-21); recipients start empty, never prefilled.
  */
 import * as React from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -108,7 +109,8 @@ export function ScheduleRow({
           {!s.mine ? <span className="ml-1.5 text-2xs font-normal text-faint">by {s.ownerName}</span> : null}
         </p>
         <p className="text-secondary">
-          {s.cadence} · {s.format.toUpperCase()} · to {s.recipients.join(', ')}
+          {s.cadence} · {s.format.toUpperCase()} ·{' '}
+          {s.clientId ? `${s.clientName ?? 'One client'} only` : 'All clients'} · to {s.recipients.join(', ')}
         </p>
         <p className="text-faint">
           Next {s.active ? when(s.nextRunAt) : 'Paused'} · Last {when(s.lastRunAt)}
@@ -179,6 +181,15 @@ export function ScheduleReportButton({
   const [open, setOpen] = React.useState(false);
   const me = useMe();
   const myEmail = me.data?.data.user?.email ?? '';
+  const clientOptions = React.useMemo(
+    () =>
+      (me.data?.data.contextOptions.clients ?? []).map((c) => ({
+        value: c.id,
+        label: c.code ? `${c.code} · ${c.name}` : c.name,
+      })),
+    [me.data],
+  );
+  const headerClient = me.data?.data.context.clientId ?? null;
   const { q, refresh } = useSchedules(gridKey);
   const list = q.data?.data ?? [];
   const [name, setName] = React.useState('');
@@ -187,6 +198,7 @@ export function ScheduleReportButton({
   const [time, setTime] = React.useState('07:00');
   const [format, setFormat] = React.useState<'xlsx' | 'csv'>('xlsx');
   const [recipients, setRecipients] = React.useState<readonly string[]>([]);
+  const [clientId, setClientId] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const query = queryString.replace(/(^|&)(page|ps)=[^&]*/g, '').replace(/^&/, '');
@@ -196,7 +208,10 @@ export function ScheduleReportButton({
     if (!open) return;
     /* eslint-disable react-hooks/set-state-in-effect -- reset the form each time it opens */
     setName(`${title} ${frequency === 'daily' ? 'daily' : 'weekly'}`);
-    setRecipients(myEmail ? [myEmail] : []);
+    // Recipients start empty (F-21): a schedule is often for a client, so no address is assumed.
+    setRecipients([]);
+    // The client picked in the header is the likely target; otherwise every client.
+    setClientId(headerClient);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open
@@ -229,6 +244,7 @@ export function ScheduleReportButton({
           timeZone: browserZone(),
           format,
           recipients,
+          clientId,
           ...(columns?.length ? { columns } : {}),
         },
       });
@@ -337,7 +353,35 @@ export function ScheduleReportButton({
                 />
               </div>
               <div className="flex flex-col gap-1 text-xs font-medium text-secondary sm:col-span-2">
-                Recipients
+                Client
+                <Select
+                  size="sm"
+                  aria-label="Client"
+                  value={clientId}
+                  onChange={setClientId}
+                  clearable
+                  placeholder="All clients"
+                  options={clientOptions}
+                />
+                <span className="font-normal text-faint">
+                  {clientId
+                    ? "Only this client's rows are sent."
+                    : 'Every client you can see is included. Pick a client to send only their rows.'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1 text-xs font-medium text-secondary sm:col-span-2">
+                <span className="flex items-center justify-between">
+                  Recipients
+                  {myEmail && !recipients.includes(myEmail.toLowerCase()) && !recipients.includes(myEmail) ? (
+                    <button
+                      type="button"
+                      className="font-medium text-primary hover:underline"
+                      onClick={() => setRecipients([...recipients, myEmail])}
+                    >
+                      Add me
+                    </button>
+                  ) : null}
+                </span>
                 <ChipInput
                   value={recipients}
                   onChange={setRecipients}

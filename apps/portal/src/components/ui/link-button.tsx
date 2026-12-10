@@ -13,7 +13,16 @@ export interface LinkButtonProps
 }
 
 /** A link that looks like a button. Use it for navigation; use `Button` for actions. */
-export function LinkButton({ variant, size, fullWidth, className, children, leadingIcon, trailingIcon, ...props }: LinkButtonProps) {
+export function LinkButton({
+  variant,
+  size,
+  fullWidth,
+  className,
+  children,
+  leadingIcon,
+  trailingIcon,
+  ...props
+}: LinkButtonProps) {
   return (
     <Link className={cn(buttonVariants({ variant, size, fullWidth }), className)} {...props}>
       {leadingIcon}

@@ -4,6 +4,8 @@ import {
   SETUP_GUIDE_KEY,
   SETUP_STEP_KEYS,
   SETUP_STEPS,
+  SETUP_GUIDE_HREF,
+  setupGuideMode,
   setupStepHref,
   setupSummaryLabel,
   type SetupGuideInput,
@@ -22,7 +24,8 @@ const counts = (overrides: Partial<Record<SetupStepKey, number>> = {}): SetupGui
 const derive = (
   c: Partial<Record<SetupStepKey, number>> = {},
   rows: SetupGuideInput['rows'] = [],
-) => deriveSetupGuide({ counts: counts(c), rows });
+  shipped = false,
+) => deriveSetupGuide({ counts: counts(c), rows, shipped });
 
 const statusOf = (guide: ReturnType<typeof derive>, key: SetupStepKey) =>
   guide.steps.find((s) => s.key === key)?.status;
@@ -89,9 +92,9 @@ describe('deriveSetupGuide', () => {
   it('keeps the catalog locked behind a client and the first order behind products', () => {
     expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1 }), 'wms_catalog')).toBe('ready');
     expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1 }), 'wms_first_order')).toBe('locked');
-    expect(
-      statusOf(derive({ wms_warehouse: 1, wms_client: 1, wms_catalog: 1 }), 'wms_first_order'),
-    ).toBe('ready');
+    expect(statusOf(derive({ wms_warehouse: 1, wms_client: 1, wms_catalog: 1 }), 'wms_first_order')).toBe(
+      'ready',
+    );
   });
 
   it('marks an explicitly skipped step as skipped', () => {
@@ -210,6 +213,16 @@ describe('deriveSetupGuide', () => {
     expect(derive({ wms_warehouse: 1 }).visible).toBe(true);
   });
 
+  it('drops "Your warehouse is ready" once an order has shipped (F-37)', () => {
+    const seen = [{ stepKey: SETUP_GUIDE_KEY, status: 'completed' }];
+    // Setup just finished: the first order exists but nothing has shipped yet.
+    expect(derive(ALL_DONE_COUNTS, seen, false).visible).toBe(true);
+    // A live warehouse is past setup.
+    expect(derive(ALL_DONE_COUNTS, seen, true).visible).toBe(false);
+    // Open steps keep the checklist.
+    expect(derive({ ...ALL_DONE_COUNTS, wms_client: 0 }, seen, true).visible).toBe(true);
+  });
+
   it('ignores unknown step keys and unknown statuses', () => {
     const guide = derive({}, [
       { stepKey: 'crm_pipeline', status: 'skipped' },
@@ -256,5 +269,29 @@ describe('setupStepHref', () => {
     expect(setupStepHref('/orders?view=open', 'wms_first_order')).toBe(
       '/orders?view=open&setup=wms_first_order',
     );
+  });
+});
+
+describe('setupGuideMode (Help > Setup guide)', () => {
+  const base = { visible: true, allDone: false, celebrate: false, requested: false };
+
+  it('keeps a normal visit as it was', () => {
+    expect(setupGuideMode(base)).toBe('checklist');
+    expect(setupGuideMode({ ...base, visible: false })).toBe('hidden');
+    expect(setupGuideMode({ ...base, allDone: true, celebrate: true })).toBe('celebrate');
+    expect(setupGuideMode({ ...base, allDone: true })).toBe('hidden');
+    // A live warehouse (an order shipped) or a dismissed guide is not visible.
+    expect(setupGuideMode({ ...base, visible: false, allDone: true, celebrate: true })).toBe('hidden');
+  });
+
+  it('opened from Help, shows the guide even when complete or dismissed', () => {
+    const asked = { ...base, requested: true };
+    expect(setupGuideMode({ ...asked, visible: false, allDone: true })).toBe('finished');
+    expect(setupGuideMode({ ...asked, allDone: true, celebrate: true })).toBe('finished');
+    expect(setupGuideMode({ ...asked, visible: false })).toBe('checklist');
+  });
+
+  it('links Help to the dashboard with the guide open', () => {
+    expect(SETUP_GUIDE_HREF).toBe('/dashboard?guide=open');
   });
 });

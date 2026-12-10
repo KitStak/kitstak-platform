@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
+    "vercel-build": "sh scripts/vercel-build.sh",
     "start": "next start -p 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -19,6 +20,7 @@
     "db:fixtures": "tsx scripts/seed-fixtures.ts",
     "db:reset": "pnpm run db:drop && pnpm run db:migrate && pnpm run db:seed && pnpm run db:fixtures",
     "db:verify": "tsx scripts/verify-ledger.ts",
+    "billing:rate-card-audit": "tsx scripts/billing-rate-card-audit.ts",
     "auth:verify-login": "tsx scripts/verify-auth-login.ts",
     "audit:dead-clicks": "playwright test --project=dead-click-audit"
   },
@@ -30,8 +32,10 @@
     "@hookform/resolvers": "7.0.3",
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
+    "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/mail": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",

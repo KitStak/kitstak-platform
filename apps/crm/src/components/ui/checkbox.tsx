@@ -11,47 +11,49 @@ export interface CheckboxProps extends ComponentPropsWithoutRef<typeof CheckboxP
   readonly size?: 'sm' | 'md';
 }
 
-export const Checkbox = forwardRef<ElementRef<typeof CheckboxPrimitive.Root>, CheckboxProps>(function Checkbox(
-  { className, label, description, size = 'md', id, ...props },
-  ref,
-) {
-  const autoId = useId();
-  const inputId = id ?? autoId;
-  const box = (
-    <CheckboxPrimitive.Root
-      ref={ref}
-      id={inputId}
-      className={cn(
-        'peer inline-flex shrink-0 items-center justify-center rounded-xs border-[1.5px] border-border-strong bg-panel text-primary-fg',
-        'transition-[background-color,border-color,box-shadow] duration-[var(--duration-instant)] ease-out',
-        'hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-        'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary',
-        'data-[state=checked]:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-[0.38]',
-        size === 'sm' ? 'size-3.5' : 'size-4',
-        className,
-      )}
-      {...props}
-    >
-      <CheckboxPrimitive.Indicator className="inline-flex data-[state=checked]:animate-pop-in">
-        {props.checked === 'indeterminate' ? (
-          <Minus aria-hidden strokeWidth={3} className="size-3" />
-        ) : (
-          <Check aria-hidden strokeWidth={3} className="size-3" />
+export const Checkbox = forwardRef<ElementRef<typeof CheckboxPrimitive.Root>, CheckboxProps>(
+  function Checkbox({ className, label, description, size = 'md', id, ...props }, ref) {
+    const autoId = useId();
+    const inputId = id ?? autoId;
+    const box = (
+      <CheckboxPrimitive.Root
+        ref={ref}
+        id={inputId}
+        className={cn(
+          'peer inline-flex shrink-0 items-center justify-center rounded-xs border-[1.5px] border-border-strong bg-panel text-primary-fg',
+          'transition-[background-color,border-color,box-shadow] duration-[var(--duration-instant)] ease-out',
+          'hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary',
+          'data-[state=checked]:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-[0.38]',
+          size === 'sm' ? 'size-3.5' : 'size-4',
+          className,
         )}
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
-  );
-  if (!label) return box;
-  return (
-    <div className="flex items-start gap-2">
-      <span className="flex h-5 items-center">{box}</span>
-      <label htmlFor={inputId} className="cursor-pointer text-base text-fg peer-disabled:cursor-not-allowed peer-disabled:opacity-60">
-        {label}
-        {description ? <span className="block text-sm text-fg-muted">{description}</span> : null}
-      </label>
-    </div>
-  );
-});
+        {...props}
+      >
+        <CheckboxPrimitive.Indicator className="inline-flex data-[state=checked]:animate-pop-in">
+          {props.checked === 'indeterminate' ? (
+            <Minus aria-hidden strokeWidth={3} className="size-3" />
+          ) : (
+            <Check aria-hidden strokeWidth={3} className="size-3" />
+          )}
+        </CheckboxPrimitive.Indicator>
+      </CheckboxPrimitive.Root>
+    );
+    if (!label) return box;
+    return (
+      <div className="flex items-start gap-2">
+        <span className="flex h-5 items-center">{box}</span>
+        <label
+          htmlFor={inputId}
+          className="cursor-pointer text-base text-fg peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
+        >
+          {label}
+          {description ? <span className="block text-sm text-fg-muted">{description}</span> : null}
+        </label>
+      </div>
+    );
+  },
+);
 
 export interface SwitchProps extends ComponentPropsWithoutRef<typeof SwitchPrimitive.Root> {
   readonly label?: ReactNode;
@@ -81,7 +83,9 @@ export const Switch = forwardRef<ElementRef<typeof SwitchPrimitive.Root>, Switch
       <SwitchPrimitive.Thumb
         className={cn(
           'block rounded-full bg-white shadow-sm transition-transform duration-[var(--duration-normal)] ease-[var(--ease-emphasized)]',
-          size === 'sm' ? 'size-3 data-[state=checked]:translate-x-3' : 'size-4 data-[state=checked]:translate-x-4',
+          size === 'sm'
+            ? 'size-3 data-[state=checked]:translate-x-3'
+            : 'size-4 data-[state=checked]:translate-x-4',
         )}
       />
     </SwitchPrimitive.Root>

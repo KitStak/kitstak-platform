@@ -111,7 +111,10 @@ describe('draft', () => {
   it('builds a save patch including the group-by bucket', () => {
     const saved = draftFromConfig({});
     const working = { ...saved, groupBy: { columnKey: 'close', bucket: 'quarter' as const } };
-    expect(configPatch(working, dirtyKeys(working, saved))).toEqual({ groupBy: 'close', groupByBucket: 'quarter' });
+    expect(configPatch(working, dirtyKeys(working, saved))).toEqual({
+      groupBy: 'close',
+      groupByBucket: 'quarter',
+    });
     expect(configPatch(saved, ['groupBy'])).toEqual({ groupBy: null, groupByBucket: null });
   });
 
@@ -121,13 +124,20 @@ describe('draft', () => {
   });
 
   it('counts active filters', () => {
-    expect(activeFilterCount({ filters: { conjunction: 'and', rules: [{ columnKey: 'x', operator: 'is_empty' }] }, personFilter: 'u' })).toBe(2);
+    expect(
+      activeFilterCount({
+        filters: { conjunction: 'and', rules: [{ columnKey: 'x', operator: 'is_empty' }] },
+        personFilter: 'u',
+      }),
+    ).toBe(2);
   });
 
   it('computes auto-saved layout patches against column defaults', () => {
     const base = { columnWidths: {}, density: 'default' as const, collapsedColumnKeys: [] as string[] };
     expect(layoutPatch({ ...base, columnWidths: { stage: 140 } }, base, { stage: 140 })).toBeNull();
-    expect(layoutPatch({ ...base, columnWidths: { stage: 200 }, density: 'compact' }, base, { stage: 140 })).toEqual({
+    expect(
+      layoutPatch({ ...base, columnWidths: { stage: 200 }, density: 'compact' }, base, { stage: 140 }),
+    ).toEqual({
       columnWidths: { stage: 200 },
       density: 'compact',
     });
@@ -140,7 +150,12 @@ describe('draft', () => {
 
 describe('url state', () => {
   it('round-trips an overlay (unicode safe)', () => {
-    const overlay = { filters: { conjunction: 'or' as const, rules: [{ columnKey: 'name', operator: 'contains' as const, value: 'Café ✓' }] } };
+    const overlay = {
+      filters: {
+        conjunction: 'or' as const,
+        rules: [{ columnKey: 'name', operator: 'contains' as const, value: 'Café ✓' }],
+      },
+    };
     const encoded = encodeOverlay(overlay);
     expect(encoded).not.toMatch(/[+/=]/);
     expect(decodeOverlay(encoded)).toEqual(overlay);
@@ -154,7 +169,11 @@ describe('url state', () => {
   });
 
   it('reads and patches the query string without touching other params', () => {
-    const next = patchBoardSearch('item=abc&q=old', { viewId: VIEW_ID, search: '', overlay: { personFilter: 'u1' } });
+    const next = patchBoardSearch('item=abc&q=old', {
+      viewId: VIEW_ID,
+      search: '',
+      overlay: { personFilter: 'u1' },
+    });
     const params = new URLSearchParams(next);
     expect(params.get('item')).toBe('abc');
     expect(params.has('q')).toBe(false);
@@ -168,7 +187,12 @@ describe('url state', () => {
 
 describe('filter model', () => {
   it('offers type-matched operators and value editors', () => {
-    expect(operatorsFor(stage).map((op) => op.value)).toEqual(['any_of', 'none_of', 'is_empty', 'is_not_empty']);
+    expect(operatorsFor(stage).map((op) => op.value)).toEqual([
+      'any_of',
+      'none_of',
+      'is_empty',
+      'is_not_empty',
+    ]);
     expect(defaultOperator(value)).toBe('eq');
     expect(valueKind(close, 'between')).toBe('date-range');
     expect(valueKind(name, 'contains')).toBe('text');
@@ -185,7 +209,10 @@ describe('filter model', () => {
   });
 
   it('builds faceted counts that ignore the facet column own rule', () => {
-    const filters = { conjunction: 'and' as const, rules: [{ columnKey: 'stage', operator: 'any_of' as const, value: ['won'] }] };
+    const filters = {
+      conjunction: 'and' as const,
+      rules: [{ columnKey: 'stage', operator: 'any_of' as const, value: ['won'] }],
+    };
     const facets = buildFacets(items, { columns, users, search: '', personFilter: null, filters });
     const stageFacet = facets.find((facet) => facet.column.key === 'stage');
     expect(stageFacet?.values.map((entry) => [entry.id, entry.count])).toEqual([
@@ -200,9 +227,15 @@ describe('filter model', () => {
   });
 
   it('summarizes rules for chips', () => {
-    expect(ruleSummary({ columnKey: 'stage', operator: 'any_of', value: ['won', 'lost'] }, stage, users)).toBe('Stage is Won, Lost');
-    expect(ruleSummary({ columnKey: 'owner', operator: 'none_of', value: ['u1'] }, owner, users)).toBe('Owner is not Ada');
-    expect(ruleSummary({ columnKey: 'value', operator: 'gt', value: 5 }, value, users)).toBe('Value greater than 5');
+    expect(
+      ruleSummary({ columnKey: 'stage', operator: 'any_of', value: ['won', 'lost'] }, stage, users),
+    ).toBe('Stage is Won, Lost');
+    expect(ruleSummary({ columnKey: 'owner', operator: 'none_of', value: ['u1'] }, owner, users)).toBe(
+      'Owner is not Ada',
+    );
+    expect(ruleSummary({ columnKey: 'value', operator: 'gt', value: 5 }, value, users)).toBe(
+      'Value greater than 5',
+    );
     expect(ruleSummary({ columnKey: 'close', operator: 'is_empty' }, close, users)).toBe('Close is empty');
   });
 });

@@ -77,7 +77,8 @@ export function useMyWork() {
   const orgId = useOrgId();
   return useQuery({
     queryKey: myWorkKey(orgId),
-    queryFn: async ({ signal }) => applyPendingWrites(await apiRequest<MyWorkDto>('/my-work', { orgId, signal })),
+    queryFn: async ({ signal }) =>
+      applyPendingWrites(await apiRequest<MyWorkDto>('/my-work', { orgId, signal })),
     staleTime: 30_000,
   });
 }

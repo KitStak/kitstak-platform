@@ -15,6 +15,13 @@ const body = z.object({
  */
 export const POST = apiRoute(async ({ ctx, request }) => {
   const parsed = body.safeParse(await readJson(request));
-  if (!parsed.success) throw invalid('Some fields need another look.', Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join('.') || 'form', issue.message])));
-  return trackProgram(ctx, parsed.data.programId, { clientId: parsed.data.clientId ?? null, jobRef: parsed.data.jobRef ?? null });
+  if (!parsed.success)
+    throw invalid(
+      'Some fields need another look.',
+      Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join('.') || 'form', issue.message])),
+    );
+  return trackProgram(ctx, parsed.data.programId, {
+    clientId: parsed.data.clientId ?? null,
+    jobRef: parsed.data.jobRef ?? null,
+  });
 });

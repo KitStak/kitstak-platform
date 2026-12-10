@@ -4,18 +4,20 @@ import Link from 'next/link';
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError } from '@/lib/api';
 import { ThemeHandoff } from '@kitstak/ui/theme-handoff';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { DashboardLinkProvider, type DashLinkProps } from '@kitstak/ui/dashboard';
 import { Toaster, TooltipProvider, toast } from '@/components/ui';
 import { ThemeProvider, useTheme } from '@/features/shell/theme';
 
-/** Sibling-app origins for the cross-app theme handoff; dev defaults match the dev ports. */
+/** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
+const ORIGINS = appOriginsFromEnv();
 const SIBLING_APP_URLS = [
-  process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300',
-  process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
+  ORIGINS.portal,
+  ORIGINS.wms,
+  ORIGINS.projects,
+  ORIGINS.pulse,
+  ORIGINS.crew,
+  ORIGINS.ledger,
 ];
 
 const MAX_RETRIES = 2;

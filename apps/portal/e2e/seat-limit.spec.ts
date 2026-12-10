@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { CART_CRM_2, auditOf, cents, emailsTo, inviteLinkFor, invitePerson, invoicesOf, newPerson, paidAccount, textOf } from './support';
+import {
+  CART_CRM_2,
+  auditOf,
+  cents,
+  emailsTo,
+  inviteLinkFor,
+  invitePerson,
+  invoicesOf,
+  newPerson,
+  paidAccount,
+  textOf,
+} from './support';
 
 test.describe('nothing raises the bill without a yes', () => {
-  test('all seats in use: the invite shows the price first, and yes adds the seat and sends the invite', async ({ page }) => {
+  test('all seats in use: the invite shows the price first, and yes adds the seat and sends the invite', async ({
+    page,
+  }) => {
     const { orgId } = await paidAccount(page, 'seats', CART_CRM_2);
     const second = newPerson('seat2', 'Sam Rivera');
     const third = newPerson('seat3', 'Dana Ortiz');
@@ -18,7 +31,8 @@ test.describe('nothing raises the bill without a yes', () => {
     const offer = page.getByTestId('invite-seat-offer');
     await expect(offer).toBeVisible({ timeout: 30_000 });
     await expect(offer).toContainText('All 2 seats are in use.');
-    await expect(offer).toContainText('Add 1 seat for $29.00 more per month.');
+    // CRM alone pays full price: one more seat is $49.
+    await expect(offer).toContainText('Add 1 seat for $49.00 more per month.');
     await expect(offer).toContainText(/You pay \$\d+\.\d{2} today/);
     const dueToday = cents(/You pay (\$[\d.,]+) today/.exec(await textOf(offer))![1]!);
     // Nothing happened yet: no charge, no invite.
@@ -31,8 +45,13 @@ test.describe('nothing raises the bill without a yes', () => {
     const invoices = await invoicesOf(orgId);
     expect(invoices).toHaveLength(2);
     expect(invoices[1]?.total_cents).toBe(dueToday);
-    expect((await auditOf(orgId)).some((row) => row.action === 'plan.changed' && row.summary.includes('The plan is now 3 seats.'))).toBe(true);
+    expect(
+      (await auditOf(orgId)).some(
+        (row) => row.action === 'plan.changed' && row.summary.includes('The plan is now 3 seats.'),
+      ),
+    ).toBe(true);
     await page.goto('/billing');
-    await expect(page.getByTestId('billing-cost')).toContainText('$87.00 per month');
+    // 3 x $49 = $147.
+    await expect(page.getByTestId('billing-cost')).toContainText('$147.00 per month');
   });
 });

@@ -456,17 +456,21 @@ const addDay = (d: string): string =>
  * period after it has closed).
  */
 export function periodFor(
-  contract: { calcStartDate: string; frequency: Parameters<typeof periodContaining>[1] },
+  contract: {
+    calcStartDate: string;
+    frequency: Parameters<typeof periodContaining>[1];
+    billDay?: number | null;
+  },
   input: Pick<CalculateInput, 'mode' | 'start' | 'end'>,
   today: string,
 ): { start: string; end: string } | null {
   if (input.mode === 'custom' && input.start && input.end)
     return { start: input.start, end: addDay(input.end) };
   if (input.mode === 'current') {
-    const current = periodContaining(contract.calcStartDate, contract.frequency, today);
+    const current = periodContaining(contract.calcStartDate, contract.frequency, today, contract.billDay);
     return { start: current.start, end: addDay(today) < current.end ? addDay(today) : current.end };
   }
-  const closed = lastClosedPeriod(contract.calcStartDate, contract.frequency, today);
+  const closed = lastClosedPeriod(contract.calcStartDate, contract.frequency, today, contract.billDay);
   return closed && closed.end <= addDay(today) ? closed : null;
 }
 
@@ -533,7 +537,7 @@ async function previewOne(
   const resolved = periodFor(contract, input, today);
   if (!resolved) {
     // First period still open: show it, but block the run.
-    const open = periodContaining(contract.calcStartDate, contract.frequency, today);
+    const open = periodContaining(contract.calcStartDate, contract.frequency, today, contract.billDay);
     return {
       contractId: id,
       contractName: contract.name,
@@ -596,8 +600,8 @@ export async function previewCalculation(
 
 /**
  * Runs the engine per contract. Never double-bills: an Approved bill covering the period
- * blocks the run; Draft bills covering it block unless `replaceDrafts`, which cancels them
- * (logged as superseded) before writing the new bill. Periods end on the inclusive last day.
+ * blocks the run; Draft bills covering it block unless `replaceDrafts`, which recalculates one of
+ * them in place (same bill number) and cancels any other (logged as superseded). Periods end on the inclusive last day.
  */
 export async function calculateContracts(
   tx: AppDb,
@@ -674,10 +678,17 @@ export async function calculateContracts(
         `Draft bill ${drafts.map((d) => d.billNumber).join(', ')} already covers ${usDay(drafts[0]!.periodStart)} to ${usDay(drafts[0]!.periodEnd)}. Confirm to replace it.`,
       );
     }
-    // Recalculate in place: the exact-period Draft (newest first) keeps its id and bill number; any other overlapping Draft is canceled.
-    const keep =
-      drafts.filter((d) => d.periodStart === p.periodStart && d.periodEnd === p.periodEnd).at(-1)?.reportId ??
-      failedPrior?.id;
+    // Recalculate in place (F-14): one overlapping Draft keeps its id and bill number and takes the new period;
+    // any other overlapping Draft is canceled. The exact-period Draft wins, then one starting on the same day
+    // (a "period to date" bill run again on a later day), then the latest-starting one. A changed period end
+    // used to cancel the Draft and issue a new number, so recalculating left canceled drafts behind.
+    const keepDraft =
+      drafts.filter((d) => d.periodStart === p.periodStart && d.periodEnd === p.periodEnd).at(-1) ??
+      drafts.filter((d) => d.periodStart === p.periodStart).at(-1) ??
+      drafts.at(-1);
+    const keep = keepDraft?.reportId ?? failedPrior?.id;
+    // The kept Draft now carries this period, so an earlier Failed run for it is superseded too.
+    if (keepDraft && failedPrior) await inner.delete(r).where(eq(r.id, failedPrior.id));
     for (const d of drafts.filter((x) => x.reportId !== keep)) {
       await inner
         .update(r)
@@ -837,7 +848,7 @@ export async function autoCalculateDue(
   let skipped = 0;
   for (const contract of contracts) {
     const today = await warehouseToday(db, contract.warehouseId, now);
-    const period = lastClosedPeriod(contract.calcStartDate, contract.frequency, today);
+    const period = lastClosedPeriod(contract.calcStartDate, contract.frequency, today, contract.billDay);
     if (!period || period.end > today) {
       skipped += 1;
       continue;
@@ -977,6 +988,7 @@ export async function nextAutoRun(
     readonly warehouseId: string;
     readonly calcStartDate: string;
     readonly frequency: Parameters<typeof periodContaining>[1];
+    readonly billDay?: number | null;
     readonly approvalStatus: string;
   },
   now: Date = new Date(),
@@ -987,6 +999,7 @@ export async function nextAutoRun(
     contract.calcStartDate,
     contract.frequency,
     today < contract.calcStartDate ? contract.calcStartDate : today,
+    contract.billDay,
   );
   // periodContaining returns an exclusive end: the first day after the period is the run day.
   return { periodStart: open.start, periodEnd: lastDayOf(open.end), runDay: open.end };

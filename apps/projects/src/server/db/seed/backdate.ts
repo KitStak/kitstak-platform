@@ -94,7 +94,11 @@ export async function restampActivity(tx: Executor, where: SQL, ts: Date): Promi
 /** Project-level rows (no task) written since `marker` → `ts`: setup, links, files, status updates. */
 export async function stampProjectSince(projectId: string, marker: string, ts: Date): Promise<void> {
   await db.transaction(async (tx) => {
-    await restampActivity(tx, sql`a.project_id = ${projectId} and a.task_id is null and a.created_at >= ${marker}::timestamptz`, ts);
+    await restampActivity(
+      tx,
+      sql`a.project_id = ${projectId} and a.task_id is null and a.created_at >= ${marker}::timestamptz`,
+      ts,
+    );
     await tx.execute(sql`update pm.notifications set created_at = ${iso(ts)}::timestamptz
       where project_id = ${projectId} and task_id is null and created_at >= ${marker}::timestamptz`);
     await tx.execute(sql`update pm.attachments set created_at = ${iso(ts)}::timestamptz
@@ -107,7 +111,11 @@ export async function stampProjectSince(projectId: string, marker: string, ts: D
 /** Org-level rows (no project, no task) written since `marker` → `ts`: spaces, goals, check-ins. */
 export async function stampOrgSince(orgId: string, marker: string, ts: Date): Promise<void> {
   await db.transaction(async (tx) => {
-    await restampActivity(tx, sql`a.org_id = ${orgId} and a.project_id is null and a.task_id is null and a.created_at >= ${marker}::timestamptz`, ts);
+    await restampActivity(
+      tx,
+      sql`a.org_id = ${orgId} and a.project_id is null and a.task_id is null and a.created_at >= ${marker}::timestamptz`,
+      ts,
+    );
     await tx.execute(sql`update pm.notifications set created_at = ${iso(ts)}::timestamptz
       where org_id = ${orgId} and project_id is null and task_id is null and created_at >= ${marker}::timestamptz`);
   });
@@ -116,7 +124,11 @@ export async function stampOrgSince(orgId: string, marker: string, ts: Date): Pr
 /** Every org row (any project, no task) written since `marker` → `ts`: goal links, check-ins. */
 export async function stampOrgAllSince(orgId: string, marker: string, ts: Date): Promise<void> {
   await db.transaction(async (tx) => {
-    await restampActivity(tx, sql`a.org_id = ${orgId} and a.task_id is null and a.created_at >= ${marker}::timestamptz`, ts);
+    await restampActivity(
+      tx,
+      sql`a.org_id = ${orgId} and a.task_id is null and a.created_at >= ${marker}::timestamptz`,
+      ts,
+    );
     await tx.execute(sql`update pm.notifications set created_at = ${iso(ts)}::timestamptz
       where org_id = ${orgId} and task_id is null and created_at >= ${marker}::timestamptz`);
   });
@@ -156,10 +168,13 @@ export async function backdateTask(taskId: string, timeline: TaskTimeline): Prom
   });
   for (let i = 1; i < targets.length; i += 1) targets[i] = Math.max(targets[i], targets[i - 1] + 60_000);
   const ceiling = Date.now() - 2 * 60_000;
-  const mapping = JSON.stringify(steps.map((orig, index) => ({ o: orig, n: new Date(Math.min(targets[index], ceiling)).toISOString() })));
+  const mapping = JSON.stringify(
+    steps.map((orig, index) => ({ o: orig, n: new Date(Math.min(targets[index], ceiling)).toISOString() })),
+  );
   const first = new Date(Math.min(targets[0], ceiling)).toISOString();
   const m = sql`(select * from jsonb_to_recordset(${mapping}::jsonb) as u(o timestamptz, n timestamptz))`;
-  const mapTs = (column: SQL) => sql`coalesce((select mm.n from ${m} mm where mm.o <= ${column} order by mm.o desc limit 1), ${first}::timestamptz)`;
+  const mapTs = (column: SQL) =>
+    sql`coalesce((select mm.n from ${m} mm where mm.o <= ${column} order by mm.o desc limit 1), ${first}::timestamptz)`;
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`
@@ -172,13 +187,27 @@ export async function backdateTask(taskId: string, timeline: TaskTimeline): Prom
       from moved`);
     await tx.execute(sql`update pm.comments c set created_at = ${mapTs(sql`c.created_at`)}, updated_at = ${mapTs(sql`c.updated_at`)}
       where c.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.notifications nt set created_at = ${mapTs(sql`nt.created_at`)} where nt.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.automation_runs r set created_at = ${mapTs(sql`r.created_at`)} where r.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.integration_links l set created_at = ${mapTs(sql`l.created_at`)}, cached_at = now() where l.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.attachments f set created_at = ${mapTs(sql`f.created_at`)} where f.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.watchers w set created_at = ${first}::timestamptz where w.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.task_labels tl set created_at = ${first}::timestamptz where tl.task_id = ${taskId}`);
-    await tx.execute(sql`update pm.task_dependencies d set created_at = ${mapTs(sql`d.created_at`)} where d.blocked_task_id = ${taskId}`);
+    await tx.execute(
+      sql`update pm.notifications nt set created_at = ${mapTs(sql`nt.created_at`)} where nt.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.automation_runs r set created_at = ${mapTs(sql`r.created_at`)} where r.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.integration_links l set created_at = ${mapTs(sql`l.created_at`)}, cached_at = now() where l.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.attachments f set created_at = ${mapTs(sql`f.created_at`)} where f.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.watchers w set created_at = ${first}::timestamptz where w.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.task_labels tl set created_at = ${first}::timestamptz where tl.task_id = ${taskId}`,
+    );
+    await tx.execute(
+      sql`update pm.task_dependencies d set created_at = ${mapTs(sql`d.created_at`)} where d.blocked_task_id = ${taskId}`,
+    );
     await tx.execute(sql`
       update pm.tasks t set
         created_at = ${first}::timestamptz,
@@ -192,13 +221,31 @@ export async function backdateTask(taskId: string, timeline: TaskTimeline): Prom
 /** Moves a time entry (and nothing else; its activity follows in `backdateTask`). */
 export async function backdateTimeEntry(entryId: string, start: Date, minutes: number): Promise<void> {
   const latestEnd = Date.now() - 3 * 60_000;
-  const startedAt = start.getTime() + minutes * 60_000 > latestEnd ? new Date(latestEnd - minutes * 60_000) : start;
+  const startedAt =
+    start.getTime() + minutes * 60_000 > latestEnd ? new Date(latestEnd - minutes * 60_000) : start;
   const ended = new Date(startedAt.getTime() + minutes * 60_000);
   await db.execute(sql`update pm.time_entries set started_at = ${iso(startedAt)}::timestamptz, ended_at = ${iso(ended)}::timestamptz,
     created_at = ${iso(ended)}::timestamptz, updated_at = ${iso(ended)}::timestamptz where id = ${entryId}`);
 }
 
-export async function setRowTimes(table: 'projects' | 'spaces' | 'goals' | 'automations' | 'forms' | 'templates' | 'saved_views' | 'milestones' | 'labels' | 'sections' | 'custom_fields' | 'statuses', id: string, createdAt: Date, updatedAt: Date = createdAt): Promise<void> {
+export async function setRowTimes(
+  table:
+    | 'projects'
+    | 'spaces'
+    | 'goals'
+    | 'automations'
+    | 'forms'
+    | 'templates'
+    | 'saved_views'
+    | 'milestones'
+    | 'labels'
+    | 'sections'
+    | 'custom_fields'
+    | 'statuses',
+  id: string,
+  createdAt: Date,
+  updatedAt: Date = createdAt,
+): Promise<void> {
   const hasUpdated = table !== 'labels';
   await db.execute(
     hasUpdated

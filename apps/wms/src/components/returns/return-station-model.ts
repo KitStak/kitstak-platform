@@ -36,6 +36,17 @@ export interface CaptureItem {
   readonly serials?: readonly string[];
   /** What shipped on the order for this SKU (choices + the Return Process match). */
   readonly shipped?: ShippedAttributes | null;
+  /**
+   * "Receive anyway" after the server refused the pack type (Return Process › Pack type match):
+   * the mismatch it reported, whether the operator chose to receive anyway, and their reason.
+   */
+  readonly packOverride?: PackOverride | null;
+}
+
+export interface PackOverride {
+  readonly message: string;
+  readonly on: boolean;
+  readonly reason: string;
 }
 
 export type ItemErrorField =
@@ -89,8 +100,16 @@ function trackingOf(l: {
   };
 }
 
-/** Capture rows for the open lines of an RMA (quantity starts at 0 until scanned). */
-export function itemsFromRma(lines: readonly RmaLineInput[]): CaptureItem[] {
+/**
+ * Capture rows for the open lines of an RMA (quantity starts at 0 until scanned). Each row starts
+ * as Restock, or as Quarantine (held for inspection) when the RMA was created with Restock off
+ * (F-26). The operator can still change the disposition per item.
+ */
+export function itemsFromRma(
+  lines: readonly RmaLineInput[],
+  opts: { readonly restock?: boolean } = {},
+): CaptureItem[] {
+  const disposition: ReturnDisposition = opts.restock === false ? 'Quarantine' : 'Restock';
   return lines
     .filter((l) => l.requestedQty - l.returnedQty > 0)
     .map((l) => ({
@@ -103,7 +122,7 @@ export function itemsFromRma(lines: readonly RmaLineInput[]): CaptureItem[] {
       scanCodes: [l.sku.toLowerCase()],
       remaining: l.requestedQty - l.returnedQty,
       quantity: 0,
-      disposition: 'Restock',
+      disposition,
       damageReasonId: null,
       actualReturnReasonId: null,
       note: '',
@@ -219,6 +238,8 @@ export function validateItems(
     if (i.quantity <= 0) continue;
     if (i.disposition === 'Damaged' && !i.damageReasonId)
       set(i.key, 'damageReasonId', 'Choose a damage reason');
+    if (i.packOverride?.on && !i.packOverride.reason.trim())
+      set(i.key, 'packType', 'Enter a reason to receive anyway');
     const sh = i.shipped;
     const attr = (
       on: boolean | undefined,
@@ -282,6 +303,7 @@ export interface ReceiveItemPayload {
   readonly expiryDate?: string | null;
   readonly productionDate?: string | null;
   readonly serials?: readonly string[];
+  readonly packTypeOverrideReason?: string;
 }
 
 export function itemsPayload(items: readonly CaptureItem[], withLine: boolean): ReceiveItemPayload[] {
@@ -299,7 +321,22 @@ export function itemsPayload(items: readonly CaptureItem[], withLine: boolean): 
       ...(i.expiryDate?.trim() ? { expiryDate: i.expiryDate.trim() } : {}),
       ...(i.productionDate?.trim() ? { productionDate: i.productionDate.trim() } : {}),
       ...(i.serials?.length ? { serials: [...i.serials] } : {}),
+      ...(i.packOverride?.on && i.packOverride.reason.trim()
+        ? { packTypeOverrideReason: i.packOverride.reason.trim() }
+        : {}),
     }));
+}
+
+/**
+ * Keeps a pack type mismatch the server reported on its row, so the "Receive anyway" choice stays
+ * visible while the operator ticks it and types a reason (editing a row clears its errors).
+ */
+export function withPackMismatches(items: readonly CaptureItem[], errors: ItemErrors): CaptureItem[] {
+  return items.map((i) => {
+    const message = errors[i.key]?.packType;
+    if (!message || i.packOverride) return i;
+    return { ...i, packOverride: { message, on: false, reason: '' } };
+  });
 }
 
 /** Units the RMA still expects after this receive: > 0 means Complete closes the rest as short. */
@@ -337,7 +374,7 @@ export function dispositionHint(
     case 'Damaged':
       return `Received as damaged stock into ${targetCode ?? stationCode ?? 'the target'} (not allocatable).`;
     case 'Quarantine':
-      return `Held at the station ${stationCode ?? ''} for inspection.`.replace('  ', ' ');
+      return `Held at ${stationCode ? `the station ${stationCode}` : 'the station'} for inspection (not allocatable until released).`;
     case 'Dispose':
       return 'Received, then written off with an inventory adjustment.';
   }

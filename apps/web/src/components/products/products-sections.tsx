@@ -1,7 +1,16 @@
 import Link from 'next/link';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
-import { BUNDLE_OFF, TRIAL_DAYS, priceInWords } from '@/lib/pricing';
-import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, HELP_LABEL, startFreeHref } from '../site-links';
+import { BUNDLE_OFF, TRIAL_LENGTH, priceInWords } from '@/lib/pricing';
+import {
+  ROUTES,
+  availabilityLabel,
+  comingSoonSentence,
+  isAppLive,
+  startLink,
+  START_LABEL,
+  HELP_LABEL,
+  startFreeHref,
+} from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
 import styles from './products-sections.module.css';
@@ -60,8 +69,8 @@ export function StackHero() {
           <p className={styles.heroLead}>
             A CRM for the people who sell, a WMS for the people who ship, Projects for the work in between,
             Pulse to show which jobs make money, Crew for the people on the floor and Ledger for the money.
-            Each one stands on its own. Stack two or more and they
-            share one sign-in and one bill, and cost {BUNDLE_OFF} less.
+            Each one stands on its own. Stack two or more and they share one sign-in and one bill, and every
+            app but your largest costs {BUNDLE_OFF} less.
             {comingSoonSentence(isAppLive('pulse') ? [] : ['Pulse'])}
           </p>
           <div className={styles.heroActions}>
@@ -156,7 +165,7 @@ const CARDS: readonly ProductCard[] = [
     id: 'pulse',
     name: 'KitStak Pulse',
     title: 'For the bottom line.',
-    body: 'What each job earned and what it really cost, so you know which jobs make money and which do not.',
+    body: 'What each job earned and what it cost, so you know which jobs make money and which do not.',
     // Every point is a screen or rule in docs/pulse/SPEC.md.
     points: [
       'Profit by job, job type, client and extra service',
@@ -274,7 +283,16 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
-  { label: 'One sign-in and one launcher', crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true, stacked: true },
+  {
+    label: 'One sign-in and one launcher',
+    crm: true,
+    wms: true,
+    projects: true,
+    pulse: true,
+    crew: true,
+    ledger: true,
+    stacked: true,
+  },
   // Pulse keeps its own client list and links it to the shared one when another app is licensed.
   {
     label: 'Shared customer list',
@@ -450,13 +468,13 @@ const ROWS: readonly Row[] = [
   },
   {
     label: 'Bundle price',
-    crm: 'List',
-    wms: 'List',
-    projects: 'List',
-    pulse: 'List',
-    crew: 'List',
-    ledger: 'List',
-    stacked: `${BUNDLE_OFF} off each`,
+    crm: 'Full price',
+    wms: 'Full price',
+    projects: 'Full price',
+    pulse: 'Full price',
+    crew: 'Full price',
+    ledger: 'Full price',
+    stacked: `${BUNDLE_OFF} off all but the largest`,
   },
 ];
 
@@ -491,11 +509,11 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
               Better stacked.
             </h2>
             <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-              Every app reads the same customer record. Link a CRM account to the customer your warehouse
-              ships for, and sales can see what is on the shelf. Add Projects, and the work for that customer
-              points at the deal and the order it is about. Add Pulse, and you can turn a won deal or a work
-              order into a job, then see its profit as the work is logged. Add Crew, and approved hours go to
-              Pulse. Add Ledger, and WMS bill lines become invoices.
+              Every app sees the same customer. Link a CRM account to the customer your warehouse ships for,
+              and sales can see what is on the shelf. Add Projects, and the work for that customer points at
+              the deal and the order it is about. Add Pulse, and you can turn a won deal or a work order into
+              a job, then see its profit as the work is logged. Add Crew, and approved hours go to Pulse. Add
+              Ledger, and WMS bill lines become invoices.
             </p>
           </div>
           <div data-reveal>{visual}</div>
@@ -558,7 +576,7 @@ const STEPS = [
   },
   {
     title: 'Pick your apps',
-    body: `Switch on the apps you want. Your ${TRIAL_DAYS} day free trial starts right away. No card needed.`,
+    body: `Switch on the apps you want. Your free trial starts right away: ${TRIAL_LENGTH}. No card needed.`,
   },
   {
     title: 'Follow your setup plan',

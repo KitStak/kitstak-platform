@@ -27,7 +27,13 @@ import { Teach } from '@/components/pulse/teach';
 import { downloadCsv } from '@/features/profit/csv-download';
 import { SavedViewsBar } from '@/features/views/saved-views-bar';
 import { rawCell } from '@/lib/csv/write';
-import { formatHours, formatMoney, formatMoneyPerHour, formatMoneyPlain, formatPercentBp } from '@/lib/format';
+import {
+  formatHours,
+  formatMoney,
+  formatMoneyPerHour,
+  formatMoneyPlain,
+  formatPercentBp,
+} from '@/lib/format';
 import { useLaborSummary, useProfit } from '@/lib/hooks/use-data';
 import { centsToNumber, perHourCents, ratioBp, sumCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
@@ -92,7 +98,19 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
         rawCell(formatMoneyPlain(row.indirectCents)),
       ];
     });
-    downloadCsv(`labor-cost-${state.from}-to-${state.to}.csv`, ['Labor class', 'Labor hours on jobs', 'Labor cost on jobs', 'Cost of an hour', 'Overtime share', 'Hours not on a job', 'Cost of time not on a job'], rows);
+    downloadCsv(
+      `labor-cost-${state.from}-to-${state.to}.csv`,
+      [
+        'Labor class',
+        'Labor hours on jobs',
+        'Labor cost on jobs',
+        'Cost of an hour',
+        'Overtime share',
+        'Hours not on a job',
+        'Cost of time not on a job',
+      ],
+      rows,
+    );
     toast.success(`Saved ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} as a CSV file`);
   };
 
@@ -101,7 +119,13 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
       <SavedViewsBar page="labor" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <RangeBar state={state} onChange={setState} sites={sites} today={today} />
-        <Button variant="secondary" leadingIcon={<Download aria-hidden />} onClick={exportCsv} disabled={!data || data.byClass.length === 0} data-testid="labor-cost-export">
+        <Button
+          variant="secondary"
+          leadingIcon={<Download aria-hidden />}
+          onClick={exportCsv}
+          disabled={!data || data.byClass.length === 0}
+          data-testid="labor-cost-export"
+        >
           Export CSV
         </Button>
       </div>
@@ -132,7 +156,9 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
             ]}
             actions={
               <>
-                <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink>
+                <ButtonLink href={routes.log()} variant="secondary">
+                  Log work
+                </ButtonLink>
                 <ButtonLink href={routes.labor('rates')} variant="secondary">
                   Set labor rates
                 </ButtonLink>
@@ -194,139 +220,177 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
               }
             />
             {revenue !== null && revenue > 0 ? (
-            <StatTile
-              label="Labor as a share of revenue"
-              href={routes.profit({ by: 'job', from: state.from, to: state.to })}
-              explain={
-                <ExplainStatic
-                  title="Labor as a share of revenue"
-                  rule="Labor cost on jobs divided by the revenue the work earned in the same days."
-                  rows={[
-                    { label: 'Labor cost on jobs', value: formatMoney(totals.labor) },
-                    { label: 'Revenue earned', value: revenue === null ? 'Hidden' : formatMoney(revenue) },
-                    { label: 'Labor share', value: revenue !== null && revenue > 0 ? formatPercentBp(ratioBp(totals.labor, revenue)) : 'No revenue yet', kind: 'total' },
-                  ]}
-                />
-              }
-              value={statValue(revenue !== null && revenue > 0 ? formatPercentBp(ratioBp(totals.labor, revenue)) : null, 'No revenue yet')}
-            />
+              <StatTile
+                label="Labor as a share of revenue"
+                href={routes.profit({ by: 'job', from: state.from, to: state.to })}
+                explain={
+                  <ExplainStatic
+                    title="Labor as a share of revenue"
+                    rule="Labor cost on jobs divided by the revenue the work earned in the same days."
+                    rows={[
+                      { label: 'Labor cost on jobs', value: formatMoney(totals.labor) },
+                      { label: 'Revenue earned', value: revenue === null ? 'Hidden' : formatMoney(revenue) },
+                      {
+                        label: 'Labor share',
+                        value:
+                          revenue !== null && revenue > 0
+                            ? formatPercentBp(ratioBp(totals.labor, revenue))
+                            : 'No revenue yet',
+                        kind: 'total',
+                      },
+                    ]}
+                  />
+                }
+                value={statValue(
+                  revenue !== null && revenue > 0 ? formatPercentBp(ratioBp(totals.labor, revenue)) : null,
+                  'No revenue yet',
+                )}
+              />
             ) : null}
             {totals.overtime > 0 ? (
-            <StatTile
-              label="Overtime share"
-              href={entriesHref}
-              explain={
-                <ExplainStatic
-                  title="Overtime share"
-                  rule="Overtime hours divided by all labor hours, on jobs and not on a job."
-                  rows={[
-                    { label: 'Overtime hours', value: formatHours(totals.overtime) },
-                    { label: 'All labor hours', value: formatHours(totals.hours) },
-                    { label: 'Overtime share', value: totals.hours > 0 ? formatPercentBp(hoursShareBp(totals.overtime, totals.hours)) : 'No hours yet', kind: 'total' },
-                  ]}
-                />
-              }
-              value={statValue(totals.hours > 0 ? formatPercentBp(hoursShareBp(totals.overtime, totals.hours)) : null, 'No hours yet')}
-              caption={
-                <span>
-                  {formatHours(totals.overtime, { maxDigits: 0 })} overtime hours of{' '}
-                  {formatHours(totals.hours, { maxDigits: 0 })}
-                </span>
-              }
-            />
+              <StatTile
+                label="Overtime share"
+                href={entriesHref}
+                explain={
+                  <ExplainStatic
+                    title="Overtime share"
+                    rule="Overtime hours divided by all labor hours, on jobs and not on a job."
+                    rows={[
+                      { label: 'Overtime hours', value: formatHours(totals.overtime) },
+                      { label: 'All labor hours', value: formatHours(totals.hours) },
+                      {
+                        label: 'Overtime share',
+                        value:
+                          totals.hours > 0
+                            ? formatPercentBp(hoursShareBp(totals.overtime, totals.hours))
+                            : 'No hours yet',
+                        kind: 'total',
+                      },
+                    ]}
+                  />
+                }
+                value={statValue(
+                  totals.hours > 0 ? formatPercentBp(hoursShareBp(totals.overtime, totals.hours)) : null,
+                  'No hours yet',
+                )}
+                caption={
+                  <span>
+                    {formatHours(totals.overtime, { maxDigits: 0 })} overtime hours of{' '}
+                    {formatHours(totals.hours, { maxDigits: 0 })}
+                  </span>
+                }
+              />
             ) : null}
           </StatRow>
 
           {/* One labor class repeats the numbers above, unless some of its hours are off the jobs or have no rate. */}
           {data.byClass.length > 1 || totals.indirect > 0 || data.byClass.some((row) => row.needsRate > 0) ? (
-          <Panel title="Labor cost by labor class">
-            {data.byClass.length > 1 ? (
-            <BarChart
-              title="Labor cost by labor class"
-              description="Money spent on hours on jobs and on time not on a job, for each labor class."
-              labels={data.byClass.map((row) => row.name)}
-              orientation="horizontal"
-              mode="stacked"
-              format="money"
-              height={Math.max(160, data.byClass.length * 44)}
-              tableToggle
-              series={[
-                { id: 'jobs', label: 'On jobs', values: data.byClass.map((row) => row.laborCents) },
-                {
-                  id: 'indirect',
-                  label: 'Not on a job',
-                  values: data.byClass.map((row) => row.indirectCents),
-                },
-              ]}
-            />
-            ) : null}
-            {/* Phones: one card per labor class, with the cost as label and value. */}
-            <ul className="mt-4 flex flex-col divide-y divide-border-subtle border-t border-border-subtle sm:hidden" aria-label="Labor cost by labor class" data-testid="labor-class-cards">
-              {data.byClass.map((row) => {
-                const hours = Number(row.directHours) + Number(row.indirectHours);
-                const overtime = hours > 0 && Number(row.overtimeHours) > 0 ? formatPercentBp(hoursShareBp(Number(row.overtimeHours), hours)) : null;
-                return (
-                  <li key={row.laborClassId ?? 'none'} className="flex flex-col gap-2 py-3">
-                    <p className="text-sm font-medium text-fg">
-                      {row.name}
-                      {row.needsRate > 0 ? <span className="ml-2 text-xs font-normal text-warning-text">{row.needsRate} with no rate</span> : null}
-                    </p>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
-                      <StatPair label="Labor cost" value={formatMoney(row.laborCents)} strong />
-                      <StatPair label="Cost of an hour" value={formatMoney(perHour(row.laborCents, row.directHours), { empty: 'None' })} strong />
-                      <StatPair label="Labor hours" value={formatHours(row.directHours)} />
-                      <StatPair label="Not on a job" value={row.indirectCents ? formatMoney(row.indirectCents) : 'None'} />
-                      {overtime ? <StatPair label="Overtime share" value={overtime} /> : null}
-                    </dl>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mt-4 hidden overflow-x-auto sm:block">
-              <Table className="min-w-[620px]">
-                <TableHead>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHeaderCell>Labor class</TableHeaderCell>
-                    <TableHeaderCell numeric>Labor hours</TableHeaderCell>
-                    <TableHeaderCell numeric>Labor cost</TableHeaderCell>
-                    <TableHeaderCell numeric>Cost of an hour</TableHeaderCell>
-                    <TableHeaderCell numeric>Overtime share</TableHeaderCell>
-                    <TableHeaderCell numeric>Not on a job</TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {data.byClass.map((row) => {
-                    const hours = Number(row.directHours) + Number(row.indirectHours);
-                    return (
-                      <TableRow key={row.laborClassId ?? 'none'}>
-                        <TableCell>
-                          {row.name}
-                          {row.needsRate > 0 ? (
-                            <span className="ml-2 text-xs text-warning-text">
-                              {row.needsRate} with no rate
-                            </span>
-                          ) : null}
-                        </TableCell>
-                        <TableCell numeric>{formatHours(row.directHours)}</TableCell>
-                        <TableCell numeric>{formatMoney(row.laborCents)}</TableCell>
-                        <TableCell numeric>
-                          {formatMoney(perHour(row.laborCents, row.directHours), { empty: '' })}
-                        </TableCell>
-                        <TableCell numeric>
-                          {hours > 0 && Number(row.overtimeHours) > 0
-                            ? formatPercentBp(hoursShareBp(Number(row.overtimeHours), hours))
-                            : ''}
-                        </TableCell>
-                        <TableCell numeric>
-                          {row.indirectCents ? formatMoney(row.indirectCents) : ''}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </Panel>
+            <Panel title="Labor cost by labor class">
+              {data.byClass.length > 1 ? (
+                <BarChart
+                  title="Labor cost by labor class"
+                  description="Money spent on hours on jobs and on time not on a job, for each labor class."
+                  labels={data.byClass.map((row) => row.name)}
+                  orientation="horizontal"
+                  mode="stacked"
+                  format="money"
+                  height={Math.max(160, data.byClass.length * 44)}
+                  tableToggle
+                  series={[
+                    { id: 'jobs', label: 'On jobs', values: data.byClass.map((row) => row.laborCents) },
+                    {
+                      id: 'indirect',
+                      label: 'Not on a job',
+                      values: data.byClass.map((row) => row.indirectCents),
+                    },
+                  ]}
+                />
+              ) : null}
+              {/* Phones: one card per labor class, with the cost as label and value. */}
+              <ul
+                className="mt-4 flex flex-col divide-y divide-border-subtle border-t border-border-subtle sm:hidden"
+                aria-label="Labor cost by labor class"
+                data-testid="labor-class-cards"
+              >
+                {data.byClass.map((row) => {
+                  const hours = Number(row.directHours) + Number(row.indirectHours);
+                  const overtime =
+                    hours > 0 && Number(row.overtimeHours) > 0
+                      ? formatPercentBp(hoursShareBp(Number(row.overtimeHours), hours))
+                      : null;
+                  return (
+                    <li key={row.laborClassId ?? 'none'} className="flex flex-col gap-2 py-3">
+                      <p className="text-sm font-medium text-fg">
+                        {row.name}
+                        {row.needsRate > 0 ? (
+                          <span className="ml-2 text-xs font-normal text-warning-text">
+                            {row.needsRate} with no rate
+                          </span>
+                        ) : null}
+                      </p>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
+                        <StatPair label="Labor cost" value={formatMoney(row.laborCents)} strong />
+                        <StatPair
+                          label="Cost of an hour"
+                          value={formatMoney(perHour(row.laborCents, row.directHours), { empty: 'None' })}
+                          strong
+                        />
+                        <StatPair label="Labor hours" value={formatHours(row.directHours)} />
+                        <StatPair
+                          label="Not on a job"
+                          value={row.indirectCents ? formatMoney(row.indirectCents) : 'None'}
+                        />
+                        {overtime ? <StatPair label="Overtime share" value={overtime} /> : null}
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-4 hidden overflow-x-auto sm:block">
+                <Table className="min-w-[620px]">
+                  <TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHeaderCell>Labor class</TableHeaderCell>
+                      <TableHeaderCell numeric>Labor hours</TableHeaderCell>
+                      <TableHeaderCell numeric>Labor cost</TableHeaderCell>
+                      <TableHeaderCell numeric>Cost of an hour</TableHeaderCell>
+                      <TableHeaderCell numeric>Overtime share</TableHeaderCell>
+                      <TableHeaderCell numeric>Not on a job</TableHeaderCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.byClass.map((row) => {
+                      const hours = Number(row.directHours) + Number(row.indirectHours);
+                      return (
+                        <TableRow key={row.laborClassId ?? 'none'}>
+                          <TableCell>
+                            {row.name}
+                            {row.needsRate > 0 ? (
+                              <span className="ml-2 text-xs text-warning-text">
+                                {row.needsRate} with no rate
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell numeric>{formatHours(row.directHours)}</TableCell>
+                          <TableCell numeric>{formatMoney(row.laborCents)}</TableCell>
+                          <TableCell numeric>
+                            {formatMoney(perHour(row.laborCents, row.directHours), { empty: '' })}
+                          </TableCell>
+                          <TableCell numeric>
+                            {hours > 0 && Number(row.overtimeHours) > 0
+                              ? formatPercentBp(hoursShareBp(Number(row.overtimeHours), hours))
+                              : ''}
+                          </TableCell>
+                          <TableCell numeric>
+                            {row.indirectCents ? formatMoney(row.indirectCents) : ''}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </Panel>
           ) : null}
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -385,49 +449,59 @@ function GroupTable({
         </p>
       ) : (
         <>
-        <ul className="flex flex-col divide-y divide-border-subtle sm:hidden" aria-label={title} data-testid="labor-group-cards">
-          {sorted.map((row) => (
-            <li key={row.key} className="flex flex-col gap-2 px-4 py-3">
-              <p className="truncate text-sm font-medium text-fg">{row.label}</p>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
-                <StatPair label="Labor cost" value={formatMoney(row.laborCents)} strong />
-                <StatPair label="Cost of an hour" value={formatMoney(perHour(row.laborCents, row.hours), { empty: 'None' })} strong />
-                <StatPair label="Labor hours" value={formatHours(row.hours)} />
-                {row.laborPctBp === null ? null : <StatPair label="Share of revenue" value={formatPercentBp(row.laborPctBp)} />}
-              </dl>
-            </li>
-          ))}
-        </ul>
-        <div className="hidden overflow-x-auto sm:block">
-          <Table className="min-w-[520px]">
-            <TableHead>
-              <TableRow className="hover:bg-transparent">
-                <TableHeaderCell>{first}</TableHeaderCell>
-                <TableHeaderCell numeric>Labor hours</TableHeaderCell>
-                <TableHeaderCell numeric>Labor cost</TableHeaderCell>
-                <TableHeaderCell numeric>Cost of an hour</TableHeaderCell>
-                <TableHeaderCell numeric>Share of revenue</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {sorted.map((row) => (
-                <TableRow key={row.key}>
-                  <TableCell className="max-w-[240px] truncate" title={row.label}>
-                    {row.label}
-                  </TableCell>
-                  <TableCell numeric>{formatHours(row.hours)}</TableCell>
-                  <TableCell numeric>{formatMoney(row.laborCents)}</TableCell>
-                  <TableCell numeric>
-                    {formatMoney(perHour(row.laborCents, row.hours), { empty: '' })}
-                  </TableCell>
-                  <TableCell numeric>
-                    {row.laborPctBp === null ? '' : formatPercentBp(row.laborPctBp)}
-                  </TableCell>
+          <ul
+            className="flex flex-col divide-y divide-border-subtle sm:hidden"
+            aria-label={title}
+            data-testid="labor-group-cards"
+          >
+            {sorted.map((row) => (
+              <li key={row.key} className="flex flex-col gap-2 px-4 py-3">
+                <p className="truncate text-sm font-medium text-fg">{row.label}</p>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
+                  <StatPair label="Labor cost" value={formatMoney(row.laborCents)} strong />
+                  <StatPair
+                    label="Cost of an hour"
+                    value={formatMoney(perHour(row.laborCents, row.hours), { empty: 'None' })}
+                    strong
+                  />
+                  <StatPair label="Labor hours" value={formatHours(row.hours)} />
+                  {row.laborPctBp === null ? null : (
+                    <StatPair label="Share of revenue" value={formatPercentBp(row.laborPctBp)} />
+                  )}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
+            <Table className="min-w-[520px]">
+              <TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHeaderCell>{first}</TableHeaderCell>
+                  <TableHeaderCell numeric>Labor hours</TableHeaderCell>
+                  <TableHeaderCell numeric>Labor cost</TableHeaderCell>
+                  <TableHeaderCell numeric>Cost of an hour</TableHeaderCell>
+                  <TableHeaderCell numeric>Share of revenue</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHead>
+              <TableBody>
+                {sorted.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="max-w-[240px] truncate" title={row.label}>
+                      {row.label}
+                    </TableCell>
+                    <TableCell numeric>{formatHours(row.hours)}</TableCell>
+                    <TableCell numeric>{formatMoney(row.laborCents)}</TableCell>
+                    <TableCell numeric>
+                      {formatMoney(perHour(row.laborCents, row.hours), { empty: '' })}
+                    </TableCell>
+                    <TableCell numeric>
+                      {row.laborPctBp === null ? '' : formatPercentBp(row.laborPctBp)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </>
       )}
     </Panel>
@@ -435,7 +509,15 @@ function GroupTable({
 }
 
 /** One label and value of a phone card. */
-function StatPair({ label, value, strong }: { readonly label: string; readonly value: string; readonly strong?: boolean }) {
+function StatPair({
+  label,
+  value,
+  strong,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly strong?: boolean;
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-fg-muted">{label}</dt>

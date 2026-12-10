@@ -12,7 +12,9 @@ export function MathDialog({ quote, totalLabel }: { readonly quote: Quote; reado
       </DialogTrigger>
       <DialogContent size="sm">
         <DialogTitle>How your price adds up</DialogTitle>
-        <DialogDescription>Every line comes from the public price list. Tax, if any, is added on the invoice.</DialogDescription>
+        <DialogDescription>
+          Every line comes from the public price list. Tax, if any, is added on the invoice.
+        </DialogDescription>
         <QuoteSummary quote={quote} totalLabel={totalLabel} className="mt-5" />
       </DialogContent>
     </Dialog>

@@ -7,7 +7,13 @@ import { encodeHandoffIdentity } from '@kitstak/billing/handoff';
 import { Field } from '@/components/ui';
 import { emailIssue } from '@/features/signup/fields';
 import { requestPasswordResetAction } from '@/server/signup-actions';
-import { AuthHeading, AuthInput, FormAlert, NO_NETWORK_MESSAGE, SubmitButton } from '../_components/form-parts';
+import {
+  AuthHeading,
+  AuthInput,
+  FormAlert,
+  NO_NETWORK_MESSAGE,
+  SubmitButton,
+} from '../_components/form-parts';
 import { prefersAutoFocus, useHashIdentity } from '../_components/use-hash-identity';
 
 export function ForgotPasswordForm() {
@@ -55,7 +61,10 @@ export function ForgotPasswordForm() {
 
   return (
     <>
-      <AuthHeading title="Reset your password" subtitle="Enter your email. We will send you a 6 digit code." />
+      <AuthHeading
+        title="Reset your password"
+        subtitle="Enter your email. We will send you a 6 digit code."
+      />
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
         {formError ? <FormAlert>{formError}</FormAlert> : null}
         <Field label="Work email" error={fieldError}>
@@ -87,7 +96,10 @@ export function ForgotPasswordForm() {
         <SubmitButton busyLabel={busy ? 'Sending your code…' : null}>Send code</SubmitButton>
       </form>
       <p className="mt-7 text-center text-base text-fg-secondary">
-        <Link href="/login" className="-my-3.5 inline-flex items-center gap-1.5 py-3.5 font-semibold text-fg-link hover:underline">
+        <Link
+          href="/login"
+          className="-my-3.5 inline-flex items-center gap-1.5 py-3.5 font-semibold text-fg-link hover:underline"
+        >
           <ArrowLeft aria-hidden className="size-4" />
           Back to sign in
         </Link>

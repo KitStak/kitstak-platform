@@ -11,6 +11,8 @@ export interface FormSectionProps {
   /** Collapsible sections start open unless `defaultOpen` is false. */
   readonly collapsible?: boolean;
   readonly defaultOpen?: boolean;
+  /** Shows a collapsible section's content while true, e.g. when a field inside has an error. */
+  readonly forceOpen?: boolean;
   readonly className?: string;
   readonly children: React.ReactNode;
 }
@@ -21,10 +23,12 @@ export function FormSection({
   action,
   collapsible,
   defaultOpen = true,
+  forceOpen = false,
   className,
   children,
 }: FormSectionProps) {
-  const [open, setOpen] = React.useState(defaultOpen);
+  const [userOpen, setOpen] = React.useState(defaultOpen);
+  const open = userOpen || forceOpen;
   const contentId = React.useId();
   const heading = <h3 className="text-base font-semibold text-foreground">{title}</h3>;
   return (
@@ -36,7 +40,7 @@ export function FormSection({
               type="button"
               aria-expanded={open}
               aria-controls={contentId}
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => setOpen(!open)}
               className="flex items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30"
             >
               <ChevronDown

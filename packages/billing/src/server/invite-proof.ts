@@ -28,7 +28,12 @@ export function signInviteProof(secret: string, invitationId: string, email: str
 }
 
 /** True when `proof` was made by `signInviteProof` for this invitation and this address. */
-export function verifyInviteProof(secret: string, invitationId: string, email: string, proof: string | null | undefined): boolean {
+export function verifyInviteProof(
+  secret: string,
+  invitationId: string,
+  email: string,
+  proof: string | null | undefined,
+): boolean {
   if (typeof proof !== 'string' || proof.length !== PROOF_LENGTH || !secret) return false;
   const expected = Buffer.from(digest(secret, invitationId, email));
   const given = Buffer.from(proof);

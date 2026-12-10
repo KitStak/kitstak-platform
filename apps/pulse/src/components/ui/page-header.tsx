@@ -17,7 +17,10 @@ export interface PageHeaderProps {
 }
 
 /** The trail to the parent list: a last step that says the title again is left out (UI-NOISE.md rule 1). */
-export function trailTo(title: string, breadcrumbs: readonly BreadcrumbItem[] | undefined): readonly BreadcrumbItem[] {
+export function trailTo(
+  title: string,
+  breadcrumbs: readonly BreadcrumbItem[] | undefined,
+): readonly BreadcrumbItem[] {
   if (!breadcrumbs) return [];
   const last = breadcrumbs[breadcrumbs.length - 1];
   return last?.label === title ? breadcrumbs.slice(0, -1) : breadcrumbs;
@@ -27,7 +30,15 @@ export function trailTo(title: string, breadcrumbs: readonly BreadcrumbItem[] | 
  * Page chrome shared with KitStak WMS: breadcrumb, H1 (24px semibold), a one-line muted subtitle,
  * actions on the right, optional tabs underneath.
  */
-export function PageHeader({ breadcrumbs, title, icon, subtitle, actions, tabs, className }: PageHeaderProps) {
+export function PageHeader({
+  breadcrumbs,
+  title,
+  icon,
+  subtitle,
+  actions,
+  tabs,
+  className,
+}: PageHeaderProps) {
   const trail = trailTo(title, breadcrumbs);
   return (
     <header className={cn('pt-3', className)}>
@@ -39,7 +50,9 @@ export function PageHeader({ breadcrumbs, title, icon, subtitle, actions, tabs, 
               {icon}
               <h1 className="truncate text-xl font-semibold tracking-[-0.01em] text-fg">{title}</h1>
             </div>
-            {subtitle ? <p className="mt-0.5 max-w-[720px] text-sm text-fg-muted sm:truncate">{subtitle}</p> : null}
+            {subtitle ? (
+              <p className="mt-0.5 max-w-[720px] text-sm text-fg-muted sm:truncate">{subtitle}</p>
+            ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>

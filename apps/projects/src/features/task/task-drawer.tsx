@@ -159,7 +159,10 @@ function TaskDrawerInner() {
             const target = returnFocus.current;
             returnFocus.current = null;
             // The palette or quick add opened while the panel slid away: focus stays with it.
-            if (document.querySelector('[role="dialog"][data-state="open"]:not([data-task-panel]), [cmdk-root]')) return;
+            if (
+              document.querySelector('[role="dialog"][data-state="open"]:not([data-task-panel]), [cmdk-root]')
+            )
+              return;
             if (target && document.contains(target)) target.focus({ preventScroll: true });
           }}
           onEscapeKeyDown={(event) => {

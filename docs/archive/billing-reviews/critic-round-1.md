@@ -15,11 +15,11 @@ screenshot named here. Scripts and screenshots are in `docs/billing/.review/crit
 
 Three fresh buyers, all made by signing up:
 
-| Buyer | Path | What I did |
-|:-|:-|:-|
-| Riley, Carter Supply Co | Site `/pricing`, "Start my free trial", desktop light | Every signup mistake, picker, verify, welcome, launcher, billing home, review, pay page mistakes, decline, promo, bank approval, success, trial end, invoice and PDF, add and remove seats, yearly preview, add an app, pause, undo, cancel, keep, failed renewal, pay now, update card, invite at the seat limit |
-| Jo, Harbor Freight Co | Pulse "Start free" card, 360 px phone, dark | Signup with a passphrase password, picker on a phone, tap target sizes, sideways scroll |
-| Sam, Fernleaf Goods | Home page, 5 step wizard, handoff link, keyboard only from the password on | Prefill, focus, keyboard path to the trial, skip verify, welcome plan, trial end |
+| Buyer                   | Path                                                                       | What I did                                                                                                                                                                                                                                                                                                        |
+| :---------------------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Riley, Carter Supply Co | Site `/pricing`, "Start my free trial", desktop light                      | Every signup mistake, picker, verify, welcome, launcher, billing home, review, pay page mistakes, decline, promo, bank approval, success, trial end, invoice and PDF, add and remove seats, yearly preview, add an app, pause, undo, cancel, keep, failed renewal, pay now, update card, invite at the seat limit |
+| Jo, Harbor Freight Co   | Pulse "Start free" card, 360 px phone, dark                                | Signup with a passphrase password, picker on a phone, tap target sizes, sideways scroll                                                                                                                                                                                                                           |
+| Sam, Fernleaf Goods     | Home page, 5 step wizard, handoff link, keyboard only from the password on | Prefill, focus, keyboard path to the trial, skip verify, welcome plan, trial end                                                                                                                                                                                                                                  |
 
 Limits, stated plainly:
 
@@ -33,14 +33,14 @@ Limits, stated plainly:
 
 ## Clicks and fields to first value
 
-| Path | Screens | Fields typed | Clicks | Notes |
-|:-|:-|:-|:-|:-|
-| KitStak fast path (pricing card or calculator) | 5: signup, picker, verify, welcome, launcher | 4 | 5 (start, create, start trial, later, skip) | Account made in under 1 second on the dev box |
-| KitStak default path (home page, header button) | 10: 5 wizard steps, signup, picker, verify, welcome, launcher | 4, plus about 8 choices | about 12 | The site says "About five minutes" |
-| Linear | about 5 | 3, no password | about 5 | Login link is the verification |
-| Slack | about 5 | 4, no password | about 5 | One question per screen |
-| Stripe | 1, then the dashboard | 4 | 1 | |
-| HubSpot | 8 to 10 | 8 or more | 10 or more | The one buyers complain about |
+| Path                                            | Screens                                                       | Fields typed            | Clicks                                      | Notes                                         |
+| :---------------------------------------------- | :------------------------------------------------------------ | :---------------------- | :------------------------------------------ | :-------------------------------------------- |
+| KitStak fast path (pricing card or calculator)  | 5: signup, picker, verify, welcome, launcher                  | 4                       | 5 (start, create, start trial, later, skip) | Account made in under 1 second on the dev box |
+| KitStak default path (home page, header button) | 10: 5 wizard steps, signup, picker, verify, welcome, launcher | 4, plus about 8 choices | about 12                                    | The site says "About five minutes"            |
+| Linear                                          | about 5                                                       | 3, no password          | about 5                                     | Login link is the verification                |
+| Slack                                           | about 5                                                       | 4, no password          | about 5                                     | One question per screen                       |
+| Stripe                                          | 1, then the dashboard                                         | 4                       | 1                                           |                                               |
+| HubSpot                                         | 8 to 10                                                       | 8 or more               | 10 or more                                  | The one buyers complain about                 |
 
 The fast path is on par with the best. The default path is HubSpot length. See blocker 4.
 
@@ -48,40 +48,40 @@ The fast path is on par with the best. The default path is HubSpot length. See b
 
 0 is worse than most, 1 is on par with the best, 2 is better than the best.
 
-| # | Question | Best in class | Score | Why |
-|:-|:-|:-|:-|:-|
-| 1 | Time from signup to inside the product | Linear, Slack | 1 | Fast path is quick. The home page only offers the long path. A password is still required. |
-| 2 | Things asked before value | Linear (3) | 1 | 4 fields. Welcome adds 3 more questions, with a skip. |
-| 3 | Price obvious and the same everywhere | Slack, Linear | 1 | Site, picker, review and pay page agree to the cent. A promo code and account credit break it later. |
-| 4 | Can I work out my bill in my head | Slack | 2 | "CRM: 5 users x $29 = $145", discounts as dollar lines, "See the math". Nobody does this better. |
-| 5 | Do I know what I pay today and next | Stripe Checkout | 1 | The review screen is excellent. With a promo code the "First charge" stays wrong on every screen. |
-| 6 | Does checkout feel safe and fast | Stripe Checkout | 1 | Test gateway page is clean and kind. Real Stripe has never been run. |
-| 7 | How fair are seat changes | Slack | 2 | One rule, cost before confirm, credit on removal, same for yearly. Beats Notion, Linear and Atlassian. |
-| 8 | Could a charge ever surprise me | Slack | 0 | Twice the screen named an amount and the gateway charged a different one. Both times in my favor. Still wrong. |
-| 9 | How clear is the billing page | Vercel | 2 | Five answers on first paint at 1280 by 800, usage against paid, "Remove a seat to save $23.20". |
-| 10 | Invoices and tax details alone | Stripe Portal | 1 | List, detail page and PDF all work. The invoice lists the promo twice and hides the bundle discount. |
-| 11 | What happens when a card fails | Stripe, Shopify | 2 | Banner in the portal and the CRM with amount, last 4, retry date, access date. Pay now fixed it in one click. |
-| 12 | Leave, pause, come back | Stripe Portal | 2 | Two clicks, pause for 1 to 3 months with dates, one click undo, one optional question. Best I have used. |
-| 13 | Can finance pay without being admin | Atlassian | 1 | The role is there and the page nudges a second holder. On par. I did not run it as a second person. |
-| 14 | One account for the whole suite | HubSpot, Atlassian | 2 | One trial, one invoice, one banner, lock screen with the real bundle price. |
-| 15 | Would an 8th grader understand every screen | Slack | 1 | Sentences are short and plain. Three names for one action and three different step counts trip it up. |
+| #   | Question                                    | Best in class      | Score | Why                                                                                                            |
+| :-- | :------------------------------------------ | :----------------- | :---- | :------------------------------------------------------------------------------------------------------------- |
+| 1   | Time from signup to inside the product      | Linear, Slack      | 1     | Fast path is quick. The home page only offers the long path. A password is still required.                     |
+| 2   | Things asked before value                   | Linear (3)         | 1     | 4 fields. Welcome adds 3 more questions, with a skip.                                                          |
+| 3   | Price obvious and the same everywhere       | Slack, Linear      | 1     | Site, picker, review and pay page agree to the cent. A promo code and account credit break it later.           |
+| 4   | Can I work out my bill in my head           | Slack              | 2     | "CRM: 5 users x $29 = $145", discounts as dollar lines, "See the math". Nobody does this better.               |
+| 5   | Do I know what I pay today and next         | Stripe Checkout    | 1     | The review screen is excellent. With a promo code the "First charge" stays wrong on every screen.              |
+| 6   | Does checkout feel safe and fast            | Stripe Checkout    | 1     | Test gateway page is clean and kind. Real Stripe has never been run.                                           |
+| 7   | How fair are seat changes                   | Slack              | 2     | One rule, cost before confirm, credit on removal, same for yearly. Beats Notion, Linear and Atlassian.         |
+| 8   | Could a charge ever surprise me             | Slack              | 0     | Twice the screen named an amount and the gateway charged a different one. Both times in my favor. Still wrong. |
+| 9   | How clear is the billing page               | Vercel             | 2     | Five answers on first paint at 1280 by 800, usage against paid, "Remove a seat to save $23.20".                |
+| 10  | Invoices and tax details alone              | Stripe Portal      | 1     | List, detail page and PDF all work. The invoice lists the promo twice and hides the bundle discount.           |
+| 11  | What happens when a card fails              | Stripe, Shopify    | 2     | Banner in the portal and the CRM with amount, last 4, retry date, access date. Pay now fixed it in one click.  |
+| 12  | Leave, pause, come back                     | Stripe Portal      | 2     | Two clicks, pause for 1 to 3 months with dates, one click undo, one optional question. Best I have used.       |
+| 13  | Can finance pay without being admin         | Atlassian          | 1     | The role is there and the page nudges a second holder. On par. I did not run it as a second person.            |
+| 14  | One account for the whole suite             | HubSpot, Atlassian | 2     | One trial, one invoice, one banner, lock screen with the real bundle price.                                    |
+| 15  | Would an 8th grader understand every screen | Slack              | 1     | Sentences are short and plain. Three names for one action and three different step counts trip it up.          |
 
 Total: 20 of 30. One zero.
 
 ## Step by step against the best
 
-| Step | KitStak today | Best in class | Who wins |
-|:-|:-|:-|:-|
-| Public price | Four cards, live calculator, 4 billing rules, 11 questions | Slack and Linear pricing tables | KitStak. No WMS rival shows a price at all. |
-| Signup form | 4 fields, right autocomplete, strength meter, errors under each field, nothing cleared, "email already exists" keeps the cart | Stripe: 4 fields. Linear: email only | Tie with Stripe. Loses to Linear on the password. |
-| Reasons to trust | "14 days free. No card needed." and a mock launcher | Shopify and HubSpot show proof and security lines | Loses. See blocker 9. |
-| Picker | Live math, trial end date, three trust lines, three questions | Atlassian calculator | KitStak, clearly. |
-| Verify email | 6 boxes, skip allowed, never blocks | Slack code step | Tie. Loses on a wrong address. See blocker 5. |
-| First screen | Setup guide and four tiles | Shopify setup guide | Tie. Step count is not what was promised. See blocker 7. |
-| Review before paying | Due today, first charge, date, "then each month" | Stripe Checkout | Tie, until a promo code is used. |
-| Plan change | Dialog with due today and the new price | Stripe preview API (most apps hide it) | KitStak, until account credit is involved. |
-| Failed payment | Calm banner in every app, email with four facts | Stripe emails, Shopify banner | KitStak. |
-| Cancel and pause | See line 12 | Stripe Portal | KitStak. |
+| Step                 | KitStak today                                                                                                                 | Best in class                                     | Who wins                                                 |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ | :------------------------------------------------------- |
+| Public price         | Four cards, live calculator, 4 billing rules, 11 questions                                                                    | Slack and Linear pricing tables                   | KitStak. No WMS rival shows a price at all.              |
+| Signup form          | 4 fields, right autocomplete, strength meter, errors under each field, nothing cleared, "email already exists" keeps the cart | Stripe: 4 fields. Linear: email only              | Tie with Stripe. Loses to Linear on the password.        |
+| Reasons to trust     | "14 days free. No card needed." and a mock launcher                                                                           | Shopify and HubSpot show proof and security lines | Loses. See blocker 9.                                    |
+| Picker               | Live math, trial end date, three trust lines, three questions                                                                 | Atlassian calculator                              | KitStak, clearly.                                        |
+| Verify email         | 6 boxes, skip allowed, never blocks                                                                                           | Slack code step                                   | Tie. Loses on a wrong address. See blocker 5.            |
+| First screen         | Setup guide and four tiles                                                                                                    | Shopify setup guide                               | Tie. Step count is not what was promised. See blocker 7. |
+| Review before paying | Due today, first charge, date, "then each month"                                                                              | Stripe Checkout                                   | Tie, until a promo code is used.                         |
+| Plan change          | Dialog with due today and the new price                                                                                       | Stripe preview API (most apps hide it)            | KitStak, until account credit is involved.               |
+| Failed payment       | Calm banner in every app, email with four facts                                                                               | Stripe emails, Shopify banner                     | KitStak.                                                 |
+| Cancel and pause     | See line 12                                                                                                                   | Stripe Portal                                     | KitStak.                                                 |
 
 ## Blockers
 

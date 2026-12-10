@@ -21,7 +21,17 @@ import { useSearchParams } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
-import { CATALOG, PRODUCT_IDS, formatMoney, percentLabel, priceTermsLabel, productListLabel, unitCents, type ProductId } from '@kitstak/billing/catalog';
+import {
+  CATALOG,
+  PRODUCT_IDS,
+  formatMoney,
+  percentLabel,
+  priceTermsLabel,
+  productListLabel,
+  trialDaysFor,
+  unitCents,
+  type ProductId,
+} from '@kitstak/billing/catalog';
 import { readHandoff, trialSummary } from '@/features/signup/cart';
 
 /**
@@ -30,7 +40,12 @@ import { readHandoff, trialSummary } from '@/features/signup/cart';
  * enough that its words can be read at the size of this panel. `line` is the one thing the person
  * gets, said in plain words, and it is true for the picture under it.
  */
-const SHOTS: Readonly<Record<ProductId, { readonly line: string; readonly caption: string; readonly alt: string; readonly picture: boolean }>> = {
+const SHOTS: Readonly<
+  Record<
+    ProductId,
+    { readonly line: string; readonly caption: string; readonly alt: string; readonly picture: boolean }
+  >
+> = {
   crm: {
     line: 'See every deal and what it is worth.',
     caption: 'Your pipeline',
@@ -85,7 +100,17 @@ const EYEBROW = 'text-2xs font-semibold tracking-[0.08em] text-white/65 uppercas
  * One picture in the theme of the page: the light one, or the dark one in the dark theme. Both
  * are lazy, so a browser fetches only the one it shows.
  */
-function ShotImage({ product, alt, className, small = false }: { readonly product: ProductId; readonly alt: string; readonly className?: string; readonly small?: boolean }) {
+function ShotImage({
+  product,
+  alt,
+  className,
+  small = false,
+}: {
+  readonly product: ProductId;
+  readonly alt: string;
+  readonly className?: string;
+  readonly small?: boolean;
+}) {
   if (!SHOTS[product].picture) {
     // No real picture of this app yet: its mark, and in the big frame what it does.
     return (
@@ -93,19 +118,42 @@ function ShotImage({ product, alt, className, small = false }: { readonly produc
         role={alt ? 'img' : undefined}
         aria-label={alt || undefined}
         aria-hidden={alt ? undefined : true}
-        className={cn('flex aspect-[1120/630] w-full flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-[#0d0e10]', className)}
+        className={cn(
+          'flex aspect-[1120/630] w-full flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-[#0d0e10]',
+          className,
+        )}
       >
         <AppIcon app={product} size={small ? 22 : 72} />
-        {small ? null : <span className="max-w-[32ch] text-sm font-medium text-pretty text-fg-secondary">{CATALOG.products[product].tagline}</span>}
+        {small ? null : (
+          <span className="max-w-[32ch] text-sm font-medium text-pretty text-fg-secondary">
+            {CATALOG.products[product].tagline}
+          </span>
+        )}
       </span>
     );
   }
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- a small static picture, fetched only when it is shown */}
-      <img src={`/signup/${product}-light.webp`} alt={alt} width={1120} height={630} loading="lazy" decoding="async" className={cn('block h-auto w-full dark:hidden', className)} />
+      <img
+        src={`/signup/${product}-light.webp`}
+        alt={alt}
+        width={1120}
+        height={630}
+        loading="lazy"
+        decoding="async"
+        className={cn('block h-auto w-full dark:hidden', className)}
+      />
       {/* eslint-disable-next-line @next/next/no-img-element -- the same picture in the dark theme */}
-      <img src={`/signup/${product}-dark.webp`} alt={alt} width={1120} height={630} loading="lazy" decoding="async" className={cn('hidden h-auto w-full dark:block', className)} />
+      <img
+        src={`/signup/${product}-dark.webp`}
+        alt={alt}
+        width={1120}
+        height={630}
+        loading="lazy"
+        decoding="async"
+        className={cn('hidden h-auto w-full dark:block', className)}
+      />
     </>
   );
 }
@@ -131,7 +179,15 @@ function Shot({ product }: { readonly product: ProductId }) {
 }
 
 /** The frame of every panel: one line, the picture and its small buttons (when there are any), then the page's own parts. */
-function Panel({ products, testId, children }: { readonly products: readonly ProductId[]; readonly testId: string; readonly children: ReactNode }) {
+function Panel({
+  products,
+  testId,
+  children,
+}: {
+  readonly products: readonly ProductId[];
+  readonly testId: string;
+  readonly children: ReactNode;
+}) {
   // The first app of the cart leads. The small pictures are buttons: each puts its app in the big
   // picture. The apps of the cart come first, then the rest.
   const lead = products[0];
@@ -141,14 +197,25 @@ function Panel({ products, testId, children }: { readonly products: readonly Pro
   return (
     // Laptop screens are short: under 860 px of height the small pictures step aside and the panel
     // gets narrower, and narrower again under 760 px, so nothing under the picture is ever cut off.
-    <div data-testid={testId} className="relative flex w-full max-w-[520px] flex-col gap-6 text-white [@media(max-height:859px)]:max-w-[440px] [@media(max-height:859px)]:gap-5 [@media(max-height:759px)]:max-w-[380px] [@media(max-height:759px)]:gap-4">
+    <div
+      data-testid={testId}
+      className="relative flex w-full max-w-[520px] flex-col gap-6 text-white [@media(max-height:859px)]:max-w-[440px] [@media(max-height:859px)]:gap-5 [@media(max-height:759px)]:max-w-[380px] [@media(max-height:759px)]:gap-4"
+    >
       {active ? (
         <div data-testid="signup-shots" data-app={active}>
-          <p data-testid="hero-line" aria-live="polite" className="mb-3 text-xl font-semibold tracking-[-0.01em] text-balance text-white">
+          <p
+            data-testid="hero-line"
+            aria-live="polite"
+            className="mb-3 text-xl font-semibold tracking-[-0.01em] text-balance text-white"
+          >
             {SHOTS[active].line}
           </p>
           <Shot product={active} />
-          <div role="group" aria-label="Pick an app to look at" className="mt-4 grid grid-cols-6 gap-2 [@media(max-height:859px)]:hidden">
+          <div
+            role="group"
+            aria-label="Pick an app to look at"
+            className="mt-4 grid grid-cols-6 gap-2 [@media(max-height:859px)]:hidden"
+          >
             {order.map((product) => {
               const on = product === active;
               return (
@@ -165,14 +232,26 @@ function Panel({ products, testId, children }: { readonly products: readonly Pro
                     on ? 'bg-white/[0.14]' : 'hover:bg-white/[0.08]',
                   )}
                 >
-                  <span className={cn('block overflow-hidden rounded-md border bg-white dark:bg-[#0d0e10]', on ? 'border-white' : 'border-white/15 group-hover:border-white/40')}>
+                  <span
+                    className={cn(
+                      'block overflow-hidden rounded-md border bg-white dark:bg-[#0d0e10]',
+                      on ? 'border-white' : 'border-white/15 group-hover:border-white/40',
+                    )}
+                  >
                     <ShotImage product={product} alt="" small />
                   </span>
-                  <span className={cn('mt-1.5 flex items-center gap-1.5 text-2xs font-medium', on ? 'text-white' : 'text-white/75')}>
+                  <span
+                    className={cn(
+                      'mt-1.5 flex items-center gap-1.5 text-2xs font-medium',
+                      on ? 'text-white' : 'text-white/75',
+                    )}
+                  >
                     <span className="flex size-4 shrink-0 items-center justify-center rounded-xs bg-white">
                       <AppIcon app={product} size={12} />
                     </span>
-                    <span className="min-w-0 truncate font-semibold">{CATALOG.products[product].shortName}</span>
+                    <span className="min-w-0 truncate font-semibold">
+                      {CATALOG.products[product].shortName}
+                    </span>
                   </span>
                 </button>
               );
@@ -190,12 +269,24 @@ function Panel({ products, testId, children }: { readonly products: readonly Pro
  * picture of the app the person chose and the one line that says what they get (review round 5).
  * One row tall, so every field and the button stay on the first screen.
  */
-export function SignupTeaser({ products, withCart = false }: { readonly products: readonly ProductId[]; readonly withCart?: boolean }) {
+export function SignupTeaser({
+  products,
+  withCart = false,
+}: {
+  readonly products: readonly ProductId[];
+  readonly withCart?: boolean;
+}) {
   const product = products[0] ?? 'crm';
   return (
     // With a cart the form already starts with "Your free trial". On a short phone (under 780 px
     // tall) the row then steps aside, so the button stays on the first screen (review round 3).
-    <div data-testid="signup-teaser" className={cn('mb-4 flex items-center gap-3 lg:hidden', withCart && '[@media(max-height:779px)]:hidden')}>
+    <div
+      data-testid="signup-teaser"
+      className={cn(
+        'mb-4 flex items-center gap-3 lg:hidden',
+        withCart && '[@media(max-height:779px)]:hidden',
+      )}
+    >
       <span className="block w-[84px] shrink-0 overflow-hidden rounded-md border border-border-default bg-panel">
         <ShotImage product={product} alt="" small />
       </span>
@@ -208,7 +299,10 @@ function AppChips({ products }: { readonly products: readonly ProductId[] }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5">
       {products.map((product) => (
-        <li key={product} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] py-0.5 pr-2.5 pl-1 text-xs font-medium text-white">
+        <li
+          key={product}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] py-0.5 pr-2.5 pl-1 text-xs font-medium text-white"
+        >
           <span className="flex size-5 items-center justify-center rounded-full bg-white">
             <AppIcon app={product} size={15} />
           </span>
@@ -239,26 +333,40 @@ function Ticks({ lines, testId }: { readonly lines: readonly string[]; readonly 
 function ListPrices() {
   return (
     <section data-testid="signup-prices" aria-label="Prices" className={CARD}>
-      <p className={EYEBROW}>Prices after your {CATALOG.trialDays} free days</p>
+      <p className={EYEBROW}>Prices after your free trial</p>
       <dl className="mt-2 flex flex-col gap-1.5">
         {PRODUCT_IDS.map((product) => (
           <div key={product} className="flex items-baseline justify-between gap-4 text-sm">
             <dt className="font-medium text-white">{CATALOG.products[product].shortName}</dt>
             <dd className="text-right text-white/80">
-              <span className="font-semibold text-white tabular-nums">{formatMoney(unitCents(product, 'monthly', false), { trimZeroCents: true })}</span>{' '}
+              <span className="font-semibold text-white tabular-nums">
+                {formatMoney(unitCents(product, 'monthly', false), { trimZeroCents: true })}
+              </span>{' '}
               {priceTermsLabel(product, 'monthly')}
             </dd>
           </div>
         ))}
       </dl>
       <p className="mt-2.5 border-t border-white/12 pt-2.5 text-xs text-white/75">
-        {percentLabel(CATALOG.bundlePercentOff)} off with {CATALOG.bundleMinProducts} or more apps. {percentLabel(CATALOG.yearlyPercentOff)} off when you pay yearly.
+        {percentLabel(CATALOG.bundlePercentOff)} off every app but your largest with{' '}
+        {CATALOG.bundleMinProducts} or more apps. {percentLabel(CATALOG.yearlyPercentOff)} off when you pay
+        yearly. {CATALOG.trialDays} days free, {CATALOG.wmsTrialDays} with the WMS.
       </p>
     </section>
   );
 }
 
-function CartCard({ products, thenLine, monthlyLine, lastLine }: { readonly products: readonly ProductId[]; readonly thenLine: string; readonly monthlyLine: string | null; readonly lastLine: string }) {
+function CartCard({
+  products,
+  thenLine,
+  monthlyLine,
+  lastLine,
+}: {
+  readonly products: readonly ProductId[];
+  readonly thenLine: string;
+  readonly monthlyLine: string | null;
+  readonly lastLine: string;
+}) {
   return (
     <section data-testid="signup-plan-summary" aria-label="Your free trial" className={CARD}>
       <p className={EYEBROW}>Your free trial</p>
@@ -279,7 +387,12 @@ export function SignupHero() {
   return (
     <Panel products={summary?.products ?? ['crm']} testId="hero-signup">
       {summary ? (
-        <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${CATALOG.trialDays} days free. No card needed.`} />
+        <CartCard
+          products={summary.products}
+          thenLine={summary.thenLine}
+          monthlyLine={summary.monthlyLine}
+          lastLine={`${trialDaysFor(summary.products)} days free. No card needed.`}
+        />
       ) : (
         <ListPrices />
       )}
@@ -311,7 +424,9 @@ export function SignInHero() {
   return (
     <Panel products={['crm']} testId="hero-sign-in">
       <section aria-label="One sign in" className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold tracking-[-0.01em] text-white">One sign in for every KitStak app</h2>
+        <h2 className="text-xl font-semibold tracking-[-0.01em] text-white">
+          One sign in for every KitStak app
+        </h2>
         <Ticks lines={SIGN_IN_LINES} testId="hero-sign-in-lines" />
       </section>
     </Panel>
@@ -324,7 +439,12 @@ export function LoginHero() {
   if (!summary) return <SignInHero />;
   return (
     <Panel products={summary.products} testId="hero-signup">
-      <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${CATALOG.trialDays} days free. No card needed.`} />
+      <CartCard
+        products={summary.products}
+        thenLine={summary.thenLine}
+        monthlyLine={summary.monthlyLine}
+        lastLine={`${trialDaysFor(summary.products)} days free. No card needed.`}
+      />
       <Ticks lines={PROMISES} testId="signup-promises" />
     </Panel>
   );
@@ -346,7 +466,12 @@ export interface TrialHeroProps {
 export function TrialHero({ products, thenLine, monthlyLine, endsLabel }: TrialHeroProps) {
   return (
     <Panel products={products} testId="hero-trial">
-      <CartCard products={products} thenLine={thenLine} monthlyLine={monthlyLine} lastLine={`Your free trial ends on ${endsLabel}.`} />
+      <CartCard
+        products={products}
+        thenLine={thenLine}
+        monthlyLine={monthlyLine}
+        lastLine={`Your free trial ends on ${endsLabel}.`}
+      />
       <Ticks lines={['No card needed until then.', PROMISES[2] as string]} testId="hero-trial-lines" />
     </Panel>
   );
@@ -362,12 +487,13 @@ const ROLE_WORDS: Readonly<Record<string, { readonly label: string; readonly can
   viewer: { label: 'Viewer', can: 'You can open the apps and look. A viewer does not change records.' },
   guest: { label: 'Guest', can: 'You see only what your team adds you to.' },
   billing: { label: 'Billing only', can: 'You can pay bills, change the card and download invoices.' },
+  warehouse: { label: 'Warehouse only', can: 'You can sign in to the WMS and Crew.' },
 };
 
 export interface InviteHeroProps {
   readonly orgName: string;
   readonly inviterName: string;
-  /** The first role as stored: admin, member, viewer, guest or billing. */
+  /** The first role as stored: admin, member, viewer, guest, billing or warehouse. */
   readonly roleKey: string;
   /** The apps the organization has. Empty for a billing only invite, which opens no app. */
   readonly products: readonly ProductId[];
@@ -375,21 +501,30 @@ export interface InviteHeroProps {
 
 /** /invite/[id] for an invite that can still be accepted. Never a price: an invited person does not pay. */
 export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHeroProps) {
-  const role = ROLE_WORDS[roleKey] ?? { label: roleKey.charAt(0).toUpperCase() + roleKey.slice(1), can: 'An owner or admin of your team decides what you can do.' };
+  const role = ROLE_WORDS[roleKey] ?? {
+    label: roleKey.charAt(0).toUpperCase() + roleKey.slice(1),
+    can: 'An owner or admin of your team decides what you can do.',
+  };
   const billingOnly = roleKey === 'billing';
-  const free = billingOnly || roleKey === 'guest';
+  const warehouseOnly = roleKey === 'warehouse';
+  const free = billingOnly || warehouseOnly || roleKey === 'guest';
   return (
     <Panel products={billingOnly ? [] : products} testId="hero-invite">
       <section aria-label="Your invite" className={CARD}>
         <p className={EYEBROW}>You are joining</p>
         {/* A long name wraps. It is never cut with an ellipsis. */}
-        <p data-testid="hero-invite-org" className="mt-1.5 text-xl font-semibold tracking-[-0.01em] text-white [overflow-wrap:anywhere]">
+        <p
+          data-testid="hero-invite-org"
+          className="mt-1.5 text-xl font-semibold tracking-[-0.01em] text-white [overflow-wrap:anywhere]"
+        >
           {orgName}
         </p>
         <dl className="mt-3 flex flex-col gap-2 text-sm">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="shrink-0 text-white/70">Invited by</dt>
-            <dd className="min-w-0 text-right font-medium text-white [overflow-wrap:anywhere]">{inviterName}</dd>
+            <dd className="min-w-0 text-right font-medium text-white [overflow-wrap:anywhere]">
+              {inviterName}
+            </dd>
           </div>
           <div className="flex items-baseline justify-between gap-4">
             <dt className="shrink-0 text-white/70">Your role</dt>
@@ -412,8 +547,13 @@ export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHe
       <Ticks
         lines={
           billingOnly
-            ? ['Joining costs you nothing. No card needed.', 'You get Billing in the Portal. You do not get a seat in the apps.']
-            : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
+            ? [
+                'Joining costs you nothing. No card needed.',
+                'You get Billing in the Portal. You do not get a seat in the apps.',
+              ]
+            : warehouseOnly
+              ? ['Joining costs you nothing. No card needed.', 'One sign in for the WMS and Crew.']
+              : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
         }
         testId="hero-invite-lines"
       />

@@ -14,8 +14,19 @@ export async function NewPersonPage() {
   if (!can('person:manage')) return <BlockedPage title="Add a person" role={access.role} />;
   const options = await personFormOptions(ctx);
   return (
-    <Page title="Add a person" breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Add a person' }]} icon={<UserPlus aria-hidden className="size-6 text-icon" />} subtitle="Temps get a number from Crew when you leave it empty. A PIN slip comes after you save." width="narrow">
-      <PersonForm person={null} options={options} canSeePrivate={access.canSeePrivate} canManagePay={can('pay:manage')} />
+    <Page
+      title="Add a person"
+      breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Add a person' }]}
+      icon={<UserPlus aria-hidden className="size-6 text-icon" />}
+      subtitle="Temps get a number from Crew when you leave it empty. A PIN slip comes after you save."
+      width="narrow"
+    >
+      <PersonForm
+        person={null}
+        options={options}
+        canSeePrivate={access.canSeePrivate}
+        canManagePay={can('pay:manage')}
+      />
     </Page>
   );
 }

@@ -27,6 +27,15 @@ export interface ClauseDef {
   readonly tokens: Readonly<Record<string, TokenSpec>>;
   toConfig(values: ClauseValues, base: Config): Config;
   fromConfig(config: Config): ClauseValues;
+  /** Offered only where this holds (e.g. Ledger triggers on account boards). Always offered when absent. */
+  readonly offeredWhen?: (where: ClauseAvailability) => boolean;
+}
+
+/** What the builder knows about where an automation lives, for clauses that only fit some boards. */
+export interface ClauseAvailability {
+  readonly boardKind?: string | null;
+  /** KitStak Ledger is open for this org (preview gate). */
+  readonly ledger?: boolean;
 }
 
 const str = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
@@ -128,6 +137,19 @@ const TRIGGERS: readonly ClauseDef[] = [
     toConfig: (v, base) =>
       compact({ ...base, columnKey: tokenString(v.column), offsetDays: tokenNumber(v.offset) }),
     fromConfig: (c) => ({ column: str(c.columnKey), offset: num(c.offsetDays) ?? 0 }),
+  },
+  {
+    // KitStak Ledger (docs/ledger/SPEC.md 9.6), checked once a day on CRM's own scan.
+    type: 'account_past_due',
+    role: 'trigger',
+    title: 'When an account is past due',
+    menuGroup: 'Money',
+    segments: ['When ', '%item%', ' is ', { token: 'days' }, ' days past due in Ledger'],
+    tokens: { days: { kind: 'number', placeholder: '30' } },
+    offeredWhen: (where) => where.ledger === true && where.boardKind === 'accounts',
+    toConfig: (v, base) =>
+      compact({ ...base, days: Math.min(Math.max(Math.round(tokenNumber(v.days, 30)), 1), 3650) }),
+    fromConfig: (c) => ({ days: num(c.days) ?? 30 }),
   },
 ];
 
@@ -240,6 +262,40 @@ const ACTIONS: readonly ClauseDef[] = [
     fromConfig: (c) => ({
       who: { userIds: strings(c.userIds), columnKey: str(c.peopleColumnKey), actor: false },
       message: str(c.message),
+    }),
+  },
+  {
+    type: 'send_email',
+    role: 'action',
+    title: 'Send email',
+    menuGroup: 'Communicate',
+    segments: [
+      'email ',
+      { token: 'who' },
+      ' with the subject ',
+      { token: 'subject' },
+      ' and the message ',
+      { token: 'body' },
+    ],
+    tokens: {
+      who: { kind: 'people', allowColumn: true, allowActor: false, placeholder: 'a teammate' },
+      subject: { kind: 'text', maxLength: 200, placeholder: 'a subject' },
+      body: { kind: 'text', maxLength: 2_000, placeholder: 'a message' },
+    },
+    toConfig: (v, base) => {
+      const who = people(v.who);
+      return compact({
+        ...base,
+        userIds: [...who.userIds],
+        peopleColumnKey: who.columnKey ?? undefined,
+        subject: typeof v.subject === 'string' ? v.subject.trim() : undefined,
+        body: typeof v.body === 'string' ? v.body.trim() : undefined,
+      });
+    },
+    fromConfig: (c) => ({
+      who: { userIds: strings(c.userIds), columnKey: str(c.peopleColumnKey), actor: false },
+      subject: str(c.subject),
+      body: str(c.body),
     }),
   },
   {
@@ -379,8 +435,9 @@ export function clauseDef(role: ClauseRole, type: string): ClauseDef | undefined
   return BY_KEY.get(`${role}:${type}`);
 }
 
-export function clausesFor(role: ClauseRole): readonly ClauseDef[] {
-  return CLAUSES.filter((def) => def.role === role);
+/** The clauses of one role. With `where`, only those offered there (the builder menus). */
+export function clausesFor(role: ClauseRole, where?: ClauseAvailability): readonly ClauseDef[] {
+  return CLAUSES.filter((def) => def.role === role && (!where || !def.offeredWhen || def.offeredWhen(where)));
 }
 
 export function tokenIds(def: ClauseDef): string[] {

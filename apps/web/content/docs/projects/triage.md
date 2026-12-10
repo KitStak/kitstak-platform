@@ -31,12 +31,12 @@ The request waits in the project's Triage until someone accepts it into a task.
 
 Use **Show** to pick **Waiting**, **Snoozed** (when there are any) or **Done**. Select a request to see its details, then pick a decision. Each button shows its key.
 
-| Decision | Key | What happens |
-| --- | --- | --- |
-| **Accept** | `A` | It becomes a task |
-| **Merge** | `M` | It is added to a task that already covers it, as a comment |
-| **Snooze** | `S` | It leaves the queue and comes back on the day you pick |
-| **Decline** | `D` | It leaves the queue. You can still find it under **Done** |
+| Decision    | Key | What happens                                               |
+| ----------- | --- | ---------------------------------------------------------- |
+| **Accept**  | `A` | It becomes a task                                          |
+| **Merge**   | `M` | It is added to a task that already covers it, as a comment |
+| **Snooze**  | `S` | It leaves the queue and comes back on the day you pick     |
+| **Decline** | `D` | It leaves the queue. You can still find it under **Done**  |
 
 Use `J` and `K` to move between requests.
 

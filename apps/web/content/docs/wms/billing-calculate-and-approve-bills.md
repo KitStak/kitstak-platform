@@ -26,23 +26,23 @@ To check it, go to **Settings > Client setup > Billing report** and select **Aut
 3. Read the preview. It shows the exact range each form will bill, in warehouse time.
 4. Select **Calculate**. When a draft bill already covers the range, tick the confirmation and select **Replace and calculate**.
 
-| Period choice | What it bills |
-| --- | --- |
-| **Last closed period** | The most recent full period before today, the same one the scheduler bills. |
-| **Current period to date** | From the start of the open period through today, as a preview bill. |
-| **Custom date range** | Any **Start date** and **End date** inside the contract, such as a mid month termination. |
+| Period choice              | What it bills                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| **Last closed period**     | The most recent full period before today, the same one the scheduler bills.               |
+| **Current period to date** | From the start of the open period through today, as a preview bill.                       |
+| **Custom date range**      | Any **Start date** and **End date** inside the contract, such as a mid month termination. |
 
 When it finishes, the dialog lists each bill with its number and total, and the message offers **View bill**.
 
 ### When a calculation is blocked
 
-| Message | What to do |
-| --- | --- |
+| Message                                             | What to do                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------- |
 | No closed period yet, with the first period's dates | The first period hasn't ended. Use **Current period to date**. |
-| The form starts on a later date | Pick a range on or after the **Calc. start date**. |
-| The period starts after today | Pick an earlier range. |
-| An approved bill already covers the range | Cancel that bill first to bill the period again. |
-| The form has no fees | Add at least one fee. |
+| The form starts on a later date                     | Pick a range on or after the **Calc. start date**.             |
+| The period starts after today                       | Pick an earlier range.                                         |
+| An approved bill already covers the range           | Cancel that bill first to bill the period again.               |
+| The form has no fees                                | Add at least one fee.                                          |
 
 ### Replacing a draft
 
@@ -50,17 +50,17 @@ Recalculating the exact same period updates the draft in place, so it keeps its 
 
 ## The Billing Report list
 
-| Column | What it shows |
-| --- | --- |
-| **Name** | The billing form. |
-| **Billing number** | Bill number: the date as YYMMDD followed by a 10 digit sequence. |
-| **Calc. status** | **Successful** or **Failed**. Hover a failed one for the error. |
-| **Client**, **Warehouse** | Who and where. |
-| **Calculation date**, **Created by** | When and by whom. |
-| **Period**, **Period end**, **Billing frequency** | The billed range. |
-| **Bill status** | **Draft**, **Approved** or **Canceled**. **Outdated** shows when the activity changed after calculation. |
-| **Price** | The bill total. |
-| **Exported to integration** | Whether the bill was exported. |
+| Column                                            | What it shows                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Name**                                          | The billing form.                                                                                        |
+| **Billing number**                                | Bill number: the date as YYMMDD followed by a 10 digit sequence.                                         |
+| **Calc. status**                                  | **Successful** or **Failed**. Hover a failed one for the error.                                          |
+| **Client**, **Warehouse**                         | Who and where.                                                                                           |
+| **Calculation date**, **Created by**              | When and by whom.                                                                                        |
+| **Period**, **Period end**, **Billing frequency** | The billed range.                                                                                        |
+| **Bill status**                                   | **Draft**, **Approved** or **Canceled**. **Outdated** shows when the activity changed after calculation. |
+| **Price**                                         | The bill total.                                                                                          |
+| **Exported to integration**                       | Whether the bill was exported.                                                                           |
 
 Select bills to **Approve**, **Export to accounting**, **Cancel** or **Delete** them in bulk. Each row has **View**, **Edit info**, **Change log** and **Delete**.
 
@@ -68,10 +68,10 @@ Select bills to **Approve**, **Export to accounting**, **Cancel** or **Delete** 
 
 Open a bill to see its header, its facts (**Period**, **Billing frequency**, **Calculated**, **Created by**, **Exported to integration**) and two tabs.
 
-| Tab | Columns |
-| --- | --- |
-| **Consolidated** | Fee name, Operation, Fee by, Charge by, From qty, To qty, Quantity, Unit price, Total price, **Min/max adj.**, Adjusted price |
-| **Detailed** | Fee name, Operation, Fee by, Billing frequency, Activity date, Reference, SKU, LP / tracking, Charge by, Qty, Unit price, Total, Adjusted, Integration, Note |
+| Tab              | Columns                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Consolidated** | Fee name, Operation, Fee by, Charge by, From qty, To qty, Quantity, Unit price, Total price, **Min/max adj.**, Adjusted price                                |
+| **Detailed**     | Fee name, Operation, Fee by, Billing frequency, Activity date, Reference, SKU, LP / tracking, Charge by, Qty, Unit price, Total, Adjusted, Integration, Note |
 
 Each tab has **Print** and **Export as Excel**. The files are named after the bill, such as `bill-2611010000000042-consolidated.xlsx`. Fees with no billable activity in the period are listed under the consolidated lines.
 
@@ -81,11 +81,11 @@ A failed bill shows **This calculation failed** with the reason. Select **Recalc
 
 ## Approve, cancel or delete a bill
 
-| Action | Allowed from | Effect |
-| --- | --- | --- |
-| **Approve** | **Draft**, calculated successfully | Locks the bill. It can't be deleted and the VAS operations in its period lock. |
-| **Cancel bill** | **Draft** or **Approved** | Final. Calculate the period again to replace it. |
-| **Delete** | **Draft** only | Removes the draft and its lines. |
+| Action          | Allowed from                       | Effect                                                                         |
+| --------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| **Approve**     | **Draft**, calculated successfully | Locks the bill. It can't be deleted and the VAS operations in its period lock. |
+| **Cancel bill** | **Draft** or **Approved**          | Final. Calculate the period again to replace it.                               |
+| **Delete**      | **Draft** only                     | Removes the draft and its lines.                                               |
 
 Approving a bill whose period hasn't ended asks you to confirm with **Approve anyway**. Approving early locks the period's VAS operations and blocks the period end run, so activity after today won't be billed.
 

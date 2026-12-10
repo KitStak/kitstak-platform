@@ -51,7 +51,8 @@ export function useBoardCommands(board: BoardDto | undefined): BoardCommands {
   const lifecycle = useBoardLifecycle();
 
   const isFavorite = useMemo(
-    () => Boolean(favorites.data?.some((entry) => entry.entityType === 'board' && entry.entityId === boardId)),
+    () =>
+      Boolean(favorites.data?.some((entry) => entry.entityType === 'board' && entry.entityId === boardId)),
     [boardId, favorites.data],
   );
 
@@ -87,7 +88,10 @@ export function useBoardCommands(board: BoardDto | undefined): BoardCommands {
   const duplicate = useCallback(
     async (mode: DuplicateMode, name: string) => {
       if (!board) return;
-      const copy = await duplicateBoard.mutateAsync({ boardId: board.id, input: { mode, name: name.trim() || undefined } });
+      const copy = await duplicateBoard.mutateAsync({
+        boardId: board.id,
+        input: { mode, name: name.trim() || undefined },
+      });
       toast.success(`Duplicated as “${copy.name}”`, 'Opening the copy…');
       open(copy.id);
     },
@@ -103,7 +107,10 @@ export function useBoardCommands(board: BoardDto | undefined): BoardCommands {
         {
           onSuccess: () =>
             toast.undo(`Moved to ${label}`, {
-              onUndo: () => update.mutateAsync({ workspaceId: before.workspaceId, folderId: before.folderId }).then(() => undefined),
+              onUndo: () =>
+                update
+                  .mutateAsync({ workspaceId: before.workspaceId, folderId: before.folderId })
+                  .then(() => undefined),
             }),
         },
       );
@@ -114,7 +121,10 @@ export function useBoardCommands(board: BoardDto | undefined): BoardCommands {
   const saveAsTemplate = useCallback(async () => {
     if (!board) return;
     try {
-      const copy = await api.boards.duplicate(board.id, { mode: 'structure', name: `${board.name} template` });
+      const copy = await api.boards.duplicate(board.id, {
+        mode: 'structure',
+        name: `${board.name} template`,
+      });
       await api.boards.update(copy.id, {
         settings: { ...copy.settings, isTemplate: true, templateSourceBoardId: board.id },
       });

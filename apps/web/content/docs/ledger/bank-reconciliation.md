@@ -13,11 +13,11 @@ Ledger connects to your bank and card accounts through a bank feed provider. Whi
 
 ## How matching works
 
-| Bank line | Matched to |
-| --- | --- |
-| A deposit | One or more customer payments on invoices. |
-| A payment out | A vendor bill you recorded as paid. |
-| A card charge | An expense. |
+| Bank line     | Matched to                                 |
+| ------------- | ------------------------------------------ |
+| A deposit     | One or more customer payments on invoices. |
+| A payment out | A vendor bill you recorded as paid.        |
+| A card charge | An expense.                                |
 
 Ledger suggests a match when the amount and date line up. You confirm it, or pick another.
 

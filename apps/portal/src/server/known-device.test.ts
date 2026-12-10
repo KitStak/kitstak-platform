@@ -12,7 +12,9 @@ function header(value: string): string {
 describe('the known device cookie (review round 5)', () => {
   it('reads back the people it was signed for', () => {
     expect(knownDeviceUserIds(header(knownDeviceValue(SECRET, [A, B])), SECRET)).toEqual([A, B]);
-    expect(knownDeviceUserIds(`${KNOWN_DEVICE_COOKIE}=${knownDeviceValue(SECRET, [A])}`, SECRET)).toEqual([A]);
+    expect(knownDeviceUserIds(`${KNOWN_DEVICE_COOKIE}=${knownDeviceValue(SECRET, [A])}`, SECRET)).toEqual([
+      A,
+    ]);
   });
 
   it('is empty with no cookie, another secret, or a changed value', () => {

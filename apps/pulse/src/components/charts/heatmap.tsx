@@ -7,7 +7,16 @@
  */
 import type { PointerEvent } from 'react';
 import { resolveFormat, type ChartFormat } from './chart-format';
-import { ChartFrame, ChartLive, ChartTooltip, SvgLabels, tooltipText, useRoving, type ChartBaseProps, type TooltipModel } from './frame';
+import {
+  ChartFrame,
+  ChartLive,
+  ChartTooltip,
+  SvgLabels,
+  tooltipText,
+  useRoving,
+  type ChartBaseProps,
+  type TooltipModel,
+} from './frame';
 import { MONTH_NAMES_SHORT, WEEKDAY_NAMES_SHORT, clamp, formatDateLong, shiftDate, weekdayOf } from './scale';
 
 export interface HeatmapDay {
@@ -52,9 +61,20 @@ function cellFill(value: number | null, maxAbs: number): string {
   return mix(value < 0 ? WARM : HUE, STEPS[step - 1]!);
 }
 
-export function HeatmapCalendar({ days, format, valueLabel = 'Amount', weekStart = 1, scale = 'auto', lowLabel, highLabel, ...base }: HeatmapCalendarProps) {
+export function HeatmapCalendar({
+  days,
+  format,
+  valueLabel = 'Amount',
+  weekStart = 1,
+  scale = 'auto',
+  lowLabel,
+  highLabel,
+  ...base
+}: HeatmapCalendarProps) {
   const fmt = resolveFormat(format);
-  const sorted = [...days].filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...days]
+    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const byDate = new Map(sorted.map((day) => [day.date, day.value]));
   const first = sorted[0]?.date;
   const last = sorted[sorted.length - 1]?.date;
@@ -75,11 +95,20 @@ export function HeatmapCalendar({ days, format, valueLabel = 'Amount', weekStart
 
   const table = {
     columns: ['Day', valueLabel],
-    rows: cells.filter((cell) => cell.inRange).map((cell) => [formatDateLong(cell.date), cell.value === null ? 'No data' : fmt.value(cell.value)]),
+    rows: cells
+      .filter((cell) => cell.inRange)
+      .map((cell) => [formatDateLong(cell.date), cell.value === null ? 'No data' : fmt.value(cell.value)]),
   };
 
   return (
-    <ChartFrame {...base} empty={empty} hideLegend table={table} defaultHeight={150} height={empty || base.loading || base.error ? 150 : undefined}>
+    <ChartFrame
+      {...base}
+      empty={empty}
+      hideLegend
+      table={table}
+      defaultHeight={150}
+      height={empty || base.loading || base.error ? 150 : undefined}
+    >
       {({ width, titleId, descId }) => (
         <Grid
           width={width}
@@ -119,7 +148,22 @@ interface GridProps {
   readonly highLabel: string;
 }
 
-function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs, diverging, weekStart, valueLabel, value, lowLabel, highLabel }: GridProps) {
+function Grid({
+  width,
+  titleId,
+  descId,
+  title,
+  description,
+  cells,
+  weeks,
+  maxAbs,
+  diverging,
+  weekStart,
+  valueLabel,
+  value,
+  lowLabel,
+  highLabel,
+}: GridProps) {
   const gap = 3;
   const gutter = 30;
   const wideCell = Math.floor((width - gutter) / Math.max(1, weeks)) - gap;
@@ -133,7 +177,9 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
   const position = (index: number): { x: number; y: number } => {
     const week = Math.floor(index / 7);
     const day = index % 7;
-    return vertical ? { x: gridLeft + day * (cellW + gap), y: headBand + week * (cellH + gap) } : { x: gridLeft + week * (cellW + gap), y: headBand + day * (cellH + gap) };
+    return vertical
+      ? { x: gridLeft + day * (cellW + gap), y: headBand + week * (cellH + gap) }
+      : { x: gridLeft + week * (cellW + gap), y: headBand + day * (cellH + gap) };
   };
   const count = cells.length;
   const roving = useRoving(count, {
@@ -141,7 +187,16 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
     move: (index, key) => {
       const across = vertical ? 1 : 7;
       const down = vertical ? 7 : 1;
-      const step = key === 'ArrowRight' ? across : key === 'ArrowLeft' ? -across : key === 'ArrowDown' ? down : key === 'ArrowUp' ? -down : null;
+      const step =
+        key === 'ArrowRight'
+          ? across
+          : key === 'ArrowLeft'
+            ? -across
+            : key === 'ArrowDown'
+              ? down
+              : key === 'ArrowUp'
+                ? -down
+                : null;
       if (step === null) return undefined;
       let next = index + step;
       while (next >= 0 && next < count && !cells[next]!.inRange) next += Math.sign(step);
@@ -153,7 +208,12 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
   cells.forEach((cell, index) => {
     if (cell.inRange) lastIn = index;
   });
-  const active = roving.active !== null && cells[roving.active]?.inRange ? roving.active : roving.active !== null ? clamp(roving.active, firstIn, lastIn) : null;
+  const active =
+    roving.active !== null && cells[roving.active]?.inRange
+      ? roving.active
+      : roving.active !== null
+        ? clamp(roving.active, firstIn, lastIn)
+        : null;
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const index = Number(event.currentTarget.dataset.index);
@@ -167,7 +227,15 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
           x: position(active).x + cellW / 2,
           y: position(active).y + cellH,
           title: formatDateLong(activeCell.date),
-          rows: [{ id: 'value', label: valueLabel, value: activeCell.value === null ? 'No data' : value(activeCell.value), color: activeCell.value === null ? undefined : cellFill(activeCell.value, maxAbs), shape: 'box' }],
+          rows: [
+            {
+              id: 'value',
+              label: valueLabel,
+              value: activeCell.value === null ? 'No data' : value(activeCell.value),
+              color: activeCell.value === null ? undefined : cellFill(activeCell.value, maxAbs),
+              shape: 'box',
+            },
+          ],
         }
       : null;
 
@@ -185,7 +253,9 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
     monthMarks.push({ week, text });
   }
   const weekdayAt = (row: number): string => WEEKDAY_NAMES_SHORT[(weekStart + row) % 7] ?? '';
-  const keySwatches = diverging ? [mix(WARM, 100), mix(WARM, 44), 'var(--pulse-chart-track)', mix(HUE, 44), mix(HUE, 100)] : ['var(--pulse-chart-track)', ...STEPS.map((step) => mix(HUE, step))];
+  const keySwatches = diverging
+    ? [mix(WARM, 100), mix(WARM, 44), 'var(--pulse-chart-track)', mix(HUE, 44), mix(HUE, 100)]
+    : ['var(--pulse-chart-track)', ...STEPS.map((step) => mix(HUE, step))];
 
   return (
     <>
@@ -205,25 +275,58 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
           onPointerLeave={() => roving.hover(null)}
           className="block max-w-full touch-pan-y overflow-visible"
         >
-          <SvgLabels titleId={titleId} descId={descId} title={title} description={description} hint="Use the arrow keys to move between days." />
+          <SvgLabels
+            titleId={titleId}
+            descId={descId}
+            title={title}
+            description={description}
+            hint="Use the arrow keys to move between days."
+          />
           {vertical
             ? Array.from({ length: 7 }, (_, day) => (
-                <text key={day} x={gridLeft + day * (cellW + gap) + cellW / 2} y={11} textAnchor="middle" fontSize={11} fill="var(--text-muted)">
+                <text
+                  key={day}
+                  x={gridLeft + day * (cellW + gap) + cellW / 2}
+                  y={11}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill="var(--text-muted)"
+                >
                   {cellW < 26 ? weekdayAt(day).slice(0, 1) : weekdayAt(day)}
                 </text>
               ))
             : [0, 2, 4, 6].map((day) => (
-                <text key={day} x={0} y={headBand + day * (cellH + gap) + cellH / 2} dy="0.34em" fontSize={11} fill="var(--text-muted)">
+                <text
+                  key={day}
+                  x={0}
+                  y={headBand + day * (cellH + gap) + cellH / 2}
+                  dy="0.34em"
+                  fontSize={11}
+                  fill="var(--text-muted)"
+                >
                   {weekdayAt(day)}
                 </text>
               ))}
           {monthMarks.map((mark) =>
             vertical ? (
-              <text key={`${mark.week}-${mark.text}`} x={0} y={headBand + mark.week * (cellH + gap) + cellH / 2} dy="0.34em" fontSize={11} fill="var(--text-muted)">
+              <text
+                key={`${mark.week}-${mark.text}`}
+                x={0}
+                y={headBand + mark.week * (cellH + gap) + cellH / 2}
+                dy="0.34em"
+                fontSize={11}
+                fill="var(--text-muted)"
+              >
                 {mark.text}
               </text>
             ) : (
-              <text key={`${mark.week}-${mark.text}`} x={gridLeft + mark.week * (cellW + gap)} y={11} fontSize={11} fill="var(--text-muted)">
+              <text
+                key={`${mark.week}-${mark.text}`}
+                x={gridLeft + mark.week * (cellW + gap)}
+                y={11}
+                fontSize={11}
+                fill="var(--text-muted)"
+              >
                 {mark.text}
               </text>
             ),
@@ -252,7 +355,17 @@ function Grid({ width, titleId, descId, title, description, cells, weeks, maxAbs
             );
           })}
           {active !== null ? (
-            <rect x={position(active).x - 1.5} y={position(active).y - 1.5} width={cellW + 3} height={cellH + 3} rx={4} fill="none" stroke={roving.byKeyboard ? 'var(--focus-ring)' : 'var(--text-primary)'} strokeWidth={1.5} pointerEvents="none" />
+            <rect
+              x={position(active).x - 1.5}
+              y={position(active).y - 1.5}
+              width={cellW + 3}
+              height={cellH + 3}
+              rx={4}
+              fill="none"
+              stroke={roving.byKeyboard ? 'var(--focus-ring)' : 'var(--text-primary)'}
+              strokeWidth={1.5}
+              pointerEvents="none"
+            />
           ) : null}
         </svg>
         <ChartTooltip model={tooltip} boxWidth={Math.min(width, svgWidth)} />

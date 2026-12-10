@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { taskKeyAction } from './task-keys';
 
-const press = (key: string, mods: Partial<Record<'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey', boolean>> = {}) =>
-  taskKeyAction({ key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, ...mods });
+const press = (
+  key: string,
+  mods: Partial<Record<'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey', boolean>> = {},
+) => taskKeyAction({ key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, ...mods });
 
 describe('taskKeyAction (one key map everywhere)', () => {
   it('maps the property keys', () => {

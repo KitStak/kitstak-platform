@@ -12,11 +12,11 @@ lock · 5 SQL semantics checklist · 6 Tests · 7 Scripts & seeds · 8 Done chec
 
 ## 1. Platform (decided — do not redesign)
 
-| Where | Driver | Notes |
-|---|---|---|
-| Runtime with `DATABASE_URL` (Vercel) | `postgres` (postgres-js) + `drizzle-orm/postgres-js` | Supabase pooler, **transaction mode**: `prepare: false`, `max` 3 (Vercel) / 5. Migrations are NOT applied at runtime. |
+| Where                                               | Driver                                                                    | Notes                                                                                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime with `DATABASE_URL` (Vercel)                | `postgres` (postgres-js) + `drizzle-orm/postgres-js`                      | Supabase pooler, **transaction mode**: `prepare: false`, `max` 3 (Vercel) / 5. Migrations are NOT applied at runtime.                                      |
 | Runtime without `DATABASE_URL` (local dev, scripts) | `@electric-sql/pglite` persisted at `.data/pglite` + `drizzle-orm/pglite` | Pending migrations applied on first open. Single process: a lock file (`.data/pglite.lock`) stops a second process (e.g. `db:seed` while `next dev` runs). |
-| Tests | in-memory PGlite | `await createTestDb()` (§6). |
+| Tests                                               | in-memory PGlite                                                          | `await createTestDb()` (§6).                                                                                                                               |
 
 - Schema: `src/server/db/schema/*.ts` uses `drizzle-orm/pg-core`. Table/column names are unchanged.
   Ids and ISO-8601 timestamps stay `text`; `integer` stays `integer` (**int4: max 2,147,483,647**);
@@ -54,18 +54,39 @@ lock · 5 SQL semantics checklist · 6 Tests · 7 Scripts & seeds · 8 Done chec
 ## 2. Foundation API (stable — build on it)
 
 ```ts
-import type { AppDb, AppTx } from "@/server/api/db";   // AppDb = PgDatabase<PgQueryResultHKT, AppSchema>; a tx IS an AppDb
-import { getAppDb } from "@/server/api/db";             // async, lazy singleton (also: getDb/closeDb from "@/server/db")
+import type { AppDb, AppTx } from '@/server/api/db'; // AppDb = PgDatabase<PgQueryResultHKT, AppSchema>; a tx IS an AppDb
+import { getAppDb } from '@/server/api/db'; // async, lazy singleton (also: getDb/closeDb from "@/server/db")
 import {
-  dbAll, dbGet, dbRun,                // raw SQL (mandatory for every raw sql``)
-  rowCount,                           // affected rows of a builder write (replaces .run().changes)
-  withWriteTx, takeWriteLock,         // write transactions (§4)
-  bestEffort, inSavepoint,            // savepoints: failures must not poison the enclosing tx
-  mapSeq, flatMapSeq, filterSeq, forEachSeq, someSeq, everySeq, findSeq,  // sequential async array helpers
-  pgErrorCode, isUniqueViolation, isForeignKeyViolation, pgConstraintOf, dbErrorMessage,
-  PG_UNIQUE_VIOLATION, PG_FOREIGN_KEY_VIOLATION, PG_RAISE_EXCEPTION,
-  sqlNowIso, isoText, asTimestamp, daysBetween, ilikeSql, chunked,
-} from "@/server/db/sql";
+  dbAll,
+  dbGet,
+  dbRun, // raw SQL (mandatory for every raw sql``)
+  rowCount, // affected rows of a builder write (replaces .run().changes)
+  withWriteTx,
+  takeWriteLock, // write transactions (§4)
+  bestEffort,
+  inSavepoint, // savepoints: failures must not poison the enclosing tx
+  mapSeq,
+  flatMapSeq,
+  filterSeq,
+  forEachSeq,
+  someSeq,
+  everySeq,
+  findSeq, // sequential async array helpers
+  pgErrorCode,
+  isUniqueViolation,
+  isForeignKeyViolation,
+  pgConstraintOf,
+  dbErrorMessage,
+  PG_UNIQUE_VIOLATION,
+  PG_FOREIGN_KEY_VIOLATION,
+  PG_RAISE_EXCEPTION,
+  sqlNowIso,
+  isoText,
+  asTimestamp,
+  daysBetween,
+  ilikeSql,
+  chunked,
+} from '@/server/db/sql';
 ```
 
 Already converted by foundation and **async** (always `await` them): `defineRoute` (handlers may
@@ -115,7 +136,7 @@ hand when tsc reports `Promise<X>` is not assignable to `X`).
 ```ts
 // .get()  — first row or undefined
 const po = tx.select().from(t).where(eq(t.id, id)).get();
-const [po] = await tx.select().from(t).where(eq(t.id, id)).limit(1);          // or (await q.limit(1))[0]
+const [po] = await tx.select().from(t).where(eq(t.id, id)).limit(1); // or (await q.limit(1))[0]
 
 // .all()
 const rows = db.select().from(t).where(w).orderBy(asc(t.code)).all();
@@ -172,7 +193,10 @@ Never call `db.execute()` and read its result directly: postgres-js returns an a
 `defineRoute` runs every mutation (non-GET, or `transaction: true`) as
 
 ```ts
-await db.transaction(async (tx) => { await takeWriteLock(tx); return await handler(ctx(tx)); });
+await db.transaction(async (tx) => {
+  await takeWriteLock(tx);
+  return await handler(ctx(tx));
+});
 ```
 
 `takeWriteLock` = `SELECT pg_advisory_xact_lock(<one app-wide key>)`: writers are serialised
@@ -202,43 +226,43 @@ correctness without per-site locking. The lock is re-entrant inside one transact
 
 ## 5. SQL semantics checklist (review EVERY raw `sql` against it)
 
-| SQLite | Postgres | Notes |
-|---|---|---|
-| `strftime('%Y-%m-%dT%H:%M:%fZ','now')`, `datetime('now')` | `sqlNowIso` / `to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')` | Must produce the same ISO text the app writes (`nowIso()`). `datetime('now')` (`YYYY-MM-DD HH:MM:SS`) → `to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')`. |
-| `date(x)`, `strftime('%Y-%m-%d', x)` | `substr(x, 1, 10)` (ISO text) or `to_char((x)::timestamptz AT TIME ZONE 'UTC','YYYY-MM-DD')` | Prefer `substr` on ISO text: identical and index-friendly. |
-| `strftime('%H', x)` / `'%w'` / `'%Y-%m'` | `to_char((x)::timestamptz AT TIME ZONE 'UTC','HH24')` / `EXTRACT(DOW FROM …)::int` / `'YYYY-MM'` | `%w` Sunday=0 = `DOW`. |
-| `julianday(b) - julianday(a)` | `daysBetween(a, b)` = `EXTRACT(EPOCH FROM (b::timestamptz - a::timestamptz))/86400.0` | Result float8. |
-| `datetime(x, '+3 days')` | `isoText(asTimestamp(x) + interval '3 days')` | Keep ISO text output. |
-| `json_extract(c, '$.a')` | `c ->> 'a'` (text) / `c -> 'a'` (jsonb); nested `c #>> '{a,b}'` | `->>` is TEXT: cast numbers (`(c->>'n')::float8`), booleans (`(c->>'b')::boolean`). json columns are `jsonb` now. |
-| `json_each(c)` | `jsonb_array_elements(c) AS e(value)` / `jsonb_each(c)` | `value` is jsonb; `jsonb_array_elements_text` for text. |
-| `json_group_array(x)` / `json_object(...)` | `jsonb_agg(x)` (+ `COALESCE(…,'[]'::jsonb)`) / `jsonb_build_object(...)` | `jsonb_agg` of nothing is NULL. |
-| `json(x)` / `json_array_length` | `x::jsonb` / `jsonb_array_length` | |
-| `group_concat(x, ',')` | `string_agg(x, ',')` (cast non-text: `x::text`) | Add `ORDER BY` inside if order matters: `string_agg(x, ',' ORDER BY x)`. |
-| `ifnull(a,b)` / `iif(c,a,b)` | `coalesce(a,b)` / `CASE WHEN c THEN a ELSE b END` | |
-| scalar `max(a,b)` / `min(a,b)` | `GREATEST(a,b)` / `LEAST(a,b)` | Aggregate MAX/MIN unchanged. |
-| `instr(a,b)` / `printf('%05d',n)` / `substr` | `strpos(a,b)` / `lpad(n::text,5,'0')` / `substr` | |
-| `INSERT OR IGNORE` / `INSERT OR REPLACE` | `.onConflictDoNothing()` / `.onConflictDoUpdate({ target, set })` | Raw: `ON CONFLICT DO NOTHING` / `ON CONFLICT (cols) DO UPDATE SET …`. |
-| `x LIKE 'abc%'` | `x ILIKE 'abc%'` | **SQLite LIKE is case-insensitive; Postgres LIKE is case-sensitive.** Every grid search / filter / picker / quick search uses ILIKE (`compileFilters`/`compileQuickSearch` already do). Drizzle `like()` → `ilike()`. `GLOB` → `~` regex. Postgres LIKE/ILIKE use backslash as the default escape (SQLite had none): user input needs `ESCAPE ''` (keeps SQLite behaviour) or doubled backslashes (`likePattern`), or `escapeLike` + `ESCAPE ''`. |
-| `COLLATE NOCASE` / `lower(x) = lower(y)` | `lower(x) = lower(y)` / `ILIKE` | Unique indexes with NOCASE → `lower()` expression index. |
-| `GROUP BY a` with other bare columns selected | list every non-aggregated selected column (or aggregate it) | Postgres rejects bare columns (SQLite picked an arbitrary row). PK grouping allows the table's columns. |
-| `ORDER BY x` (x nullable) | `x ASC NULLS FIRST` / `x DESC NULLS LAST` | **SQLite: NULLs first ascending, last descending; Postgres: the opposite.** Spell it out wherever order is visible (grids, exports, "latest" pickers, FEFO). `compileSort` does. Query-builder code imports `asc`/`desc` from `@/server/db/order` (not `drizzle-orm`): they add the SQLite placement for nullable columns and SQL expressions and keep plain clauses on NOT NULL columns. |
-| no `ORDER BY` | add one | SQLite returned rowid (insertion) order; Postgres heap order changes after updates. Any list, export or "first match" that relied on insertion order needs an explicit `ORDER BY` (`created_at, id`, or `rowid` where §rowid applies). |
-| `COUNT(*)`, `SUM(int)` | int8 → JS number (configured) | OK as-is. `SUM(double)` → float8 number. |
-| `AVG(x)`, `ROUND(x, 2)`, `SUM(numeric)` | `AVG(x)::float8`, `ROUND((x)::numeric, 2)::float8` | **`round(double precision, int)` does not exist**; numeric comes back as a STRING. |
-| `CAST(x AS REAL)` / `x * 1.0` | `(x)::float8` | |
-| `CAST(2.7 AS INTEGER)` → 2 (truncates) | `trunc(x)::int` | Postgres `::int` ROUNDS (3). |
-| integer / integer | unchanged (integer division in both) | |
-| `a || b` | unchanged | NULL propagates in both. |
-| `bool_col = 1` / `= 0`, `SUM(bool_col)` | `bool_col` / `NOT bool_col` / `= true`; `SUM(bool_col::int)` / `COUNT(*) FILTER (WHERE bool_col)` | Boolean expressions now return `true/false`, not `1/0`: fix code doing `row.flag === 1`, `Number(x)`, `if (n > 0)` on a raw boolean select; `sql<number>\`a = b\`` → `sql<boolean>` or `(a = b)::int`. |
-| `'abc' = 123`, `text_col = 5`, `x <> ''` on an integer | explicit casts | Postgres never coerces between text and numbers: `= ''` on an integer column is an ERROR. |
-| `"string literal"` (double quotes) | `'string literal'` | Double quotes are identifiers in Postgres. |
-| `sqlite_master`, `PRAGMA ...`, `VACUUM`, `ATTACH` | `information_schema` / `pg_catalog`; remove PRAGMAs | |
-| `rowid` | only `change_log`, `purchase_order_lines`, `purchase_order_serials` have a real `rowid` (identity, migration 0003, not in the Drizzle schema) | Use `sql\`"change_log"."rowid"\``. Elsewhere order by `created_at, id`. |
-| `last_insert_rowid()`, `changes()` | `.returning()`, `rowCount()` | |
-| bound-parameter limit (SQLite 32766) | 65535 per statement | Batch multi-row inserts with `chunked(rows, 1000)` (wide tables: 500). |
-| `IN ()` with an empty list | guard in JS | drizzle `inArray(col, [])` is fine (renders `false`); a raw `IN (${sql.join([])})` is a syntax error. |
-| text sorting (`ORDER BY name`) | collation | SQLite compared bytes (`'B' < 'a'`). Supabase uses `en_US.UTF-8` (case-insensitive-ish ordering), PGlite `C`. Where an exact byte order is required, `ORDER BY x COLLATE "C"`. Do not "fix" grid ordering otherwise; flag differences in your notes. |
-| timestamps | text ISO stays text | Compare ISO text lexicographically as before; cast with `::timestamptz` only for arithmetic. |
+| SQLite                                                    | Postgres                                                                                                                                      | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strftime('%Y-%m-%dT%H:%M:%fZ','now')`, `datetime('now')` | `sqlNowIso` / `to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`                                                            | Must produce the same ISO text the app writes (`nowIso()`). `datetime('now')` (`YYYY-MM-DD HH:MM:SS`) → `to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')`.                                                                                                                                                                                                                                                                              |
+| `date(x)`, `strftime('%Y-%m-%d', x)`                      | `substr(x, 1, 10)` (ISO text) or `to_char((x)::timestamptz AT TIME ZONE 'UTC','YYYY-MM-DD')`                                                  | Prefer `substr` on ISO text: identical and index-friendly.                                                                                                                                                                                                                                                                                                                                                                                        |
+| `strftime('%H', x)` / `'%w'` / `'%Y-%m'`                  | `to_char((x)::timestamptz AT TIME ZONE 'UTC','HH24')` / `EXTRACT(DOW FROM …)::int` / `'YYYY-MM'`                                              | `%w` Sunday=0 = `DOW`.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `julianday(b) - julianday(a)`                             | `daysBetween(a, b)` = `EXTRACT(EPOCH FROM (b::timestamptz - a::timestamptz))/86400.0`                                                         | Result float8.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `datetime(x, '+3 days')`                                  | `isoText(asTimestamp(x) + interval '3 days')`                                                                                                 | Keep ISO text output.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `json_extract(c, '$.a')`                                  | `c ->> 'a'` (text) / `c -> 'a'` (jsonb); nested `c #>> '{a,b}'`                                                                               | `->>` is TEXT: cast numbers (`(c->>'n')::float8`), booleans (`(c->>'b')::boolean`). json columns are `jsonb` now.                                                                                                                                                                                                                                                                                                                                 |
+| `json_each(c)`                                            | `jsonb_array_elements(c) AS e(value)` / `jsonb_each(c)`                                                                                       | `value` is jsonb; `jsonb_array_elements_text` for text.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `json_group_array(x)` / `json_object(...)`                | `jsonb_agg(x)` (+ `COALESCE(…,'[]'::jsonb)`) / `jsonb_build_object(...)`                                                                      | `jsonb_agg` of nothing is NULL.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `json(x)` / `json_array_length`                           | `x::jsonb` / `jsonb_array_length`                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `group_concat(x, ',')`                                    | `string_agg(x, ',')` (cast non-text: `x::text`)                                                                                               | Add `ORDER BY` inside if order matters: `string_agg(x, ',' ORDER BY x)`.                                                                                                                                                                                                                                                                                                                                                                          |
+| `ifnull(a,b)` / `iif(c,a,b)`                              | `coalesce(a,b)` / `CASE WHEN c THEN a ELSE b END`                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| scalar `max(a,b)` / `min(a,b)`                            | `GREATEST(a,b)` / `LEAST(a,b)`                                                                                                                | Aggregate MAX/MIN unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `instr(a,b)` / `printf('%05d',n)` / `substr`              | `strpos(a,b)` / `lpad(n::text,5,'0')` / `substr`                                                                                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `INSERT OR IGNORE` / `INSERT OR REPLACE`                  | `.onConflictDoNothing()` / `.onConflictDoUpdate({ target, set })`                                                                             | Raw: `ON CONFLICT DO NOTHING` / `ON CONFLICT (cols) DO UPDATE SET …`.                                                                                                                                                                                                                                                                                                                                                                             |
+| `x LIKE 'abc%'`                                           | `x ILIKE 'abc%'`                                                                                                                              | **SQLite LIKE is case-insensitive; Postgres LIKE is case-sensitive.** Every grid search / filter / picker / quick search uses ILIKE (`compileFilters`/`compileQuickSearch` already do). Drizzle `like()` → `ilike()`. `GLOB` → `~` regex. Postgres LIKE/ILIKE use backslash as the default escape (SQLite had none): user input needs `ESCAPE ''` (keeps SQLite behaviour) or doubled backslashes (`likePattern`), or `escapeLike` + `ESCAPE ''`. |
+| `COLLATE NOCASE` / `lower(x) = lower(y)`                  | `lower(x) = lower(y)` / `ILIKE`                                                                                                               | Unique indexes with NOCASE → `lower()` expression index.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `GROUP BY a` with other bare columns selected             | list every non-aggregated selected column (or aggregate it)                                                                                   | Postgres rejects bare columns (SQLite picked an arbitrary row). PK grouping allows the table's columns.                                                                                                                                                                                                                                                                                                                                           |
+| `ORDER BY x` (x nullable)                                 | `x ASC NULLS FIRST` / `x DESC NULLS LAST`                                                                                                     | **SQLite: NULLs first ascending, last descending; Postgres: the opposite.** Spell it out wherever order is visible (grids, exports, "latest" pickers, FEFO). `compileSort` does. Query-builder code imports `asc`/`desc` from `@/server/db/order` (not `drizzle-orm`): they add the SQLite placement for nullable columns and SQL expressions and keep plain clauses on NOT NULL columns.                                                         |
+| no `ORDER BY`                                             | add one                                                                                                                                       | SQLite returned rowid (insertion) order; Postgres heap order changes after updates. Any list, export or "first match" that relied on insertion order needs an explicit `ORDER BY` (`created_at, id`, or `rowid` where §rowid applies).                                                                                                                                                                                                            |
+| `COUNT(*)`, `SUM(int)`                                    | int8 → JS number (configured)                                                                                                                 | OK as-is. `SUM(double)` → float8 number.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `AVG(x)`, `ROUND(x, 2)`, `SUM(numeric)`                   | `AVG(x)::float8`, `ROUND((x)::numeric, 2)::float8`                                                                                            | **`round(double precision, int)` does not exist**; numeric comes back as a STRING.                                                                                                                                                                                                                                                                                                                                                                |
+| `CAST(x AS REAL)` / `x * 1.0`                             | `(x)::float8`                                                                                                                                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `CAST(2.7 AS INTEGER)` → 2 (truncates)                    | `trunc(x)::int`                                                                                                                               | Postgres `::int` ROUNDS (3).                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| integer / integer                                         | unchanged (integer division in both)                                                                                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `a                                                        |                                                                                                                                               | b`                                                                                                                                                                                                                                                                                                                                                                                                                                                | unchanged | NULL propagates in both. |
+| `bool_col = 1` / `= 0`, `SUM(bool_col)`                   | `bool_col` / `NOT bool_col` / `= true`; `SUM(bool_col::int)` / `COUNT(*) FILTER (WHERE bool_col)`                                             | Boolean expressions now return `true/false`, not `1/0`: fix code doing `row.flag === 1`, `Number(x)`, `if (n > 0)` on a raw boolean select; `sql<number>\`a = b\``→`sql<boolean>`or`(a = b)::int`.                                                                                                                                                                                                                                                |
+| `'abc' = 123`, `text_col = 5`, `x <> ''` on an integer    | explicit casts                                                                                                                                | Postgres never coerces between text and numbers: `= ''` on an integer column is an ERROR.                                                                                                                                                                                                                                                                                                                                                         |
+| `"string literal"` (double quotes)                        | `'string literal'`                                                                                                                            | Double quotes are identifiers in Postgres.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `sqlite_master`, `PRAGMA ...`, `VACUUM`, `ATTACH`         | `information_schema` / `pg_catalog`; remove PRAGMAs                                                                                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `rowid`                                                   | only `change_log`, `purchase_order_lines`, `purchase_order_serials` have a real `rowid` (identity, migration 0003, not in the Drizzle schema) | Use `sql\`"change_log"."rowid"\``. Elsewhere order by `created_at, id`.                                                                                                                                                                                                                                                                                                                                                                           |
+| `last_insert_rowid()`, `changes()`                        | `.returning()`, `rowCount()`                                                                                                                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| bound-parameter limit (SQLite 32766)                      | 65535 per statement                                                                                                                           | Batch multi-row inserts with `chunked(rows, 1000)` (wide tables: 500).                                                                                                                                                                                                                                                                                                                                                                            |
+| `IN ()` with an empty list                                | guard in JS                                                                                                                                   | drizzle `inArray(col, [])` is fine (renders `false`); a raw `IN (${sql.join([])})` is a syntax error.                                                                                                                                                                                                                                                                                                                                             |
+| text sorting (`ORDER BY name`)                            | collation                                                                                                                                     | SQLite compared bytes (`'B' < 'a'`). Supabase uses `en_US.UTF-8` (case-insensitive-ish ordering), PGlite `C`. Where an exact byte order is required, `ORDER BY x COLLATE "C"`. Do not "fix" grid ordering otherwise; flag differences in your notes.                                                                                                                                                                                              |
+| timestamps                                                | text ISO stays text                                                                                                                           | Compare ISO text lexicographically as before; cast with `::timestamptz` only for arithmetic.                                                                                                                                                                                                                                                                                                                                                      |
 
 Also: a correlated subquery referencing the outer table must use `qualified(table)` (unchanged rule);
 reserved words as identifiers (`user`, `order`, `position`, `limit`) must be quoted in raw SQL.
@@ -246,14 +270,18 @@ reserved words as identifiers (`user`, `order`, `position`, `limit`) must be quo
 ## 6. Tests
 
 ```ts
-import { createTestDb, type TestDb } from "../../setup/test-db";
+import { createTestDb, type TestDb } from '../../setup/test-db';
 let t: TestDb;
-beforeEach(async () => { t = await createTestDb(); });
-afterEach(() => t.close());                              // async; returns a Promise
+beforeEach(async () => {
+  t = await createTestDb();
+});
+afterEach(() => t.close()); // async; returns a Promise
 
 // domain world (tests/unit/foundation/domain/fixtures.ts)
 let w: World;
-beforeEach(async () => { w = await createWorld(); });
+beforeEach(async () => {
+  w = await createWorld();
+});
 afterEach(() => w.close());
 ```
 

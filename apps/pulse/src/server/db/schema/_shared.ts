@@ -6,7 +6,17 @@
  * (apps/pulse/drizzle); this mirror exists for typed queries only.
  */
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, integer, jsonb, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  integer,
+  jsonb,
+  numeric,
+  pgSchema,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const pulseSchema = pgSchema('pulse');
 
@@ -18,7 +28,8 @@ export const id = () =>
 /** Tenant column (FK core.organization ON DELETE CASCADE, declared in SQL). */
 export const orgId = () => uuid('org_id').notNull();
 
-export const createdAt = () => timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow();
+export const createdAt = () =>
+  timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow();
 
 export const updatedAt = () =>
   timestamp('updated_at', { withTimezone: true, mode: 'date' })

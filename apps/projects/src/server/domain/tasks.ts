@@ -139,7 +139,11 @@ export function defaultStatus(list: readonly Status[]): Status {
   return status;
 }
 
-async function assertSection(executor: Executor, projectId: string, sectionId: string | null | undefined): Promise<void> {
+async function assertSection(
+  executor: Executor,
+  projectId: string,
+  sectionId: string | null | undefined,
+): Promise<void> {
   if (!sectionId) return;
   const [row] = await executor
     .select({ id: sections.id })
@@ -148,16 +152,26 @@ async function assertSection(executor: Executor, projectId: string, sectionId: s
   if (!row) throw invalid('That section is not part of this project.');
 }
 
-async function assertMilestone(executor: Executor, projectId: string, milestoneId: string | null | undefined): Promise<void> {
+async function assertMilestone(
+  executor: Executor,
+  projectId: string,
+  milestoneId: string | null | undefined,
+): Promise<void> {
   if (!milestoneId) return;
   const [row] = await executor
     .select({ id: milestones.id })
     .from(milestones)
-    .where(and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId), isNull(milestones.deletedAt)));
+    .where(
+      and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId), isNull(milestones.deletedAt)),
+    );
   if (!row) throw invalid('That milestone is not part of this project.');
 }
 
-async function assertAssignee(ctx: DomainContext, executor: Executor, userId: string | null | undefined): Promise<void> {
+async function assertAssignee(
+  ctx: DomainContext,
+  executor: Executor,
+  userId: string | null | undefined,
+): Promise<void> {
   if (!userId) return;
   if (!(await isOrgMember(ctx, userId, executor))) throw invalid('That person is not in this workspace.');
 }
@@ -198,11 +212,13 @@ async function placementRank(
         .from(tasks)
         .where(and(inArray(tasks.id, ids), eq(tasks.projectId, projectId)))
     : [];
-  const pos = (id: string | null | undefined) => (id ? neighbours.find((n) => n.id === id)?.position : undefined);
+  const pos = (id: string | null | undefined) =>
+    id ? neighbours.find((n) => n.id === id)?.position : undefined;
   const after = pos(placement.afterTaskId);
   const before = pos(placement.beforeTaskId);
   if (after !== undefined || before !== undefined) {
-    if (after !== undefined && before !== undefined && compareRank(after, before) >= 0) return rankAfter(after);
+    if (after !== undefined && before !== undefined && compareRank(after, before) >= 0)
+      return rankAfter(after);
     return rankBetween(after ?? null, before ?? null);
   }
   const scope = and(
@@ -270,7 +286,8 @@ async function afterCommit(ctx: DomainContext, events: readonly TaskEvent[]): Pr
   await runAutomationsForEvents(ctx, events);
 }
 
-const isClosedCategory = (category: StatusCategory): boolean => category === 'done' || category === 'cancelled';
+const isClosedCategory = (category: StatusCategory): boolean =>
+  category === 'done' || category === 'cancelled';
 
 // --- Reads ----------------------------------------------------------------------------------
 
@@ -292,7 +309,8 @@ export async function listProjectTasks(
   await requireProject(ctx, { id: projectId });
   const conditions: SQL[] = [eq(tasks.projectId, projectId), eq(tasks.orgId, ctx.orgId)];
   if (options.includeSubtasks === false) conditions.push(isNull(tasks.parentTaskId));
-  if (options.includeCompleted === false) conditions.push(sql`${statuses.category} not in ('done', 'cancelled')`);
+  if (options.includeCompleted === false)
+    conditions.push(sql`${statuses.category} not in ('done', 'cancelled')`);
   const kind = options.workKind === 'tasks' ? 'task' : options.workKind === 'builds' ? 'build' : 'all';
   return selectTaskSummaries(and(...conditions), { kind });
 }
@@ -312,7 +330,11 @@ export async function listMyTasks(
 ): Promise<TaskSummary[]> {
   const scope = options.scope ?? 'assigned';
   const include = options.include ?? 'tasks';
-  const conditions: SQL[] = [eq(tasks.orgId, ctx.orgId), visibleProjectsWhere(ctx, { kind: 'any' }), isNull(projects.archivedAt)];
+  const conditions: SQL[] = [
+    eq(tasks.orgId, ctx.orgId),
+    visibleProjectsWhere(ctx, { kind: 'any' }),
+    isNull(projects.archivedAt),
+  ];
   if (include === 'tasks') conditions.push(eq(tasks.kind, 'task'));
   if (include === 'builds') conditions.push(eq(tasks.kind, 'build'));
   const watching = sql`exists (select 1 from ${watchers} w where w.task_id = ${tasks.id} and w.user_id = ${ctx.userId})`;
@@ -344,7 +366,11 @@ export async function getTaskSummary(ctx: DomainContext, taskId: string): Promis
 }
 
 /** Resolve `OPS-42` (project key + number) to a task id the actor can see. */
-export async function resolveTaskKey(ctx: DomainContext, projectKey: string, number: number): Promise<string> {
+export async function resolveTaskKey(
+  ctx: DomainContext,
+  projectKey: string,
+  number: number,
+): Promise<string> {
   const { project } = await requireProject(ctx, { key: projectKey });
   const [row] = await db
     .select({ id: tasks.id })
@@ -356,30 +382,35 @@ export async function resolveTaskKey(ctx: DomainContext, projectKey: string, num
 
 export async function getTaskDetail(ctx: DomainContext, taskId: string): Promise<TaskDetail> {
   const { task, capabilities } = await requireTask(ctx, taskId);
-  const [summary, subtasks, depsBlocked, depsBlocking, watcherIds, links, timeTotal, running] = await Promise.all([
-    selectTaskSummary(taskId),
-    selectTaskSummaries(eq(tasks.parentTaskId, taskId)),
-    db.select().from(taskDependencies).where(eq(taskDependencies.blockedTaskId, taskId)),
-    db.select().from(taskDependencies).where(eq(taskDependencies.blockingTaskId, taskId)),
-    listWatcherIds(taskId),
-    db.select().from(integrationLinks).where(eq(integrationLinks.taskId, taskId)).orderBy(asc(integrationLinks.createdAt)),
-    db
-      .select({ total: sql<number>`coalesce(sum(${timeEntries.durationMinutes}), 0)::int` })
-      .from(timeEntries)
-      .where(and(eq(timeEntries.taskId, taskId), isNull(timeEntries.deletedAt))),
-    db
-      .select()
-      .from(timeEntries)
-      .where(
-        and(
-          eq(timeEntries.taskId, taskId),
-          eq(timeEntries.userId, ctx.userId),
-          isNull(timeEntries.endedAt),
-          isNull(timeEntries.deletedAt),
-        ),
-      )
-      .limit(1),
-  ]);
+  const [summary, subtasks, depsBlocked, depsBlocking, watcherIds, links, timeTotal, running] =
+    await Promise.all([
+      selectTaskSummary(taskId),
+      selectTaskSummaries(eq(tasks.parentTaskId, taskId)),
+      db.select().from(taskDependencies).where(eq(taskDependencies.blockedTaskId, taskId)),
+      db.select().from(taskDependencies).where(eq(taskDependencies.blockingTaskId, taskId)),
+      listWatcherIds(taskId),
+      db
+        .select()
+        .from(integrationLinks)
+        .where(eq(integrationLinks.taskId, taskId))
+        .orderBy(asc(integrationLinks.createdAt)),
+      db
+        .select({ total: sql<number>`coalesce(sum(${timeEntries.durationMinutes}), 0)::int` })
+        .from(timeEntries)
+        .where(and(eq(timeEntries.taskId, taskId), isNull(timeEntries.deletedAt))),
+      db
+        .select()
+        .from(timeEntries)
+        .where(
+          and(
+            eq(timeEntries.taskId, taskId),
+            eq(timeEntries.userId, ctx.userId),
+            isNull(timeEntries.endedAt),
+            isNull(timeEntries.deletedAt),
+          ),
+        )
+        .limit(1),
+    ]);
   if (!summary) throw notFound('That task');
   const refs = await selectTaskRefs([
     ...depsBlocked.map((d) => d.blockingTaskId),
@@ -448,7 +479,8 @@ export async function insertTask(
       .select({ id: tasks.id, projectId: tasks.projectId })
       .from(tasks)
       .where(and(eq(tasks.id, input.parentTaskId), isNull(tasks.deletedAt)));
-    if (!parent || parent.projectId !== project.id) throw invalid('Subtasks must live in the same project as their parent.');
+    if (!parent || parent.projectId !== project.id)
+      throw invalid('Subtasks must live in the same project as their parent.');
   }
   const number = await nextTaskNumber(tx, project.id);
   const position = await placementRank(tx, project.id, input.parentTaskId ?? null, input);
@@ -483,7 +515,9 @@ export async function insertTask(
     .returning();
   const labelIds = await validLabelIds(tx, ctx, project.id, input.labelIds ?? []);
   if (labelIds.length) {
-    await tx.insert(taskLabels).values(labelIds.map((labelId) => ({ taskId: task.id, labelId, orgId: ctx.orgId })));
+    await tx
+      .insert(taskLabels)
+      .values(labelIds.map((labelId) => ({ taskId: task.id, labelId, orgId: ctx.orgId })));
   }
   await addWatchers(tx, ctx, task.id, [reporterId, input.assigneeId, ...(input.watcherIds ?? [])]);
   await logActivity(tx, ctx, {
@@ -492,7 +526,13 @@ export async function insertTask(
     entityId: task.id,
     projectId: project.id,
     taskId: task.id,
-    after: { title, number, statusId: status.id, parentTaskId: task.parentTaskId, ...(kind === 'build' ? { kind } : {}) },
+    after: {
+      title,
+      number,
+      statusId: status.id,
+      parentTaskId: task.parentTaskId,
+      ...(kind === 'build' ? { kind } : {}),
+    },
     meta: options.activityMeta,
   });
   if (input.assigneeId && !options.quiet) {
@@ -608,7 +648,8 @@ export async function applyTaskUpdate(
   let statusList: Status[] | null = null;
   if (patch.statusId !== undefined) {
     statusList = await projectStatuses(tx, project.id);
-    if (!statusList.some((s) => s.id === patch.statusId)) throw invalid('That status is not part of this project.');
+    if (!statusList.some((s) => s.id === patch.statusId))
+      throw invalid('That status is not part of this project.');
     next.statusId = patch.statusId;
   }
   if (patch.sectionId !== undefined) {
@@ -629,7 +670,8 @@ export async function applyTaskUpdate(
   }
 
   const changed = TRACKED_FIELDS.filter(
-    (field) => next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(current[field] ?? null),
+    (field) =>
+      next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(current[field] ?? null),
   );
   let customFieldsChanged: string[] = [];
   let mergedCustom = current.customFields;
@@ -685,7 +727,11 @@ export async function applyTaskUpdate(
     after: field === 'description' ? null : (next[field] ?? null),
     meta:
       field === 'statusId' && statusEvent
-        ? { fromName: statusEvent.before?.name, toName: statusEvent.after?.name, toCategory: statusEvent.after?.category }
+        ? {
+            fromName: statusEvent.before?.name,
+            toName: statusEvent.after?.name,
+            toCategory: statusEvent.after?.category,
+          }
         : {},
   }));
   for (const key of customFieldsChanged) {
@@ -739,14 +785,22 @@ export async function applyTaskUpdate(
         previous: { statusId: current.statusId, statusCategory: statusEvent.before?.category },
       });
     }
-    if (changed.includes('assigneeId')) events.push({ type: 'assignee_changed', task: snapshot, previous: { assigneeId: current.assigneeId } });
-    if (changed.includes('priority')) events.push({ type: 'priority_changed', task: snapshot, previous: { priority: current.priority } });
-    if (changed.includes('dueDate')) events.push({ type: 'due_date_changed', task: snapshot, previous: { dueDate: current.dueDate } });
-    if (changed.includes('sectionId')) events.push({ type: 'section_changed', task: snapshot, previous: { sectionId: current.sectionId } });
+    if (changed.includes('assigneeId'))
+      events.push({ type: 'assignee_changed', task: snapshot, previous: { assigneeId: current.assigneeId } });
+    if (changed.includes('priority'))
+      events.push({ type: 'priority_changed', task: snapshot, previous: { priority: current.priority } });
+    if (changed.includes('dueDate'))
+      events.push({ type: 'due_date_changed', task: snapshot, previous: { dueDate: current.dueDate } });
+    if (changed.includes('sectionId'))
+      events.push({ type: 'section_changed', task: snapshot, previous: { sectionId: current.sectionId } });
   }
 
   // Closing a task: spawn the next occurrence of a recurring task; tell the parent when all subtasks are done.
-  if (statusEvent?.after && isClosedCategory(statusEvent.after.category) && !isClosedCategory(statusEvent.before?.category ?? 'todo')) {
+  if (
+    statusEvent?.after &&
+    isClosedCategory(statusEvent.after.category) &&
+    !isClosedCategory(statusEvent.before?.category ?? 'todo')
+  ) {
     if (updated.recurrence && statusEvent.after.category === 'done') {
       await spawnNextOccurrence(tx, ctx, project, updated);
     }
@@ -800,11 +854,22 @@ function nextOccurrenceDate(from: string, rule: TaskRecurrence): string {
   }
 }
 
-async function spawnNextOccurrence(tx: Executor, ctx: DomainContext, project: Project, done: Task): Promise<void> {
+async function spawnNextOccurrence(
+  tx: Executor,
+  ctx: DomainContext,
+  project: Project,
+  done: Task,
+): Promise<void> {
   const base = done.dueDate ?? todayIso();
   const due = nextOccurrenceDate(base, done.recurrence as TaskRecurrence);
-  const span = done.startDate && done.dueDate ? Math.round((Date.parse(done.dueDate) - Date.parse(done.startDate)) / 86_400_000) : null;
-  const labelRows = await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, done.id));
+  const span =
+    done.startDate && done.dueDate
+      ? Math.round((Date.parse(done.dueDate) - Date.parse(done.startDate)) / 86_400_000)
+      : null;
+  const labelRows = await tx
+    .select({ labelId: taskLabels.labelId })
+    .from(taskLabels)
+    .where(eq(taskLabels.taskId, done.id));
   await insertTask(
     tx,
     ctx,
@@ -831,7 +896,11 @@ async function spawnNextOccurrence(tx: Executor, ctx: DomainContext, project: Pr
   );
 }
 
-export async function updateTask(ctx: DomainContext, taskId: string, patch: UpdateTaskInput): Promise<TaskSummary> {
+export async function updateTask(
+  ctx: DomainContext,
+  taskId: string,
+  patch: UpdateTaskInput,
+): Promise<TaskSummary> {
   const { task, project } = await requireTask(ctx, taskId, 'task:update');
   const outcome = await db.transaction((tx) => applyTaskUpdate(tx, ctx, project, task, patch));
   await afterCommit(ctx, outcome.events);
@@ -844,7 +913,10 @@ export async function updateTask(ctx: DomainContext, taskId: string, patch: Upda
 export async function bulkUpdateTasks(
   ctx: DomainContext,
   taskIds: readonly string[],
-  patch: UpdateTaskInput & { readonly addLabelIds?: readonly string[]; readonly removeLabelIds?: readonly string[] },
+  patch: UpdateTaskInput & {
+    readonly addLabelIds?: readonly string[];
+    readonly removeLabelIds?: readonly string[];
+  },
 ): Promise<TaskSummary[]> {
   const ids = [...new Set(taskIds)].slice(0, 500);
   const allEvents: TaskEvent[] = [];
@@ -855,12 +927,20 @@ export async function bulkUpdateTasks(
     const effective = { ...fieldPatch };
     if (effective.statusId) {
       const list = await projectStatuses(db, project.id);
-      if (!list.some((s) => s.id === effective.statusId)) delete (effective as { statusId?: string }).statusId;
+      if (!list.some((s) => s.id === effective.statusId))
+        delete (effective as { statusId?: string }).statusId;
     }
     const outcome = await db.transaction(async (tx) => {
       const result = await applyTaskUpdate(tx, ctx, project, task, effective);
       if (addLabelIds?.length || removeLabelIds?.length) {
-        const labelEvents = await changeLabels(tx, ctx, project, task, addLabelIds ?? [], removeLabelIds ?? []);
+        const labelEvents = await changeLabels(
+          tx,
+          ctx,
+          project,
+          task,
+          addLabelIds ?? [],
+          removeLabelIds ?? [],
+        );
         result.events.push(...labelEvents);
       }
       return result;
@@ -879,7 +959,11 @@ export interface MoveResult {
 }
 
 /** Drag and drop: change status/section/parent and/or position in one step. */
-export async function moveTask(ctx: DomainContext, taskId: string, input: MoveTaskInput): Promise<MoveResult> {
+export async function moveTask(
+  ctx: DomainContext,
+  taskId: string,
+  input: MoveTaskInput,
+): Promise<MoveResult> {
   const { task, project } = await requireTask(ctx, taskId, 'task:update');
   const outcome = await db.transaction(async (tx) => {
     let parentTaskId = task.parentTaskId;
@@ -890,35 +974,48 @@ export async function moveTask(ctx: DomainContext, taskId: string, input: MoveTa
           .select({ id: tasks.id, projectId: tasks.projectId, parentTaskId: tasks.parentTaskId })
           .from(tasks)
           .where(and(eq(tasks.id, input.parentTaskId), isNull(tasks.deletedAt)));
-        if (!parent || parent.projectId !== project.id) throw invalid('Subtasks must live in the same project as their parent.');
+        if (!parent || parent.projectId !== project.id)
+          throw invalid('Subtasks must live in the same project as their parent.');
         // Prevent cycles: walk up from the new parent.
         let cursor: string | null = parent.parentTaskId;
         for (let depth = 0; cursor && depth < 50; depth += 1) {
-          if (cursor === task.id) throw invalid("That would put a task inside its own subtask.");
-          const [up] = await tx.select({ parentTaskId: tasks.parentTaskId }).from(tasks).where(eq(tasks.id, cursor));
+          if (cursor === task.id) throw invalid('That would put a task inside its own subtask.');
+          const [up] = await tx
+            .select({ parentTaskId: tasks.parentTaskId })
+            .from(tasks)
+            .where(eq(tasks.id, cursor));
           cursor = up?.parentTaskId ?? null;
         }
       }
       parentTaskId = input.parentTaskId;
     }
-    const placementGiven = input.afterTaskId !== undefined || input.beforeTaskId !== undefined || input.at !== undefined;
-    const position = placementGiven || parentTaskId !== task.parentTaskId
-      ? await placementRank(tx, project.id, parentTaskId, input, task.id)
-      : task.position;
+    const placementGiven =
+      input.afterTaskId !== undefined || input.beforeTaskId !== undefined || input.at !== undefined;
+    const position =
+      placementGiven || parentTaskId !== task.parentTaskId
+        ? await placementRank(tx, project.id, parentTaskId, input, task.id)
+        : task.position;
     const patch: UpdateTaskInput = {
       ...(input.statusId !== undefined ? { statusId: input.statusId } : {}),
       ...(input.sectionId !== undefined ? { sectionId: input.sectionId } : {}),
     };
     const result = await applyTaskUpdate(tx, ctx, project, task, patch);
     if (position !== task.position || parentTaskId !== task.parentTaskId) {
-      await tx.update(tasks).set({ position, parentTaskId, updatedAt: new Date() }).where(eq(tasks.id, task.id));
+      await tx
+        .update(tasks)
+        .set({ position, parentTaskId, updatedAt: new Date() })
+        .where(eq(tasks.id, task.id));
       // One drag is one history entry: a new spot that comes with a status or section change is
       // already told by that change ("moved this to In progress"), so only a plain reorder or a
       // new parent gets its own entry, worded with where it went ("moved this up in To do").
       const statusOrSectionChanged =
-        result.task.statusId !== task.statusId || (result.task.sectionId ?? null) !== (task.sectionId ?? null);
+        result.task.statusId !== task.statusId ||
+        (result.task.sectionId ?? null) !== (task.sectionId ?? null);
       if (parentTaskId !== task.parentTaskId || !statusOrSectionChanged) {
-        const [statusRow] = await tx.select({ name: statuses.name }).from(statuses).where(eq(statuses.id, task.statusId));
+        const [statusRow] = await tx
+          .select({ name: statuses.name })
+          .from(statuses)
+          .where(eq(statuses.id, task.statusId));
         await logActivity(tx, ctx, {
           verb: 'task.moved',
           entityType: 'task',
@@ -956,7 +1053,10 @@ export async function moveTaskToProject(
   const { project: target } = await requireProject(ctx, { id: targetProjectId }, 'task:create');
   if (target.id === source.id) return getTaskSummary(ctx, taskId);
   await db.transaction(async (tx) => {
-    const [sourceStatuses, targetStatuses] = await Promise.all([projectStatuses(tx, source.id), projectStatuses(tx, target.id)]);
+    const [sourceStatuses, targetStatuses] = await Promise.all([
+      projectStatuses(tx, source.id),
+      projectStatuses(tx, target.id),
+    ]);
     const mapStatus = (statusId: string): string => {
       if (options.statusId && targetStatuses.some((s) => s.id === options.statusId)) return options.statusId;
       const category = sourceStatuses.find((s) => s.id === statusId)?.category ?? 'todo';
@@ -967,7 +1067,13 @@ export async function moveTaskToProject(
       .from(tasks)
       .where(and(or(eq(tasks.id, task.id), eq(tasks.parentTaskId, task.id)), isNull(tasks.deletedAt)));
     // Time on a closed program day cannot move (4.1); the per hour fees of both sides refresh.
-    const timeMove = await assertTaskMoveTime(tx, ctx, family.map((member) => member.id), source.id, target.id);
+    const timeMove = await assertTaskMoveTime(
+      tx,
+      ctx,
+      family.map((member) => member.id),
+      source.id,
+      target.id,
+    );
     const [last] = await tx
       .select({ position: tasks.position })
       .from(tasks)
@@ -994,7 +1100,9 @@ export async function moveTaskToProject(
         where tl.task_id = ${member.id} and l.id = tl.label_id and l.project_id is not null`);
       await tx.execute(sql`update pm.comments set project_id = ${target.id} where task_id = ${member.id}`);
       await tx.execute(sql`update pm.attachments set project_id = ${target.id} where task_id = ${member.id}`);
-      await tx.execute(sql`update pm.time_entries set project_id = ${target.id} where task_id = ${member.id}`);
+      await tx.execute(
+        sql`update pm.time_entries set project_id = ${target.id} where task_id = ${member.id}`,
+      );
       await logActivity(tx, ctx, [
         {
           verb: 'task.moved_project',
@@ -1036,8 +1144,16 @@ export async function duplicateTask(
     return getTaskSummary(ctx, copy.id);
   }
   const copy = await db.transaction(async (tx) => {
-    const labelRows = await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, task.id));
-    const base = (source: Task, parentTaskId: string | null, labelIds: string[], title: string): CreateTaskInput => ({
+    const labelRows = await tx
+      .select({ labelId: taskLabels.labelId })
+      .from(taskLabels)
+      .where(eq(taskLabels.taskId, task.id));
+    const base = (
+      source: Task,
+      parentTaskId: string | null,
+      labelIds: string[],
+      title: string,
+    ): CreateTaskInput => ({
       projectId: project.id,
       title,
       description: source.description,
@@ -1061,7 +1177,12 @@ export async function duplicateTask(
       tx,
       ctx,
       project,
-      base(task, task.parentTaskId, labelRows.map((r) => r.labelId), cleanText(options.title) ?? `${task.title} (copy)`),
+      base(
+        task,
+        task.parentTaskId,
+        labelRows.map((r) => r.labelId),
+        cleanText(options.title) ?? `${task.title} (copy)`,
+      ),
       { activityMeta: { duplicatedFrom: task.id } },
     );
     if (options.includeSubtasks !== false) {
@@ -1071,8 +1192,20 @@ export async function duplicateTask(
         .where(and(eq(tasks.parentTaskId, task.id), isNull(tasks.deletedAt)))
         .orderBy(sql`${tasks.position} COLLATE "C"`);
       for (const child of children) {
-        const childLabels = await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, child.id));
-        await insertTask(tx, ctx, project, { ...base(child, created.id, childLabels.map((r) => r.labelId), child.title), afterTaskId: undefined, at: 'bottom' });
+        const childLabels = await tx
+          .select({ labelId: taskLabels.labelId })
+          .from(taskLabels)
+          .where(eq(taskLabels.taskId, child.id));
+        await insertTask(tx, ctx, project, {
+          ...base(
+            child,
+            created.id,
+            childLabels.map((r) => r.labelId),
+            child.title,
+          ),
+          afterTaskId: undefined,
+          at: 'bottom',
+        });
       }
     }
     return created;
@@ -1088,7 +1221,8 @@ export async function deleteTasks(ctx: DomainContext, taskIds: readonly string[]
     await db.transaction(async (tx) => {
       const now = new Date();
       // Builds: refused with output in a closed month; open output goes with the build (4.3.6).
-      const buildChange = task.kind === 'build' ? await beforeDeleteTasks(tx, ctx, [task.id]) : { programIds: [], months: [] };
+      const buildChange =
+        task.kind === 'build' ? await beforeDeleteTasks(tx, ctx, [task.id]) : { programIds: [], months: [] };
       const rows = await tx
         .update(tasks)
         .set({ deletedAt: now, updatedAt: now })
@@ -1138,7 +1272,10 @@ export async function restoreTasks(ctx: DomainContext, taskIds: readonly string[
 }
 
 /** Recently deleted tasks of a project (trash). */
-export async function listDeletedTasks(ctx: DomainContext, projectId: string): Promise<{ id: string; key: string; title: string; deletedAt: string }[]> {
+export async function listDeletedTasks(
+  ctx: DomainContext,
+  projectId: string,
+): Promise<{ id: string; key: string; title: string; deletedAt: string }[]> {
   const { project } = await requireProject(ctx, { id: projectId }, 'task:delete');
   const rows = await db
     .select({ id: tasks.id, number: tasks.number, title: tasks.title, deletedAt: tasks.deletedAt })
@@ -1165,19 +1302,40 @@ async function changeLabels(
   remove: readonly string[],
 ): Promise<TaskEvent[]> {
   const existing = new Set(
-    (await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, task.id))).map((r) => r.labelId),
+    (
+      await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, task.id))
+    ).map((r) => r.labelId),
   );
   const toAdd = (await validLabelIds(tx, ctx, project.id, add)).filter((id) => !existing.has(id));
   const toRemove = remove.filter((id) => existing.has(id));
   if (toAdd.length) {
-    await tx.insert(taskLabels).values(toAdd.map((labelId) => ({ taskId: task.id, labelId, orgId: ctx.orgId }))).onConflictDoNothing();
+    await tx
+      .insert(taskLabels)
+      .values(toAdd.map((labelId) => ({ taskId: task.id, labelId, orgId: ctx.orgId })))
+      .onConflictDoNothing();
   }
   if (toRemove.length) {
-    await tx.delete(taskLabels).where(and(eq(taskLabels.taskId, task.id), inArray(taskLabels.labelId, toRemove)));
+    await tx
+      .delete(taskLabels)
+      .where(and(eq(taskLabels.taskId, task.id), inArray(taskLabels.labelId, toRemove)));
   }
   await logActivity(tx, ctx, [
-    ...toAdd.map((labelId) => ({ verb: 'task.label_added', entityType: 'task', entityId: task.id, projectId: project.id, taskId: task.id, after: labelId })),
-    ...toRemove.map((labelId) => ({ verb: 'task.label_removed', entityType: 'task', entityId: task.id, projectId: project.id, taskId: task.id, before: labelId })),
+    ...toAdd.map((labelId) => ({
+      verb: 'task.label_added',
+      entityType: 'task',
+      entityId: task.id,
+      projectId: project.id,
+      taskId: task.id,
+      after: labelId,
+    })),
+    ...toRemove.map((labelId) => ({
+      verb: 'task.label_removed',
+      entityType: 'task',
+      entityId: task.id,
+      projectId: project.id,
+      taskId: task.id,
+      before: labelId,
+    })),
   ]);
   if (toAdd.length) await tx.update(tasks).set({ updatedAt: new Date() }).where(eq(tasks.id, task.id));
   const snapshot = toAdd.length ? await engineTask(tx, task.id) : null;
@@ -1185,25 +1343,46 @@ async function changeLabels(
 }
 
 /** Replace a task's labels with exactly `labelIds`. */
-export async function setTaskLabels(ctx: DomainContext, taskId: string, labelIds: readonly string[]): Promise<TaskSummary> {
+export async function setTaskLabels(
+  ctx: DomainContext,
+  taskId: string,
+  labelIds: readonly string[],
+): Promise<TaskSummary> {
   const { task, project } = await requireTask(ctx, taskId, 'task:update');
   const events = await db.transaction(async (tx) => {
-    const current = (await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, task.id))).map((r) => r.labelId);
+    const current = (
+      await tx.select({ labelId: taskLabels.labelId }).from(taskLabels).where(eq(taskLabels.taskId, task.id))
+    ).map((r) => r.labelId);
     const wanted = new Set(labelIds);
-    return changeLabels(tx, ctx, project, task, [...wanted].filter((id) => !current.includes(id)), current.filter((id) => !wanted.has(id)));
+    return changeLabels(
+      tx,
+      ctx,
+      project,
+      task,
+      [...wanted].filter((id) => !current.includes(id)),
+      current.filter((id) => !wanted.has(id)),
+    );
   });
   await afterCommit(ctx, events);
   return getTaskSummary(ctx, taskId);
 }
 
-export async function addTaskLabel(ctx: DomainContext, taskId: string, labelId: string): Promise<TaskSummary> {
+export async function addTaskLabel(
+  ctx: DomainContext,
+  taskId: string,
+  labelId: string,
+): Promise<TaskSummary> {
   const { task, project } = await requireTask(ctx, taskId, 'task:update');
   const events = await db.transaction((tx) => changeLabels(tx, ctx, project, task, [labelId], []));
   await afterCommit(ctx, events);
   return getTaskSummary(ctx, taskId);
 }
 
-export async function removeTaskLabel(ctx: DomainContext, taskId: string, labelId: string): Promise<TaskSummary> {
+export async function removeTaskLabel(
+  ctx: DomainContext,
+  taskId: string,
+  labelId: string,
+): Promise<TaskSummary> {
   const { task, project } = await requireTask(ctx, taskId, 'task:update');
   await db.transaction((tx) => changeLabels(tx, ctx, project, task, [], [labelId]));
   return getTaskSummary(ctx, taskId);
@@ -1212,7 +1391,11 @@ export async function removeTaskLabel(ctx: DomainContext, taskId: string, labelI
 // --- Dependencies ---------------------------------------------------------------------------
 
 /** True when adding blocking → blocked would create a cycle (blocked already reaches blocking). */
-export async function wouldCreateCycle(executor: Executor, blockingTaskId: string, blockedTaskId: string): Promise<boolean> {
+export async function wouldCreateCycle(
+  executor: Executor,
+  blockingTaskId: string,
+  blockedTaskId: string,
+): Promise<boolean> {
   const result = await executor.execute<{ found: boolean }>(sql`
     with recursive chain(id) as (
       select ${blockedTaskId}::uuid
@@ -1225,7 +1408,12 @@ export async function wouldCreateCycle(executor: Executor, blockingTaskId: strin
 
 export async function addDependency(
   ctx: DomainContext,
-  input: { readonly blockingTaskId: string; readonly blockedTaskId: string; readonly kind?: DependencyKind; readonly lagDays?: number },
+  input: {
+    readonly blockingTaskId: string;
+    readonly blockedTaskId: string;
+    readonly kind?: DependencyKind;
+    readonly lagDays?: number;
+  },
 ): Promise<TaskDetail> {
   if (input.blockingTaskId === input.blockedTaskId) throw invalid("A task can't wait on itself.");
   const blocked = await requireTask(ctx, input.blockedTaskId, 'task:update');
@@ -1254,7 +1442,10 @@ export async function addDependency(
           entityId: blocked.task.id,
           projectId: blocked.project.id,
           taskId: blocked.task.id,
-          after: { blockedBy: input.blockingTaskId, key: taskKey(blocking.project.key, blocking.task.number) },
+          after: {
+            blockedBy: input.blockingTaskId,
+            key: taskKey(blocking.project.key, blocking.task.number),
+          },
         },
         {
           verb: 'task.dependency_added',
@@ -1323,8 +1514,13 @@ export async function setTaskDone(ctx: DomainContext, taskId: string, done: bool
   const list = await projectStatuses(db, task.projectId);
   const target = done
     ? list.find((s) => s.category === 'done')
-    : (list.find((s) => s.isDefault && s.category === 'todo') ?? list.find((s) => s.category === 'todo') ?? list.find((s) => s.category === 'in_progress'));
-  if (!target) throw invalid(done ? 'This project has no “done” status yet.' : 'This project has no “to do” status yet.');
+    : (list.find((s) => s.isDefault && s.category === 'todo') ??
+      list.find((s) => s.category === 'todo') ??
+      list.find((s) => s.category === 'in_progress'));
+  if (!target)
+    throw invalid(
+      done ? 'This project has no “done” status yet.' : 'This project has no “to do” status yet.',
+    );
   if (target.id === task.statusId) return getTaskSummary(ctx, taskId);
   return updateTask(ctx, taskId, { statusId: target.id });
 }

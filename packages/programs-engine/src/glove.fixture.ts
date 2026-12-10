@@ -8,7 +8,15 @@
 import { accrueDay } from './accrual';
 import { compileRateRules, resolveUnitPrice } from './price';
 import type { AttributeAxis } from './variants';
-import type { CardLine, CardVersion, IsoDate, OneTimeCharge, OutputRow, ProgramCalendar, RateRule } from './types';
+import type {
+  CardLine,
+  CardVersion,
+  IsoDate,
+  OneTimeCharge,
+  OutputRow,
+  ProgramCalendar,
+  RateRule,
+} from './types';
 
 export const PROGRAM_ID = 'glove';
 
@@ -52,11 +60,32 @@ export const VARIANTS: readonly FixtureVariant[] = AXES[0]!.values.flatMap((size
 );
 
 export function line(partial: Partial<CardLine> & Pick<CardLine, 'id' | 'kind'>): CardLine {
-  return { variantId: null, ruleId: null, unitPrice: null, rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, ...partial };
+  return {
+    variantId: null,
+    ruleId: null,
+    unitPrice: null,
+    rateCents: null,
+    amountCents: null,
+    prorate: true,
+    chargeWhilePaused: true,
+    label: null,
+    ...partial,
+  };
 }
 
-function version(id: string, number: number, effectiveFrom: IsoDate, unitPrice: string, rule: RateRule): CardVersion {
-  const compiled = compileRateRules({ defaultUnitPrice: unitPrice, rules: [rule], variants: VARIANTS, handLines: [] });
+function version(
+  id: string,
+  number: number,
+  effectiveFrom: IsoDate,
+  unitPrice: string,
+  rule: RateRule,
+): CardVersion {
+  const compiled = compileRateRules({
+    defaultUnitPrice: unitPrice,
+    rules: [rule],
+    variants: VARIANTS,
+    handLines: [],
+  });
   return {
     id,
     number,
@@ -64,18 +93,46 @@ function version(id: string, number: number, effectiveFrom: IsoDate, unitPrice: 
     rules: [rule],
     lines: [
       line({ id: `${id}-unit`, kind: 'per_unit', unitPrice }),
-      ...compiled.lines.map((row) => line({ id: `${id}-${row.variantId}`, kind: 'per_unit', variantId: row.variantId, ruleId: row.ruleId, unitPrice: row.unitPrice })),
+      ...compiled.lines.map((row) =>
+        line({
+          id: `${id}-${row.variantId}`,
+          kind: 'per_unit',
+          variantId: row.variantId,
+          ruleId: row.ruleId,
+          unitPrice: row.unitPrice,
+        }),
+      ),
       line({ id: `${id}-fee`, kind: 'flat_monthly', amountCents: '150000' }),
       line({ id: `${id}-min`, kind: 'monthly_minimum', amountCents: '3000000' }),
     ],
   };
 }
 
-export const V1 = version('v1', 1, '2026-09-15', '1.85', { id: 'r1', attributeId: 'size', valueId: 'size-xl', op: 'set', amount: '2.10' });
-export const V2 = version('v2', 2, '2026-11-01', '1.95', { id: 'r2', attributeId: 'size', valueId: 'size-xl', op: 'add', amount: '0.25' });
+export const V1 = version('v1', 1, '2026-09-15', '1.85', {
+  id: 'r1',
+  attributeId: 'size',
+  valueId: 'size-xl',
+  op: 'set',
+  amount: '2.10',
+});
+export const V2 = version('v2', 2, '2026-11-01', '1.95', {
+  id: 'r2',
+  attributeId: 'size',
+  valueId: 'size-xl',
+  op: 'add',
+  amount: '0.25',
+});
 export const VERSIONS: readonly CardVersion[] = [V1, V2];
 
-export const SETUP: OneTimeCharge = { id: 'setup-1', kind: 'setup', chargeOn: '2026-09-15', amountCents: '250000', label: 'Setup fee', variantId: null, countsTowardMinimum: false };
+export const SETUP: OneTimeCharge = {
+  id: 'setup-1',
+  kind: 'setup',
+  chargeOn: '2026-09-15',
+  amountCents: '250000',
+  label: 'Setup fee',
+  variantId: null,
+  countsTowardMinimum: false,
+};
 
 export const CALENDAR: ProgramCalendar = {
   timezone: 'America/Chicago',
@@ -91,11 +148,20 @@ export const CALENDAR: ProgramCalendar = {
 export const OPEN_CALENDAR: ProgramCalendar = { ...CALENDAR, daysOff: [], activeFrom: null };
 
 /** One output row per variant for each date, priced and stamped the way the domain does it. */
-export function outputFor(dates: readonly IsoDate[], qtyFor: (date: IsoDate, variant: FixtureVariant) => string = () => '100', versions: readonly CardVersion[] = VERSIONS): OutputRow[] {
+export function outputFor(
+  dates: readonly IsoDate[],
+  qtyFor: (date: IsoDate, variant: FixtureVariant) => string = () => '100',
+  versions: readonly CardVersion[] = VERSIONS,
+): OutputRow[] {
   return dates.flatMap((date) =>
     VARIANTS.map((variant) => {
       const qty = qtyFor(date, variant);
-      const price = resolveUnitPrice({ workDate: date, variantId: variant.id, buildOverride: null, versions });
+      const price = resolveUnitPrice({
+        workDate: date,
+        variantId: variant.id,
+        buildOverride: null,
+        versions,
+      });
       return {
         buildId: `b-${variant.key}-${date}`,
         variantId: variant.id,

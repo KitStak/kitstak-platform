@@ -1,0 +1,109 @@
+{
+  "Header": {
+    "Time": "2026-12-01T09:40:00-08:00",
+    "ReportName": "TrialBalance",
+    "StartPeriod": "2026-01-01",
+    "EndPeriod": "2026-11-30",
+    "Currency": "USD",
+    "ReportBasis": "Accrual",
+    "Option": [
+      {
+        "Name": "NoReportData",
+        "Value": "false"
+      }
+    ]
+  },
+  "Columns": {
+    "Column": [
+      {
+        "ColTitle": "",
+        "ColType": "Account"
+      },
+      {
+        "ColTitle": "Debit",
+        "ColType": "Money"
+      },
+      {
+        "ColTitle": "Credit",
+        "ColType": "Money"
+      }
+    ]
+  },
+  "Rows": {
+    "Row": [
+      {
+        "ColData": [
+          {
+            "value": "Checking",
+            "id": "35"
+          },
+          {
+            "value": "12000.00"
+          },
+          {
+            "value": ""
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Accounts Receivable (A/R)",
+            "id": "84"
+          },
+          {
+            "value": "15985.66"
+          },
+          {
+            "value": ""
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Services",
+            "id": "1"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "27977.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Sales Tax Payable",
+            "id": "92"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "8.66"
+          }
+        ]
+      },
+      {
+        "type": "Section",
+        "group": "GrandTotal",
+        "Summary": {
+          "ColData": [
+            {
+              "value": "TOTAL"
+            },
+            {
+              "value": "27985.66"
+            },
+            {
+              "value": "27985.66"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -40,7 +40,10 @@ export function inboxDateGroup(createdAt: string, now: Date = new Date()): Inbox
 }
 
 /** Splits notifications into ordered date groups (input is newest first). */
-export function groupByDate(items: readonly NotificationDTO[], now: Date = new Date()): { label: InboxDateGroup; items: NotificationDTO[] }[] {
+export function groupByDate(
+  items: readonly NotificationDTO[],
+  now: Date = new Date(),
+): { label: InboxDateGroup; items: NotificationDTO[] }[] {
   const groups: { label: InboxDateGroup; items: NotificationDTO[] }[] = [];
   for (const item of items) {
     const label = inboxDateGroup(item.createdAt, now);

@@ -50,14 +50,19 @@ function readCentralDirectory(buf: Buffer): Map<string, CentralEntry> {
       break;
     }
   }
-  if (eocd < 0) throw new SpreadsheetReadError("This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.");
+  if (eocd < 0)
+    throw new SpreadsheetReadError(
+      "This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.",
+    );
   const count = buf.readUInt16LE(eocd + 10);
   let offset = buf.readUInt32LE(eocd + 16);
   if (count > 5_000) throw new SpreadsheetReadError('This workbook has too many parts to import.');
   const entries = new Map<string, CentralEntry>();
   for (let index = 0; index < count; index += 1) {
     if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== 0x02014b50) {
-      throw new SpreadsheetReadError("This workbook appears to be damaged. Save it again from Excel or export it as CSV.");
+      throw new SpreadsheetReadError(
+        'This workbook appears to be damaged. Save it again from Excel or export it as CSV.',
+      );
     }
     const method = buf.readUInt16LE(offset + 10);
     const compressedSize = buf.readUInt32LE(offset + 20);
@@ -93,7 +98,9 @@ class PartReader {
     const { buf } = this;
     const at = entry.localOffset;
     if (at + 30 > buf.length || buf.readUInt32LE(at) !== 0x04034b50) {
-      throw new SpreadsheetReadError("This workbook appears to be damaged. Save it again from Excel or export it as CSV.");
+      throw new SpreadsheetReadError(
+        'This workbook appears to be damaged. Save it again from Excel or export it as CSV.',
+      );
     }
     const start = at + 30 + buf.readUInt16LE(at + 26) + buf.readUInt16LE(at + 28);
     const raw = buf.subarray(start, start + entry.compressedSize);
@@ -259,7 +266,10 @@ export function readXlsx(input: Uint8Array, options: XlsxReadOptions): ParsedShe
   const entries = readCentralDirectory(buf);
   const reader = new PartReader(buf, entries, options.maxUncompressedBytes ?? 200 * 1024 * 1024);
   const workbook = reader.read('xl/workbook.xml');
-  if (!workbook) throw new SpreadsheetReadError("This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.");
+  if (!workbook)
+    throw new SpreadsheetReadError(
+      "This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.",
+    );
   const rels = reader.read('xl/_rels/workbook.xml.rels') ?? '';
   const targets = new Map<string, string>();
   for (const match of rels.matchAll(/<Relationship\s[^>]*>/g)) {

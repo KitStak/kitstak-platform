@@ -27,8 +27,12 @@ interface ClusterCardProps {
 /** One group of suspected duplicates: side-by-side compare, per-field winners, merge / dismiss. */
 export function ClusterCard({ cluster, kind, orgSlug, canEdit }: ClusterCardProps) {
   const [primaryId, setPrimaryId] = useState(cluster.suggestedPrimaryId);
-  const [included, setIncluded] = useState<string[]>(() => initialIncluded(cluster, cluster.suggestedPrimaryId));
-  const [choices, setChoices] = useState<Record<string, string>>(() => initialChoices(cluster, cluster.suggestedPrimaryId));
+  const [included, setIncluded] = useState<string[]>(() =>
+    initialIncluded(cluster, cluster.suggestedPrimaryId),
+  );
+  const [choices, setChoices] = useState<Record<string, string>>(() =>
+    initialChoices(cluster, cluster.suggestedPrimaryId),
+  );
   const [confirming, setConfirming] = useState(false);
   const merge = useMergeDuplicates();
   const dismiss = useDismissDuplicates();
@@ -54,7 +58,9 @@ export function ClusterCard({ cluster, kind, orgSlug, canEdit }: ClusterCardProp
     if (!on) {
       // A record that is no longer merged cannot win a field.
       setChoices((current) =>
-        Object.fromEntries(Object.entries(current).map(([key, winner]) => [key, winner === id ? primaryId : winner])),
+        Object.fromEntries(
+          Object.entries(current).map(([key, winner]) => [key, winner === id ? primaryId : winner]),
+        ),
       );
     }
   };
@@ -80,7 +86,10 @@ export function ClusterCard({ cluster, kind, orgSlug, canEdit }: ClusterCardProp
         onUndo: async () => {
           try {
             await merge.restore(result.mergedIds, result.primary.id);
-            toast.success('Merge undone', 'The duplicates, their fields and relations are back as they were.');
+            toast.success(
+              'Merge undone',
+              'The duplicates, their fields and relations are back as they were.',
+            );
           } catch {
             toast.error('Couldn’t undo the merge', 'Restore the duplicates from Trash instead.');
           }
@@ -141,9 +150,7 @@ export function ClusterCard({ cluster, kind, orgSlug, canEdit }: ClusterCardProp
           <Badge tone={isPossible ? 'neutral' : 'info'}>{isPossible ? 'Possible' : 'High confidence'}</Badge>
           <span className="text-sm text-fg-secondary">{REASON[cluster.reason]}</span>
           {conflicts.length > 0 ? (
-            <Badge tone="warning">
-              {plural(conflicts.length, 'field')} differ
-            </Badge>
+            <Badge tone="warning">{plural(conflicts.length, 'field')} differ</Badge>
           ) : null}
         </div>
         {canEdit ? (
@@ -156,7 +163,8 @@ export function ClusterCard({ cluster, kind, orgSlug, canEdit }: ClusterCardProp
       {isPossible ? (
         <p className="flex items-start gap-2 border-b border-border-subtle bg-sunken px-4 py-2.5 text-sm text-fg-secondary">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
-          Only the name matches. Check the details below: nothing is selected for merging until you tick a duplicate.
+          Only the name matches. Check the details below: nothing is selected for merging until you tick a
+          duplicate.
         </p>
       ) : null}
       <CompareTable
@@ -203,7 +211,18 @@ interface CompareTableProps {
   readonly onChoose: (key: string, id: string) => void;
 }
 
-function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, choices, onPrimary, onInclude, onChoose }: CompareTableProps) {
+function CompareTable({
+  cluster,
+  kind,
+  orgSlug,
+  canEdit,
+  primaryId,
+  included,
+  choices,
+  onPrimary,
+  onInclude,
+  onChoose,
+}: CompareTableProps) {
   const href = (id: string) => `/${orgSlug}/crm/${kind}/${id}`;
   const isActive = (record: DuplicateRecordDto) => record.id === primaryId || included.includes(record.id);
   const columnClass = (record: DuplicateRecordDto) =>
@@ -215,20 +234,34 @@ function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, ch
   return (
     <div className="overflow-x-auto" data-testid="crm-duplicate-compare">
       {cluster.records.length > 1 ? (
-        <p className="px-4 pt-2 text-xs text-fg-muted sm:hidden">Scroll sideways to compare all {cluster.records.length} {kind}.</p>
+        <p className="px-4 pt-2 text-xs text-fg-muted sm:hidden">
+          Scroll sideways to compare all {cluster.records.length} {kind}.
+        </p>
       ) : null}
       <table className="w-full border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">Field-by-field comparison of {cluster.records.map((record) => record.name).join(', ')}</caption>
+        <caption className="sr-only">
+          Field-by-field comparison of {cluster.records.map((record) => record.name).join(', ')}
+        </caption>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 w-24 min-w-24 border-b sm:w-32 sm:min-w-32 border-border-subtle bg-panel px-4 py-3 text-left text-xs font-semibold text-fg-muted">
+            <th
+              scope="col"
+              className="sticky left-0 z-10 w-24 min-w-24 border-b sm:w-32 sm:min-w-32 border-border-subtle bg-panel px-4 py-3 text-left text-xs font-semibold text-fg-muted"
+            >
               Field
             </th>
             {cluster.records.map((record) => {
               const isPrimary = record.id === primaryId;
               const differs = differingFields(cluster, record.id, primaryId);
               return (
-                <th key={record.id} scope="col" className={cn(columnClass(record), 'border-b border-border-subtle py-3 text-left font-normal')}>
+                <th
+                  key={record.id}
+                  scope="col"
+                  className={cn(
+                    columnClass(record),
+                    'border-b border-border-subtle py-3 text-left font-normal',
+                  )}
+                >
                   <div className="flex flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
                       <Link
@@ -243,7 +276,13 @@ function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, ch
                     {canEdit ? (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                         <label className="flex cursor-pointer items-center gap-2 text-sm text-fg">
-                          <Radio name={`primary-${cluster.key}`} value={record.id} checked={isPrimary} onChange={onPrimary} testId="crm-keep-radio" />
+                          <Radio
+                            name={`primary-${cluster.key}`}
+                            value={record.id}
+                            checked={isPrimary}
+                            onChange={onPrimary}
+                            testId="crm-keep-radio"
+                          />
                           Keep this one
                         </label>
                         {!isPrimary ? (
@@ -281,13 +320,22 @@ function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, ch
                 )}
               >
                 {field.title}
-                {field.conflict ? <span className="mt-0.5 block text-2xs font-semibold text-warning-text">Differs</span> : null}
+                {field.conflict ? (
+                  <span className="mt-0.5 block text-2xs font-semibold text-warning-text">Differs</span>
+                ) : null}
               </th>
               {cluster.records.map((record) => {
                 const value = record.fields[field.key] ?? null;
                 const selectable = canEdit && field.conflict && value !== null && isActive(record);
                 return (
-                  <td key={record.id} className={cn(columnClass(record), 'border-b border-border-subtle', field.conflict && 'bg-warning-subtle/30')}>
+                  <td
+                    key={record.id}
+                    className={cn(
+                      columnClass(record),
+                      'border-b border-border-subtle',
+                      field.conflict && 'bg-warning-subtle/30',
+                    )}
+                  >
                     {selectable ? (
                       <label className="flex cursor-pointer items-start gap-2 text-fg">
                         <Radio
@@ -300,7 +348,9 @@ function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, ch
                         <span className="min-w-0 break-words">{value}</span>
                       </label>
                     ) : (
-                      <span className={cn('block break-words', value === null ? 'text-fg-muted' : 'text-fg')}>{value ?? 'None'}</span>
+                      <span className={cn('block break-words', value === null ? 'text-fg-muted' : 'text-fg')}>
+                        {value ?? 'None'}
+                      </span>
                     )}
                   </td>
                 );
@@ -308,7 +358,10 @@ function CompareTable({ cluster, kind, orgSlug, canEdit, primaryId, included, ch
             </tr>
           ))}
           <tr>
-            <th scope="row" className="sticky left-0 z-10 bg-panel px-4 py-2 text-left align-top text-xs font-medium text-fg-secondary">
+            <th
+              scope="row"
+              className="sticky left-0 z-10 bg-panel px-4 py-2 text-left align-top text-xs font-medium text-fg-secondary"
+            >
               Activity
             </th>
             {cluster.records.map((record) => (

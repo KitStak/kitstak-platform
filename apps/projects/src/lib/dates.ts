@@ -72,7 +72,11 @@ export function startOfWeekIso(value: IsoDate): IsoDate {
   return toIsoDate(date);
 }
 
-export function isOverdue(dueDate: IsoDate | null | undefined, done: boolean, today: IsoDate = todayIso()): boolean {
+export function isOverdue(
+  dueDate: IsoDate | null | undefined,
+  done: boolean,
+  today: IsoDate = todayIso(),
+): boolean {
   return Boolean(dueDate) && !done && (dueDate as string) < today;
 }
 
@@ -102,7 +106,9 @@ export function formatDue(dueDate: IsoDate, today: IsoDate = todayIso()): string
   if (delta === -1) return 'Yesterday';
   const date = parseIsoDate(dueDate);
   if (delta > 1 && delta < 7) return WEEKDAY.format(date);
-  return date.getFullYear() === parseIsoDate(today).getFullYear() ? SHORT.format(date) : SHORT_YEAR.format(date);
+  return date.getFullYear() === parseIsoDate(today).getFullYear()
+    ? SHORT.format(date)
+    : SHORT_YEAR.format(date);
 }
 
 /** "Mar 3 to Mar 14" style range label (no dashes in KitStak copy). */

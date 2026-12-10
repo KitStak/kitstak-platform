@@ -60,13 +60,34 @@ export interface InvoiceListFilter {
   readonly limit?: number;
 }
 
-export const listInvoices = scoped(async function listInvoices(ctx: DomainContext, filter: InvoiceListFilter): Promise<{ readonly rows: readonly InvoiceListRow[]; readonly counts: Readonly<Record<InvoiceTab, number>>; readonly today: string }> {
+export const listInvoices = scoped(async function listInvoices(
+  ctx: DomainContext,
+  filter: InvoiceListFilter,
+): Promise<{
+  readonly rows: readonly InvoiceListRow[];
+  readonly counts: Readonly<Record<InvoiceTab, number>>;
+  readonly today: string;
+}> {
   await requireRight(ctx, 'money:read');
   const today = await orgToday(ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
-  const search = q ? sql`and (i.number ilike ${`%${q}%`} or c.name ilike ${`%${q}%`} or i.po_number ilike ${`%${q}%`})` : sql``;
+  const search = q
+    ? sql`and (i.number ilike ${`%${q}%`} or c.name ilike ${`%${q}%`} or i.po_number ilike ${`%${q}%`})`
+    : sql``;
   const customer = filter.customerId ? sql`and i.customer_id = ${filter.customerId}::uuid` : sql``;
-  const result = await db.execute<{ id: string; kind: InvoiceKind; number: string | null; status: InvoiceStatus; customer_id: string; customer_name: string; issue_date: string; due_date: string | null; total: string; balance: string; source: string }>(
+  const result = await db.execute<{
+    id: string;
+    kind: InvoiceKind;
+    number: string | null;
+    status: InvoiceStatus;
+    customer_id: string;
+    customer_name: string;
+    issue_date: string;
+    due_date: string | null;
+    total: string;
+    balance: string;
+    source: string;
+  }>(
     sql`select i.id, i.kind, i.number, i.status, i.customer_id, c.name as customer_name, i.issue_date::text, i.due_date::text, i.total_cents::text as total,
                case when i.status = 'void' then '0' else i.balance_cents::text end as balance, i.source
           from ledger.invoices i join core.customers c on c.id = i.customer_id
@@ -85,7 +106,9 @@ export const listInvoices = scoped(async function listInvoices(ctx: DomainContex
             or t.tab = 'all')
          group by t.tab`,
   );
-  const counts = Object.fromEntries(INVOICE_TABS.map((tab) => [tab, countRows.rows.find((row) => row.tab === tab)?.n ?? 0])) as Record<InvoiceTab, number>;
+  const counts = Object.fromEntries(
+    INVOICE_TABS.map((tab) => [tab, countRows.rows.find((row) => row.tab === tab)?.n ?? 0]),
+  ) as Record<InvoiceTab, number>;
   const rows = result.rows.map((row): InvoiceListRow => {
     const open = row.kind === 'invoice' && (row.status === 'sent' || row.status === 'partially_paid');
     const daysPastDue = open && row.due_date ? daysBetween(row.due_date, today) : null;
@@ -158,15 +181,28 @@ export interface InvoiceDetail {
   readonly emails: readonly InvoiceEmailRow[];
   readonly entries: readonly InvoiceEntryRow[];
   readonly applications: readonly InvoiceApplicationRow[];
-  readonly creditNotes: readonly { readonly id: string; readonly number: string | null; readonly status: InvoiceStatus; readonly totalCents: string; readonly balanceCents: string }[];
+  readonly creditNotes: readonly {
+    readonly id: string;
+    readonly number: string | null;
+    readonly status: InvoiceStatus;
+    readonly totalCents: string;
+    readonly balanceCents: string;
+  }[];
   /** For a credit note: the customer's open invoices it may be applied to. */
-  readonly openInvoices: readonly { readonly id: string; readonly number: string; readonly balanceCents: string }[];
+  readonly openInvoices: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly balanceCents: string;
+  }[];
   readonly monthClosed: boolean;
   readonly linkViews: number;
 }
 
 /** One invoice by number or id (`/invoices/INV-1042`), or null when it is not in the workspace. */
-export const getInvoiceDetail = scoped(async function getInvoiceDetail(ctx: DomainContext, ref: string): Promise<InvoiceDetail | null> {
+export const getInvoiceDetail = scoped(async function getInvoiceDetail(
+  ctx: DomainContext,
+  ref: string,
+): Promise<InvoiceDetail | null> {
   await requireRight(ctx, 'money:read');
   const found = await findRecord(ctx, 'invoice', ref);
   if (!found) return null;
@@ -177,24 +213,57 @@ export const getInvoiceDetail = scoped(async function getInvoiceDetail(ctx: Doma
   if (!doc) return null;
   const today = await orgToday(ctx);
   const id = doc.id;
-  const zone = await db.execute<{ timezone: string }>(sql`select timezone from ledger.settings where org_id = ${ctx.orgId}::uuid`);
+  const zone = await db.execute<{ timezone: string }>(
+    sql`select timezone from ledger.settings where org_id = ${ctx.orgId}::uuid`,
+  );
   const [timeline, emails, entries, applications, credits, open, closed, views] = await Promise.all([
-    db.execute<{ id: string; at: string; verb: string; actor_name: string | null; actor_kind: string; before: unknown; after: unknown }>(
+    db.execute<{
+      id: string;
+      at: string;
+      verb: string;
+      actor_name: string | null;
+      actor_kind: string;
+      before: unknown;
+      after: unknown;
+    }>(
       sql`select a.id, a.created_at::text as at, a.verb, u.name as actor_name, a.actor_kind, a.before, a.after
             from ledger.activity a left join core."user" u on u.id = a.actor_id
            where a.org_id = ${ctx.orgId}::uuid and a.entity_id = ${id}::uuid order by a.created_at desc limit 100`,
     ),
-    db.execute<{ id: string; to: string[]; subject: string; status: 'queued' | 'sent' | 'failed'; provider: 'resend' | 'outbox' | null; attachments: EmailAttachmentMeta[]; error: string | null; created_at: string; sent_at: string | null }>(
+    db.execute<{
+      id: string;
+      to: string[];
+      subject: string;
+      status: 'queued' | 'sent' | 'failed';
+      provider: 'resend' | 'outbox' | null;
+      attachments: EmailAttachmentMeta[];
+      error: string | null;
+      created_at: string;
+      sent_at: string | null;
+    }>(
       sql`select id, "to", subject, status, provider, attachments, error, created_at::text, sent_at::text from ledger.emails
            where org_id = ${ctx.orgId}::uuid and entity_id = ${id}::uuid order by created_at desc`,
     ),
-    db.execute<{ id: string; number: string; entry_date: string; posting_seq: number; reverses: boolean; total: string }>(
+    db.execute<{
+      id: string;
+      number: string;
+      entry_date: string;
+      posting_seq: number;
+      reverses: boolean;
+      total: string;
+    }>(
       sql`select e.id, e.number, e.entry_date::text, e.posting_seq, e.reverses_entry_id is not null as reverses, coalesce(sum(l.debit_cents), 0)::text as total
             from ledger.journal_entries e left join ledger.journal_lines l on l.org_id = e.org_id and l.entry_id = e.id
            where e.org_id = ${ctx.orgId}::uuid and e.source_id = ${id}::uuid and e.source_type in ('invoice', 'credit_note')
            group by e.id order by e.posting_seq`,
     ),
-    db.execute<{ id: string; other_id: string; other_number: string | null; amount: string; applied_on: string }>(
+    db.execute<{
+      id: string;
+      other_id: string;
+      other_number: string | null;
+      amount: string;
+      applied_on: string;
+    }>(
       sql`select a.id, case when a.invoice_id = ${id}::uuid then a.credit_note_id else a.invoice_id end as other_id, o.number as other_number,
                  a.amount_cents::text as amount, a.applied_on::text
             from ledger.payment_applications a
@@ -216,7 +285,9 @@ export const getInvoiceDetail = scoped(async function getInvoiceDetail(ctx: Doma
     db.execute<{ closed: boolean }>(
       sql`select exists (select 1 from ledger.periods where org_id = ${ctx.orgId}::uuid and status = 'closed' and period_month = date_trunc('month', ${doc.issueDate}::date)::date) as closed`,
     ),
-    db.execute<{ n: number }>(sql`select count(*)::int as n from ledger.activity where org_id = ${ctx.orgId}::uuid and entity_id = ${id}::uuid and verb = 'invoice.viewed'`),
+    db.execute<{ n: number }>(
+      sql`select count(*)::int as n from ledger.activity where org_id = ${ctx.orgId}::uuid and entity_id = ${id}::uuid and verb = 'invoice.viewed'`,
+    ),
   ]);
   const open_ = doc.kind === 'invoice' && (doc.status === 'sent' || doc.status === 'partially_paid');
   return {
@@ -224,11 +295,48 @@ export const getInvoiceDetail = scoped(async function getInvoiceDetail(ctx: Doma
     today,
     timeZone: zone.rows[0]?.timezone ?? 'UTC',
     daysPastDue: open_ && doc.dueDate ? daysBetween(doc.dueDate, today) : null,
-    timeline: timeline.rows.map((row) => ({ id: row.id, at: row.at, verb: row.verb, actorName: row.actor_name, actorKind: row.actor_kind, before: row.before, after: row.after })),
-    emails: emails.rows.map((row) => ({ id: row.id, to: row.to, subject: row.subject, status: row.status, provider: row.provider, attachments: row.attachments ?? [], error: row.error, createdAt: row.created_at, sentAt: row.sent_at })),
-    entries: entries.rows.map((row) => ({ id: row.id, number: row.number, entryDate: row.entry_date, postingSeq: row.posting_seq, reverses: row.reverses, totalCents: row.total })),
-    applications: applications.rows.map((row) => ({ id: row.id, otherId: row.other_id, otherNumber: row.other_number, amountCents: row.amount, appliedOn: row.applied_on })),
-    creditNotes: credits.rows.map((row) => ({ id: row.id, number: row.number, status: row.status, totalCents: row.total, balanceCents: row.balance })),
+    timeline: timeline.rows.map((row) => ({
+      id: row.id,
+      at: row.at,
+      verb: row.verb,
+      actorName: row.actor_name,
+      actorKind: row.actor_kind,
+      before: row.before,
+      after: row.after,
+    })),
+    emails: emails.rows.map((row) => ({
+      id: row.id,
+      to: row.to,
+      subject: row.subject,
+      status: row.status,
+      provider: row.provider,
+      attachments: row.attachments ?? [],
+      error: row.error,
+      createdAt: row.created_at,
+      sentAt: row.sent_at,
+    })),
+    entries: entries.rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      entryDate: row.entry_date,
+      postingSeq: row.posting_seq,
+      reverses: row.reverses,
+      totalCents: row.total,
+    })),
+    applications: applications.rows.map((row) => ({
+      id: row.id,
+      otherId: row.other_id,
+      otherNumber: row.other_number,
+      amountCents: row.amount,
+      appliedOn: row.applied_on,
+    })),
+    creditNotes: credits.rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      status: row.status,
+      totalCents: row.total,
+      balanceCents: row.balance,
+    })),
     openInvoices: open.rows.map((row) => ({ id: row.id, number: row.number, balanceCents: row.balance })),
     monthClosed: closed.rows[0]?.closed ?? false,
     linkViews: views.rows[0]?.n ?? 0,
@@ -236,7 +344,10 @@ export const getInvoiceDetail = scoped(async function getInvoiceDetail(ctx: Doma
 });
 
 /** The document behind the PDF route, for a reader with `money:read`. */
-export const invoiceDocumentForReader = scoped(async function invoiceDocumentForReader(ctx: DomainContext, ref: string): Promise<InvoiceDocument> {
+export const invoiceDocumentForReader = scoped(async function invoiceDocumentForReader(
+  ctx: DomainContext,
+  ref: string,
+): Promise<InvoiceDocument> {
   await requireRight(ctx, 'money:read');
   const found = await findRecord(ctx, 'invoice', ref);
   if (!found) throw notFound('That invoice');
@@ -247,28 +358,66 @@ export const invoiceDocumentForReader = scoped(async function invoiceDocumentFor
 export const invoiceEditorLists = scoped(async function invoiceEditorLists(ctx: DomainContext) {
   await requireRight(ctx, 'money:read');
   const [customers, items, rates, terms, accounts] = await Promise.all([
-    db.execute<{ id: string; code: string; name: string; terms_id: string | null; default_tax_rate_id: string | null; tax_exempt: boolean | null; billing_emails: string[] | null }>(
+    db.execute<{
+      id: string;
+      code: string;
+      name: string;
+      terms_id: string | null;
+      default_tax_rate_id: string | null;
+      tax_exempt: boolean | null;
+      billing_emails: string[] | null;
+    }>(
       sql`select c.id, c.code, c.name, p.terms_id, p.default_tax_rate_id, p.tax_exempt, p.billing_emails from core.customers c
             left join ledger.customer_profiles p on p.org_id = c.org_id and p.customer_id = c.id
            where c.org_id = ${ctx.orgId}::uuid and c.deleted_at is null order by (c.status <> 'Active'), lower(c.name)`,
     ),
-    db.execute<{ id: string; code: string; name: string; default_price: string | null; account_id: string; tax_rate_id: string | null; unit_label: string | null }>(
+    db.execute<{
+      id: string;
+      code: string;
+      name: string;
+      default_price: string | null;
+      account_id: string;
+      tax_rate_id: string | null;
+      unit_label: string | null;
+    }>(
       sql`select id, code, name, default_price::text, account_id, tax_rate_id, unit_label from ledger.items where org_id = ${ctx.orgId}::uuid and active and archived_at is null order by lower(code)`,
     ),
     db.execute<{ id: string; name: string; rate_millionths: number }>(
       sql`select id, name, rate_millionths from ledger.tax_rates where org_id = ${ctx.orgId}::uuid and active and archived_at is null order by lower(name)`,
     ),
-    db.execute<{ id: string; name: string; is_default: boolean }>(sql`select id, name, is_default from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, lower(name)`),
+    db.execute<{ id: string; name: string; is_default: boolean }>(
+      sql`select id, name, is_default from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, lower(name)`,
+    ),
     db.execute<{ id: string; number: string; name: string; system_key: string | null }>(
       sql`select id, number, name, system_key from ledger.accounts where org_id = ${ctx.orgId}::uuid and type = 'revenue' and archived_at is null order by number`,
     ),
   ]);
   return {
-    customers: customers.rows.map((row) => ({ id: row.id, code: row.code, name: row.name, termsId: row.terms_id, defaultTaxRateId: row.default_tax_rate_id, taxExempt: row.tax_exempt ?? false, billingEmails: row.billing_emails ?? [] })),
-    items: items.rows.map((row) => ({ id: row.id, code: row.code, name: row.name, defaultPrice: row.default_price, accountId: row.account_id, taxRateId: row.tax_rate_id, unitLabel: row.unit_label })),
+    customers: customers.rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      termsId: row.terms_id,
+      defaultTaxRateId: row.default_tax_rate_id,
+      taxExempt: row.tax_exempt ?? false,
+      billingEmails: row.billing_emails ?? [],
+    })),
+    items: items.rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      defaultPrice: row.default_price,
+      accountId: row.account_id,
+      taxRateId: row.tax_rate_id,
+      unitLabel: row.unit_label,
+    })),
     rates: rates.rows.map((row) => ({ id: row.id, name: row.name, rateMillionths: row.rate_millionths })),
     terms: terms.rows.map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default })),
-    accounts: accounts.rows.map((row) => ({ id: row.id, label: `${row.number} ${row.name}`, isDefault: row.system_key === 'default_revenue' })),
+    accounts: accounts.rows.map((row) => ({
+      id: row.id,
+      label: `${row.number} ${row.name}`,
+      isDefault: row.system_key === 'default_revenue',
+    })),
   };
 });
 export type InvoiceEditorLists = Awaited<ReturnType<typeof invoiceEditorLists>>;

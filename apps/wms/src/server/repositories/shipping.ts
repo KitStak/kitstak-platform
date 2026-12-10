@@ -3,7 +3,6 @@
  * scoped facets for the filter builder, void (guarded) and reprint.
  */
 import { eq, sql, type SQL } from 'drizzle-orm';
-import { PDFDocument } from 'pdf-lib';
 import {
   SHIPMENT_FIELDS,
   SHIPMENT_SEARCH_FIELDS,
@@ -19,10 +18,12 @@ import { redactFor } from '@/server/auth/permissions';
 import { assertInScope, type Scope } from '@/server/auth/scope';
 import { recordUpdate } from '@/server/domain/change-log';
 import { shipping } from '@/server/domain';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import type { BulkResult, DomainCtx } from '@/server/domain/types';
 import { fileStore, type FileStore } from '@/server/files';
 import type { GridQuery } from '@/server/query/grid-query';
 import { compileGrid, inList, scopeSql, whereClause, type GridSpec } from './shipping-grid';
+import { mergeLabelBytes } from './label-files-merge';
 import * as schema from '@/server/db/schema';
 import { carrierCallMode } from '@/server/integrations/carriers/common';
 import { dbAll, dbGet, mapSeq, withWriteTx } from '@/server/db/sql';
@@ -145,7 +146,7 @@ const SELECT = sql.raw(`
   COALESCE((SELECT string_agg((p.sku || ' × ' || si.quantity)::text, ', ') FROM shipment_items si JOIN products p ON p.id = si.product_id WHERE si.shipment_id = s.id),
     (SELECT 'Order: ' || string_agg((p.sku || ' × ' || ol.quantity)::text, ', ') FROM order_lines ol JOIN products p ON p.id = ol.product_id WHERE ol.order_id = s.order_id)) AS products,
   s.label_created_at AS "labelCreatedAt", s.carrier_expected_delivery_at AS "carrierExpectedDeliveryAt",
-  s.carrier_code AS "carrierCode", s.carrier_connection_id AS "carrierConnectionId", s.carrier_service_id AS "carrierServiceId", cc.account_prefix AS "carrierPrefix", cc.setup_name AS "carrierSetupName",
+  s.carrier_code AS "carrierCode", s.carrier_connection_id AS "carrierConnectionId", s.carrier_service_id AS "carrierServiceId", cc.account_prefix AS "carrierPrefix", cc.setup_name AS "carrierSetupName", cc.provider AS "carrierProvider",
   s.service_name AS "serviceName", s.is_rate_shopped AS "isRateShopped", rp.name AS "rateShoppingName", s.rate AS rate,
   s.label_type AS "labelType", s.label_status AS "labelStatus", s.label_format AS "labelFormat", s.label_file_id AS "labelFileId",
   s.master_tracking_number AS "masterTrackingNumber", s.tracking_number AS "trackingNumber",
@@ -157,7 +158,8 @@ const SELECT = sql.raw(`
   s.scheduled_pickup_at AS "scheduledPickupAt", s.actual_pickup_at AS "actualPickupAt", ${PARENT_LP_EXPR} AS "parentLpNumber",
   s.external_reference AS "externalReference", s.package_seq AS "packageSeq", ${SYNCED_EXPR} AS "syncedToStore",
   ${HAS_ERROR_EXPR} AS "hasCarrierError", ${LAST_ERROR_EXPR} AS "lastCarrierError", ${TRACKING_STATUS_EXPR} AS "trackingStatus",
-  s.shipment_mail_sent_at AS "shipmentMailSentAt", s.delivery_mail_sent_at AS "deliveryMailSentAt",
+  s.shipment_mail_sent_at AS "shipmentMailSentAt", s.shipment_mail_status AS "shipmentMailStatus",
+  s.shipment_mail_note AS "shipmentMailNote", s.delivery_mail_sent_at AS "deliveryMailSentAt",
   (SELECT COUNT(*) FROM shipments s2 WHERE s2.order_id = s.order_id AND s2.master_tracking_number IS NOT DISTINCT FROM s.master_tracking_number AND s2.label_type = s.label_type) AS "packageCount",
   s.end_of_day_manifest_id AS "manifestId",
   (SELECT COUNT(*) FROM shipments s3 WHERE s.label_status = 'Active' AND s3.order_id = s.order_id AND s3.id <> s.id
@@ -179,6 +181,8 @@ type RawShipmentRow = Readonly<Record<string, unknown>> & {
   readonly shipCountry: string;
   readonly carrierCode: string;
   readonly carrierPrefix: string | null;
+  readonly carrierSetupName: string | null;
+  readonly carrierProvider: string | null;
   readonly isRateShopped: number;
   readonly allowSaturdayDelivery: number;
   readonly labelStatus: string;
@@ -197,6 +201,8 @@ export type ShipmentListRow = Readonly<Record<string, unknown>> & {
   readonly labelStatus: string;
   readonly customerAddress: string;
   readonly carrier: string;
+  /** Label bought on the KitStak Sandbox account: a test label (F-61). */
+  readonly isSandbox: boolean;
   readonly isRateShopped: boolean;
   readonly allowSaturdayDelivery: boolean;
   readonly syncedToStore: boolean;
@@ -219,6 +225,7 @@ export function formatAddress(parts: readonly (string | null | undefined)[]): st
 }
 
 function toRow(r: RawShipmentRow, auth: AuthContext | null, now: Date): ShipmentListRow {
+  const sandbox = r.carrierProvider === SANDBOX_PROVIDER;
   const row = {
     ...r,
     customerAddress: formatAddress([
@@ -229,7 +236,14 @@ function toRow(r: RawShipmentRow, auth: AuthContext | null, now: Date): Shipment
       r.shipZip,
       r.shipCountry,
     ]),
-    carrier: r.carrierPrefix ? `${r.carrierCode} - ${r.carrierPrefix}` : r.carrierCode,
+    // A sandbox label names its account ("BG-TEST Sandbox Carrier"), never a real carrier (F-61).
+    carrier:
+      sandbox && r.carrierSetupName
+        ? r.carrierSetupName
+        : r.carrierPrefix
+          ? `${r.carrierCode} - ${r.carrierPrefix}`
+          : r.carrierCode,
+    isSandbox: sandbox,
     isRateShopped: Boolean(r.isRateShopped),
     allowSaturdayDelivery: Boolean(r.allowSaturdayDelivery),
     syncedToStore: Boolean(r.syncedToStore),
@@ -579,23 +593,9 @@ export async function reprintShipments(
     row: r,
     ...(await store.read(db, r.labelFileId as string)),
   }));
-  const pdfs = files.filter((f) => f.record.mime === 'application/pdf');
-  if (pdfs.length > 0 && pdfs.length < files.length)
-    throw new AppError('VALIDATION', 'Select labels of one format (PDF or ZPL) to reprint together.');
-  let bytes: Uint8Array;
-  let format: 'PDF' | 'ZPL';
-  if (pdfs.length === files.length) {
-    const merged = await PDFDocument.create();
-    for (const f of files) {
-      const src = await PDFDocument.load(f.bytes);
-      for (const page of await merged.copyPages(src, src.getPageIndices())) merged.addPage(page);
-    }
-    bytes = await merged.save();
-    format = 'PDF';
-  } else {
-    bytes = new TextEncoder().encode(files.map((f) => f.bytes.toString('utf8')).join('\n'));
-    format = 'ZPL';
-  }
+  const { bytes, format } = await mergeLabelBytes(
+    files.map((f) => ({ mime: f.record.mime, bytes: new Uint8Array(f.bytes) })),
+  );
   return await withWriteTx(db, async (tx) => {
     const file = await store.store(tx, {
       name: `Labels reprint ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '')}.${format === 'PDF' ? 'pdf' : 'zpl'}`,

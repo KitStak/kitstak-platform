@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applySubscriberChange, MAX_EXPLICIT_SUBSCRIBERS } from '@/server/services/contracts/item-panel';
-import { UPLOAD_BASE_TIMEOUT_MS, UPLOAD_MAX_TIMEOUT_MS, UPLOAD_TIMEOUT_PER_MB_MS, uploadTimeoutFor } from '../hooks/use-upload-queue';
+import {
+  UPLOAD_BASE_TIMEOUT_MS,
+  UPLOAD_MAX_TIMEOUT_MS,
+  UPLOAD_TIMEOUT_PER_MB_MS,
+  uploadTimeoutFor,
+} from '../hooks/use-upload-queue';
 import { neighbors } from './item-order';
 
 describe('uploadTimeoutFor', () => {
@@ -18,7 +23,10 @@ describe('uploadTimeoutFor', () => {
 describe('applySubscriberChange', () => {
   it('adds and removes, with the latest choice winning', () => {
     const start = { added: ['a'], removed: ['b'] };
-    expect(applySubscriberChange(start, { add: ['b'], remove: ['a'] })).toEqual({ added: ['b'], removed: ['a'] });
+    expect(applySubscriberChange(start, { add: ['b'], remove: ['a'] })).toEqual({
+      added: ['b'],
+      removed: ['a'],
+    });
   });
   it('does not mutate the input', () => {
     const start = { added: ['a'], removed: [] as string[] };
@@ -27,7 +35,9 @@ describe('applySubscriberChange', () => {
   });
   it('caps each list', () => {
     const many = Array.from({ length: MAX_EXPLICIT_SUBSCRIBERS + 10 }, (_, index) => `u${index}`);
-    expect(applySubscriberChange({ added: [], removed: [] }, { add: many, remove: [] }).added).toHaveLength(MAX_EXPLICIT_SUBSCRIBERS);
+    expect(applySubscriberChange({ added: [], removed: [] }, { add: many, remove: [] }).added).toHaveLength(
+      MAX_EXPLICIT_SUBSCRIBERS,
+    );
   });
 });
 

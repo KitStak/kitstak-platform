@@ -6,7 +6,11 @@ import type { MeResponse } from '@/lib/types';
 
 /** The signed-in person, active org, memberships, Pulse role, money rights, module and integration flags. */
 export const GET = apiRoute(async ({ ctx, context }): Promise<MeResponse> => {
-  const [access, modules, integrations] = await Promise.all([pulseAccessFor(ctx), orgModuleFlags(ctx.orgId), integrationAvailability(ctx)]);
+  const [access, modules, integrations] = await Promise.all([
+    pulseAccessFor(ctx),
+    orgModuleFlags(ctx.orgId),
+    integrationAvailability(ctx),
+  ]);
   return {
     user: context.user,
     org: context.org,

@@ -29,7 +29,16 @@ export function DuplicatesPage() {
     >
       <div className="flex flex-col gap-5" data-testid="crm-duplicates">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Tabs value={kind} onValueChange={(value) => window.history.replaceState(null, '', value === 'contacts' ? pathname : `${pathname}?kind=${value}`)}>
+          <Tabs
+            value={kind}
+            onValueChange={(value) =>
+              window.history.replaceState(
+                null,
+                '',
+                value === 'contacts' ? pathname : `${pathname}?kind=${value}`,
+              )
+            }
+          >
             <TabsList>
               <TabsTrigger value="contacts">
                 <UserRound aria-hidden className="size-4" /> Contacts
@@ -42,23 +51,40 @@ export function DuplicatesPage() {
           {data?.board ? (
             <p className="text-sm text-fg-secondary" aria-live="polite">
               Scanned {plural(data.scanned, data.board.itemTerminology.toLowerCase())} on{' '}
-              <Link href={routes.board(org.slug, data.board.id)} className="rounded-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+              <Link
+                href={routes.board(org.slug, data.board.id)}
+                className="rounded-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              >
                 {data.board.name}
               </Link>
-              {data.dismissedCount > 0 ? ` · ${plural(data.dismissedCount, 'pair')} marked as not duplicates` : ''}
+              {data.dismissedCount > 0
+                ? ` · ${plural(data.dismissedCount, 'pair')} marked as not duplicates`
+                : ''}
             </p>
           ) : null}
         </div>
         {duplicates.isError && !data ? (
-          <ErrorBlock error={duplicates.error} title="Couldn’t scan for duplicates" onRetry={() => void duplicates.refetch()} />
+          <ErrorBlock
+            error={duplicates.error}
+            title="Couldn’t scan for duplicates"
+            onRetry={() => void duplicates.refetch()}
+          />
         ) : !data ? (
-          <div className="flex flex-col gap-4" aria-busy="true" aria-label="Scanning for duplicates" data-skeleton>
+          <div
+            className="flex flex-col gap-4"
+            aria-busy="true"
+            aria-label="Scanning for duplicates"
+            data-skeleton
+          >
             {[0, 1, 2].map((index) => (
               <Skeleton key={index} height={220} rounded="lg" />
             ))}
           </div>
         ) : !data.board ? (
-          <EmptyState title={`No ${kind} board`} description={`Create a ${kind === 'contacts' ? 'Contacts' : 'Accounts'} board from the CRM template to manage duplicates.`} />
+          <EmptyState
+            title={`No ${kind} board`}
+            description={`Create a ${kind === 'contacts' ? 'Contacts' : 'Accounts'} board from the CRM template to manage duplicates.`}
+          />
         ) : data.clusters.length === 0 ? (
           <EmptyState
             visual={
@@ -77,12 +103,21 @@ export function DuplicatesPage() {
   );
 }
 
-function ClusterList({ data, kind, orgSlug }: { readonly data: DuplicatesDto; readonly kind: DuplicateKind; readonly orgSlug: string }) {
+function ClusterList({
+  data,
+  kind,
+  orgSlug,
+}: {
+  readonly data: DuplicatesDto;
+  readonly kind: DuplicateKind;
+  readonly orgSlug: string;
+}) {
   const high = data.clusters.filter((cluster) => cluster.confidence === 'high').length;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-base text-fg">
-        <strong className="font-semibold">{plural(data.clusters.length, 'group')}</strong> of suspected duplicates
+        <strong className="font-semibold">{plural(data.clusters.length, 'group')}</strong> of suspected
+        duplicates
         {high > 0 ? <span className="text-fg-secondary"> · {high} high confidence</span> : null}
       </p>
       <ul className="flex flex-col gap-4">

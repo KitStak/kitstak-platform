@@ -12,10 +12,15 @@ interface Envelope<T> {
 }
 
 async function demoContext(request: APIRequestContext): Promise<{ orgId: string; boardId: string }> {
-  const me = (await (await request.get('/api/v1/me', { timeout: 90_000 })).json()) as Envelope<{ organizations: { id: string; slug: string }[] }>;
-  const org = me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
+  const me = (await (await request.get('/api/v1/me', { timeout: 90_000 })).json()) as Envelope<{
+    organizations: { id: string; slug: string }[];
+  }>;
+  const org =
+    me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
   if (!org) throw new Error('No organization for the demo admin');
-  const boards = (await (await request.get('/api/v1/boards', { headers: { 'x-org-id': org.id }, timeout: 90_000 })).json()) as Envelope<{ id: string; name: string }[]>;
+  const boards = (await (
+    await request.get('/api/v1/boards', { headers: { 'x-org-id': org.id }, timeout: 90_000 })
+  ).json()) as Envelope<{ id: string; name: string }[]>;
   const deals = boards.data.find((board) => board.name === 'Deals');
   if (!deals) throw new Error('Seeded Deals board not found');
   return { orgId: org.id, boardId: deals.id };
@@ -33,7 +38,11 @@ async function openView(page: Page, boardId: string, type: string) {
 test.describe('board views', () => {
   test.describe.configure({ timeout: 420_000, mode: 'serial' });
 
-  test('kanban: lanes with totals, drag a card to another lane and back', async ({ page, request, diagnostics }) => {
+  test('kanban: lanes with totals, drag a card to another lane and back', async ({
+    page,
+    request,
+    diagnostics,
+  }) => {
     const { boardId } = await demoContext(request);
     await openView(page, boardId, 'kanban');
     const lanes = page.getByTestId('kanban-lane');
@@ -65,11 +74,18 @@ test.describe('board views', () => {
 
     // Persisted after reload.
     await page.reload({ timeout: 150_000, waitUntil: 'domcontentloaded' });
-    await expect(page.locator(`[data-testid="kanban-lane"][data-lane-id="discovery"] [data-card-id="${cardId}"]`)).toBeVisible({ timeout: 60_000 });
+    await expect(
+      page.locator(`[data-testid="kanban-lane"][data-lane-id="discovery"] [data-card-id="${cardId}"]`),
+    ).toBeVisible({ timeout: 60_000 });
 
     // Move it back (keeps seed data stable).
-    await dragTo(page.locator(`[data-card-id="${cardId}"]`), page.locator('[data-testid="kanban-lane"][data-lane-id="lead"]'));
-    await expect(page.locator(`[data-testid="kanban-lane"][data-lane-id="lead"] [data-card-id="${cardId}"]`)).toBeVisible();
+    await dragTo(
+      page.locator(`[data-card-id="${cardId}"]`),
+      page.locator('[data-testid="kanban-lane"][data-lane-id="lead"]'),
+    );
+    await expect(
+      page.locator(`[data-testid="kanban-lane"][data-lane-id="lead"] [data-card-id="${cardId}"]`),
+    ).toBeVisible();
 
     // Settings popover opens with the divide-by control.
     await page.getByTestId('view-settings-trigger').click();
@@ -79,7 +95,11 @@ test.describe('board views', () => {
     expect(diagnostics.errors, 'console errors on kanban').toEqual([]);
   });
 
-  test('kanban: keyboard drag moves a card to the next lane; card menu moves it back', async ({ page, request, diagnostics }) => {
+  test('kanban: keyboard drag moves a card to the next lane; card menu moves it back', async ({
+    page,
+    request,
+    diagnostics,
+  }) => {
     const { boardId } = await demoContext(request);
     await openView(page, boardId, 'kanban');
     const lead = page.locator('[data-testid="kanban-lane"][data-lane-id="lead"]');
@@ -107,14 +127,19 @@ test.describe('board views', () => {
     expect(diagnostics.errors, 'console errors on kanban keyboard').toEqual([]);
   });
 
-  test('form builder: fast typing coalesces into one PATCH and keeps every character', async ({ page, request, diagnostics }) => {
+  test('form builder: fast typing coalesces into one PATCH and keeps every character', async ({
+    page,
+    request,
+    diagnostics,
+  }) => {
     const { boardId } = await demoContext(request);
     await openView(page, boardId, 'form');
     const title = page.getByTestId('form-title');
     const original = await title.inputValue();
     const patches: string[] = [];
     page.on('request', (req) => {
-      if (req.method() === 'PATCH' && /\/api\/v1\/views\//.test(req.url())) patches.push(req.postData() ?? '');
+      if (req.method() === 'PATCH' && /\/api\/v1\/views\//.test(req.url()))
+        patches.push(req.postData() ?? '');
     });
     const typed = 'Critic intake form';
     await title.fill('');
@@ -123,7 +148,9 @@ test.describe('board views', () => {
     await page.waitForTimeout(1200);
     expect(patches.length, 'debounced to a couple of PATCHes at most').toBeLessThanOrEqual(2);
     expect(patches.at(-1)).toContain(typed);
-    expect(patches.at(-1), 'server-owned keys are never sent').not.toMatch(/"(token|published|responseCount)"/);
+    expect(patches.at(-1), 'server-owned keys are never sent').not.toMatch(
+      /"(token|published|responseCount)"/,
+    );
     await page.reload({ timeout: 150_000, waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('form-title')).toHaveValue(typed, { timeout: 90_000 });
     await page.getByTestId('form-title').fill(original);
@@ -133,9 +160,17 @@ test.describe('board views', () => {
 
   test('form token cannot be forged through the view PATCH', async ({ page, request }) => {
     const { boardId, orgId } = await demoContext(request);
-    await page.goto('/dev/views/' + boardId + '?type=form', { timeout: 150_000, waitUntil: 'domcontentloaded' });
+    await page.goto('/dev/views/' + boardId + '?type=form', {
+      timeout: 150_000,
+      waitUntil: 'domcontentloaded',
+    });
     const origin = new URL(page.url()).origin;
-    const views = (await (await request.get(`/api/v1/boards/${boardId}/views`, { headers: { 'x-org-id': orgId }, timeout: 90_000 })).json()) as Envelope<{ id: string; type: string; config: { form?: { token?: string } } }[]>;
+    const views = (await (
+      await request.get(`/api/v1/boards/${boardId}/views`, {
+        headers: { 'x-org-id': orgId },
+        timeout: 90_000,
+      })
+    ).json()) as Envelope<{ id: string; type: string; config: { form?: { token?: string } } }[]>;
     const form = views.data.find((view) => view.type === 'form');
     expect(form).toBeTruthy();
     if (!form) return;
@@ -146,7 +181,9 @@ test.describe('board views', () => {
       data: { config: { form: { token: forged, published: true, responseCount: 0 } } },
     });
     expect(res.ok()).toBeTruthy();
-    const after = ((await res.json()) as Envelope<{ config: { form?: { token?: string } } }>).data.config.form?.token ?? null;
+    const after =
+      ((await res.json()) as Envelope<{ config: { form?: { token?: string } } }>).data.config.form?.token ??
+      null;
     expect(after).toBe(before);
     const anon = await request.get(`/api/v1/public-forms/${forged}`, { headers: { cookie: '' } });
     expect(anon.status()).toBe(404);
@@ -174,7 +211,11 @@ test.describe('board views', () => {
 
     await page.getByTestId('view-tab-chart').click();
     await expect(page.getByTestId('chart-view')).toBeVisible();
-    const bar = page.locator('[data-testid="chart-canvas"] .recharts-bar-rectangle path, [data-testid="chart-canvas"] .recharts-sector').first();
+    const bar = page
+      .locator(
+        '[data-testid="chart-canvas"] .recharts-bar-rectangle path, [data-testid="chart-canvas"] .recharts-sector',
+      )
+      .first();
     await expect(bar).toBeVisible({ timeout: 30_000 });
     await bar.click({ force: true });
     await expect(page.getByTestId('chart-drilldown')).toBeVisible();
@@ -182,7 +223,12 @@ test.describe('board views', () => {
     expect(diagnostics.errors, 'console errors on calendar/timeline/chart').toEqual([]);
   });
 
-  test('form: publish, submit publicly as a visitor, then clean up', async ({ page, request, browser, diagnostics }) => {
+  test('form: publish, submit publicly as a visitor, then clean up', async ({
+    page,
+    request,
+    browser,
+    diagnostics,
+  }) => {
     const { boardId, orgId } = await demoContext(request);
     await openView(page, boardId, 'form');
     await expect(page.getByTestId('form-outline')).toBeVisible();
@@ -208,17 +254,28 @@ test.describe('board views', () => {
     await expect(publicPage.getByTestId('form-success')).toBeVisible({ timeout: 30_000 });
     await visitor.close();
 
-    const items = (await (await request.get(`/api/v1/boards/${boardId}/items`, { params: { q: name }, headers: { 'x-org-id': orgId }, timeout: 90_000 })).json()) as Envelope<{ id: string; name: string }[]>;
+    const items = (await (
+      await request.get(`/api/v1/boards/${boardId}/items`, {
+        params: { q: name },
+        headers: { 'x-org-id': orgId },
+        timeout: 90_000,
+      })
+    ).json()) as Envelope<{ id: string; name: string }[]>;
     const created = items.data.find((entry) => entry.name === name);
     expect(created, 'public submission created an item').toBeTruthy();
-    if (created) await request.delete(`/api/v1/items/${created.id}`, { headers: { 'x-org-id': orgId, origin: new URL(page.url()).origin } });
+    if (created)
+      await request.delete(`/api/v1/items/${created.id}`, {
+        headers: { 'x-org-id': orgId, origin: new URL(page.url()).origin },
+      });
     expect(diagnostics.errors, 'console errors on form').toEqual([]);
   });
 
   test('files: gallery renders its empty or populated state', async ({ page, request, diagnostics }) => {
     const { boardId } = await demoContext(request);
     await openView(page, boardId, 'files');
-    await expect(page.getByTestId('files-grid').or(page.getByText('No files yet'))).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('files-grid').or(page.getByText('No files yet'))).toBeVisible({
+      timeout: 30_000,
+    });
     expect(diagnostics.errors, 'console errors on files').toEqual([]);
   });
 });

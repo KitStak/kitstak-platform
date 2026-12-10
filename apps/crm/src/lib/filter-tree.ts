@@ -154,7 +154,8 @@ export function resolveRelativeDate(preset: RelativeDatePreset, now: Date = new 
 }
 
 function numberOrNull(value: unknown): number | null {
-  const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  const parsed =
+    typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -203,7 +204,11 @@ function isGroup(value: TreeRule | CompiledGroup): value is CompiledGroup {
 }
 
 /** Normalize + compile a (possibly malformed) filter tree. */
-export function compileFilterTree(input: TreeGroup | null | undefined, now: Date = new Date(), depth = 0): CompiledGroup {
+export function compileFilterTree(
+  input: TreeGroup | null | undefined,
+  now: Date = new Date(),
+  depth = 0,
+): CompiledGroup {
   const conjunction = input?.conjunction === 'or' ? 'or' : 'and';
   const rules: TreeRule[] = [];
   const groups: CompiledGroup[] = [];

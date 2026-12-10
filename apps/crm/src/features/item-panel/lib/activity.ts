@@ -1,11 +1,12 @@
 /** Activity log shaping: day buckets, filters and human descriptions. Pure. */
 import type { ActivityDto, ColumnDto } from '@/server/services/contracts/dto';
+import type { WmsOrderActivityDto } from '@/server/services/wms-link-contracts';
 import { dayKey } from './format';
 
 export interface ActivityFilter {
   /** Column key, `'name'` for renames, or null for all. */
   readonly columnKey: string | null;
-  /** Actor user id, `'automation'`, or null for all. */
+  /** Actor user id, `'automation'`, `'warehouse'` (WMS orders only), or null for all. */
   readonly actorId: string | null;
 }
 
@@ -13,26 +14,69 @@ export const NO_FILTER: ActivityFilter = { columnKey: null, actorId: null };
 
 export function matchesFilter(entry: ActivityDto, filter: ActivityFilter): boolean {
   if (filter.columnKey && entry.columnKey !== filter.columnKey) return false;
+  if (filter.actorId === 'warehouse') return false;
   if (filter.actorId === 'automation') return entry.automationId !== null;
   if (filter.actorId && entry.actorId !== filter.actorId) return false;
   return true;
 }
 
-export interface ActivityDay {
+export interface ActivityDay<T = ActivityDto> {
   readonly key: string;
-  readonly entries: readonly ActivityDto[];
+  readonly entries: readonly T[];
 }
 
 /** Groups newest-first entries into local-day buckets, keeping order. */
-export function groupByDay(entries: readonly ActivityDto[]): ActivityDay[] {
-  const days: { key: string; entries: ActivityDto[] }[] = [];
+export function groupByDay<T = ActivityDto>(
+  entries: readonly T[],
+  timeOf: (entry: T) => string = (entry) => (entry as ActivityDto).createdAt,
+): ActivityDay<T>[] {
+  const days: { key: string; entries: T[] }[] = [];
   for (const entry of entries) {
-    const key = dayKey(entry.createdAt);
+    const key = dayKey(timeOf(entry));
     const last = days[days.length - 1];
     if (last && last.key === key) last.entries.push(entry);
     else days.push({ key, entries: [entry] });
   }
   return days;
+}
+
+/** One row of the item Activity log: a CRM change or a warehouse (WMS) order. */
+export type ActivityLogRow =
+  | { readonly type: 'activity'; readonly at: string; readonly entry: ActivityDto }
+  | { readonly type: 'warehouse'; readonly at: string; readonly order: WmsOrderActivityDto };
+
+/** Warehouse orders only show without a column filter, for everyone or for the Warehouse filter. */
+export function showsWarehouse(filter: ActivityFilter): boolean {
+  return filter.columnKey === null && (filter.actorId === null || filter.actorId === 'warehouse');
+}
+
+/**
+ * CRM changes (newest first) with warehouse orders (newest first) woven in by time. While older
+ * changes are still to load (`hasMore`), orders older than the oldest loaded change wait for them,
+ * so "Load older activity" never shows an order out of place.
+ */
+export function mergeWarehouseActivity(
+  entries: readonly ActivityDto[],
+  orders: readonly WmsOrderActivityDto[],
+  hasMore: boolean,
+): ActivityLogRow[] {
+  const oldest = entries[entries.length - 1]?.createdAt;
+  const shown = hasMore && oldest ? orders.filter((order) => order.at >= oldest) : orders;
+  const rows: ActivityLogRow[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < entries.length || j < shown.length) {
+    const entry = entries[i];
+    const order = shown[j];
+    if (entry && (!order || entry.createdAt >= order.at)) {
+      rows.push({ type: 'activity', at: entry.createdAt, entry });
+      i += 1;
+    } else if (order) {
+      rows.push({ type: 'warehouse', at: order.at, order });
+      j += 1;
+    }
+  }
+  return rows;
 }
 
 export interface ActorOption {
@@ -45,7 +89,11 @@ export function distinctActors(entries: readonly ActivityDto[]): ActorOption[] {
   const seen = new Map<string, ActorOption>();
   for (const entry of entries) {
     if (entry.actorId && !seen.has(entry.actorId)) {
-      seen.set(entry.actorId, { id: entry.actorId, name: entry.actorName ?? 'Unknown user', image: entry.actorImage });
+      seen.set(entry.actorId, {
+        id: entry.actorId,
+        name: entry.actorName ?? 'Unknown user',
+        image: entry.actorImage,
+      });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -112,7 +160,9 @@ export function describeActivity(
 /** Value-change entries render before → after with real cell displays. */
 export function isValueChange(entry: ActivityDto): boolean {
   return (
-    (entry.action === 'item.value_changed' || entry.action === 'item.status_changed' || entry.action === 'item.updated') &&
+    (entry.action === 'item.value_changed' ||
+      entry.action === 'item.status_changed' ||
+      entry.action === 'item.updated') &&
     entry.columnKey !== null
   );
 }

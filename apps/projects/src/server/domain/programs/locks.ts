@@ -29,7 +29,10 @@ export interface ProgramLocks {
 const pulseCache = new Map<string, { at: number; months: IsoMonth[]; applies: boolean }>();
 const PULSE_TTL_MS = 5_000;
 
-export async function pulseClosedMonths(ctx: DomainContext, executor: Executor = db): Promise<{ months: IsoMonth[]; applies: boolean }> {
+export async function pulseClosedMonths(
+  ctx: DomainContext,
+  executor: Executor = db,
+): Promise<{ months: IsoMonth[]; applies: boolean }> {
   const cached = pulseCache.get(ctx.orgId);
   if (cached && Date.now() - cached.at < PULSE_TTL_MS && executor === db) return cached;
   const result = await getClosedMonths(bridge(executor), ctx.orgId);
@@ -49,14 +52,21 @@ export function resetPulseLockCache(): void {
  * answer cannot change before the caller's writes commit (M9 under concurrency, 8.4). Callers
  * that touch several programs lock them all with `lockSettings` (sorted) before calling this.
  */
-export async function programLocks(ctx: DomainContext, program: Pick<Project, 'id' | 'key'>, executor: Executor = db): Promise<ProgramLocks> {
+export async function programLocks(
+  ctx: DomainContext,
+  program: Pick<Project, 'id' | 'key'>,
+  executor: Executor = db,
+): Promise<ProgramLocks> {
   if (executor !== db) await lockSettings(executor, [program.id], 'update');
   const [closes, settings, pulse] = await Promise.all([
     executor
       .select({ month: programCloses.month })
       .from(programCloses)
       .where(and(eq(programCloses.programId, program.id), isNull(programCloses.reopenedAt))),
-    executor.select({ lockedThrough: programSettings.lockedThrough }).from(programSettings).where(eq(programSettings.programId, program.id)),
+    executor
+      .select({ lockedThrough: programSettings.lockedThrough })
+      .from(programSettings)
+      .where(eq(programSettings.programId, program.id)),
     pulseClosedMonths(ctx, executor),
   ]);
   return {
@@ -82,35 +92,62 @@ export async function containerLocks(
 ): Promise<ProgramLocks> {
   if (container.programId) return programLocks(ctx, container.project, executor);
   const pulse = await pulseClosedMonths(ctx, executor);
-  return { programId: container.project.id, programKey: container.project.key, lockedThrough: null, programClosed: [], pulseClosed: pulse.months, pulseApplies: pulse.applies };
+  return {
+    programId: container.project.id,
+    programKey: container.project.key,
+    lockedThrough: null,
+    programClosed: [],
+    pulseClosed: pulse.months,
+    pulseApplies: pulse.applies,
+  };
 }
 
 /** Why a date is locked, or null when it is open. */
-export function lockReason(locks: ProgramLocks, date: IsoDate, options: { readonly goesToJob: boolean }): 'program' | 'pulse' | null {
+export function lockReason(
+  locks: ProgramLocks,
+  date: IsoDate,
+  options: { readonly goesToJob: boolean },
+): 'program' | 'pulse' | null {
   const month = monthOf(date);
   if (locks.programClosed.includes(month)) return 'program';
   if (options.goesToJob && locks.pulseClosed.includes(month)) return 'pulse';
   return null;
 }
 
-export function isLocked(locks: ProgramLocks, date: IsoDate, options: { readonly goesToJob: boolean }): boolean {
+export function isLocked(
+  locks: ProgramLocks,
+  date: IsoDate,
+  options: { readonly goesToJob: boolean },
+): boolean {
   return lockReason(locks, date, options) !== null;
 }
 
 export function lockMessage(locks: ProgramLocks, date: IsoDate, reason: 'program' | 'pulse'): string {
   const name = monthName(monthOf(date));
-  return reason === 'pulse' ? `${name} is closed in Pulse. Ask a Pulse admin to reopen it.` : `${name} is closed for ${locks.programKey}. An owner can reopen it.`;
+  return reason === 'pulse'
+    ? `${name} is closed in Pulse. Ask a Pulse admin to reopen it.`
+    : `${name} is closed for ${locks.programKey}. An owner can reopen it.`;
 }
 
 /** Throws LOCKED with the exact message when `date` is locked. */
-export function assertOpen(locks: ProgramLocks, date: IsoDate, options: { readonly goesToJob: boolean }): void {
+export function assertOpen(
+  locks: ProgramLocks,
+  date: IsoDate,
+  options: { readonly goesToJob: boolean },
+): void {
   const reason = lockReason(locks, date, options);
   if (reason) throw locked(lockMessage(locks, date, reason));
 }
 
 /** The latest locked day of the program (either kind), for "locked through" chips. */
-export function lastLockedDay(locks: ProgramLocks, options: { readonly goesToJob: boolean }): { through: IsoDate; reason: 'program' | 'pulse' } | null {
-  const months = [...locks.programClosed.map((m) => ({ m, reason: 'program' as const })), ...(options.goesToJob ? locks.pulseClosed.map((m) => ({ m, reason: 'pulse' as const })) : [])];
+export function lastLockedDay(
+  locks: ProgramLocks,
+  options: { readonly goesToJob: boolean },
+): { through: IsoDate; reason: 'program' | 'pulse' } | null {
+  const months = [
+    ...locks.programClosed.map((m) => ({ m, reason: 'program' as const })),
+    ...(options.goesToJob ? locks.pulseClosed.map((m) => ({ m, reason: 'pulse' as const })) : []),
+  ];
   if (months.length === 0) return null;
   const latest = months.sort((a, b) => (a.m < b.m ? -1 : 1)).at(-1)!;
   const [y, mo] = latest.m.split('-').map(Number) as [number, number];

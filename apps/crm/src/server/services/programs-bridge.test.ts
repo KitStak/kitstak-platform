@@ -36,7 +36,14 @@ function ctx(roles: readonly string[] = ['member']) {
 
 function dealItem(overrides: Record<string, unknown> = {}) {
   return {
-    item: { id: DEAL, name: 'Gripwell Safety Supply · Glove kitting program', parentItemId: null, deletedAt: null, archivedAt: null, ...overrides },
+    item: {
+      id: DEAL,
+      name: 'Gripwell Safety Supply · Glove kitting program',
+      parentItemId: null,
+      deletedAt: null,
+      archivedAt: null,
+      ...overrides,
+    },
     board: { id: 'b1', kind: 'deals' },
   };
 }
@@ -52,7 +59,15 @@ const PROGRAM = {
   unit: { singular: 'kit', plural: 'kits' },
   customerName: 'Gripwell Safety Supply',
   moneyHidden: false,
-  month: { month: '2026-11', units: '14172.000', revenueCents: '2997040', forecastCents: '3370840', forecastMethod: 'planned', targetBp: 10534, targetCents: '3200000' },
+  month: {
+    month: '2026-11',
+    units: '14172.000',
+    revenueCents: '2997040',
+    forecastCents: '3370840',
+    forecastMethod: 'planned',
+    targetBp: 10534,
+    targetCents: '3200000',
+  },
   today: { date: '2026-11-25', builds: 8, done: 5 },
   cardSummary: '$1.95 per kit · $1,500 monthly · $30,000 minimum',
   deal: { valueCents: '38640000', termMonths: 12, onTrackForCents: '39024400' },
@@ -64,7 +79,13 @@ describe('getItemPrograms', () => {
   beforeEach(() => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     mocks.requireItem.mockResolvedValue(dealItem());
-    mocks.dealFacts.mockResolvedValue({ valueCents: BigInt(38640000), currency: 'USD', won: true, accountName: 'Gripwell Safety Supply', rates: { termMonths: 12 } });
+    mocks.dealFacts.mockResolvedValue({
+      valueCents: BigInt(38640000),
+      currency: 'USD',
+      won: true,
+      accountName: 'Gripwell Safety Supply',
+      rates: { termMonths: 12 },
+    });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -72,10 +93,17 @@ describe('getItemPrograms', () => {
   });
 
   it('hides the tab when Projects is not licensed, and offers the add link only to admins', async () => {
-    mocks.hasModule.mockImplementation(async (_db: unknown, _org: string, module: string) => module !== 'projects');
+    mocks.hasModule.mockImplementation(
+      async (_db: unknown, _org: string, module: string) => module !== 'projects',
+    );
     const { getItemPrograms } = await import('./programs-bridge');
     const member = await getItemPrograms(ctx(['member']), DEAL);
-    expect(member).toMatchObject({ available: false, reason: 'not_licensed', addProjectsUrl: null, programs: [] });
+    expect(member).toMatchObject({
+      available: false,
+      reason: 'not_licensed',
+      addProjectsUrl: null,
+      programs: [],
+    });
     const admin = await getItemPrograms(ctx(['admin']), DEAL);
     expect(admin.reason).toBe('not_licensed');
     expect(admin.addProjectsUrl).toMatch(/\/billing$/);
@@ -90,7 +118,13 @@ describe('getItemPrograms', () => {
     expect(result.available).toBe(true);
     expect(result.kind).toBe('deal');
     expect(result.programs).toHaveLength(1);
-    expect(result.deal).toEqual({ valueCents: '38640000', currency: 'USD', won: true, accountName: 'Gripwell Safety Supply', termMonths: 12 });
+    expect(result.deal).toEqual({
+      valueCents: '38640000',
+      currency: 'USD',
+      won: true,
+      accountName: 'Gripwell Safety Supply',
+      termMonths: 12,
+    });
     expect(result.createProgramUrl).toContain(`/programs/new?crmItem=${DEAL}`);
     const targets = mocks.listLinkedPrograms.mock.calls[0]?.[2];
     expect(targets).toEqual([
@@ -105,7 +139,10 @@ describe('getItemPrograms', () => {
     const { getItemPrograms } = await import('./programs-bridge');
     mocks.requireItem.mockResolvedValue(dealItem({ archivedAt: new Date() }));
     expect((await getItemPrograms(ctx(), DEAL)).createProgramUrl).toBeNull();
-    mocks.requireItem.mockResolvedValue({ item: { id: DEAL, name: 'Task', parentItemId: null }, board: { id: 'b2', kind: 'custom' } });
+    mocks.requireItem.mockResolvedValue({
+      item: { id: DEAL, name: 'Task', parentItemId: null },
+      board: { id: 'b2', kind: 'custom' },
+    });
     expect((await getItemPrograms(ctx(), DEAL)).reason).toBe('not_applicable');
     mocks.requireItem.mockResolvedValue(dealItem({ parentItemId: 'parent' }));
     expect((await getItemPrograms(ctx(), DEAL)).reason).toBe('not_applicable');

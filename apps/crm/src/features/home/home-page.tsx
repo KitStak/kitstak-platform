@@ -5,11 +5,11 @@
  * due this week, the updates feed) with a rail of inbox, favorites and templates.
  * One aggregate request (`/shell/home`) feeds the main column.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Upload } from 'lucide-react';
 import { DashColumns, DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
-import { useGreeting } from '@kitstak/ui/text';
+import { useGreeting, useTodayLabel } from '@kitstak/ui/text';
 import { Button, cn } from '@/components/ui';
 import { useShellHome, useWorkspaces } from '@/features/shell/api';
 import { useCan, useOrg } from '@/features/shell/org-context';
@@ -18,6 +18,7 @@ import { routes } from '@/features/shell/routes';
 import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { weekWindow } from '@/server/services/shell-home-model';
+import { showWorkSection } from './format';
 import { FavoritesCard, InboxPreview, TemplatesRail, useRailCards } from './home-rail';
 import { MyWorkSection, RecentSection, UpdatesSection } from './home-sections';
 import { SetupGuideCard } from './setup-guide-card';
@@ -88,10 +89,8 @@ export function HomePage() {
   const workspaceId = useActiveWorkspaceId();
   const firstName = user.name.split(' ')[0] ?? user.name;
   const greeting = useGreeting();
-  const dateLine = useMemo(
-    () => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
-    [],
-  );
+  // Decided in the browser only, in the account's saved zone or the browser's (F-69): the server is UTC.
+  const dateLine = useTodayLabel(user.timeZone);
   // Loading until this page is live, so the first browser pass matches the server's placeholders.
   const hydrated = useHydrated();
   const loading = !hydrated || home.isPending;
@@ -102,9 +101,7 @@ export function HomePage() {
       <DashboardFrame app="crm">
         <DashboardHeader
           eyebrow={
-            <span suppressHydrationWarning>
-              {dateLine} · {org.name}
-            </span>
+            <span data-testid="home-date-line">{dateLine ? `${dateLine} · ${org.name}` : org.name}</span>
           }
           title={
             <span
@@ -119,11 +116,17 @@ export function HomePage() {
 
         {role === 'guest' ? (
           // A guest sets nothing up: no "Getting started" steps they cannot do (billing review round 5).
-          <p className="rounded-xl border border-border-subtle bg-panel px-4 py-3 text-sm text-fg-secondary" data-testid="home-guest-note">
+          <p
+            className="rounded-xl border border-border-subtle bg-panel px-4 py-3 text-sm text-fg-secondary"
+            data-testid="home-guest-note"
+          >
             You are a guest. You see what your team adds you to.
           </p>
         ) : (
-          <SetupGuideCard workspaceId={workspaceId} />
+          // Suspense: the card reads ?guide=open (useSearchParams).
+          <Suspense fallback={null}>
+            <SetupGuideCard workspaceId={workspaceId} />
+          </Suspense>
         )}
 
         <RecentSection
@@ -136,13 +139,20 @@ export function HomePage() {
         <DashColumns
           main={
             <>
-              <MyWorkSection
-                work={home.data?.work ?? []}
-                today={window.today}
-                loading={loading}
-                error={home.isError}
-                onRetry={() => void home.refetch()}
-              />
+              {showWorkSection({
+                loading,
+                error: home.isError,
+                workCount: home.data?.work.length ?? 0,
+                updateCount: home.data?.updates.length ?? 0,
+              }) ? (
+                <MyWorkSection
+                  work={home.data?.work ?? []}
+                  today={window.today}
+                  loading={loading}
+                  error={home.isError}
+                  onRetry={() => void home.refetch()}
+                />
+              ) : null}
               <UpdatesSection
                 updates={home.data?.updates ?? []}
                 loading={loading}
@@ -153,7 +163,10 @@ export function HomePage() {
           }
           rail={
             rail.inbox || rail.favorites || rail.templates ? (
-              <aside aria-label="Inbox, favorites and templates" className="flex min-w-0 flex-col gap-[var(--dash-gap)]">
+              <aside
+                aria-label="Inbox, favorites and templates"
+                className="flex min-w-0 flex-col gap-[var(--dash-gap)]"
+              >
                 {rail.inbox ? <InboxPreview /> : null}
                 {rail.favorites ? <FavoritesCard /> : null}
                 {rail.templates ? <TemplatesRail workspaceId={workspaceId} /> : null}

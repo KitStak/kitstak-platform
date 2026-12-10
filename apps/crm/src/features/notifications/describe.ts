@@ -283,7 +283,10 @@ export function clusterSimilar<T extends NotificationDto>(entries: readonly T[])
 }
 
 /** Feed rows a mark-all affects locally (mirrors the server's scope, actor name included). */
-export function inScope(entry: NotificationDto, input: { readonly boardId?: string; readonly q?: string }): boolean {
+export function inScope(
+  entry: NotificationDto,
+  input: { readonly boardId?: string; readonly q?: string },
+): boolean {
   if (input.boardId && entry.boardId !== input.boardId) return false;
   if (input.q) {
     const q = input.q.toLowerCase();

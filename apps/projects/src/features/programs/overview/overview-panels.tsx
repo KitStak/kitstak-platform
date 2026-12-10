@@ -9,18 +9,53 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Briefcase, CalendarPlus, CheckCircle2, ClipboardPen, FileSpreadsheet, FileText, Plus, Receipt, RefreshCcw, TriangleAlert } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Briefcase,
+  CalendarPlus,
+  CheckCircle2,
+  ClipboardPen,
+  FileSpreadsheet,
+  FileText,
+  Plus,
+  Receipt,
+  RefreshCcw,
+  TriangleAlert,
+} from 'lucide-react';
 import { formatCents, formatMarginBp, formatUnitPrice, shortDate, unitLabel } from '@kitstak/programs-engine';
-import { Badge, Button, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, buttonVariants } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tooltip,
+  buttonVariants,
+} from '@/components/ui';
 import { PersonAvatar, StatusIcon } from '@/components/pm';
 import { Panel } from '@/components/layout/page';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useProjectUpdates } from '@/lib/hooks/use-data';
-import { useProgramActivity, useProgramBuilds, useProgramLinks, useProgramPulse } from '@/lib/hooks/use-programs';
+import {
+  useProgramActivity,
+  useProgramBuilds,
+  useProgramLinks,
+  useProgramPulse,
+} from '@/lib/hooks/use-programs';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
-import type { CardVersionDTO, LinkedWorkDTO, ProgramSummaryDTO, PulseParityDTO, RunDTO, TodayDTO, UnitLabel } from '@/lib/program-types';
+import type {
+  CardVersionDTO,
+  LinkedWorkDTO,
+  ProgramSummaryDTO,
+  PulseParityDTO,
+  RunDTO,
+  TodayDTO,
+  UnitLabel,
+} from '@/lib/program-types';
 import { describeActivity } from '@/lib/activity-text';
 import { usePeopleMap } from '@/lib/hooks/use-people';
 import { postProgramUpdateAction } from '@/server/actions/programs';
@@ -35,13 +70,27 @@ import { statementFileHref, statementHref } from '../frame/program-menu';
 import { useProgramOverlays } from '../overlays/overlay-params';
 import { RunMenu } from '../builds/run-menu';
 import { AdjustmentDialog } from '../adjustments/adjustment-dialog';
-import { CHARGE_GROUP_ORDER, groupLabel, variantColorMap, weekdayDate, type ChargeGroup } from './overview-model';
+import {
+  CHARGE_GROUP_ORDER,
+  groupLabel,
+  variantColorMap,
+  weekdayDate,
+  type ChargeGroup,
+} from './overview-model';
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Today's run                                                                                    */
 /* ---------------------------------------------------------------------------------------------- */
 
-function RunBlock({ run, unit, builds }: { readonly run: RunDTO; readonly unit: UnitLabel; readonly builds: ReturnType<typeof useProgramBuilds> }) {
+function RunBlock({
+  run,
+  unit,
+  builds,
+}: {
+  readonly run: RunDTO;
+  readonly unit: UnitLabel;
+  readonly builds: ReturnType<typeof useProgramBuilds>;
+}) {
   const { statusById, today, variants } = useCurrentProgram();
   const drawer = useTaskDrawer();
   const colors = useMemo(() => variantColorMap(variants), [variants]);
@@ -50,16 +99,28 @@ function RunBlock({ run, unit, builds }: { readonly run: RunDTO; readonly unit: 
     const order = new Map(variants.map((variant, index) => [variant.id, index]));
     return (builds.data?.items ?? [])
       .filter((item) => item.build.runId === run.id)
-      .sort((a, b) => (order.get(a.build.variantId ?? '') ?? 999) - (order.get(b.build.variantId ?? '') ?? 999) || a.key.localeCompare(b.key, 'en', { numeric: true }));
+      .sort(
+        (a, b) =>
+          (order.get(a.build.variantId ?? '') ?? 999) - (order.get(b.build.variantId ?? '') ?? 999) ||
+          a.key.localeCompare(b.key, 'en', { numeric: true }),
+      );
   }, [builds.data, run.id, variants]);
   return (
     <div className="flex flex-col" data-testid="today-run">
       <div className="flex items-center gap-2.5 px-4 py-2.5">
-        <RunRing done={run.done} total={run.builds - run.cancelled} size={28} label={doneOfText(run.done, run.builds - run.cancelled)} />
+        <RunRing
+          done={run.done}
+          total={run.builds - run.cancelled}
+          size={28}
+          label={doneOfText(run.done, run.builds - run.cancelled)}
+        />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-fg">{run.scheduleId ? run.name : 'Unscheduled'}</p>
+          <p className="truncate text-sm font-semibold text-fg">
+            {run.scheduleId ? run.name : 'Unscheduled'}
+          </p>
           <p className="truncate text-xs text-fg-muted tabular-nums">
-            {qtyOfText(run.builtUnits, run.plannedUnits, unit)} · {doneOfText(run.done, run.builds - run.cancelled)}
+            {qtyOfText(run.builtUnits, run.plannedUnits, unit)} ·{' '}
+            {doneOfText(run.done, run.builds - run.cancelled)}
           </p>
         </div>
         <RunMenu run={run} />
@@ -86,17 +147,36 @@ function RunBlock({ run, unit, builds }: { readonly run: RunDTO; readonly unit: 
                     <span className="flex min-w-0 items-center gap-1.5">
                       {item.build.variantName ? (
                         <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-sunken px-2 text-2xs font-medium text-fg">
-                          <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: colors.get(item.build.variantId ?? '') ?? 'var(--label-gray)' }} />
+                          <span
+                            aria-hidden
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{
+                              background: colors.get(item.build.variantId ?? '') ?? 'var(--label-gray)',
+                            }}
+                          />
                           <span className="min-w-0 truncate">{item.build.variantName}</span>
                         </span>
                       ) : (
                         <span className="truncate text-sm text-fg">{item.title}</span>
                       )}
-                      {over > 0 ? <Badge tone="warning">{`${unitLabel(String(over), unit)} over`}</Badge> : null}
+                      {over > 0 ? (
+                        <Badge tone="warning">{`${unitLabel(String(over), unit)} over`}</Badge>
+                      ) : null}
                       {item.build.locked && run.date < today ? <Badge tone="neutral">Locked</Badge> : null}
                     </span>
-                    <QtyProgress built={item.build.builtQty} planned={item.build.plannedQty} unit={unit} className="col-span-2 col-start-2 sm:col-span-1 sm:col-start-auto sm:justify-self-end" />
-                    <span className="row-start-1 col-start-3 sm:col-start-auto sm:row-start-auto">{item.assigneeId ? <PersonAvatar userId={item.assigneeId} size="xs" /> : <span className="inline-block size-5" />}</span>
+                    <QtyProgress
+                      built={item.build.builtQty}
+                      planned={item.build.plannedQty}
+                      unit={unit}
+                      className="col-span-2 col-start-2 sm:col-span-1 sm:col-start-auto sm:justify-self-end"
+                    />
+                    <span className="row-start-1 col-start-3 sm:col-start-auto sm:row-start-auto">
+                      {item.assigneeId ? (
+                        <PersonAvatar userId={item.assigneeId} size="xs" />
+                      ) : (
+                        <span className="inline-block size-5" />
+                      )}
+                    </span>
                   </button>
                 </li>
               );
@@ -110,14 +190,26 @@ export function TodayRunPanel({ today }: { readonly today: TodayDTO }) {
   const { key, unit, capabilities, program } = useCurrentProgram();
   const overlays = useProgramOverlays();
   // One builds read for the whole day, shared by every run block (not one request per run).
-  const builds = useProgramBuilds(key, { from: today.date, to: today.date, limit: 500 }, { enabled: today.runs.length > 0 });
+  const builds = useProgramBuilds(
+    key,
+    { from: today.date, to: today.date, limit: 500 },
+    { enabled: today.runs.length > 0 },
+  );
   return (
-    <section id="today" className="rounded-xl border border-border-subtle bg-panel shadow-xs" aria-label="Today's run">
+    <section
+      id="today"
+      className="rounded-xl border border-border-subtle bg-panel shadow-xs"
+      aria-label="Today's run"
+    >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
         <h2 className="text-base font-semibold text-fg">Today · {weekdayDate(today.date)}</h2>
         <div className="flex items-center gap-1.5">
           {capabilities.canPlan ? (
-            <Button size="sm" variant="ghost" onClick={() => overlays.openPlanner('day', program.calendar.nextWorkDay)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => overlays.openPlanner('day', program.calendar.nextWorkDay)}
+            >
               <CalendarPlus aria-hidden />
               Plan tomorrow
             </Button>
@@ -133,9 +225,18 @@ export function TodayRunPanel({ today }: { readonly today: TodayDTO }) {
       {today.runs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
           <p className="text-sm font-medium text-fg">No builds today</p>
-          <p className="text-xs text-fg-muted">{today.isWorkDay ? 'Plan builds for today, or let a schedule make them.' : 'Today is not a work day for this program.'}</p>
+          <p className="text-xs text-fg-muted">
+            {today.isWorkDay
+              ? 'Plan builds for today, or let a schedule make them.'
+              : 'Today is not a work day for this program.'}
+          </p>
           {capabilities.canPlan ? (
-            <Button size="sm" variant="secondary" className="mt-1" onClick={() => overlays.openPlanner('day', today.date)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-1"
+              onClick={() => overlays.openPlanner('day', today.date)}
+            >
               Plan builds
             </Button>
           ) : null}
@@ -156,15 +257,24 @@ export function TodayRunPanel({ today }: { readonly today: TodayDTO }) {
 /* ---------------------------------------------------------------------------------------------- */
 
 /** Compact line texts: "$1.95 per kit", "Size is XL: add $0.25", "$1,500.00 monthly fee". */
-export function versionLineTexts(version: CardVersionDTO, unit: UnitLabel, variantName: (id: string) => string | null): string[] {
+export function versionLineTexts(
+  version: CardVersionDTO,
+  unit: UnitLabel,
+  variantName: (id: string) => string | null,
+): string[] {
   const texts: string[] = [];
   for (const line of [...version.lines].sort((a, b) => a.position - b.position)) {
-    if (line.kind === 'per_unit' && line.variantId === null) texts.push(`${formatUnitPrice(line.unitPrice)} per ${unit.singular}`);
-    else if (line.kind === 'per_unit' && line.ruleId === null && line.variantId) texts.push(`${variantName(line.variantId) ?? 'Variant'}: ${formatUnitPrice(line.unitPrice)}`);
-    else if (line.kind === 'per_order') texts.push(`${formatCents(line.amountCents, { cents: true })} per batch`);
+    if (line.kind === 'per_unit' && line.variantId === null)
+      texts.push(`${formatUnitPrice(line.unitPrice)} per ${unit.singular}`);
+    else if (line.kind === 'per_unit' && line.ruleId === null && line.variantId)
+      texts.push(`${variantName(line.variantId) ?? 'Variant'}: ${formatUnitPrice(line.unitPrice)}`);
+    else if (line.kind === 'per_order')
+      texts.push(`${formatCents(line.amountCents, { cents: true })} per batch`);
     else if (line.kind === 'per_hour') texts.push(`${formatCents(line.rateCents, { cents: true })} an hour`);
-    else if (line.kind === 'flat_monthly') texts.push(`${formatCents(line.amountCents, { cents: true })} monthly fee`);
-    else if (line.kind === 'monthly_minimum') texts.push(`${formatCents(line.amountCents, { cents: true })} monthly minimum`);
+    else if (line.kind === 'flat_monthly')
+      texts.push(`${formatCents(line.amountCents, { cents: true })} monthly fee`);
+    else if (line.kind === 'monthly_minimum')
+      texts.push(`${formatCents(line.amountCents, { cents: true })} monthly minimum`);
   }
   const fixedAt = texts.findIndex((text) => text.endsWith('monthly fee') || text.endsWith('monthly minimum'));
   const rules = version.rules.map((rule) => rule.text);
@@ -177,15 +287,24 @@ export function PriceCardPanel() {
   const router = useRouter();
   const current = program.currentVersion;
   const next = program.nextVersion;
-  const lines = current && !moneyHidden ? versionLineTexts(current, unit, (id) => variantById.get(id)?.name ?? null) : [];
+  const lines =
+    current && !moneyHidden ? versionLineTexts(current, unit, (id) => variantById.get(id)?.name ?? null) : [];
   return (
     <Panel
       title="Price card"
-      action={current?.number ? <Badge tone="success">{`v${current.number} · since ${shortDate(current.effectiveFrom)}`}</Badge> : null}
+      action={
+        current?.number ? (
+          <Badge tone="success">{`v${current.number} · since ${shortDate(current.effectiveFrom)}`}</Badge>
+        ) : null
+      }
     >
       {!current ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-fg-secondary">{next?.number ? `v${next.number} starts ${shortDate(next.effectiveFrom)}. Until then output has no price.` : 'No price card yet. Output is logged, but it earns nothing until a card is in force.'}</p>
+          <p className="text-sm text-fg-secondary">
+            {next?.number
+              ? `v${next.number} starts ${shortDate(next.effectiveFrom)}. Until then output has no price.`
+              : 'No price card yet. Output is logged, but it earns nothing until a card is in force.'}
+          </p>
         </div>
       ) : moneyHidden ? (
         <p className="text-sm text-fg-muted">Money is hidden for your role.</p>
@@ -200,16 +319,32 @@ export function PriceCardPanel() {
         </ul>
       )}
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {next?.number && current ? <Badge tone="info">{`v${next.number} starts ${shortDate(next.effectiveFrom)}`}</Badge> : null}
-        {program.pendingRateChanges ? <Badge tone="warning">{`${program.pendingRateChanges.count} rate ${program.pendingRateChanges.count === 1 ? 'change' : 'changes'} waiting`}</Badge> : null}
-        {program.draftsCount > 0 && !program.pendingRateChanges ? <Badge tone="neutral">{program.draftsCount === 1 ? '1 draft' : `${program.draftsCount} drafts`}</Badge> : null}
+        {next?.number && current ? (
+          <Badge tone="info">{`v${next.number} starts ${shortDate(next.effectiveFrom)}`}</Badge>
+        ) : null}
+        {program.pendingRateChanges ? (
+          <Badge tone="warning">{`${program.pendingRateChanges.count} rate ${program.pendingRateChanges.count === 1 ? 'change' : 'changes'} waiting`}</Badge>
+        ) : null}
+        {program.draftsCount > 0 && !program.pendingRateChanges ? (
+          <Badge tone="neutral">
+            {program.draftsCount === 1 ? '1 draft' : `${program.draftsCount} drafts`}
+          </Badge>
+        ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-        <Button size="sm" variant="secondary" onClick={() => router.push(routes.programTab(key, 'price-card'))}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => router.push(routes.programTab(key, 'price-card'))}
+        >
           Open price card
         </Button>
         {capabilities.canPropose ? (
-          <Button size="sm" variant="ghost" onClick={() => router.push(`${routes.programTab(key, 'price-card')}?new=1`)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => router.push(`${routes.programTab(key, 'price-card')}?new=1`)}
+          >
             <Plus aria-hidden />
             New version
           </Button>
@@ -237,7 +372,9 @@ export function StatementPanel({ summary }: { readonly summary: ProgramSummaryDT
     adjustment: r.adjustments?.totalCents,
     minimum_top_up: r.minimum?.topUpCents,
   };
-  const groups = CHARGE_GROUP_ORDER.filter((group) => amounts[group] && BigInt(amounts[group] as string) !== BigInt(0));
+  const groups = CHARGE_GROUP_ORDER.filter(
+    (group) => amounts[group] && BigInt(amounts[group] as string) !== BigInt(0),
+  );
   const canAdjust = capabilities.canPropose || capabilities.canManage;
   return (
     <Panel
@@ -245,12 +382,22 @@ export function StatementPanel({ summary }: { readonly summary: ProgramSummaryDT
       action={
         <span className="flex items-center gap-0.5">
           <Tooltip content="Download CSV">
-            <a href={statementFileHref(key, summary.month, 'csv')} download className={buttonVariants({ variant: 'ghost', size: 'sm' })} aria-label="Download the statement as CSV">
+            <a
+              href={statementFileHref(key, summary.month, 'csv')}
+              download
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              aria-label="Download the statement as CSV"
+            >
               <FileSpreadsheet aria-hidden />
             </a>
           </Tooltip>
           <Tooltip content="Download PDF">
-            <a href={statementFileHref(key, summary.month, 'pdf')} download className={buttonVariants({ variant: 'ghost', size: 'sm' })} aria-label="Download the statement as PDF">
+            <a
+              href={statementFileHref(key, summary.month, 'pdf')}
+              download
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              aria-label="Download the statement as PDF"
+            >
               <FileText aria-hidden />
             </a>
           </Tooltip>
@@ -271,10 +418,16 @@ export function StatementPanel({ summary }: { readonly summary: ProgramSummaryDT
             {formatCents(r.totalCents, { cents: true })}
           </dd>
         </div>
-        {r.minimum && r.minimum.status === 'pending' ? <p className="text-xs text-fg-muted">The minimum top up is added after the month ends.</p> : null}
+        {r.minimum && r.minimum.status === 'pending' ? (
+          <p className="text-xs text-fg-muted">The minimum top up is added after the month ends.</p>
+        ) : null}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-        <Button size="sm" variant="secondary" onClick={() => router.push(statementHref(key, summary.month), { scroll: false })}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => router.push(statementHref(key, summary.month), { scroll: false })}
+        >
           View statement
         </Button>
         {canAdjust ? (
@@ -347,7 +500,12 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
       title="Pulse"
       action={
         url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
             Open in Pulse
             <ArrowUpRight aria-hidden />
           </a>
@@ -358,9 +516,15 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
       {parity.job ? (
         <div className="flex flex-col gap-2 px-4 py-3" data-testid="pulse-job-row">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="shrink-0 rounded-sm bg-sunken px-1.5 py-px text-2xs font-semibold tracking-[0.04em] text-fg-secondary tabular-nums">{parity.job.number}</span>
+            <span className="shrink-0 rounded-sm bg-sunken px-1.5 py-px text-2xs font-semibold tracking-[0.04em] text-fg-secondary tabular-nums">
+              {parity.job.number}
+            </span>
             <span className="min-w-0 truncate text-sm font-medium text-fg">{parity.job.name}</span>
-            {job ? <Badge tone={job.status === 'active' ? 'success' : 'neutral'}>{job.status === 'active' ? 'Active' : job.status.replace(/_/g, ' ')}</Badge> : null}
+            {job ? (
+              <Badge tone={job.status === 'active' ? 'success' : 'neutral'}>
+                {job.status === 'active' ? 'Active' : job.status.replace(/_/g, ' ')}
+              </Badge>
+            ) : null}
           </div>
           {moneyHidden ? null : pulse.isLoading ? (
             <Skeleton height={36} />
@@ -369,13 +533,20 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                 <div className="flex min-w-0 flex-col">
                   <dt className="text-fg-muted">Revenue this month</dt>
-                  <dd className="truncate text-sm font-semibold text-fg tabular-nums">{formatCents(revenue, { cents: true, empty: 'None yet' })}</dd>
+                  <dd className="truncate text-sm font-semibold text-fg tabular-nums">
+                    {formatCents(revenue, { cents: true, empty: 'None yet' })}
+                  </dd>
                 </div>
               </dl>
               {totals ? (
                 <>
-                  <p className="text-2xs font-medium tracking-wide text-fg-muted uppercase">Job to date, as Pulse shows it</p>
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4" data-testid="pulse-job-totals">
+                  <p className="text-2xs font-medium tracking-wide text-fg-muted uppercase">
+                    Job to date, as Pulse shows it
+                  </p>
+                  <dl
+                    className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4"
+                    data-testid="pulse-job-totals"
+                  >
                     {(
                       [
                         ['Revenue earned', formatCents(totals.revenueCents, { cents: true })],
@@ -392,7 +563,9 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
                   </dl>
                 </>
               ) : (
-                <p className="text-xs text-fg-muted">Cost, profit and margin show on the Pulse job once it has numbers.</p>
+                <p className="text-xs text-fg-muted">
+                  Cost, profit and margin show on the Pulse job once it has numbers.
+                </p>
               )}
             </div>
           )}
@@ -401,14 +574,22 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
       {moneyHidden ? null : (
         <div className="flex flex-col gap-1 border-t border-border-subtle px-4 py-2.5">
           {parity.state === 'matches' ? (
-            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-success-text" data-testid="pulse-parity">
+            <p
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-success-text"
+              data-testid="pulse-parity"
+            >
               <CheckCircle2 aria-hidden className="size-4" />
               Matches Pulse to the cent
             </p>
           ) : capabilities.seesSync ? (
-            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-warning-text" data-testid="pulse-parity">
+            <p
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-warning-text"
+              data-testid="pulse-parity"
+            >
               <TriangleAlert aria-hidden className="size-4" />
-              {parity.deltaCents && parity.deltaCents !== '0' ? `Pulse is ${formatCents(parity.deltaCents.replace('-', ''), { cents: true })} off.` : 'Pulse is catching up.'}
+              {parity.deltaCents && parity.deltaCents !== '0'
+                ? `Pulse is ${formatCents(parity.deltaCents.replace('-', ''), { cents: true })} off.`
+                : 'Pulse is catching up.'}
             </p>
           ) : (
             <p className="inline-flex items-center gap-1.5 text-sm text-fg-muted" data-testid="pulse-parity">
@@ -416,7 +597,9 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
               Pulse is catching up
             </p>
           )}
-          {capabilities.seesSync && parity.lastSyncAt && hydrated ? <p className="text-xs text-fg-muted">Last sync {minutesAgo(parity.lastSyncAt)}</p> : null}
+          {capabilities.seesSync && parity.lastSyncAt && hydrated ? (
+            <p className="text-xs text-fg-muted">Last sync {minutesAgo(parity.lastSyncAt)}</p>
+          ) : null}
         </div>
       )}
     </Panel>
@@ -434,30 +617,45 @@ export function LinkedWorkPanel({ linkedWork }: { readonly linkedWork: LinkedWor
       <dl className="flex flex-col text-sm">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
           <dt className="font-medium text-fg">Program {key}</dt>
-          <dd className="font-medium text-fg tabular-nums">{formatCents(linkedWork.programCents, { cents: true })}</dd>
+          <dd className="font-medium text-fg tabular-nums">
+            {formatCents(linkedWork.programCents, { cents: true })}
+          </dd>
         </div>
         <div className="flex flex-col gap-1 border-t border-border-subtle px-4 py-2.5">
           <div className="flex items-center justify-between gap-3">
             <dt className="font-medium text-fg">Other linked jobs</dt>
-            <dd className="font-medium text-fg tabular-nums">{formatCents(linkedWork.relatedCents, { cents: true })}</dd>
+            <dd className="font-medium text-fg tabular-nums">
+              {formatCents(linkedWork.relatedCents, { cents: true })}
+            </dd>
           </div>
           <ul className="flex flex-col gap-1">
             {linkedWork.relatedJobs.map((job) => (
               <li key={job.id} className="flex items-center justify-between gap-3 text-xs">
-                <a href={job.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-fg-secondary hover:text-fg hover:underline">
+                <a
+                  href={job.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 truncate text-fg-secondary hover:text-fg hover:underline"
+                >
                   {job.number} {job.name} · related
                 </a>
-                <span className="text-fg-secondary tabular-nums">{formatCents(job.revenueCents, { cents: true })}</span>
+                <span className="text-fg-secondary tabular-nums">
+                  {formatCents(job.revenueCents, { cents: true })}
+                </span>
               </li>
             ))}
           </ul>
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-border-default bg-sunken/60 px-4 py-2.5">
           <dt className="font-semibold text-fg">Total</dt>
-          <dd className="font-semibold text-fg tabular-nums">{formatCents(linkedWork.totalCents, { cents: true })}</dd>
+          <dd className="font-semibold text-fg tabular-nums">
+            {formatCents(linkedWork.totalCents, { cents: true })}
+          </dd>
         </div>
       </dl>
-      <p className="border-t border-border-subtle px-4 py-2 text-xs text-fg-muted">The program&apos;s own Pulse job is part of the program, so it is not added again.</p>
+      <p className="border-t border-border-subtle px-4 py-2 text-xs text-fg-muted">
+        The program&apos;s own Pulse job is part of the program, so it is not added again.
+      </p>
     </Panel>
   );
 }
@@ -485,7 +683,12 @@ export function UpdatesPanel({ draft }: { readonly draft: string }) {
       title="Updates"
       action={
         capabilities.canEdit && !composing ? (
-          <Button size="sm" variant="secondary" onClick={() => setComposing(true)} data-testid="overview-post-update">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setComposing(true)}
+            data-testid="overview-post-update"
+          >
             Post an update
           </Button>
         ) : null
@@ -499,11 +702,17 @@ export function UpdatesPanel({ draft }: { readonly draft: string }) {
             initialNote={draft}
             pending={post.pending}
             onCancel={() => setComposing(false)}
-            onSubmit={async ({ health, note }) => (note ? Boolean(await post.run({ key, health, body: note })) : false)}
+            onSubmit={async ({ health, note }) =>
+              note ? Boolean(await post.run({ key, health, body: note })) : false
+            }
           />
         </div>
       ) : null}
-      <UpdateHistory updates={updates.data ?? []} loading={updates.isLoading} emptyText="No updates yet. Post one to tell members how the program is going." />
+      <UpdateHistory
+        updates={updates.data ?? []}
+        loading={updates.isLoading}
+        emptyText="No updates yet. Post one to tell members how the program is going."
+      />
     </Panel>
   );
 }
@@ -534,7 +743,12 @@ export function DetailsTabsPanel() {
     ['Unit', `${unit.singular} / ${unit.plural}`],
     ['Time zone', program.calendar.timezone],
     ['Work days', `${workDaysText(program.calendar.workingDays)} · ${calendarSource}`],
-    ['Dates', program.startDate ? `${shortDate(program.startDate)} to ${program.endDate ? shortDate(program.endDate) : 'no end date'}` : 'No start date'],
+    [
+      'Dates',
+      program.startDate
+        ? `${shortDate(program.startDate)} to ${program.endDate ? shortDate(program.endDate) : 'no end date'}`
+        : 'No start date',
+    ],
     ['Schedules', program.schedulesActive === 1 ? '1 active' : `${program.schedulesActive} active`],
     ['Members', String(program.members.length)],
   ];
@@ -572,7 +786,10 @@ export function DetailsTabsPanel() {
               ))}
             </ul>
           )}
-          <Link href={routes.programTab(key, 'linked')} className="mt-3 inline-flex text-xs font-medium text-fg-secondary hover:text-fg hover:underline">
+          <Link
+            href={routes.programTab(key, 'linked')}
+            className="mt-3 inline-flex text-xs font-medium text-fg-secondary hover:text-fg hover:underline"
+          >
             See all{links.data && links.data.length > 5 ? ` ${links.data.length}` : ''}
           </Link>
         </TabsContent>
@@ -585,15 +802,30 @@ export function DetailsTabsPanel() {
                 <li key={row.id} className="flex items-start gap-2 text-sm">
                   <PersonAvatar userId={row.actorId} size="xs" />
                   <span className="min-w-0 flex-1 text-fg-secondary">
-                    <span className="font-medium text-fg">{row.actorKind === 'automation' ? 'Automation' : row.actorId ? (people.get(row.actorId)?.name ?? 'Someone') : 'KitStak'}</span>{' '}
-                    {describeActivity(row, { personName: (id) => people.get(id)?.name, statusName: (id) => statusById.get(id)?.name, variantName: (id) => variantById.get(id)?.name })}
+                    <span className="font-medium text-fg">
+                      {row.actorKind === 'automation'
+                        ? 'Automation'
+                        : row.actorId
+                          ? (people.get(row.actorId)?.name ?? 'Someone')
+                          : 'KitStak'}
+                    </span>{' '}
+                    {describeActivity(row, {
+                      personName: (id) => people.get(id)?.name,
+                      statusName: (id) => statusById.get(id)?.name,
+                      variantName: (id) => variantById.get(id)?.name,
+                    })}
                   </span>
                 </li>
               ))}
-              {(activity.data?.items ?? []).length === 0 ? <li className="text-sm text-fg-muted">No activity yet.</li> : null}
+              {(activity.data?.items ?? []).length === 0 ? (
+                <li className="text-sm text-fg-muted">No activity yet.</li>
+              ) : null}
             </ul>
           )}
-          <Link href={routes.programTab(key, 'activity')} className="mt-3 inline-flex text-xs font-medium text-fg-secondary hover:text-fg hover:underline">
+          <Link
+            href={routes.programTab(key, 'activity')}
+            className="mt-3 inline-flex text-xs font-medium text-fg-secondary hover:text-fg hover:underline"
+          >
             See all
           </Link>
         </TabsContent>
@@ -601,5 +833,3 @@ export function DetailsTabsPanel() {
     </section>
   );
 }
-
-

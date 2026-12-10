@@ -90,7 +90,8 @@ function toDTO(row: typeof notifications.$inferSelect): NotificationDTO {
 }
 
 /** `programs`: the inbox "Programs" chip (docs/programs/SPEC.md 5.17), notifications about program work only. */
-export type InboxFilter = 'all' | 'unread' | 'archived' | 'mentions' | 'assigned' | 'comments' | 'due' | 'programs';
+export type InboxFilter =
+  'all' | 'unread' | 'archived' | 'mentions' | 'assigned' | 'comments' | 'due' | 'programs';
 
 export interface InboxPage {
   readonly items: readonly NotificationDTO[];
@@ -111,7 +112,9 @@ async function inboxCounts(ctx: DomainContext, unread: number): Promise<Record<I
       assigned: when(sql`${live} and ${notifications.kind} = 'assigned'`),
       comments: when(sql`${live} and ${notifications.kind} = 'comment'`),
       due: when(sql`${live} and ${notifications.kind} in ('due_soon', 'overdue')`),
-      programs: when(sql`${live} and exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`),
+      programs: when(
+        sql`${live} and exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`,
+      ),
       archived: when(sql`${notifications.archivedAt} is not null`),
     })
     .from(notifications)
@@ -133,7 +136,10 @@ export async function listNotifications(
   if (filter === 'assigned') conditions.push(eq(notifications.kind, 'assigned'));
   if (filter === 'comments') conditions.push(eq(notifications.kind, 'comment'));
   if (filter === 'due') conditions.push(inArray(notifications.kind, ['due_soon', 'overdue']));
-  if (filter === 'programs') conditions.push(sql`exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`);
+  if (filter === 'programs')
+    conditions.push(
+      sql`exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`,
+    );
   if (options.before) conditions.push(lt(notifications.createdAt, new Date(options.before)));
   const rows = await db
     .select()
@@ -180,9 +186,16 @@ function own(ctx: DomainContext, ids: readonly string[]): SQL {
   ) as SQL;
 }
 
-export async function markNotificationsRead(ctx: DomainContext, ids: readonly string[], read = true): Promise<void> {
+export async function markNotificationsRead(
+  ctx: DomainContext,
+  ids: readonly string[],
+  read = true,
+): Promise<void> {
   if (ids.length === 0) return;
-  await db.update(notifications).set({ readAt: read ? new Date() : null }).where(own(ctx, ids));
+  await db
+    .update(notifications)
+    .set({ readAt: read ? new Date() : null })
+    .where(own(ctx, ids));
 }
 
 export async function markAllNotificationsRead(ctx: DomainContext): Promise<number> {
@@ -201,7 +214,11 @@ export async function markAllNotificationsRead(ctx: DomainContext): Promise<numb
   return rows.length;
 }
 
-export async function archiveNotifications(ctx: DomainContext, ids: readonly string[], archived = true): Promise<void> {
+export async function archiveNotifications(
+  ctx: DomainContext,
+  ids: readonly string[],
+  archived = true,
+): Promise<void> {
   if (ids.length === 0) return;
   await db
     .update(notifications)
@@ -213,7 +230,10 @@ export async function archiveNotifications(ctx: DomainContext, ids: readonly str
 // --- Watchers -------------------------------------------------------------------------------
 
 export async function listWatcherIds(taskId: string, executor: Executor = db): Promise<string[]> {
-  const rows = await executor.select({ userId: watchers.userId }).from(watchers).where(eq(watchers.taskId, taskId));
+  const rows = await executor
+    .select({ userId: watchers.userId })
+    .from(watchers)
+    .where(eq(watchers.taskId, taskId));
   return rows.map((row) => row.userId);
 }
 
@@ -235,7 +255,12 @@ export async function addWatchers(
 }
 
 /** Follow / unfollow a task as the actor (or, with `userId`, someone else — editors only). */
-export async function setWatching(ctx: DomainContext, taskId: string, watching: boolean, userId?: string): Promise<void> {
+export async function setWatching(
+  ctx: DomainContext,
+  taskId: string,
+  watching: boolean,
+  userId?: string,
+): Promise<void> {
   const target = userId ?? ctx.userId;
   await requireTask(ctx, taskId, target === ctx.userId ? 'project:read' : 'task:update');
   if (watching) {

@@ -29,12 +29,16 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
         <div>
           <p className={styles.saving} data-reveal>
             <StakMark lit="both" size={28} />
-            Save {BUNDLE_OFF} when you run both
+            Save {BUNDLE_OFF} on the smaller app when you run both
           </p>
           <h2 id="together-heading" className={`h2 ${styles.bundleTitle}`} data-reveal>
             {title}
           </h2>
-          <p className={`lead ${styles.onBrandLead}`} data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
+          <p
+            className={`lead ${styles.onBrandLead}`}
+            data-reveal
+            style={{ '--reveal-delay': 100 } as React.CSSProperties}
+          >
             {body}
           </p>
           <ul className={styles.points}>
@@ -47,7 +51,10 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
           </ul>
           <div className={styles.actions} data-reveal>
             <Link href={getStartedHref(['crm', 'wms'])} className="btn btn-primary btn-lg">
-              Build the bundle <span className="btn-arrow" aria-hidden>→</span>
+              Build the bundle{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
             </Link>
             <Link href={other.href} className="btn btn-ghost-inverse btn-lg">
               See {other.name}
@@ -81,20 +88,19 @@ export function FounderBand({
   return (
     <section className={`section ${styles.founder}`} aria-labelledby="founder-heading">
       <div className={`container ${styles.founderGrid}`}>
-        <div className={styles.founderMark} aria-hidden data-reveal>
-          <span />
-          <span />
-        </div>
+        <h2 id="founder-heading" className={`h2 ${styles.founderTitle}`} data-reveal>
+          {title}
+        </h2>
         <div>
-          <h2 id="founder-heading" className={`h2 ${styles.founderTitle}`} data-reveal>
-            {title}
-          </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
             {body}
           </p>
           <div className={styles.actions} data-reveal>
             <Link href={ROUTES.founder} className="btn btn-primary btn-lg">
-              Talk to the founder <span className="btn-arrow" aria-hidden>→</span>
+              Talk to the founder{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
             </Link>
             <Link href={ROUTES.contact} className="btn btn-ghost btn-lg">
               Send a message

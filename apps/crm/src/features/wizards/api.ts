@@ -7,7 +7,7 @@
  *   POST /boards               → BoardSummaryDto          (create from a template)
  *   GET  /invitations · DELETE /invitations/:id · GET /teams
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { ApiClientError } from '@/lib/api';
@@ -32,6 +32,18 @@ import type { InviteRole } from './model/invites';
  * this opts out of the global "Couldn't save your change" toast in providers.tsx.
  */
 const handledInline = (): void => {};
+
+/**
+ * After a template made boards, the Getting started guide on Home must count them at once. Its
+ * cached answer is up to 30 seconds old, so without this Home kept showing 0% right after the
+ * "is ready" toast (F-46, KS-11).
+ */
+export function refreshAfterTemplate(queryClient: QueryClient, orgId: string, workspaceId?: string): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.setupGuide(orgId) });
+  if (workspaceId)
+    void queryClient.invalidateQueries({ queryKey: shellKeys.workspaceTree(orgId, workspaceId) });
+  else void queryClient.invalidateQueries({ queryKey: shellKeys.workspaces(orgId) });
+}
 
 export const wizardKeys = {
   gallery: (orgId: string) => ['org', orgId, 'wizards', 'gallery'] as const,
@@ -64,9 +76,7 @@ export function useCreateBoardFromTemplate(orgId: string) {
       apiRequest<BoardSummaryDto>('/boards', { method: 'POST', orgId, body: input }),
     onError: handledInline,
     // Fire-and-forget refresh: returning the promise would hold the dialog open for a refetch.
-    onSuccess: (board) => {
-      void queryClient.invalidateQueries({ queryKey: shellKeys.workspaceTree(orgId, board.workspaceId) });
-    },
+    onSuccess: (board) => refreshAfterTemplate(queryClient, orgId, board.workspaceId),
   });
 }
 
@@ -76,9 +86,7 @@ export function useInstallSolution(orgId: string) {
     mutationFn: (input: { solutionId: string; workspaceName: string; withSampleData: boolean }) =>
       apiRequest<InstalledSolutionDto>('/wizards/solutions', { method: 'POST', orgId, body: input }),
     onError: handledInline,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: shellKeys.workspaces(orgId) });
-    },
+    onSuccess: () => refreshAfterTemplate(queryClient, orgId),
   });
 }
 
@@ -102,7 +110,8 @@ export function useCreateWizardWorkspace(orgId: string) {
 export function useCreateWizardFolder(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateFolderInput) => apiRequest<FolderDto>('/folders', { method: 'POST', orgId, body: input }),
+    mutationFn: (input: CreateFolderInput) =>
+      apiRequest<FolderDto>('/folders', { method: 'POST', orgId, body: input }),
     onError: handledInline,
     onSuccess: (folder) => {
       void queryClient.invalidateQueries({ queryKey: shellKeys.workspaceTree(orgId, folder.workspaceId) });
@@ -128,7 +137,8 @@ export interface DescribedError {
 
 export function describeError(cause: unknown): DescribedError {
   if (cause instanceof ApiClientError) {
-    if (cause.code === 'NETWORK_ERROR') return { message: 'We couldn’t reach KitStak. Check your connection.', retryable: true };
+    if (cause.code === 'NETWORK_ERROR')
+      return { message: 'We couldn’t reach KitStak. Check your connection.', retryable: true };
     return { message: cause.message, retryable: cause.status >= 500 || cause.status === 429 };
   }
   return { message: 'Something went wrong. Please try again.', retryable: true };
@@ -182,7 +192,9 @@ export function useRevokeInvite(orgId: string) {
     onMutate: async (invitationId) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<InvitationDto[]>(key);
-      queryClient.setQueryData<InvitationDto[]>(key, (list = []) => list.filter((row) => row.id !== invitationId));
+      queryClient.setQueryData<InvitationDto[]>(key, (list = []) =>
+        list.filter((row) => row.id !== invitationId),
+      );
       return { previous };
     },
     onError: (_error, _id, context) => {

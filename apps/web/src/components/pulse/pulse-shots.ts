@@ -233,7 +233,7 @@ export const PULSE_SHOTS: Readonly<Record<PulseShotId, PulseShotSlot>> = {
     route: '/labor',
     capture:
       'Labor, Rates tab. On a wide screen "Change the rate" is open on the Packer labor class and the picture is the dialog. On a phone the picture is the Rates tab itself, scrolled to the Packer card.',
-    alt: 'Labor rates in KitStak Pulse for the Packer labor class. A read-out says what one hour of a packer really costs, split into the wage, taxes, benefits and other, and overhead. It gives the cost of an overtime hour. A phone shows this on the Rates tab, with a Change the rate button and a rate history that lists each rate with its start date. A wide screen shows the dialog for a new rate, with boxes for the wage, payroll taxes and workers comp, benefits and paid time off, and overhead for each hour, and a line that says how many logged entries the new rate changes.',
+    alt: 'Labor rates in KitStak Pulse for the Packer labor class. A read-out says what one hour of a packer costs, split into the wage, taxes, benefits and other, and overhead. It gives the cost of an overtime hour. A phone shows this on the Rates tab, with a Change the rate button and a rate history that lists each rate with its start date. A wide screen shows the dialog for a new rate, with boxes for the wage, payroll taxes and workers comp, benefits and paid time off, and overhead for each hour, and a line that says how many logged entries the new rate changes.',
     label: 'Labor rates',
     name: 'rates',
     views: [phoneOfHeight(722), { view: 'desktop', width: 760, height: 876, widths: [760, 1520] }],

@@ -110,6 +110,22 @@ export function countOn(rules: ReturnRules): number {
   return RETURN_RULE_KEYS.filter((k) => rules[k]).length;
 }
 
+/**
+ * One switch flipped on the Return Process page: the full rule set to save right away, the request
+ * body (with the version it was read at) and the toast that confirms it. Each switch saves on
+ * change, so a toggle can never look changed without being saved.
+ */
+export function toggleReturnRule(
+  rules: ReturnRules,
+  version: number,
+  key: ReturnRuleKey,
+  on: boolean,
+): { readonly rules: ReturnRules; readonly body: ReturnRulesInput; readonly toast: string } {
+  const label = RETURN_RULE_DEFS.find((d) => d.key === key)?.label ?? key;
+  const next: ReturnRules = { ...rules, [key]: on };
+  return { rules: next, body: { ...next, version }, toast: `${label} turned ${on ? 'on' : 'off'}` };
+}
+
 /* ---------------- enforcement helper for M04 return receiving ---------------- */
 
 export interface ShippedLine {
@@ -130,9 +146,17 @@ export interface ReturnedLine {
   readonly productionDate?: string | null;
   readonly packTypeId?: string | null;
   readonly serials?: readonly string[];
-  /** Qty already returned against this SKU on earlier receipts. */
+  /** Units already returned against this SKU on earlier receipts (in units, not packs). */
   readonly alreadyReturned?: number;
+  /** Units in one pack of the returned pack type (1 when unknown). `qty` × this = units returned. */
+  readonly unitsPerPack?: number;
 }
+
+/**
+ * Units in one pack of each pack type of the SKU, keyed by lower-case pack type name
+ * (the product's pack types plus its primary unit at 1). A pack type missing here is unknown.
+ */
+export type PackUnits = ReadonlyMap<string, number>;
 
 export interface ReturnViolation {
   readonly rule: ReturnRuleKey;
@@ -151,7 +175,7 @@ export function checkReturnLine(
   rules: ReturnRules,
   shipped: readonly ShippedLine[],
   line: ReturnedLine,
-  opts: { readonly warehouseMismatch?: boolean } = {},
+  opts: { readonly warehouseMismatch?: boolean; readonly packUnits?: PackUnits } = {},
 ): ReturnViolation[] {
   const out: ReturnViolation[] = [];
   if (opts.warehouseMismatch && !rules.allowAlternateWarehouse)
@@ -166,7 +190,9 @@ export function checkReturnLine(
     return out;
   }
   const shippedQty = forSku.reduce((sum, s) => sum + s.qty, 0);
-  if (rules.preventExceedingShippedQty && (line.alreadyReturned ?? 0) + line.qty > shippedQty) {
+  // Compared in units, so a case returned as eaches (or the other way round) counts what it holds.
+  const per = line.unitsPerPack && line.unitsPerPack > 0 ? line.unitsPerPack : 1;
+  if (rules.preventExceedingShippedQty && (line.alreadyReturned ?? 0) + line.qty * per > shippedQty) {
     out.push({
       rule: 'preventExceedingShippedQty',
       message: `Only ${Math.max(shippedQty - (line.alreadyReturned ?? 0), 0)} more can be returned (shipped ${shippedQty})`,
@@ -184,7 +210,13 @@ export function checkReturnLine(
   attr('lotNumberMatch', 'lot', 'Lot');
   attr('expiryDateMatch', 'expiryDate', 'Expiry date');
   attr('productionDateMatch', 'productionDate', 'Production date');
-  attr('packTypeMatch', 'packTypeId', 'Pack type');
+  if (
+    rules.packTypeMatch &&
+    line.packTypeId &&
+    !forSku.some((s) => same(s.packTypeId, line.packTypeId)) &&
+    !fitsShippedPack(line.packTypeId, forSku, opts.packUnits)
+  )
+    out.push({ rule: 'packTypeMatch', message: `Pack type ${line.packTypeId} was not shipped on the order` });
   if (rules.serialNumberMatch && line.serials?.length) {
     const shippedSerials = new Set(forSku.flatMap((s) => s.serials ?? []).map((x) => x.trim().toLowerCase()));
     const unknown = line.serials.filter((x) => !shippedSerials.has(x.trim().toLowerCase()));
@@ -195,4 +227,23 @@ export function checkReturnLine(
       });
   }
   return out;
+}
+
+/**
+ * A returned pack type that did not ship still matches when it is a smaller (or equal) pack of the
+ * same SKU than one that shipped: a case shipped can come back as eaches or inner packs. Both pack
+ * types must be known for the SKU; the unit count is held by the quantity rule.
+ */
+export function fitsShippedPack(
+  packType: string,
+  shipped: readonly Pick<ShippedLine, 'packTypeId'>[],
+  packUnits: PackUnits | undefined,
+): boolean {
+  if (!packUnits) return false;
+  const units = packUnits.get(packType.trim().toLowerCase());
+  if (!units) return false;
+  return shipped.some((s) => {
+    const shippedUnits = s.packTypeId ? packUnits.get(s.packTypeId.trim().toLowerCase()) : undefined;
+    return shippedUnits !== undefined && units <= shippedUnits;
+  });
 }

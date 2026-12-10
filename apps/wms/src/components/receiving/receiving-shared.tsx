@@ -98,6 +98,10 @@ export interface PoLineRow {
   readonly version: number;
   /** Pre-advised serials (Import PO Serial Numbers), in import order. */
   readonly preAdvisedSerials?: readonly { readonly serial: string; readonly received: boolean }[];
+  /** Weight of one pack of the line's pack type (a case), pounds; null when not set (F-25). */
+  readonly caseWeightLb?: number | null;
+  /** The product's weight in pounds (what the receiving fee's Product Weight reads). */
+  readonly productWeightLb?: number | null;
 }
 
 export interface VendorAddress {
@@ -144,6 +148,8 @@ export interface PoDetail extends PoRow {
   readonly clientCode: string;
   readonly defaultReceivingLocation: { readonly id: string; readonly code: string } | null;
   readonly attachmentCount: number;
+  /** Product Weight breaks (pounds) on the client's receiving fees (F-25). */
+  readonly receivingWeightBreaksLb?: readonly number[];
   readonly allowedStatuses: readonly string[];
   /** Server state machine: why each manual status is unavailable (null = allowed / current). */
   readonly statusReasons?: Readonly<Record<string, string | null>>;
@@ -306,7 +312,9 @@ export function bulkToast(
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT' ? 'This purchase order changed since you opened it. Reload and try again.' : error.message;
+    return error.code === 'CONFLICT'
+      ? 'This purchase order changed since you opened it. Reload and try again.'
+      : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 

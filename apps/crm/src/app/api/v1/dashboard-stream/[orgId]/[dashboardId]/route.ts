@@ -32,7 +32,9 @@ export const GET = withApi(
   async (ctx) => {
     const service = svc(ctx);
     await getDashboard(service, ctx.params.dashboardId);
-    const boardIds = ctx.query.boardIds.length ? await filterVisibleBoardIds(service, ctx.query.boardIds) : [];
+    const boardIds = ctx.query.boardIds.length
+      ? await filterVisibleBoardIds(service, ctx.query.boardIds)
+      : [];
     return createBoardEventStream({
       orgId: service.orgId,
       userId: ctx.user.id,

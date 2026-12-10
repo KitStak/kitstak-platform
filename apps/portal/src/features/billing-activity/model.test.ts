@@ -28,7 +28,12 @@ const item = (id: string, at: string, action = 'payment.succeeded'): ActivityIte
 
 describe('billing activity model', () => {
   it('has the four filters of the spec, in order', () => {
-    expect(ACTIVITY_FILTERS.map((filter) => filter.label)).toEqual(['All', 'Payments', 'Plan changes', 'Emails']);
+    expect(ACTIVITY_FILTERS.map((filter) => filter.label)).toEqual([
+      'All',
+      'Payments',
+      'Plan changes',
+      'Emails',
+    ]);
     expect(isActivityFilter('payments')).toBe(true);
     expect(isActivityFilter('everything')).toBe(false);
     expect(isActivityFilter(undefined)).toBe(false);
@@ -36,7 +41,11 @@ describe('billing activity model', () => {
 
   it('puts every audit action in exactly one filter', () => {
     const all = Object.keys(ACTION_KIND);
-    const grouped = [...(actionsFor('payments') ?? []), ...(actionsFor('plan') ?? []), ...(actionsFor('emails') ?? [])];
+    const grouped = [
+      ...(actionsFor('payments') ?? []),
+      ...(actionsFor('plan') ?? []),
+      ...(actionsFor('emails') ?? []),
+    ];
     expect(grouped.sort()).toEqual([...all].sort());
     expect(actionsFor('all')).toBeNull();
     expect(actionsFor('emails')).toEqual(['email.sent']);
@@ -83,7 +92,9 @@ describe('billing activity model', () => {
   });
 
   it('reads an invoice id only when it looks like one', () => {
-    expect(invoiceIdOf({ invoiceId: 'in_test_16471622db7154b63f530270' })).toBe('in_test_16471622db7154b63f530270');
+    expect(invoiceIdOf({ invoiceId: 'in_test_16471622db7154b63f530270' })).toBe(
+      'in_test_16471622db7154b63f530270',
+    );
     expect(invoiceIdOf({ invoiceId: '../../etc/passwd' })).toBeNull();
     expect(invoiceIdOf({ invoiceId: 42 })).toBeNull();
     expect(invoiceIdOf({})).toBeNull();
@@ -99,8 +110,12 @@ describe('billing activity model', () => {
   });
 
   it('has an empty state for every filter, in plain words', () => {
-    expect(EMPTY_COPY.all).toEqual({ title: 'Nothing here yet.', body: 'Billing events will show up as they happen.' });
-    for (const filter of ACTIVITY_FILTERS) expect(EMPTY_COPY[filter.id].body.split(' ').length).toBeLessThanOrEqual(20);
+    expect(EMPTY_COPY.all).toEqual({
+      title: 'Nothing here yet.',
+      body: 'Billing events will show up as they happen.',
+    });
+    for (const filter of ACTIVITY_FILTERS)
+      expect(EMPTY_COPY[filter.id].body.split(' ').length).toBeLessThanOrEqual(20);
   });
 });
 
@@ -145,4 +160,3 @@ describe('foldRepeats', () => {
     expect(foldRepeats([])).toEqual([]);
   });
 });
-

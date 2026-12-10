@@ -17,9 +17,7 @@ export async function databaseAvailable(): Promise<boolean> {
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 1_500 });
   try {
     await client.connect();
-    const result = await client.query<{ ok: boolean }>(
-      "select to_regclass('crm.items') is not null as ok",
-    );
+    const result = await client.query<{ ok: boolean }>("select to_regclass('crm.items') is not null as ok");
     return result.rows[0]?.ok === true;
   } catch {
     return false;
@@ -55,7 +53,11 @@ export async function createTestOrgs(specs: ReadonlyArray<{ key: string; users: 
         .insert(user)
         // People who proved their email, as the shared invite rule asks of an inviter (billing
         // review round 5: the CRM invite door runs the same rules as every other door).
-        .values({ name: `${userKey} ${spec.key}`, email: `${userKey}.${spec.key}.${suffix}@test.example`, emailVerified: true })
+        .values({
+          name: `${userKey} ${spec.key}`,
+          email: `${userKey}.${spec.key}.${suffix}@test.example`,
+          emailVerified: true,
+        })
         .returning();
       if (!created) throw new Error('user insert failed');
       userIds.push(created.id);

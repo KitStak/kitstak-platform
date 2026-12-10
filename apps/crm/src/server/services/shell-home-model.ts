@@ -74,20 +74,18 @@ export function pickDueWork(
       seen.add(candidate.id);
       return true;
     })
-    .map(
-      (entry): HomeWorkItemDto => ({
-        id: entry.id,
-        name: entry.name,
-        boardId: entry.boardId,
-        boardName: entry.boardName,
-        boardKind: entry.boardKind,
-        groupTitle: entry.groupTitle,
-        groupColor: entry.groupColor,
-        dueDate: entry.dueDate,
-        status: entry.status,
-        overdue: entry.dueDate < today,
-      }),
-    )
+    .map((entry): HomeWorkItemDto => ({
+      id: entry.id,
+      name: entry.name,
+      boardId: entry.boardId,
+      boardName: entry.boardName,
+      boardKind: entry.boardKind,
+      groupTitle: entry.groupTitle,
+      groupColor: entry.groupColor,
+      dueDate: entry.dueDate,
+      status: entry.status,
+      overdue: entry.dueDate < today,
+    }))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
@@ -133,5 +131,7 @@ export function pickStatusColumn(columns: readonly StatusColumnLike[]): number {
 
 /** Terminal label names that mean "no longer due" even without an isDone flag. */
 export function isClosedLabelName(name: string | undefined): boolean {
-  return Boolean(name && /^(done|completed?|cancel+ed|won|lost|closed|archived|skipped)\b/i.test(name.trim()));
+  return Boolean(
+    name && /^(done|completed?|cancel+ed|won|lost|closed|archived|skipped)\b/i.test(name.trim()),
+  );
 }

@@ -20,7 +20,10 @@ import { parseOrgRole } from '@/lib/permissions';
 /** A seed reads core rows across workspaces, so its own lookups run as the owner. Domain calls inside stay scoped. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- generic over any seed function shape
 export function asSeed<F extends (...args: any[]) => unknown>(fn: F): F {
-  return ((...args: unknown[]) => asSystem('demo seed (builds one workspace)', () => (fn as (...inner: unknown[]) => unknown)(...args))) as unknown as F;
+  return ((...args: unknown[]) =>
+    asSystem('demo seed (builds one workspace)', () =>
+      (fn as (...inner: unknown[]) => unknown)(...args),
+    )) as unknown as F;
 }
 
 export const orgBySlug = asSeed(async function orgBySlug(slug: string) {
@@ -39,9 +42,18 @@ export const seedContext = asSeed(async function seedContext(orgSlug: string): P
     .where(and(eq(member.organizationId, org.id)));
   const order: Readonly<Record<string, number>> = { owner: 0, admin: 1, member: 2 };
   const rank = (role: string): number => order[parseOrgRole(role) ?? 'guest'] ?? 3;
-  const actor = members.filter((row) => parseOrgRole(row.role)).sort((a, b) => rank(a.role) - rank(b.role) || a.email.localeCompare(b.email))[0];
+  const actor = members
+    .filter((row) => parseOrgRole(row.role))
+    .sort((a, b) => rank(a.role) - rank(b.role) || a.email.localeCompare(b.email))[0];
   if (!actor) throw new Error(`Seed: org ${orgSlug} has no members.`);
-  return { orgId: org.id, orgSlug: org.slug, userId: actor.id, userName: actor.name, orgRole: parseOrgRole(actor.role)!, actorKind: 'user' };
+  return {
+    orgId: org.id,
+    orgSlug: org.slug,
+    userId: actor.id,
+    userName: actor.name,
+    orgRole: parseOrgRole(actor.role)!,
+    actorKind: 'user',
+  };
 });
 
 export async function closeSeed(): Promise<void> {

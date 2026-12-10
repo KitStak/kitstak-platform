@@ -15,12 +15,16 @@ import type { SubNavSection } from '../product/sub-nav';
 const IS_LIVE = isAppLive('crew');
 
 export const META = {
-  title: IS_LIVE ? 'KitStak Crew - schedules, time clock and labor planning for the floor' : 'KitStak Crew - schedules, time clock and labor planning for the floor (coming soon)',
+  title: IS_LIVE
+    ? 'KitStak Crew - schedules, time clock and labor planning for the floor'
+    : 'KitStak Crew - schedules, time clock and labor planning for the floor (coming soon)',
   description: IS_LIVE
     ? 'KitStak Crew: people, shifts, a time clock kiosk, attendance, skills and a labor plan for kitting, 3PL and contract packaging floors.'
     : 'KitStak Crew is coming soon: people, shifts, a time clock kiosk, attendance, skills and a labor plan for kitting, 3PL and contract packaging floors.',
   socialTitle: 'KitStak Crew. Staff it. Clock it. Plan it.',
-  socialDescription: IS_LIVE ? 'The people app for the floor, on the same stack as Pulse, the WMS and Projects.' : 'The people app for the floor, on the same stack as Pulse, the WMS and Projects. Coming soon.',
+  socialDescription: IS_LIVE
+    ? 'The people app for the floor, on the same stack as Pulse, the WMS and Projects.'
+    : 'The people app for the floor, on the same stack as Pulse, the WMS and Projects. Coming soon.',
   url: 'https://kitstak.com/crew',
 } as const;
 
@@ -34,7 +38,7 @@ export const HERO = {
 export const HERO_FACTS: readonly HeroFact[] = [
   { value: '6', label: 'parts: people, shifts, clock, attendance, skills, planning' },
   { value: '0', label: 'logins needed to clock in at the kiosk' },
-  { value: '1', label: 'record per person, temps included' },
+  { value: '1', label: 'list of everyone, temps included' },
   { value: '2', label: 'languages on the kiosk: English and Spanish' },
 ];
 
@@ -53,77 +57,88 @@ export const SECTIONS: readonly SubNavSection[] = [
 export const CHAPTERS = {
   problem: {
     id: 'problem',
-    index: '01',
-    label: 'The problem',
     title: 'Labor is your biggest cost. Nobody knows who showed up.',
-    lead: 'The schedule lives on a whiteboard, the hours come from a punch file, and the plan for Tuesday is a guess. Crew puts the floor’s people in one place.',
+    lead: 'The schedule lives on a whiteboard, the hours come from a punch file, and the plan for Tuesday is a guess. Crew keeps the schedule, the hours and the plan together.',
   },
   people: {
     id: 'people',
-    index: '02',
-    label: 'People',
-    title: 'Everyone on the floor. Not just the people who log in.',
-    lead: 'Most floor workers, and most temps, never sign in to anything. In Crew a person is their own record, with a link to a login only when they need one.',
+    title: 'Everyone on the floor, including people who never log in.',
+    lead: 'Most floor workers, and most temps, never sign in to anything. In Crew every person has a profile, with a login only when they need one.',
   },
   shifts: {
     id: 'shifts',
-    index: '03',
-    label: 'Shifts',
     title: 'A schedule you can publish, not a whiteboard you photograph.',
     lead: 'Build the week from shift templates by site and area, fill the open shifts, and let people swap and pick up. Publish it and everyone is told.',
   },
   clock: {
     id: 'clock',
-    index: '04',
-    label: 'Time clock',
     title: 'A kiosk by the door. Built for gloves and bad Wi-Fi.',
     lead: 'People clock in on a shared tablet with a badge or a PIN, or on their phone inside the site fence. Breaks and job switches are part of the punch.',
   },
   attendance: {
     id: 'attendance',
-    index: '05',
-    label: 'Attendance',
     title: 'Who is here, who is late, and who is out.',
-    lead: 'Late, early out and no call no show are recorded as they happen. Time off is asked for and approved in one place, and the daily board shows who is on site.',
+    lead: 'Late, early out and no call no show are recorded as they happen. Time off is asked for and approved in Crew, and the daily board shows who is on site.',
   },
   skills: {
     id: 'skills',
-    index: '06',
-    label: 'Skills',
     title: 'Never schedule someone who is not cleared.',
     lead: 'Certifications carry an expiry date. Crew warns you before you put someone on a forklift with a card that ran out last week.',
   },
   planning: {
     id: 'planning',
-    index: '07',
-    label: 'Labor plan',
     title: '1,200 kits on Tuesday. How many people is that?',
     lead: 'Crew turns planned units into hours, and hours into people, then sets that beside who is scheduled. The gap is the number you call the agency about.',
   },
   stack: {
     id: 'stack',
-    index: '08',
-    label: 'On the stack',
     title: 'The hours go where the money is counted.',
     lead: 'Approved hours flow into Pulse as paid hours, with no punch file in between. The plan reads the work from Projects and the WMS. Ledger checks the temp agency’s bill.',
   },
 } as const;
 
 export const PROBLEM_TILES: readonly Feature[] = [
-  { name: 'A punch file every week', note: 'Paid hours arrive from payroll as a file, then someone types them into the cost model.' },
-  { name: 'A schedule on a whiteboard', note: 'Open shifts and swaps happen by text. Nobody is sure what the final week looked like.' },
-  { name: 'Temps you cannot see', note: 'Agency people never get a login, so they never get a record either.' },
+  {
+    name: 'A punch file every week',
+    note: 'Paid hours arrive from payroll as a file, then someone types them into the cost model.',
+  },
+  {
+    name: 'A schedule on a whiteboard',
+    note: 'Open shifts and swaps happen by text. Nobody is sure what the final week looked like.',
+  },
+  {
+    name: 'Temps you cannot see',
+    note: 'Agency people never get a login, so they never show up anywhere either.',
+  },
   { name: 'Expired certifications', note: 'Forklift cards run out, and the first sign is a near miss.' },
-  { name: 'A plan that is a guess', note: 'Planned units are known days ahead. The people needed for them are worked out the morning of.' },
-  { name: 'Two lists of people', note: 'The WMS knows who did the task. Payroll knows who got paid. They are not the same list.' },
+  {
+    name: 'A plan that is a guess',
+    note: 'Planned units are known days ahead. The people needed for them are worked out the morning of.',
+  },
+  {
+    name: 'Two lists of people',
+    note: 'The WMS knows who did the task. Payroll knows who got paid. They are not the same list.',
+  },
 ];
 
 export const PEOPLE_FEATURES: readonly Feature[] = [
-  { name: 'Employees, temps and seasonal hires', note: 'One record for everyone who works the floor, whoever pays them.' },
-  { name: 'Site, labor class and pay type', note: 'Plus agency, start date, status and an emergency contact.' },
-  { name: 'A login only if they need one', note: 'Link a person to a sign-in when they lead a crew or approve time.' },
-  { name: 'Peak season in minutes', note: 'Add 30 agency people from a spreadsheet, or a link the agency fills in.' },
-  { name: 'One record with the WMS', note: 'Associates in WMS labor analytics resolve to Crew people.' },
+  {
+    name: 'Employees, temps and seasonal hires',
+    note: 'One list of everyone who works the floor, whoever pays them.',
+  },
+  {
+    name: 'Site, labor class and pay type',
+    note: 'Plus agency, start date, status and an emergency contact.',
+  },
+  {
+    name: 'A login only if they need one',
+    note: 'Link a person to a sign-in when they lead a crew or approve time.',
+  },
+  {
+    name: 'Peak season staffing',
+    note: 'Add 30 agency people from a spreadsheet, or a link the agency fills in.',
+  },
+  { name: 'The same people in the WMS', note: 'Associates in WMS labor analytics resolve to Crew people.' },
 ];
 
 export const SHIFT_FEATURES: readonly Feature[] = [
@@ -136,37 +151,67 @@ export const SHIFT_FEATURES: readonly Feature[] = [
 export const CLOCK_FEATURES: readonly Feature[] = [
   { name: 'Shared kiosk', note: 'A badge or a PIN at a tablet by the door, with an optional photo.' },
   { name: 'Phone clock in', note: 'Inside a site fence you set, so nobody clocks in from the parking lot.' },
-  { name: 'Breaks and job switches', note: 'Move between jobs and areas during the shift without a new punch sheet.' },
-  { name: 'Works through drops', note: 'Punches keep saving when the network drops, and sync when it is back.' },
-  { name: 'Edits keep the original', note: 'A supervisor change keeps who changed it, when and why. Approved weeks lock.' },
+  {
+    name: 'Breaks and job switches',
+    note: 'Move between jobs and areas during the shift without a new punch sheet.',
+  },
+  {
+    name: 'Works through drops',
+    note: 'Punches keep saving when the network drops, and sync when it is back.',
+  },
+  {
+    name: 'Edits keep the original',
+    note: 'A supervisor change keeps who changed it, when and why. Approved weeks lock.',
+  },
 ];
 
 export const ATTENDANCE_FEATURES: readonly Feature[] = [
   { name: 'Late, early out, no call no show', note: 'Recorded from the punches, not typed in afterwards.' },
-  { name: 'Time off requests and balances', note: 'Asked for, approved and counted in one place.' },
+  { name: 'Time off requests and balances', note: 'Asked for, approved and counted in Crew.' },
   { name: 'Who is here today', note: 'A daily board of who is on site, by area.' },
-  { name: 'Points or occurrences', note: 'Whether a points policy is in the first release is still being decided.' },
+  {
+    name: 'Points or occurrences',
+    note: 'Whether a points policy is in the first release is still being decided.',
+  },
 ];
 
 export const SKILL_FEATURES: readonly Feature[] = [
   { name: 'Certifications with expiry', note: 'Forklift, reach truck, hazmat, or your own list.' },
   { name: 'Trained on', note: 'A kit, a line, or a client’s program.' },
   { name: 'Skill level', note: 'So the plan can put a lead where a lead is needed.' },
-  { name: 'Warnings before scheduling', note: 'Crew tells you before you schedule someone who is not cleared.' },
+  {
+    name: 'Warnings before scheduling',
+    note: 'Crew tells you before you schedule someone who is not cleared.',
+  },
 ];
 
 export const PLANNING_FEATURES: readonly Feature[] = [
-  { name: 'Hours needed per day', note: 'Planned units divided by your target pace, plus setup and indirect time.' },
+  {
+    name: 'Hours needed per day',
+    note: 'Planned units divided by your target pace, plus setup and indirect time.',
+  },
   { name: 'People needed', note: 'Hours divided by shift length, rounded up.' },
   { name: 'The gap', note: 'People needed minus people scheduled, day by day.' },
-  { name: 'What temps would cost', note: 'Using the loaded rates Pulse already holds, so a rate never lives in two places.' },
-  { name: 'An early warning from the CRM', note: 'Won deals with a start date show the people new programs will need.' },
+  {
+    name: 'What temps would cost',
+    note: 'Using the loaded rates Pulse already holds, so a rate never lives in two places.',
+  },
+  {
+    name: 'An early warning from the CRM',
+    note: 'Won deals with a start date show the people new programs will need.',
+  },
 ];
 
 export const STACK_FEATURES: readonly Feature[] = [
-  { name: 'Pulse', note: 'Approved paid hours per person, day, site and labor class, with overtime. Replaces the punch file.' },
+  {
+    name: 'Pulse',
+    note: 'Approved paid hours per person, day, site and labor class, with overtime. Replaces the punch file.',
+  },
   { name: 'Ledger', note: 'Approved hours per temp agency and week, to check the agency’s bill.' },
-  { name: 'WMS', note: 'Who is on site and cleared for what, so tasks skip people who are out or not certified.' },
+  {
+    name: 'WMS',
+    note: 'Who is on site and cleared for what, so tasks skip people who are out or not certified.',
+  },
   { name: 'Projects', note: 'Planned units and due dates feed the labor plan. Time off shows on workload.' },
 ];
 

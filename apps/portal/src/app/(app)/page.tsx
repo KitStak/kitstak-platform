@@ -2,7 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Module } from '@kitstak/entitlements';
+import { WAREHOUSE_ONLY_APPS, isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { formatDayShort } from '@kitstak/billing/catalog';
+import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import { getMoneyTiles, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
+import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -23,6 +27,8 @@ import { LogoMark } from '@/features/shell/logo';
 import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
+import { crewTileTagline } from '@/lib/crew-tile';
+import { ledgerTileStat, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -58,6 +64,25 @@ function productUrl(module: Module): string {
 }
 
 /**
+ * The live words on the Crew tile (docs/crew/SPEC.md 8.7): people on site now and weeks to approve,
+ * read through the bridge. null when they cannot be read: the tile keeps its plain tagline.
+ */
+async function crewTagline(orgId: string): Promise<string | null> {
+  const summary = await getPortalSummary(db as unknown as CrewBridgeExecutor, { orgId });
+  return summary.available ? crewTileTagline(summary) : null;
+}
+
+/**
+ * The Ledger numbers for this person (docs/ledger/SPEC.md 9.7), read with their own Ledger rights,
+ * so a side they may not see is never shown. null when they cannot be read (Ledger not installed
+ * here, or an error): the Ledger tile still opens, with no numbers.
+ */
+async function ledgerCounts(orgId: string, userId: string): Promise<LedgerTileCounts | null> {
+  const tiles = await getMoneyTiles(db as unknown as LedgerBridgeExecutor, { orgId, userId });
+  return tiles.available ? tiles : null;
+}
+
+/**
  * A person who was in an organization before (removed, or left) and is in none now. They are told
  * so in the same words wherever they land: Billing and every signup step send them here (review
  * round 4). A person who never had one is not shown this screen: they name their organization on
@@ -67,9 +92,12 @@ function NoOrganization() {
   return (
     <section data-testid="no-org-former" className="flex flex-col items-center py-20 text-center">
       <LogoMark size={40} />
-      <h1 className="mt-8 text-2xl font-semibold tracking-[-0.02em] text-balance text-fg">You are no longer in an organization</h1>
+      <h1 className="mt-8 text-2xl font-semibold tracking-[-0.02em] text-balance text-fg">
+        You are no longer in an organization
+      </h1>
       <p className="mt-2 max-w-md text-md text-pretty text-fg-secondary">
-        Your account still works, but you are not on a team right now. Ask a teammate to invite you again. Or start your own organization below.
+        Your account still works, but you are not on a team right now. Ask a teammate to invite you again. Or
+        start your own organization below.
       </p>
       <div className="mt-8 flex w-full justify-center">
         <CreateOrgForm />
@@ -83,14 +111,28 @@ function NoOrganization() {
  * who can see billing gets the way to plans. A member is told who to ask, because Billing is closed
  * to them.
  */
-function NoAppsOnPlan({ canSeeBilling, canStartTrial, askWho }: { readonly canSeeBilling: boolean; readonly canStartTrial: boolean; readonly askWho: string }) {
+function NoAppsOnPlan({
+  canSeeBilling,
+  canStartTrial,
+  askWho,
+  appNames = 'CRM, WMS, Projects, Pulse, Crew or Ledger',
+}: {
+  readonly canSeeBilling: boolean;
+  readonly canStartTrial: boolean;
+  readonly askWho: string;
+  /** The apps this person could use. A warehouse only person: the WMS or Crew. */
+  readonly appNames?: string;
+}) {
   return (
-    <div data-testid="launcher-no-apps" className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center">
+    <div
+      data-testid="launcher-no-apps"
+      className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center"
+    >
       <p className="text-md font-semibold text-fg">No apps on your plan yet</p>
       <p className="mt-1 text-sm text-fg-secondary">
         {canSeeBilling
-          ? 'Add CRM, WMS, Projects, Pulse, Crew or Ledger to start using them here.'
-          : `Ask ${askWho} to add CRM, WMS, Projects, Pulse, Crew or Ledger. They will show up here.`}
+          ? `Add ${appNames} to start using them here.`
+          : `Ask ${askWho} to add ${appNames}. They will show up here.`}
       </p>
       {canSeeBilling ? (
         <Link
@@ -128,9 +170,16 @@ export default async function LauncherPage() {
 
   // A person who only manages billing has no apps to open (review round 2). Billing is their home.
   if (activeOrg.role === 'billing') redirect('/billing');
+  // A person who only works in the warehouse opens the WMS and Crew, nothing else (pricing 2026-12).
+  // With `billing` as well (`warehouse,billing`) they also see Billing, like any billing manager.
+  const warehouseOnly = isWarehouseOnlyRole(activeOrg.roleString);
+  const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
-  const [billing, { modules, state: plan }] = await Promise.all([getBillingContext(), getOrgPlan(activeOrg.id)]);
+  const [billing, { modules, state: plan }] = await Promise.all([
+    getBillingContext(),
+    getOrgPlan(activeOrg.id),
+  ]);
   const access = billing?.access ?? null;
   const timeZone = billing?.timeZone ?? 'UTC';
   const askWho = access?.ownerName ?? 'your organization owner';
@@ -154,7 +203,9 @@ export default async function LauncherPage() {
       case 'past_due':
         return {
           tone: 'warning',
-          text: plan.pastDue ? `Payment past due. Open until ${formatDayShort(plan.pastDue.accessChangesAt, timeZone)}.` : 'Payment past due',
+          text: plan.pastDue
+            ? `Payment past due. Open until ${formatDayShort(plan.pastDue.accessChangesAt, timeZone)}.`
+            : 'Payment past due',
         };
       case 'view_only':
         // The same fix the plan notice names for this state ("Pick a plan", "Update card", "Start again now").
@@ -174,19 +225,27 @@ export default async function LauncherPage() {
     }
   };
 
-  // The Projects card says what is in it ("9 projects · 4 programs") once anything is.
-  const [projectsCounts, hintNames] = await Promise.all([
-    modules.some((state) => state.module === 'projects' && state.entitled) ? getProjectsCardCounts(activeOrg.id) : null,
+  // The Projects card says what is in it ("9 projects · 4 programs") once anything is. The Crew and
+  // Ledger tiles carry live numbers, read only when the plan opens that app.
+  const entitledTo = (module: Module): boolean =>
+    modules.some((state) => state.module === module && state.entitled);
+  const [projectsCounts, hintNames, crewLive, ledger] = await Promise.all([
+    entitledTo('projects') ? getProjectsCardCounts(activeOrg.id) : null,
     getSearchHintNames(activeOrg.id),
+    entitledTo('crew') ? crewTagline(activeOrg.id) : null,
+    entitledTo('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
   ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
+  // A warehouse only person sees only the WMS and Crew, whatever else the plan holds.
   const apps: readonly LauncherApp[] = modules
-    .filter((state) => state.entitled)
+    .filter((state) => state.entitled && (!warehouseOnly || warehouseApps.includes(state.module)))
     .map((state) => ({
       module: state.module,
       ...PRODUCTS[state.module],
       ...(state.module === 'projects' && projectsCounts ? { tagline: projectsCounts.label } : {}),
+      ...(state.module === 'crew' && crewLive ? { tagline: crewLive } : {}),
+      ...(state.module === 'ledger' ? { stat: ledgerTileStat(ledger) } : {}),
       href: productUrl(state.module),
       planNote: planNoteFor(state),
     }));
@@ -200,7 +259,9 @@ export default async function LauncherPage() {
     { id: 'account', label: 'Your account', href: '/settings/account' },
   ];
   // The last icon in the row adds more apps. Billing is where an owner adds one and a member asks for one.
-  const shortcut: LauncherShortcut = { label: 'Add more', href: '/billing' };
+  // A warehouse only person adds no apps, unless they also manage billing.
+  const shortcut: LauncherShortcut | null =
+    warehouseOnly && !access?.canView ? null : { label: 'Add more', href: '/billing' };
 
   if (apps.length === 0) {
     return (
@@ -210,12 +271,13 @@ export default async function LauncherPage() {
           canSeeBilling={access?.canView ?? false}
           canStartTrial={(access?.canStartTrial ?? false) && plan.phase === 'none' && plan.trialEligible}
           askWho={askWho}
+          {...(warehouseOnly ? { appNames: 'the WMS or Crew' } : {})}
         />
       </section>
     );
   }
 
-  // A new greeting each visit, in the organization's time zone ("Good morning" only in the morning).
+  // A new greeting each visit, in the person's own time zone ("Good morning" only in the morning).
   const greeting = pickGreeting(new Date(), timeZone);
 
   // Questions about the team's own customers and job types, picked on the server like the greeting.

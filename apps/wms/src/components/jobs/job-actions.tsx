@@ -68,6 +68,16 @@ export interface JobFacts {
 
 const CLOSED = new Set(['Completed', 'Cancelled']);
 
+/**
+ * Why Create label is off for the selected jobs, past permission and job type. A completed job still
+ * takes labels: web batches are force-completed under Job > Tasks and their orders ship from here
+ * (F-34). Only cancelled jobs have nothing to label.
+ */
+export function createLabelClosedReason(jobs: readonly Pick<JobFacts, 'status'>[]): string | null {
+  if (jobs.length === 0 || jobs.some((j) => j.status !== 'Cancelled')) return null;
+  return `The selected ${jobs.length === 1 ? 'job is' : 'jobs are'} cancelled; labels can't be created`;
+}
+
 const TASK_EXECUTE_PERM = 'fulfillment.task_details.execute_task';
 /** Supervisor-level job actions (Logiwa: priority, cancel and assignment are not floor actions). */
 const SUPERVISOR_KEYS: ReadonlySet<keyof typeof JOB_PERMS> = new Set([
@@ -223,7 +233,8 @@ export function JobActions({
     }
   };
 
-  // Critic R5: terminal-state jobs (Completed / Cancelled) take no assignment, label or pick-list work.
+  // Critic R5: terminal-state jobs (Completed / Cancelled) take no assignment or pick-list work.
+  // Create label stays on for completed jobs (createLabelClosedReason).
   const terminalReason =
     open.length === 0 && jobs.length > 0
       ? `The selected ${jobs.length === 1 ? 'job is' : 'jobs are'} ${jobs.every((j) => j.status === 'Cancelled') ? 'cancelled' : 'closed'}`
@@ -247,8 +258,7 @@ export function JobActions({
     (j) => !j.operationType || j.operationType === 'Picking' || j.operationType === 'Work Order',
   );
   const labelReason = none ?? perm('label') ?? (picking ? null : 'Labels apply to picking jobs only');
-  const createLabelReason =
-    labelReason ?? (terminalReason ? `${terminalReason}; labels can't be created` : null);
+  const createLabelReason = labelReason ?? createLabelClosedReason(jobs);
   const pickListReason =
     perm('pickList') ?? (terminalReason ? `${terminalReason}; there is nothing left to pick` : null);
 

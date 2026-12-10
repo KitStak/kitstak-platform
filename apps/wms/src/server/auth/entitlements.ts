@@ -32,11 +32,7 @@ import { AppError } from '@/server/api/errors';
  * Pipeline paths that must answer even for an unentitled install: health probes,
  * the scheduler tick (token-authenticated) and first-run bootstrap.
  */
-const EXEMPT_PATHS: ReadonlySet<string> = new Set([
-  '/api/health',
-  '/api/cron/tick',
-  '/api/admin/bootstrap',
-]);
+const EXEMPT_PATHS: ReadonlySet<string> = new Set(['/api/health', '/api/cron/tick', '/api/admin/bootstrap']);
 
 /** True when the gate is bypassed: explicit env value, else on outside production. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -61,7 +57,8 @@ export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleA
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */
-export const PLAN_READ_ONLY_MESSAGE = 'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+export const PLAN_READ_ONLY_MESSAGE =
+  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
 /** The sentence for an API call when WMS is not in the plan. */
 export const PLAN_LOCKED_MESSAGE = 'WMS is not in your plan yet. Add it in the Portal to use it.';
 
@@ -122,5 +119,6 @@ export async function requireWmsEntitlement(
   if (EXEMPT_PATHS.has(pathname)) return;
   const access = await wmsAccessForOrg(db, orgId);
   if (access === 'locked') throw entitlementMissingError();
-  if (access === 'read_only' && !isSafeMethod(method) && !allowedInViewOnly(pathname)) throw planReadOnlyError();
+  if (access === 'read_only' && !isSafeMethod(method) && !allowedInViewOnly(pathname))
+    throw planReadOnlyError();
 }

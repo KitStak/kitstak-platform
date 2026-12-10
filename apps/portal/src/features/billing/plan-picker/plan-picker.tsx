@@ -27,6 +27,7 @@ import {
   toggleProduct,
   type PlanSelection,
   type ProductId,
+  trialDaysFor,
 } from '@kitstak/billing/catalog';
 import { bundleChangeNote } from '@kitstak/billing/change-words';
 import type { BillingError } from '@kitstak/billing/errors';
@@ -89,7 +90,10 @@ export interface PlanPickerProps {
 }
 
 // Same default as `@/server/env`: the local marketing site in local dev, the real one in production.
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600')).replace(/\/+$/, '');
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600')
+).replace(/\/+$/, '');
 const BILLING_OFF = 'Billing is not available right now. Nothing will be charged. Please try again later.';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -102,12 +106,25 @@ const FAQ: readonly { q: string; a: string }[] = [
   { q: 'Can I cancel?', a: 'Yes. Two clicks in Billing. You keep access until the end of the period.' },
 ];
 
-export function PlanPicker({ mode, initialSelection, planState, focus, doneHref, layout, timeZone, canPay = true, payBlockedReason = null }: PlanPickerProps) {
+export function PlanPicker({
+  mode,
+  initialSelection,
+  planState,
+  focus,
+  doneHref,
+  layout,
+  timeZone,
+  canPay = true,
+  payBlockedReason = null,
+}: PlanPickerProps) {
   const router = useRouter();
 
   // Apps KitStak granted by hand are never billed, so they are never part of a selection.
   const included = useMemo(
-    () => PRODUCT_IDS.filter((id) => planState?.modules[id].source === 'manual' && planState.modules[id].access === 'full'),
+    () =>
+      PRODUCT_IDS.filter(
+        (id) => planState?.modules[id].source === 'manual' && planState.modules[id].access === 'full',
+      ),
     [planState],
   );
   const seatsUsed = planState?.usage.seatsUsed ?? 1;
@@ -129,7 +146,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
   // launcher. A Pulse only buyer sees Pulse at the top, not fourth. The order is set once, so no
   // row moves under a finger when a switch is pressed.
   const [appOrder] = useState<readonly ProductId[]>(() => {
-    const chosen = PRODUCT_IDS.filter((id) => initialSelection.products.includes(id) || (planState?.modules[id].inPlan ?? false));
+    const chosen = PRODUCT_IDS.filter(
+      (id) => initialSelection.products.includes(id) || (planState?.modules[id].inPlan ?? false),
+    );
     return [...chosen, ...PRODUCT_IDS.filter((id) => !chosen.includes(id))];
   });
   // The last cart on this screen that had the bundle discount. See `bundleNote` below.
@@ -156,12 +175,15 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     if (document.activeElement && document.activeElement !== document.body) return;
     headingRef.current?.focus({ preventScroll: true });
   }, [layout]);
-  // The day a new trial would end. Read once, so typing never moves it.
-  const [newTrialEnd] = useState(() => new Date(Date.now() + CATALOG.trialDays * DAY_MS));
+  // The day a new trial would end: 30 days out with the WMS, 14 without. The start is read once, so
+  // typing never moves it.
   const [openedAt] = useState(() => Date.now());
+  const newTrialDays = trialDaysFor(selection.products);
+  const newTrialEnd = useMemo(() => new Date(openedAt + newTrialDays * DAY_MS), [openedAt, newTrialDays]);
 
   // A person who already used their free trial picks a plan to pay for instead.
-  const activeMode = mode === 'trial' && (trialUsed || planState?.trialEligible === false) ? 'checkout' : mode;
+  const activeMode =
+    mode === 'trial' && (trialUsed || planState?.trialEligible === false) ? 'checkout' : mode;
   const q = useMemo(() => quote(selection), [selection]);
   const current = planState?.selection ?? null;
   const currentQuote = planState?.quote ?? null;
@@ -179,13 +201,21 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     if (selection.products.length === 0) return null;
     if (activeMode === 'change') {
       if (!current || !currentQuote) return null;
-      return bundleChangeNote({ before: current, after: selection, beforeRecurringCents: currentQuote.totalCents, afterRecurringCents: q.totalCents });
+      return bundleChangeNote({
+        before: current,
+        after: selection,
+        beforeRecurringCents: currentQuote.totalCents,
+        afterRecurringCents: q.totalCents,
+      });
     }
     if (q.isBundle || lastBundle === null) return null;
     // Before any trial or plan exists nothing is removed from a plan, and no price "goes from" one
     // amount to another (review round 5). One fact is enough: what the discount needs.
     if (activeMode === 'trial') {
-      return { tone: 'info' as const, text: `The ${percentLabel(CATALOG.bundlePercentOff)} bundle discount needs ${CATALOG.bundleMinProducts} apps.` };
+      return {
+        tone: 'info' as const,
+        text: `The ${percentLabel(CATALOG.bundlePercentOff)} bundle discount needs ${CATALOG.bundleMinProducts} apps.`,
+      };
     }
     const before: PlanSelection = {
       ...lastBundle,
@@ -194,26 +224,40 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
       people: selection.people,
       interval: selection.interval,
     };
-    return bundleChangeNote({ before, after: selection, beforeRecurringCents: quote(before).totalCents, afterRecurringCents: q.totalCents });
+    return bundleChangeNote({
+      before,
+      after: selection,
+      beforeRecurringCents: quote(before).totalCents,
+      afterRecurringCents: q.totalCents,
+    });
   }, [activeMode, current, currentQuote, lastBundle, q, selection]);
   const unchanged = activeMode === 'change' && current !== null && sameSelection(current, selection);
   // "Unchanged" means the same apps as the trial has now. The saved cart can differ from the trial
   // (a plan the person started to pick), so the trial is read from the plan, not from the cart.
-  const trialProducts = useMemo(() => (planState ? PRODUCT_IDS.filter((id) => planState.modules[id].inPlan) : []), [planState]);
+  const trialProducts = useMemo(
+    () => (planState ? PRODUCT_IDS.filter((id) => planState.modules[id].inPlan) : []),
+    [planState],
+  );
   const trialUnchanged =
     activeMode === 'trial_change' &&
     current !== null &&
-    sameSelection({ ...current, products: trialProducts.length > 0 ? trialProducts : current.products }, selection);
-  const billingOff = planState?.mode === 'unavailable' && (activeMode === 'checkout' || activeMode === 'change');
+    sameSelection(
+      { ...current, products: trialProducts.length > 0 ? trialProducts : current.products },
+      selection,
+    );
+  const billingOff =
+    planState?.mode === 'unavailable' && (activeMode === 'checkout' || activeMode === 'change');
   const empty = selection.products.length === 0;
   const trialRunning = planState?.phase === 'trial' && planState.trial !== null;
   const trialEndsAt = activeMode === 'trial' ? newTrialEnd : (planState?.trial?.endsAt ?? null);
-  const noChargeToday = activeMode === 'trial' || activeMode === 'trial_change' || (activeMode === 'checkout' && trialRunning);
+  const noChargeToday =
+    activeMode === 'trial' || activeMode === 'trial_change' || (activeMode === 'checkout' && trialRunning);
   // In Billing, the picker in pay mode is the last step before the pay page: it shows the three
   // facts (the plan, due today, the first charge) and its button opens the pay page.
   const paysHere = activeMode === 'checkout' && layout === 'billing' && mode !== 'trial';
   // The first charge: the day the trial ends, or one period from today when the plan is paid today.
-  const chargeAt = trialRunning && trialEndsAt ? trialEndsAt : addMonthsUtc(new Date(openedAt), q.periodMonths);
+  const chargeAt =
+    trialRunning && trialEndsAt ? trialEndsAt : addMonthsUtc(new Date(openedAt), q.periodMonths);
 
   const seatFloor = usesSeats(selection) ? Math.max(1, seatMin) : 1;
   const warehouseFloor = Math.max(1, warehousesUsed);
@@ -280,7 +324,10 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     // Wait for a pause in the typing, then save. A failed save is retried by the next change, and
     // the button the person presses next saves the same selection again anyway.
     const timer = setTimeout(() => {
-      const save = draftKind === 'intent' ? saveSignupSelectionAction({ selection }) : saveCartDraftAction({ selection });
+      const save =
+        draftKind === 'intent'
+          ? saveSignupSelectionAction({ selection })
+          : saveCartDraftAction({ selection });
       void save.catch(() => undefined);
     }, 500);
     return () => clearTimeout(timer);
@@ -327,7 +374,10 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
       // A full page load: the pay page is the gateway's own page.
       window.location.assign(started.data.url);
     } catch {
-      fail({ code: 'gateway_error', message: 'We could not reach KitStak. Check your connection and try again.' });
+      fail({
+        code: 'gateway_error',
+        message: 'We could not reach KitStak. Check your connection and try again.',
+      });
     }
   };
 
@@ -461,7 +511,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
   const primaryHint: ReactNode = cancelInstead ? (
     <>
       To stop paying for everything,{' '}
-      <Link href="/billing/cancel" data-testid="plan-cancel-instead" className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+      <Link
+        href="/billing/cancel"
+        data-testid="plan-cancel-instead"
+        className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+      >
         cancel your plan
       </Link>
       .
@@ -485,13 +539,21 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
         ? 'New total'
         : undefined;
   const trust = [
-    noChargeToday ? 'No charge today.' : activeMode === 'change' ? 'You see the amount before you confirm.' : `You pay ${formatMoney(q.totalCents)} today.`,
+    noChargeToday
+      ? 'No charge today.'
+      : activeMode === 'change'
+        ? 'You see the amount before you confirm.'
+        : `You pay ${formatMoney(q.totalCents)} today.`,
     'Cancel any time in Billing.',
     'Your data stays yours.',
   ];
 
   return (
-    <div data-testid="plan-picker" data-mode={activeMode} className={cn('w-full', layout === 'signup' && 'mx-auto max-w-[1000px]')}>
+    <div
+      data-testid="plan-picker"
+      data-mode={activeMode}
+      className={cn('w-full', layout === 'signup' && 'mx-auto max-w-[1000px]')}
+    >
       {/*
         Keyboard: a person who arrives here from the form before it starts on the heading, not on the
         page body. The first Tab is this link, which jumps over the app switches and steppers to the
@@ -512,11 +574,17 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
       </a>
       {layout === 'signup' ? (
         <header className="mb-6">
-          <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-[-0.02em] text-fg outline-none">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-2xl font-semibold tracking-[-0.02em] text-fg outline-none"
+          >
             Pick your apps
           </h1>
           <p className="mt-1 text-md text-fg-secondary">
-            {activeMode === 'trial' ? `Try them free for ${CATALOG.trialDays} days. No card needed.` : 'Pick the apps you need. You review everything before you pay.'}
+            {activeMode === 'trial'
+              ? `Try them free for ${newTrialDays} days. No card needed.`
+              : 'Pick the apps you need. You review everything before you pay.'}
           </p>
         </header>
       ) : null}
@@ -548,7 +616,12 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                     focus === id && 'ring-2 ring-focus ring-offset-2 ring-offset-app',
                   )}
                 >
-                  <span className={cn('inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-sunken', !on && !isIncluded && 'opacity-70')}>
+                  <span
+                    className={cn(
+                      'inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-sunken',
+                      !on && !isIncluded && 'opacity-70',
+                    )}
+                  >
                     <AppIcon app={id} size={38} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -558,17 +631,29 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                     </span>
                     <span className="mt-0.5 block text-sm text-fg-secondary">{pricing.tagline}</span>
                     {isIncluded ? (
-                      <span className="mt-1 block text-sm text-fg-muted">Free for your organization. It is never billed.</span>
+                      <span className="mt-1 block text-sm text-fg-muted">
+                        Free for your organization. It is never billed.
+                      </span>
                     ) : (
                       <span className="mt-1 block text-sm text-fg">
-                        <span className="font-semibold">{pickerPriceWords(id, selection.interval, bundleIfOn).list}</span>
+                        <span className="font-semibold">
+                          {pickerPriceWords(id, selection.interval, bundleIfOn).list}
+                        </span>
                         {/* With CRM or Projects on, Pulse and Ledger cover every seat in the plan, so no limit is named. */}
-                        {pricing.includedSeats !== null && !usesSeats(selection) ? <span className="text-fg-muted">. Up to {pricing.includedSeats} seats.</span> : null}
+                        {pricing.includedSeats !== null && !usesSeats(selection) ? (
+                          <span className="text-fg-muted">. Up to {pricing.includedSeats} seats.</span>
+                        ) : null}
                         {discounted ? (
                           // "Your price" is only said about an app that is switched on. An app that is
                           // off shows what it would cost, and says why it is lower.
-                          <span className={cn('mt-0.5 block text-xs font-medium', on ? 'text-success-text' : 'text-fg-muted')}>
-                            {on ? 'Your price' : bundleIfOn ? 'With the bundle discount' : 'Paying yearly'}: {pickerPriceWords(id, selection.interval, bundleIfOn).yours}.
+                          <span
+                            className={cn(
+                              'mt-0.5 block text-xs font-medium',
+                              on ? 'text-success-text' : 'text-fg-muted',
+                            )}
+                          >
+                            {on ? 'Your price' : bundleIfOn ? 'With the bundle discount' : 'Paying yearly'}:{' '}
+                            {pickerPriceWords(id, selection.interval, bundleIfOn).yours}.
                           </span>
                         ) : null}
                       </span>
@@ -592,7 +677,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             {selection.products.length === 1 ? (
               <p className="flex items-center gap-2 rounded-lg bg-success-subtle px-3 py-2 text-sm font-medium text-success-text">
                 <ShieldCheck aria-hidden className="size-4 shrink-0" />
-                Add a second app and save {percentLabel(CATALOG.bundlePercentOff)} on both.
+                Add a second app and save {percentLabel(CATALOG.bundlePercentOff)} on the smaller one.
               </p>
             ) : null}
           </fieldset>
@@ -635,7 +720,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                   autoFocus={focus === 'warehouses'}
                   hint="One for each building you run in the WMS."
                   floorHint={
-                    warehouseFloor > 1 ? `You have ${warehousesUsed} warehouses. Remove one in the WMS first to go lower.` : null
+                    warehouseFloor > 1
+                      ? `You have ${warehousesUsed} warehouses. Remove one in the WMS first to go lower.`
+                      : null
                   }
                 />
               ) : null}
@@ -651,7 +738,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                   autoFocus={focus === 'people'}
                   hint="Everyone who works shifts in Crew, temps included. They do not need to sign in."
                   floorHint={
-                    peopleFloor > 1 ? `You have ${peopleUsed} people active in Crew. Mark someone as ended in Crew first to go lower.` : null
+                    peopleFloor > 1
+                      ? `You have ${peopleUsed} people active in Crew. Mark someone as ended in Crew first to go lower.`
+                      : null
                   }
                 />
               ) : null}
@@ -662,21 +751,32 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             // One plain rule (SPEC P8, review round 4). With a per user app in the plan nothing is
             // held back: Pulse follows the team, at the same flat price. So this is a calm fact, not
             // a warning, and it does not send anyone to sales.
-            <p role="status" data-testid="plan-pulse-note" data-tone="info" className="flex items-start gap-2 rounded-lg border border-border-default bg-sunken px-3 py-2 text-sm text-fg-secondary">
+            <p
+              role="status"
+              data-testid="plan-pulse-note"
+              data-tone="info"
+              className="flex items-start gap-2 rounded-lg border border-border-default bg-sunken px-3 py-2 text-sm text-fg-secondary"
+            >
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
               <span>
-                {flat.names} {flat.covers} every seat in a plan with CRM or Projects. All {flatPeople} people can use {flat.products.length > 1 ? 'them' : 'it'} for the
-                same flat price.
+                {flat.names} {flat.covers} every seat in a plan with CRM or Projects. All {flatPeople} people
+                can use {flat.products.length > 1 ? 'them' : 'it'} for the same flat price.
               </span>
             </p>
           ) : flatOver ? (
             // Pulse or Ledger alone stops at its included seats: the next person cannot be added.
-            <p role="status" data-testid="plan-pulse-note" data-tone="warning" className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-subtle px-3 py-2 text-sm font-medium text-warning-text">
+            <p
+              role="status"
+              data-testid="plan-pulse-note"
+              data-tone="warning"
+              className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-subtle px-3 py-2 text-sm font-medium text-warning-text"
+            >
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>
                 {/* True for what is on screen: the team's own size when it is over, else the number picked. */}
                 {flat.names} alone {flat.covers} up to {flat.seats} people, and{' '}
-                {seatsUsed > flat.seats ? `you have ${seatsUsed}` : `you picked ${selection.seats} seats`}. Add CRM or Projects to cover everyone, or{' '}
+                {seatsUsed > flat.seats ? `you have ${seatsUsed}` : `you picked ${selection.seats} seats`}.
+                Add CRM or Projects to cover everyone, or{' '}
                 <a href={`${SITE_URL}/contact?topic=sales`} className="underline underline-offset-2">
                   talk to us
                 </a>
@@ -692,7 +792,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             <RadioGroup.Root
               aria-labelledby="plan-interval-label"
               value={selection.interval}
-              onValueChange={(value) => update({ ...selection, interval: value === 'yearly' ? 'yearly' : 'monthly' })}
+              onValueChange={(value) =>
+                update({ ...selection, interval: value === 'yearly' ? 'yearly' : 'monthly' })
+              }
               className="grid gap-3 sm:grid-cols-2"
             >
               {(['monthly', 'yearly'] as const).map((interval) => {
@@ -707,7 +809,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                       'flex min-h-11 items-center gap-3 rounded-xl border bg-panel px-4 py-3 text-left shadow-xs',
                       'transition-[border-color,background-color] duration-[var(--duration-fast)] motion-reduce:transition-none',
                       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                      on ? 'border-primary bg-primary-subtle/40' : 'border-border-default hover:border-border-strong',
+                      on
+                        ? 'border-primary bg-primary-subtle/40'
+                        : 'border-border-default hover:border-border-strong',
                     )}
                   >
                     <span
@@ -720,7 +824,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                       <span className={cn('size-2 rounded-full bg-primary', !on && 'opacity-0')} />
                     </span>
                     <span className="text-base font-semibold text-fg">
-                      {interval === 'monthly' ? 'Pay monthly' : `Pay yearly, save ${percentLabel(CATALOG.yearlyPercentOff)}`}
+                      {interval === 'monthly'
+                        ? 'Pay monthly'
+                        : `Pay yearly, save ${percentLabel(CATALOG.yearlyPercentOff)}`}
                     </span>
                   </RadioGroup.Item>
                 );
@@ -731,14 +837,27 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
 
         <aside className="lg:sticky lg:top-20">
           <Card as="div" className="p-5">
-            <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-base font-semibold text-fg outline-none">
-              {activeMode === 'trial' ? 'Your free trial' : activeMode === 'change' ? 'Your new plan' : 'Your plan'}
+            <h2
+              ref={summaryHeadingRef}
+              tabIndex={-1}
+              className="text-base font-semibold text-fg outline-none"
+            >
+              {activeMode === 'trial'
+                ? 'Your free trial'
+                : activeMode === 'change'
+                  ? 'Your new plan'
+                  : 'Your plan'}
             </h2>
 
             {activeMode === 'change' && currentQuote ? (
               <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary" aria-live="polite">
-                Now: <span className="font-semibold text-fg tabular-nums">{formatMoney(currentQuote.totalCents)}</span> {perPeriod(currentQuote.interval)}.{' '}
-                New: <span className="font-semibold text-fg tabular-nums">{formatMoney(q.totalCents)}</span> {perPeriod(q.interval)}.
+                Now:{' '}
+                <span className="font-semibold text-fg tabular-nums">
+                  {formatMoney(currentQuote.totalCents)}
+                </span>{' '}
+                {perPeriod(currentQuote.interval)}. New:{' '}
+                <span className="font-semibold text-fg tabular-nums">{formatMoney(q.totalCents)}</span>{' '}
+                {perPeriod(q.interval)}.
               </p>
             ) : null}
 
@@ -752,27 +871,40 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
 
             {!empty && paysHere ? (
               // The facts the review screen used to repeat: when the money moves, and how much.
-              <div data-testid="plan-pay-facts" className="mt-3 flex flex-col gap-1 text-sm text-fg-secondary" suppressHydrationWarning>
+              <div
+                data-testid="plan-pay-facts"
+                className="mt-3 flex flex-col gap-1 text-sm text-fg-secondary"
+                suppressHydrationWarning
+              >
                 <p className="flex items-baseline justify-between gap-4">
-                  <span className="font-semibold text-fg">{noChargeToday ? 'First charge' : 'Next charge'}</span>
+                  <span className="font-semibold text-fg">
+                    {noChargeToday ? 'First charge' : 'Next charge'}
+                  </span>
                   <span className="text-right">
-                    <span data-testid="plan-first-charge-amount" className="font-semibold text-fg tabular-nums">
+                    <span
+                      data-testid="plan-first-charge-amount"
+                      className="font-semibold text-fg tabular-nums"
+                    >
                       {formatMoney(q.totalCents)}
                     </span>{' '}
                     on <span data-testid="plan-first-charge-date">{formatDay(chargeAt, timeZone)}</span>
                   </span>
                 </p>
                 <p>
-                  Then {formatMoney(q.totalCents)} {eachPeriod(q.interval)} until you change or cancel. Have a promo code? Enter it on the next screen.
+                  Then {formatMoney(q.totalCents)} {eachPeriod(q.interval)} until you change or cancel. Have a
+                  promo code? Enter it on the next screen.
                 </p>
               </div>
             ) : !empty && noChargeToday && trialEndsAt ? (
               <p className="mt-3 text-sm text-fg-secondary" suppressHydrationWarning>
-                Your free trial ends on <span className="font-semibold text-fg">{formatDay(trialEndsAt, timeZone)}</span>.
+                Your free trial ends on{' '}
+                <span className="font-semibold text-fg">{formatDay(trialEndsAt, timeZone)}</span>.
               </p>
             ) : null}
             {activeMode === 'checkout' && (mode === 'trial' || planState?.phase === 'none') ? (
-              <p className="mt-3 text-sm text-fg-secondary">You already used your free trial. You can still pick a plan.</p>
+              <p className="mt-3 text-sm text-fg-secondary">
+                You already used your free trial. You can still pick a plan.
+              </p>
             ) : null}
             {q.isBundle ? (
               <p className="mt-3 text-xs text-fg-muted">
@@ -801,7 +933,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                 </span>
               </p>
               {error ? (
-                <p role="alert" data-testid="plan-error" className="mb-2 flex items-start gap-1.5 text-sm font-medium text-danger-text">
+                <p
+                  role="alert"
+                  data-testid="plan-error"
+                  className="mb-2 flex items-start gap-1.5 text-sm font-medium text-danger-text"
+                >
                   <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                   <span>
                     {error.message}{' '}
@@ -824,14 +960,25 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                   disabled={primaryDisabled || (busy !== null && busy !== 'primary')}
                   aria-describedby={primaryHint ? 'plan-submit-hint' : undefined}
                   leadingIcon={paysHere ? <Lock aria-hidden /> : undefined}
-                  trailingIcon={activeMode === 'trial' || activeMode === 'trial_change' || paysHere ? undefined : <ArrowRight aria-hidden />}
+                  trailingIcon={
+                    activeMode === 'trial' || activeMode === 'trial_change' || paysHere ? undefined : (
+                      <ArrowRight aria-hidden />
+                    )
+                  }
                   onClick={onPrimary}
                 >
                   {primaryLabel}
                 </Button>
               </div>
               {primaryHint ? (
-                <p id="plan-submit-hint" data-testid="plan-submit-hint" className={cn('mt-2 text-center', cancelInstead ? 'text-sm text-fg-secondary' : 'text-xs text-fg-muted')}>
+                <p
+                  id="plan-submit-hint"
+                  data-testid="plan-submit-hint"
+                  className={cn(
+                    'mt-2 text-center',
+                    cancelInstead ? 'text-sm text-fg-secondary' : 'text-xs text-fg-muted',
+                  )}
+                >
                   {primaryHint}
                 </p>
               ) : null}
@@ -849,7 +996,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             {activeMode === 'trial_change' && canPay && planState?.mode !== 'unavailable' ? (
               <p className="mt-4 border-t border-border-subtle pt-3 text-sm text-fg-secondary">
                 Ready to pay?{' '}
-                <Link href="/billing/plan" data-testid="plan-pick-plan" className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+                <Link
+                  href="/billing/plan"
+                  data-testid="plan-pick-plan"
+                  className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+                >
                   Pick a plan
                 </Link>
               </p>
@@ -857,7 +1008,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             {activeMode === 'checkout' && trialRunning && layout === 'billing' ? (
               <p className="mt-4 border-t border-border-subtle pt-3 text-sm text-fg-secondary">
                 Not ready to pay?{' '}
-                <Link href="/billing/plan?apps=1" data-testid="plan-change-trial-apps" className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+                <Link
+                  href="/billing/plan?apps=1"
+                  data-testid="plan-change-trial-apps"
+                  className="font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
+                >
                   Change your trial apps
                 </Link>
               </p>
@@ -867,10 +1022,16 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
           {activeMode === 'trial' || activeMode === 'trial_change' ? (
             <div className="mt-4 flex flex-col gap-2">
               {FAQ.map((item) => (
-                <details key={item.q} className="group rounded-lg border border-border-default bg-panel px-4 py-1 shadow-xs">
+                <details
+                  key={item.q}
+                  className="group rounded-lg border border-border-default bg-panel px-4 py-1 shadow-xs"
+                >
                   <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md text-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                     {item.q}
-                    <span aria-hidden className="text-fg-muted transition-transform group-open:rotate-45 motion-reduce:transition-none">
+                    <span
+                      aria-hidden
+                      className="text-fg-muted transition-transform group-open:rotate-45 motion-reduce:transition-none"
+                    >
                       +
                     </span>
                   </summary>
@@ -904,7 +1065,9 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
         // Esc, "Go back" and the X all put the keyboard back on "Review change". If that button is
         // switched off by then (the plan already has the change), the summary heading above it takes
         // focus, so the next Tab still starts at the money step and not at the logo.
-        restoreFocus={() => (submitRef.current && !submitRef.current.disabled ? submitRef.current : summaryHeadingRef.current)}
+        restoreFocus={() =>
+          submitRef.current && !submitRef.current.disabled ? submitRef.current : summaryHeadingRef.current
+        }
       />
     </div>
   );

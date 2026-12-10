@@ -71,14 +71,16 @@ export const RECORD_TRIGGER_RECIPES: readonly RecordTriggerRecipe[] = [
     kind: 'crm_deal_won',
     app: 'crm',
     title: 'Deal won, start the project',
-    description: 'When a CRM deal moves to Won, create a project from a template, linked to the deal and its client.',
+    description:
+      'When a CRM deal moves to Won, create a project from a template, linked to the deal and its client.',
     defaultName: 'Start a project when a deal is won',
   },
   {
     kind: 'wms_receipt_discrepancy',
     app: 'wms',
     title: 'Receipt discrepancy, urgent task',
-    description: 'When a WMS receipt comes in short, over or damaged, create an urgent task for the receiving lead.',
+    description:
+      'When a WMS receipt comes in short, over or damaged, create an urgent task for the receiving lead.',
     defaultName: 'Chase receipt discrepancies',
   },
   {
@@ -100,7 +102,11 @@ export const RECORD_TRIGGER_APP: Readonly<Record<RecordTriggerKind, 'crm' | 'wms
 export function describeRecordTrigger(
   kind: RecordTriggerKind,
   config: RecordTriggerConfig,
-  names: { readonly template?: string | null; readonly project?: string | null; readonly person?: string | null } = {},
+  names: {
+    readonly template?: string | null;
+    readonly project?: string | null;
+    readonly person?: string | null;
+  } = {},
 ): string {
   const who = names.person ? ` for ${names.person}` : '';
   switch (kind) {

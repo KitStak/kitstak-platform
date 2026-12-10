@@ -4,19 +4,59 @@
  * each one displays, sorts, groups, edits and sums. Pure-ish (React nodes, no hooks).
  */
 import type { ReactNode } from 'react';
-import { AlignLeft, Building2, Calendar, CalendarClock, CheckSquare, CircleDashed, Clock, DollarSign, FolderOpen, Hash, Link2, ListChecks, Signal, Tag, ToggleLeft, UserRound, Users } from 'lucide-react';
+import {
+  AlignLeft,
+  Building2,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  CircleDashed,
+  Clock,
+  DollarSign,
+  FolderOpen,
+  Hash,
+  Link2,
+  ListChecks,
+  Signal,
+  Tag,
+  ToggleLeft,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { DueDate, LabelPill, PersonAvatar, PriorityIcon, StatusIcon } from '@/components/pm';
 import { PRIORITY_LABELS } from '@/lib/constants';
 import { formatMinutes, formatRelative, parseIsoDate } from '@/lib/dates';
 import { NO_GROUP } from '@/lib/task-filters';
-import type { CustomFieldDTO, IntegrationLinkDTO, LabelDTO, SectionDTO, StatusDTO, TaskSummary } from '@/lib/types';
+import type {
+  CustomFieldDTO,
+  IntegrationLinkDTO,
+  LabelDTO,
+  SectionDTO,
+  StatusDTO,
+  TaskSummary,
+} from '@/lib/types';
 import type { GroupField, SortRule, ViewColumn } from '@/lib/view-config';
 import { LabelDot } from '@/features/views/field-pickers';
 import { LinkChip, cleanTitle } from '@/features/views/link-chips';
 import { CollapsingRow } from '@/features/list/collapsing-row';
 import { Repeat2, Timer } from 'lucide-react';
 
-export type EditorKind = 'title' | 'status' | 'priority' | 'assignee' | 'date' | 'labels' | 'section' | 'number' | 'text' | 'checkbox' | 'select' | 'multiselect' | 'person' | 'readonly' | 'custom';
+export type EditorKind =
+  | 'title'
+  | 'status'
+  | 'priority'
+  | 'assignee'
+  | 'date'
+  | 'labels'
+  | 'section'
+  | 'number'
+  | 'text'
+  | 'checkbox'
+  | 'select'
+  | 'multiselect'
+  | 'person'
+  | 'readonly'
+  | 'custom';
 
 export interface ColumnDef {
   readonly key: string;
@@ -57,13 +97,35 @@ export interface RenderContext {
  * Automatic widths for columns nobody has dragged: Assignee is an avatar plus first name and
  * Priority an icon plus word, so the Task column keeps the room.
  */
-export const FIT_WIDTHS: Readonly<Record<string, number>> = { assignee: 132, priority: 112, status: 140, dueDate: 120, startDate: 120, labels: 180 };
+export const FIT_WIDTHS: Readonly<Record<string, number>> = {
+  assignee: 132,
+  priority: 112,
+  status: 140,
+  dueDate: 120,
+  startDate: 120,
+  labels: 180,
+};
 
 /** Widths used for the compact Assignee and Priority columns (when the user has not resized them). */
-export const COMPACT_WIDTHS: Readonly<Record<string, number>> = { assignee: 64, priority: 64, status: 132, dueDate: 112, startDate: 112 };
+export const COMPACT_WIDTHS: Readonly<Record<string, number>> = {
+  assignee: 64,
+  priority: 64,
+  status: 132,
+  dueDate: 112,
+  startDate: 112,
+};
 
 /** The narrowest an automatic column gets when the table has to make room for the Task column. */
-export const FIT_FLOORS: Readonly<Record<string, number>> = { status: 128, dueDate: 108, startDate: 108, labels: 120, estimate: 84, estimateTime: 92, customer: 124, links: 124 };
+export const FIT_FLOORS: Readonly<Record<string, number>> = {
+  status: 128,
+  dueDate: 108,
+  startDate: 108,
+  labels: 120,
+  estimate: 84,
+  estimateTime: 92,
+  customer: 124,
+  links: 124,
+};
 
 export interface FitColumn {
   readonly key: string;
@@ -89,10 +151,16 @@ export interface FitResult {
  * scroll sideways (Task never under `titleMin`). Spare room beyond the Task target is returned
  * implicitly: callers put it after the last column.
  */
-export function fitColumns(columns: readonly FitColumn[], available: number, titleTarget: number, titleMin: number): FitResult {
+export function fitColumns(
+  columns: readonly FitColumn[],
+  available: number,
+  titleTarget: number,
+  titleMin: number,
+): FitResult {
   const attempt = (compact: boolean) => {
     const base = columns.map((column) => {
-      const natural = compact && column.compact !== undefined ? Math.min(column.natural, column.compact) : column.natural;
+      const natural =
+        compact && column.compact !== undefined ? Math.min(column.natural, column.compact) : column.natural;
       return { key: column.key, natural, floor: Math.min(natural, column.floor) };
     });
     const natural = base.reduce((sum, column) => sum + column.natural, 0);
@@ -114,7 +182,11 @@ export function fitColumns(columns: readonly FitColumn[], available: number, tit
     return { widths, titleWidth, short: Math.max(0, titleTarget - (available - used)) };
   };
   const relaxed = attempt(false);
-  if (relaxed.short === 0 || !columns.some((column) => column.compact !== undefined && column.compact < column.natural)) return { widths: relaxed.widths, titleWidth: relaxed.titleWidth, compact: false };
+  if (
+    relaxed.short === 0 ||
+    !columns.some((column) => column.compact !== undefined && column.compact < column.natural)
+  )
+    return { widths: relaxed.widths, titleWidth: relaxed.titleWidth, compact: false };
   const tight = attempt(true);
   return { widths: tight.widths, titleWidth: tight.titleWidth, compact: true };
 }
@@ -122,7 +194,10 @@ export function fitColumns(columns: readonly FitColumn[], available: number, tit
 const CUSTOMER_TYPES = new Set(['core_customer', 'crm_account']);
 
 /** The task's customer: its own customer link, else the project's customer. */
-export function customerOf(task: TaskSummary, ctx: RenderContext): { readonly link: IntegrationLinkDTO; readonly inherited: boolean } | null {
+export function customerOf(
+  task: TaskSummary,
+  ctx: RenderContext,
+): { readonly link: IntegrationLinkDTO; readonly inherited: boolean } | null {
   const own = ctx.links.get(task.id)?.find((link) => CUSTOMER_TYPES.has(link.targetType));
   if (own) return { link: own, inherited: false };
   return ctx.projectCustomer ? { link: ctx.projectCustomer, inherited: true } : null;
@@ -138,7 +213,11 @@ function formatNumber(value: number, field?: CustomFieldDTO): string {
   const precision = typeof field?.config.precision === 'number' ? field.config.precision : undefined;
   if (field?.type === 'currency') {
     try {
-      return new Intl.NumberFormat('en-US', { style: 'currency', currency: field.config.currency || 'USD', maximumFractionDigits: precision ?? 2 }).format(value);
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: field.config.currency || 'USD',
+        maximumFractionDigits: precision ?? 2,
+      }).format(value);
     } catch {
       return value.toFixed(precision ?? 2);
     }
@@ -177,13 +256,74 @@ export const KEY_KEY = 'key';
 /** Every column available for this project, in default order. */
 export function buildColumns(customFields: readonly CustomFieldDTO[]): ColumnDef[] {
   const builtIn: ColumnDef[] = [
-    { key: TITLE_KEY, label: 'Task', icon: <AlignLeft aria-hidden />, defaultWidth: 360, minWidth: 200, sort: { field: 'title', dir: 'asc' }, editor: 'title' },
-    { key: 'status', label: 'Status', icon: <CircleDashed aria-hidden />, defaultWidth: 150, minWidth: 110, sort: { field: 'status', dir: 'asc' }, group: { field: 'status' }, editor: 'status' },
-    { key: 'assignee', label: 'Assignee', icon: <Users aria-hidden />, defaultWidth: 170, minWidth: 120, sort: { field: 'assignee', dir: 'asc' }, group: { field: 'assignee' }, editor: 'assignee' },
-    { key: 'priority', label: 'Priority', icon: <Signal aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'priority', dir: 'asc' }, group: { field: 'priority' }, editor: 'priority' },
-    { key: 'dueDate', label: 'Due date', icon: <CalendarClock aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'dueDate', dir: 'asc' }, editor: 'date', dateField: 'dueDate' },
-    { key: 'startDate', label: 'Start date', icon: <Calendar aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'startDate', dir: 'asc' }, editor: 'date', dateField: 'startDate' },
-    { key: 'labels', label: 'Labels', icon: <Tag aria-hidden />, defaultWidth: 200, minWidth: 110, group: { field: 'label' }, editor: 'labels' },
+    {
+      key: TITLE_KEY,
+      label: 'Task',
+      icon: <AlignLeft aria-hidden />,
+      defaultWidth: 360,
+      minWidth: 200,
+      sort: { field: 'title', dir: 'asc' },
+      editor: 'title',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      icon: <CircleDashed aria-hidden />,
+      defaultWidth: 150,
+      minWidth: 110,
+      sort: { field: 'status', dir: 'asc' },
+      group: { field: 'status' },
+      editor: 'status',
+    },
+    {
+      key: 'assignee',
+      label: 'Assignee',
+      icon: <Users aria-hidden />,
+      defaultWidth: 170,
+      minWidth: 120,
+      sort: { field: 'assignee', dir: 'asc' },
+      group: { field: 'assignee' },
+      editor: 'assignee',
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      icon: <Signal aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 100,
+      sort: { field: 'priority', dir: 'asc' },
+      group: { field: 'priority' },
+      editor: 'priority',
+    },
+    {
+      key: 'dueDate',
+      label: 'Due date',
+      icon: <CalendarClock aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 100,
+      sort: { field: 'dueDate', dir: 'asc' },
+      editor: 'date',
+      dateField: 'dueDate',
+    },
+    {
+      key: 'startDate',
+      label: 'Start date',
+      icon: <Calendar aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 100,
+      sort: { field: 'startDate', dir: 'asc' },
+      editor: 'date',
+      dateField: 'startDate',
+    },
+    {
+      key: 'labels',
+      label: 'Labels',
+      icon: <Tag aria-hidden />,
+      defaultWidth: 200,
+      minWidth: 110,
+      group: { field: 'label' },
+      editor: 'labels',
+    },
     {
       key: 'estimate',
       label: 'Points',
@@ -210,23 +350,95 @@ export function buildColumns(customFields: readonly CustomFieldDTO[]): ColumnDef
         return total === null ? null : formatMinutes(total);
       },
     },
-    { key: 'cycle', label: 'Cycle', icon: <Repeat2 aria-hidden />, defaultWidth: 130, minWidth: 90, editor: 'readonly' },
-    { key: 'section', label: 'Section', icon: <FolderOpen aria-hidden />, defaultWidth: 150, minWidth: 110, sort: { field: 'section', dir: 'asc' }, group: { field: 'section' }, editor: 'section' },
-    { key: 'subtasks', label: 'Subtasks', icon: <CheckSquare aria-hidden />, defaultWidth: 120, minWidth: 90, editor: 'readonly' },
-    { key: 'links', label: 'Linked to', icon: <Link2 aria-hidden />, defaultWidth: 200, minWidth: 120, editor: 'readonly' },
-    { key: 'customer', label: 'Client', icon: <Building2 aria-hidden />, defaultWidth: 180, minWidth: 110, editor: 'readonly' },
-    { key: 'createdAt', label: 'Created', icon: <Clock aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'createdAt', dir: 'desc' }, editor: 'readonly' },
-    { key: 'updatedAt', label: 'Updated', icon: <Clock aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'updatedAt', dir: 'desc' }, editor: 'readonly' },
+    {
+      key: 'cycle',
+      label: 'Cycle',
+      icon: <Repeat2 aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 90,
+      editor: 'readonly',
+    },
+    {
+      key: 'section',
+      label: 'Section',
+      icon: <FolderOpen aria-hidden />,
+      defaultWidth: 150,
+      minWidth: 110,
+      sort: { field: 'section', dir: 'asc' },
+      group: { field: 'section' },
+      editor: 'section',
+    },
+    {
+      key: 'subtasks',
+      label: 'Subtasks',
+      icon: <CheckSquare aria-hidden />,
+      defaultWidth: 120,
+      minWidth: 90,
+      editor: 'readonly',
+    },
+    {
+      key: 'links',
+      label: 'Linked to',
+      icon: <Link2 aria-hidden />,
+      defaultWidth: 200,
+      minWidth: 120,
+      editor: 'readonly',
+    },
+    {
+      key: 'customer',
+      label: 'Client',
+      icon: <Building2 aria-hidden />,
+      defaultWidth: 180,
+      minWidth: 110,
+      editor: 'readonly',
+    },
+    {
+      key: 'createdAt',
+      label: 'Created',
+      icon: <Clock aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 100,
+      sort: { field: 'createdAt', dir: 'desc' },
+      editor: 'readonly',
+    },
+    {
+      key: 'updatedAt',
+      label: 'Updated',
+      icon: <Clock aria-hidden />,
+      defaultWidth: 130,
+      minWidth: 100,
+      sort: { field: 'updatedAt', dir: 'desc' },
+      editor: 'readonly',
+    },
   ];
   const custom: ColumnDef[] = customFields.map((field) => {
     const numeric = field.type === 'number' || field.type === 'currency';
     const editor: EditorKind =
-      field.type === 'select' ? 'select' : field.type === 'multiselect' ? 'multiselect' : field.type === 'person' ? 'person' : field.type === 'date' ? 'date' : field.type === 'checkbox' ? 'checkbox' : numeric ? 'number' : 'text';
+      field.type === 'select'
+        ? 'select'
+        : field.type === 'multiselect'
+          ? 'multiselect'
+          : field.type === 'person'
+            ? 'person'
+            : field.type === 'date'
+              ? 'date'
+              : field.type === 'checkbox'
+                ? 'checkbox'
+                : numeric
+                  ? 'number'
+                  : 'text';
     return {
       key: `custom:${field.id}`,
       label: field.name,
       icon: CUSTOM_ICONS[field.type],
-      defaultWidth: field.type === 'checkbox' ? 110 : numeric ? 130 : field.type === 'url' || field.type === 'text' ? 200 : 160,
+      defaultWidth:
+        field.type === 'checkbox'
+          ? 110
+          : numeric
+            ? 130
+            : field.type === 'url' || field.type === 'text'
+              ? 200
+              : 160,
       minWidth: 80,
       align: numeric ? 'right' : field.type === 'checkbox' ? 'center' : 'left',
       sort: field.type === 'multiselect' ? undefined : { field: 'custom', fieldId: field.id, dir: 'asc' },
@@ -245,7 +457,17 @@ export function buildColumns(customFields: readonly CustomFieldDTO[]): ColumnDef
 }
 
 /** The default visible set (others start hidden but can be turned on). */
-const DEFAULT_VISIBLE = new Set([TITLE_KEY, 'status', 'assignee', 'priority', 'dueDate', 'labels', 'estimate', 'links', 'customer']);
+const DEFAULT_VISIBLE = new Set([
+  TITLE_KEY,
+  'status',
+  'assignee',
+  'priority',
+  'dueDate',
+  'labels',
+  'estimate',
+  'links',
+  'customer',
+]);
 /** Built-in columns added after launch: shown even in tables saved before they existed. */
 const LATER_DEFAULTS = new Set(['customer']);
 
@@ -267,7 +489,11 @@ export function resolveColumns(defs: readonly ColumnDef[], saved: readonly ViewC
     if (seen.has(def.key)) continue;
     // Fresh tables show the first few custom fields too; columns added later start hidden.
     // Built-in columns introduced after a view was saved (Customer) show up too, so nobody misses them.
-    const visible = def.defaultVisible === true || (saved.length === 0 ? DEFAULT_VISIBLE.has(def.key) || (def.field !== undefined && customShown++ < 4) : LATER_DEFAULTS.has(def.key));
+    const visible =
+      def.defaultVisible === true ||
+      (saved.length === 0
+        ? DEFAULT_VISIBLE.has(def.key) || (def.field !== undefined && customShown++ < 4)
+        : LATER_DEFAULTS.has(def.key));
     out.push({ key: def.key, width: def.defaultWidth, hidden: !visible });
   }
   // The task name always comes first.
@@ -322,17 +548,29 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
       );
     }
     case 'assignee':
-      return <PersonAvatar userId={task.assigneeId} size={ctx.compact ? 'sm' : 'xs'} showName={!ctx.compact} firstNameOnly />;
+      return (
+        <PersonAvatar
+          userId={task.assigneeId}
+          size={ctx.compact ? 'sm' : 'xs'}
+          showName={!ctx.compact}
+          firstNameOnly
+        />
+      );
     case 'priority':
       if (ctx.compact)
         return (
-          <span className={`inline-flex items-center ${task.priority === 'none' ? 'text-fg-muted' : ''}`} title={PRIORITY_LABELS[task.priority]}>
+          <span
+            className={`inline-flex items-center ${task.priority === 'none' ? 'text-fg-muted' : ''}`}
+            title={PRIORITY_LABELS[task.priority]}
+          >
             <PriorityIcon priority={task.priority} />
             <span className="sr-only">{PRIORITY_LABELS[task.priority]}</span>
           </span>
         );
       return (
-        <span className={`inline-flex min-w-0 items-center gap-1.5 ${task.priority === 'none' ? 'text-fg-muted' : ''}`}>
+        <span
+          className={`inline-flex min-w-0 items-center gap-1.5 ${task.priority === 'none' ? 'text-fg-muted' : ''}`}
+        >
           <PriorityIcon priority={task.priority} />
           <span className="truncate">{PRIORITY_LABELS[task.priority]}</span>
         </span>
@@ -340,9 +578,15 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
     case 'dueDate':
       return task.dueDate ? <DueDate date={task.dueDate} done={done} /> : null;
     case 'startDate':
-      return task.startDate ? <span className="text-sm text-fg-secondary tabular-nums">{DATE_FORMAT.format(parseIsoDate(task.startDate))}</span> : null;
+      return task.startDate ? (
+        <span className="text-sm text-fg-secondary tabular-nums">
+          {DATE_FORMAT.format(parseIsoDate(task.startDate))}
+        </span>
+      ) : null;
     case 'labels': {
-      const labels = task.labelIds.map((id) => ctx.labelById.get(id)).filter((label): label is LabelDTO => Boolean(label));
+      const labels = task.labelIds
+        .map((id) => ctx.labelById.get(id))
+        .filter((label): label is LabelDTO => Boolean(label));
       return labels.length ? (
         <CollapsingRow names={labels.map((label) => label.name)}>
           {labels.map((label) => (
@@ -352,26 +596,38 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
       ) : null;
     }
     case 'estimate':
-      return task.estimatePoints === null ? null : <span className="tabular-nums">{task.estimatePoints}</span>;
+      return task.estimatePoints === null ? null : (
+        <span className="tabular-nums">{task.estimatePoints}</span>
+      );
     case 'estimateTime':
-      return task.estimateMinutes === null ? null : <span className="tabular-nums">{formatMinutes(task.estimateMinutes)}</span>;
+      return task.estimateMinutes === null ? null : (
+        <span className="tabular-nums">{formatMinutes(task.estimateMinutes)}</span>
+      );
     case 'cycle': {
       const cycle = ctx.cycleByTask?.get(task.id);
       return cycle ? <span className="truncate text-fg-secondary">{cycle}</span> : null;
     }
     case 'section':
-      return task.sectionId ? <span className="truncate">{ctx.sectionById.get(task.sectionId)?.name ?? ''}</span> : <span className="text-fg-muted">No section</span>;
+      return task.sectionId ? (
+        <span className="truncate">{ctx.sectionById.get(task.sectionId)?.name ?? ''}</span>
+      ) : (
+        <span className="text-fg-muted">No section</span>
+      );
     case 'subtasks':
       return task.subtaskCount ? (
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-secondary tabular-nums">
           <span aria-hidden className="h-1.5 w-12 overflow-hidden rounded-full bg-[var(--border-subtle)]">
-            <span className="block h-full rounded-full bg-success" style={{ width: `${Math.round((task.subtaskDoneCount / task.subtaskCount) * 100)}%` }} />
+            <span
+              className="block h-full rounded-full bg-success"
+              style={{ width: `${Math.round((task.subtaskDoneCount / task.subtaskCount) * 100)}%` }}
+            />
           </span>
           {task.subtaskDoneCount}/{task.subtaskCount}
         </span>
       ) : null;
     case 'links': {
-      const links = ctx.links.get(task.id)?.filter((link) => !isCustomerLink(link) && Boolean(link.targetId)) ?? [];
+      const links =
+        ctx.links.get(task.id)?.filter((link) => !isCustomerLink(link) && Boolean(link.targetId)) ?? [];
       return links.length ? (
         <CollapsingRow names={links.map((link) => cleanTitle(link.title ?? ''))}>
           {links.map((link) => (
@@ -385,7 +641,10 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
       if (!customer) return null;
       const name = cleanTitle(customer.link.title ?? 'Client');
       return (
-        <span className={`truncate ${customer.inherited ? 'text-fg-muted' : ''}`} title={customer.inherited ? `${name} (from the project)` : name}>
+        <span
+          className={`truncate ${customer.inherited ? 'text-fg-muted' : ''}`}
+          title={customer.inherited ? `${name} (from the project)` : name}
+        >
           {name}
         </span>
       );
@@ -403,15 +662,25 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
   switch (field.type) {
     case 'number':
     case 'currency':
-      return typeof value === 'number' ? <span className="tabular-nums">{formatNumber(value, field)}</span> : null;
+      return typeof value === 'number' ? (
+        <span className="tabular-nums">{formatNumber(value, field)}</span>
+      ) : null;
     case 'date':
-      return typeof value === 'string' && value ? <span className="tabular-nums">{DATE_FORMAT.format(parseIsoDate(value))}</span> : null;
+      return typeof value === 'string' && value ? (
+        <span className="tabular-nums">{DATE_FORMAT.format(parseIsoDate(value))}</span>
+      ) : null;
     case 'checkbox':
       return null;
     case 'url':
       if (typeof value !== 'string' || !value) return null;
       return (
-        <a href={value} target="_blank" rel="noopener noreferrer" className="truncate text-fg-link hover:underline" onClick={(event) => event.stopPropagation()}>
+        <a
+          href={value}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="truncate text-fg-link hover:underline"
+          onClick={(event) => event.stopPropagation()}
+        >
           {value.replace(/^https?:\/\//, '').replace(/\/$/, '')}
         </a>
       );
@@ -439,11 +708,20 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
 
 /** Option list for select/multiselect custom fields (icon = color dot). */
 export function fieldOptions(field: CustomFieldDTO) {
-  return (field.config.options ?? []).map((option) => ({ value: option.id, label: option.label, icon: <LabelDot color={option.color} /> }));
+  return (field.config.options ?? []).map((option) => ({
+    value: option.id,
+    label: option.label,
+    icon: <LabelDot color={option.color} />,
+  }));
 }
 
 /** Plain value for CSV export (what a spreadsheet should show). */
-export function csvValue(def: ColumnDef, task: TaskSummary, ctx: RenderContext, personName: (id: string) => string): string {
+export function csvValue(
+  def: ColumnDef,
+  task: TaskSummary,
+  ctx: RenderContext,
+  personName: (id: string) => string,
+): string {
   if (def.csv) return def.csv(task);
   switch (def.key) {
     case TITLE_KEY:
@@ -459,7 +737,10 @@ export function csvValue(def: ColumnDef, task: TaskSummary, ctx: RenderContext, 
     case 'startDate':
       return task.startDate ?? '';
     case 'labels':
-      return task.labelIds.map((id) => ctx.labelById.get(id)?.name ?? '').filter(Boolean).join('; ');
+      return task.labelIds
+        .map((id) => ctx.labelById.get(id)?.name ?? '')
+        .filter(Boolean)
+        .join('; ');
     case 'estimate':
       return task.estimatePoints === null ? '' : String(task.estimatePoints);
     case 'estimateTime':
@@ -471,7 +752,11 @@ export function csvValue(def: ColumnDef, task: TaskSummary, ctx: RenderContext, 
     case 'subtasks':
       return task.subtaskCount ? `${task.subtaskDoneCount}/${task.subtaskCount}` : '';
     case 'links':
-      return (ctx.links.get(task.id) ?? []).filter((link) => !isCustomerLink(link)).map((link) => link.title ?? '').filter(Boolean).join('; ');
+      return (ctx.links.get(task.id) ?? [])
+        .filter((link) => !isCustomerLink(link))
+        .map((link) => link.title ?? '')
+        .filter(Boolean)
+        .join('; ');
     case 'customer':
       return customerOf(task, ctx)?.link.title ?? '';
     case 'createdAt':
@@ -493,7 +778,10 @@ export function csvValue(def: ColumnDef, task: TaskSummary, ctx: RenderContext, 
     case 'select':
       return field.config.options?.find((option) => option.id === value)?.label ?? '';
     case 'multiselect':
-      return (Array.isArray(value) ? value : []).map((id) => field.config.options?.find((option) => option.id === id)?.label ?? '').filter(Boolean).join('; ');
+      return (Array.isArray(value) ? value : [])
+        .map((id) => field.config.options?.find((option) => option.id === id)?.label ?? '')
+        .filter(Boolean)
+        .join('; ');
     default:
       return String(value);
   }
@@ -502,7 +790,10 @@ export function csvValue(def: ColumnDef, task: TaskSummary, ctx: RenderContext, 
 /** RFC 4180 CSV with a BOM so Excel opens accented names correctly. */
 export function toCsv(rows: readonly (readonly string[])[]): string {
   const formula = (value: string) => /^[=+\-@]/.test(value) && !/^-?\d+(\.\d+)?$/.test(value);
-  const escape = (value: string) => (/[",\n\r]/.test(value) || formula(value) ? `"${(formula(value) ? `'${value}` : value).replace(/"/g, '""')}"` : value);
+  const escape = (value: string) =>
+    /[",\n\r]/.test(value) || formula(value)
+      ? `"${(formula(value) ? `'${value}` : value).replace(/"/g, '""')}"`
+      : value;
   return `\uFEFF${rows.map((row) => row.map(escape).join(',')).join('\r\n')}`;
 }
 

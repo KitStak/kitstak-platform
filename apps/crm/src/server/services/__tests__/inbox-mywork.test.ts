@@ -254,7 +254,9 @@ describe.skipIf(!available)('inbox + my work (integration)', async () => {
   it('mark all returns exactly the ids it flipped, honoring board/search scope', async () => {
     const rep = await ctxFor(orgA, 'rep');
     await markNotifications(rep, { all: true, read: false });
-    const unreadBefore = (await listNotifications(rep, { limit: 100, filter: 'unread' })).items.map((n) => n.id);
+    const unreadBefore = (await listNotifications(rep, { limit: 100, filter: 'unread' })).items.map(
+      (n) => n.id,
+    );
     expect(unreadBefore.length).toBeGreaterThan(0);
 
     const none = await markNotifications(rep, { all: true, read: true, q: 'zzz-no-match' });

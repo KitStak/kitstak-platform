@@ -14,7 +14,8 @@ import { type SentenceOptions, sentenceMoney, sentenceNumber } from './words';
  */
 export type VarianceMode = 'so_far' | 'at_finish' | 'whole_job';
 
-export type VarianceKey = 'volume' | 'price' | 'labor_rate' | 'labor_efficiency' | 'scrap' | 'material' | 'shared' | 'other';
+export type VarianceKey =
+  'volume' | 'price' | 'labor_rate' | 'labor_efficiency' | 'scrap' | 'material' | 'shared' | 'other';
 
 /** The on screen name of each bar. */
 export const VARIANCE_LABELS: Readonly<Record<VarianceKey, string>> = {
@@ -29,7 +30,16 @@ export const VARIANCE_LABELS: Readonly<Record<VarianceKey, string>> = {
 };
 
 /** Bar order on the chart. */
-export const VARIANCE_ORDER: readonly VarianceKey[] = ['volume', 'price', 'labor_rate', 'labor_efficiency', 'scrap', 'material', 'shared', 'other'];
+export const VARIANCE_ORDER: readonly VarianceKey[] = [
+  'volume',
+  'price',
+  'labor_rate',
+  'labor_efficiency',
+  'scrap',
+  'material',
+  'shared',
+  'other',
+];
 
 export interface VarianceBar {
   readonly key: VarianceKey;
@@ -59,7 +69,9 @@ export interface Waterfall {
 }
 
 function profitOf(totals: ActualTotals): Cents {
-  return totals.revenueCents - totals.laborCents - totals.materialCents - totals.otherCents - totals.sharedCents;
+  return (
+    totals.revenueCents - totals.laborCents - totals.materialCents - totals.otherCents - totals.sharedCents
+  );
 }
 
 /**
@@ -69,7 +81,11 @@ function profitOf(totals: ActualTotals): Cents {
  * $1,565.00. Bars: price $0.00, labor rate -$125.00, labor efficiency -$550.00, scrap -$90.00,
  * material -$10.00, time not on a job -$60.00, other +$600.00. Total -$235.00.
  */
-export function varianceWaterfall(input: { plan: PlanTotals; actual: ActualTotals; mode?: VarianceMode }): Waterfall {
+export function varianceWaterfall(input: {
+  plan: PlanTotals;
+  actual: ActualTotals;
+  mode?: VarianceMode;
+}): Waterfall {
   const mode = input.mode ?? 'so_far';
   const a = input.actual;
   const whole = planFigures(input.plan);
@@ -92,7 +108,8 @@ export function varianceWaterfall(input: { plan: PlanTotals; actual: ActualTotal
   const scrapBar = -scrap;
   const material = -(a.materialCents - scrap - flexed.materialCents);
   const shared = -(a.sharedCents - flexed.sharedCents);
-  const other = actualProfit - flexed.profitCents - (price + laborRate + laborEfficiency + scrapBar + material + shared);
+  const other =
+    actualProfit - flexed.profitCents - (price + laborRate + laborEfficiency + scrapBar + material + shared);
 
   const bars: VarianceBar[] = [];
   const push = (key: VarianceKey, amountCents: Cents): void => {
@@ -133,7 +150,9 @@ export interface WaterfallSum {
  * Adds waterfalls of many jobs for a client, a job type, a site or a month. The bars are worked
  * out per job and then summed: units of different jobs are never added into one share done.
  */
-export function sumWaterfalls(list: readonly Pick<Waterfall, 'startCents' | 'endCents' | 'totalCents' | 'bars'>[]): WaterfallSum {
+export function sumWaterfalls(
+  list: readonly Pick<Waterfall, 'startCents' | 'endCents' | 'totalCents' | 'bars'>[],
+): WaterfallSum {
   const amounts = new Map<VarianceKey, Cents>();
   let startCents = ZERO;
   let endCents = ZERO;
@@ -142,34 +161,46 @@ export function sumWaterfalls(list: readonly Pick<Waterfall, 'startCents' | 'end
     endCents += waterfall.endCents;
     for (const bar of waterfall.bars) amounts.set(bar.key, (amounts.get(bar.key) ?? ZERO) + bar.amountCents);
   }
-  const bars = VARIANCE_ORDER.filter((key) => amounts.has(key)).map((key) => ({ key, label: VARIANCE_LABELS[key], amountCents: amounts.get(key) as Cents }));
+  const bars = VARIANCE_ORDER.filter((key) => amounts.has(key)).map((key) => ({
+    key,
+    label: VARIANCE_LABELS[key],
+    amountCents: amounts.get(key) as Cents,
+  }));
   return { startCents, endCents, totalCents: endCents - startCents, bars, jobCount: list.length };
 }
 
 /** The bar that hurt profit the most, or `null` when no bar is below zero. */
 export function biggestDrag(bars: readonly VarianceBar[]): VarianceBar | null {
   let worst: VarianceBar | null = null;
-  for (const bar of bars) if (bar.amountCents < ZERO && (!worst || bar.amountCents < worst.amountCents)) worst = bar;
+  for (const bar of bars)
+    if (bar.amountCents < ZERO && (!worst || bar.amountCents < worst.amountCents)) worst = bar;
   return worst;
 }
 
 /** The bar that helped profit the most, or `null` when no bar is above zero. */
 export function biggestLift(bars: readonly VarianceBar[]): VarianceBar | null {
   let best: VarianceBar | null = null;
-  for (const bar of bars) if (bar.amountCents > ZERO && (!best || bar.amountCents > best.amountCents)) best = bar;
+  for (const bar of bars)
+    if (bar.amountCents > ZERO && (!best || bar.amountCents > best.amountCents)) best = bar;
   return best;
 }
 
 function effect(amount: Cents, options: SentenceOptions): string {
   if (options.seesMoney === false || amount === ZERO) return '';
-  return amount < ZERO ? ` That cost ${sentenceMoney(amount, options)}.` : ` That saved ${sentenceMoney(amount, options)}.`;
+  return amount < ZERO
+    ? ` That cost ${sentenceMoney(amount, options)}.`
+    : ` That saved ${sentenceMoney(amount, options)}.`;
 }
 
 /**
  * One plain line for a bar, for example "Labor efficiency: the crew needed 25 more hours than
  * planned for this many units. That cost $550." Pass `seesMoney: false` for the line with no money in it.
  */
-export function varianceReading(bar: VarianceBar, waterfall: Pick<Waterfall, 'hoursOverPlan'>, options: SentenceOptions = {}): string {
+export function varianceReading(
+  bar: VarianceBar,
+  waterfall: Pick<Waterfall, 'hoursOverPlan'>,
+  options: SentenceOptions = {},
+): string {
   const amount = bar.amountCents;
   const money = options.seesMoney === false ? '' : sentenceMoney(amount, options);
   const flat = amount === ZERO;
@@ -186,12 +217,17 @@ export function varianceReading(bar: VarianceBar, waterfall: Pick<Waterfall, 'ho
         : `Price: revenue came in under the plan for this many units.${money ? ` That took away ${money}.` : ''}`;
     case 'labor_rate':
       if (flat) return 'Labor rate: an hour cost what the plan said.';
-      return amount < ZERO ? `Labor rate: an hour cost more than planned.${effect(amount, options)}` : `Labor rate: an hour cost less than planned.${effect(amount, options)}`;
+      return amount < ZERO
+        ? `Labor rate: an hour cost more than planned.${effect(amount, options)}`
+        : `Labor rate: an hour cost less than planned.${effect(amount, options)}`;
     case 'labor_efficiency': {
       const hours = Math.abs(waterfall.hoursOverPlan);
       const hoursText = `${sentenceNumber(hours, 2, options)} ${hours === 1 ? 'hour' : 'hours'}`;
       if (flat) return 'Labor efficiency: the crew used the planned hours for this many units.';
-      if (hours === 0) return amount < ZERO ? `Labor efficiency: labor cost more than planned.${effect(amount, options)}` : `Labor efficiency: labor cost less than planned.${effect(amount, options)}`;
+      if (hours === 0)
+        return amount < ZERO
+          ? `Labor efficiency: labor cost more than planned.${effect(amount, options)}`
+          : `Labor efficiency: labor cost less than planned.${effect(amount, options)}`;
       return amount < ZERO
         ? `Labor efficiency: the crew needed ${hoursText.replace(/ (hours?)$/, ' more $1')} than planned for this many units.${effect(amount, options)}`
         : `Labor efficiency: the crew needed ${hoursText.replace(/ (hours?)$/, ' fewer $1')} than planned for this many units.${effect(amount, options)}`;
@@ -201,7 +237,9 @@ export function varianceReading(bar: VarianceBar, waterfall: Pick<Waterfall, 'ho
       return money ? `Scrap: ${money} of material was scrapped.` : 'Scrap: some material was scrapped.';
     case 'material':
       if (flat) return 'Material: good units used the planned amount of material.';
-      return amount < ZERO ? `Material: parts for good units cost more than planned.${effect(amount, options)}` : `Material: parts for good units cost less than planned.${effect(amount, options)}`;
+      return amount < ZERO
+        ? `Material: parts for good units cost more than planned.${effect(amount, options)}`
+        : `Material: parts for good units cost less than planned.${effect(amount, options)}`;
     case 'shared':
       if (flat) return 'Time not on a job: this job carried what the plan said.';
       return amount < ZERO
@@ -209,7 +247,9 @@ export function varianceReading(bar: VarianceBar, waterfall: Pick<Waterfall, 'ho
         : `Time not on a job: this job carried less meetings, cleanup and waiting than planned.${effect(amount, options)}`;
     default:
       if (flat) return 'Other: everything else matched the plan.';
-      return amount < ZERO ? `Other: other costs, fees and extra services came in worse than planned.${effect(amount, options)}` : `Other: other costs, fees and extra services came in better than planned.${effect(amount, options)}`;
+      return amount < ZERO
+        ? `Other: other costs, fees and extra services came in worse than planned.${effect(amount, options)}`
+        : `Other: other costs, fees and extra services came in better than planned.${effect(amount, options)}`;
   }
 }
 

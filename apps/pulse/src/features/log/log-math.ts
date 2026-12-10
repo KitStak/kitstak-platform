@@ -59,6 +59,23 @@ export const EMPTY_VALUES: LineValues = {
   taskUnits: '',
 };
 
+/**
+ * Which of Scrap, Rework and Overtime a line shows. On a job whose units are fed (from Projects
+ * builds or the warehouse bill) they mean nothing for 3PL work, so they hide (F-27). A value
+ * already there still shows, so nothing saved goes out of sight.
+ */
+export function extraCells(
+  unitsFed: boolean,
+  values: Pick<LineValues, 'unitsScrap' | 'unitsRework' | 'overtime'>,
+  saved: Pick<LineValues, 'unitsScrap' | 'unitsRework' | 'overtime'> = values,
+): { readonly scrap: boolean; readonly rework: boolean; readonly overtime: boolean } {
+  if (!unitsFed) return { scrap: true, rework: true, overtime: true };
+  // The saved value counts too, so clearing a cell to retype it does not hide it mid-edit.
+  const has = (name: 'unitsScrap' | 'unitsRework' | 'overtime') =>
+    (parseTyped(values[name]) ?? 0) > 0 || (parseTyped(saved[name]) ?? 0) > 0;
+  return { scrap: has('unitsScrap'), rework: has('unitsRework'), overtime: has('overtime') };
+}
+
 /** "1,250" or " 12.50 " to a plain number. Empty text is 0. Returns null for text that is not a number of 0 or more. */
 export function parseTyped(text: string | null | undefined): number | null {
   const cleaned = (text ?? '').replace(/[,\s]/g, '');
@@ -109,7 +126,11 @@ export function valuesFromEntry(entry: ProductionEntryDTO): LineValues {
  * Applies one typed cell. Typing people or hours each fills labor hours (people times hours
  * each); typing labor hours keeps it and works hours each back out, so an uneven crew can be typed.
  */
-export function applyField(values: LineValues, field: LineField | 'setup' | 'taskUnits', text: string): LineValues {
+export function applyField(
+  values: LineValues,
+  field: LineField | 'setup' | 'taskUnits',
+  text: string,
+): LineValues {
   const next = { ...values, [field]: text };
   if (field === 'people' || field === 'hoursEach') {
     const people = parseTyped(next.people);
@@ -155,8 +176,10 @@ export function lineProblem(values: LineValues): string | null {
   if ((parseTyped(values.overtime) ?? 0) > hours) return 'Overtime cannot be more than the labor hours.';
   if ((parseTyped(values.setup) ?? 0) > hours) return 'Setup hours cannot be more than the labor hours.';
   if ((parseTyped(values.hoursEach) ?? 0) > 24) return 'Hours each cannot be more than 24.';
-  if ((parseTyped(values.taskUnits) ?? 0) >= 100_000_000) return 'Task units is too big. Type a number under 100,000,000.';
-  if ((parseTyped(values.taskUnits) ?? 0) > 0 && !values.pmTaskId) return 'Task units need a task. Pick the task, or clear Task units.';
+  if ((parseTyped(values.taskUnits) ?? 0) >= 100_000_000)
+    return 'Task units is too big. Type a number under 100,000,000.';
+  if ((parseTyped(values.taskUnits) ?? 0) > 0 && !values.pmTaskId)
+    return 'Task units need a task. Pick the task, or clear Task units.';
   return null;
 }
 
@@ -169,9 +192,9 @@ export const sameValues = (a: LineValues, b: LineValues): boolean =>
   a.laborClassId === b.laborClassId &&
   (a.pmTaskId ?? null) === (b.pmTaskId ?? null) &&
   a.note.trim() === b.note.trim() &&
-  (['unitsGood', 'unitsScrap', 'unitsRework', 'people', 'hours', 'overtime', 'setup', 'taskUnits'] as const).every(
-    (field) => (parseTyped(a[field]) ?? -1) === (parseTyped(b[field]) ?? -1),
-  );
+  (
+    ['unitsGood', 'unitsScrap', 'unitsRework', 'people', 'hours', 'overtime', 'setup', 'taskUnits'] as const
+  ).every((field) => (parseTyped(a[field]) ?? -1) === (parseTyped(b[field]) ?? -1));
 
 /**
  * The spot one line takes on a day: shift, labor class (no class means the job's own) and task.
@@ -260,7 +283,8 @@ export function crewQuestion(values: LineValues, shiftHours: string): string | n
   if (each >= 1 && each <= 16) return null;
   const check = crewHoursCheck({ hours, people, shiftHours });
   if (!check) return null;
-  const count = (value: number, one: string, many: string): string => `${tidy(value) || '0'} ${value === 1 ? one : many}`;
+  const count = (value: number, one: string, many: string): string =>
+    `${tidy(value) || '0'} ${value === 1 ? one : many}`;
   const eachText = hoursEachFrom(hours, people) || '0';
   return `${count(hours, 'labor hour', 'labor hours')} for ${count(people, 'person', 'people')} is ${eachText} ${eachText === '1' ? 'hour' : 'hours'} each. A full shift of ${count(check.shiftHours, 'hour', 'hours')} each would be ${count(check.expectedHours, 'labor hour', 'labor hours')}. Is that right?`;
 }
@@ -270,7 +294,8 @@ export function crewQuestion(values: LineValues, shiftHours: string): string | n
  * People typed and no hours each asks for the hours each, and the other way around.
  */
 export function missingLaborWords(lines: readonly Pick<LineValues, 'people' | 'hoursEach'>[]): string {
-  const has = (field: 'people' | 'hoursEach'): boolean => lines.some((line) => (parseTyped(line[field]) ?? 0) > 0);
+  const has = (field: 'people' | 'hoursEach'): boolean =>
+    lines.some((line) => (parseTyped(line[field]) ?? 0) > 0);
   const people = has('people');
   const each = has('hoursEach');
   if (people && !each) return 'Add the hours each';
@@ -525,8 +550,11 @@ export function moneyReadout(entries: readonly ProductionEntryDTO[]): MoneyReado
     job.units += Number(entry.unitsGood);
     byJob.set(entry.jobId, job);
   }
-  const noHours = new Set([...byJob.entries()].filter(([, job]) => job.units > 0 && job.hours <= 0).map(([jobId]) => jobId));
-  const counted = noHours.size === 0 ? summary : summarize(entries.filter((entry) => !noHours.has(entry.jobId)));
+  const noHours = new Set(
+    [...byJob.entries()].filter(([, job]) => job.units > 0 && job.hours <= 0).map(([jobId]) => jobId),
+  );
+  const counted =
+    noHours.size === 0 ? summary : summarize(entries.filter((entry) => !noHours.has(entry.jobId)));
   return {
     revenueCents: centsToNumber(summary.revenueCents),
     laborCents: centsToNumber(summary.laborCents),

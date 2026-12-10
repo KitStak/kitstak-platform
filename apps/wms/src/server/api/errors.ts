@@ -94,8 +94,9 @@ export const forbiddenError = (message = 'You do not have permission to perform 
   new AppError('FORBIDDEN', message);
 export const unauthenticatedError = (message = 'Authentication required'): AppError =>
   new AppError('UNAUTHENTICATED', message);
-export const conflictError = (message = 'This item changed since you opened it. Reload and try again.'): AppError =>
-  new AppError('CONFLICT', message);
+export const conflictError = (
+  message = 'This item changed since you opened it. Reload and try again.',
+): AppError => new AppError('CONFLICT', message);
 export const validationError = (message: string, fieldErrors?: FieldErrors): AppError =>
   new AppError('VALIDATION', message, { fieldErrors });
 export const rateLimitedError = (

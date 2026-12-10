@@ -3,7 +3,17 @@ import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { workDaysInMonth } from '@kitstak/programs-engine/calendar';
 import { db } from '@/server/db';
-import { goalKeyResults, goalProjects, goals, programSettings, projects, statuses, tasks, type Goal, type GoalKeyResult } from '@/server/db/schema';
+import {
+  goalKeyResults,
+  goalProjects,
+  goals,
+  programSettings,
+  projects,
+  statuses,
+  tasks,
+  type Goal,
+  type GoalKeyResult,
+} from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import type { GoalHealth, GoalProgressMode, KeyResultKind } from '@/lib/constants';
 import { isIsoDate } from '@/lib/dates';
@@ -35,29 +45,44 @@ export function programGoalUnitsPercent(builtUnits: string, goalUnits: number | 
 
 async function programPercents(ctx: DomainContext, ids: readonly string[]): Promise<Map<string, number>> {
   const rows = await db
-    .select({ id: projects.id, timezone: programSettings.timezone, monthlyTargetCents: programSettings.monthlyTargetCents, dailyTargetUnits: programSettings.dailyTargetUnits })
+    .select({
+      id: projects.id,
+      timezone: programSettings.timezone,
+      monthlyTargetCents: programSettings.monthlyTargetCents,
+      dailyTargetUnits: programSettings.dailyTargetUnits,
+    })
     .from(projects)
     .innerJoin(programSettings, eq(programSettings.programId, projects.id))
     .where(and(inArray(projects.id, [...ids]), visibleProjectsWhere(ctx, { kind: 'program' })));
   const out = new Map<string, number>();
   if (rows.length === 0) return out;
-  const money = await seesMoneyFor(ctx, rows.map((row) => row.id));
+  const money = await seesMoneyFor(
+    ctx,
+    rows.map((row) => row.id),
+  );
   for (const row of rows) {
     const stats = await programMonthStats(db, ctx, { id: row.id }, row);
     if (money.has(row.id)) {
       out.set(row.id, programGoalPercent(stats.forecast.targetBp));
       continue;
     }
-    const daily = row.dailyTargetUnits === null || row.dailyTargetUnits === undefined ? null : Number(row.dailyTargetUnits);
-    const goalUnits = daily !== null && daily > 0
-      ? daily * workDaysInMonth(stats.calendar, stats.month).length
-      : stats.planned.reduce((sum, day) => sum + Number(day.qty), 0);
+    const daily =
+      row.dailyTargetUnits === null || row.dailyTargetUnits === undefined
+        ? null
+        : Number(row.dailyTargetUnits);
+    const goalUnits =
+      daily !== null && daily > 0
+        ? daily * workDaysInMonth(stats.calendar, stats.month).length
+        : stats.planned.reduce((sum, day) => sum + Number(day.qty), 0);
     out.set(row.id, programGoalUnitsPercent(stats.result.units, goalUnits));
   }
   return out;
 }
 
-async function projectPercents(ctx: DomainContext, projectIds: readonly string[]): Promise<Map<string, number>> {
+async function projectPercents(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+): Promise<Map<string, number>> {
   if (projectIds.length === 0) return new Map();
   // Projects roll up done tasks; programs use their percent of target (never their builds).
   const programs = await programPercents(ctx, projectIds);
@@ -70,9 +95,18 @@ async function projectPercents(ctx: DomainContext, projectIds: readonly string[]
     .from(tasks)
     .innerJoin(statuses, eq(statuses.id, tasks.statusId))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(inArray(tasks.projectId, [...projectIds]), isNull(tasks.deletedAt), isNull(tasks.parentTaskId), visibleProjectsWhere(ctx)))
+    .where(
+      and(
+        inArray(tasks.projectId, [...projectIds]),
+        isNull(tasks.deletedAt),
+        isNull(tasks.parentTaskId),
+        visibleProjectsWhere(ctx),
+      ),
+    )
     .groupBy(tasks.projectId);
-  const out = new Map(rows.map((row) => [row.projectId, projectPercent({ total: Number(row.total), done: Number(row.done) })]));
+  const out = new Map(
+    rows.map((row) => [row.projectId, projectPercent({ total: Number(row.total), done: Number(row.done) })]),
+  );
   for (const [id, percent] of programs) out.set(id, percent);
   return out;
 }
@@ -89,7 +123,10 @@ function krDTO(row: GoalKeyResult, percents: Map<string, number>): KeyResultDTO 
     unit: row.unit,
     projectId: row.projectId,
     position: row.position,
-    progress: keyResultProgress({ ...row, projectPercent: row.projectId ? (percents.get(row.projectId) ?? 0) : null }),
+    progress: keyResultProgress({
+      ...row,
+      projectPercent: row.projectId ? (percents.get(row.projectId) ?? 0) : null,
+    }),
   };
 }
 
@@ -103,17 +140,29 @@ export async function listGoals(ctx: DomainContext): Promise<GoalDTO[]> {
   if (goalRows.length === 0) return [];
   const ids = goalRows.map((g) => g.id);
   const [krRows, links] = await Promise.all([
-    db.select().from(goalKeyResults).where(inArray(goalKeyResults.goalId, ids)).orderBy(sql`${goalKeyResults.position} COLLATE "C"`),
+    db
+      .select()
+      .from(goalKeyResults)
+      .where(inArray(goalKeyResults.goalId, ids))
+      .orderBy(sql`${goalKeyResults.position} COLLATE "C"`),
     db.select().from(goalProjects).where(inArray(goalProjects.goalId, ids)),
   ]);
-  const projectIds = [...new Set([...links.map((l) => l.projectId), ...krRows.flatMap((k) => (k.projectId ? [k.projectId] : []))])];
+  const projectIds = [
+    ...new Set([
+      ...links.map((l) => l.projectId),
+      ...krRows.flatMap((k) => (k.projectId ? [k.projectId] : [])),
+    ]),
+  ];
   const percents = await projectPercents(ctx, projectIds);
   const memo = new Map<string, number>();
   const byId = new Map(goalRows.map((g) => [g.id, g]));
   const compute = (goal: Goal, depth = 0): number => {
     const cached = memo.get(goal.id);
     if (cached !== undefined) return cached;
-    const children = depth > 10 ? [] : goalRows.filter((g) => g.parentGoalId === goal.id).map((child) => compute(child, depth + 1));
+    const children =
+      depth > 10
+        ? []
+        : goalRows.filter((g) => g.parentGoalId === goal.id).map((child) => compute(child, depth + 1));
     const value = goalProgress({
       mode: goal.progressMode,
       manualProgress: goal.manualProgress,
@@ -158,7 +207,9 @@ export async function getGoal(ctx: DomainContext, goalId: string): Promise<GoalD
 export async function listGoalsForProject(ctx: DomainContext, projectId: string): Promise<GoalDTO[]> {
   await requireProject(ctx, { id: projectId });
   const all = await listGoals(ctx);
-  return all.filter((goal) => goal.projectIds.includes(projectId) || goal.keyResults.some((kr) => kr.projectId === projectId));
+  return all.filter(
+    (goal) => goal.projectIds.includes(projectId) || goal.keyResults.some((kr) => kr.projectId === projectId),
+  );
 }
 
 export interface GoalInput {
@@ -186,7 +237,12 @@ export async function createGoal(ctx: DomainContext, input: GoalInput): Promise<
   if (!name) throw invalid('Give the goal a name.', { name: 'Give the goal a name.' });
   checkDates(input.startDate, input.dueDate);
   const [row] = await db.transaction(async (tx) => {
-    const [last] = await tx.select({ position: goals.position }).from(goals).where(eq(goals.orgId, ctx.orgId)).orderBy(sql`${goals.position} COLLATE "C" desc`).limit(1);
+    const [last] = await tx
+      .select({ position: goals.position })
+      .from(goals)
+      .where(eq(goals.orgId, ctx.orgId))
+      .orderBy(sql`${goals.position} COLLATE "C" desc`)
+      .limit(1);
     const inserted = await tx
       .insert(goals)
       .values({
@@ -206,19 +262,31 @@ export async function createGoal(ctx: DomainContext, input: GoalInput): Promise<
         createdBy: ctx.userId,
       })
       .returning();
-    await logActivity(tx, ctx, { verb: 'goal.created', entityType: 'goal', entityId: inserted[0].id, after: { name } });
+    await logActivity(tx, ctx, {
+      verb: 'goal.created',
+      entityType: 'goal',
+      entityId: inserted[0].id,
+      after: { name },
+    });
     return inserted;
   });
   return getGoal(ctx, row.id);
 }
 
 async function loadGoal(ctx: DomainContext, goalId: string): Promise<Goal> {
-  const [row] = await db.select().from(goals).where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId), isNull(goals.deletedAt)));
+  const [row] = await db
+    .select()
+    .from(goals)
+    .where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId), isNull(goals.deletedAt)));
   if (!row) throw notFound('That goal');
   return row;
 }
 
-export async function updateGoal(ctx: DomainContext, goalId: string, patch: Partial<GoalInput> & { position?: string }): Promise<GoalDTO> {
+export async function updateGoal(
+  ctx: DomainContext,
+  goalId: string,
+  patch: Partial<GoalInput> & { position?: string },
+): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
   const current = await loadGoal(ctx, goalId);
   const set: Partial<typeof goals.$inferInsert> = { updatedAt: new Date() };
@@ -236,10 +304,14 @@ export async function updateGoal(ctx: DomainContext, goalId: string, patch: Part
   if (patch.period !== undefined) set.period = cleanText(patch.period);
   if (patch.startDate !== undefined) set.startDate = patch.startDate;
   if (patch.dueDate !== undefined) set.dueDate = patch.dueDate;
-  checkDates(set.startDate !== undefined ? set.startDate : current.startDate, set.dueDate !== undefined ? set.dueDate : current.dueDate);
+  checkDates(
+    set.startDate !== undefined ? set.startDate : current.startDate,
+    set.dueDate !== undefined ? set.dueDate : current.dueDate,
+  );
   if (patch.health !== undefined) set.health = patch.health;
   if (patch.progressMode !== undefined) set.progressMode = patch.progressMode;
-  if (patch.manualProgress !== undefined) set.manualProgress = Math.max(0, Math.min(100, Math.round(patch.manualProgress)));
+  if (patch.manualProgress !== undefined)
+    set.manualProgress = Math.max(0, Math.min(100, Math.round(patch.manualProgress)));
   if (patch.color !== undefined) set.color = patch.color;
   if (patch.position !== undefined) set.position = patch.position;
   await db.transaction(async (tx) => {
@@ -261,13 +333,21 @@ export async function deleteGoal(ctx: DomainContext, goalId: string): Promise<vo
   await db.transaction(async (tx) => {
     await tx.update(goals).set({ deletedAt: new Date() }).where(eq(goals.id, goalId));
     await tx.update(goals).set({ parentGoalId: current.parentGoalId }).where(eq(goals.parentGoalId, goalId));
-    await logActivity(tx, ctx, { verb: 'goal.deleted', entityType: 'goal', entityId: goalId, before: { name: current.name } });
+    await logActivity(tx, ctx, {
+      verb: 'goal.deleted',
+      entityType: 'goal',
+      entityId: goalId,
+      before: { name: current.name },
+    });
   });
 }
 
 export async function restoreGoal(ctx: DomainContext, goalId: string): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
-  await db.update(goals).set({ deletedAt: null }).where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId)));
+  await db
+    .update(goals)
+    .set({ deletedAt: null })
+    .where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId)));
   return getGoal(ctx, goalId);
 }
 
@@ -281,7 +361,11 @@ export interface KeyResultInput {
   readonly projectId?: string | null;
 }
 
-export async function addKeyResult(ctx: DomainContext, goalId: string, input: KeyResultInput): Promise<GoalDTO> {
+export async function addKeyResult(
+  ctx: DomainContext,
+  goalId: string,
+  input: KeyResultInput,
+): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
   await loadGoal(ctx, goalId);
   const name = cleanText(input.name);
@@ -289,7 +373,12 @@ export async function addKeyResult(ctx: DomainContext, goalId: string, input: Ke
   if (input.projectId) await requireProject(ctx, { id: input.projectId });
   const kind = input.kind ?? (input.projectId ? 'project' : 'number');
   await db.transaction(async (tx) => {
-    const [last] = await tx.select({ position: goalKeyResults.position }).from(goalKeyResults).where(eq(goalKeyResults.goalId, goalId)).orderBy(sql`${goalKeyResults.position} COLLATE "C" desc`).limit(1);
+    const [last] = await tx
+      .select({ position: goalKeyResults.position })
+      .from(goalKeyResults)
+      .where(eq(goalKeyResults.goalId, goalId))
+      .orderBy(sql`${goalKeyResults.position} COLLATE "C" desc`)
+      .limit(1);
     await tx.insert(goalKeyResults).values({
       orgId: ctx.orgId,
       goalId,
@@ -303,14 +392,26 @@ export async function addKeyResult(ctx: DomainContext, goalId: string, input: Ke
       position: rankAfter(last?.position),
     });
     await tx.update(goals).set({ updatedAt: new Date() }).where(eq(goals.id, goalId));
-    await logActivity(tx, ctx, { verb: 'goal.key_result_added', entityType: 'goal', entityId: goalId, after: { name } });
+    await logActivity(tx, ctx, {
+      verb: 'goal.key_result_added',
+      entityType: 'goal',
+      entityId: goalId,
+      after: { name },
+    });
   });
   return getGoal(ctx, goalId);
 }
 
-export async function updateKeyResult(ctx: DomainContext, keyResultId: string, patch: Partial<KeyResultInput> & { position?: string }): Promise<GoalDTO> {
+export async function updateKeyResult(
+  ctx: DomainContext,
+  keyResultId: string,
+  patch: Partial<KeyResultInput> & { position?: string },
+): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
-  const [current] = await db.select().from(goalKeyResults).where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
+  const [current] = await db
+    .select()
+    .from(goalKeyResults)
+    .where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
   if (!current) throw notFound('That key result');
   const set: Partial<typeof goalKeyResults.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
@@ -344,20 +445,37 @@ export async function updateKeyResult(ctx: DomainContext, keyResultId: string, p
 
 export async function deleteKeyResult(ctx: DomainContext, keyResultId: string): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
-  const [current] = await db.select().from(goalKeyResults).where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
+  const [current] = await db
+    .select()
+    .from(goalKeyResults)
+    .where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
   if (!current) throw notFound('That key result');
   await db.delete(goalKeyResults).where(eq(goalKeyResults.id, keyResultId));
   return getGoal(ctx, current.goalId);
 }
 
-export async function linkGoalProject(ctx: DomainContext, goalId: string, projectId: string, linked: boolean): Promise<GoalDTO> {
+export async function linkGoalProject(
+  ctx: DomainContext,
+  goalId: string,
+  projectId: string,
+  linked: boolean,
+): Promise<GoalDTO> {
   requireOrg(ctx, 'goal:manage');
   await loadGoal(ctx, goalId);
   await requireProject(ctx, { id: projectId });
   await db.transaction(async (tx) => {
-    if (linked) await tx.insert(goalProjects).values({ goalId, projectId, orgId: ctx.orgId }).onConflictDoNothing();
-    else await tx.delete(goalProjects).where(and(eq(goalProjects.goalId, goalId), eq(goalProjects.projectId, projectId)));
-    await logActivity(tx, ctx, { verb: linked ? 'goal.project_linked' : 'goal.project_unlinked', entityType: 'goal', entityId: goalId, projectId });
+    if (linked)
+      await tx.insert(goalProjects).values({ goalId, projectId, orgId: ctx.orgId }).onConflictDoNothing();
+    else
+      await tx
+        .delete(goalProjects)
+        .where(and(eq(goalProjects.goalId, goalId), eq(goalProjects.projectId, projectId)));
+    await logActivity(tx, ctx, {
+      verb: linked ? 'goal.project_linked' : 'goal.project_unlinked',
+      entityType: 'goal',
+      entityId: goalId,
+      projectId,
+    });
   });
   return getGoal(ctx, goalId);
 }

@@ -36,7 +36,10 @@ function pathFor(intent: BillingLinkIntent): { path: string; query: [string, str
       return { path: '/billing', query: [['fix', 'payment']] };
     case 'seats': {
       const seats = wholeAtLeastOne(intent.seats);
-      return { path: '/billing/plan', query: seats === null ? [['focus', 'seats']] : [['seats', String(seats)]] };
+      return {
+        path: '/billing/plan',
+        query: seats === null ? [['focus', 'seats']] : [['seats', String(seats)]],
+      };
     }
     case 'warehouses': {
       const warehouses = wholeAtLeastOne(intent.warehouses);
@@ -47,7 +50,10 @@ function pathFor(intent: BillingLinkIntent): { path: string; query: [string, str
     }
     case 'people': {
       const people = wholeAtLeastOne(intent.people);
-      return { path: '/billing/plan', query: people === null ? [['focus', 'people']] : [['people', String(people)]] };
+      return {
+        path: '/billing/plan',
+        query: people === null ? [['focus', 'people']] : [['people', String(people)]],
+      };
     }
     case 'invoices':
       return { path: '/billing/invoices', query: [] };
@@ -92,7 +98,12 @@ export function withOrgParam(url: string, orgId: string | null | undefined): str
  * `orgId` is the organization the link is about. Pass it from every email and from every app, so
  * the page opens for that organization and not for the one the person happened to use last.
  */
-export function billingLink(portalUrl: string, intent: BillingLinkIntent, from?: ProductId, orgId?: string | null): string {
+export function billingLink(
+  portalUrl: string,
+  intent: BillingLinkIntent,
+  from?: ProductId,
+  orgId?: string | null,
+): string {
   const base = portalUrl.replace(/\/+$/, '');
   const { path, query } = pathFor(intent);
   const params = new URLSearchParams(query);

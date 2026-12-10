@@ -103,7 +103,8 @@ function FavoriteItem({
           { entityType, entityId, favoriteId: favorite?.id, name, boardKind },
           {
             onSuccess: () => toast.success(favorite ? 'Removed from favorites' : 'Added to favorites'),
-            onError: () => toast.error(favorite ? "Couldn't remove from favorites" : "Couldn't add to favorites"),
+            onError: () =>
+              toast.error(favorite ? "Couldn't remove from favorites" : "Couldn't add to favorites"),
           },
         )
       }
@@ -232,10 +233,18 @@ export function BoardMenu({ board, href, folders, actions, onRename }: BoardMenu
     <DropdownMenu>
       <RowMenuTrigger label={`More actions for ${board.name}`} />
       <DropdownMenuContent align="start" side="right" className="w-60" data-testid="board-row-menu">
-        <DropdownMenuItem icon={<ExternalLink aria-hidden />} onSelect={() => window.open(href, '_blank', 'noopener')}>
+        <DropdownMenuItem
+          icon={<ExternalLink aria-hidden />}
+          onSelect={() => window.open(href, '_blank', 'noopener')}
+        >
           Open in new tab
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!canWrite} onSelect={onRename} shortcut="F2">
+        <DropdownMenuItem
+          icon={<Pencil aria-hidden />}
+          disabled={!canWrite}
+          onSelect={onRename}
+          shortcut="F2"
+        >
           Rename
         </DropdownMenuItem>
         <FavoriteItem entityType="board" entityId={board.id} name={board.name} boardKind={board.kind} />
@@ -245,13 +254,22 @@ export function BoardMenu({ board, href, folders, actions, onRename }: BoardMenu
             Duplicate
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-64">
-            <DropdownMenuItem onSelect={() => void actions.duplicateBoard(board, 'structure')} description="Columns, groups and views">
+            <DropdownMenuItem
+              onSelect={() => void actions.duplicateBoard(board, 'structure')}
+              description="Columns, groups and views"
+            >
               Structure only
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.duplicateBoard(board, 'items')} description={`All ${pluralize(board.itemTerminology.toLowerCase(), 2)} and values`}>
+            <DropdownMenuItem
+              onSelect={() => void actions.duplicateBoard(board, 'items')}
+              description={`All ${pluralize(board.itemTerminology.toLowerCase(), 2)} and values`}
+            >
               Structure and {pluralize(board.itemTerminology.toLowerCase(), 2)}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.duplicateBoard(board, 'items_updates')} description="Includes comments and replies">
+            <DropdownMenuItem
+              onSelect={() => void actions.duplicateBoard(board, 'items_updates')}
+              description="Includes comments and replies"
+            >
               {pluralize(board.itemTerminology, 2)} and updates
             </DropdownMenuItem>
           </DropdownMenuSubContent>
@@ -267,9 +285,13 @@ export function BoardMenu({ board, href, folders, actions, onRename }: BoardMenu
               onRoot={() => void actions.move({ type: 'board', id: board.id, folderId: null, placement: {} })}
               folders={folders}
               isFolderDisabled={(folder) => folder.id === board.folderId}
-              onFolder={(folder) => void actions.move({ type: 'board', id: board.id, folderId: folder.id, placement: {} })}
+              onFolder={(folder) =>
+                void actions.move({ type: 'board', id: board.id, folderId: folder.id, placement: {} })
+              }
               workspaces={otherWorkspaces}
-              onWorkspace={(workspace) => void actions.moveBoardToWorkspace(board, workspace.id, workspace.name)}
+              onWorkspace={(workspace) =>
+                void actions.moveBoardToWorkspace(board, workspace.id, workspace.name)
+              }
             />
           </DropdownMenuSubContent>
         </DropdownMenuSub>
@@ -277,7 +299,11 @@ export function BoardMenu({ board, href, folders, actions, onRename }: BoardMenu
           Copy link
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<Archive aria-hidden />} disabled={!canWrite} onSelect={() => void actions.archiveBoard(board)}>
+        <DropdownMenuItem
+          icon={<Archive aria-hidden />}
+          disabled={!canWrite}
+          onSelect={() => void actions.archiveBoard(board)}
+        >
           Archive
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -336,19 +362,28 @@ export function FolderMenu({ folder, actions, onRename, folders = [] }: FolderMe
         <DropdownMenuItem
           icon={<Plus aria-hidden />}
           disabled={!canCreateBoard}
-          onSelect={() => requestCreate({ kind: 'board', workspaceId: folder.workspaceId, folderId: folder.id })}
+          onSelect={() =>
+            requestCreate({ kind: 'board', workspaceId: folder.workspaceId, folderId: folder.id })
+          }
         >
           New board in folder
         </DropdownMenuItem>
         <DropdownMenuItem
           icon={<FolderPlus aria-hidden />}
           disabled={!canWrite}
-          onSelect={() => requestCreate({ kind: 'folder', workspaceId: folder.workspaceId, folderId: folder.id })}
+          onSelect={() =>
+            requestCreate({ kind: 'folder', workspaceId: folder.workspaceId, folderId: folder.id })
+          }
         >
           New sub-folder
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!canWrite} onSelect={onRename} shortcut="F2">
+        <DropdownMenuItem
+          icon={<Pencil aria-hidden />}
+          disabled={!canWrite}
+          onSelect={onRename}
+          shortcut="F2"
+        >
           Rename
         </DropdownMenuItem>
         <DropdownMenuSub>
@@ -357,14 +392,34 @@ export function FolderMenu({ folder, actions, onRename, folders = [] }: FolderMe
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-auto p-3">
             <SubSection>
-              Folder color · <span className="text-fg" data-testid="folder-color-name">{LABEL_COLOR_NAMES[color]}</span>
+              Folder color ·{' '}
+              <span className="text-fg" data-testid="folder-color-name">
+                {LABEL_COLOR_NAMES[color]}
+              </span>
             </SubSection>
             <ColorPicker
               value={color}
               columns={6}
               size="sm"
               label={`Color for ${folder.name}`}
-              colors={['gray', 'blue', 'dark-blue', 'purple', 'indigo', 'pink', 'berry', 'red', 'peach', 'orange', 'yellow', 'brown', 'lime', 'green', 'teal', 'sky']}
+              colors={[
+                'gray',
+                'blue',
+                'dark-blue',
+                'purple',
+                'indigo',
+                'pink',
+                'berry',
+                'red',
+                'peach',
+                'orange',
+                'yellow',
+                'brown',
+                'lime',
+                'green',
+                'teal',
+                'sky',
+              ]}
               onChange={(next) => {
                 setColor(next);
                 void actions.setFolderColor(folder.id, next);
@@ -418,10 +473,14 @@ export function FolderMenu({ folder, actions, onRename, folders = [] }: FolderMe
             <MoveTargets
               rootLabel="Workspace root"
               rootDisabled={folder.parentId === null}
-              onRoot={() => void actions.move({ type: 'folder', id: folder.id, parentId: null, placement: {} })}
+              onRoot={() =>
+                void actions.move({ type: 'folder', id: folder.id, parentId: null, placement: {} })
+              }
               folders={folders.filter((entry) => entry.id !== folder.id)}
               isFolderDisabled={(entry) => blocked.has(entry.id) || entry.id === folder.parentId}
-              onFolder={(entry) => void actions.move({ type: 'folder', id: folder.id, parentId: entry.id, placement: {} })}
+              onFolder={(entry) =>
+                void actions.move({ type: 'folder', id: folder.id, parentId: entry.id, placement: {} })
+              }
               workspaces={otherWorkspaces}
               onWorkspace={(workspace) =>
                 void actions.moveFolderToWorkspace(folder.id, folder.name, workspace.id, workspace.name)
@@ -469,10 +528,18 @@ export function DashboardMenu({ id, name, href, actions, onRename }: DashboardMe
     <DropdownMenu>
       <RowMenuTrigger label={`More actions for ${name}`} />
       <DropdownMenuContent align="start" side="right" className="w-56">
-        <DropdownMenuItem icon={<ExternalLink aria-hidden />} onSelect={() => window.open(href, '_blank', 'noopener')}>
+        <DropdownMenuItem
+          icon={<ExternalLink aria-hidden />}
+          onSelect={() => window.open(href, '_blank', 'noopener')}
+        >
           Open in new tab
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!canWrite} onSelect={onRename} shortcut="F2">
+        <DropdownMenuItem
+          icon={<Pencil aria-hidden />}
+          disabled={!canWrite}
+          onSelect={onRename}
+          shortcut="F2"
+        >
           Rename
         </DropdownMenuItem>
         <FavoriteItem entityType="dashboard" entityId={id} name={name} />

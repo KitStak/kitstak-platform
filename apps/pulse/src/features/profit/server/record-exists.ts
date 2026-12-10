@@ -10,7 +10,10 @@ import { scoped } from '@/server/db/scope';
 const RESERVED = new Set(['by-link']);
 
 /** True when `path` is `/clients/<id>` or `/services/<id>` and that record is not in this workspace. */
-export const profitRecordMissing = scoped(async function profitRecordMissing(ctx: DomainContext, path: string): Promise<boolean> {
+export const profitRecordMissing = scoped(async function profitRecordMissing(
+  ctx: DomainContext,
+  path: string,
+): Promise<boolean> {
   const match = /^\/(clients|services)\/([^/?#]+)/.exec(path);
   if (!match) return false;
   let id = match[2] ?? '';

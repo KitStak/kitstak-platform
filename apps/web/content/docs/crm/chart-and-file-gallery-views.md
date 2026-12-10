@@ -21,17 +21,17 @@ The CRM templates include charts such as **Pipeline by stage** on Deals, **By so
 
 ## Chart settings
 
-| Section | Setting | What it does |
-| --- | --- | --- |
-| **Data** | **X-axis** (**Slices** for pie and donut) | The column that makes the categories, such as **Stage** |
-| **Data** | **Group dates by** | For a date column on the X-axis: the date bucket |
-| **Data** | **Y-axis** | **Count items**, or a number or currency column |
-| **Data** | **Calculate** | **Count**, **Sum**, **Average**, **Minimum** or **Maximum** |
-| **Data** | **Stack by** | A second column that splits each bar (stacked charts) |
-| **Data** | **Sort** | **Board order**, **Value, high → low**, **Value, low → high**, **Name, A → Z** or **Name, Z → A** |
-| **Data** | **Hide empty categories** | Leaves out categories with no items |
-| **Customize** | **Data labels**, **Legend**, **Cumulative** | Display options |
-| **Customize** | **Colors** | A color per category |
+| Section       | Setting                                     | What it does                                                                                      |
+| ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Data**      | **X-axis** (**Slices** for pie and donut)   | The column that makes the categories, such as **Stage**                                           |
+| **Data**      | **Group dates by**                          | For a date column on the X-axis: the date bucket                                                  |
+| **Data**      | **Y-axis**                                  | **Count items**, or a number or currency column                                                   |
+| **Data**      | **Calculate**                               | **Count**, **Sum**, **Average**, **Minimum** or **Maximum**                                       |
+| **Data**      | **Stack by**                                | A second column that splits each bar (stacked charts)                                             |
+| **Data**      | **Sort**                                    | **Board order**, **Value, high → low**, **Value, low → high**, **Name, A → Z** or **Name, Z → A** |
+| **Data**      | **Hide empty categories**                   | Leaves out categories with no items                                                               |
+| **Customize** | **Data labels**, **Legend**, **Cumulative** | Display options                                                                                   |
+| **Customize** | **Colors**                                  | A color per category                                                                              |
 
 A stacked chart without a **Stack by** column shows **Choose a column to stack by**.
 

@@ -5,18 +5,7 @@
   color: var(--brand-cream);
   padding: calc(var(--header-h) + clamp(40px, 6vw, 88px)) 0 clamp(40px, 5vw, 72px);
 }
-.heroKicker {
-  font-size: var(--type-base);
-  font-weight: var(--weight-semibold);
-  color: var(--on-brand-muted);
-}
-.heroKicker a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .heroTitle {
-  margin-top: 14px;
   max-width: 22ch;
   font-size: clamp(36px, 5vw, 68px);
   letter-spacing: -0.04em;
@@ -43,6 +32,9 @@
 /* Index */
 
 .grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 20px;
@@ -66,13 +58,6 @@
 .card:focus-visible {
   border-color: var(--border-strong);
   transform: translateY(-2px);
-}
-.cardCategory {
-  font-size: var(--type-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .cardTitle {
   font-size: clamp(20px, 1.8vw, 24px);

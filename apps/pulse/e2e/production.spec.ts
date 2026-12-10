@@ -15,9 +15,13 @@ let session: Cookie[] | null = null;
 
 async function signIn(page: Page) {
   await holdDevReloads(page.context());
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', { data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' }, headers: { origin: ORIGIN() } });
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
+      headers: { origin: ORIGIN() },
+    });
     expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
     session = await page.context().cookies();
     return;
@@ -39,7 +43,9 @@ async function logGrid(page: Page): Promise<{ date: string; rows: GridRow[] }> {
 test.describe('production', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('day grid: a typed row saves itself, survives a reload, and can be cleared with undo', async ({ page }) => {
+  test('day grid: a typed row saves itself, survives a reload, and can be cleared with undo', async ({
+    page,
+  }) => {
     await signIn(page);
     const grid = await logGrid(page);
     const empty = grid.rows.find((row) => row.entries.length === 0);
@@ -60,10 +66,15 @@ test.describe('production', () => {
     await expect(again.getByLabel(`Units good for ${number}`)).toHaveValue('120');
     await expect(again.getByLabel(`Labor hours for ${number}`)).toHaveValue('6');
 
-    await again.getByRole('button', { name: `More for ${number}` }).first().click();
+    await again
+      .getByRole('button', { name: `More for ${number}` })
+      .first()
+      .click();
     await page.getByRole('menuitem', { name: 'Clear this line' }).click();
     await expect(page.getByText(`Cleared ${number}`)).toBeVisible();
-    await expect.poll(async () => (await logGrid(page)).rows.find((item) => item.jobNumber === number)?.entries.length).toBe(0);
+    await expect
+      .poll(async () => (await logGrid(page)).rows.find((item) => item.jobNumber === number)?.entries.length)
+      .toBe(0);
   });
 
   test('other time: add, reload, remove', async ({ page }) => {
@@ -87,7 +98,9 @@ test.describe('production', () => {
     await expect(page.getByTestId('other-time').locator('li').filter({ hasText: note })).toHaveCount(0);
   });
 
-  test('labor rates: the builder matches the worked example and a new class and rate are saved', async ({ page }) => {
+  test('labor rates: the builder matches the worked example and a new class and rate are saved', async ({
+    page,
+  }) => {
     await signIn(page);
     await page.goto('/labor?tab=rates');
     const name = `E2E class ${Date.now().toString().slice(-6)}`;
@@ -153,12 +166,17 @@ test.describe('production', () => {
     await expect(page.getByTestId('job-focus-banner')).toContainText('Pulse has no job called NO-SUCH-JOB-1');
   });
 
-  test('floor tablet: an unknown link shows nothing but "not active", with no session', async ({ browser }) => {
+  test('floor tablet: an unknown link shows nothing but "not active", with no session', async ({
+    browser,
+  }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto('/kiosk/t/this-link-does-not-exist-000000');
     await expect(page.getByRole('heading', { name: 'This tablet link is not active' })).toBeVisible();
-    const state = await page.request.post('/api/v1/kiosk/state', { data: { token: 'this-link-does-not-exist-000000' }, headers: { origin: ORIGIN() } });
+    const state = await page.request.post('/api/v1/kiosk/state', {
+      data: { token: 'this-link-does-not-exist-000000' },
+      headers: { origin: ORIGIN() },
+    });
     expect(state.status()).toBe(404);
     await context.close();
   });

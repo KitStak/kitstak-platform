@@ -59,7 +59,11 @@ export interface UnitsOfWork<Db extends HasTransaction> {
    * Runs `work` in one transaction. A dry run is always rolled back, after the checks the database
    * would make at commit, so it finds what the real write would refuse.
    */
-  readonly run: <T>(database: Db, work: () => Promise<T>, options: UnitOfWorkOptions<TransactionOf<Db>, T>) => Promise<T>;
+  readonly run: <T>(
+    database: Db,
+    work: () => Promise<T>,
+    options: UnitOfWorkOptions<TransactionOf<Db>, T>,
+  ) => Promise<T>;
 }
 
 export function createUnitsOfWork<Db extends HasTransaction>(): UnitsOfWork<Db> {
@@ -72,7 +76,11 @@ export function createUnitsOfWork<Db extends HasTransaction>(): UnitsOfWork<Db> 
     return unit;
   }
 
-  async function runInside<T>(executor: Tx, parent: UnitOfWork<Tx> | null, work: () => Promise<T>): Promise<T> {
+  async function runInside<T>(
+    executor: Tx,
+    parent: UnitOfWork<Tx> | null,
+    work: () => Promise<T>,
+  ): Promise<T> {
     const unit: UnitOfWork<Tx> = { executor, parent, open: true, tail: Promise.resolve() };
     try {
       return await scope.run(unit, work);
@@ -90,7 +98,9 @@ export function createUnitsOfWork<Db extends HasTransaction>(): UnitsOfWork<Db> 
       });
       await before;
       try {
-        return (await (unit.executor as HasTransaction).transaction((tx: Tx) => runInside(tx, unit, () => work(tx)))) as T;
+        return (await (unit.executor as HasTransaction).transaction((tx: Tx) =>
+          runInside(tx, unit, () => work(tx)),
+        )) as T;
       } finally {
         release();
       }
@@ -101,7 +111,8 @@ export function createUnitsOfWork<Db extends HasTransaction>(): UnitsOfWork<Db> 
   async function run<T>(database: Db, work: () => Promise<T>, options: UnitOfWorkOptions<Tx, T>): Promise<T> {
     if (current()) throw new Error('A unit of work is already open');
     const seconds = options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
-    if (!Number.isInteger(seconds) || seconds < 1) throw new Error('A unit of work needs a whole number of seconds');
+    if (!Number.isInteger(seconds) || seconds < 1)
+      throw new Error('A unit of work needs a whole number of seconds');
     try {
       return (await database.transaction(async (tx: Tx) => {
         const runs = tx as RunsSql;

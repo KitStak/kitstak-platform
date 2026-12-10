@@ -3,7 +3,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { CircleHelp, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search, UserCheck } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Kbd, Tooltip, useModKey } from '@/components/ui';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
+  Kbd,
+  Tooltip,
+  useModKey,
+} from '@/components/ui';
 import { routes } from '@/lib/routes';
 import { CrewAppSwitcher } from './app-switcher';
 import { CrewMark, Logo } from './logo';
@@ -26,17 +36,27 @@ function HelpMenu() {
         <IconButton label="Help" icon={<CircleHelp aria-hidden />} data-testid="help-menu" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem icon={<Rocket aria-hidden />} description="Set up Crew step by step" onSelect={() => router.push(routes.welcome())}>
+        <DropdownMenuItem
+          icon={<Rocket aria-hidden />}
+          description="Set up Crew step by step"
+          onSelect={() => router.push(routes.welcome())}
+        >
           Getting started
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<LifeBuoy aria-hidden />} onSelect={() => window.open('mailto:support@kitstak.com?subject=KitStak%20Crew%20support', '_self')}>
+        <DropdownMenuItem
+          icon={<LifeBuoy aria-hidden />}
+          onSelect={() => window.open('mailto:support@kitstak.com?subject=KitStak%20Crew%20support', '_self')}
+        >
           Contact support
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           KitStak Portal
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -49,15 +69,23 @@ function HelpMenu() {
  * right search, org switcher, the primary Today button, notifications, help, apps, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, planBadges, addHrefs, crewRole, can, linkedPersonId, unreadNotices } = useShell();
+  const { appUrls, modules, planBadges, warehouseOnly, crewRole, can, linkedPersonId, unreadNotices } =
+    useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
   const hasRole = crewRole !== 'none';
 
   return (
-    <header role="banner" data-testid="top-bar" className="relative z-[var(--z-header)] flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border-subtle bg-panel px-3 lg:px-4">
+    <header
+      role="banner"
+      data-testid="top-bar"
+      className="relative z-[var(--z-header)] flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border-subtle bg-panel px-3 lg:px-4"
+    >
       <MobileNav />
-      <Link href={routes.home()} className="flex h-9 shrink-0 items-center rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus lg:mr-1">
+      <Link
+        href={routes.home()}
+        className="flex h-9 shrink-0 items-center rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus lg:mr-1"
+      >
         <span className="hidden sm:inline-flex">
           <Logo size={22} />
         </span>
@@ -115,7 +143,12 @@ export function TopBar() {
             <HelpMenu />
           </span>
         </nav>
-        <CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} addHrefs={addHrefs} />
+        <CrewAppSwitcher
+          appUrls={appUrls}
+          modules={modules}
+          planBadges={planBadges}
+          warehouseOnly={warehouseOnly}
+        />
         <ThemeToggle className="hidden sm:inline-flex" />
         <UserMenu />
       </div>

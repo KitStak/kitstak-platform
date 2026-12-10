@@ -29,7 +29,9 @@ export const cycles = pmSchema.table(
   },
   (t) => [
     uniqueIndex('cycles_project_number_idx').on(t.projectId, t.number),
-    index('cycles_project_dates_idx').on(t.projectId, t.startDate).where(sql`${t.deletedAt} IS NULL`),
+    index('cycles_project_dates_idx')
+      .on(t.projectId, t.startDate)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -51,7 +53,12 @@ export const cycleTasks = pmSchema.table(
     removedAt: tstz('removed_at'),
     removedReason: text('removed_reason', { enum: CYCLE_REMOVED_REASONS }),
   },
-  (t) => [uniqueIndex('cycle_tasks_active_idx').on(t.taskId).where(sql`${t.removedAt} IS NULL`), index('cycle_tasks_cycle_idx').on(t.cycleId)],
+  (t) => [
+    uniqueIndex('cycle_tasks_active_idx')
+      .on(t.taskId)
+      .where(sql`${t.removedAt} IS NULL`),
+    index('cycle_tasks_cycle_idx').on(t.cycleId),
+  ],
 );
 
 export const TRIAGE_STATES = ['pending', 'snoozed', 'accepted', 'declined', 'merged'] as const;

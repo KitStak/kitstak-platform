@@ -8,7 +8,7 @@ import { Menu, X } from 'lucide-react';
 import { CountBadge, IconButton } from '@/components/ui';
 import { navMatches, type NavEntry } from '@/lib/nav';
 import { NAV_ICONS } from './nav-icons';
-import { badgeFor, badgeLabel, useNavGroups } from './nav-model';
+import { badgeFor, badgeWords, useNavGroups } from './nav-model';
 
 const rowClass = [
   'flex h-10 w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 text-base text-fg outline-none',
@@ -18,14 +18,27 @@ const rowClass = [
   '[&[aria-current=page]_svg]:text-primary-text',
 ].join(' ');
 
-function SheetLink({ entry, badge, active }: { readonly entry: NavEntry; readonly badge: number; readonly active: boolean }) {
+function SheetLink({
+  entry,
+  badge,
+  active,
+}: {
+  readonly entry: NavEntry;
+  readonly badge: number;
+  readonly active: boolean;
+}) {
   const Icon = NAV_ICONS[entry.id];
   return (
     <li>
-      <Link href={entry.href} aria-label={badgeLabel(entry, badge)} aria-current={active ? 'page' : undefined} data-testid={`mobile-nav-${entry.id}`} className={rowClass}>
+      <Link
+        href={entry.href}
+        aria-current={active ? 'page' : undefined}
+        data-testid={`mobile-nav-${entry.id}`}
+        className={rowClass}
+      >
         <Icon aria-hidden className="size-[18px] shrink-0 text-icon" />
         <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-        {badge > 0 ? <CountBadge count={badge} /> : null}
+        {badge > 0 ? <CountBadge count={badge} label={badgeWords(entry, badge)} /> : null}
       </Link>
     </li>
   );
@@ -45,7 +58,12 @@ export function MobileNav() {
   const list = (entries: readonly NavEntry[]) => (
     <ul className="flex flex-col gap-0.5">
       {entries.map((entry) => (
-        <SheetLink key={entry.id} entry={entry} badge={badgeFor(entry, badges)} active={navMatches(entry, pathname)} />
+        <SheetLink
+          key={entry.id}
+          entry={entry}
+          badge={badgeFor(entry, badges)}
+          active={navMatches(entry, pathname)}
+        />
       ))}
     </ul>
   );
@@ -53,7 +71,12 @@ export function MobileNav() {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <IconButton label="Open menu" icon={<Menu aria-hidden />} className="shrink-0 lg:hidden" data-testid="mobile-nav-trigger" />
+        <IconButton
+          label="Open menu"
+          icon={<Menu aria-hidden />}
+          className="shrink-0 lg:hidden"
+          data-testid="mobile-nav-trigger"
+        />
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-overlay data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
@@ -64,7 +87,9 @@ export function MobileNav() {
         >
           <div className="flex h-[var(--topbar-height)] shrink-0 items-center justify-between border-b border-border-subtle bg-panel pr-3 pl-4">
             <DialogPrimitive.Title className="text-base font-semibold text-fg">Menu</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">Go to any page in Ledger</DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">
+              Go to any page in Ledger
+            </DialogPrimitive.Description>
             <DialogPrimitive.Close asChild>
               <IconButton label="Close menu" icon={<X aria-hidden />} hideTooltip />
             </DialogPrimitive.Close>
@@ -73,7 +98,9 @@ export function MobileNav() {
             {list(main)}
             {more.length > 0 ? (
               <div className="mt-3 border-t border-border-subtle pt-3">
-                <h2 className="px-2.5 pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">More</h2>
+                <h2 className="px-2.5 pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+                  More
+                </h2>
                 {list(more)}
               </div>
             ) : null}

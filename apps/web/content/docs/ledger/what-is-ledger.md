@@ -11,24 +11,24 @@ The other KitStak apps already know what you earned and what the work cost. WMS 
 
 ## Billing and invoicing are not the same
 
-| Word | What it means | Where it lives |
-| --- | --- | --- |
-| Billing | What you pay KitStak for your plan. | The Portal. See [Getting started](/docs/getting-started). |
-| Invoicing | What your customers pay you for your work. | Ledger. |
+| Word      | What it means                              | Where it lives                                            |
+| --------- | ------------------------------------------ | --------------------------------------------------------- |
+| Billing   | What you pay KitStak for your plan.        | The Portal. See [Getting started](/docs/getting-started). |
+| Invoicing | What your customers pay you for your work. | Ledger.                                                   |
 
 Ledger never shows your KitStak plan, and the Portal's billing pages never show your customers' invoices. The two are kept apart on purpose.
 
 ## The words Ledger uses
 
-| Word | What it means |
-| --- | --- |
-| Invoice | What you send a customer for work done. |
-| Bill | What a vendor sends you, like a box supplier or a temp agency. |
-| Expense | Card spend or a reimbursement, with a receipt. |
-| Aging | How long each unpaid invoice has been open. |
+| Word           | What it means                                                     |
+| -------------- | ----------------------------------------------------------------- |
+| Invoice        | What you send a customer for work done.                           |
+| Bill           | What a vendor sends you, like a box supplier or a temp agency.    |
+| Expense        | Card spend or a reimbursement, with a receipt.                    |
+| Aging          | How long each unpaid invoice has been open.                       |
 | Reconciliation | Matching payments and deposits in the bank to invoices and bills. |
-| Close | Locking a month so its numbers stop moving. |
-| Accrual | Work done and not billed yet, booked at month end. |
+| Close          | Locking a month so its numbers stop moving.                       |
+| Accrual        | Work done and not billed yet, booked at month end.                |
 
 ## What Ledger covers
 

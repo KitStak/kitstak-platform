@@ -1,6 +1,17 @@
 /** 5.1 Setup tables: settings, roles, sites, clients, labor, items, services, target pace, goals. */
 import { boolean, date, integer, jsonb, numeric, smallint, text, uuid } from 'drizzle-orm/pg-core';
-import { base, cents, createdAt, deletedAt, pace, price, pulseSchema, stream, tstz, updatedAt } from './_shared';
+import {
+  base,
+  cents,
+  createdAt,
+  deletedAt,
+  pace,
+  price,
+  pulseSchema,
+  stream,
+  tstz,
+  updatedAt,
+} from './_shared';
 
 export const settings = pulseSchema.table('settings', {
   orgId: uuid('org_id').primaryKey(),
@@ -14,7 +25,9 @@ export const settings = pulseSchema.table('settings', {
   defaultBenefitsBp: integer('default_benefits_bp').notNull().default(1200),
   defaultOtherBurdenBp: integer('default_other_burden_bp').notNull().default(0),
   defaultOverheadPerHourCents: integer('default_overhead_per_hour_cents').notNull().default(0),
-  defaultOvertimeMultiplier: numeric('default_overtime_multiplier', { precision: 3, scale: 2 }).notNull().default('1.50'),
+  defaultOvertimeMultiplier: numeric('default_overtime_multiplier', { precision: 3, scale: 2 })
+    .notNull()
+    .default('1.50'),
   defaultLoadedRateCents: integer('default_loaded_rate_cents'),
   defaultTargetMarginBp: integer('default_target_margin_bp').notNull().default(3000),
   marginFloorBp: integer('margin_floor_bp').notNull().default(1000),
@@ -39,14 +52,18 @@ export const settings = pulseSchema.table('settings', {
   wmsSyncMaterials: boolean('wms_sync_materials').notNull().default(true),
   wmsSyncVas: boolean('wms_sync_vas').notNull().default(true),
   wmsSyncBilling: boolean('wms_sync_billing').notNull().default(true),
+  /** Where billed memo comes from: 'wms' or 'ledger' (migration 0018). Ledger's first sent invoice switches it. */
+  billedSource: text('billed_source').notNull().default('wms'),
   /** Off: the warehouse contract no longer sets job prices (migration 0011). */
   wmsContractPrices: boolean('wms_contract_prices').notNull().default(true),
-  wmsBillingOpsInProfit: text('wms_billing_ops_in_profit').array().notNull().default([]),
+  // `wms_billing_ops_in_profit` is retired (0020): bill lines reach profit only through a `wms_bill` job.
   /** How company costs are shared out over part of a month: 'calendar' or 'work_days' (migration 0013). */
   companyCostSpread: text('company_cost_spread').notNull().default('calendar'),
   crmSuggestJobs: boolean('crm_suggest_jobs').notNull().default(true),
   projectsTimeImport: boolean('projects_time_import').notNull().default(true),
   recalcStartedAt: tstz('recalc_started_at'),
+  /** When the alert rules were last checked (migration 0021). Pages check again when numbers changed after it. */
+  alertsCheckedAt: tstz('alerts_checked_at'),
   onboarding: jsonb('onboarding').$type<Record<string, unknown>>().notNull().default({}),
   sampleLoadedAt: tstz('sample_loaded_at'),
   createdAt: createdAt(),

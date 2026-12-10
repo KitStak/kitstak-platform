@@ -21,6 +21,7 @@ import { Callout } from '@/components/ui/callout';
 import { Form, FormField, useZodForm } from '@/components/ui/form';
 import { DestinationPicker } from './destination-picker';
 import { BucketCard } from './bucket-card';
+import { formatPackQty, formatPackTotals, sumByPack } from '@/lib/pack-qty';
 import { formatQty, useInventoryRefresh } from './inventory-shared';
 import {
   DrawerFooter,
@@ -224,7 +225,7 @@ function TransferProductForm({
                   form.setValue('qty', row.freePackQty, { shouldDirty: true, shouldValidate: true })
                 }
               >
-                All {formatQty(row.freePackQty)}
+                All {formatPackQty(row.freePackQty, row.packType)}
               </Button>
             </div>
           )}
@@ -287,7 +288,10 @@ function BulkTransferForm({
   const [pending, setPending] = React.useState(false);
   const [outcomes, setOutcomes] = React.useState<readonly RowOutcome[]>([]);
   const warehouses = new Set(rows.map((r) => r.warehouseId));
-  const totalPacks = rows.reduce((s, r) => s + r.freePackQty, 0);
+  // "600 Case, 12 Each": free quantities in each row's pack type, never all called units (F-19).
+  const totalFree = formatPackTotals(
+    sumByPack(rows.map((r) => ({ packType: r.packType, qty: r.freePackQty }))),
+  );
   const done = new Set(outcomes.filter((o) => o.ok).map((o) => o.id));
   const remaining = rows.filter((r) => !done.has(r.id));
 
@@ -301,7 +305,7 @@ function BulkTransferForm({
           method: 'POST',
           body: { inventoryId: r.id, qty: r.freePackQty, target, version: r.version },
         });
-        next.push({ id: r.id, ok: true, message: `${formatQty(r.freePackQty)} moved` });
+        next.push({ id: r.id, ok: true, message: `${formatPackQty(r.freePackQty, r.packType)} moved` });
       } catch (e) {
         next.push({ id: r.id, ok: false, message: isApiError(e) ? e.message : 'Transfer failed' });
       }
@@ -340,10 +344,10 @@ function BulkTransferForm({
         <SkippedRowsCallout eligible={rows} skipped={skipped} />
         <div className="rounded-lg border border-border bg-surface-sunken/60 p-3 text-sm">
           <div className="font-semibold text-foreground">
-            {rows.length} rows · {formatQty(totalPacks)} free units move
+            {rows.length} rows · {totalFree} free to move
           </div>
           <p className="text-xs text-secondary">
-            Every free unit of each row moves. Allocated units stay where they are. To move part of a row,
+            Each row moves everything that is free. Allocated stock stays where it is. To move part of a row,
             transfer it on its own.
           </p>
           <ul className="mt-2 max-h-48 overflow-auto">

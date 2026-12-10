@@ -12,6 +12,7 @@ import { OrderStatusPill } from '../order-status-pill';
 import { useRouter } from 'next/navigation';
 import {
   Ban,
+  BoxSelect,
   ChevronDown,
   ClipboardList,
   FileBox,
@@ -59,10 +60,12 @@ import {
   type OrderView,
 } from '@/lib/grid-defs/orders/shipment-orders';
 import {
+  allocateOrdersByWarehouse,
+  allocationSummary,
   bulkToast,
   errorMessage,
   fetchPrintRecords,
-  openFiles,
+  openLabelsWhenReady,
   ORDER_INVALIDATE,
   runBulk,
   runLabels,
@@ -70,6 +73,7 @@ import {
   type OrderRow,
 } from '../orders-client';
 import {
+  ALLOCATABLE,
   eligibility,
   guardChecks,
   LOGIWA_GUARDS,
@@ -150,6 +154,7 @@ const LABEL_BUSY: Readonly<Record<string, string>> = {
   'void-return': 'Voiding return labels',
 };
 const OPS_BUSY: Readonly<Record<string, string>> = {
+  allocate: 'Allocating',
   'resolve-pick-short': 'Resolving',
   'resolve-pack-short': 'Resolving',
   unmerge: 'Unmerging',
@@ -287,12 +292,15 @@ export function OrderBulkMenus({
   ) => {
     setBusy(action);
     try {
-      const outcome = await runLabels(
-        action,
-        target.map((r) => r.id),
-      );
+      const run = () =>
+        runLabels(
+          action,
+          target.map((r) => r.id),
+        );
+      // New labels open as one merged file in a tab opened inside this click (never pop-up blocked).
+      const makesLabels = action === 'create' || action === 'reprint' || action === 'return';
+      const outcome = makesLabels ? await openLabelsWhenReady(run) : await run();
       report(outcome, verb);
-      openFiles(outcome.fileIds);
       done();
     } catch (error) {
       toast.error('Label operation failed', errorMessage(error));
@@ -316,6 +324,31 @@ export function OrderBulkMenus({
       setBusy(null);
     }
   };
+
+  /** Standalone Allocate (F-23): reserve stock for Open / Shortage orders without creating a picking job. */
+  const allocate = () =>
+    guarded(
+      (r) => ALLOCATABLE.has(r.status) && !r.jobId,
+      'Only Open or Shortage orders without a job can be allocated.',
+      async (target) => {
+        setBusy('allocate');
+        try {
+          const outcome = await allocateOrdersByWarehouse(
+            (target as readonly OrderRow[]).map((r) => ({ id: r.id, warehouseId: r.warehouseId })),
+          );
+          const s = allocationSummary(outcome, codes);
+          (s.tone === 'success' ? toast.success : s.tone === 'warning' ? toast.warning : toast.error)(
+            s.title,
+            s.body,
+          );
+          done();
+        } catch (error) {
+          toast.error('Allocation failed', errorMessage(error));
+        } finally {
+          setBusy(null);
+        }
+      },
+    );
 
   const print = async (type: string, title: string, guardMessage?: string) => {
     if (busy) return;
@@ -362,15 +395,14 @@ export function OrderBulkMenus({
       async (target) => {
         setBusy(view === 'shipped' ? 'reprint-p' : 'reprint');
         try {
-          const res = await fetchPrintRecords(
-            'shipping-label',
-            target.map((r) => r.id),
+          const res = await openLabelsWhenReady(() =>
+            fetchPrintRecords(
+              'shipping-label',
+              target.map((r) => r.id),
+            ),
           );
           if (!res.fileIds?.length) setGuard({ title: 'Warning', message: LOGIWA_GUARDS.reprint });
-          else {
-            openFiles(res.fileIds);
-            done();
-          }
+          else done();
         } catch (error) {
           toast.error('Reprint failed', errorMessage(error));
         } finally {
@@ -589,6 +621,9 @@ export function OrderBulkMenus({
         {item('backorder', 'Create backorder', GitBranch, B.backorder, eligibility.backorder(rows), () =>
           setModal({ kind: 'backorder' }),
         )}
+        {item('allocate', 'Allocate', BoxSelect, P.jobs, eligibility.allocate(rows), () => allocate(), {
+          description: 'Reserve stock now; create the picking job later.',
+        })}
         {item('jobs', 'Picking / job operations', ClipboardList, P.jobs, eligibility.jobs(rows), () =>
           setModal({ kind: 'jobs', ids }),
         )}

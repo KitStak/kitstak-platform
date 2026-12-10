@@ -1,13 +1,23 @@
 /** The schedule operations that both the screens and the agent endpoint run (see `_operation.ts`). None of them sends anything to anyone. */
 import 'server-only';
 import { z } from 'zod';
-import { addShiftsFromTemplates, assignPeopleToTemplate, assignPerson, copyLastWeek, createShift, updateShift } from '@/server/domain/schedule';
+import {
+  addShiftsFromTemplates,
+  assignPeopleToTemplate,
+  assignPerson,
+  copyLastWeek,
+  createShift,
+  updateShift,
+} from '@/server/domain/schedule';
 import { createTemplate, updateTemplate } from '@/server/domain/templates';
 import { isRealDate } from '@/lib/dates';
 import { operation } from './_operation';
 
 const id = z.string().uuid();
-export const scheduleDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').refine(isRealDate, 'That date is not real.');
+export const scheduleDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.')
+  .refine(isRealDate, 'That date is not real.');
 const date = scheduleDate;
 const clock = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Use a time like 06:00.');
 const note = z.string().trim().max(500).nullable().optional();
@@ -29,10 +39,16 @@ export const templateSchema = z.object({
   isDefault: z.boolean().optional(),
 });
 export const createTemplateOperation = operation(templateSchema, (data, ctx) => createTemplate(ctx, data));
-export const updateTemplateOperation = operation(templateSchema.extend({ templateId: id }), (data, ctx) => updateTemplate(ctx, data.templateId, data));
+export const updateTemplateOperation = operation(templateSchema.extend({ templateId: id }), (data, ctx) =>
+  updateTemplate(ctx, data.templateId, data),
+);
 
-export const addFromTemplatesOperation = operation(weekRef.extend({ templateIds: z.array(id).max(50).nullable().optional(), dates: z.array(date).max(7).nullable().optional() }), (data, ctx) =>
-  addShiftsFromTemplates(ctx, data),
+export const addFromTemplatesOperation = operation(
+  weekRef.extend({
+    templateIds: z.array(id).max(50).nullable().optional(),
+    dates: z.array(date).max(7).nullable().optional(),
+  }),
+  (data, ctx) => addShiftsFromTemplates(ctx, data),
 );
 export const createShiftOperation = operation(
   z.object({
@@ -62,9 +78,17 @@ export const updateShiftOperation = operation(
   }),
   ({ shiftId, version, ...patch }, ctx) => updateShift(ctx, shiftId, version, patch),
 );
-export const assignPersonOperation = operation(z.object({ shiftId: id, personId: id, overrideReason: reason }), (data, ctx) => assignPerson(ctx, data));
+export const assignPersonOperation = operation(
+  z.object({ shiftId: id, personId: id, overrideReason: reason }),
+  (data, ctx) => assignPerson(ctx, data),
+);
 export const assignCrewOperation = operation(
-  weekRef.extend({ templateId: id, personIds: z.array(id).min(1, 'Pick at least one person.').max(200), dates: z.array(date).max(7).nullable().optional(), overrideReason: reason }),
+  weekRef.extend({
+    templateId: id,
+    personIds: z.array(id).min(1, 'Pick at least one person.').max(200),
+    dates: z.array(date).max(7).nullable().optional(),
+    overrideReason: reason,
+  }),
   (data, ctx) => assignPeopleToTemplate(ctx, data),
 );
 export const copyLastWeekOperation = operation(weekRef, (data, ctx) => copyLastWeek(ctx, data));

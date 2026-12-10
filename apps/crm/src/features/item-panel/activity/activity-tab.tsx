@@ -5,7 +5,7 @@
  * using the real cell displays (a status pill becomes a status pill). Filter by column or person.
  */
 import { useMemo, useState } from 'react';
-import { ArrowRight, Bot, ChevronDown, Columns3, RotateCw, UserRound, X } from 'lucide-react';
+import { ArrowRight, Bot, ChevronDown, Columns3, RotateCw, UserRound, Warehouse, X } from 'lucide-react';
 import {
   Avatar,
   Button,
@@ -21,8 +21,10 @@ import {
   cn,
 } from '@/components/ui';
 import { Cell, ColumnTypeIcon, type CellBoard } from '@/features/cells';
+import { WarehouseDetails, WarehouseHeadline, WarehouseMark } from '@/features/crm/records/warehouse-entry';
 import { errorMessage, useItemActivity } from '@/lib/hooks';
 import type { ActivityDto, ColumnDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
+import type { WmsOrderActivityDto } from '@/server/services/wms-link-contracts';
 import {
   NO_FILTER,
   activityPreview,
@@ -31,7 +33,10 @@ import {
   groupByDay,
   isValueChange,
   matchesFilter,
+  mergeWarehouseActivity,
+  showsWarehouse,
   type ActivityFilter,
+  type ActivityLogRow,
 } from '../lib/activity';
 import { dayLabel, formatClock, formatExact } from '../lib/format';
 import { ActivityArt } from '../parts/illustrations';
@@ -43,6 +48,11 @@ export interface ActivityTabProps {
   readonly board: CellBoard;
   readonly users: readonly UserSummaryDto[];
   readonly term: string;
+  /**
+   * Orders of the WMS client linked to this deal or account, newest first (fix list F-65). Leave
+   * undefined when the org has no WMS or the record has no linked client.
+   */
+  readonly warehouse?: readonly WmsOrderActivityDto[];
 }
 
 const noop = () => undefined;
@@ -72,14 +82,26 @@ function ValueBox({
   );
   if (empty) {
     return (
-      <div role="gridcell" className="flex h-8 w-[136px] shrink-0 items-center justify-center rounded-sm border border-dashed border-border-default text-xs text-fg-muted">
+      <div
+        role="gridcell"
+        className="flex h-8 w-[136px] shrink-0 items-center justify-center rounded-sm border border-dashed border-border-default text-xs text-fg-muted"
+      >
         Empty
       </div>
     );
   }
   return (
     <div className="h-8 w-[136px] shrink-0 overflow-hidden rounded-sm border border-border-subtle bg-panel">
-      <Cell column={column} item={ghost} board={{ ...board, canEdit: false }} users={users} onCommit={noop} readOnly density="compact" tabIndex={-1} />
+      <Cell
+        column={column}
+        item={ghost}
+        board={{ ...board, canEdit: false }}
+        users={users}
+        onCommit={noop}
+        readOnly
+        density="compact"
+        tabIndex={-1}
+      />
     </div>
   );
 }
@@ -105,9 +127,15 @@ function Entry({
   const preview = activityPreview(entry);
   const renamed = entry.action === 'item.renamed';
   return (
-    <li data-testid="activity-entry" className="flex gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-hover">
+    <li
+      data-testid="activity-entry"
+      className="flex gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-hover"
+    >
       {automated ? (
-        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text">
+        <span
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text"
+        >
           <Bot className="size-4" />
         </span>
       ) : (
@@ -117,11 +145,19 @@ function Entry({
         <p className="text-base text-fg">
           <span className="font-semibold">{actor}</span>{' '}
           <span className="text-fg-secondary">{describeActivity(entry, columnsByKey, term)}</span>
-          <time dateTime={entry.createdAt} title={formatExact(entry.createdAt)} className="ml-2 text-xs text-fg-muted tabular-nums">
+          <time
+            dateTime={entry.createdAt}
+            title={formatExact(entry.createdAt)}
+            className="ml-2 text-xs text-fg-muted tabular-nums"
+          >
             {formatClock(entry.createdAt)}
           </time>
         </p>
-        {preview ? <p className="mt-1 line-clamp-2 border-l-2 border-border-strong pl-2 text-sm text-fg-secondary">{preview}</p> : null}
+        {preview ? (
+          <p className="mt-1 line-clamp-2 border-l-2 border-border-strong pl-2 text-sm text-fg-secondary">
+            {preview}
+          </p>
+        ) : null}
         {renamed ? (
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-fg-muted line-through">{String(entry.before ?? '')}</span>
@@ -145,9 +181,38 @@ function Entry({
   );
 }
 
+function WarehouseEntry({ order }: { readonly order: WmsOrderActivityDto }) {
+  return (
+    <li
+      data-testid="activity-wms-order"
+      className="flex gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-hover"
+    >
+      <WarehouseMark className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base text-fg">
+          <WarehouseHeadline order={order} />
+          <time
+            dateTime={order.at}
+            title={formatExact(order.at)}
+            className="text-xs text-fg-muted tabular-nums"
+          >
+            {formatClock(order.at)}
+          </time>
+        </p>
+        <WarehouseDetails order={order} />
+      </div>
+    </li>
+  );
+}
+
 function MenuSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading options" className="flex flex-col gap-1 px-2.5 py-1.5">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading options"
+      className="flex flex-col gap-1 px-2.5 py-1.5"
+    >
       {[72, 56, 64].map((width) => (
         <div key={width} className="flex h-7 items-center gap-2">
           <Skeleton width={16} height={16} rounded="sm" />
@@ -158,7 +223,7 @@ function MenuSkeleton() {
   );
 }
 
-export function ActivityTab({ item, columns, board, users, term }: ActivityTabProps) {
+export function ActivityTab({ item, columns, board, users, term, warehouse }: ActivityTabProps) {
   const query = useItemActivity(item.id);
   const now = useNow();
   const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
@@ -166,14 +231,26 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
   const entries = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.items), [query.data]);
   const actors = useMemo(() => distinctActors(entries), [entries]);
   const filtered = useMemo(() => entries.filter((entry) => matchesFilter(entry, filter)), [entries, filter]);
-  const days = useMemo(() => groupByDay(filtered), [filtered]);
+  const orders = useMemo(() => (warehouse && showsWarehouse(filter) ? warehouse : []), [warehouse, filter]);
+  const rows = useMemo(
+    () => mergeWarehouseActivity(filtered, orders, Boolean(query.hasNextPage)),
+    [filtered, orders, query.hasNextPage],
+  );
+  const days = useMemo(() => groupByDay<ActivityLogRow>(rows, (row) => row.at), [rows]);
   const changedColumns = useMemo(() => {
-    const keys = new Set(entries.map((entry) => entry.columnKey).filter((key): key is string => key !== null));
+    const keys = new Set(
+      entries.map((entry) => entry.columnKey).filter((key): key is string => key !== null),
+    );
     return columns.filter((column) => keys.has(column.key));
   }, [columns, entries]);
   const hasAutomation = entries.some((entry) => entry.automationId !== null);
   const activeColumn = filter.columnKey ? columnsByKey.get(filter.columnKey) : undefined;
-  const activeActor = filter.actorId === 'automation' ? 'Automations' : actors.find((actor) => actor.id === filter.actorId)?.name;
+  const activeActor =
+    filter.actorId === 'automation'
+      ? 'Automations'
+      : filter.actorId === 'warehouse'
+        ? 'Warehouse'
+        : actors.find((actor) => actor.id === filter.actorId)?.name;
   const filtering = filter.columnKey !== null || filter.actorId !== null;
 
   const triggerClass = (active: boolean) =>
@@ -189,14 +266,20 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <DropdownMenu>
-          <DropdownMenuTrigger className={triggerClass(Boolean(activeColumn))} data-testid="activity-filter-column">
+          <DropdownMenuTrigger
+            className={triggerClass(Boolean(activeColumn))}
+            data-testid="activity-filter-column"
+          >
             <Columns3 aria-hidden />
             {activeColumn ? activeColumn.title : 'Column'}
             <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56">
             <DropdownMenuLabel>Filter by column</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={filter.columnKey ?? ''} onValueChange={(value) => setFilter((current) => ({ ...current, columnKey: value || null }))}>
+            <DropdownMenuRadioGroup
+              value={filter.columnKey ?? ''}
+              onValueChange={(value) => setFilter((current) => ({ ...current, columnKey: value || null }))}
+            >
               <DropdownMenuRadioItem value="">All columns</DropdownMenuRadioItem>
               <DropdownMenuSeparator />
               {query.isLoading ? (
@@ -205,7 +288,11 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
                 <p className="px-2.5 py-2 text-sm text-fg-muted">No column changes yet</p>
               ) : (
                 changedColumns.map((column) => (
-                  <DropdownMenuRadioItem key={column.key} value={column.key} icon={<ColumnTypeIcon type={column.type} size="sm" />}>
+                  <DropdownMenuRadioItem
+                    key={column.key}
+                    value={column.key}
+                    icon={<ColumnTypeIcon type={column.type} size="sm" />}
+                  >
                     {column.title}
                   </DropdownMenuRadioItem>
                 ))
@@ -214,19 +301,29 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
-          <DropdownMenuTrigger className={triggerClass(Boolean(activeActor))} data-testid="activity-filter-person">
+          <DropdownMenuTrigger
+            className={triggerClass(Boolean(activeActor))}
+            data-testid="activity-filter-person"
+          >
             <UserRound aria-hidden />
             {activeActor ?? 'Person'}
             <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56">
             <DropdownMenuLabel>Filter by person</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={filter.actorId ?? ''} onValueChange={(value) => setFilter((current) => ({ ...current, actorId: value || null }))}>
+            <DropdownMenuRadioGroup
+              value={filter.actorId ?? ''}
+              onValueChange={(value) => setFilter((current) => ({ ...current, actorId: value || null }))}
+            >
               <DropdownMenuRadioItem value="">Everyone</DropdownMenuRadioItem>
               <DropdownMenuSeparator />
               {query.isLoading ? <MenuSkeleton /> : null}
               {actors.map((actor) => (
-                <DropdownMenuRadioItem key={actor.id} value={actor.id} icon={<Avatar name={actor.name} src={actor.image} colorKey={actor.id} size="xs" />}>
+                <DropdownMenuRadioItem
+                  key={actor.id}
+                  value={actor.id}
+                  icon={<Avatar name={actor.name} src={actor.image} colorKey={actor.id} size="xs" />}
+                >
                   {actor.name}
                 </DropdownMenuRadioItem>
               ))}
@@ -235,18 +332,34 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
                   Automations
                 </DropdownMenuRadioItem>
               ) : null}
+              {warehouse && warehouse.length > 0 ? (
+                <DropdownMenuRadioItem value="warehouse" icon={<Warehouse aria-hidden />}>
+                  Warehouse
+                </DropdownMenuRadioItem>
+              ) : null}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
         {filtering ? (
-          <Button variant="ghost" size="sm" leadingIcon={<X aria-hidden />} onClick={() => setFilter(NO_FILTER)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={<X aria-hidden />}
+            onClick={() => setFilter(NO_FILTER)}
+          >
             Clear filters
           </Button>
         ) : null}
       </div>
 
       {query.isLoading ? (
-        <div role="status" aria-busy="true" aria-label="Loading activity" data-skeleton className="flex flex-col gap-1">
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading activity"
+          data-skeleton
+          className="flex flex-col gap-1"
+        >
           <Skeleton width={90} height={10} rounded="full" className="mb-2" />
           {[0, 1, 2, 3].map((key) => (
             <div key={key} className="flex gap-3 px-2 py-2.5">
@@ -262,15 +375,28 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
           ))}
         </div>
       ) : query.isError ? (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center">
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center"
+        >
           <p className="font-medium">Couldn’t load the activity log</p>
           <p className="text-sm text-fg-secondary">{errorMessage(query.error)}</p>
-          <Button variant="secondary" size="sm" leadingIcon={<RotateCw aria-hidden />} onClick={() => void query.refetch()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<RotateCw aria-hidden />}
+            onClick={() => void query.refetch()}
+          >
             Try again
           </Button>
         </div>
-      ) : entries.length === 0 ? (
-        <EmptyState visual={<ActivityArt />} size="sm" title="No activity yet" description={`Changes to this ${term.toLowerCase()} will be logged here.`} />
+      ) : entries.length === 0 && !warehouse?.length ? (
+        <EmptyState
+          visual={<ActivityArt />}
+          size="sm"
+          title="No activity yet"
+          description={`Changes to this ${term.toLowerCase()} will be logged here.`}
+        />
       ) : days.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <p className="font-medium">No activity matches these filters</p>
@@ -282,22 +408,45 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
         <div className="flex flex-col gap-4" data-testid="activity-log">
           {days.map((day) => (
             <section key={day.key} aria-labelledby={`activity-day-${day.key}`}>
-              <h3 id={`activity-day-${day.key}`} className="sticky top-0 z-[1] bg-raised/95 px-2 py-1.5 text-xs font-semibold text-fg-muted backdrop-blur-sm">
+              <h3
+                id={`activity-day-${day.key}`}
+                className="sticky top-0 z-[1] bg-raised/95 px-2 py-1.5 text-xs font-semibold text-fg-muted backdrop-blur-sm"
+              >
                 {dayLabel(day.key, now)}
               </h3>
               <ol className="flex flex-col">
-                {day.entries.map((entry) => (
-                  <Entry key={entry.id} entry={entry} item={item} columnsByKey={columnsByKey} board={board} users={users} term={term} />
-                ))}
+                {day.entries.map((row) =>
+                  row.type === 'warehouse' ? (
+                    <WarehouseEntry key={`wms:${row.order.id}`} order={row.order} />
+                  ) : (
+                    <Entry
+                      key={row.entry.id}
+                      entry={row.entry}
+                      item={item}
+                      columnsByKey={columnsByKey}
+                      board={board}
+                      users={users}
+                      term={term}
+                    />
+                  ),
+                )}
               </ol>
             </section>
           ))}
           {query.hasNextPage ? (
-            <Button variant="secondary" size="sm" className="self-center" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-center"
+              loading={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+            >
               Load older activity
             </Button>
           ) : (
-            <p className="text-center text-xs text-fg-muted">That’s everything since this {term.toLowerCase()} was created.</p>
+            <p className="text-center text-xs text-fg-muted">
+              That’s everything since this {term.toLowerCase()} was created.
+            </p>
           )}
         </div>
       )}

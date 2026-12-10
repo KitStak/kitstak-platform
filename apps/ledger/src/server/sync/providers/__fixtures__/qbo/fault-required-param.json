@@ -1,0 +1,14 @@
+{
+  "Fault": {
+    "Error": [
+      {
+        "Message": "Required param missing, need to supply the required value for the API",
+        "Detail": "Required parameter DepositToAccountRef is missing in the request",
+        "code": "2020",
+        "element": "DepositToAccountRef"
+      }
+    ],
+    "type": "ValidationFault"
+  },
+  "time": "2026-12-02T07:51:45.099-08:00"
+}

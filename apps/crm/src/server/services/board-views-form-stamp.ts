@@ -16,7 +16,12 @@ export function issueRenderStamp(secret: string, token: string, now: number): st
 }
 
 /** Elapsed ms since a valid stamp was issued for `token`; null if absent, malformed or forged. */
-export function verifyRenderStamp(secret: string, token: string, stamp: string | undefined, now: number): number | null {
+export function verifyRenderStamp(
+  secret: string,
+  token: string,
+  stamp: string | undefined,
+  now: number,
+): number | null {
   if (!stamp) return null;
   const match = STAMP_RE.exec(stamp);
   if (!match) return null;

@@ -33,7 +33,7 @@ export interface Run {
   readonly cancelled: number;
   /** Planned units of the builds that are not cancelled. */
   readonly plannedUnits: string;
-  /** Built units of every build (a cancelled build keeps what it made). */
+  /** Built units of the builds that are not cancelled (same rule as the output sheet and Pulse). */
   readonly builtUnits: string;
   readonly state: RunState;
   readonly buildIds: readonly string[];
@@ -55,14 +55,16 @@ export function parseRunId(id: string): { scheduleId: string | null; date: IsoDa
 }
 
 /** The state of a run from its builds (3.10). */
-export function runState(builds: readonly Pick<RunBuild, 'statusCategory' | 'plannedQty' | 'builtQty' | 'closedShort'>[]): RunState {
+export function runState(
+  builds: readonly Pick<RunBuild, 'statusCategory' | 'plannedQty' | 'builtQty' | 'closedShort'>[],
+): RunState {
   if (builds.length === 0) return 'planned';
   const live = builds.filter((build) => build.statusCategory !== 'cancelled');
   if (live.length === 0) return 'cancelled';
   let planned = ZERO;
   let built = ZERO;
   // Planned and built come from the same live builds, so output of a cancelled build never
-  // hides a short live build (the Run's `builtUnits` still totals every build).
+  // hides a short live build.
   for (const build of live) {
     planned += quantityToScaled(build.plannedQty);
     built += quantityToScaled(build.builtQty);
@@ -70,7 +72,12 @@ export function runState(builds: readonly Pick<RunBuild, 'statusCategory' | 'pla
   if (live.every((build) => build.statusCategory === 'done')) {
     return live.some((build) => build.closedShort) || built < planned ? 'short' : 'done';
   }
-  const started = builds.some((build) => quantityToScaled(build.builtQty) > ZERO || build.statusCategory === 'in_progress' || build.statusCategory === 'done');
+  const started = builds.some(
+    (build) =>
+      quantityToScaled(build.builtQty) > ZERO ||
+      build.statusCategory === 'in_progress' ||
+      build.statusCategory === 'done',
+  );
   return started ? 'in_progress' : 'planned';
 }
 
@@ -98,7 +105,8 @@ export function groupRuns(builds: readonly RunBuild[]): Run[] {
     let planned = ZERO;
     let built = ZERO;
     for (const build of list) {
-      if (build.statusCategory !== 'cancelled') planned += quantityToScaled(build.plannedQty);
+      if (build.statusCategory === 'cancelled') continue;
+      planned += quantityToScaled(build.plannedQty);
       built += quantityToScaled(build.builtQty);
     }
     return {
@@ -106,7 +114,8 @@ export function groupRuns(builds: readonly RunBuild[]): Run[] {
       containerId: first.containerId,
       date: first.buildDate,
       scheduleId: first.scheduleId,
-      name: first.scheduleId === null ? UNSCHEDULED_RUN_NAME : (named?.scheduleName?.trim() ?? 'Scheduled run'),
+      name:
+        first.scheduleId === null ? UNSCHEDULED_RUN_NAME : (named?.scheduleName?.trim() ?? 'Scheduled run'),
       builds: list.length,
       done: list.filter((build) => build.statusCategory === 'done').length,
       cancelled: list.filter((build) => build.statusCategory === 'cancelled').length,
@@ -123,6 +132,14 @@ export function groupRuns(builds: readonly RunBuild[]): Run[] {
     if (aManual !== bManual) return aManual ? 1 : -1;
     const byName = a.name.localeCompare(b.name, 'en-US');
     if (byName !== 0) return byName;
-    return a.containerId < b.containerId ? -1 : a.containerId > b.containerId ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return a.containerId < b.containerId
+      ? -1
+      : a.containerId > b.containerId
+        ? 1
+        : a.id < b.id
+          ? -1
+          : a.id > b.id
+            ? 1
+            : 0;
   });
 }

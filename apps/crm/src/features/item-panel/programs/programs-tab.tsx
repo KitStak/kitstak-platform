@@ -2,15 +2,22 @@
 /**
  * Item panel "Programs" tab (docs/programs/SPEC.md 6.2): the KitStak Projects programs that
  * serve this deal or account. Each card shows the program's status, customer and price card,
- * this month's units, revenue and forecast, today's builds and, on a deal, how the program
- * tracks against the deal ("Deal $386,400 over 12 months · program on track for $390,244").
- * A won deal with no program gets a banner that starts one in Projects, filled in from the deal.
- * The numbers come from the CRM server, which reads the same stored rows Projects and Pulse
- * read, so they match to the cent. People without money access see units only.
+ * this month's units, today's builds and, on a deal, the deal value ("Deal $386,400 over 12
+ * months"). It shows no program revenue or forecast: the CRM keeps the deal value, and program
+ * money lives in the WMS bill and Pulse (F-08). A won deal with no program gets a banner that
+ * starts one in Projects, filled in from the deal.
  */
 import type { ReactNode } from 'react';
-import { ArrowUpRight, CalendarCheck2, ChevronDown, EyeOff, PartyPopper, Plus, Repeat2, Sparkles } from 'lucide-react';
-import { formatCents, formatPercentBp, formatQty } from '@kitstak/programs-engine/format';
+import {
+  ArrowUpRight,
+  CalendarCheck2,
+  ChevronDown,
+  PartyPopper,
+  Plus,
+  Repeat2,
+  Sparkles,
+} from 'lucide-react';
+import { formatCents, formatQty } from '@kitstak/programs-engine/format';
 import type { BridgeProgram } from '@kitstak/pm-bridge/programs';
 import { displayText } from '@kitstak/ui/text';
 import {
@@ -40,31 +47,28 @@ const STATUS_COLOR: Readonly<Record<BridgeProgram['status'], 'green' | 'blue' | 
   archived: 'gray',
 };
 
-const METHOD_TEXT: Readonly<Record<BridgeProgram['month']['forecastMethod'], string>> = {
-  planned: 'Based on planned builds',
-  recent: 'Based on recent days',
-};
-
 /** Money the way Projects writes it: whole dollars, with cents only when there are some. */
 export function money(cents: string | null): string {
   if (cents === null || !/^-?\d+$/.test(cents)) return 'Hidden';
   return formatCents(cents, { cents: BigInt(cents) % BigInt(100) !== BigInt(0) });
 }
 
-/** Whole dollars ("$390,244"): the deal line compares round numbers, like the deal itself. */
+/** Whole dollars ("$386,400"), like the deal value itself. */
 function dollars(cents: string | null): string {
   return cents === null || !/^-?\d+$/.test(cents) ? 'Hidden' : formatCents(cents);
 }
 
 /**
- * "Deal $386,400 over 12 months · program on track for $390,244". A deal with no term counts
- * 12 months (the engine's rule), and the line says so, so nobody reads it as the contract term.
+ * "Deal $386,400 over 12 months". A deal with no term counts 12 months (the engine's rule), and
+ * the line says so, so nobody reads it as the contract term. It leaves out the program's own
+ * revenue forecast: the CRM shows deal value only (F-08).
  */
 export function dealLine(deal: NonNullable<BridgeProgram['deal']>): string {
   const months = deal.termMonths ? `${deal.termMonths} ${deal.termMonths === 1 ? 'month' : 'months'}` : '';
-  const term = months ? ` over ${months}${deal.termIsDefault ? ` (no term set, so we use ${deal.termMonths})` : ''}` : '';
-  const track = deal.onTrackForCents !== null ? ` · program on track for ${dollars(deal.onTrackForCents)}` : '';
-  return `Deal ${dollars(deal.valueCents)}${term}${track}`;
+  const term = months
+    ? ` over ${months}${deal.termIsDefault ? ` (no term set, so we use ${deal.termMonths})` : ''}`
+    : '';
+  return `Deal ${dollars(deal.valueCents)}${term}`;
 }
 
 function programColor(color: string) {
@@ -101,7 +105,17 @@ function LinkButton({
   );
 }
 
-function Stat({ label, value, hint, children }: { readonly label: string; readonly value: string; readonly hint?: string; readonly children?: ReactNode }) {
+function Stat({
+  label,
+  value,
+  hint,
+  children,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly hint?: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 flex-col rounded-md bg-sunken px-3 py-2">
       <dt className="order-2 truncate text-xs text-fg-muted">{label}</dt>
@@ -143,10 +157,9 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
   const { month, today } = program;
   const units = `${formatQty(month.units)} ${month.units === '1.000' ? program.unit.singular : program.unit.plural}`;
   const todayPercent = today.builds === 0 ? 0 : Math.round((today.done / today.builds) * 100);
-  const targetText =
-    month.targetBp === null ? null : month.targetCents ? `${formatPercentBp(month.targetBp)} of the ${dollars(month.targetCents)} target` : `${formatPercentBp(month.targetBp)} of target`;
-  const forecastHint = [METHOD_TEXT[month.forecastMethod], targetText].filter(Boolean).join(' · ');
-  const subline = [program.customerName ? displayText(program.customerName) : null, program.cardSummary].filter(Boolean).join(' · ');
+  const subline = [program.customerName ? displayText(program.customerName) : null, program.cardSummary]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li
       className="rounded-lg border border-border-subtle bg-panel p-3 transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-default hover:shadow-xs"
@@ -170,7 +183,9 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
             >
               {displayText(program.name)}
             </a>
-            <span className="shrink-0 text-xs font-medium tracking-[0.01em] text-fg-muted tabular-nums">{program.key}</span>
+            <span className="shrink-0 text-xs font-medium tracking-[0.01em] text-fg-muted tabular-nums">
+              {program.key}
+            </span>
             <StatusPill label={program.statusLabel} color={STATUS_COLOR[program.status]} />
           </div>
           {subline ? (
@@ -190,26 +205,29 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
           <span className="hidden @min-[420px]:inline">Open in Projects</span>
         </a>
       </div>
-      <dl className={cn('mt-3 grid grid-cols-1 gap-2 @min-[420px]:grid-cols-2', !program.moneyHidden && '@min-[620px]:grid-cols-3')}>
-        {program.moneyHidden ? (
-          <Stat label="Built this month" value={units} />
-        ) : (
-          <>
-            <Stat label="This month" value={money(month.revenueCents)} hint={`${units} built`} />
-            <Stat label="Forecast for the month" value={money(month.forecastCents)} hint={forecastHint} />
-          </>
-        )}
+      <dl className="mt-3 grid grid-cols-1 gap-2 @min-[420px]:grid-cols-2">
+        <Stat label="Built this month" value={units} />
         <Stat
           label="Today"
-          value={today.builds === 0 ? 'No builds' : `${today.done} of ${today.builds} ${today.builds === 1 ? 'build' : 'builds'} done`}
+          value={
+            today.builds === 0
+              ? 'No builds'
+              : `${today.done} of ${today.builds} ${today.builds === 1 ? 'build' : 'builds'} done`
+          }
         >
           {today.builds > 0 ? (
-            <TodayBar value={todayPercent} label={`${program.key}: ${today.done} of ${today.builds} builds done today`} />
+            <TodayBar
+              value={todayPercent}
+              label={`${program.key}: ${today.done} of ${today.builds} builds done today`}
+            />
           ) : null}
         </Stat>
       </dl>
       {program.deal ? (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-fg-secondary tabular-nums" data-testid="crm-program-deal-line">
+        <p
+          className="mt-2 flex items-start gap-1.5 text-xs text-fg-secondary tabular-nums"
+          data-testid="crm-program-deal-line"
+        >
           <CalendarCheck2 aria-hidden className="mt-px size-3.5 shrink-0 text-fg-muted" />
           <span>{dealLine(program.deal)}</span>
         </p>
@@ -229,14 +247,17 @@ function TabSkeleton() {
 
 function NotLicensed({ url }: { readonly url: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-border-subtle bg-panel p-4" data-testid="crm-programs-not-licensed">
+    <div
+      className="flex flex-col items-start gap-3 rounded-lg border border-border-subtle bg-panel p-4"
+      data-testid="crm-programs-not-licensed"
+    >
       <span className="flex size-9 items-center justify-center rounded-md bg-sunken">
         <Sparkles aria-hidden className="size-4 text-primary" />
       </span>
       <div>
         <p className="text-sm font-semibold text-fg">Add Projects to run programs</p>
         <p className="mt-1 text-xs text-fg-secondary">
-          Programs track repeat builds for a client under one price card, with revenue that matches this deal to the cent.
+          Programs track repeat builds for a client under one price card.
         </p>
       </div>
       <a href={url} {...EXTERNAL} className={buttonVariants({ variant: 'primary', size: 'sm' })}>
@@ -272,9 +293,16 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
   }
   const data: ItemProgramsDto | undefined = query.data;
   if (!data) return null;
-  if (!data.available) return data.reason === 'not_licensed' && data.addProjectsUrl ? <NotLicensed url={data.addProjectsUrl} /> : null;
+  if (!data.available)
+    return data.reason === 'not_licensed' && data.addProjectsUrl ? (
+      <NotLicensed url={data.addProjectsUrl} />
+    ) : null;
   const programs = data.programs;
-  const wonWaiting = data.kind === 'deal' && data.deal?.won === true && programs.length === 0 && data.createProgramUrl !== null;
+  const wonWaiting =
+    data.kind === 'deal' &&
+    data.deal?.won === true &&
+    programs.length === 0 &&
+    data.createProgramUrl !== null;
   const running = programs.filter((program) => program.status === 'active').length;
   const builds = programs.reduce((sum, program) => sum + program.today.builds, 0);
   const done = programs.reduce((sum, program) => sum + program.today.done, 0);
@@ -298,20 +326,32 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
           <div className="min-w-0">
             <p className="flex items-center gap-2 truncate text-sm font-semibold text-fg">
               Programs
-              <span className="rounded-full bg-muted px-1.5 text-xs font-semibold text-fg-secondary tabular-nums">{programs.length}</span>
+              <span className="rounded-full bg-muted px-1.5 text-xs font-semibold text-fg-secondary tabular-nums">
+                {programs.length}
+              </span>
             </p>
             <p className="line-clamp-2 text-xs text-fg-muted tabular-nums">{summary}</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
           {data.createProgramUrl && !wonWaiting ? (
-            <LinkButton href={data.createProgramUrl} variant="primary" icon={<Plus aria-hidden />} testId="crm-programs-start">
+            <LinkButton
+              href={data.createProgramUrl}
+              variant="primary"
+              icon={<Plus aria-hidden />}
+              testId="crm-programs-start"
+            >
               Start a program
             </LinkButton>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="secondary" trailingIcon={<ChevronDown aria-hidden />} data-testid="crm-programs-more">
+              <Button
+                size="sm"
+                variant="secondary"
+                trailingIcon={<ChevronDown aria-hidden />}
+                data-testid="crm-programs-more"
+              >
                 More
               </Button>
             </DropdownMenuTrigger>
@@ -323,7 +363,10 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
               >
                 See all programs
               </DropdownMenuItem>
-              <DropdownMenuItem icon={<ArrowUpRight aria-hidden />} onSelect={() => window.open(data.projectsUrl, '_blank', 'noopener')}>
+              <DropdownMenuItem
+                icon={<ArrowUpRight aria-hidden />}
+                onSelect={() => window.open(data.projectsUrl, '_blank', 'noopener')}
+              >
                 Open KitStak Projects
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -341,7 +384,9 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
             <PartyPopper aria-hidden className="size-4 text-success-text" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-fg">This deal is won. Start a program to track builds and revenue.</p>
+            <p className="text-sm font-semibold text-fg">
+              This deal is won. Start a program to track its builds.
+            </p>
             <p className="mt-0.5 text-xs text-fg-secondary">
               {data.deal?.valueCents
                 ? `The program starts with this deal’s customer${data.deal.accountName ? `, ${displayText(data.deal.accountName)},` : ''} and its value of ${money(data.deal.valueCents)}.`
@@ -349,7 +394,12 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
             </p>
           </div>
           <div className="shrink-0">
-            <LinkButton href={data.createProgramUrl as string} variant="primary" icon={<Plus aria-hidden />} testId="crm-programs-won-start">
+            <LinkButton
+              href={data.createProgramUrl as string}
+              variant="primary"
+              icon={<Plus aria-hidden />}
+              testId="crm-programs-won-start"
+            >
               Start a program
             </LinkButton>
           </div>
@@ -374,12 +424,6 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
 
       {programs.length > 0 ? (
         <section aria-label={`Programs for this ${term.toLowerCase()}`} className="flex flex-col gap-2">
-          {data.moneyHidden ? (
-            <p className="flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-xs text-fg-secondary" data-testid="crm-programs-money-hidden">
-              <EyeOff aria-hidden className="size-3.5 shrink-0" />
-              Money is hidden for your role.
-            </p>
-          ) : null}
           <ul className="flex flex-col gap-2">
             {programs.map((program) => (
               <ProgramCard key={program.id} program={program} />

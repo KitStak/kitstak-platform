@@ -2,14 +2,33 @@ import { describe, expect, it } from 'vitest';
 import type { ColumnDto, ItemDto } from '../contracts/dto';
 import { parseWidgetSettings, widgetKindOf, widgetTypeForKind } from '../contracts/dashboard-insights';
 import { computeInsight } from '../dashboards-insights-builders';
-import { aggregate, bucketKey, bucketLabel, previousRange, type InsightDataset } from '../dashboards-insights-core';
+import {
+  aggregate,
+  bucketKey,
+  bucketLabel,
+  previousRange,
+  type InsightDataset,
+} from '../dashboards-insights-core';
 import { starterWidgets } from '../dashboards-insights-starter';
 
 const NOW = new Date('2026-11-05T12:00:00Z');
 const BOARD = '00000000-0000-4000-8000-000000000001';
 
 function column(key: string, type: string, settings: Record<string, unknown> = {}): ColumnDto {
-  return { id: key, boardId: BOARD, key, title: key, description: null, type, scope: 'item', settings, width: 140, position: 'a', hidden: false, required: false } as unknown as ColumnDto;
+  return {
+    id: key,
+    boardId: BOARD,
+    key,
+    title: key,
+    description: null,
+    type,
+    scope: 'item',
+    settings,
+    width: 140,
+    position: 'a',
+    hidden: false,
+    required: false,
+  } as unknown as ColumnDto;
 }
 
 const stage = column('stage', 'status', {
@@ -23,7 +42,14 @@ const stage = column('stage', 'status', {
 });
 
 let seq = 0;
-function deal(stageId: string, value: number, close: string, owner: string, probability = 50, timeline?: [string, string]): ItemDto {
+function deal(
+  stageId: string,
+  value: number,
+  close: string,
+  owner: string,
+  probability = 50,
+  timeline?: [string, string],
+): ItemDto {
   seq += 1;
   return {
     id: `i${seq}`,
@@ -52,7 +78,14 @@ function deal(stageId: string, value: number, close: string, owner: string, prob
 
 const dataset: InsightDataset = {
   boards: [{ id: BOARD, name: 'Deals' }],
-  columns: [stage, column('value', 'currency', { currency: 'USD' }), column('probability', 'number'), column('close', 'date'), column('owner', 'people'), column('span', 'timeline')],
+  columns: [
+    stage,
+    column('value', 'currency', { currency: 'USD' }),
+    column('probability', 'number'),
+    column('close', 'date'),
+    column('owner', 'people'),
+    column('span', 'timeline'),
+  ],
   groups: [{ id: 'g1', boardId: BOARD, title: 'Pipeline', color: 'blue' }],
   users: [
     { id: 'u1', name: 'Ada', email: 'ada@x.dev', image: null, title: null },
@@ -68,8 +101,11 @@ const dataset: InsightDataset = {
   ],
 };
 
-const run = (kind: Parameters<typeof computeInsight>[0]['kind'], config: Record<string, unknown>, filters = { personIds: [] as string[] }) =>
-  computeInsight({ kind, settings: parseWidgetSettings(config), filters, dataset, now: NOW });
+const run = (
+  kind: Parameters<typeof computeInsight>[0]['kind'],
+  config: Record<string, unknown>,
+  filters = { personIds: [] as string[] },
+) => computeInsight({ kind, settings: parseWidgetSettings(config), filters, dataset, now: NOW });
 
 describe('widget kind mapping', () => {
   it('maps extra kinds onto stored widget types', () => {
@@ -100,20 +136,34 @@ describe('core helpers', () => {
     expect(bucketKey('2026-11-05', 'quarter')).toBe('2026-Q4');
     expect(bucketKey('2026-11-05', 'week')).toBe('2026-11-02');
     expect(bucketLabel('2026-11', 'month')).toBe('Nov 26');
-    expect(previousRange({ from: '2026-11-01', to: '2026-11-30' })).toEqual({ from: '2026-10-02', to: '2026-10-31' });
+    expect(previousRange({ from: '2026-11-01', to: '2026-11-30' })).toEqual({
+      from: '2026-10-02',
+      to: '2026-10-31',
+    });
     expect(previousRange({ from: '2026-11-01' })).toBeNull();
   });
 });
 
 describe('computeInsight', () => {
   it('flags unconfigured widgets and skips content widgets', () => {
-    const empty = computeInsight({ kind: 'numbers', settings: parseWidgetSettings({}), filters: { personIds: [] }, dataset: { ...dataset, boards: [] }, now: NOW });
+    const empty = computeInsight({
+      kind: 'numbers',
+      settings: parseWidgetSettings({}),
+      filters: { personIds: [] },
+      dataset: { ...dataset, boards: [] },
+      now: NOW,
+    });
     expect(empty.unconfigured).toBe(true);
     expect(run('text', {}).itemCount).toBe(0);
   });
 
   it('sums numbers with a status filter and compares periods', () => {
-    const result = run('numbers', { valueColumnKey: 'value', aggregate: 'sum', dateColumnKey: 'close', filter: { columnKey: 'stage', labelIds: ['won'], exclude: false } });
+    const result = run('numbers', {
+      valueColumnKey: 'value',
+      aggregate: 'sum',
+      dateColumnKey: 'close',
+      filter: { columnKey: 'stage', labelIds: ['won'], exclude: false },
+    });
     expect(result.total).toBe(900);
     expect(result.itemCount).toBe(2);
     expect(result.valueColumn).toMatchObject({ key: 'value', currency: 'USD' });
@@ -122,7 +172,11 @@ describe('computeInsight', () => {
   });
 
   it('applies dashboard date range, people and search filters', () => {
-    const ranged = run('numbers', { aggregate: 'count', dateColumnKey: 'close' }, { personIds: [], from: '2026-11-01', to: '2026-11-30' } as never);
+    const ranged = run('numbers', { aggregate: 'count', dateColumnKey: 'close' }, {
+      personIds: [],
+      from: '2026-11-01',
+      to: '2026-11-30',
+    } as never);
     expect(ranged.total).toBe(3);
     expect(ranged.comparison?.label).toBe('vs previous period');
     expect(run('numbers', {}, { personIds: ['u2'] }).total).toBe(3);
@@ -130,15 +184,29 @@ describe('computeInsight', () => {
   });
 
   it('groups a chart by status in label order with stacks', () => {
-    const result = run('chart', { groupByColumnKey: 'stage', chartType: 'stacked_bar', stackByColumnKey: 'owner' });
+    const result = run('chart', {
+      groupByColumnKey: 'stage',
+      chartType: 'stacked_bar',
+      stackByColumnKey: 'owner',
+    });
     expect(result.series.map((point) => point.key)).toEqual(['lead', 'proposal', 'won', 'lost']);
     expect(result.stacks.map((stack) => stack.label).sort()).toEqual(['Ada', 'Bo']);
     expect(result.series.find((point) => point.key === 'proposal')?.stack).toEqual({ u1: 1, u2: 1 });
   });
 
   it('respects include/exclude labels, sort and limit', () => {
-    const result = run('chart', { groupByColumnKey: 'stage', excludeLabelIds: ['lost'], valueColumnKey: 'value', aggregate: 'sum', sortBy: 'value_desc', limit: 2 });
-    expect(result.series.map((point) => [point.key, point.value])).toEqual([['won', 900], ['proposal', 500]]);
+    const result = run('chart', {
+      groupByColumnKey: 'stage',
+      excludeLabelIds: ['lost'],
+      valueColumnKey: 'value',
+      aggregate: 'sum',
+      sortBy: 'value_desc',
+      limit: 2,
+    });
+    expect(result.series.map((point) => [point.key, point.value])).toEqual([
+      ['won', 900],
+      ['proposal', 500],
+    ]);
   });
 
   it('computes battery done ratio', () => {
@@ -148,21 +216,81 @@ describe('computeInsight', () => {
   });
 
   it('ranks the leaderboard by value', () => {
-    const result = run('leaderboard', { groupByColumnKey: 'owner', valueColumnKey: 'value', aggregate: 'sum' });
-    expect(result.series.map((point) => [point.label, point.value])).toEqual([['Bo', 1300], ['Ada', 800]]);
+    const result = run('leaderboard', {
+      groupByColumnKey: 'owner',
+      valueColumnKey: 'value',
+      aggregate: 'sum',
+    });
+    expect(result.series.map((point) => [point.label, point.value])).toEqual([
+      ['Bo', 1300],
+      ['Ada', 800],
+    ]);
   });
 
   it('builds a cumulative funnel with conversion rates', () => {
-    const result = run('funnel', { groupByColumnKey: 'stage', excludeLabelIds: ['lost'], valueColumnKey: 'value', aggregate: 'sum' });
-    expect(result.series.map((point) => [point.key, point.count])).toEqual([['lead', 5], ['proposal', 4], ['won', 2]]);
+    const result = run('funnel', {
+      groupByColumnKey: 'stage',
+      excludeLabelIds: ['lost'],
+      valueColumnKey: 'value',
+      aggregate: 'sum',
+    });
+    expect(result.series.map((point) => [point.key, point.count])).toEqual([
+      ['lead', 5],
+      ['proposal', 4],
+      ['won', 2],
+    ]);
     expect(result.series[0]?.conversion).toBeNull();
     expect(result.series[1]?.conversion).toBeCloseTo(0.8);
     expect(result.series[2]?.conversion).toBeCloseTo(0.5);
     expect(result.series[2]?.value).toBe(900);
   });
 
+  it('leaves closed-lost deals out of the funnel even when the widget does not exclude them (KS-07)', () => {
+    // The onboarding Sales Dashboard funnel was saved without excludeLabelIds, so every lost deal
+    // was counted as having reached Won, and stage counts did not match the Deals board.
+    const result = run('funnel', { groupByColumnKey: 'stage', valueColumnKey: 'value', aggregate: 'sum' });
+    expect(result.series.map((point) => [point.key, point.count])).toEqual([
+      ['lead', 5],
+      ['proposal', 4],
+      ['won', 2],
+    ]);
+    // "Here now" matches the board's lanes: 1 lead, 2 proposals, 2 won.
+    expect(result.series.map((point) => point.stack?.current)).toEqual([1, 2, 2]);
+  });
+
+  it('keeps every stage in the funnel when no stage is marked done', () => {
+    const plain = column('stage', 'status', {
+      labels: [
+        { id: 'a', name: 'A', color: 'sky', position: 0 },
+        { id: 'b', name: 'B', color: 'blue', position: 1 },
+      ],
+    });
+    const result = computeInsight({
+      kind: 'funnel',
+      settings: parseWidgetSettings({ groupByColumnKey: 'stage' }),
+      filters: { personIds: [] },
+      dataset: {
+        ...dataset,
+        columns: [plain],
+        items: [deal('a', 1, '2026-11-01', 'u1'), deal('b', 1, '2026-11-01', 'u1')],
+      },
+      now: NOW,
+    });
+    expect(result.series.map((point) => [point.key, point.count])).toEqual([
+      ['a', 2],
+      ['b', 1],
+    ]);
+  });
+
   it('forecasts pipeline, weighted and won value by close month with an overdue bucket', () => {
-    const result = run('forecast', { groupByColumnKey: 'stage', valueColumnKey: 'value', probabilityColumnKey: 'probability', dateColumnKey: 'close', excludeLabelIds: ['lost'], months: 3 });
+    const result = run('forecast', {
+      groupByColumnKey: 'stage',
+      valueColumnKey: 'value',
+      probabilityColumnKey: 'probability',
+      dateColumnKey: 'close',
+      excludeLabelIds: ['lost'],
+      months: 3,
+    });
     expect(result.forecast.map((bucket) => bucket.key)).toEqual(['overdue', '2026-11', '2026-12', '2027-01']);
     const overdue = result.forecast[0];
     expect(overdue).toMatchObject({ pipeline: 300, weighted: 150 });
@@ -179,8 +307,15 @@ describe('computeInsight', () => {
   });
 
   it('returns sorted, limited rows for tables and dated rows for calendars', () => {
-    const table = run('table', { valueColumnKey: 'value', sortBy: 'value_desc', limit: 2, columnKeys: ['stage', 'value', 'missing'] });
-    expect(table.rows.map((row) => row.name)).toEqual(['Deal 6', 'Deal 5'].map((name) => table.rows.find((row) => row.name === name)?.name));
+    const table = run('table', {
+      valueColumnKey: 'value',
+      sortBy: 'value_desc',
+      limit: 2,
+      columnKeys: ['stage', 'value', 'missing'],
+    });
+    expect(table.rows.map((row) => row.name)).toEqual(
+      ['Deal 6', 'Deal 5'].map((name) => table.rows.find((row) => row.name === name)?.name),
+    );
     expect(table.rowsTruncated).toBe(true);
     expect(table.tableKeys).toEqual(['stage', 'value']);
     const calendar = run('calendar', { dateColumnKey: 'span' });
@@ -190,9 +325,19 @@ describe('computeInsight', () => {
 
 describe('starter widgets', () => {
   it('builds a sales cockpit for a deals board and a generic set otherwise', () => {
-    const board = { id: BOARD, name: 'Deals', kind: 'deals', workspaceId: 'w', itemTerminology: 'Deal', columns: dataset.columns, groups: [] };
+    const board = {
+      id: BOARD,
+      name: 'Deals',
+      kind: 'deals',
+      workspaceId: 'w',
+      itemTerminology: 'Deal',
+      columns: dataset.columns,
+      groups: [],
+    };
     const cockpit = starterWidgets([board]);
-    expect(cockpit.map((widget) => widget.config.kind)).toEqual(expect.arrayContaining(['numbers', 'forecast', 'funnel', 'leaderboard', 'table']));
+    expect(cockpit.map((widget) => widget.config.kind)).toEqual(
+      expect.arrayContaining(['numbers', 'forecast', 'funnel', 'leaderboard', 'table']),
+    );
     expect(cockpit.find((widget) => widget.config.kind === 'forecast')?.type).toBe('chart');
     const generic = starterWidgets([{ ...board, kind: 'projects', itemTerminology: 'Task' }]);
     expect(generic[0]?.title).toBe('Total tasks');

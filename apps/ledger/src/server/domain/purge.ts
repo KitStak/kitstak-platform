@@ -20,9 +20,13 @@ export const PURGE_ORDER = [
   'disputes',
   'reminder_sends',
   'public_links',
+  'estimate_links',
+  'estimate_lines',
+  'estimates',
   'invoice_sources',
   'invoice_lines',
   'recurring_invoice_lines',
+  'recurring_bill_lines',
   'bill_lines',
   'expense_lines',
   'emails',
@@ -30,6 +34,7 @@ export const PURGE_ORDER = [
   'payments',
   'invoices',
   'recurring_invoices',
+  'recurring_bills',
   'bills',
   'bill_payments',
   'expenses',
@@ -68,16 +73,23 @@ export const PURGE_ORDER = [
   'sync_objects',
   'sync_runs',
   'remote_changes',
+  'sync_remote_events',
+  'sync_parity',
   'sync_connections',
   'member_roles',
   'accounts',
 ] as const;
 
-export const purgeLedgerRows = scoped(async function purgeLedgerRows(tx: Transaction, orgId: string): Promise<number> {
+export const purgeLedgerRows = scoped(async function purgeLedgerRows(
+  tx: Transaction,
+  orgId: string,
+): Promise<number> {
   await tx.execute(sql`select set_config('ledger.allow_purge', 'on', true)`);
   let removed = 0;
   for (const table of PURGE_ORDER) {
-    const result = await tx.execute(sql`delete from ${sql.identifier('ledger')}.${sql.identifier(table)} where org_id = ${orgId}::uuid`);
+    const result = await tx.execute(
+      sql`delete from ${sql.identifier('ledger')}.${sql.identifier(table)} where org_id = ${orgId}::uuid`,
+    );
     removed += result.rowCount ?? 0;
   }
   await tx.execute(sql`select set_config('ledger.allow_purge', 'off', true)`);

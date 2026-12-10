@@ -34,9 +34,9 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { TextField } from '@/components/ui/text-field';
 import { toast } from '@/components/ui/toast';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { useApiQuery } from '@/lib/query-client';
 import { useShortcut } from '@/lib/keyboard';
 import { useMe } from '@/lib/permissions-client';
+import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import { ReturnItemList, useReturnRules } from './return-items';
 import {
@@ -48,6 +48,7 @@ import {
   totals,
   updateItem,
   validateItems,
+  withPackMismatches,
   type CaptureItem,
   type ItemErrorField,
   type ItemErrors,
@@ -60,6 +61,7 @@ import {
   useLookupOptions,
   type StationKpis,
 } from './returns-client';
+import { RMA_CODE_MAX, rmaCodeError } from './rma-form';
 import { ShippedOrderPicker } from './shipped-order-picker';
 
 export interface StationContext {
@@ -386,7 +388,7 @@ export function ReturnWithRma({
       const { data } = await apiRequest<ReturnDetail>(`/api/returns/${id}`);
       setRma(data);
       setCandidates(null);
-      cap.reset(itemsFromRma(data.lines));
+      cap.reset(itemsFromRma(data.lines, { restock: data.restock }));
       beepOk();
       requestAnimationFrame(() => itemRef.current?.focus());
     },
@@ -534,8 +536,11 @@ export function ReturnWithRma({
       setResult(data);
     } catch (e) {
       beepError();
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        cap.setErrors(mapServerItemErrors(cap.items, e.fieldErrors));
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
+        const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
+        cap.setErrors(mapped);
+        cap.setItems((xs) => withPackMismatches(xs, mapped));
+      }
       if (e instanceof ApiError && e.fieldErrors.shortClose) {
         setShortReason('');
         setShortConfirm(shortAfterReceive(cap.items));
@@ -804,11 +809,11 @@ export function ReturnManually({
   const [order, setOrder] = React.useState<{ id: string; code: string } | null>(null);
   const [customerName, setCustomerName] = React.useState('');
   const [note, setNote] = React.useState('');
-  // Null code: Settings › Auto code generation keeps RMA codes manual, so the RMA code is typed here.
-  const nextCode = useApiQuery<{ code: string | null }>(['rma-next-code'], '/api/returns/next-code', {
+  // Settings › Auto code generation can keep RMA codes manual: then the return needs a typed code.
+  const codeMode = useApiQuery<{ manual: boolean }>(['rma-code-mode'], '/api/returns/code-mode', {
     staleTime: 0,
   });
-  const manualCode = nextCode.data?.data.code === null;
+  const codeManual = codeMode.data?.data.manual === true;
   const [rmaCode, setRmaCode] = React.useState('');
   const [codeError, setCodeError] = React.useState<string | null>(null);
   const [picking, setPicking] = React.useState(false);
@@ -866,8 +871,10 @@ export function ReturnManually({
       setClientError('Choose the client');
       return;
     }
-    if (manualCode && !rmaCode.trim()) {
-      setCodeError('Enter an RMA code');
+    const codeIssue = rmaCodeError(rmaCode, codeManual);
+    setCodeError(codeIssue);
+    if (codeIssue) {
+      setSubmitError(codeIssue);
       beepError();
       return;
     }
@@ -887,8 +894,8 @@ export function ReturnManually({
         body: {
           warehouseId: station.warehouseId,
           clientId,
-          ...(manualCode ? { rmaCode: rmaCode.trim() } : {}),
           shipmentOrderId: order?.id ?? null,
+          rmaCode: rmaCode.trim() || null,
           customerName: customerName.trim() || null,
           note: note.trim() || null,
           ...placement(station),
@@ -905,9 +912,12 @@ export function ReturnManually({
       setResult(data);
     } catch (e) {
       beepError();
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        cap.setErrors(mapServerItemErrors(cap.items, e.fieldErrors));
-      if (e instanceof ApiError && e.fieldMessage('rmaCode')) setCodeError(e.fieldMessage('rmaCode') ?? null);
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
+        const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
+        cap.setErrors(mapped);
+        cap.setItems((xs) => withPackMismatches(xs, mapped));
+        if (e.fieldErrors.rmaCode?.[0]) setCodeError(e.fieldErrors.rmaCode[0]);
+      }
       setSubmitError(errorText(e, 'The manual return could not be saved.'));
     } finally {
       submitting.current = false;
@@ -963,27 +973,6 @@ export function ReturnManually({
         </p>
       </div>
       <Card className="grid gap-3 p-4 sm:grid-cols-2">
-        {manualCode ? (
-          <div className="flex flex-col gap-1 sm:col-span-2 sm:max-w-[50%]">
-            <label htmlFor="manual-rma-code" className="text-xs font-semibold text-body">
-              RMA code <span className="text-danger">*</span>
-            </label>
-            <TextField
-              id="manual-rma-code"
-              value={rmaCode}
-              maxLength={50}
-              invalid={Boolean(codeError)}
-              onChange={(e) => {
-                setRmaCode(e.target.value);
-                setCodeError(null);
-              }}
-              placeholder="e.g. RMA-1042"
-            />
-            <p className={codeError ? 'text-2xs text-danger' : 'text-2xs text-secondary'}>
-              {codeError ?? 'RMA codes are kept manual in Settings › Auto code generation.'}
-            </p>
-          </div>
-        ) : null}
         <div className="flex flex-col gap-1">
           <label htmlFor="manual-client" className="text-xs font-semibold text-body">
             Client <span className="text-danger">*</span>
@@ -1020,6 +1009,26 @@ export function ReturnManually({
             ) : null}
           </div>
         </div>
+        {codeManual ? (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="manual-rma-code" className="text-xs font-semibold text-body">
+              RMA code <span className="text-danger">*</span>
+            </label>
+            <TextField
+              id="manual-rma-code"
+              value={rmaCode}
+              maxLength={RMA_CODE_MAX}
+              autoComplete="off"
+              invalid={Boolean(codeError)}
+              onChange={(e) => {
+                setRmaCode(e.target.value);
+                if (codeError) setCodeError(null);
+              }}
+              placeholder="RMA codes are set to manual"
+            />
+            {codeError ? <p className="text-2xs text-danger">{codeError}</p> : null}
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1">
           <label htmlFor="manual-customer" className="text-xs font-semibold text-body">
             Customer name

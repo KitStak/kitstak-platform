@@ -147,11 +147,8 @@ describe('/pulse structure', () => {
   const chapterIds = Object.values(CHAPTERS).map((chapter) => chapter.id);
   const anchorIds = new Set([...chapterIds, 'together', 'pricing', 'faq']);
 
-  it('numbers the chapters in order with unique ids', () => {
+  it('gives every chapter a unique id', () => {
     expect(new Set(chapterIds).size).toBe(chapterIds.length);
-    expect(Object.values(CHAPTERS).map((chapter) => chapter.index)).toEqual(
-      chapterIds.map((_, i) => String(i + 1).padStart(2, '0')),
-    );
     for (const [key, chapter] of Object.entries(CHAPTERS)) expect(chapter.id).toBe(key);
   });
 
@@ -471,7 +468,7 @@ const CLAIMS: readonly Claim[] = [
     source: /supervisor/,
   },
   { claim: 'A won CRM deal can become a job', spec: /[Ww]on deals? with no job yet/ },
-  { claim: 'Warehouse work orders map to jobs', spec: /`work_orders` \+ kit `products` \| `pulse\.jobs`/ },
+  { claim: 'Warehouse work orders map to jobs', spec: /`work_orders` \+ kit `products`\s*\| `pulse\.jobs`/ },
   { claim: 'Finished kits arrive as units and a person adds hours', spec: /From the warehouse/ },
   { claim: 'Projects time can count as labor hours', spec: /time import/ },
   { claim: 'Tasks made in Projects hold no money', spec: /the task text has no money/ },

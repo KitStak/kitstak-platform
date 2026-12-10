@@ -12,7 +12,17 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Copy, FolderKanban, LayoutTemplate, Package, Plus, ReceiptText, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Copy,
+  FolderKanban,
+  LayoutTemplate,
+  Package,
+  Plus,
+  ReceiptText,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -115,33 +125,66 @@ const PROGRAM_STARTS: readonly {
   readonly emptyTip: string;
   readonly icon: typeof Copy;
 }[] = [
-  { value: 'deal', label: 'The deal lines', text: 'Variants and rates from what was sold.', emptyTip: '', icon: ReceiptText },
-  { value: 'template', label: 'A template', text: 'A saved program template.', emptyTip: 'No program templates yet', icon: LayoutTemplate },
-  { value: 'copy', label: 'Another program', text: 'Copy its variants, rates and schedules.', emptyTip: 'No programs to copy yet', icon: Copy },
+  {
+    value: 'deal',
+    label: 'The deal lines',
+    text: 'Variants and rates from what was sold.',
+    emptyTip: '',
+    icon: ReceiptText,
+  },
+  {
+    value: 'template',
+    label: 'A template',
+    text: 'A saved program template.',
+    emptyTip: 'No program templates yet',
+    icon: LayoutTemplate,
+  },
+  {
+    value: 'copy',
+    label: 'Another program',
+    text: 'Copy its variants, rates and schedules.',
+    emptyTip: 'No programs to copy yet',
+    icon: Copy,
+  },
 ];
 
 /** The program path that opens "Save as template" for that program in the directory. */
-export const saveProgramTemplateHref = (key: string): string => `${routes.programs()}?saveTemplate=${encodeURIComponent(key)}`;
+export const saveProgramTemplateHref = (key: string): string =>
+  `${routes.programs()}?saveTemplate=${encodeURIComponent(key)}`;
 
 /**
  * Shown while there are no program templates: a way to make one. It opens "Save as template" for
  * the program you pick in a new tab; the template list here refreshes when you come back.
  */
-function TemplateHelp({ programs }: { readonly programs: readonly { readonly id: string; readonly key: string; readonly name: string }[] }) {
+function TemplateHelp({
+  programs,
+}: {
+  readonly programs: readonly { readonly id: string; readonly key: string; readonly name: string }[];
+}) {
   if (programs.length === 0) {
     return (
       <p className="-mt-2 text-xs text-fg-muted" data-testid="template-help">
         To start from a template or another program, first{' '}
-        <Link href={routes.newProgram()} className="font-medium text-fg-link hover:underline">create a program</Link>.
+        <Link href={routes.newProgram()} className="font-medium text-fg-link hover:underline">
+          create a program
+        </Link>
+        .
       </p>
     );
   }
   return (
-    <p className="-mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-muted" data-testid="template-help">
+    <p
+      className="-mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-muted"
+      data-testid="template-help"
+    >
       No program templates yet.
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus" data-testid="save-program-template">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+            data-testid="save-program-template"
+          >
             Save a program as a template
             <ArrowUpRight aria-hidden className="size-3" />
           </button>
@@ -149,7 +192,10 @@ function TemplateHelp({ programs }: { readonly programs: readonly { readonly id:
         <DropdownMenuContent align="start" className="max-h-72 w-64 overflow-y-auto">
           <DropdownMenuLabel>Save which program?</DropdownMenuLabel>
           {programs.map((program) => (
-            <DropdownMenuItem key={program.id} onSelect={() => window.open(saveProgramTemplateHref(program.key), '_blank', 'noopener')}>
+            <DropdownMenuItem
+              key={program.id}
+              onSelect={() => window.open(saveProgramTemplateHref(program.key), '_blank', 'noopener')}
+            >
               <span className="min-w-0 flex-1 truncate">{program.name}</span>
               <span className="shrink-0 font-key text-2xs text-fg-muted">{program.key}</span>
             </DropdownMenuItem>
@@ -166,7 +212,8 @@ const RECIPES: readonly RecordTriggerRecipe[] = RECORD_TRIGGER_RECIPES.map((reci
     ? {
         ...recipe,
         title: 'Deal won, start the work',
-        description: 'When a CRM deal moves to Won, start a project from a template or a program with the deal’s rates, linked to the deal and its client.',
+        description:
+          'When a CRM deal moves to Won, start a project from a template or a program with the deal’s rates, linked to the deal and its client.',
       }
     : recipe,
 );
@@ -211,7 +258,11 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
   const people = usePeople({ enabled: open });
   const recipe = recipeFor(state?.kind);
   const peopleOptions = useMemo(
-    () => (people.data ?? []).map((person) => ({ value: person.id, label: person.id === user.id ? `${person.name} (you)` : person.name })),
+    () =>
+      (people.data ?? []).map((person) => ({
+        value: person.id,
+        label: person.id === user.id ? `${person.name} (you)` : person.name,
+      })),
     [people.data, user.id],
   );
   if (!state || !recipe) return null;
@@ -222,7 +273,9 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
       action,
       // Keep a name the person typed; swap only our own default.
       name:
-        state.name === DEFAULT_NAMES.create_project || state.name === DEFAULT_NAMES.create_program ? DEFAULT_NAMES[action] : state.name,
+        state.name === DEFAULT_NAMES.create_project || state.name === DEFAULT_NAMES.create_program
+          ? DEFAULT_NAMES[action]
+          : state.name,
     });
 
   const save = async () => {
@@ -253,9 +306,16 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
             assigneeId: state.assigneeId === NOBODY ? null : state.assigneeId || null,
             priority: state.priority,
             dueInDays: Number(state.dueInDays) || 0,
-            ...(state.kind === 'wms_count_variance' ? { thresholdPercent: Number(state.thresholdPercent) } : {}),
+            ...(state.kind === 'wms_count_variance'
+              ? { thresholdPercent: Number(state.thresholdPercent) }
+              : {}),
           };
-    const result = await createRecordTriggerAction({ kind: state.kind, name: state.name, config, lookbackDays: state.lookBack ? (recipe.app === 'crm' ? 7 : 30) : 0 });
+    const result = await createRecordTriggerAction({
+      kind: state.kind,
+      name: state.name,
+      config,
+      lookbackDays: state.lookBack ? (recipe.app === 'crm' ? 7 : 30) : 0,
+    });
     if (!result.ok) {
       setSaving(false);
       setErrors({ ...(result.error.fields ?? {}), form: result.error.message });
@@ -292,14 +352,29 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
           description={recipe.description}
         />
         <DialogBody className="flex flex-col gap-4 pb-4">
-          {errors.form ? <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-text">{errors.form}</p> : null}
+          {errors.form ? (
+            <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-text">{errors.form}</p>
+          ) : null}
           <Field label="Name" error={errors.name}>
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} value={state.name} onChange={(event) => patch({ name: event.target.value })} aria-describedby={describedBy} invalid={invalid} />
+              <Input
+                id={inputId}
+                value={state.name}
+                onChange={(event) => patch({ name: event.target.value })}
+                aria-describedby={describedBy}
+                invalid={invalid}
+              />
             )}
           </Field>
           {state.kind === 'crm_deal_won' ? (
-            <Field label="When the deal is won" hint={startsProgram ? 'A program holds repeat work with variants, rates and a schedule.' : 'A project holds one piece of work with tasks.'}>
+            <Field
+              label="When the deal is won"
+              hint={
+                startsProgram
+                  ? 'A program holds repeat work with variants, rates and a schedule.'
+                  : 'A project holds one piece of work with tasks.'
+              }
+            >
               {() => (
                 <ToggleGroup
                   label="When the deal is won"
@@ -316,13 +391,24 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
           ) : null}
           {startsProgram ? (
             <>
-              <Field label="Start the program from" hint="The new program is named after the deal and linked to it and its client.">
+              <Field
+                label="Start the program from"
+                hint="The new program is named after the deal and linked to it and its client."
+              >
                 {() => (
-                  <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Start the program from">
+                  <div
+                    className="grid gap-2 sm:grid-cols-3"
+                    role="radiogroup"
+                    aria-label="Start the program from"
+                  >
                     {PROGRAM_STARTS.map((option) => {
                       const disabled =
-                        (option.value === 'template' && !programTemplates.isLoading && (programTemplates.data ?? []).length === 0) ||
-                        (option.value === 'copy' && !programs.isLoading && (programs.data ?? []).length === 0);
+                        (option.value === 'template' &&
+                          !programTemplates.isLoading &&
+                          (programTemplates.data ?? []).length === 0) ||
+                        (option.value === 'copy' &&
+                          !programs.isLoading &&
+                          (programs.data ?? []).length === 0);
                       const selected = state.programStart === option.value;
                       return (
                         <button
@@ -336,13 +422,21 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                             patch({
                               programStart: option.value,
                               // Pick the first choice so the next field is never empty.
-                              programTemplateId: state.programTemplateId || (option.value === 'template' ? (programTemplates.data?.[0]?.id ?? '') : ''),
-                              copyProgramKey: state.copyProgramKey || (option.value === 'copy' ? (programs.data?.find((program) => !program.archivedAt)?.key ?? '') : ''),
+                              programTemplateId:
+                                state.programTemplateId ||
+                                (option.value === 'template' ? (programTemplates.data?.[0]?.id ?? '') : ''),
+                              copyProgramKey:
+                                state.copyProgramKey ||
+                                (option.value === 'copy'
+                                  ? (programs.data?.find((program) => !program.archivedAt)?.key ?? '')
+                                  : ''),
                             })
                           }
                           className={cn(
                             'flex flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-55',
-                            selected ? 'border-primary bg-primary-subtle' : 'border-border-default bg-panel hover:border-border-strong',
+                            selected
+                              ? 'border-primary bg-primary-subtle'
+                              : 'border-border-default bg-panel hover:border-border-strong',
                           )}
                           data-testid={`program-start-${option.value}`}
                         >
@@ -350,7 +444,9 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                             <option.icon aria-hidden className="size-4 text-icon" />
                             {option.label}
                           </span>
-                          <span className="text-xs text-fg-secondary">{disabled ? option.emptyTip : option.text}</span>
+                          <span className="text-xs text-fg-secondary">
+                            {disabled ? option.emptyTip : option.text}
+                          </span>
                         </button>
                       );
                     })}
@@ -372,7 +468,9 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                         label: template.name,
                         description: template.description ?? undefined,
                       }))}
-                      placeholder={programTemplates.isLoading ? 'Loading templates' : 'Pick a program template'}
+                      placeholder={
+                        programTemplates.isLoading ? 'Loading templates' : 'Pick a program template'
+                      }
                       aria-describedby={describedBy}
                       invalid={invalid}
                       data-testid="program-template-select"
@@ -381,7 +479,11 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                 </Field>
               ) : null}
               {state.programStart === 'copy' ? (
-                <Field label="Program to copy" error={errors.copyProgramKey} hint="Uses its variants, rates and schedule. When the deal has prices, the deal prices win.">
+                <Field
+                  label="Program to copy"
+                  error={errors.copyProgramKey}
+                  hint="Uses its variants, rates and schedule. When the deal has prices, the deal prices win."
+                >
                   {({ inputId, describedBy, invalid }) => (
                     <Select
                       id={inputId}
@@ -392,7 +494,9 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                         .map((program) => ({
                           value: program.key,
                           label: program.name,
-                          description: program.customer ? `${program.key} · ${program.customer.name}` : program.key,
+                          description: program.customer
+                            ? `${program.key} · ${program.customer.name}`
+                            : program.key,
                           icon: <EntityIcon icon={program.icon} color={program.color} size={16} />,
                         }))}
                       placeholder={programs.isLoading ? 'Loading programs' : 'Pick a program'}
@@ -411,13 +515,24 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
               ) : null}
               <Field label="Program owner" error={errors.ownerId}>
                 {({ inputId, describedBy, invalid }) => (
-                  <Select id={inputId} value={state.ownerId} onValueChange={(value) => patch({ ownerId: value })} options={peopleOptions} aria-describedby={describedBy} invalid={invalid} />
+                  <Select
+                    id={inputId}
+                    value={state.ownerId}
+                    onValueChange={(value) => patch({ ownerId: value })}
+                    options={peopleOptions}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                  />
                 )}
               </Field>
             </>
           ) : state.kind === 'crm_deal_won' ? (
             <>
-              <Field label="Create the project from" error={errors.templateId} hint="The new project is named after the deal and linked to it and its client.">
+              <Field
+                label="Create the project from"
+                error={errors.templateId}
+                hint="The new project is named after the deal and linked to it and its client."
+              >
                 {({ inputId, describedBy, invalid }) => (
                   <Select
                     id={inputId}
@@ -436,7 +551,14 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
               </Field>
               <Field label="Project owner" error={errors.ownerId}>
                 {({ inputId, describedBy, invalid }) => (
-                  <Select id={inputId} value={state.ownerId} onValueChange={(value) => patch({ ownerId: value })} options={peopleOptions} aria-describedby={describedBy} invalid={invalid} />
+                  <Select
+                    id={inputId}
+                    value={state.ownerId}
+                    onValueChange={(value) => patch({ ownerId: value })}
+                    options={peopleOptions}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                  />
                 )}
               </Field>
             </>
@@ -450,7 +572,11 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                     onValueChange={(value) => patch({ projectId: value })}
                     options={(projects.data ?? [])
                       .filter((project) => !project.archivedAt)
-                      .map((project) => ({ value: project.id, label: project.name, icon: <EntityIcon icon={project.icon} color={project.color} size={16} /> }))}
+                      .map((project) => ({
+                        value: project.id,
+                        label: project.name,
+                        icon: <EntityIcon icon={project.icon} color={project.color} size={16} />,
+                      }))}
                     placeholder={projects.isLoading ? 'Loading projects' : 'Pick a project'}
                     aria-describedby={describedBy}
                     invalid={invalid}
@@ -458,7 +584,10 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                 )}
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={state.kind === 'wms_receipt_discrepancy' ? 'Receiving lead' : 'Inventory lead'} error={errors.assigneeId}>
+                <Field
+                  label={state.kind === 'wms_receipt_discrepancy' ? 'Receiving lead' : 'Inventory lead'}
+                  error={errors.assigneeId}
+                >
                   {({ inputId, describedBy }) => (
                     <Select
                       id={inputId}
@@ -481,11 +610,24 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
                 </Field>
                 <Field label="Due in (days)" error={errors.dueInDays}>
                   {({ inputId, describedBy, invalid }) => (
-                    <Input id={inputId} type="number" min={0} max={60} value={state.dueInDays} onChange={(event) => patch({ dueInDays: event.target.value })} aria-describedby={describedBy} invalid={invalid} />
+                    <Input
+                      id={inputId}
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={state.dueInDays}
+                      onChange={(event) => patch({ dueInDays: event.target.value })}
+                      aria-describedby={describedBy}
+                      invalid={invalid}
+                    />
                   )}
                 </Field>
                 {state.kind === 'wms_count_variance' ? (
-                  <Field label="Variance limit (%)" error={errors.thresholdPercent} hint="Open a task when the count is off by more than this.">
+                  <Field
+                    label="Variance limit (%)"
+                    error={errors.thresholdPercent}
+                    hint="Open a task when the count is off by more than this."
+                  >
                     {({ inputId, describedBy, invalid }) => (
                       <Input
                         id={inputId}
@@ -529,9 +671,20 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
   );
 }
 
-function RecipeTile({ recipe, available, onUse }: { readonly recipe: RecordTriggerRecipe; readonly available: boolean; readonly onUse: () => void }) {
+function RecipeTile({
+  recipe,
+  available,
+  onUse,
+}: {
+  readonly recipe: RecordTriggerRecipe;
+  readonly available: boolean;
+  readonly onUse: () => void;
+}) {
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-border-default bg-panel p-4 shadow-xs" data-testid="cross-app-recipe">
+    <li
+      className="flex flex-col gap-3 rounded-xl border border-border-default bg-panel p-4 shadow-xs"
+      data-testid="cross-app-recipe"
+    >
       <div className="flex items-center gap-2">
         <span className="inline-flex size-8 items-center justify-center rounded-lg bg-sunken">
           <SiblingAppMark app={recipe.app} size={18} />
@@ -547,13 +700,21 @@ function RecipeTile({ recipe, available, onUse }: { readonly recipe: RecordTrigg
           Use this recipe
         </Button>
       ) : (
-        <p className="text-sm text-fg-muted">Needs KitStak {recipe.app === 'crm' ? 'CRM' : 'WMS'} in this workspace.</p>
+        <p className="text-sm text-fg-muted">
+          Needs KitStak {recipe.app === 'crm' ? 'CRM' : 'WMS'} in this workspace.
+        </p>
       )}
     </li>
   );
 }
 
-function ActiveRecipe({ trigger, canManage }: { readonly trigger: RecordTriggerDTO; readonly canManage: boolean }) {
+function ActiveRecipe({
+  trigger,
+  canManage,
+}: {
+  readonly trigger: RecordTriggerDTO;
+  readonly canManage: boolean;
+}) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
@@ -578,8 +739,12 @@ function ActiveRecipe({ trigger, canManage }: { readonly trigger: RecordTriggerD
     if (!result.ok) toast.error('Couldn’t check right now', result.error.message);
     else
       toast.success(
-        result.data.started ? `Started ${result.data.started} new ${result.data.started === 1 ? 'piece' : 'pieces'} of work` : 'Nothing new to do',
-        result.data.started ? 'See the list below.' : `No new matches in ${app === 'crm' ? 'CRM' : 'WMS'} right now.`,
+        result.data.started
+          ? `Started ${result.data.started} new ${result.data.started === 1 ? 'piece' : 'pieces'} of work`
+          : 'Nothing new to do',
+        result.data.started
+          ? 'See the list below.'
+          : `No new matches in ${app === 'crm' ? 'CRM' : 'WMS'} right now.`,
       );
     void refresh();
   };
@@ -599,11 +764,26 @@ function ActiveRecipe({ trigger, canManage }: { readonly trigger: RecordTriggerD
         </div>
         {canManage ? (
           <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
-            <Button variant="ghost" size="sm" leadingIcon={<RefreshCw aria-hidden className={cn(busy && 'animate-spin')} />} onClick={() => void check()} disabled={busy || !trigger.enabled}>
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon={<RefreshCw aria-hidden className={cn(busy && 'animate-spin')} />}
+              onClick={() => void check()}
+              disabled={busy || !trigger.enabled}
+            >
               Check now
             </Button>
-            <IconButton label="Delete recipe" icon={<Trash2 aria-hidden />} size="sm" onClick={() => void remove()} />
-            <Switch checked={trigger.enabled} onCheckedChange={(value) => void toggle(value)} aria-label={trigger.enabled ? 'Turn off' : 'Turn on'} />
+            <IconButton
+              label="Delete recipe"
+              icon={<Trash2 aria-hidden />}
+              size="sm"
+              onClick={() => void remove()}
+            />
+            <Switch
+              checked={trigger.enabled}
+              onCheckedChange={(value) => void toggle(value)}
+              aria-label={trigger.enabled ? 'Turn off' : 'Turn on'}
+            />
           </div>
         ) : null}
       </div>
@@ -613,13 +793,23 @@ function ActiveRecipe({ trigger, canManage }: { readonly trigger: RecordTriggerD
             <li key={run.id} className="flex items-center gap-2 py-1 text-sm">
               <span
                 aria-hidden
-                className={cn('size-2 shrink-0 rounded-full', run.status === 'created' ? 'bg-success' : run.status === 'failed' ? 'bg-danger' : 'bg-fg-muted')}
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  run.status === 'created'
+                    ? 'bg-success'
+                    : run.status === 'failed'
+                      ? 'bg-danger'
+                      : 'bg-fg-muted',
+                )}
               />
               <span className="min-w-0 flex-1 truncate text-fg-secondary">
                 <span className="font-medium text-fg">{run.recordTitle ?? run.recordId}</span> · {run.message}
               </span>
               {run.resultUrl ? (
-                <a href={run.resultUrl} className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-fg-link hover:underline">
+                <a
+                  href={run.resultUrl}
+                  className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-fg-link hover:underline"
+                >
                   Open
                   <ArrowUpRight aria-hidden className="size-3" />
                 </a>
@@ -676,7 +866,9 @@ export function RecordRecipes() {
           Recipe library
         </h2>
         {canManage ? null : (
-          <p className="mt-1 text-sm text-fg-secondary">Ask a workspace member with edit access to turn one on.</p>
+          <p className="mt-1 text-sm text-fg-secondary">
+            Ask a workspace member with edit access to turn one on.
+          </p>
         )}
         <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {RECIPES.map((recipe) => (

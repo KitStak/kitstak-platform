@@ -27,7 +27,12 @@ export function ExportStreamLink({
   readonly testId?: string;
 }) {
   return (
-    <a href={`/api/v1/export/${stream}.csv`} download data-testid={testId ?? `export-${stream}`} className={cn(buttonVariants({ variant, size }), 'no-underline', className)}>
+    <a
+      href={`/api/v1/export/${stream}.csv`}
+      download
+      data-testid={testId ?? `export-${stream}`}
+      className={cn(buttonVariants({ variant, size }), 'no-underline', className)}
+    >
       <Download aria-hidden />
       {children}
     </a>

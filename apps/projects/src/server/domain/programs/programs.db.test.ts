@@ -6,7 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
-const ready = await databaseReady(['pm.projects', 'pm.builds', 'pm.build_output', 'pm.program_ledger', 'core.record_links']);
+const ready = await databaseReady([
+  'pm.projects',
+  'pm.builds',
+  'pm.build_output',
+  'pm.program_ledger',
+  'core.record_links',
+]);
 
 describe.skipIf(!ready)('programs: create, isolation and guards', () => {
   let org: TestOrg;
@@ -28,7 +34,10 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     org = await createTestOrg('programs-create');
     owner = await org.member('owner', 'Maya Owner');
     member = await org.member('member', 'Sam Member');
-    await org.query(`insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', $2::jsonb)`, [org.orgId, JSON.stringify([{ date: '2026-11-26', name: 'Thanksgiving' }])]);
+    await org.query(
+      `insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', $2::jsonb)`,
+      [org.orgId, JSON.stringify([{ date: '2026-11-26', name: 'Thanksgiving' }])],
+    );
     const project = await projectsDomain.createProject(owner, { name: 'Frames', key: 'FRA' });
     projectId = project.id;
   });
@@ -46,12 +55,28 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     expect(created.generated.builds).toBe(40);
     expect(created.generated.units).toBe('4000.000');
     expect(created.generated.through).toBe('2026-12-02');
-    const [row] = await org.query<{ id: string; kind: string }>(`select id, kind from pm.projects where org_id = $1 and key = 'GLOVE'`, [org.orgId]);
+    const [row] = await org.query<{ id: string; kind: string }>(
+      `select id, kind from pm.projects where org_id = $1 and key = 'GLOVE'`,
+      [org.orgId],
+    );
     programId = row!.id;
     expect(row!.kind).toBe('program');
-    const statuses = await org.query<{ name: string }>(`select name from pm.statuses where project_id = $1 order by position collate "C"`, [programId]);
-    expect(statuses.map((s) => s.name)).toEqual(['Planned', 'Staged', 'Building', 'Quality check', 'Done', 'Cancelled']);
-    const dates = await org.query<{ build_date: string; n: number }>(`select build_date::text, count(*)::int as n from pm.builds where program_id = $1 group by 1 order by 1`, [programId]);
+    const statuses = await org.query<{ name: string }>(
+      `select name from pm.statuses where project_id = $1 order by position collate "C"`,
+      [programId],
+    );
+    expect(statuses.map((s) => s.name)).toEqual([
+      'Planned',
+      'Staged',
+      'Building',
+      'Quality check',
+      'Done',
+      'Cancelled',
+    ]);
+    const dates = await org.query<{ build_date: string; n: number }>(
+      `select build_date::text, count(*)::int as n from pm.builds where program_id = $1 group by 1 order by 1`,
+      [programId],
+    );
     expect(dates).toEqual([
       { build_date: '2026-11-25', n: 8 },
       { build_date: '2026-11-27', n: 8 },
@@ -64,8 +89,14 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
       [programId],
     );
     expect(lines.find((l) => l.variant === null)?.price).toBe('1.9500');
-    expect(lines.filter((l) => l.variant?.startsWith('XL')).map((l) => l.price)).toEqual(['2.2000', '2.2000']);
-    const ledger = await org.query<{ kind: string; cents: string }>(`select kind, cents::text from pm.program_ledger where program_id = $1 and deleted_at is null order by kind`, [programId]);
+    expect(lines.filter((l) => l.variant?.startsWith('XL')).map((l) => l.price)).toEqual([
+      '2.2000',
+      '2.2000',
+    ]);
+    const ledger = await org.query<{ kind: string; cents: string }>(
+      `select kind, cents::text from pm.program_ledger where program_id = $1 and deleted_at is null order by kind`,
+      [programId],
+    );
     expect(ledger.map((l) => l.kind).sort()).toEqual(['flat_monthly', 'setup']);
     expect(ledger.find((l) => l.kind === 'setup')?.cents).toBe('25000');
   });
@@ -82,10 +113,16 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
   });
 
   it('refuses generic project mutations on a program with the exact message', async () => {
-    await expect(projectsDomain.updateProject(owner, programId, { startDate: '2026-12-01' })).rejects.toThrow('Use the program settings.');
-    await expect(projectsDomain.archiveProject(owner, programId)).rejects.toThrow('Use the program settings.');
+    await expect(projectsDomain.updateProject(owner, programId, { startDate: '2026-12-01' })).rejects.toThrow(
+      'Use the program settings.',
+    );
+    await expect(projectsDomain.archiveProject(owner, programId)).rejects.toThrow(
+      'Use the program settings.',
+    );
     await expect(projectsDomain.deleteProject(owner, programId)).rejects.toThrow('Use the program settings.');
-    await expect(projectsDomain.duplicateProject(owner, programId, { name: 'Copy' })).rejects.toThrow('Use the program settings.');
+    await expect(projectsDomain.duplicateProject(owner, programId, { name: 'Copy' })).rejects.toThrow(
+      'Use the program settings.',
+    );
     // Name changes still pass through.
     const renamed = await projectsDomain.updateProject(owner, programId, { name: 'Glove kits' });
     expect(renamed.name).toBe('Glove kits');
@@ -104,7 +141,11 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
   });
 
   it('makes builds in a project too, which are not billed without a job', async () => {
-    const build = await programs.createBuild(owner, 'FRA', { buildDate: '2026-11-25', plannedQty: '10', title: 'Frame batch' });
+    const build = await programs.createBuild(owner, 'FRA', {
+      buildDate: '2026-11-25',
+      plannedQty: '10',
+      title: 'Frame batch',
+    });
     expect(build.build.containerKind).toBe('project');
     expect(build.build.posting).toBe('unbilled');
     const tasks = await tasksDomain.listProjectTasks(owner, projectId);

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { daysFrom, formatDay, formatMoney, formatMonth, formatPercent, initials, noun, pipelineTiles, plural, relativeDay } from './format';
+import {
+  daysFrom,
+  formatDay,
+  formatMoney,
+  formatMonth,
+  formatPercent,
+  initials,
+  noun,
+  pipelineTiles,
+  plural,
+  relativeDay,
+} from './format';
 
 const TODAY = new Date('2026-11-05T10:00:00Z');
 
@@ -58,7 +69,15 @@ describe('pipelineTiles', () => {
 
   it('draws the tiles that say something', () => {
     const tiles = pipelineTiles({ ...none, openCount: 2, lostCount: 1 }, 0);
-    expect(tiles).toMatchObject({ open: true, weighted: false, won: false, winRate: true, average: false, atRisk: false, any: true });
+    expect(tiles).toMatchObject({
+      open: true,
+      weighted: false,
+      won: false,
+      winRate: true,
+      average: false,
+      atRisk: false,
+      any: true,
+    });
   });
 
   it('leaves out an average of one deal: the Won tile is that number', () => {

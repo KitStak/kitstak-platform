@@ -89,7 +89,12 @@ export function useBoardStream(options: BoardStreamOptions = {}): void {
       }
       const ownEvent = currentUserId && event.actorId === currentUserId;
       const refreshOwn = refreshOwnKey ? refreshOwnKey.split(',') : [];
-      if (ownEvent && event.type !== 'notifications.changed' && event.type !== 'automations.changed' && !refreshOwn.includes(event.type)) {
+      if (
+        ownEvent &&
+        event.type !== 'notifications.changed' &&
+        event.type !== 'automations.changed' &&
+        !refreshOwn.includes(event.type)
+      ) {
         // Our own mutation: caches were updated optimistically. Still refresh items touched
         // by automations (server-side side effects) a moment later.
         if (event.type !== 'items.changed') return;

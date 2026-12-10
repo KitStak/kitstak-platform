@@ -3,7 +3,11 @@ import { sql } from 'drizzle-orm';
 import { boolean, index, jsonb, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, deletedAt, id, orgId, pmSchema, tstz, updatedAt } from './_shared';
 
-export const RECORD_TRIGGER_KINDS = ['crm_deal_won', 'wms_receipt_discrepancy', 'wms_count_variance'] as const;
+export const RECORD_TRIGGER_KINDS = [
+  'crm_deal_won',
+  'wms_receipt_discrepancy',
+  'wms_count_variance',
+] as const;
 export type RecordTriggerKind = (typeof RECORD_TRIGGER_KINDS)[number];
 
 export const recordTriggers = pmSchema.table(
@@ -22,7 +26,11 @@ export const recordTriggers = pmSchema.table(
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [index('record_triggers_org_idx').on(t.orgId).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    index('record_triggers_org_idx')
+      .on(t.orgId)
+      .where(sql`${t.deletedAt} IS NULL`),
+  ],
 );
 
 export const recordTriggerRuns = pmSchema.table(

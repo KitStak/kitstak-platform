@@ -10,7 +10,15 @@ import { visibleProjects } from '@kitstak/pm-bridge';
 import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
-import { ROWS_PER_KIND, bestFirst, label, matchesQuery, subtitleOf, text, type SearchSource } from '../context';
+import {
+  ROWS_PER_KIND,
+  bestFirst,
+  label,
+  matchesQuery,
+  subtitleOf,
+  text,
+  type SearchSource,
+} from '../context';
 
 type Row = Record<string, unknown> & { readonly id: string };
 

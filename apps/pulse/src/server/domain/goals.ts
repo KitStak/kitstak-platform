@@ -92,7 +92,10 @@ function workDaysIn(from: string, to: string, workingDays: readonly number[]): n
 }
 
 /** Goals against actuals for one month (default: this month). */
-export const getGoalsBoard = scoped(async function getGoalsBoard(ctx: DomainContext, options: { month?: string | null } = {}): Promise<GoalsBoardDTO> {
+export const getGoalsBoard = scoped(async function getGoalsBoard(
+  ctx: DomainContext,
+  options: { month?: string | null } = {},
+): Promise<GoalsBoardDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const settings = await loadSettings(ctx.orgId);
   const today = todayInZone(settings.timezone);
@@ -108,10 +111,22 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(ctx: DomainCont
 
   const [targets, sites, clients, jobTypes, services] = await Promise.all([
     listTargets(ctx, { month }),
-    rows<{ id: string; name: string }>(db, sql`SELECT id, name FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`),
-    rows<{ id: string; name: string }>(db, sql`SELECT id, name FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`),
-    rows<{ id: string; name: string }>(db, sql`SELECT id, name FROM pulse.job_types WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, lower(name)`),
-    rows<{ id: string; name: string }>(db, sql`SELECT id, name FROM pulse.vas_services WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`),
+    rows<{ id: string; name: string }>(
+      db,
+      sql`SELECT id, name FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`,
+    ),
+    rows<{ id: string; name: string }>(
+      db,
+      sql`SELECT id, name FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`,
+    ),
+    rows<{ id: string; name: string }>(
+      db,
+      sql`SELECT id, name FROM pulse.job_types WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, lower(name)`,
+    ),
+    rows<{ id: string; name: string }>(
+      db,
+      sql`SELECT id, name FROM pulse.vas_services WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY lower(name)`,
+    ),
   ]);
   // A goal set for this month wins over the "every month" goal of the same thing.
   const chosen = new Map<string, (typeof targets)[number]>();
@@ -120,21 +135,46 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(ctx: DomainCont
     const current = chosen.get(key);
     if (!current || (current.periodMonth === null && target.periodMonth !== null)) chosen.set(key, target);
   }
-  const names = new Map<string, string>([...sites, ...clients, ...jobTypes, ...services].map((row) => [row.id, row.name]));
+  const names = new Map<string, string>(
+    [...sites, ...clients, ...jobTypes, ...services].map((row) => [row.id, row.name]),
+  );
   const scopeKeys = new Map<string, { scope: TargetScope; scopeId: string | null }>();
-  for (const target of chosen.values()) scopeKeys.set(`${target.scope}:${target.scopeId ?? ''}`, { scope: target.scope, scopeId: target.scopeId });
+  for (const target of chosen.values())
+    scopeKeys.set(`${target.scope}:${target.scopeId ?? ''}`, {
+      scope: target.scope,
+      scopeId: target.scopeId,
+    });
 
   const filterFor = (scope: TargetScope, scopeId: string | null) =>
-    scope === 'site' ? { siteId: scopeId } : scope === 'client' ? { clientId: scopeId } : scope === 'job_type' ? { jobTypeId: scopeId } : scope === 'vas_service' ? { vasServiceId: scopeId } : {};
+    scope === 'site'
+      ? { siteId: scopeId }
+      : scope === 'client'
+        ? { clientId: scopeId }
+        : scope === 'job_type'
+          ? { jobTypeId: scopeId }
+          : scope === 'vas_service'
+            ? { vasServiceId: scopeId }
+            : {};
   const byScope = new Map<string, Map<string, ProfitRowDTO>>();
   const utilization = new Map<string, number | null>();
   await Promise.all(
     [...scopeKeys.entries()].map(async ([key, { scope, scopeId }]) => {
-      const profit = await getProfit(ctx, 'month', { from: trendMonths[0]!, to: addDays(addMonths(month, 1), -1), ...filterFor(scope, scopeId) });
+      const profit = await getProfit(ctx, 'month', {
+        from: trendMonths[0]!,
+        to: addDays(addMonths(month, 1), -1),
+        ...filterFor(scope, scopeId),
+      });
       byScope.set(key, new Map(profit.rows.map((row) => [row.key, row])));
-      const wantsUtilization = [...chosen.values()].some((target) => target.metric === 'utilization_pct' && target.scope === scope && target.scopeId === scopeId);
+      const wantsUtilization = [...chosen.values()].some(
+        (target) =>
+          target.metric === 'utilization_pct' && target.scope === scope && target.scopeId === scopeId,
+      );
       if (wantsUtilization && !isFuture) {
-        const bridge = await getCompanyBridge(ctx, { from: month, to: through, siteId: scope === 'site' ? scopeId : null });
+        const bridge = await getCompanyBridge(ctx, {
+          from: month,
+          to: through,
+          siteId: scope === 'site' ? scopeId : null,
+        });
         utilization.set(key, bridge.utilizationBp);
       }
     }),
@@ -147,7 +187,11 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(ctx: DomainCont
       const months = byScope.get(key) ?? new Map<string, ProfitRowDTO>();
       const info = GOAL_METRICS[target.metric];
       const hidden = info.needsMoney && !access.seesMoney;
-      const actual = hidden ? null : target.metric === 'utilization_pct' ? (utilization.get(key) ?? null) : measure(target.metric, months.get(month));
+      const actual = hidden
+        ? null
+        : target.metric === 'utilization_pct'
+          ? (utilization.get(key) ?? null)
+          : measure(target.metric, months.get(month));
       const goal = hidden ? null : goalToNatural(target.metric, target.value);
       const reading = readGoal({ metric: target.metric, goal, actual, elapsedWorkDays, totalWorkDays });
       return {
@@ -166,11 +210,19 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(ctx: DomainCont
         gap: reading.gap,
         progressBp: reading.progressBp,
         status: reading.status,
-        trend: hidden || target.metric === 'utilization_pct' ? [] : trendMonths.map((item) => measure(target.metric, months.get(item))),
+        trend:
+          hidden || target.metric === 'utilization_pct'
+            ? []
+            : trendMonths.map((item) => measure(target.metric, months.get(item))),
         hidden,
       };
     })
-    .sort((a, b) => order.indexOf(a.scope) - order.indexOf(b.scope) || a.scopeLabel.localeCompare(b.scopeLabel) || a.metric.localeCompare(b.metric));
+    .sort(
+      (a, b) =>
+        order.indexOf(a.scope) - order.indexOf(b.scope) ||
+        a.scopeLabel.localeCompare(b.scopeLabel) ||
+        a.metric.localeCompare(b.metric),
+    );
 
   return {
     month,

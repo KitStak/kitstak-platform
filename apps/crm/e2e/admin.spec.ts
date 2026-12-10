@@ -38,8 +38,13 @@ test.describe('admin center', () => {
     ];
     for (const [key, heading] of sections) {
       await page.getByTestId(`admin-nav-${key}`).filter({ visible: true }).click();
-      await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible({ timeout: Number(process.env.E2E_ADMIN_STEP_MS ?? 45_000) });
-      await expect(page.getByTestId(`admin-nav-${key}`).filter({ visible: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible({
+        timeout: Number(process.env.E2E_ADMIN_STEP_MS ?? 45_000),
+      });
+      await expect(page.getByTestId(`admin-nav-${key}`).filter({ visible: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
     }
     await waitForSettled(page);
     expect(diagnostics.errors).toEqual([]);
@@ -77,24 +82,36 @@ test.describe('admin center', () => {
 
   test('permissions: creation rule persists across reloads', async ({ page }) => {
     const base = await orgBase(page);
-    const me = (await (await page.request.get('/api/v1/me')).json()) as { data: { organizations: { id: string }[] } };
+    const me = (await (await page.request.get('/api/v1/me')).json()) as {
+      data: { organizations: { id: string }[] };
+    };
     const headers = { 'x-org-id': me.data.organizations[0]?.id ?? '', origin: baseUrl() };
     const group = () => page.getByRole('radiogroup', { name: 'Who can create boards' });
     try {
       await page.goto(`${base}/admin/permissions`);
-      const saved = page.waitForResponse((r) => r.url().includes('/api/v1/admin/policy') && r.request().method() === 'PATCH');
-      await group().getByRole('radio', { name: /admins only/i }).click();
+      const saved = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/admin/policy') && r.request().method() === 'PATCH',
+      );
+      await group()
+        .getByRole('radio', { name: /admins only/i })
+        .click();
       const response = await saved;
       test.skip(response.status() === 429, 'shared demo user is rate limited right now');
       expect(response.status()).toBe(200);
       await expect(page.getByText('Creation rules updated').first()).toBeVisible();
       await page.reload();
-      await expect(group().getByRole('radio', { name: /admins only/i })).toHaveAttribute('aria-checked', 'true');
+      await expect(group().getByRole('radio', { name: /admins only/i })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
       await expect(page.getByTestId('permissions-matrix')).toContainText('Change organization settings');
     } finally {
       // Always restore the shared demo org (retry through rate limits).
       for (let attempt = 0; attempt < 8; attempt += 1) {
-        const response = await page.request.patch('/api/v1/admin/policy', { headers, data: { boardCreation: 'members' } });
+        const response = await page.request.patch('/api/v1/admin/policy', {
+          headers,
+          data: { boardCreation: 'members' },
+        });
         if (response.ok()) break;
         await page.waitForTimeout(2_000);
       }
@@ -122,12 +139,18 @@ test.describe('admin center', () => {
 
     await page.goto(`${base}/admin/audit-log`);
     await page.getByTestId('audit-search').fill('api_token');
-    await expect(page.getByTestId('audit-row').filter({ hasText: 'api_token.revoked' }).first()).toBeVisible();
-    await expect(page.getByTestId('audit-row').filter({ hasText: 'api_token.created' }).first()).toBeVisible();
+    await expect(
+      page.getByTestId('audit-row').filter({ hasText: 'api_token.revoked' }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('audit-row').filter({ hasText: 'api_token.created' }).first(),
+    ).toBeVisible();
   });
 
   test('API tokens authenticate REST calls and stop working once revoked', async ({ page }) => {
-    const me = (await (await page.request.get('/api/v1/me')).json()) as { data: { organizations: { id: string }[] } };
+    const me = (await (await page.request.get('/api/v1/me')).json()) as {
+      data: { organizations: { id: string }[] };
+    };
     const headers = { 'x-org-id': me.data.organizations[0]?.id ?? '', origin: baseUrl() };
     const created = await page.request.post('/api/v1/admin/api-tokens', {
       headers,
@@ -146,7 +169,9 @@ test.describe('admin center', () => {
         data: { id: string; lastUsedAt: string | null }[];
       };
       expect(list.data.find((entry) => entry.id === token.id)?.lastUsedAt).not.toBeNull();
-      expect((await page.request.delete(`/api/v1/admin/api-tokens/${token.id}`, { headers })).ok()).toBe(true);
+      expect((await page.request.delete(`/api/v1/admin/api-tokens/${token.id}`, { headers })).ok()).toBe(
+        true,
+      );
       expect((await bearer.get('/api/v1/boards', { headers: auth })).status()).toBe(401);
     } finally {
       await page.request.delete(`/api/v1/admin/api-tokens/${token.id}`, { headers });
@@ -156,7 +181,9 @@ test.describe('admin center', () => {
 
   test('audit log shows readable targets and rejects impossible dates', async ({ page }) => {
     const base = await orgBase(page);
-    const me = (await (await page.request.get('/api/v1/me')).json()) as { data: { organizations: { id: string }[] } };
+    const me = (await (await page.request.get('/api/v1/me')).json()) as {
+      data: { organizations: { id: string }[] };
+    };
     const headers = { 'x-org-id': me.data.organizations[0]?.id ?? '' };
     expect((await page.request.get('/api/v1/admin/audit?from=2026-13-45', { headers })).status()).toBe(422);
     await page.goto(`${base}/admin/audit-log`);
@@ -169,7 +196,10 @@ test.describe('admin center', () => {
     await expect(page.getByTestId('audit-details')).toBeVisible();
     await expect(page.getByTestId('audit-raw')).toContainText('Raw payload');
     await page.getByTestId('audit-sort-time').click();
-    await expect(page.getByTestId('audit-sort-time').locator('xpath=..')).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page.getByTestId('audit-sort-time').locator('xpath=..')).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
   });
 
   test('users: pending invitations are listed by default and columns sort', async ({ page }) => {
@@ -179,7 +209,10 @@ test.describe('admin center', () => {
     const invited = page.getByTestId('pending-invites');
     if ((await invited.count()) > 0) await expect(invited).toContainText('Pending invitations');
     await page.getByTestId('sort-name').click();
-    await expect(page.getByTestId('sort-name').locator('xpath=..')).toHaveAttribute('aria-sort', 'descending');
+    await expect(page.getByTestId('sort-name').locator('xpath=..')).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
   });
 
   test('audit log exports CSV', async ({ page }) => {
@@ -195,9 +228,13 @@ test.describe('admin center', () => {
 test.describe('profile settings', () => {
   test('edits the title inline and persists it', async ({ page, diagnostics }) => {
     const base = await orgBase(page);
-    const me = (await (await page.request.get('/api/v1/me')).json()) as { data: { organizations: { id: string }[] } };
+    const me = (await (await page.request.get('/api/v1/me')).json()) as {
+      data: { organizations: { id: string }[] };
+    };
     const headers = { 'x-org-id': me.data.organizations[0]?.id ?? '', origin: baseUrl() };
-    const profile = (await (await page.request.get('/api/v1/profile', { headers })).json()) as { data: { user: { title: string | null } } };
+    const profile = (await (await page.request.get('/api/v1/profile', { headers })).json()) as {
+      data: { user: { title: string | null } };
+    };
     const original = profile.data.user.title;
     try {
       await page.goto(`${base}/settings/profile`);
@@ -205,7 +242,9 @@ test.describe('profile settings', () => {
       const row = page.getByTestId('profile-title');
       await row.getByRole('button').click();
       await row.getByRole('textbox').fill('E2E Title');
-      const saved = page.waitForResponse((r) => r.url().includes('/api/v1/profile') && r.request().method() === 'PATCH');
+      const saved = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/profile') && r.request().method() === 'PATCH',
+      );
       await row.getByRole('textbox').press('Enter');
       expect((await saved).status()).toBe(200);
       await expect(row.getByRole('button')).toContainText('E2E Title');
@@ -234,14 +273,19 @@ test.describe('profile settings', () => {
     await expect(toggle).toBeVisible();
     const before = await toggle.getAttribute('data-state');
     const flipped = before === 'checked' ? 'unchecked' : 'checked';
-    const saved = page.waitForResponse((r) => r.url().includes('/api/v1/profile') && r.request().method() === 'PATCH');
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/profile') && r.request().method() === 'PATCH',
+    );
     await toggle.click();
     await expect(toggle).toHaveAttribute('data-state', flipped);
     expect((await saved).ok()).toBe(true);
     await page.reload();
     await expect(page.getByTestId('notif-due_date-email')).toHaveAttribute('data-state', flipped);
     await page.getByTestId('notif-due_date-email').click();
-    await expect(page.getByTestId('notif-due_date-email')).toHaveAttribute('data-state', before ?? 'unchecked');
+    await expect(page.getByTestId('notif-due_date-email')).toHaveAttribute(
+      'data-state',
+      before ?? 'unchecked',
+    );
     // Unknown tabs fall back to Personal info and the URL is normalised.
     await page.goto(`${base}/settings/profile?tab=bogus`);
     await expect(page).not.toHaveURL(/tab=/);
@@ -273,17 +317,24 @@ publicTest('admin APIs require a session', async ({ request }) => {
 
 publicTest('a viewer gets 403 from admin APIs and the admins-only page', async ({ browser }) => {
   const credentials = loadCredentials();
-  const api = await playwrightRequest.newContext({ baseURL: baseUrl(), extraHTTPHeaders: { origin: baseUrl() } });
+  const api = await playwrightRequest.newContext({
+    baseURL: baseUrl(),
+    extraHTTPHeaders: { origin: baseUrl() },
+  });
   const signIn = await api.post('/api/auth/sign-in/email', {
     data: { email: 'aisha@northwind-robotics.example', password: credentials.password },
   });
   publicTest.skip(!signIn.ok(), `viewer sign-in unavailable (${signIn.status()})`);
-  const me = (await (await api.get('/api/v1/me')).json()) as { data: { organizations: { id: string; slug: string }[] } };
+  const me = (await (await api.get('/api/v1/me')).json()) as {
+    data: { organizations: { id: string; slug: string }[] };
+  };
   const org = me.data.organizations[0];
   expect(org).toBeTruthy();
   const headers = { 'x-org-id': org?.id ?? '' };
   expect((await api.get('/api/v1/admin/users', { headers })).status()).toBe(403);
-  expect((await api.patch('/api/v1/admin/policy', { headers, data: { boardCreation: 'admins' } })).status()).toBe(403);
+  expect(
+    (await api.patch('/api/v1/admin/policy', { headers, data: { boardCreation: 'admins' } })).status(),
+  ).toBe(403);
   expect((await api.get('/api/v1/admin/audit', { headers })).status()).toBe(403);
   // Their own profile still works.
   expect((await api.get('/api/v1/profile', { headers })).status()).toBe(200);
@@ -296,7 +347,9 @@ publicTest('a viewer gets 403 from admin APIs and the admins-only page', async (
   });
   expect(overwrite.ok()).toBe(false);
   // Trash: restore is disabled for viewers.
-  const trash = (await (await api.get('/api/v1/trash', { headers })).json()) as { data: { canRestore: boolean }[] };
+  const trash = (await (await api.get('/api/v1/trash', { headers })).json()) as {
+    data: { canRestore: boolean }[];
+  };
   expect(trash.data.every((entry) => entry.canRestore === false)).toBe(true);
 
   const context = await browser.newContext({ storageState: await api.storageState() });

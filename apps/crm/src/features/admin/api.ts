@@ -3,12 +3,19 @@
  * Admin / profile / trash data layer: typed calls to `/api/v1/admin/*`, `/profile`, `/trash`,
  * `/assets`, plus TanStack Query hooks with optimistic updates and rollback.
  */
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { apiRequest, apiRequestWithMeta, apiUpload, buildApiUrl, ApiClientError } from '@/lib/api';
 import { toastError, useOrgId } from '@/lib/hooks';
 import { queryKeys } from '@/lib/query-keys';
 import { ORG_HEADER } from '@/server/http/envelope';
 import type {
+  ArchiveEntryDto,
   AdminAuditEntryDto,
   AdminAuditQuery,
   AdminSessionDto,
@@ -39,16 +46,24 @@ export const adminKeys = {
   org: (orgId: string) => ['org', orgId, 'admin', 'org'] as const,
   users: (orgId: string) => ['org', orgId, 'admin', 'users'] as const,
   sessions: (orgId: string) => ['org', orgId, 'admin', 'sessions'] as const,
-  audit: (orgId: string, filters: Record<string, unknown>) => ['org', orgId, 'admin', 'audit', filters] as const,
+  audit: (orgId: string, filters: Record<string, unknown>) =>
+    ['org', orgId, 'admin', 'audit', filters] as const,
   tokens: (orgId: string, scope: string) => ['org', orgId, 'admin', 'tokens', scope] as const,
   usage: (orgId: string) => ['org', orgId, 'admin', 'usage'] as const,
   profile: (orgId: string) => ['org', orgId, 'profile'] as const,
   trash: (orgId: string) => ['org', orgId, 'trash'] as const,
+  archive: (orgId: string) => ['org', orgId, 'archive'] as const,
 };
 
 type Write = 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
-function call<T>(orgId: string, path: string, method?: Write, body?: unknown, query?: Record<string, string | number | undefined>) {
+function call<T>(
+  orgId: string,
+  path: string,
+  method?: Write,
+  body?: unknown,
+  query?: Record<string, string | number | undefined>,
+) {
   return apiRequest<T>(path, { orgId, method, body, query });
 }
 
@@ -92,7 +107,11 @@ export function useUpdateOrgPolicy() {
     mutationFn: (input: UpdateOrgPolicyInput) => call<OrgAdminDto>(orgId, '/admin/policy', 'PATCH', input),
     onMutate: async (input) => {
       const saved = await freeze<OrgAdminDto>(queryClient, key);
-      if (saved) queryClient.setQueryData<OrgAdminDto>(key, { ...saved, settings: { ...saved.settings, ...input } as OrgSettings });
+      if (saved)
+        queryClient.setQueryData<OrgAdminDto>(key, {
+          ...saved,
+          settings: { ...saved.settings, ...input } as OrgSettings,
+        });
       return { saved };
     },
     onError: (error, _input, context) => {
@@ -115,7 +134,10 @@ export function useSetTeamOwners() {
       if (saved) {
         queryClient.setQueryData<OrgAdminDto>(key, {
           ...saved,
-          settings: { ...saved.settings, teamOwners: { ...saved.settings.teamOwners, [vars.teamId]: vars.userIds } },
+          settings: {
+            ...saved.settings,
+            teamOwners: { ...saved.settings.teamOwners, [vars.teamId]: vars.userIds },
+          },
         });
       }
       return { saved };
@@ -193,7 +215,8 @@ export function useRevokeInvitationOptimistic() {
   const queryClient = useQueryClient();
   const key = adminKeys.users(orgId);
   return useMutation({
-    mutationFn: (invitationId: string) => call<{ id: string }>(orgId, `/invitations/${invitationId}`, 'DELETE'),
+    mutationFn: (invitationId: string) =>
+      call<{ id: string }>(orgId, `/invitations/${invitationId}`, 'DELETE'),
     onMutate: async (invitationId) => {
       const saved = await freeze<AdminUsersDto>(queryClient, key);
       if (saved) {
@@ -218,12 +241,19 @@ export function useInviteMembers() {
   return useMutation({
     mutationFn: async (vars: { emails: string[]; role: string }) => {
       const results = await Promise.allSettled(
-        vars.emails.map((email) => call<{ id: string }>(orgId, '/invitations', 'POST', { email, role: vars.role })),
+        vars.emails.map((email) =>
+          call<{ id: string }>(orgId, '/invitations', 'POST', { email, role: vars.role }),
+        ),
       );
       return results.map((result, index) => ({
         email: vars.emails[index] as string,
         ok: result.status === 'fulfilled',
-        reason: result.status === 'rejected' ? (result.reason instanceof ApiClientError ? result.reason.message : 'Failed') : null,
+        reason:
+          result.status === 'rejected'
+            ? result.reason instanceof ApiClientError
+              ? result.reason.message
+              : 'Failed'
+            : null,
       }));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.users(orgId) }),
@@ -236,7 +266,10 @@ export function useInviteMembers() {
 
 export function useOrgSessions() {
   const orgId = useOrgId();
-  return useQuery({ queryKey: adminKeys.sessions(orgId), queryFn: () => call<AdminSessionDto[]>(orgId, '/admin/sessions') });
+  return useQuery({
+    queryKey: adminKeys.sessions(orgId),
+    queryFn: () => call<AdminSessionDto[]>(orgId, '/admin/sessions'),
+  });
 }
 
 export function useRevokeOrgSession() {
@@ -247,7 +280,11 @@ export function useRevokeOrgSession() {
     mutationFn: (sessionId: string) => call<{ id: string }>(orgId, `/admin/sessions/${sessionId}`, 'DELETE'),
     onMutate: async (sessionId) => {
       const saved = await freeze<AdminSessionDto[]>(queryClient, key);
-      if (saved) queryClient.setQueryData(key, saved.filter((entry) => entry.id !== sessionId));
+      if (saved)
+        queryClient.setQueryData(
+          key,
+          saved.filter((entry) => entry.id !== sessionId),
+        );
       return { saved };
     },
     onError: (error, _id, context) => {
@@ -257,13 +294,14 @@ export function useRevokeOrgSession() {
   });
 }
 
-export type AuditFilters = Omit<AdminAuditQuery, 'cursor' | 'limit' | 'order'> & { readonly order?: AdminAuditQuery['order'] };
+export type AuditFilters = Omit<AdminAuditQuery, 'cursor' | 'limit' | 'order'> & {
+  readonly order?: AdminAuditQuery['order'];
+};
 
 function compact(filters: AuditFilters): Record<string, string> {
-  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== '')) as Record<
-    string,
-    string
-  >;
+  return Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value !== undefined && value !== ''),
+  ) as Record<string, string>;
 }
 
 export function useAdminAudit(filters: AuditFilters) {
@@ -285,7 +323,11 @@ export function useAdminAudit(filters: AuditFilters) {
 }
 
 /** Download a CSV export (sent with the org header, saved through a blob link). */
-export async function downloadCsv(orgId: string, path: string, query: Record<string, string> = {}): Promise<void> {
+export async function downloadCsv(
+  orgId: string,
+  path: string,
+  query: Record<string, string> = {},
+): Promise<void> {
   const response = await fetch(buildApiUrl(path, query), {
     credentials: 'same-origin',
     headers: { [ORG_HEADER]: orgId, Accept: 'text/csv' },
@@ -325,7 +367,8 @@ export function useCreateApiToken() {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateApiTokenInput) => call<CreatedApiTokenDto>(orgId, '/admin/api-tokens', 'POST', input),
+    mutationFn: (input: CreateApiTokenInput) =>
+      call<CreatedApiTokenDto>(orgId, '/admin/api-tokens', 'POST', input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['org', orgId, 'admin', 'tokens'] }),
   });
 }
@@ -417,7 +460,10 @@ export function uploadImage(file: File): Promise<UploadedAssetDto> {
 
 export function useTrash() {
   const orgId = useOrgId();
-  return useQuery({ queryKey: adminKeys.trash(orgId), queryFn: () => call<TrashEntryDto[]>(orgId, '/trash') });
+  return useQuery({
+    queryKey: adminKeys.trash(orgId),
+    queryFn: () => call<TrashEntryDto[]>(orgId, '/trash'),
+  });
 }
 
 function invalidateBoards(queryClient: ReturnType<typeof useQueryClient>, orgId: string) {
@@ -437,7 +483,11 @@ export function useTrashAction(kind: 'restore' | 'purge') {
     onMutate: async (input) => {
       const saved = await freeze<TrashEntryDto[]>(queryClient, key);
       const ids = new Set(input.entries.map((entry) => `${entry.type}:${entry.id}`));
-      if (saved) queryClient.setQueryData(key, saved.filter((entry) => !ids.has(`${entry.type}:${entry.id}`)));
+      if (saved)
+        queryClient.setQueryData(
+          key,
+          saved.filter((entry) => !ids.has(`${entry.type}:${entry.id}`)),
+        );
       return { saved };
     },
     onSuccess: (result, _input, context) => {
@@ -454,7 +504,55 @@ export function useTrashAction(kind: 'restore' | 'purge') {
       if (context?.saved) queryClient.setQueryData(key, context.saved);
       toastError(error, kind === 'restore' ? 'Could not restore' : 'Could not delete permanently');
     },
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: key }), invalidateBoards(queryClient, orgId)]),
+    onSettled: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: key }), invalidateBoards(queryClient, orgId)]),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Archive
+// ---------------------------------------------------------------------------------------------
+
+export function useArchive() {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: adminKeys.archive(orgId),
+    queryFn: () => call<ArchiveEntryDto[]>(orgId, '/archive'),
+  });
+}
+
+/** Restore archived entries: the rows leave the list at once and come back if the server refuses them. */
+export function useRestoreFromArchive() {
+  const orgId = useOrgId();
+  const queryClient = useQueryClient();
+  const key = adminKeys.archive(orgId);
+  return useMutation({
+    mutationFn: (input: TrashEntriesInput) => call<TrashResultDto>(orgId, '/archive/restore', 'POST', input),
+    onMutate: async (input) => {
+      const saved = await freeze<ArchiveEntryDto[]>(queryClient, key);
+      const ids = new Set(input.entries.map((entry) => `${entry.type}:${entry.id}`));
+      if (saved)
+        queryClient.setQueryData(
+          key,
+          saved.filter((entry) => !ids.has(`${entry.type}:${entry.id}`)),
+        );
+      return { saved };
+    },
+    onSuccess: (result, _input, context) => {
+      if (result.failed.length > 0 && context?.saved) {
+        const failed = new Set(result.failed.map((entry) => `${entry.type}:${entry.id}`));
+        queryClient.setQueryData<ArchiveEntryDto[]>(key, (list) => [
+          ...(list ?? []),
+          ...(context.saved ?? []).filter((entry) => failed.has(`${entry.type}:${entry.id}`)),
+        ]);
+      }
+    },
+    onError: (error, _input, context) => {
+      if (context?.saved) queryClient.setQueryData(key, context.saved);
+      toastError(error, 'Could not restore');
+    },
+    onSettled: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: key }), invalidateBoards(queryClient, orgId)]),
   });
 }
 

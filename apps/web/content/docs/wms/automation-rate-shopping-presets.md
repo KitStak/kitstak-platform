@@ -21,22 +21,22 @@ A rate shopping preset tells KitStak how to choose a carrier service when it buy
 
 ### General
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **RS preset name** | The name shown on orders. | Yes |
-| **Warehouse** | Decides which carrier services the preset can compare. Locked after the preset is created. | Yes |
-| **Description** | For example "Cheapest ground option for D2C orders". | Yes |
-| **Client** | The client whose carrier services are compared. Locked after the preset is created. | Yes |
-| **Active** | Inactive presets can't be chosen on orders. | No |
+| Field              | What it does                                                                               | Required |
+| ------------------ | ------------------------------------------------------------------------------------------ | -------- |
+| **RS preset name** | The name shown on orders.                                                                  | Yes      |
+| **Warehouse**      | Decides which carrier services the preset can compare. Locked after the preset is created. | Yes      |
+| **Description**    | For example "Cheapest ground option for D2C orders".                                       | Yes      |
+| **Client**         | The client whose carrier services are compared. Locked after the preset is created.        | Yes      |
+| **Active**         | Inactive presets can't be chosen on orders.                                                | No       |
 
 ### Settings
 
 Under **Rate calculation method**, choose one:
 
-| Method | What it picks |
-| --- | --- |
-| **Cheapest** | The cheapest rate among available shipment methods. |
-| **Fastest** | The fastest transit time among available shipment options. |
+| Method               | What it picks                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| **Cheapest**         | The cheapest rate among available shipment methods.                                          |
+| **Fastest**          | The fastest transit time among available shipment options.                                   |
 | **Cheapest In Time** | The cheapest rate that arrives within the **Transit time (days)** you enter, at least 1 day. |
 
 Under **Error messages**, tick **Show error message if any shipment method returns an error.** when you want to see carrier errors from the comparison.

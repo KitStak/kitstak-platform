@@ -1,25 +1,44 @@
 'use client';
-/** The Profit tabs (Jobs, Clients, Job types, ...). Each is a URL that keeps the period and the filters. */
+/** The Profit tabs (Jobs, Clients, Job types, ..., Time). Each is a URL that keeps the period and the filters. */
 import { useSearchParams } from 'next/navigation';
 import { RouteTabs } from '@/components/pulse/route-tabs';
-import { PROFIT_VIEWS, routes, type ProfitView } from '@/lib/routes';
+import { routes, type ProfitView } from '@/lib/routes';
 import { useShell } from '@/features/shell/shell-context';
-import { VIEW_LABELS } from './profit-model';
+import { TAB_LABELS, isTimeGroup, profitTabs, tabOf } from './profit-model';
 import { buildQuery } from './use-query-state';
 
-export function ProfitTabs({ active }: { readonly active: ProfitView }) {
+export interface ProfitTabsProps {
+  readonly active: ProfitView;
+  /** How many sites, job types and extra services there are; `null` when unknown. A tab with one row or none is left out. */
+  readonly counts: {
+    readonly sites: number | null;
+    readonly jobTypes: number | null;
+    readonly services: number | null;
+  };
+}
+
+export function ProfitTabs({ active, counts }: ProfitTabsProps) {
   const params = useSearchParams();
   const shell = useShell();
-  // Programs come from KitStak Projects: the tab shows when Projects is connected.
-  const views = PROFIT_VIEWS.filter((id) => id !== 'program' || shell.integrations.projects || active === 'program');
+  const views = profitTabs({ active, projects: shell.integrations.projects, ...counts });
   return (
     <RouteTabs
       label="Profit views"
-      active={active}
+      active={tabOf(active)}
       tabs={views.map((id) => {
+        // Time opens by month; on the Time tab its link keeps the month, week or day picked.
+        const by = id === 'time' ? (isTimeGroup(active) ? active : 'month') : id;
         // A new grouping starts from its own default view, sort and columns.
-        const query = buildQuery(params, { by: id === 'job' ? null : id, view: null, sort: null, cols: null, entries: null, day: null, pivot: null });
-        return { id, label: VIEW_LABELS[id], href: query ? `${routes.profit()}?${query}` : routes.profit() };
+        const query = buildQuery(params, {
+          by: by === 'job' ? null : by,
+          view: null,
+          sort: null,
+          cols: null,
+          entries: null,
+          day: null,
+          pivot: null,
+        });
+        return { id, label: TAB_LABELS[id], href: query ? `${routes.profit()}?${query}` : routes.profit() };
       })}
     />
   );

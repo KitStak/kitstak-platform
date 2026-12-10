@@ -126,10 +126,13 @@ export function JobFrame({
   };
 
   // A program job has no Plan vs actual: its plan comes from the program in Projects.
-  const tabs = programJobTabs(JOB_TABS, Boolean(program)).filter((id) => shell.seesMoney || !MONEY_TABS.includes(id));
+  const tabs = programJobTabs(JOB_TABS, Boolean(program)).filter(
+    (id) => shell.seesMoney || !MONEY_TABS.includes(id),
+  );
   const tabProps = { job, today, settings, laborClasses, services, program };
   // The front page of a program job goes to its program, so its Overview tab keeps `?view=job`.
-  const tabHref = (id: JobTab): string => (program && id === 'overview' ? routes.programJob(job.number) : routes.jobTab(job.number, id));
+  const tabHref = (id: JobTab): string =>
+    program && id === 'overview' ? routes.programJob(job.number) : routes.jobTab(job.number, id);
   const ownerName = people.data?.find((person) => person.id === job.ownerId)?.name;
 
   return (
@@ -150,7 +153,11 @@ export function JobFrame({
       }
       breadcrumbs={
         program
-          ? [{ label: 'Programs', href: routes.programs() }, { label: program.program.key, href: program.program.path }, { label: job.number }]
+          ? [
+              { label: 'Programs', href: routes.programs() },
+              { label: program.program.key, href: program.program.path },
+              { label: job.number },
+            ]
           : [{ label: 'Jobs', href: routes.jobs() }, { label: job.number }]
       }
       actions={
@@ -386,7 +393,11 @@ export function JobFrame({
 
             {job.links
               // The Program badge above already names the program and its builds.
-              .filter((link) => (link.url || link.title) && !(job.program && (link.targetType === 'pm_program' || link.targetType === 'pm_build')))
+              .filter(
+                (link) =>
+                  (link.url || link.title) &&
+                  !(job.program && (link.targetType === 'pm_program' || link.targetType === 'pm_build')),
+              )
               .slice(0, 3)
               .map((link) =>
                 link.url ? (
@@ -424,7 +435,13 @@ export function JobFrame({
     >
       {program ? <ProgramJobBanner program={program.program} /> : null}
       {tab === 'overview' ? <JobOverview {...tabProps} /> : null}
-      {tab === 'plan' ? program ? <ProgramPlanNote job={job} program={program.program} /> : <JobPlan {...tabProps} /> : null}
+      {tab === 'plan' ? (
+        program ? (
+          <ProgramPlanNote job={job} program={program.program} />
+        ) : (
+          <JobPlan {...tabProps} />
+        )
+      ) : null}
       {tab === 'work' ? <JobWork {...tabProps} /> : null}
       {tab === 'materials' ? <JobMaterials {...tabProps} /> : null}
       {tab === 'money-in' ? <JobMoneyIn {...tabProps} /> : null}
@@ -437,6 +454,7 @@ export function JobFrame({
           open
           onOpenChange={(open) => (open ? undefined : setEditing(false))}
           onSaved={refresh}
+          warehouseBill={shell.integrations.wms}
         />
       ) : null}
       <DeleteJobDialog actions={actions} />

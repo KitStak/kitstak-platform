@@ -95,9 +95,7 @@ export function StepMap({ model, showErrors, onChange }: StepMapProps) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-balance text-fg outline-none">
-            Map your columns
-          </h2>
+          <h2 className="text-xl font-semibold text-balance text-fg outline-none">Map your columns</h2>
           <p className="mt-1 text-base text-fg-secondary">
             {mappedCount} of {mappings.length} columns will be imported.
           </p>
@@ -229,14 +227,10 @@ export function StepMap({ model, showErrors, onChange }: StepMapProps) {
                         </Badge>
                       ) : null}
                       {profile.inferred === 'date' ? (
-                        <Badge tone="info">
-                          {dateOrderLabel(profile.dateOrder)}
-                        </Badge>
+                        <Badge tone="info">{dateOrderLabel(profile.dateOrder)}</Badge>
                       ) : null}
                       {profile.inferred === 'status' ? (
-                        <Badge tone="neutral">
-                          {profile.distinctCount} labels
-                        </Badge>
+                        <Badge tone="neutral">{profile.distinctCount} labels</Badge>
                       ) : null}
                       {issueCount && target.kind !== 'skip' ? (
                         <Badge tone="warning">

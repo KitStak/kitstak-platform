@@ -16,8 +16,10 @@ export type OrderLineRow = typeof schema.orderLines.$inferSelect;
 
 /** Facts for order conditions (allocation rules, workflows, job types, wave filters). */
 export async function orderFacts(tx: Tx, order: OrderRow, lines?: readonly OrderLineRow[]): Promise<Facts> {
-  const orderLines =
-    lines ?? (await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id)));
+  // Facts describe the order as placed: component lines exploded from a Kit to Order line are left out.
+  const orderLines = (
+    lines ?? (await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id)))
+  ).filter((l) => !l.kitParentLineId);
   const productIds = [...new Set(orderLines.map((l) => l.productId))];
   const products =
     productIds.length === 0

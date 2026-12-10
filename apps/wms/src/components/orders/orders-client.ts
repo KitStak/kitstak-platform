@@ -109,11 +109,99 @@ export async function runBulk(action: OrderBulkAction, body: Record<string, unkn
   return apiFetch<BulkOutcome>(`/api/orders/bulk/${action}`, { method: 'POST', body });
 }
 
+/** What the standalone Allocate action did (F-23). */
+export interface AllocateOutcome {
+  readonly allocated: readonly string[];
+  readonly shortage: readonly string[];
+  readonly failed: readonly { readonly id: string; readonly message: string }[];
+}
+
+/**
+ * Allocates orders through the warehouse allocation algorithm without creating a picking job.
+ * `/api/ops/allocate` works per warehouse, so the orders are sent one warehouse at a time.
+ */
+export async function allocateOrdersByWarehouse(
+  orders: readonly { readonly id: string; readonly warehouseId: string }[],
+): Promise<AllocateOutcome> {
+  const byWarehouse = new Map<string, string[]>();
+  for (const o of orders) byWarehouse.set(o.warehouseId, [...(byWarehouse.get(o.warehouseId) ?? []), o.id]);
+  const allocated: string[] = [];
+  const shortage: string[] = [];
+  const failed: AllocateOutcome['failed'][number][] = [];
+  for (const [warehouseId, orderIds] of byWarehouse) {
+    const res = await apiFetch<AllocateOutcome>('/api/ops/allocate', {
+      method: 'POST',
+      body: { action: 'allocate', orderIds, warehouseId },
+    });
+    allocated.push(...res.allocated);
+    shortage.push(...res.shortage);
+    failed.push(...res.failed);
+  }
+  return { allocated, shortage, failed };
+}
+
+/** The toast after Allocate: allocated, short of stock (marked Shortage, reason on the order), failed. */
+export function allocationSummary(
+  o: AllocateOutcome,
+  codes: ReadonlyMap<string, string>,
+): { readonly tone: 'success' | 'warning' | 'error'; readonly title: string; readonly body: string } {
+  const n = (k: number) => `${k} order${k === 1 ? '' : 's'}`;
+  const parts = [`${n(o.allocated.length)} allocated and ready to pick.`];
+  if (o.shortage.length)
+    parts.push(`${n(o.shortage.length)} short of stock and marked Shortage. The reason is on each order.`);
+  if (o.failed.length)
+    parts.push(
+      o.failed
+        .slice(0, 3)
+        .map((f) => `${codes.get(f.id) ?? 'Order'}: ${f.message}`)
+        .join(' · ') + (o.failed.length > 3 ? ` · +${o.failed.length - 3} more` : ''),
+    );
+  const clean = o.shortage.length === 0 && o.failed.length === 0;
+  const tone = clean ? 'success' : o.allocated.length ? 'warning' : 'error';
+  const title = clean
+    ? 'Orders allocated'
+    : o.allocated.length
+      ? 'Allocated with exceptions'
+      : 'Nothing allocated';
+  return { tone, title, body: parts.join(' ') };
+}
+
+/** Most orders one `/api/orders/bulk/labels` call takes (the server schema's cap). */
+export const LABEL_BATCH_SIZE = 200;
+
+/** Splits ids into runs of at most `size`, in order. */
+export function inBatches<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Labels for any number of orders: "Select all 220 matching" sends them in batches of 200, one
+ * after the other, and returns one merged result (one PDF tab, one result window) (F-13).
+ */
 export async function runLabels(
   action: 'create' | 'void' | 'reprint' | 'return' | 'void-return',
   ids: readonly string[],
 ): Promise<LabelBulkResult> {
-  return apiFetch<LabelBulkResult>('/api/orders/bulk/labels', { method: 'POST', body: { action, ids } });
+  const batches = inBatches(ids, LABEL_BATCH_SIZE);
+  if (batches.length <= 1)
+    return apiFetch<LabelBulkResult>('/api/orders/bulk/labels', { method: 'POST', body: { action, ids } });
+  const succeeded: string[] = [];
+  const failed: LabelBulkResult['failed'][number][] = [];
+  const outcomes: LabelBulkResult['outcomes'][number][] = [];
+  const fileIds: string[] = [];
+  for (const batch of batches) {
+    const part = await apiFetch<LabelBulkResult>('/api/orders/bulk/labels', {
+      method: 'POST',
+      body: { action, ids: batch },
+    });
+    succeeded.push(...part.succeeded);
+    failed.push(...part.failed);
+    outcomes.push(...(part.outcomes ?? []));
+    fileIds.push(...(part.fileIds ?? []));
+  }
+  return { succeeded, failed, outcomes, fileIds };
 }
 
 export async function fetchPrintRecords(type: string, ids: readonly string[]): Promise<PrintRecordsResult> {
@@ -152,6 +240,60 @@ export function openFiles(fileIds: readonly string[]): void {
     duration: 15000,
     action: { label: 'Open label PDF', onClick: () => void window.open(url, '_blank', 'noreferrer') },
   });
+}
+
+/** One stored file holding every label (`POST /api/files/merge-labels`). */
+export async function mergeLabels(
+  fileIds: readonly string[],
+): Promise<{ readonly fileId: string; readonly count: number }> {
+  return apiFetch('/api/files/merge-labels', { method: 'POST', body: { ids: fileIds } });
+}
+
+/**
+ * Opens the tab synchronously (inside the click, so pop-up blockers allow it), runs `load`, then
+ * points the tab at all its labels as one merged file. The tab closes again when no label came
+ * back or the request failed (the error is re-thrown for the caller's toast). If the merge
+ * itself fails, the tab shows the first label and a toast says why.
+ */
+export async function openLabelsWhenReady<T extends { readonly fileIds?: readonly string[] }>(
+  load: () => Promise<T>,
+): Promise<T> {
+  const tab = typeof window === 'undefined' ? null : window.open('', '_blank');
+  if (tab) {
+    tab.opener = null;
+    try {
+      tab.document.title = 'Preparing labels…';
+      tab.document.body.textContent = 'Preparing labels…';
+    } catch {
+      /* cross-origin blank page: nothing to write */
+    }
+  }
+  let result: T;
+  try {
+    result = await load();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  const ids = result.fileIds ?? [];
+  if (ids.length === 0) {
+    tab?.close();
+    return result;
+  }
+  let fileId = ids[0] as string;
+  if (ids.length > 1) {
+    try {
+      fileId = (await mergeLabels(ids)).fileId;
+    } catch (error) {
+      toast.warning(
+        "Couldn't put the labels in one file",
+        `${errorMessage(error)} The first label is open; the rest are on each order.`,
+      );
+    }
+  }
+  if (tab) tab.location.href = fileUrl(fileId);
+  else openFiles([fileId]);
+  return result;
 }
 
 /** Inline URL of a stored file (label PDFs, printouts). */

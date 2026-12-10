@@ -110,7 +110,17 @@ export async function getOrgAdmin(ctx: ServiceContext, requesterIp: string | nul
   };
 }
 
-const RESERVED_SLUGS = new Set(['api', 'login', 'signup', 'welcome', 'admin', 'settings', 'dev', 'terms', 'privacy']);
+const RESERVED_SLUGS = new Set([
+  'api',
+  'login',
+  'signup',
+  'welcome',
+  'admin',
+  'settings',
+  'dev',
+  'terms',
+  'privacy',
+]);
 
 export async function updateOrgGeneral(
   ctx: ServiceContext,
@@ -132,7 +142,11 @@ export async function updateOrgGeneral(
       .select({ id: workspaces.id })
       .from(workspaces)
       .where(
-        and(eq(workspaces.id, input.defaultWorkspaceId), eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)),
+        and(
+          eq(workspaces.id, input.defaultWorkspaceId),
+          eq(workspaces.orgId, ctx.orgId),
+          isNull(workspaces.deletedAt),
+        ),
       )
       .limit(1);
     if (!space) throw new NotFoundError('Workspace');
@@ -172,9 +186,12 @@ export async function updateOrgPolicy(
     });
     // Self-lockout guard: never enable a list that would block the admin saving it.
     if (next.ipAllowListEnabled) {
-      if (next.ipAllowList.length === 0) throw new BadRequestError('Add at least one IP rule before enabling the allow-list');
+      if (next.ipAllowList.length === 0)
+        throw new BadRequestError('Add at least one IP rule before enabling the allow-list');
       if (requesterIp && !ipAllowed(requesterIp, next.ipAllowList)) {
-        throw new BadRequestError(`Your current IP (${requesterIp}) is not in the list. Add it first so you don't lock yourself out.`);
+        throw new BadRequestError(
+          `Your current IP (${requesterIp}) is not in the list. Add it first so you don't lock yourself out.`,
+        );
       }
     }
     return { ...meta, settings: next };
@@ -205,7 +222,8 @@ export async function setTeamOwners(
       .from(member)
       .where(eq(member.organizationId, ctx.orgId));
     const known = new Set(members.map((entry) => entry.userId));
-    if (userIds.some((id) => !known.has(id))) throw new BadRequestError('Team owners must be members of the organization');
+    if (userIds.some((id) => !known.has(id)))
+      throw new BadRequestError('Team owners must be members of the organization');
   }
   const next = await updateOrgMetadata(ctx, (meta) => {
     const teamOwners = { ...meta.settings.teamOwners };
@@ -221,10 +239,7 @@ export async function setTeamOwners(
 // ---------------------------------------------------------------------------------------------
 
 /** Workspace / board creation restriction ("admins only"). */
-export async function assertCreationAllowed(
-  ctx: ServiceContext,
-  kind: 'workspace' | 'board',
-): Promise<void> {
+export async function assertCreationAllowed(ctx: ServiceContext, kind: 'workspace' | 'board'): Promise<void> {
   if (ctx.userId === null || isOrgAdmin(ctx)) return;
   const { settings } = await readOrgMetadata(ctx.db, ctx.orgId);
   const policy = kind === 'workspace' ? settings.workspaceCreation : settings.boardCreation;
@@ -238,7 +253,10 @@ export async function assertCreationAllowed(
 }
 
 /** Allowed email domains for new invitations. */
-export async function assertInviteEmailAllowed(ctx: Pick<ServiceContext, 'db' | 'orgId'>, email: string): Promise<void> {
+export async function assertInviteEmailAllowed(
+  ctx: Pick<ServiceContext, 'db' | 'orgId'>,
+  email: string,
+): Promise<void> {
   const { settings } = await readOrgMetadata(ctx.db, ctx.orgId);
   if (!emailDomainAllowed(email, settings.allowedEmailDomains)) {
     throw new ForbiddenError(
@@ -340,18 +358,27 @@ export async function updateProfile(ctx: ServiceContext, input: UpdateProfileInp
   if (!userId) throw new ForbiddenError();
   if (input.timezone && !isValidTimezone(input.timezone)) throw new BadRequestError('Unknown time zone');
 
-  const columns: Partial<{ name: string; title: string | null; timezone: string | null; image: string | null }> = {};
+  const columns: Partial<{
+    name: string;
+    title: string | null;
+    timezone: string | null;
+    image: string | null;
+  }> = {};
   if (input.name !== undefined) columns.name = input.name;
   if (input.title !== undefined) columns.title = input.title || null;
   if (input.timezone !== undefined) columns.timezone = input.timezone || null;
   if (input.image !== undefined) columns.image = input.image;
   if (Object.keys(columns).length > 0) {
-    await ctx.db.update(user).set({ ...columns, updatedAt: new Date() }).where(eq(user.id, userId));
+    await ctx.db
+      .update(user)
+      .set({ ...columns, updatedAt: new Date() })
+      .where(eq(user.id, userId));
   }
 
   const prefPatch: Partial<Record<string, unknown>> = {};
   for (const key of PREF_KEYS) {
-    if (input[key] !== undefined) prefPatch[key] = key === 'phone' || key === 'location' ? input[key] || null : input[key];
+    if (input[key] !== undefined)
+      prefPatch[key] = key === 'phone' || key === 'location' ? input[key] || null : input[key];
   }
   if (Object.keys(prefPatch).length > 0 || input.notifications) {
     await updateOrgMetadata(ctx, (meta) => {

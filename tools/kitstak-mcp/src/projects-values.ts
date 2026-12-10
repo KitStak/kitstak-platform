@@ -47,7 +47,8 @@ const PRICE_RE = /^\$?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,4})?$/;
 
 export function priceOf(value: string | number): string {
   const text = typeof value === 'number' ? String(value) : value.trim();
-  if (!PRICE_RE.test(text)) throw new Refusal('Give the price in dollars with up to 4 decimals, like 1.9500.');
+  if (!PRICE_RE.test(text))
+    throw new Refusal('Give the price in dollars with up to 4 decimals, like 1.9500.');
   return text.replace(/[$,]/g, '');
 }
 
@@ -59,7 +60,8 @@ export function qtyOf(value: string | number): string {
   return text;
 }
 
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Plain text as the paragraphs Projects stores. */
 export function paragraphs(text: string): string {

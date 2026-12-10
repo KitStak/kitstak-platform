@@ -12,10 +12,12 @@ export const BRIDGE_TARGET_TYPES = [
   'wms_work_order',
   'wms_receipt',
   'wms_count',
+  'ledger_invoice',
+  'ledger_close_task',
 ] as const;
 export type BridgeTargetType = (typeof BRIDGE_TARGET_TYPES)[number];
 
-export const BRIDGE_SOURCES = ['crm', 'wms', 'portal'] as const;
+export const BRIDGE_SOURCES = ['crm', 'wms', 'portal', 'ledger'] as const;
 export type BridgeSource = (typeof BRIDGE_SOURCES)[number];
 
 export type BridgePriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
@@ -81,7 +83,12 @@ export interface BridgeTask {
   readonly projectKey: string;
   readonly projectName: string;
   readonly projectColor: string;
-  readonly status: { readonly id: string; readonly name: string; readonly category: BridgeStatusCategory; readonly color: string };
+  readonly status: {
+    readonly id: string;
+    readonly name: string;
+    readonly category: BridgeStatusCategory;
+    readonly color: string;
+  };
   readonly priority: BridgePriority;
   readonly assignee: BridgePerson | null;
   readonly dueDate: string | null;
@@ -106,7 +113,12 @@ export interface WritableProject {
   readonly color: string;
   readonly icon: string;
   readonly spaceName: string | null;
-  readonly statuses: readonly { readonly id: string; readonly name: string; readonly category: BridgeStatusCategory; readonly color: string }[];
+  readonly statuses: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly category: BridgeStatusCategory;
+    readonly color: string;
+  }[];
 }
 
 export interface CreateExternalTaskInput {
@@ -137,6 +149,12 @@ export interface CreatedExternalTask {
   readonly task: BridgeTask;
   readonly linkId: string;
 }
+
+/**
+ * `payload.wake` on a pm.integration_events row that only wakes the org's "Deal won" recipes in
+ * Projects (queueDealWonCheck). It is not a link status change.
+ */
+export const DEAL_WON_WAKE = 'crm_deal_won';
 
 export interface RecordStatusEvent {
   readonly orgId: string;

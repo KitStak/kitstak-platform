@@ -32,7 +32,17 @@ export function validateImageFile(file: { type: string; size: number }): string 
   return null;
 }
 
-export function ImageUpload({ name, src, shape, size, label, onChange, disabled, testId, compact = false }: ImageUploadProps) {
+export function ImageUpload({
+  name,
+  src,
+  shape,
+  size,
+  label,
+  onChange,
+  disabled,
+  testId,
+  compact = false,
+}: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -106,13 +116,22 @@ export function ImageUpload({ name, src, shape, size, label, onChange, disabled,
             (busy || dragging) && 'opacity-100',
           )}
         >
-          {busy ? <Spinner size="sm" label={null} className="text-fg-inverse" /> : <Camera className="size-4" />}
+          {busy ? (
+            <Spinner size="sm" label={null} className="text-fg-inverse" />
+          ) : (
+            <Camera className="size-4" />
+          )}
           {busy ? 'Uploading…' : dragging ? 'Drop to upload' : 'Change'}
         </span>
       </button>
       <div className={cn('flex flex-col gap-1.5', compact && 'hidden')}>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled || busy}
+            onClick={() => inputRef.current?.click()}
+          >
             Upload image
           </Button>
           {src ? (

@@ -79,9 +79,9 @@ export function layoutFromPrefs(raw: StoredPrefs | null | undefined): DashboardL
 }
 
 /** Layout → grid prefs body (`visible` always lists at least one card so "all hidden" is never stored as "default"). */
-export function layoutToPrefs(
-  l: DashboardLayout,
-): Required<Pick<StoredPrefs, 'visible' | 'order' | 'pinned'>> & {
+export function layoutToPrefs(l: DashboardLayout): Required<
+  Pick<StoredPrefs, 'visible' | 'order' | 'pinned'>
+> & {
   widths: Record<string, number>;
   density: 'Small';
   pageSize: number;
@@ -166,9 +166,16 @@ export function CustomizeDashboard({
           Customize
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[340px] p-3" aria-label="Customize dashboard" data-plan-read="">
+      <PopoverContent
+        align="end"
+        className="w-[340px] p-3"
+        aria-label="Customize dashboard"
+        data-plan-read=""
+      >
         <p className="text-sm font-semibold text-foreground">Cards</p>
-        <p className="text-2xs text-faint">Show, hide and reorder. A card with nothing to show stays out until it does.</p>
+        <p className="text-2xs text-faint">
+          Show, hide and reorder. A card with nothing to show stays out until it does.
+        </p>
         <ul className="mt-2 flex flex-col gap-0.5" aria-label="Dashboard cards">
           {layout.order.map((id, i) => {
             const visible = !layout.hidden.includes(id);

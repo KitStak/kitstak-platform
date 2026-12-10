@@ -46,5 +46,8 @@ export async function deleteLaborRateAction(input: z.input<typeof rateIdSchema>)
 
 /** "This changes 212 entries and lowers profit by $1,430 across 9 jobs." Saves nothing. */
 export async function previewLaborRateAction(input: z.input<typeof previewSchema>) {
-  return runAction(previewLaborRateOperation.schema, input, previewLaborRateOperation.run, { revalidate: false, read: true });
+  return runAction(previewLaborRateOperation.schema, input, previewLaborRateOperation.run, {
+    revalidate: false,
+    read: true,
+  });
 }

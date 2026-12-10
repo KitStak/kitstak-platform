@@ -29,7 +29,6 @@ export default function CustomersPage() {
         <JsonLd data={breadcrumbLd([{ name: 'Customers', path: ROUTES.customers }])} />
         <section className={styles.hero} aria-labelledby="customers-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Customers</p>
             <h1 id="customers-heading" className={styles.heroTitle}>
               Real teams. Real moves.
             </h1>
@@ -40,7 +39,6 @@ export default function CustomersPage() {
           <div className="container">
             <Link href={ROUTES.team1} className={story.storyCard}>
               <div>
-                <span className={styles.cardCategory}>{TEAM1.industry}</span>
                 <h2 className={story.storyCardTitle}>{TEAM1.name}: 28 boards off monday.com in one day.</h2>
                 <p className={story.storyCardBody}>
                   “{TEAM1.shortQuote}” {TEAM1.person.name}, {TEAM1.person.title}.

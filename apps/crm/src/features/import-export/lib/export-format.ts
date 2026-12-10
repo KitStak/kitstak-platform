@@ -52,10 +52,18 @@ export function exportCell(column: ColumnDto, item: ItemDto, ctx: ExportContext)
     case 'status':
       return isRecord(value) ? labelName(column, value.labelId) || null : null;
     case 'dropdown':
-      return isRecord(value) ? strings(value.labelIds).map((id) => labelName(column, id)).filter(Boolean).join(', ') : null;
+      return isRecord(value)
+        ? strings(value.labelIds)
+            .map((id) => labelName(column, id))
+            .filter(Boolean)
+            .join(', ')
+        : null;
     case 'people':
       return isRecord(value)
-        ? strings(value.ids).map((id) => ctx.users.get(id)?.name ?? '').filter(Boolean).join(', ')
+        ? strings(value.ids)
+            .map((id) => ctx.users.get(id)?.name ?? '')
+            .filter(Boolean)
+            .join(', ')
         : null;
     case 'date':
       return isRecord(value) && typeof value.date === 'string'
@@ -88,7 +96,10 @@ export function exportCell(column: ColumnDto, item: ItemDto, ctx: ExportContext)
       return isRecord(value) ? String(value.code ?? '') : null;
     case 'connect_boards':
       return isRecord(value)
-        ? strings(value.itemIds).map((id) => ctx.linkedNames?.get(id) ?? '').filter(Boolean).join(', ')
+        ? strings(value.itemIds)
+            .map((id) => ctx.linkedNames?.get(id) ?? '')
+            .filter(Boolean)
+            .join(', ')
         : null;
     case 'files':
       return isRecord(value) ? `${strings(value.fileIds).length} file(s)` : null;
@@ -135,7 +146,11 @@ export function projectItems(input: ProjectionInput, terminology = 'Item'): Expo
     for (const column of others) {
       const cell = exportCell(column, item, input.ctx);
       if (column.type === 'currency') {
-        row.push(cell && typeof cell === 'object' && 'number' in cell ? { number: cell.number, format: 'decimal' } : null);
+        row.push(
+          cell && typeof cell === 'object' && 'number' in cell
+            ? { number: cell.number, format: 'decimal' }
+            : null,
+        );
         row.push(cell && typeof cell === 'object' && 'symbol' in cell ? (cell.symbol ?? null) : null);
         continue;
       }
@@ -143,7 +158,12 @@ export function projectItems(input: ProjectionInput, terminology = 'Item'): Expo
       if (column.type === 'people') {
         const value = item.values[column.key] as unknown;
         row.push(
-          isRecord(value) ? strings(value.ids).map((id) => input.ctx.users.get(id)?.email ?? '').filter(Boolean).join(', ') : null,
+          isRecord(value)
+            ? strings(value.ids)
+                .map((id) => input.ctx.users.get(id)?.email ?? '')
+                .filter(Boolean)
+                .join(', ')
+            : null,
         );
       }
     }
@@ -170,6 +190,11 @@ export function projectSubitems(
 }
 
 export function exportFileName(boardName: string, extension: 'csv' | 'xlsx', now = new Date()): string {
-  const safe = boardName.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Board';
+  const safe =
+    boardName
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80) || 'Board';
   return `${safe} ${now.toISOString().slice(0, 10)}.${extension}`;
 }

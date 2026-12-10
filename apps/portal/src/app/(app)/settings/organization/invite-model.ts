@@ -3,17 +3,60 @@
  * that says what sending does to the plan before anything is sent (docs/billing/SPEC.md 6.9).
  */
 import { z } from 'zod';
+import { BILLING_ONLY_ROLE } from '@kitstak/auth/access-control';
 import { formatMoney } from '@kitstak/billing/catalog';
 
-/** Roles a person can be invited with. Admin, member and viewer use a seat. Guest is free. */
-export const INVITE_ROLES = ['admin', 'member', 'viewer', 'guest'] as const;
+/**
+ * Roles a person can be invited with, or moved to. Admin, member and viewer use a seat. Guest and
+ * warehouse only are free (`CATALOG.freeRoles` in @kitstak/billing). Billing only is offered on the
+ * Billing team page, where only an owner can give it.
+ */
+export const INVITE_ROLES = ['admin', 'member', 'viewer', 'guest', 'warehouse'] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];
 
-export const ROLE_LABEL: Readonly<Record<InviteRole, string>> = { admin: 'Admin', member: 'Member', viewer: 'Viewer', guest: 'Guest' };
+export const ROLE_LABEL: Readonly<Record<InviteRole, string>> = {
+  admin: 'Admin',
+  member: 'Member',
+  viewer: 'Viewer',
+  guest: 'Guest',
+  warehouse: 'Warehouse only',
+};
+
+/**
+ * The one line under the role picker for a role that needs saying: warehouse only (pricing
+ * 2026-12). The other roles share the line about seats under the form.
+ */
+export const ROLE_DESCRIPTION: Readonly<Partial<Record<InviteRole, string>>> = {
+  warehouse: 'Signs in to the WMS and Crew only. Uses no seat.',
+};
 
 /** True when a person with this role does not use a seat (`CATALOG.freeRoles` in @kitstak/billing). */
 export function isFreeInviteRole(role: InviteRole): boolean {
-  return role === 'guest';
+  return role === 'guest' || role === 'warehouse';
+}
+
+/** A `core.member.role` or invite role as its parts: 'admin, billing' is ['admin', 'billing']. */
+function roleParts(role: string): string[] {
+  return role
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Whether this person sees Resend on a pending invite (F-46). The rule is the one for sending it:
+ * owners and admins invite, and only an owner may hand out the billing role (the shared rule in
+ * @kitstak/billing). The server checks it again when the invite goes out. PURE.
+ */
+export function canResendInvite(input: {
+  readonly viewerRoles: string;
+  readonly inviteRole: string;
+}): boolean {
+  if (input.viewerRoles.trim().toLowerCase().startsWith('deactivated:')) return false;
+  const viewer = roleParts(input.viewerRoles);
+  const isOwner = viewer.includes('owner');
+  if (!isOwner && !viewer.includes('admin')) return false;
+  return isOwner || !roleParts(input.inviteRole).includes(BILLING_ONLY_ROLE);
 }
 
 export const MAX_INVITES_AT_ONCE = 20;
@@ -31,7 +74,13 @@ export function parseInviteEmails(text: string): ParsedEmails {
     const email = part.trim();
     if (email === '') continue;
     if (!emailSchema.safeParse(email).success) {
-      return { ok: false, message: emails.length === 0 && !/[\s,;]/.test(text.trim()) ? 'Enter a valid email address.' : `Check this address: ${email}` };
+      return {
+        ok: false,
+        message:
+          emails.length === 0 && !/[\s,;]/.test(text.trim())
+            ? 'Enter a valid email address.'
+            : `Check this address: ${email}`,
+      };
     }
     const key = email.toLowerCase();
     if (seen.has(key)) continue;
@@ -39,7 +88,8 @@ export function parseInviteEmails(text: string): ParsedEmails {
     emails.push(email);
   }
   if (emails.length === 0) return { ok: false, message: 'Enter an email address.' };
-  if (emails.length > MAX_INVITES_AT_ONCE) return { ok: false, message: `Invite up to ${MAX_INVITES_AT_ONCE} people at a time.` };
+  if (emails.length > MAX_INVITES_AT_ONCE)
+    return { ok: false, message: `Invite up to ${MAX_INVITES_AT_ONCE} people at a time.` };
   return { ok: true, emails };
 }
 
@@ -71,21 +121,31 @@ export function findOnTeam(email: string, team: readonly TeamPerson[]): TeamPers
  * Those become "Sam is already on your team." and "... already has an invite." Anything else keeps
  * the server's sentence. PURE.
  */
-export function inviteErrorWords(error: { readonly code?: string; readonly message?: string }, email: string, team: readonly TeamPerson[]): string {
+export function inviteErrorWords(
+  error: { readonly code?: string; readonly message?: string },
+  email: string,
+  team: readonly TeamPerson[],
+): string {
   const code = (error.code ?? '').toUpperCase();
   const message = error.message ?? '';
   if (code.includes('ALREADY_A_MEMBER') || /already a member/i.test(message)) {
     const person = findOnTeam(email, team);
     return `${person ? shortName(person) : email} is already on your team.`;
   }
-  if (code.includes('ALREADY_INVITED') || /already invited/i.test(message)) return `${email} already has an invite. It is in the list below.`;
+  if (code.includes('ALREADY_INVITED') || /already invited/i.test(message))
+    return `${email} already has an invite. It is in the list below.`;
   return message || 'We could not send the invite. Try again.';
 }
 
 /** "ana@x.co was not invited yet" for one, "2 people were not invited yet" for more. PURE. */
 export function notInvitedYet(emails: readonly string[]): string {
-  const list = emails.length <= 1 ? (emails[0] ?? '') : `${emails.slice(0, -1).join(', ')} and ${emails[emails.length - 1]}`;
-  return emails.length === 1 ? `1 person was not invited yet: ${list}.` : `${emails.length} people were not invited yet: ${list}.`;
+  const list =
+    emails.length <= 1
+      ? (emails[0] ?? '')
+      : `${emails.slice(0, -1).join(', ')} and ${emails[emails.length - 1]}`;
+  return emails.length === 1
+    ? `1 person was not invited yet: ${list}.`
+    : `${emails.length} people were not invited yet: ${list}.`;
 }
 
 export interface SeatFacts {
@@ -113,19 +173,32 @@ const seats = (count: number): string => (count === 1 ? '1 seat' : `${count} sea
 /** One plain sentence: what sending these invites does to the plan. PURE. */
 export function invitePlanLine(facts: SeatFacts, role: InviteRole, typed: number): string {
   const count = Math.max(1, typed);
-  if (isFreeInviteRole(role)) return count === 1 ? 'A guest is free. This uses no seat.' : 'Guests are free. This uses no seats.';
+  if (role === 'warehouse')
+    return count === 1
+      ? 'Warehouse only is free. This uses no seat.'
+      : 'Warehouse only is free. This uses no seats.';
+  if (isFreeInviteRole(role))
+    return count === 1 ? 'A guest is free. This uses no seat.' : 'Guests are free. This uses no seats.';
   if (!facts.paid) {
-    if (facts.unpaid === 'trial_ended') return 'Your free trial has ended. Seats are counted when you pick a plan.';
+    if (facts.unpaid === 'trial_ended')
+      return 'Your free trial has ended. Seats are counted when you pick a plan.';
     if (facts.unpaid === 'no_plan') return 'You have no plan yet. Seats are counted when you pick one.';
     return 'No seat limit during your free trial. Seats are counted when you pick a plan.';
   }
   if (facts.limit === null) return 'Your plan has no seat limit. This does not change your bill.';
   const open = Math.max(0, facts.limit - facts.used);
-  if (count <= open) return `Uses ${count} of your ${seats(open).replace('seat', 'open seat')}. Your bill stays the same.`;
+  if (count <= open)
+    return `Uses ${count} of your ${seats(open).replace('seat', 'open seat')}. Your bill stays the same.`;
   const short = count - open;
-  const lead = open === 0 ? (facts.limit === 1 ? 'Your 1 seat is in use.' : `All ${facts.limit} seats are in use.`) : `You have ${seats(open).replace('seat', 'open seat')} for ${people(count)}.`;
+  const lead =
+    open === 0
+      ? facts.limit === 1
+        ? 'Your 1 seat is in use.'
+        : `All ${facts.limit} seats are in use.`
+      : `You have ${seats(open).replace('seat', 'open seat')} for ${people(count)}.`;
   if (facts.pulseOnly) return `${lead} Pulse covers up to ${facts.limit} seats.`;
-  if (!facts.canManageBilling) return `${lead} An owner or a billing manager can add ${short === 1 ? 'one' : 'more'}.`;
+  if (!facts.canManageBilling)
+    return `${lead} An owner or a billing manager can add ${short === 1 ? 'one' : 'more'}.`;
   return `${lead} We show the price and ask before we add ${seats(short)}.`;
 }
 

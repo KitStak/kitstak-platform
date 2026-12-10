@@ -114,6 +114,8 @@ export interface SetupGuideInput {
   readonly counts: Readonly<Record<SetupStepKey, number>>;
   /** Org-level `core.onboarding_progress` rows for scope 'wms' (user_id IS NULL). */
   readonly rows: readonly SetupProgressRow[];
+  /** An order has shipped: the warehouse is live and setup is behind it. */
+  readonly shipped: boolean;
 }
 
 export interface SetupGuide {
@@ -136,8 +138,9 @@ export interface SetupGuide {
   /** Minutes of work still ahead (steps neither done nor skipped). */
   readonly remainingMinutes: number;
   /**
-   * Render the panel at all: `!dismissed && (!allDone || seen)`. An install that was
-   * already fully set up before the guide shipped never sees it (or its celebration).
+   * Render the panel at all: `!dismissed && (!allDone || (seen && !shipped))`. An install that
+   * was already fully set up before the guide shipped never sees it (or its celebration). A
+   * live warehouse (an order has shipped) is past setup, so "Your warehouse is ready" goes away.
    */
   readonly visible: boolean;
 }
@@ -164,15 +167,13 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
 
   const steps: SetupStepState[] = SETUP_STEPS.map((def) => {
     // A skipped prerequisite UNLOCKS its dependents; locked means "neither done nor skipped".
-    const depSettled =
-      def.dependsOn === null || isDone(def.dependsOn) || isSkipped(def.dependsOn);
+    const depSettled = def.dependsOn === null || isDone(def.dependsOn) || isSkipped(def.dependsOn);
     let status: SetupStepStatus;
     if (isDone(def.key)) status = 'done';
     else if (isSkipped(def.key)) status = 'skipped';
     else if (!depSettled) status = 'locked';
     else status = 'ready';
-    const lockedBy =
-      status === 'locked' && def.dependsOn ? (titleOf.get(def.dependsOn) ?? null) : null;
+    const lockedBy = status === 'locked' && def.dependsOn ? (titleOf.get(def.dependsOn) ?? null) : null;
     return { ...def, status, lockedBy };
   });
 
@@ -196,14 +197,39 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
     dismissed,
     seen,
     remainingMinutes,
-    visible: !dismissed && (!allDone || seen),
+    visible: !dismissed && (!allDone || (seen && !input.shipped)),
   };
 }
 
 /** "2 of 5 complete · about 10 min left" (no time suffix when nothing is left). */
-export function setupSummaryLabel(guide: Pick<SetupGuide, 'completedCount' | 'totalCount' | 'remainingMinutes'>): string {
+export function setupSummaryLabel(
+  guide: Pick<SetupGuide, 'completedCount' | 'totalCount' | 'remainingMinutes'>,
+): string {
   const base = `${guide.completedCount} of ${guide.totalCount} complete`;
   return guide.remainingMinutes > 0 ? `${base} · about ${guide.remainingMinutes} min left` : base;
+}
+
+/** Help > Setup guide opens the dashboard with `?guide=open`: the guide shows even when it is complete. */
+export const SETUP_GUIDE_PARAM = 'guide';
+export const SETUP_GUIDE_HREF = `/dashboard?${SETUP_GUIDE_PARAM}=open`;
+
+export type SetupGuideMode = 'hidden' | 'celebrate' | 'finished' | 'checklist';
+
+/**
+ * What the dashboard draws. Opened from Help (`requested`), the guide always shows, a complete one
+ * as the finished checklist ("All set"). A normal visit is unchanged: hidden when not `visible`,
+ * "Your warehouse is ready" once per viewer and browser (`celebrate`), else the checklist.
+ */
+export function setupGuideMode(input: {
+  readonly visible: boolean;
+  readonly allDone: boolean;
+  readonly celebrate: boolean;
+  readonly requested: boolean;
+}): SetupGuideMode {
+  if (input.requested) return input.allDone ? 'finished' : 'checklist';
+  if (!input.visible) return 'hidden';
+  if (input.allDone) return input.celebrate ? 'celebrate' : 'hidden';
+  return 'checklist';
 }
 
 /** Deep links carry the step so the destination shell can show the setup callout. */

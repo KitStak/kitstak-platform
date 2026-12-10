@@ -30,13 +30,13 @@ reloading in a loop, restart it.
 
 ## Scripts
 
-| Script | What it does |
-| --- | --- |
-| `dev` / `build` / `start` | Next.js 16 (Turbopack) on port 3400 |
-| `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config), Vitest |
-| `db:migrate` | Applies `drizzle/*.sql` (journaled, advisory-locked, own table `drizzle.__kitstak_projects_migrations`) |
-| `db:seed` | Seeds demo data through the real domain layer (`src/server/db/seed`) |
-| `shot` | `node scripts/shot.mjs --base http://localhost:3405 /p/OPS/board` → light + dark screenshots in `/tmp/claude-0/shots` |
+| Script                        | What it does                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`     | Next.js 16 (Turbopack) on port 3400                                                                                   |
+| `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config), Vitest                                                                          |
+| `db:migrate`                  | Applies `drizzle/*.sql` (journaled, advisory-locked, own table `drizzle.__kitstak_projects_migrations`)               |
+| `db:seed`                     | Seeds demo data through the real domain layer (`src/server/db/seed`)                                                  |
+| `shot`                        | `node scripts/shot.mjs --base http://localhost:3405 /p/OPS/board` → light + dark screenshots in `/tmp/claude-0/shots` |
 
 ## Environment
 

@@ -16,7 +16,12 @@ import { useFormat } from '@/lib/format';
 import { parseGridQuery, type QuickSearchMode } from '@/server/query/grid-query';
 import type { GridUrlState } from '@/lib/use-url-state';
 import { isGridKey } from '@/server/exports/grid-keys';
-import { exportColumnsOf, exportTitleOf, type ReportDef, type ReportField } from '@/lib/grid-defs/reports/types';
+import {
+  exportColumnsOf,
+  exportTitleOf,
+  type ReportDef,
+  type ReportField,
+} from '@/lib/grid-defs/reports/types';
 import { buildReportColumns, chooserGutterColumn, type ReportRow } from './report-cells';
 import { ReportExportButton } from './report-export-button';
 import { ScheduleReportButton } from './report-schedules';
@@ -39,6 +44,7 @@ export const SCHEDULABLE_KEYS: ReadonlySet<string> = new Set([
   'report-inventory-aging',
   'report-location-utilization',
   'report-order-lines',
+  'report-billing-lines',
 ]);
 
 export function useReportFilterFields(fields: readonly ReportField[]): readonly FilterFieldDef[] {

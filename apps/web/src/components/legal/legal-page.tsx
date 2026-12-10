@@ -20,7 +20,10 @@ export interface LegalPageProps {
 }
 
 function anchorFor(heading: string): string {
-  return heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 /**
@@ -58,7 +61,11 @@ export function LegalPage({ title, updated, intro, sections, other }: LegalPageP
             <div>
               <div className={styles.sections}>
                 {sections.map((section, index) => (
-                  <section key={section.heading} id={anchorFor(section.heading)} aria-labelledby={`${anchorFor(section.heading)}-heading`}>
+                  <section
+                    key={section.heading}
+                    id={anchorFor(section.heading)}
+                    aria-labelledby={`${anchorFor(section.heading)}-heading`}
+                  >
                     <h2 id={`${anchorFor(section.heading)}-heading`}>
                       {index + 1}. {section.heading}
                     </h2>

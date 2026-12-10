@@ -65,23 +65,38 @@ describe('portal copy rules', () => {
   it('scans the whole portal source', () => {
     expect(files.length).toBeGreaterThan(80);
     // The signup and billing screens are in the scan.
-    for (const part of ['app/(auth)/signup', 'app/(app)/billing', 'features/billing', 'app/dev/outbox', 'features/billing-activity']) {
-      expect(files.some((file) => shown(file).split(path.sep).join('/').startsWith(part)), part).toBe(true);
+    for (const part of [
+      'app/(auth)/signup',
+      'app/(app)/billing',
+      'features/billing',
+      'app/dev/outbox',
+      'features/billing-activity',
+    ]) {
+      expect(
+        files.some((file) => shown(file).split(path.sep).join('/').startsWith(part)),
+        part,
+      ).toBe(true);
     }
   });
 
   it('has no em dash anywhere outside comments', () => {
-    const offenders = files.filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH)).map(shown);
+    const offenders = files
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH))
+      .map(shown);
     expect(offenders).toEqual([]);
   });
 
   it('has no en dash anywhere outside comments (ranges read "to": "1 to 3 months")', () => {
-    const offenders = files.filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH)).map(shown);
+    const offenders = files
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH))
+      .map(shown);
     expect(offenders).toEqual([]);
   });
 
   it('has no double dash in anything a person reads', () => {
-    expect(linesMatching((line) => /(^|[\s\w.,;:!?])--(?=[\s\w]|$)/.test(withoutCssVariables(line)))).toEqual([]);
+    expect(linesMatching((line) => /(^|[\s\w.,;:!?])--(?=[\s\w]|$)/.test(withoutCssVariables(line)))).toEqual(
+      [],
+    );
   });
 
   it('never says "coming soon" and has no placeholder text', () => {

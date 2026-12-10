@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PRICE_LINES, EMPTY_FIXED, centsToDollars, fromCardLines, oneTimeProblems, priceLinesProblems, priceToInput, readMoney, readPrice, toCardLines, toOneTimeInputs, type PriceLinesValue } from './price-model';
+import {
+  DEFAULT_PRICE_LINES,
+  EMPTY_FIXED,
+  centsToDollars,
+  fromCardLines,
+  oneTimeProblems,
+  priceLinesProblems,
+  priceToInput,
+  readMoney,
+  readPrice,
+  toCardLines,
+  toOneTimeInputs,
+  type PriceLinesValue,
+} from './price-model';
 
 describe('price lines model', () => {
   it('reads money and prices as typed', () => {
@@ -18,9 +31,15 @@ describe('price lines model', () => {
     const none: PriceLinesValue = { ...DEFAULT_PRICE_LINES, perUnit: { on: false, price: '', label: null } };
     expect(priceLinesProblems(none).lines).toMatch(/at least one line/);
     expect(priceLinesProblems(none, { later: true })).toEqual({});
-    const minimum: PriceLinesValue = { ...DEFAULT_PRICE_LINES, perUnit: { on: true, price: '1.95', label: null }, minimum: { ...EMPTY_FIXED, on: true, amount: '0' } };
+    const minimum: PriceLinesValue = {
+      ...DEFAULT_PRICE_LINES,
+      perUnit: { on: true, price: '1.95', label: null },
+      minimum: { ...EMPTY_FIXED, on: true, amount: '0' },
+    };
     expect(priceLinesProblems(minimum)).toEqual({ minimum: 'The minimum must be more than $0.' });
-    expect(priceLinesProblems({ ...minimum, minimum: EMPTY_FIXED, variantRates: { 'XL-BRN': '2.123456' } })).toEqual({ 'variant:XL-BRN': 'Use up to 4 decimals for a rate.' });
+    expect(
+      priceLinesProblems({ ...minimum, minimum: EMPTY_FIXED, variantRates: { 'XL-BRN': '2.123456' } }),
+    ).toEqual({ 'variant:XL-BRN': 'Use up to 4 decimals for a rate.' });
   });
 
   it('makes card lines in cents and 4 decimal prices', () => {
@@ -38,19 +57,76 @@ describe('price lines model', () => {
       { kind: 'per_order', variantId: null, amountCents: '500', label: 'Order fee' },
       { kind: 'per_hour', rateCents: 4250, label: null },
       { kind: 'flat_monthly', amountCents: '50000', prorate: true, chargeWhilePaused: false, label: null },
-      { kind: 'monthly_minimum', amountCents: '1200000', prorate: false, chargeWhilePaused: true, label: null },
+      {
+        kind: 'monthly_minimum',
+        amountCents: '1200000',
+        prorate: false,
+        chargeWhilePaused: true,
+        label: null,
+      },
     ]);
   });
 
   it('reads saved lines back into the editor', () => {
     const value = fromCardLines(
       [
-        { id: '1', kind: 'per_unit', variantId: null, ruleId: null, unitPrice: '1.9500', rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, position: 0 },
-        { id: '2', kind: 'per_unit', variantId: 'v-xl', ruleId: null, unitPrice: '2.2000', rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, position: 1 },
-        { id: '3', kind: 'per_unit', variantId: 'v-l', ruleId: 'rule', unitPrice: '2.1000', rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, position: 2 },
-        { id: '4', kind: 'monthly_minimum', variantId: null, ruleId: null, unitPrice: null, rateCents: null, amountCents: '1200000', prorate: true, chargeWhilePaused: true, label: null, position: 3 },
+        {
+          id: '1',
+          kind: 'per_unit',
+          variantId: null,
+          ruleId: null,
+          unitPrice: '1.9500',
+          rateCents: null,
+          amountCents: null,
+          prorate: true,
+          chargeWhilePaused: true,
+          label: null,
+          position: 0,
+        },
+        {
+          id: '2',
+          kind: 'per_unit',
+          variantId: 'v-xl',
+          ruleId: null,
+          unitPrice: '2.2000',
+          rateCents: null,
+          amountCents: null,
+          prorate: true,
+          chargeWhilePaused: true,
+          label: null,
+          position: 1,
+        },
+        {
+          id: '3',
+          kind: 'per_unit',
+          variantId: 'v-l',
+          ruleId: 'rule',
+          unitPrice: '2.1000',
+          rateCents: null,
+          amountCents: null,
+          prorate: true,
+          chargeWhilePaused: true,
+          label: null,
+          position: 2,
+        },
+        {
+          id: '4',
+          kind: 'monthly_minimum',
+          variantId: null,
+          ruleId: null,
+          unitPrice: null,
+          rateCents: null,
+          amountCents: '1200000',
+          prorate: true,
+          chargeWhilePaused: true,
+          label: null,
+          position: 3,
+        },
       ],
-      new Map([['v-xl', 'XL-BRN'], ['v-l', 'L-BRN']]),
+      new Map([
+        ['v-xl', 'XL-BRN'],
+        ['v-l', 'L-BRN'],
+      ]),
     );
     expect(value.perUnit).toEqual({ on: true, price: '1.95', label: null });
     expect(value.variantRates).toEqual({ 'XL-BRN': '2.2' });
@@ -67,7 +143,10 @@ describe('price lines model', () => {
       { id: 'b', label: '', amount: '1', chargeOn: '2026-11-02' },
       { id: 'c', label: 'Tooling', amount: '100', chargeOn: '2026-10-01' },
     ];
-    expect(oneTimeProblems(rows, { notBefore: '2026-11-02' })).toEqual({ b: 'Name the charge.', c: 'The day cannot be before the program starts.' });
+    expect(oneTimeProblems(rows, { notBefore: '2026-11-02' })).toEqual({
+      b: 'Name the charge.',
+      c: 'The day cannot be before the program starts.',
+    });
     expect(toOneTimeInputs(rows)).toEqual([
       { label: 'Setup fee', amountCents: '250000', chargeOn: '2026-11-02' },
       { label: 'Tooling', amountCents: '10000', chargeOn: '2026-10-01' },

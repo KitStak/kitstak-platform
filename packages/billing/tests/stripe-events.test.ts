@@ -45,12 +45,17 @@ function fakeStripe(all: StripeEventBody[], calls: string[] = []): FetchLike {
   return async (url, init) => {
     calls.push(`${init?.method ?? 'GET'} ${url.replace('https://api.stripe.com', '')}`);
     const parsed = new URL(url);
-    if (parsed.pathname === '/v1/balance') return { status: 200, text: async () => JSON.stringify({ livemode: false }) };
+    if (parsed.pathname === '/v1/balance')
+      return { status: 200, text: async () => JSON.stringify({ livemode: false }) };
     if (parsed.pathname.startsWith('/v1/events/')) {
       const found = all.find((entry) => entry.id === parsed.pathname.split('/').pop());
       return found
         ? { status: 200, text: async () => JSON.stringify(found) }
-        : { status: 404, text: async () => JSON.stringify({ error: { code: 'resource_missing', message: 'No such event' } }) };
+        : {
+            status: 404,
+            text: async () =>
+              JSON.stringify({ error: { code: 'resource_missing', message: 'No such event' } }),
+          };
     }
     const limit = Number(parsed.searchParams.get('limit') ?? 10);
     const before = parsed.searchParams.get('ending_before');
@@ -59,33 +64,54 @@ function fakeStripe(all: StripeEventBody[], calls: string[] = []): FetchLike {
     let list = newestFirst.filter((entry) => entry.created >= since);
     if (before) {
       const index = list.findIndex((entry) => entry.id === before);
-      if (index < 0) return { status: 404, text: async () => JSON.stringify({ error: { code: 'resource_missing', message: 'No such event' } }) };
+      if (index < 0)
+        return {
+          status: 404,
+          text: async () => JSON.stringify({ error: { code: 'resource_missing', message: 'No such event' } }),
+        };
       const newer = list.slice(0, index);
       const page = newer.slice(Math.max(0, newer.length - limit));
-      return { status: 200, text: async () => JSON.stringify({ data: page, has_more: newer.length > limit }) };
+      return {
+        status: 200,
+        text: async () => JSON.stringify({ data: page, has_more: newer.length > limit }),
+      };
     }
     if (after) list = list.slice(list.findIndex((entry) => entry.id === after) + 1);
-    return { status: 200, text: async () => JSON.stringify({ data: list.slice(0, limit), has_more: list.length > limit }) };
+    return {
+      status: 200,
+      text: async () => JSON.stringify({ data: list.slice(0, limit), has_more: list.length > limit }),
+    };
   };
 }
 
 describe('stripe-events: the signature', () => {
-  it('is one the Portal\'s real webhook check accepts', () => {
+  it("is one the Portal's real webhook check accepts", () => {
     const gateway = createStripeGateway(CONFIG);
     const body = JSON.stringify(event('evt_1', 1_795_000_000));
     const header = signStripePayload(body, SECRET, Math.floor(Date.now() / 1000));
     const verified = gateway.verifyWebhook(body, header);
-    expect(verified).toMatchObject({ id: 'evt_1', type: 'customer.subscription.updated', customerId: 'cus_1', subscriptionId: 'sub_1' });
+    expect(verified).toMatchObject({
+      id: 'evt_1',
+      type: 'customer.subscription.updated',
+      customerId: 'cus_1',
+      subscriptionId: 'sub_1',
+    });
   });
 
   it('made with another secret, or for another body, is refused', () => {
     const gateway = createStripeGateway(CONFIG);
     const body = JSON.stringify(event('evt_1', 1_795_000_000));
     const now = Math.floor(Date.now() / 1000);
-    expect(() => gateway.verifyWebhook(body, signStripePayload(body, 'whsec_other', now))).toThrow(WebhookSignatureError);
-    expect(() => gateway.verifyWebhook(`${body} `, signStripePayload(body, SECRET, now))).toThrow(WebhookSignatureError);
+    expect(() => gateway.verifyWebhook(body, signStripePayload(body, 'whsec_other', now))).toThrow(
+      WebhookSignatureError,
+    );
+    expect(() => gateway.verifyWebhook(`${body} `, signStripePayload(body, SECRET, now))).toThrow(
+      WebhookSignatureError,
+    );
     // An old timestamp is refused too (replay protection).
-    expect(() => gateway.verifyWebhook(body, signStripePayload(body, SECRET, now - 3600))).toThrow(WebhookSignatureError);
+    expect(() => gateway.verifyWebhook(body, signStripePayload(body, SECRET, now - 3600))).toThrow(
+      WebhookSignatureError,
+    );
   });
 });
 
@@ -101,14 +127,19 @@ describe('stripe-events: test mode and this machine only', () => {
   });
 
   it('refuses an account that answers in live mode', async () => {
-    const live: FetchLike = async () => ({ status: 200, text: async () => JSON.stringify({ livemode: true }) });
+    const live: FetchLike = async () => ({
+      status: 200,
+      text: async () => JSON.stringify({ livemode: true }),
+    });
     await expect(assertTestAccount(stripeReader('sk_test_x', live))).rejects.toThrow(/LIVE mode/);
     await expect(assertTestAccount(stripeReader('sk_test_x', fakeStripe([])))).resolves.toBeUndefined();
   });
 
   it('only forwards to localhost', async () => {
     expect(assertLocalUrl('http://localhost:3300/api/billing/webhooks/stripe').port).toBe('3300');
-    expect(() => assertLocalUrl('https://kitstak.app/api/billing/webhooks/stripe')).toThrow(/not this machine/);
+    expect(() => assertLocalUrl('https://kitstak.app/api/billing/webhooks/stripe')).toThrow(
+      /not this machine/,
+    );
     expect(() => assertLocalUrl('http://localhost.evil.example/x')).toThrow(/not this machine/);
     expect(() => assertLocalUrl('nonsense')).toThrow(/Not a URL/);
     const sent: string[] = [];
@@ -116,7 +147,9 @@ describe('stripe-events: test mode and this machine only', () => {
       sent.push(url);
       return { status: 200, text: async () => '{"ok":true,"result":"processed"}' };
     };
-    await expect(forwardEvent(event('evt_1', 1), { url: 'https://example.com/hook', secret: SECRET, fetchImpl: portal })).rejects.toThrow(/not this machine/);
+    await expect(
+      forwardEvent(event('evt_1', 1), { url: 'https://example.com/hook', secret: SECRET, fetchImpl: portal }),
+    ).rejects.toThrow(/not this machine/);
     expect(sent).toEqual([]);
   });
 
@@ -127,7 +160,11 @@ describe('stripe-events: test mode and this machine only', () => {
       return { status: 200, text: async () => '{}' };
     };
     await expect(
-      forwardEvent(event('evt_live', 1, { livemode: true }), { url: 'http://localhost:3300/api/billing/webhooks/stripe', secret: SECRET, fetchImpl: portal }),
+      forwardEvent(event('evt_live', 1, { livemode: true }), {
+        url: 'http://localhost:3300/api/billing/webhooks/stripe',
+        secret: SECRET,
+        fetchImpl: portal,
+      }),
     ).rejects.toThrow(/LIVE event/);
     expect(sent).toEqual([]);
   });
@@ -144,7 +181,9 @@ describe('stripe-events: test mode and this machine only', () => {
 });
 
 describe('stripe-events: reading new events in order', () => {
-  const all = Array.from({ length: 250 }, (_, index) => event(`evt_${String(index + 1).padStart(3, '0')}`, 1000 + index));
+  const all = Array.from({ length: 250 }, (_, index) =>
+    event(`evt_${String(index + 1).padStart(3, '0')}`, 1000 + index),
+  );
 
   it('with no cursor: everything since the given time, oldest first', async () => {
     const events = await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), { sinceSeconds: 1200 });
@@ -154,17 +193,28 @@ describe('stripe-events: reading new events in order', () => {
   });
 
   it('with a cursor: only what came after it, oldest first, across pages', async () => {
-    const events = await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), { afterId: 'evt_010', sinceSeconds: 0 });
+    const events = await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), {
+      afterId: 'evt_010',
+      sinceSeconds: 0,
+    });
     expect(events).toHaveLength(240);
     expect(events.map((entry) => entry.id)).toEqual(all.slice(10).map((entry) => entry.id));
   });
 
   it('nothing new: an empty list', async () => {
-    expect(await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), { afterId: 'evt_250', sinceSeconds: 0 })).toEqual([]);
+    expect(
+      await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), {
+        afterId: 'evt_250',
+        sinceSeconds: 0,
+      }),
+    ).toEqual([]);
   });
 
   it('a cursor Stripe no longer has falls back to the time window', async () => {
-    const events = await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), { afterId: 'evt_gone', sinceSeconds: 1245 });
+    const events = await listNewEvents(stripeReader('sk_test_x', fakeStripe(all)), {
+      afterId: 'evt_gone',
+      sinceSeconds: 1245,
+    });
     expect(events.map((entry) => entry.id)).toEqual(['evt_246', 'evt_247', 'evt_248', 'evt_249', 'evt_250']);
   });
 });
@@ -178,20 +228,57 @@ describe('stripe-events: forwarding', () => {
     };
     const original = event('evt_9', 1_795_000_000);
     const now = Math.floor(Date.now() / 1000);
-    const result = await forwardEvent(original, { url: 'http://localhost:3300/api/billing/webhooks/stripe', secret: SECRET, nowSeconds: now, fetchImpl: portal });
-    expect(result).toEqual({ eventId: 'evt_9', type: 'customer.subscription.updated', status: 200, result: 'processed' });
+    const result = await forwardEvent(original, {
+      url: 'http://localhost:3300/api/billing/webhooks/stripe',
+      secret: SECRET,
+      nowSeconds: now,
+      fetchImpl: portal,
+    });
+    expect(result).toEqual({
+      eventId: 'evt_9',
+      type: 'customer.subscription.updated',
+      status: 200,
+      result: 'processed',
+    });
     expect(JSON.parse(seen[0]!.body)).toEqual(original);
     expect(seen[0]!.headers['stripe-signature']).toBe(signStripePayload(seen[0]!.body, SECRET, now));
     // The real check accepts exactly what was posted.
-    expect(createStripeGateway(CONFIG).verifyWebhook(seen[0]!.body, seen[0]!.headers['stripe-signature']!).id).toBe('evt_9');
+    expect(
+      createStripeGateway(CONFIG).verifyWebhook(seen[0]!.body, seen[0]!.headers['stripe-signature']!).id,
+    ).toBe('evt_9');
   });
 
   it('reports what the Portal answered, also when it is not 200', async () => {
-    const portal = (status: number, body: string): FetchLike => async () => ({ status, text: async () => body });
+    const portal =
+      (status: number, body: string): FetchLike =>
+      async () => ({ status, text: async () => body });
     const target = { url: 'http://localhost:3300/api/billing/webhooks/stripe', secret: SECRET };
-    expect(await forwardEvent(event('evt_1', 1), { ...target, fetchImpl: portal(200, '{"ok":true,"result":"duplicate"}') })).toMatchObject({ status: 200, result: 'duplicate' });
-    expect(await forwardEvent(event('evt_1', 1), { ...target, fetchImpl: portal(500, '{"ok":false,"result":"failed"}') })).toMatchObject({ status: 500, result: 'failed' });
-    expect(await forwardEvent(event('evt_1', 1), { ...target, fetchImpl: portal(400, '{"ok":false,"result":"bad_signature"}') })).toMatchObject({ status: 400, result: 'bad_signature' });
-    expect(await forwardEvent(event('evt_1', 1), { ...target, fetchImpl: portal(503, '{"ok":false,"message":"Stripe is not set up on this server. Nothing was processed."}') })).toMatchObject({ status: 503 });
+    expect(
+      await forwardEvent(event('evt_1', 1), {
+        ...target,
+        fetchImpl: portal(200, '{"ok":true,"result":"duplicate"}'),
+      }),
+    ).toMatchObject({ status: 200, result: 'duplicate' });
+    expect(
+      await forwardEvent(event('evt_1', 1), {
+        ...target,
+        fetchImpl: portal(500, '{"ok":false,"result":"failed"}'),
+      }),
+    ).toMatchObject({ status: 500, result: 'failed' });
+    expect(
+      await forwardEvent(event('evt_1', 1), {
+        ...target,
+        fetchImpl: portal(400, '{"ok":false,"result":"bad_signature"}'),
+      }),
+    ).toMatchObject({ status: 400, result: 'bad_signature' });
+    expect(
+      await forwardEvent(event('evt_1', 1), {
+        ...target,
+        fetchImpl: portal(
+          503,
+          '{"ok":false,"message":"Stripe is not set up on this server. Nothing was processed."}',
+        ),
+      }),
+    ).toMatchObject({ status: 503 });
   });
 });

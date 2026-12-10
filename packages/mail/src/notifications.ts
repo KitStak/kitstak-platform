@@ -80,7 +80,9 @@ export function emailDue(input: EmailDueInput): boolean {
   const clock = localClock(input.now, input.timeZone);
   if (inQuietHours(clock.minutes, input.quietHours)) return false;
   if (input.frequency === 'instant') return true;
-  const since = input.lastSentAt ? input.now.getTime() - input.lastSentAt.getTime() : Number.POSITIVE_INFINITY;
+  const since = input.lastSentAt
+    ? input.now.getTime() - input.lastSentAt.getTime()
+    : Number.POSITIVE_INFINITY;
   if (clock.minutes < DIGEST_HOUR * 60) return false;
   if (input.frequency === 'daily') return since >= 20 * HOUR_MS;
   return clock.weekday === 1 && since >= 6 * 24 * HOUR_MS;
@@ -121,7 +123,9 @@ export function renderNotificationEmail(input: NotificationEmailInput): Rendered
   const shown = input.lines.slice(0, MAX_LINES);
   const noun = total === 1 ? 'update' : 'updates';
   const subject =
-    total === 1 && shown[0] ? `${input.app}: ${shown[0].title}` : `${input.app}: ${total} new ${noun} for you`;
+    total === 1 && shown[0]
+      ? `${input.app}: ${shown[0].title}`
+      : `${input.app}: ${total} new ${noun} for you`;
   const greeting = firstName(input.recipientName);
   const blocks: EmailBlock[] = [
     {
@@ -131,10 +135,13 @@ export function renderNotificationEmail(input: NotificationEmailInput): Rendered
   ];
   for (const line of shown) {
     blocks.push({ kind: 'text', text: line.title });
-    const extra = [line.detail ? `"${line.detail}"` : null, line.url ? `Open: ${line.url}` : null].filter(Boolean);
+    const extra = [line.detail ? `"${line.detail}"` : null, line.url ? `Open: ${line.url}` : null].filter(
+      Boolean,
+    );
     if (extra.length > 0) blocks.push({ kind: 'note', text: extra.join('  ') });
   }
-  if (total > shown.length) blocks.push({ kind: 'text', text: `And ${total - shown.length} more in your inbox.` });
+  if (total > shown.length)
+    blocks.push({ kind: 'text', text: `And ${total - shown.length} more in your inbox.` });
   const single = total === 1 ? shown[0]?.url : null;
   const how =
     input.frequency === 'instant'

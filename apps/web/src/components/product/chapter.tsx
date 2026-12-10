@@ -7,9 +7,6 @@ export interface Feature {
 
 interface ChapterProps {
   readonly id: string;
-  /** Two-digit chapter number, set in the display face. */
-  readonly index: string;
-  readonly label: string;
   readonly title: string;
   readonly lead: string;
   readonly features?: readonly Feature[];
@@ -26,11 +23,9 @@ interface ChapterProps {
   readonly children?: React.ReactNode;
 }
 
-/** One numbered chapter of a product page: heading and feature list beside a sticky visual. */
+/** One chapter of a product page: heading and feature list beside a sticky visual. */
 export function Chapter({
   id,
-  index,
-  label,
   title,
   lead,
   features,
@@ -51,14 +46,14 @@ export function Chapter({
           data-solo={visual ? undefined : true}
         >
           <div className={styles.copy}>
-            <p className={styles.label} data-reveal>
-              <span className={`numeral ${styles.index}`}>{index}</span>
-              {label}
-            </p>
             <h2 id={headingId} className={`h2 ${styles.title}`} data-reveal>
               {title}
             </h2>
-            <p className={`lead ${styles.lead}`} data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
+            <p
+              className={`lead ${styles.lead}`}
+              data-reveal
+              style={{ '--reveal-delay': 100 } as React.CSSProperties}
+            >
               {lead}
             </p>
             {features ? <FeatureList features={features} /> : null}
@@ -98,7 +93,11 @@ export function TileGrid({ tiles, columns = 3 }: TileGridProps) {
   return (
     <ul className={styles.tiles} data-columns={columns}>
       {tiles.map((tile, i) => (
-        <li key={tile.name} data-reveal style={{ '--reveal-delay': 40 * (i % columns) } as React.CSSProperties}>
+        <li
+          key={tile.name}
+          data-reveal
+          style={{ '--reveal-delay': 40 * (i % columns) } as React.CSSProperties}
+        >
           <span className={styles.name}>{tile.name}</span>
           <span className={styles.note}>{tile.note}</span>
         </li>

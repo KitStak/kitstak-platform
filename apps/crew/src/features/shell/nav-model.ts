@@ -10,6 +10,7 @@ import { useShell, type ShellBadges } from './shell-context';
 
 const BADGE_WORDS: Readonly<Record<keyof ShellBadges, (count: number) => string>> = {
   needsFix: (count) => (count === 1 ? '1 time card needs a fix' : `${count} time cards need a fix`),
+  timeOff: (count) => (count === 1 ? '1 time off request waiting' : `${count} time off requests waiting`),
 };
 
 export function badgeFor(entry: NavEntry, badges: ShellBadges | undefined): number {
@@ -25,7 +26,11 @@ export const drawerBadgeFor = badgeFor;
 export const drawerBadgeLabel = badgeLabel;
 
 /** The signed in person's entries, split the way every surface shows them. The phone sheet keeps Today first. */
-export function useNavGroups(options: { readonly withPrimary?: boolean } = {}): { readonly main: readonly NavEntry[]; readonly more: readonly NavEntry[]; readonly badges: ShellBadges | undefined } {
+export function useNavGroups(options: { readonly withPrimary?: boolean } = {}): {
+  readonly main: readonly NavEntry[];
+  readonly more: readonly NavEntry[];
+  readonly badges: ShellBadges | undefined;
+} {
   const { crewRole, badges } = useShell();
   const withPrimary = options.withPrimary === true;
   return useMemo(() => {

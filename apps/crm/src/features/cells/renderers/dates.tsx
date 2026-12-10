@@ -1,7 +1,17 @@
 'use client';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { AlarmClock, CalendarDays, CalendarRange, Check, CircleAlert, Clock } from 'lucide-react';
-import { Button, Calendar, RangeCalendar, Switch, Tooltip, cn, labelColorStyle, toLabelColor, type DateRange } from '@/components/ui';
+import {
+  Button,
+  Calendar,
+  RangeCalendar,
+  Switch,
+  Tooltip,
+  cn,
+  labelColorStyle,
+  toLabelColor,
+  type DateRange,
+} from '@/components/ui';
 import { ONE_MONTH_QUERY, useMediaQuery } from '../parts/use-media';
 import type { CellRenderContext, CellRenderer } from '../cell-context';
 import { parseDateInput, parseTimeInput } from '../lib/date-parse';
@@ -25,12 +35,20 @@ import { EmptyGhost, TruncText } from '../parts/common';
 // Date
 // ---------------------------------------------------------------------------------------------
 
-const URGENCY_LABEL = { overdue: 'Overdue', today: 'Due today', soon: 'Due soon', done: 'Done', none: '' } as const;
+const URGENCY_LABEL = {
+  overdue: 'Overdue',
+  today: 'Due today',
+  soon: 'Due soon',
+  done: 'Done',
+  none: '',
+} as const;
 
 function DateDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const value = readDate(ctx.value);
-  if (!value) return ctx.readOnly ? null : <EmptyGhost icon={<CalendarDays aria-hidden />} label="Set a date" />;
-  const format = ((ctx.column.settings as { format?: DateDisplayFormat }).format ?? 'short') as DateDisplayFormat;
+  if (!value)
+    return ctx.readOnly ? null : <EmptyGhost icon={<CalendarDays aria-hidden />} label="Set a date" />;
+  const format = ((ctx.column.settings as { format?: DateDisplayFormat }).format ??
+    'short') as DateDisplayFormat;
   const done = isItemDone(ctx.item, ctx.board?.columns ?? []);
   const urgency = dateUrgency(value.date, ctx.now, done);
   const text = formatDateValue(value, ctx.now, format);
@@ -43,13 +61,23 @@ function DateDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
       )}
       data-urgency={urgency}
     >
-      {urgency === 'overdue' ? <CircleAlert aria-hidden className="size-4 shrink-0 fill-[var(--danger)] text-[var(--surface-panel)]" /> : null}
+      {urgency === 'overdue' ? (
+        <CircleAlert
+          aria-hidden
+          className="size-4 shrink-0 fill-[var(--danger)] text-[var(--surface-panel)]"
+        />
+      ) : null}
       {urgency === 'done' ? (
-        <span aria-hidden className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-white">
+        <span
+          aria-hidden
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-white"
+        >
           <Check strokeWidth={3.5} className="size-2.5" />
         </span>
       ) : null}
-      {urgency === 'today' || urgency === 'soon' ? <AlarmClock aria-hidden className="size-4 shrink-0 text-warning-text" /> : null}
+      {urgency === 'today' || urgency === 'soon' ? (
+        <AlarmClock aria-hidden className="size-4 shrink-0 text-warning-text" />
+      ) : null}
       <TruncText className={cn(urgency === 'done' && 'line-through decoration-[1.5px]')}>{text}</TruncText>
       {urgency !== 'none' ? <span className="sr-only">{URGENCY_LABEL[urgency]}</span> : null}
     </span>
@@ -63,9 +91,19 @@ interface QuickPick {
 
 const QUICK_PICKS: readonly QuickPick[] = [
   { label: 'Today', offset: (today) => today },
-  { label: 'Tomorrow', offset: (today) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1) },
-  { label: 'Next week', offset: (today) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + ((8 - today.getDay()) % 7 || 7)) },
-  { label: 'In 2 weeks', offset: (today) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14) },
+  {
+    label: 'Tomorrow',
+    offset: (today) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1),
+  },
+  {
+    label: 'Next week',
+    offset: (today) =>
+      new Date(today.getFullYear(), today.getMonth(), today.getDate() + ((8 - today.getDay()) % 7 || 7)),
+  },
+  {
+    label: 'In 2 weeks',
+    offset: (today) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14),
+  },
 ];
 
 function DateEditor({ ctx }: { readonly ctx: CellRenderContext }) {
@@ -143,8 +181,15 @@ function DateEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           Today
         </Button>
       </div>
-      <p className={cn('-mt-1 h-4 px-0.5 text-xs', parsed ? 'text-primary-text' : 'text-danger-text')} aria-live="polite">
-        {text.trim() ? (parsed ? `↵ ${parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}` : "Can't read that date") : ''}
+      <p
+        className={cn('-mt-1 h-4 px-0.5 text-xs', parsed ? 'text-primary-text' : 'text-danger-text')}
+        aria-live="polite"
+      >
+        {text.trim()
+          ? parsed
+            ? `↵ ${parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}`
+            : "Can't read that date"
+          : ''}
       </p>
       <div className="flex flex-wrap gap-1">
         {QUICK_PICKS.slice(1).map((pick) => (
@@ -175,7 +220,10 @@ function DateEditor({ ctx }: { readonly ctx: CellRenderContext }) {
               placeholder="9:00 AM"
               aria-label="Time"
               aria-invalid={timeError || undefined}
-              className={cn('h-7 w-24 rounded-sm border border-border-input bg-panel pr-2 pl-7 text-sm text-fg outline-none focus:border-primary', timeError && 'border-danger')}
+              className={cn(
+                'h-7 w-24 rounded-sm border border-border-input bg-panel pr-2 pl-7 text-sm text-fg outline-none focus:border-primary',
+                timeError && 'border-danger',
+              )}
             />
           </span>
         ) : null}
@@ -203,7 +251,8 @@ function DateEditor({ ctx }: { readonly ctx: CellRenderContext }) {
 
 function TimelineDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const value = readTimeline(ctx.value);
-  if (!value) return ctx.readOnly ? null : <EmptyGhost icon={<CalendarRange aria-hidden />} label="Set a timeline" />;
+  if (!value)
+    return ctx.readOnly ? null : <EmptyGhost icon={<CalendarRange aria-hidden />} label="Set a timeline" />;
   const group = ctx.board?.groups?.find((entry) => entry.id === ctx.item.groupId);
   const color = toLabelColor(group?.color, 'blue');
   const progress = timelineProgress(value.from, value.to, ctx.now);
@@ -211,13 +260,23 @@ function TimelineDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const range = formatTimelineRange(value.from, value.to, ctx.now);
   return (
     <Tooltip content={`${range} · ${formatDuration(days)}`} side="top" disabled={ctx.editing}>
-      <span className="flex min-w-0 flex-1 items-center px-2" role="img" aria-label={`${range}, ${formatDuration(days)}`}>
+      <span
+        className="flex min-w-0 flex-1 items-center px-2"
+        role="img"
+        aria-label={`${range}, ${formatDuration(days)}`}
+      >
         <span
           style={labelColorStyle(color)}
           className="relative flex h-[22px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--lc-bg)_40%,black)] text-sm font-medium text-white"
         >
-          <span aria-hidden className="ks-bar-fill absolute inset-0 bg-[var(--lc-bg)]" style={{ transform: `scaleX(${progress})` }} />
-          <span className="relative truncate px-2 group-hover/cell:hidden group-data-[force-hover=true]/cell:hidden">{range}</span>
+          <span
+            aria-hidden
+            className="ks-bar-fill absolute inset-0 bg-[var(--lc-bg)]"
+            style={{ transform: `scaleX(${progress})` }}
+          />
+          <span className="relative truncate px-2 group-hover/cell:hidden group-data-[force-hover=true]/cell:hidden">
+            {range}
+          </span>
           <span className="relative hidden truncate px-2 tabular-nums group-hover/cell:inline group-data-[force-hover=true]/cell:inline">
             {formatDuration(days)}
           </span>
@@ -228,16 +287,36 @@ function TimelineDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
 }
 
 const PRESETS: readonly { label: string; range: (today: Date) => [Date, Date] }[] = [
-  { label: 'This week', range: (t) => [new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)), new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7) + 4)] },
+  {
+    label: 'This week',
+    range: (t) => [
+      new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)),
+      new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7) + 4),
+    ],
+  },
   { label: 'Next 2 weeks', range: (t) => [t, new Date(t.getFullYear(), t.getMonth(), t.getDate() + 13)] },
-  { label: 'This month', range: (t) => [new Date(t.getFullYear(), t.getMonth(), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)] },
-  { label: 'This quarter', range: (t) => [new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1), new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3 + 3, 0)] },
+  {
+    label: 'This month',
+    range: (t) => [
+      new Date(t.getFullYear(), t.getMonth(), 1),
+      new Date(t.getFullYear(), t.getMonth() + 1, 0),
+    ],
+  },
+  {
+    label: 'This quarter',
+    range: (t) => [
+      new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1),
+      new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3 + 3, 0),
+    ],
+  },
 ];
 
 function TimelineEditor({ ctx }: { readonly ctx: CellRenderContext }) {
   const current = readTimeline(ctx.value);
   const [range, setRange] = useState<DateRange | undefined>(() =>
-    current ? { from: parseIsoDate(current.from) ?? undefined, to: parseIsoDate(current.to) ?? undefined } : undefined,
+    current
+      ? { from: parseIsoDate(current.from) ?? undefined, to: parseIsoDate(current.to) ?? undefined }
+      : undefined,
   );
   const today = new Date(ctx.now.getFullYear(), ctx.now.getMonth(), ctx.now.getDate());
   const from = range?.from;
@@ -252,7 +331,10 @@ function TimelineEditor({ ctx }: { readonly ctx: CellRenderContext }) {
 
   return (
     // Presets and footer stay put; only the calendar body scrolls when space is short.
-    <div className={cn('flex max-h-[inherit] max-w-full flex-col gap-2', oneMonth ? 'w-full' : 'w-[552px]')} data-testid="timeline-picker">
+    <div
+      className={cn('flex max-h-[inherit] max-w-full flex-col gap-2', oneMonth ? 'w-full' : 'w-[552px]')}
+      data-testid="timeline-picker"
+    >
       <div className="flex flex-none flex-wrap gap-1">
         {PRESETS.map((preset) => (
           <button

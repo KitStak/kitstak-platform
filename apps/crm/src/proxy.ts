@@ -11,7 +11,7 @@ import { getSessionCookie } from 'better-auth/cookies';
 import { SESSION_COOKIE_PREFIX } from '@/server/auth/options';
 import { trustedOrigins } from '@/server/env';
 import { checkRequestOrigin } from '@/server/http/origin';
-import { buildContentSecurityPolicy, createNonce } from '@/server/http/csp';
+import { buildContentSecurityPolicy, createNonce, portalConnectSources } from '@/server/http/csp';
 
 /** Routes reachable without a session. Everything else under the app requires sign-in. */
 const PUBLIC_PATHS: readonly RegExp[] = [
@@ -67,7 +67,11 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const nonce = createNonce();
-  const csp = buildContentSecurityPolicy(nonce, process.env.NODE_ENV !== 'production');
+  const csp = buildContentSecurityPolicy(
+    nonce,
+    process.env.NODE_ENV !== 'production',
+    portalConnectSources(),
+  );
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);

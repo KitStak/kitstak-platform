@@ -85,8 +85,14 @@ export const orgCalendar = pmSchema.table('org_calendar', {
   orgId: uuid('org_id').primaryKey(),
   timezone: text('timezone').notNull().default('America/Chicago'),
   /** JS weekday numbers, 0 is Sunday. */
-  workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5}'`),
-  holidays: jsonb('holidays').$type<CalendarHoliday[]>().notNull().default(sql`'[]'::jsonb`),
+  workingDays: smallint('working_days')
+    .array()
+    .notNull()
+    .default(sql`'{1,2,3,4,5}'`),
+  holidays: jsonb('holidays')
+    .$type<CalendarHoliday[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   dailyCapacityHours: numeric('daily_capacity_hours', { precision: 10, scale: 2 }),
   version: version(),
   updatedAt: updatedAt(),
@@ -106,8 +112,14 @@ export const programSettings = pmSchema.table(
     /** Null uses the workspace work days. */
     workingDays: smallint('working_days').array(),
     useOrgHolidays: boolean('use_org_holidays').notNull().default(true),
-    extraDaysOff: day('extra_days_off').array().notNull().default(sql`'{}'`),
-    extraWorkDays: day('extra_work_days').array().notNull().default(sql`'{}'`),
+    extraDaysOff: day('extra_days_off')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    extraWorkDays: day('extra_work_days')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     currency: text('currency').notNull().default('USD'),
     monthlyTargetCents: money('monthly_target_cents'),
     dailyTargetUnits: qty('daily_target_units'),
@@ -118,7 +130,10 @@ export const programSettings = pmSchema.table(
     hourlyTimeBasis: text('hourly_time_basis', { enum: HOURLY_TIME_BASES }).notNull().default('billable'),
     /** "Remind if no output by". Null is Off. */
     remindAt: time('remind_at').default('18:00'),
-    pausedRanges: jsonb('paused_ranges').$type<PausedRange[]>().notNull().default(sql`'[]'::jsonb`),
+    pausedRanges: jsonb('paused_ranges')
+      .$type<PausedRange[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** Cache: last day of the latest closed program month. Written only by close and reopen. */
     lockedThrough: day('locked_through'),
     /** Last month end whose month end charges are in the ledger. Written by the sweep. */
@@ -140,14 +155,21 @@ export const programAttributes = pmSchema.table(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    values: jsonb('values').$type<AttributeValue[]>().notNull().default(sql`'[]'::jsonb`),
+    values: jsonb('values')
+      .$type<AttributeValue[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     position: text('position').notNull(),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [uniqueIndex('program_attributes_program_name_live').on(t.programId, sql`lower(${t.name})`).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    uniqueIndex('program_attributes_program_name_live')
+      .on(t.programId, sql`lower(${t.name})`)
+      .where(sql`${t.deletedAt} IS NULL`),
+  ],
 );
 
 /** 2.2.6 The program's kits (Small Brown). */
@@ -161,7 +183,10 @@ export const programVariants = pmSchema.table(
       .references(() => projects.id, { onDelete: 'cascade' }),
     key: text('key').notNull(),
     name: text('name').notNull(),
-    attributes: jsonb('attributes').$type<VariantAttributes>().notNull().default(sql`'{}'::jsonb`),
+    attributes: jsonb('attributes')
+      .$type<VariantAttributes>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     sku: text('sku'),
     defaultQty: qty('default_qty'),
     packQty: qty('pack_qty'),
@@ -182,11 +207,21 @@ export const programVariants = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    uniqueIndex('program_variants_program_key_live').on(t.programId, t.key).where(sql`${t.deletedAt} IS NULL`),
-    uniqueIndex('program_variants_program_name_live').on(t.programId, sql`lower(${t.name})`).where(sql`${t.deletedAt} IS NULL`),
-    uniqueIndex('program_variants_program_sku_live').on(t.programId, t.sku).where(sql`${t.deletedAt} IS NULL AND ${t.sku} IS NOT NULL`),
-    index('program_variants_core_item_idx').on(t.orgId, t.coreItemId).where(sql`${t.coreItemId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
-    index('program_variants_wms_product_idx').on(t.orgId, t.wmsProductId).where(sql`${t.wmsProductId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+    uniqueIndex('program_variants_program_key_live')
+      .on(t.programId, t.key)
+      .where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex('program_variants_program_name_live')
+      .on(t.programId, sql`lower(${t.name})`)
+      .where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex('program_variants_program_sku_live')
+      .on(t.programId, t.sku)
+      .where(sql`${t.deletedAt} IS NULL AND ${t.sku} IS NOT NULL`),
+    index('program_variants_core_item_idx')
+      .on(t.orgId, t.coreItemId)
+      .where(sql`${t.coreItemId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+    index('program_variants_wms_product_idx')
+      .on(t.orgId, t.wmsProductId)
+      .where(sql`${t.wmsProductId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -220,12 +255,18 @@ export const priceCardVersions = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    uniqueIndex('price_card_versions_program_number_key').on(t.programId, t.number).where(sql`${t.number} IS NOT NULL AND ${t.deletedAt} IS NULL`),
-    uniqueIndex('price_card_versions_published_day_key').on(t.programId, t.effectiveFrom).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
+    uniqueIndex('price_card_versions_program_number_key')
+      .on(t.programId, t.number)
+      .where(sql`${t.number} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+    uniqueIndex('price_card_versions_published_day_key')
+      .on(t.programId, t.effectiveFrom)
+      .where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
     uniqueIndex('price_card_versions_pending_day_key')
       .on(t.programId, t.effectiveFrom)
       .where(sql`${t.status} = 'draft' AND ${t.source} = 'variant_tab' AND ${t.deletedAt} IS NULL`),
-    index('price_card_versions_program_status_idx').on(t.programId, t.status, t.effectiveFrom).where(sql`${t.deletedAt} IS NULL`),
+    index('price_card_versions_program_status_idx')
+      .on(t.programId, t.status, t.effectiveFrom)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -246,7 +287,10 @@ export const priceCardRules = pmSchema.table(
     amount: price('amount').notNull(),
     position: integer('position').notNull().default(0),
   },
-  (t) => [unique('price_card_rules_value_key').on(t.versionId, t.attributeId, t.valueId), index('price_card_rules_attribute_idx').on(t.attributeId)],
+  (t) => [
+    unique('price_card_rules_value_key').on(t.versionId, t.attributeId, t.valueId),
+    index('price_card_rules_attribute_idx').on(t.attributeId),
+  ],
 );
 
 /** 2.2.8 One charge on a version. */
@@ -275,8 +319,14 @@ export const priceCardLines = pmSchema.table(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex('price_card_lines_version_kind_variant_key').on(t.versionId, t.kind, sql`coalesce(${t.variantId}, '00000000-0000-0000-0000-000000000000'::uuid)`),
-    index('price_card_lines_variant_idx').on(t.variantId).where(sql`${t.variantId} IS NOT NULL`),
+    uniqueIndex('price_card_lines_version_kind_variant_key').on(
+      t.versionId,
+      t.kind,
+      sql`coalesce(${t.variantId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+    ),
+    index('price_card_lines_variant_idx')
+      .on(t.variantId)
+      .where(sql`${t.variantId} IS NOT NULL`),
   ],
 );
 
@@ -303,7 +353,11 @@ export const programOneTimeCharges = pmSchema.table(
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [index('program_one_time_charges_program_day_idx').on(t.programId, t.chargeOn).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    index('program_one_time_charges_program_day_idx')
+      .on(t.programId, t.chargeOn)
+      .where(sql`${t.deletedAt} IS NULL`),
+  ],
 );
 
 /** 2.2.14 Repeating rules that make builds ahead of time. */
@@ -318,13 +372,19 @@ export const buildSchedules = pmSchema.table(
     name: text('name').notNull(),
     status: text('status', { enum: SCHEDULE_STATUSES }).notNull().default('active'),
     pattern: text('pattern', { enum: SCHEDULE_PATTERNS }).notNull(),
-    days: smallint('days').array().notNull().default(sql`'{}'`),
+    days: smallint('days')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     intervalWeeks: smallint('interval_weeks').notNull().default(1),
     startsOn: day('starts_on').notNull(),
     endsOn: day('ends_on'),
     leadDays: smallint('lead_days').notNull().default(7),
     skipHolidays: boolean('skip_holidays').notNull().default(true),
-    skipDates: day('skip_dates').array().notNull().default(sql`'{}'`),
+    skipDates: day('skip_dates')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     defaultAssigneeId: uuid('default_assignee_id'),
     defaultStatusId: uuid('default_status_id').references(() => statuses.id, { onDelete: 'set null' }),
     generatedThrough: day('generated_through'),
@@ -336,8 +396,12 @@ export const buildSchedules = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    index('build_schedules_program_idx').on(t.programId, t.status).where(sql`${t.deletedAt} IS NULL`),
-    index('build_schedules_org_active_idx').on(t.orgId).where(sql`${t.status} = 'active' AND ${t.deletedAt} IS NULL`),
+    index('build_schedules_program_idx')
+      .on(t.programId, t.status)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('build_schedules_org_active_idx')
+      .on(t.orgId)
+      .where(sql`${t.status} = 'active' AND ${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -358,7 +422,10 @@ export const buildScheduleLines = pmSchema.table(
     assigneeId: uuid('assignee_id'),
     position: integer('position').notNull().default(0),
   },
-  (t) => [unique('build_schedule_lines_variant_key').on(t.scheduleId, t.variantId), index('build_schedule_lines_variant_idx').on(t.variantId)],
+  (t) => [
+    unique('build_schedule_lines_variant_key').on(t.scheduleId, t.variantId),
+    index('build_schedule_lines_variant_idx').on(t.variantId),
+  ],
 );
 
 /** 2.2.10 Build facts (1 to 1 with a kind 'build' task; kept consistent by `builds_match_task`). */
@@ -403,11 +470,21 @@ export const builds = pmSchema.table(
   },
   (t) => [
     index('builds_container_date_idx').on(t.containerId, t.buildDate),
-    index('builds_program_variant_date_idx').on(t.programId, t.variantId, t.buildDate).where(sql`${t.programId} IS NOT NULL`),
-    index('builds_open_idx').on(t.orgId, t.buildDate).where(sql`${t.finishedOn} IS NULL`),
-    index('builds_program_finished_idx').on(t.programId, t.finishedOn).where(sql`${t.finishedOn} IS NOT NULL`),
-    index('builds_variant_idx').on(t.variantId).where(sql`${t.variantId} IS NOT NULL`),
-    uniqueIndex('builds_schedule_occurrence_key').on(t.scheduleId, t.scheduleDate, t.occurrenceVariantId).where(sql`${t.scheduleId} IS NOT NULL`),
+    index('builds_program_variant_date_idx')
+      .on(t.programId, t.variantId, t.buildDate)
+      .where(sql`${t.programId} IS NOT NULL`),
+    index('builds_open_idx')
+      .on(t.orgId, t.buildDate)
+      .where(sql`${t.finishedOn} IS NULL`),
+    index('builds_program_finished_idx')
+      .on(t.programId, t.finishedOn)
+      .where(sql`${t.finishedOn} IS NOT NULL`),
+    index('builds_variant_idx')
+      .on(t.variantId)
+      .where(sql`${t.variantId} IS NOT NULL`),
+    uniqueIndex('builds_schedule_occurrence_key')
+      .on(t.scheduleId, t.scheduleDate, t.occurrenceVariantId)
+      .where(sql`${t.scheduleId} IS NOT NULL`),
   ],
 );
 
@@ -444,10 +521,18 @@ export const buildOutput = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    uniqueIndex('build_output_build_day_key').on(t.buildId, t.workDate).where(sql`${t.deletedAt} IS NULL`),
-    index('build_output_program_day_idx').on(t.orgId, t.programId, t.workDate).where(sql`${t.deletedAt} IS NULL`),
-    index('build_output_container_day_idx').on(t.orgId, t.containerId, t.workDate).where(sql`${t.deletedAt} IS NULL`),
-    index('build_output_job_day_idx').on(t.orgId, t.pulseJobId, t.workDate).where(sql`${t.pulseJobId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+    uniqueIndex('build_output_build_day_key')
+      .on(t.buildId, t.workDate)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('build_output_program_day_idx')
+      .on(t.orgId, t.programId, t.workDate)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('build_output_container_day_idx')
+      .on(t.orgId, t.containerId, t.workDate)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('build_output_job_day_idx')
+      .on(t.orgId, t.pulseJobId, t.workDate)
+      .where(sql`${t.pulseJobId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -484,8 +569,12 @@ export const programLedger = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [
-    uniqueIndex('program_ledger_ref_key').on(t.orgId, t.ref).where(sql`${t.deletedAt} IS NULL`),
-    index('program_ledger_program_month_idx').on(t.orgId, t.programId, t.month).where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex('program_ledger_ref_key')
+      .on(t.orgId, t.ref)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('program_ledger_program_month_idx')
+      .on(t.orgId, t.programId, t.month)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -510,7 +599,9 @@ export const programCloses = pmSchema.table(
     reopenReason: text('reopen_reason'),
   },
   (t) => [
-    uniqueIndex('program_closes_program_month_key').on(t.programId, t.month).where(sql`${t.reopenedAt} IS NULL`),
+    uniqueIndex('program_closes_program_month_key')
+      .on(t.programId, t.month)
+      .where(sql`${t.reopenedAt} IS NULL`),
     index('program_closes_program_idx').on(t.orgId, t.programId, t.month),
   ],
 );

@@ -4,7 +4,13 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import type { ProgramListDTO } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import type { ClientDTO } from '@/lib/types';
-import { getProgramsAvailability, getSettings, listClients, listTrackedPrograms, todayInZone } from '@/server/domain';
+import {
+  getProgramsAvailability,
+  getSettings,
+  listClients,
+  listTrackedPrograms,
+  todayInZone,
+} from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { ProgramsMonthPicker, ProgramsView } from './programs-view';
 
@@ -28,7 +34,11 @@ async function soft<T>(read: Promise<T>): Promise<T | undefined> {
  * month's numbers, plan, forecast and health, and the programs in Projects not tracked yet.
  * Hidden where the program tracker is not available.
  */
-export async function ProgramsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function ProgramsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const query = await searchParams;
   const asked = first(query.month);
   const month = MONTH_RE.test(asked) ? asked : '';
@@ -36,14 +46,30 @@ export async function ProgramsPage({ searchParams }: { readonly searchParams: Pr
   if (page.blocked) return <PageBlocked title="Programs" role={page.access.role} />;
   const availability = await soft(getProgramsAvailability(page.ctx));
   if (availability && !availability.available) notFound();
-  const [list, settings] = await Promise.all([soft<ProgramListDTO>(listTrackedPrograms(page.ctx, { month: month || null })), soft(getSettings(page.ctx))]);
+  const [list, settings] = await Promise.all([
+    soft<ProgramListDTO>(listTrackedPrograms(page.ctx, { month: month || null })),
+    soft(getSettings(page.ctx)),
+  ]);
   const currentMonth = todayInZone(settings?.timezone ?? 'UTC').slice(0, 7);
   // The client picker of "Track in Pulse" is only needed when a program has no matched client.
   const needsClients = Boolean(list?.canTrack && list.notTracked.some((program) => !program.matchedClient));
   const clients = needsClients ? await soft<ClientDTO[]>(listClients(page.ctx, {})) : undefined;
   return (
-    <Page title="Programs" width="full" actions={list && list.programs.length === 0 && list.notTracked.length === 0 ? undefined : <ProgramsMonthPicker currentMonth={currentMonth} />}>
-      <ProgramsView initialList={list} initialMonth={month} currentMonth={currentMonth} clients={clients ?? []} />
+    <Page
+      title="Programs"
+      width="full"
+      actions={
+        list && list.programs.length === 0 && list.notTracked.length === 0 ? undefined : (
+          <ProgramsMonthPicker currentMonth={currentMonth} />
+        )
+      }
+    >
+      <ProgramsView
+        initialList={list}
+        initialMonth={month}
+        currentMonth={currentMonth}
+        clients={clients ?? []}
+      />
     </Page>
   );
 }

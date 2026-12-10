@@ -5,6 +5,8 @@
  *                          → "When the linked deal changes stage" / "When the linked order ships"
  *                            automations (runLinkStatusAutomations) + an inbox note to the
  *                            assignees of open linked tasks
+ *   record_status_changed  with payload.wake 'crm_deal_won': a CRM deal moved stage
+ *                          → the org's "Deal won" recipes run now, not on the next 5 minute sweep
  *   task_created           a task was created from the CRM / WMS
  *                          → "When a task is created" automations, as if it was made here
  *
@@ -22,10 +24,15 @@ import { integrationEvents, integrationLinks, projects, statuses, tasks } from '
 import { INTEGRATION_TARGET_LABELS, type IntegrationTargetType } from '@/lib/constants';
 import { taskKey } from '@/lib/task-key';
 import type { DomainContext } from '@/server/domain/_shared';
-import { engineTaskFromSummary, runLinkStatusAutomations, type LinkStatusChange } from '@/server/domain/automation-sweep';
+import {
+  engineTaskFromSummary,
+  runLinkStatusAutomations,
+  type LinkStatusChange,
+} from '@/server/domain/automation-sweep';
 import { runAutomationsForEvents } from '@/server/domain/automations';
 import { notify } from '@/server/domain/notifications';
 import { selectTaskSummaries } from '@/server/domain/task-queries';
+import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { tableExists } from './detect';
 
 const THROTTLE_MS = 15_000;
@@ -36,7 +43,12 @@ const lastDrain = new Map<string, number>();
 
 type EventRow = typeof integrationEvents.$inferSelect;
 
-const SOURCE_NAMES: Readonly<Record<string, string>> = { crm: 'CRM', wms: 'WMS', portal: 'Portal', projects: 'Projects' };
+const SOURCE_NAMES: Readonly<Record<string, string>> = {
+  crm: 'CRM',
+  wms: 'WMS',
+  portal: 'Portal',
+  projects: 'Projects',
+};
 
 /** Drains act for the org (rules run as automations), never as the request's user. */
 function drainContext(ctx: DomainContext): DomainContext {
@@ -53,7 +65,11 @@ async function claim(orgId: string): Promise<EventRow[]> {
     returning e.id`);
   const ids = (result.rows as { id: string }[]).map((row) => row.id);
   if (ids.length === 0) return [];
-  return db.select().from(integrationEvents).where(inArray(integrationEvents.id, ids)).orderBy(integrationEvents.createdAt);
+  return db
+    .select()
+    .from(integrationEvents)
+    .where(inArray(integrationEvents.id, ids))
+    .orderBy(integrationEvents.createdAt);
 }
 
 async function release(ids: readonly string[], error: unknown): Promise<void> {
@@ -63,6 +79,22 @@ async function release(ids: readonly string[], error: unknown): Promise<void> {
     .set({ processedAt: null, error: message.slice(0, 1000) })
     .where(inArray(integrationEvents.id, [...ids]))
     .catch(() => undefined);
+}
+
+/** A wake event from the CRM (queueDealWonCheck): run the deal won recipes, not link automations. */
+export function isDealWonWake(event: Pick<EventRow, 'kind' | 'payload'>): boolean {
+  return event.kind === 'record_status_changed' && event.payload.wake === DEAL_WON_WAKE;
+}
+
+/**
+ * Runs the org's cross-app recipes now (they find and claim each won deal once). Same gate as the
+ * sweep: a view only org gets no background writes.
+ */
+async function dealWonRecipes(ctx: DomainContext): Promise<void> {
+  const { orgProjectsAccess } = await import('@/server/entitlements');
+  if ((await orgProjectsAccess(ctx.orgId)) !== 'full') return;
+  const { runRecordTriggers } = await import('./record-triggers');
+  await runRecordTriggers(ctx, { force: true });
 }
 
 async function statusChanges(ctx: DomainContext, events: readonly EventRow[]): Promise<void> {
@@ -91,16 +123,32 @@ async function statusChanges(ctx: DomainContext, events: readonly EventRow[]): P
         after: event.afterStatus,
       });
     }
-    await notifyAssignees(ctx, event, links.map((link) => link.taskId as string));
+    await notifyAssignees(
+      ctx,
+      event,
+      links.map((link) => link.taskId as string),
+    );
   }
   if (changes.length) await runLinkStatusAutomations(ctx, changes);
 }
 
 /** "Acme renewal (CRM deal) moved to Won" for the assignees of open linked tasks. */
-async function notifyAssignees(ctx: DomainContext, event: EventRow, taskIds: readonly string[]): Promise<void> {
+async function notifyAssignees(
+  ctx: DomainContext,
+  event: EventRow,
+  taskIds: readonly string[],
+): Promise<void> {
   if (taskIds.length === 0 || !event.afterStatus) return;
   const rows = await db
-    .select({ id: tasks.id, number: tasks.number, title: tasks.title, assigneeId: tasks.assigneeId, projectId: tasks.projectId, key: projects.key, kind: projects.kind })
+    .select({
+      id: tasks.id,
+      number: tasks.number,
+      title: tasks.title,
+      assigneeId: tasks.assigneeId,
+      projectId: tasks.projectId,
+      key: projects.key,
+      kind: projects.kind,
+    })
     .from(tasks)
     .innerJoin(statuses, eq(statuses.id, tasks.statusId))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -136,7 +184,11 @@ async function createdTasks(ctx: DomainContext, events: readonly EventRow[]): Pr
   if (summaries.length === 0) return;
   await runAutomationsForEvents(
     ctx,
-    summaries.map((summary) => ({ type: 'task_created' as const, task: engineTaskFromSummary(summary), dedupeKey: `external-created:${summary.id}` })),
+    summaries.map((summary) => ({
+      type: 'task_created' as const,
+      task: engineTaskFromSummary(summary),
+      dedupeKey: `external-created:${summary.id}`,
+    })),
   );
 }
 
@@ -144,7 +196,10 @@ async function createdTasks(ctx: DomainContext, events: readonly EventRow[]): Pr
  * Processes pending events for the org. Returns how many were handled. Never throws.
  * `force` skips the per-org throttle (cron, tests).
  */
-export async function drainIntegrationEvents(ctx: DomainContext, options: { readonly force?: boolean } = {}): Promise<number> {
+export async function drainIntegrationEvents(
+  ctx: DomainContext,
+  options: { readonly force?: boolean } = {},
+): Promise<number> {
   const now = Date.now();
   if (!options.force && now - (lastDrain.get(ctx.orgId) ?? 0) < THROTTLE_MS) return 0;
   lastDrain.set(ctx.orgId, now);
@@ -157,12 +212,22 @@ export async function drainIntegrationEvents(ctx: DomainContext, options: { read
       const batch = await claim(ctx.orgId);
       if (batch.length === 0) break;
       try {
-        await statusChanges(runCtx, batch.filter((event) => event.kind === 'record_status_changed'));
-        await createdTasks(runCtx, batch.filter((event) => event.kind === 'task_created'));
+        await statusChanges(
+          runCtx,
+          batch.filter((event) => event.kind === 'record_status_changed' && !isDealWonWake(event)),
+        );
+        await createdTasks(
+          runCtx,
+          batch.filter((event) => event.kind === 'task_created'),
+        );
+        if (batch.some(isDealWonWake)) await dealWonRecipes(runCtx);
         handled += batch.length;
       } catch (error) {
         console.error('[integrations] event batch failed', error);
-        await release(batch.map((event) => event.id), error);
+        await release(
+          batch.map((event) => event.id),
+          error,
+        );
         break;
       }
       if (batch.length < BATCH) break;

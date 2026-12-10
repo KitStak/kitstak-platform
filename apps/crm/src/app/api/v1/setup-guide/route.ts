@@ -11,7 +11,6 @@ export const GET = withApi({ permission: 'org:read' }, (ctx) =>
 );
 
 /** Skip/unskip a step or dismiss/restore the guide (owners/admins; org-level state). */
-export const POST = withApi(
-  { permission: 'org:update', body: setupGuideActionSchema },
-  (ctx) => applySetupGuideAction(svc(ctx), ctx.body),
+export const POST = withApi({ permission: 'org:update', body: setupGuideActionSchema }, (ctx) =>
+  applySetupGuideAction(svc(ctx), ctx.body),
 );

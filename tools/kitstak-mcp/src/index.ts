@@ -28,7 +28,11 @@ import { ProjectsApi } from './projects-api.js';
 import { PulseApi } from './pulse-api.js';
 import { registerCrewImportTools } from './tools-crew-import.js';
 import { registerCrewReadTools } from './tools-crew-read.js';
-import { registerCrewPeopleTools, registerCrewScheduleTools, registerCrewSetupTools } from './tools-crew-write.js';
+import {
+  registerCrewPeopleTools,
+  registerCrewScheduleTools,
+  registerCrewSetupTools,
+} from './tools-crew-write.js';
 import { registerLedgerImportTools } from './tools-ledger-import.js';
 import { registerLedgerReadTools } from './tools-ledger-read.js';
 import { registerLedgerPartyTools, registerLedgerSetupTools } from './tools-ledger-write.js';
@@ -61,13 +65,19 @@ async function canWriteIn(writer: Writer, org: Org): Promise<boolean> {
   try {
     const info = await writer.info();
     if (info.org.id !== org.id) {
-      throw new Error(`KITSTAK_MCP_API_TOKEN belongs to ${info.org.name}, but this server reads ${org.name}. Use a token made in ${org.name}.`);
+      throw new Error(
+        `KITSTAK_MCP_API_TOKEN belongs to ${info.org.name}, but this server reads ${org.name}. Use a token made in ${org.name}.`,
+      );
     }
     if (!info.scopes.includes(writer.scope)) {
-      console.error(`kitstak-mcp: this API token cannot change ${writer.label} data, so there are no ${writer.label} write tools.`);
+      console.error(
+        `kitstak-mcp: this API token cannot change ${writer.label} data, so there are no ${writer.label} write tools.`,
+      );
       return false;
     }
-    console.error(`kitstak-mcp: ${writer.label} write tools on, as ${info.user.name} (${info.role}), until ${info.expiresAt ?? 'unknown'}`);
+    console.error(
+      `kitstak-mcp: ${writer.label} write tools on, as ${info.user.name} (${info.role}), until ${info.expiresAt ?? 'unknown'}`,
+    );
     return true;
   } catch (error: unknown) {
     if (!(error instanceof AppApiError)) throw error;
@@ -98,7 +108,13 @@ async function findWriters(config: Config, org: Org): Promise<Writers> {
     canWriteIn({ label: 'Crew', scope: 'crew:write', info: () => crew.info() }, org),
     canWriteIn({ label: 'Ledger', scope: 'ledger:write', info: () => ledger.info() }, org),
   ]);
-  return { crm: crmOn ? crm : null, projects: projectsOn ? projects : null, pulse: pulseOn ? pulse : null, crew: crewOn ? crew : null, ledger: ledgerOn ? ledger : null };
+  return {
+    crm: crmOn ? crm : null,
+    projects: projectsOn ? projects : null,
+    pulse: pulseOn ? pulse : null,
+    crew: crewOn ? crew : null,
+    ledger: ledgerOn ? ledger : null,
+  };
 }
 
 async function main(): Promise<void> {
@@ -136,7 +152,13 @@ async function main(): Promise<void> {
   );
 
   const writers = await findWriters(config, org);
-  const writable = [writers.crm && 'CRM', writers.projects && 'Projects', writers.pulse && 'Pulse', writers.crew && 'Crew', writers.ledger && 'Ledger'].filter((name): name is string => !!name);
+  const writable = [
+    writers.crm && 'CRM',
+    writers.projects && 'Projects',
+    writers.pulse && 'Pulse',
+    writers.crew && 'Crew',
+    writers.ledger && 'Ledger',
+  ].filter((name): name is string => !!name);
 
   const server = new McpServer(
     { name: 'kitstak', version: VERSION },
@@ -148,7 +170,9 @@ async function main(): Promise<void> {
         'Projects tools (projects_*) cover projects and tasks. ' +
         (writers.pulse ? 'Pulse tools (pulse_*) cover jobs, hours, costs and revenue. ' : '') +
         (writers.crew ? 'Crew tools (crew_*) cover people and the working schedule. ' : '') +
-        (writers.ledger ? 'Ledger tools (ledger_*) cover customers, vendors, accounts and invoice drafts; nothing is posted or sent. ' : '') +
+        (writers.ledger
+          ? 'Ledger tools (ledger_*) cover customers, vendors, accounts and invoice drafts; nothing is posted or sent. '
+          : '') +
         (writable.length > 0
           ? 'Write tools are dry runs unless dry_run is false: show the person the dry run, and save only after they agree. Check one record before a batch. These tools never delete a record: they cancel, archive or retire it. In the WMS app, a product with no stock and no history can still be deleted from its row menu; otherwise deactivate it.'
           : 'Nothing here can create or change data.'),

@@ -9,7 +9,16 @@ import { sql, type SQL } from 'drizzle-orm';
 import { crewUrls, resolveCrewAccess, type BridgeExecutor, type CrewRole } from '@kitstak/crew-bridge';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
-import { ROWS_PER_KIND, bestFirst, keywordsOf, label, matchesQuery, subtitleOf, text, type SearchSource } from '../context';
+import {
+  ROWS_PER_KIND,
+  bestFirst,
+  keywordsOf,
+  label,
+  matchesQuery,
+  subtitleOf,
+  text,
+  type SearchSource,
+} from '../context';
 
 const DESK_ROLES: readonly CrewRole[] = ['owner', 'admin', 'payroll', 'supervisor'];
 const ADMIN_ROLES: readonly CrewRole[] = ['owner', 'admin'];
@@ -17,7 +26,10 @@ const ADMIN_ROLES: readonly CrewRole[] = ['owner', 'admin'];
 type PersonRow = Record<string, unknown> & { readonly id: string };
 
 export const searchCrew: SearchSource = async (ctx) => {
-  const access = await resolveCrewAccess(ctx.db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId });
+  const access = await resolveCrewAccess(ctx.db as unknown as BridgeExecutor, {
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+  });
   if (access.role === 'none') return [];
   const urls = crewUrls(ctx.appUrl.crew);
   const root = ctx.appUrl.crew;

@@ -7,6 +7,11 @@ import { svc } from '../../_lib/route-helpers';
 export const runtime = 'nodejs';
 
 export const POST = withApi(
-  { permission: 'data:import', rateLimit: 'mutation', body: importMatchSchema, maxBodyBytes: 4 * 1024 * 1024 },
+  {
+    permission: 'data:import',
+    rateLimit: 'mutation',
+    body: importMatchSchema,
+    maxBodyBytes: 4 * 1024 * 1024,
+  },
   async (ctx) => matchImportKeys(svc(ctx), ctx.body),
 );

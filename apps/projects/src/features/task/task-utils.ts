@@ -221,11 +221,16 @@ export function datePatch(
   current: TaskDates,
   field: 'startDate' | 'dueDate',
   value: string | null,
-): { readonly patch: { startDate?: string | null; dueDate?: string | null }; readonly moved: 'startDate' | 'dueDate' | null } {
+): {
+  readonly patch: { startDate?: string | null; dueDate?: string | null };
+  readonly moved: 'startDate' | 'dueDate' | null;
+} {
   if (field === 'dueDate') {
-    if (!value || !current.startDate || current.startDate <= value) return { patch: { dueDate: value }, moved: null };
+    if (!value || !current.startDate || current.startDate <= value)
+      return { patch: { dueDate: value }, moved: null };
     return { patch: { dueDate: value, startDate: value }, moved: 'startDate' };
   }
-  if (!value || !current.dueDate || value <= current.dueDate) return { patch: { startDate: value }, moved: null };
+  if (!value || !current.dueDate || value <= current.dueDate)
+    return { patch: { startDate: value }, moved: null };
   return { patch: { startDate: value, dueDate: value }, moved: 'dueDate' };
 }

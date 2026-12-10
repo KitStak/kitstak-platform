@@ -24,7 +24,15 @@ export function Page({
   return (
     <div className={cn('mx-auto flex min-h-full w-full flex-col', PAGE_FRAME_MAX)} data-page-width={width}>
       <PageHeader {...header} />
-      <div className={cn('w-full min-w-0 flex-1 px-6 py-5', width === 'narrow' && 'max-w-[880px]', bodyClassName)}>{children}</div>
+      <div
+        className={cn(
+          'w-full min-w-0 flex-1 px-6 py-5',
+          width === 'narrow' && 'max-w-[880px]',
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }

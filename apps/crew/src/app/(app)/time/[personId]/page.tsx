@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
-import { PhasePage } from '@/features/phase/phase-page';
+import { TimeCardPage } from '@/features/clock/time-card-page';
 
 export const metadata: Metadata = { title: 'Time card' };
 
-export default async function Page({ params }: { readonly params: Promise<{ personId: string }> }) {
-  const { personId } = await params;
-  return <PhasePage id="time-person" path={`/time/${encodeURIComponent(personId)}`} />;
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  readonly params: Promise<{ personId: string }>;
+  readonly searchParams: Promise<{ week?: string | string[] }>;
+}) {
+  const [{ personId }, { week }] = await Promise.all([params, searchParams]);
+  return <TimeCardPage personId={personId} week={typeof week === 'string' ? week : null} />;
 }

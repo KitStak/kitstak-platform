@@ -122,26 +122,45 @@ export class LedgerLookup {
   vendors = () => this.list<LedgerVendor>('vendors.list');
 
   async account(wanted: string): Promise<LedgerAccount> {
-    return codedOf('account', (await this.accounts()).map((account) => ({ ...account, code: account.number })), wanted);
+    return codedOf(
+      'account',
+      (await this.accounts()).map((account) => ({ ...account, code: account.number })),
+      wanted,
+    );
   }
   async item(wanted: string): Promise<LedgerItem> {
     return codedOf('item', await this.items(), wanted);
   }
   async taxRate(wanted: string): Promise<LedgerTaxRate> {
-    return codedOf('tax rate', (await this.taxRates()).map((rate) => ({ ...rate, code: null })), wanted);
+    return codedOf(
+      'tax rate',
+      (await this.taxRates()).map((rate) => ({ ...rate, code: null })),
+      wanted,
+    );
   }
   async termsOf(wanted: string): Promise<LedgerTerms> {
-    return codedOf('terms', (await this.terms()).map((terms) => ({ ...terms, code: null })), wanted);
+    return codedOf(
+      'terms',
+      (await this.terms()).map((terms) => ({ ...terms, code: null })),
+      wanted,
+    );
   }
   async customer(wanted: string): Promise<LedgerCustomer> {
     return codedOf('customer', await this.customers(), wanted);
   }
   async vendor(wanted: string): Promise<LedgerVendor> {
-    return codedOf('vendor', (await this.vendors()).map((vendor) => ({ ...vendor, code: null })), wanted);
+    return codedOf(
+      'vendor',
+      (await this.vendors()).map((vendor) => ({ ...vendor, code: null })),
+      wanted,
+    );
   }
 
   /** `undefined` stays out of the request; `null` clears. */
-  async idOf(kind: 'account' | 'taxRate' | 'termsOf', wanted: string | null | undefined): Promise<string | null | undefined> {
+  async idOf(
+    kind: 'account' | 'taxRate' | 'termsOf',
+    wanted: string | null | undefined,
+  ): Promise<string | null | undefined> {
     return wanted === undefined || wanted === null ? wanted : (await this[kind](wanted)).id;
   }
 }
@@ -149,7 +168,13 @@ export class LedgerLookup {
 /* ---------------------------------------------------------------- values */
 
 export const addressArg = z
-  .object({ line1: z.string().max(200).optional(), city: z.string().max(120).optional(), state: z.string().max(120).optional(), postal_code: z.string().max(40).optional(), country: z.string().max(80).optional() })
+  .object({
+    line1: z.string().max(200).optional(),
+    city: z.string().max(120).optional(),
+    state: z.string().max(120).optional(),
+    postal_code: z.string().max(40).optional(),
+    country: z.string().max(80).optional(),
+  })
   .nullable()
   .optional()
   .describe('The whole address: what is not given is left empty. Null clears it.');
@@ -158,7 +183,11 @@ type AddressArg = z.infer<typeof addressArg>;
 export function addressOf(value: AddressArg): LedgerAddress | null | undefined {
   if (value === undefined || value === null) return value;
   const { state, postal_code, ...rest } = value;
-  return { ...rest, ...(state !== undefined && { region: state }), ...(postal_code !== undefined && { postalCode: postal_code }) };
+  return {
+    ...rest,
+    ...(state !== undefined && { region: state }),
+    ...(postal_code !== undefined && { postalCode: postal_code }),
+  };
 }
 
 /** Cents as text from Ledger, in dollars, exactly. */
@@ -172,17 +201,21 @@ export function dollarsText(cents: string): string {
 const DECIMAL_RE = /^-?\d{1,9}(?:\.\d{1,4})?$/;
 const QUANTITY_RE = /^-?\d{1,9}(?:\.\d{1,3})?$/;
 export function decimalText(value: string | number, what: string): string {
-  const text = (typeof value === 'number' ? String(value) : value.trim()).replace(/^(-?)\$/, '$1').replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1');
+  const text = (typeof value === 'number' ? String(value) : value.trim())
+    .replace(/^(-?)\$/, '$1')
+    .replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1');
   // Ledger keeps a quantity to 3 decimals and a price to 4.
   const quantity = what === 'quantity';
-  if (!(quantity ? QUANTITY_RE : DECIMAL_RE).test(text)) throw new Refusal(`Give the ${what} as a number with up to ${quantity ? 3 : 4} decimals, like 1.25.`);
+  if (!(quantity ? QUANTITY_RE : DECIMAL_RE).test(text))
+    throw new Refusal(`Give the ${what} as a number with up to ${quantity ? 3 : 4} decimals, like 1.25.`);
   return text;
 }
 
 /** 8.25 or "8.25%" as the text Ledger takes. */
 export function percentText(value: string | number): string {
   const text = (typeof value === 'number' ? String(value) : value.trim()).replace(/%$/, '').trim();
-  if (!/^\d{1,2}(?:\.\d{1,4})?$/.test(text)) throw new Refusal('Give the rate as a percent with up to 4 decimals, like 8.25.');
+  if (!/^\d{1,2}(?:\.\d{1,4})?$/.test(text))
+    throw new Refusal('Give the rate as a percent with up to 4 decimals, like 8.25.');
   return text;
 }
 

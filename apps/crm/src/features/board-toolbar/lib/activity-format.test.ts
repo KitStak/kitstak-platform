@@ -31,8 +31,12 @@ function entry(partial: Partial<ActivityDto>): ActivityDto {
 
 describe('activity format', () => {
   it('describes actions', () => {
-    expect(describeActivity(entry({ action: 'item.value_changed', columnKey: 'stage' }), columns)).toBe('changed Stage on');
-    expect(describeActivity(entry({ action: 'column.created', after: { title: 'Notes' } }), columns)).toBe('added a column “Notes”');
+    expect(describeActivity(entry({ action: 'item.value_changed', columnKey: 'stage' }), columns)).toBe(
+      'changed Stage on',
+    );
+    expect(describeActivity(entry({ action: 'column.created', after: { title: 'Notes' } }), columns)).toBe(
+      'added a column “Notes”',
+    );
     expect(describeActivity(entry({ action: 'weird.thing_done' }), columns)).toBe('weird thing done');
     expect(shouldShowValues(entry({ action: 'item.renamed' }))).toBe(true);
     expect(shouldShowValues(entry({ action: 'item.created' }))).toBe(false);

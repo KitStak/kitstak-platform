@@ -6,10 +6,7 @@ export const metadata: Metadata = { title: 'Forgot password' };
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthFrame
-      title="Forgot password?"
-      description="We'll email you a link to choose a new password."
-    >
+    <AuthFrame title="Forgot password?" description="We'll email you a link to choose a new password.">
       <ForgotPasswordForm />
     </AuthFrame>
   );

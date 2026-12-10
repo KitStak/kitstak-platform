@@ -10,7 +10,11 @@ const person = (userId: string, orgRole: OrgRole, explicit?: string) => ({
   userId,
   name: userId,
   orgRole,
-  access: resolveRole({ explicit: explicit ? { role: explicit, siteIds: null } : null, orgRole, defaultMemberRole: 'none' }),
+  access: resolveRole({
+    explicit: explicit ? { role: explicit, siteIds: null } : null,
+    orgRole,
+    defaultMemberRole: 'none',
+  }),
 });
 
 describe('claim step (SPEC 3.1)', () => {
@@ -38,13 +42,36 @@ describe('claim step (SPEC 3.1)', () => {
 
 describe('setup checklist (SPEC 9)', () => {
   it('shows four steps without Pulse and five with it, in order', () => {
-    expect(setupChecklist(null).map((step) => step.key)).toEqual(['crew_people', 'crew_schedule', 'crew_kiosk', 'crew_approve']);
-    const withPulse = setupChecklist({ crew_people: true, crew_schedule: false, crew_kiosk: false, crew_approve: false, crew_connect: false });
-    expect(withPulse.map((step) => step.title)).toEqual(['Add your people', 'Publish your first week', 'Set up the time clock', 'Approve a week of hours', 'Send hours to Pulse']);
+    expect(setupChecklist(null).map((step) => step.key)).toEqual([
+      'crew_people',
+      'crew_schedule',
+      'crew_kiosk',
+      'crew_approve',
+    ]);
+    const withPulse = setupChecklist({
+      crew_people: true,
+      crew_schedule: false,
+      crew_kiosk: false,
+      crew_approve: false,
+      crew_connect: false,
+    });
+    expect(withPulse.map((step) => step.title)).toEqual([
+      'Add your people',
+      'Publish your first week',
+      'Set up the time clock',
+      'Approve a week of hours',
+      'Send hours to Pulse',
+    ]);
   });
 
   it('marks done steps and steps that wait for another', () => {
-    const steps = setupChecklist({ crew_people: true, crew_schedule: false, crew_kiosk: false, crew_approve: false, crew_connect: null });
+    const steps = setupChecklist({
+      crew_people: true,
+      crew_schedule: false,
+      crew_kiosk: false,
+      crew_approve: false,
+      crew_connect: null,
+    });
     expect(steps.find((step) => step.key === 'crew_people')).toMatchObject({ done: true, waiting: false });
     expect(steps.find((step) => step.key === 'crew_schedule')).toMatchObject({ done: false, waiting: false });
     expect(steps.find((step) => step.key === 'crew_approve')).toMatchObject({ done: false, waiting: true });

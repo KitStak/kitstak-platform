@@ -7,7 +7,11 @@ import { formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { LedgerMark } from '@/features/shell/logo';
 
-export const metadata: Metadata = { title: 'Invoice', robots: { index: false, follow: false, nocache: true }, referrer: 'no-referrer' };
+export const metadata: Metadata = {
+  title: 'Invoice',
+  robots: { index: false, follow: false, nocache: true },
+  referrer: 'no-referrer',
+};
 
 function Missing({ title, text }: { readonly title: string; readonly text: string }) {
   return (
@@ -20,14 +24,25 @@ function Missing({ title, text }: { readonly title: string; readonly text: strin
 }
 
 /** Public invoice page (SPEC 4.5.8): no login, no shell, only the one invoice the link names, with its PDF. */
-export default async function PublicInvoicePage({ params }: { readonly params: Promise<{ readonly token: string }> }) {
+export default async function PublicInvoicePage({
+  params,
+}: {
+  readonly params: Promise<{ readonly token: string }>;
+}) {
   const { token } = await params;
-  const allowed = allowRequest(`public:${clientAddress(await headers())}`, PUBLIC_LIMIT.max, PUBLIC_LIMIT.windowMs);
+  const allowed = allowRequest(
+    `public:${clientAddress(await headers())}`,
+    PUBLIC_LIMIT.max,
+    PUBLIC_LIMIT.windowMs,
+  );
   const found = allowed ? await openPublicInvoice(token, 'page') : null;
   const invoice = found?.view;
   return (
     <main className="flex min-h-dvh justify-center bg-app px-4 py-8 sm:py-12">
-      <div className="w-full max-w-2xl rounded-2xl border border-border-subtle bg-panel p-6 shadow-sm sm:p-8" data-testid="public-invoice">
+      <div
+        className="w-full max-w-2xl rounded-2xl border border-border-subtle bg-panel p-6 shadow-sm sm:p-8"
+        data-testid="public-invoice"
+      >
         {!allowed ? (
           <Missing title="Too many tries" text="Wait a few minutes, then open the link again." />
         ) : invoice ? (
@@ -49,7 +64,10 @@ export default async function PublicInvoicePage({ params }: { readonly params: P
               </a>
             </div>
             {invoice.status === 'void' ? (
-              <p className="mt-4 rounded-md border border-border-input bg-muted px-3 py-2 text-sm font-medium text-fg" data-testid="public-void">
+              <p
+                className="mt-4 rounded-md border border-border-input bg-muted px-3 py-2 text-sm font-medium text-fg"
+                data-testid="public-void"
+              >
                 This {invoice.kind === 'invoice' ? 'invoice' : 'credit note'} is void. Nothing is owed on it.
               </p>
             ) : null}
@@ -91,18 +109,52 @@ export default async function PublicInvoicePage({ params }: { readonly params: P
                   <tr key={index} className="border-b border-border-subtle align-top">
                     <td className="py-2 pr-3">
                       {line.description}
-                      {line.rateMillionths !== null ? <span className="block text-xs text-fg-muted">Tax {ratePercent(line.rateMillionths)}</span> : null}
+                      {line.rateMillionths !== null ? (
+                        <span className="block text-xs text-fg-muted">
+                          Tax {ratePercent(line.rateMillionths)}
+                        </span>
+                      ) : null}
+                      {line.inDispute ? (
+                        <span className="mt-1 block text-xs font-semibold text-danger-text">In dispute</span>
+                      ) : null}
                     </td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{line.quantity ? quantityText(line.quantity) : ''}</td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{line.unitPrice ? priceText(line.unitPrice) : ''}</td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{formatCents(line.amountCents, invoice.currency)}</td>
+                    <td className="py-2 pl-3 text-right tabular-nums">
+                      {line.quantity ? quantityText(line.quantity) : ''}
+                    </td>
+                    <td className="py-2 pl-3 text-right tabular-nums">
+                      {line.unitPrice ? priceText(line.unitPrice) : ''}
+                    </td>
+                    <td className="py-2 pl-3 text-right tabular-nums">
+                      {formatCents(line.amountCents, invoice.currency)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <dl className="mt-4 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-              <dt className="text-fg-secondary">Subtotal</dt>
-              <dd className="text-right tabular-nums">{formatCents(invoice.subtotalCents, invoice.currency)}</dd>
+              {invoice.discount ? (
+                <>
+                  <dt className="text-fg-secondary">Subtotal</dt>
+                  <dd className="text-right tabular-nums">
+                    {formatCents(invoice.discount.itemsSubtotalCents, invoice.currency)}
+                  </dd>
+                  <dt className="text-fg-secondary">{invoice.discount.label}</dt>
+                  <dd className="text-right tabular-nums" data-testid="discount-row">
+                    {formatCents(invoice.discount.amountCents, invoice.currency)}
+                  </dd>
+                  <dt className="text-fg-secondary">Subtotal after discount</dt>
+                  <dd className="text-right tabular-nums">
+                    {formatCents(invoice.subtotalCents, invoice.currency)}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-fg-secondary">Subtotal</dt>
+                  <dd className="text-right tabular-nums">
+                    {formatCents(invoice.subtotalCents, invoice.currency)}
+                  </dd>
+                </>
+              )}
               {invoice.taxByRate.map((rate) => (
                 <div key={rate.taxRateId} className="contents">
                   <dt className="text-fg-secondary">{rate.name}</dt>
@@ -110,11 +162,15 @@ export default async function PublicInvoicePage({ params }: { readonly params: P
                 </div>
               ))}
               <dt className="font-semibold text-fg">Total</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</dd>
+              <dd className="text-right font-semibold tabular-nums">
+                {formatCents(invoice.totalCents, invoice.currency)}
+              </dd>
               {invoice.kind === 'invoice' && invoice.status !== 'void' ? (
                 <>
                   <dt className="text-fg-secondary">Paid so far</dt>
-                  <dd className="text-right tabular-nums">{formatCents(invoice.paidCents, invoice.currency)}</dd>
+                  <dd className="text-right tabular-nums">
+                    {formatCents(invoice.paidCents, invoice.currency)}
+                  </dd>
                   <dt className="font-semibold text-fg">Still to pay</dt>
                   <dd className="text-right font-semibold tabular-nums" data-testid="public-balance">
                     {formatCents(invoice.balanceCents, invoice.currency)}
@@ -132,7 +188,10 @@ export default async function PublicInvoicePage({ params }: { readonly params: P
             <p className="mt-8 text-xs text-fg-muted">Sent with KitStak Ledger.</p>
           </>
         ) : (
-          <Missing title="This link does not open an invoice" text="It may have expired or been replaced. Ask the company that sent it for a new link." />
+          <Missing
+            title="This link does not open an invoice"
+            text="It may have expired or been replaced. Ask the company that sent it for a new link."
+          />
         )}
       </div>
     </main>

@@ -173,11 +173,14 @@ async function takeTenantSlot(holder: GateHolder, deadline: number): Promise<() 
       clearTimeout(timer);
       resolve(release);
     };
-    const timer = setTimeout(() => {
-      const at = holder.tenantQueue.indexOf(grant);
-      if (at >= 0) holder.tenantQueue.splice(at, 1);
-      reject(busyError());
-    }, Math.max(0, deadline - Date.now()));
+    const timer = setTimeout(
+      () => {
+        const at = holder.tenantQueue.indexOf(grant);
+        if (at >= 0) holder.tenantQueue.splice(at, 1);
+        reject(busyError());
+      },
+      Math.max(0, deadline - Date.now()),
+    );
     holder.tenantQueue.push(grant);
   });
 }

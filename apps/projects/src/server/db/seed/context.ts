@@ -46,7 +46,14 @@ export async function seedContext(orgSlug: string, email: string): Promise<Domai
     .from(member)
     .where(and(eq(member.organizationId, org.id), eq(member.userId, actor.id)));
   if (!membership) throw new Error(`Seed: ${email} is not a member of ${orgSlug}.`);
-  return { orgId: org.id, orgSlug: org.slug, userId: actor.id, userName: actor.name, orgRole: 'owner', actorKind: 'user' };
+  return {
+    orgId: org.id,
+    orgSlug: org.slug,
+    userId: actor.id,
+    userName: actor.name,
+    orgRole: 'owner',
+    actorKind: 'user',
+  };
 }
 
 export async function closeSeed(): Promise<void> {

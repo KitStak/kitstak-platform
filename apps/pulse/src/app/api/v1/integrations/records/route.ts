@@ -18,7 +18,12 @@ export const GET = apiRoute(async ({ ctx, searchParams }) => {
     const cut = part.indexOf(':');
     const type = part.slice(0, cut) as LinkTargetType;
     const id = part.slice(cut + 1).trim();
-    if (cut < 1 || !(LINK_TARGET_TYPES as readonly string[]).includes(type) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw invalid('Each target is a record type and an id, like crm_deal:1234.');
+    if (
+      cut < 1 ||
+      !(LINK_TARGET_TYPES as readonly string[]).includes(type) ||
+      !/^[A-Za-z0-9_-]{1,64}$/.test(id)
+    )
+      throw invalid('Each target is a record type and an id, like crm_deal:1234.');
     targets.push({ type, id });
   }
   return resolveRecords(ctx, targets);

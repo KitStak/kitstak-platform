@@ -6,10 +6,34 @@
  */
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, Copy, EyeOff, GitBranch, GripVertical, Monitor, Plus, Share2, Smartphone } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  EyeOff,
+  GitBranch,
+  GripVertical,
+  Monitor,
+  Plus,
+  Share2,
+  Smartphone,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -62,7 +86,19 @@ function builderFields(settings: FormSettings): Record<string, unknown> {
   return Object.fromEntries(Object.entries(settings).filter(([key]) => !owned.has(key)));
 }
 
-const NEW_FIELD_TYPES: readonly ColumnType[] = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'status', 'dropdown', 'checkbox', 'rating', 'link'];
+const NEW_FIELD_TYPES: readonly ColumnType[] = [
+  'text',
+  'long_text',
+  'email',
+  'phone',
+  'number',
+  'date',
+  'status',
+  'dropdown',
+  'checkbox',
+  'rating',
+  'link',
+];
 
 function OutlineRow({
   question,
@@ -75,9 +111,15 @@ function OutlineRow({
   readonly selected: boolean;
   readonly onSelect: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: question.columnKey });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: question.columnKey,
+  });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn(isDragging && 'relative z-[var(--z-raised)]')}>
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(isDragging && 'relative z-[var(--z-raised)]')}
+    >
       <div
         className={cn(
           'group flex h-9 items-center gap-1.5 rounded-md pr-2 pl-1 text-sm transition-colors duration-[var(--duration-fast)]',
@@ -85,14 +127,37 @@ function OutlineRow({
           isDragging && 'bg-raised shadow-md',
         )}
       >
-        <button type="button" aria-label={`Reorder ${question.label || column.title}`} className="inline-flex size-6 cursor-grab items-center justify-center rounded-xs text-icon opacity-50 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing" {...attributes} {...listeners}>
+        <button
+          type="button"
+          aria-label={`Reorder ${question.label || column.title}`}
+          className="inline-flex size-6 cursor-grab items-center justify-center rounded-xs text-icon opacity-50 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
           <GripVertical aria-hidden className="size-3.5" />
         </button>
-        <button type="button" onClick={onSelect} aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none" data-testid="form-outline-item">
-          <ColumnTypeIcon type={column.type === 'name' ? 'text' : column.type} className={cn('size-4', selected && 'text-primary-text')} />
-          <span className={cn('min-w-0 flex-1 truncate', question.hidden && 'text-fg-muted line-through')}>{question.label || column.title}</span>
-          {question.required || question.columnKey === NAME_QUESTION_KEY ? <span className="text-danger-text" aria-label="required">*</span> : null}
-          {question.condition ? <GitBranch aria-label="Conditional" className="size-3.5 shrink-0 text-icon" /> : null}
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-pressed={selected}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none"
+          data-testid="form-outline-item"
+        >
+          <ColumnTypeIcon
+            type={column.type === 'name' ? 'text' : column.type}
+            className={cn('size-4', selected && 'text-primary-text')}
+          />
+          <span className={cn('min-w-0 flex-1 truncate', question.hidden && 'text-fg-muted line-through')}>
+            {question.label || column.title}
+          </span>
+          {question.required || question.columnKey === NAME_QUESTION_KEY ? (
+            <span className="text-danger-text" aria-label="required">
+              *
+            </span>
+          ) : null}
+          {question.condition ? (
+            <GitBranch aria-label="Conditional" className="size-3.5 shrink-0 text-icon" />
+          ) : null}
           {question.hidden ? <EyeOff aria-label="Hidden" className="size-3.5 shrink-0 text-icon" /> : null}
         </button>
       </div>
@@ -100,21 +165,43 @@ function OutlineRow({
   );
 }
 
-function SharePopover({ view, settings, boardId }: { readonly view: ViewDto; readonly settings: FormSettings; readonly boardId: string }) {
+function SharePopover({
+  view,
+  settings,
+  boardId,
+}: {
+  readonly view: ViewDto;
+  readonly settings: FormSettings;
+  readonly boardId: string;
+}) {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'link' | 'embed' | null>(null);
-  const url = settings.token && typeof window !== 'undefined' ? `${window.location.origin}/forms/${settings.token}` : null;
-  const embed = url ? `<iframe src="${url}" width="100%" height="900" style="border:0" title="${settings.title.replaceAll('"', '')}"></iframe>` : '';
+  const url =
+    settings.token && typeof window !== 'undefined'
+      ? `${window.location.origin}/forms/${settings.token}`
+      : null;
+  const embed = url
+    ? `<iframe src="${url}" width="100%" height="900" style="border:0" title="${settings.title.replaceAll('"', '')}"></iframe>`
+    : '';
   const publish = async (published: boolean) => {
     setBusy(true);
     try {
-      const next = await apiRequest<ViewDto>(`/board-forms/${view.id}/publish`, { method: 'POST', orgId, body: { published } });
+      const next = await apiRequest<ViewDto>(`/board-forms/${view.id}/publish`, {
+        method: 'POST',
+        orgId,
+        body: { published },
+      });
       queryClient.setQueryData<BoardPayloadDto>(queryKeys.boardPayload(orgId, boardId), (payload) =>
-        payload ? { ...payload, views: payload.views.map((entry) => (entry.id === next.id ? next : entry)) } : payload,
+        payload
+          ? { ...payload, views: payload.views.map((entry) => (entry.id === next.id ? next : entry)) }
+          : payload,
       );
-      toast.success(published ? 'Form published' : 'Form unpublished', published ? 'Anyone with the link can respond.' : 'The link stops accepting responses.');
+      toast.success(
+        published ? 'Form published' : 'Form unpublished',
+        published ? 'Anyone with the link can respond.' : 'The link stops accepting responses.',
+      );
     } catch (error) {
       toastError(error, published ? "Couldn't publish the form" : "Couldn't unpublish the form");
     } finally {
@@ -146,19 +233,42 @@ function SharePopover({ view, settings, boardId }: { readonly view: ViewDto; rea
           {settings.published && url ? (
             <>
               <div className="flex items-center gap-2">
-                <Input size="sm" readOnly value={url} aria-label="Form link" data-testid="form-link" onFocus={(event) => event.currentTarget.select()} />
-                <Button size="sm" variant="secondary" leadingIcon={copied === 'link' ? <Check aria-hidden /> : <Copy aria-hidden />} onClick={() => copy('link', url)}>
+                <Input
+                  size="sm"
+                  readOnly
+                  value={url}
+                  aria-label="Form link"
+                  data-testid="form-link"
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leadingIcon={copied === 'link' ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  onClick={() => copy('link', url)}
+                >
                   {copied === 'link' ? 'Copied' : 'Copy'}
                 </Button>
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-semibold text-fg-muted ">Embed</span>
-                <Textarea readOnly rows={3} value={embed} aria-label="Embed code" className="font-mono text-xs" />
+                <Textarea
+                  readOnly
+                  rows={3}
+                  value={embed}
+                  aria-label="Embed code"
+                  className="font-mono text-xs"
+                />
                 <Button size="xs" variant="ghost" className="self-end" onClick={() => copy('embed', embed)}>
                   {copied === 'embed' ? 'Copied' : 'Copy embed code'}
                 </Button>
               </div>
-              <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-fg-link hover:underline">
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-fg-link hover:underline"
+              >
                 Open the live form ↗
               </a>
             </>
@@ -200,23 +310,54 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
   const [tab, setTab] = useState<Tab>('build');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [selected, setSelected] = useState<string>(NAME_QUESTION_KEY);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
-  const formColumns = useMemo(() => columns.map((column) => ({ key: column.key, title: column.title, type: column.type, settings: column.settings })), [columns]);
+  const formColumns = useMemo(
+    () =>
+      columns.map((column) => ({
+        key: column.key,
+        title: column.title,
+        type: column.type,
+        settings: column.settings,
+      })),
+    [columns],
+  );
   const boardName = board?.name;
   const formConfig = view.config.form;
-  const settings = useMemo(() => parseFormSettings(formConfig, formColumns, boardName ? `${boardName} intake` : ''), [formConfig, formColumns, boardName]);
-  const publicForm = useMemo(() => toPublicForm({ ...settings, questions: settings.questions.map((question) => ({ ...question, hidden: false, condition: null })) }, formColumns, todayIso()), [settings, formColumns]);
+  const settings = useMemo(
+    () => parseFormSettings(formConfig, formColumns, boardName ? `${boardName} intake` : ''),
+    [formConfig, formColumns, boardName],
+  );
+  const publicForm = useMemo(
+    () =>
+      toPublicForm(
+        {
+          ...settings,
+          questions: settings.questions.map((question) => ({ ...question, hidden: false, condition: null })),
+        },
+        formColumns,
+        todayIso(),
+      ),
+    [settings, formColumns],
+  );
   const columnByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
   const used = new Set(settings.questions.map((question) => question.columnKey));
   const available = columns.filter((column) => isFormColumn(column) && !used.has(column.key));
-  const selectedQuestion = settings.questions.find((question) => question.columnKey === selected) ?? settings.questions[0];
+  const selectedQuestion =
+    settings.questions.find((question) => question.columnKey === selected) ?? settings.questions[0];
   const selectedColumn = selectedQuestion ? columnByKey.get(selectedQuestion.columnKey) : undefined;
 
   // Only send what the builder owns; token / published / responseCount stay server-owned.
   const update = (patch: Partial<FormSettings>) => save(builderFields({ ...settings, ...patch }));
   const updateQuestion = (columnKey: string, patch: Partial<FormQuestion>) =>
-    update({ questions: settings.questions.map((question) => (question.columnKey === columnKey ? { ...question, ...patch } : question)) });
+    update({
+      questions: settings.questions.map((question) =>
+        question.columnKey === columnKey ? { ...question, ...patch } : question,
+      ),
+    });
   const addQuestion = (columnKey: string) => {
     update({ questions: [...settings.questions, { columnKey, required: false, hidden: false }] });
     setSelected(columnKey);
@@ -230,20 +371,32 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
     update({ questions: arrayMove([...settings.questions], from, to) });
   };
 
-  if (model.query.isError && !model.query.data) return <ViewError onRetry={() => void model.query.refetch()} what="the form" />;
+  if (model.query.isError && !model.query.data)
+    return <ViewError onRetry={() => void model.query.refetch()} what="the form" />;
   if (!model.query.data) return <FormSkeleton />;
 
   const addMenu = (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />} disabled={!canEdit} className="w-full justify-start" data-testid="form-add-question">
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={<Plus aria-hidden />}
+          disabled={!canEdit}
+          className="w-full justify-start"
+          data-testid="form-add-question"
+        >
           Add question
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
         {available.length ? <DropdownMenuLabel>From board columns</DropdownMenuLabel> : null}
         {available.map((column) => (
-          <DropdownMenuItem key={column.key} icon={<ColumnTypeIcon type={column.type} />} onSelect={() => addQuestion(column.key)}>
+          <DropdownMenuItem
+            key={column.key}
+            icon={<ColumnTypeIcon type={column.type} />}
+            onSelect={() => addQuestion(column.key)}
+          >
             {column.title}
           </DropdownMenuItem>
         ))}
@@ -286,7 +439,9 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
       }}
       className={cn(
         'relative -m-3 cursor-pointer rounded-lg p-3 outline-none transition-[box-shadow,background-color] duration-[var(--duration-fast)]',
-        selected === question.key ? 'shadow-[0_0_0_2px_var(--primary)]' : 'hover:bg-muted hover:shadow-[0_0_0_1px_var(--border-default)]',
+        selected === question.key
+          ? 'shadow-[0_0_0_2px_var(--primary)]'
+          : 'hover:bg-muted hover:shadow-[0_0_0_1px_var(--border-default)]',
         'focus-visible:shadow-[0_0_0_2px_var(--focus-ring)]',
         settings.questions.find((entry) => entry.columnKey === question.key)?.hidden && 'opacity-50',
       )}
@@ -310,20 +465,8 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
             { value: 'settings', label: 'Settings' },
           ]}
         />
-        {settings.published ? (
-          <Badge tone="success">
-            Live
-          </Badge>
-        ) : (
-          <Badge tone="neutral">
-            Draft
-          </Badge>
-        )}
-        {settings.closed ? (
-          <Badge tone="warning">
-            Closed
-          </Badge>
-        ) : null}
+        {settings.published ? <Badge tone="success">Live</Badge> : <Badge tone="neutral">Draft</Badge>}
+        {settings.closed ? <Badge tone="warning">Closed</Badge> : null}
         <span className="flex-1" />
         <ToggleGroup
           size="sm"
@@ -338,14 +481,23 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
         {canEdit ? <SharePopover view={view} settings={settings} boardId={boardId} /> : null}
       </div>
       <div className="flex min-h-0 flex-1 overflow-hidden max-[900px]:flex-col max-[900px]:overflow-y-auto">
-        <aside aria-label="Questions" className="flex w-[260px] shrink-0 flex-col border-r border-border-subtle bg-panel max-[900px]:w-full max-[900px]:border-r-0 max-[900px]:border-b">
+        <aside
+          aria-label="Questions"
+          className="flex w-[260px] shrink-0 flex-col border-r border-border-subtle bg-panel max-[900px]:w-full max-[900px]:border-r-0 max-[900px]:border-b"
+        >
           <div className="flex h-10 items-center justify-between px-4">
             <h3 className="text-xs font-semibold text-fg-muted ">Questions</h3>
             <span className="text-xs text-fg-muted tabular-nums">{settings.questions.length}</span>
           </div>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={settings.questions.map((question) => question.columnKey)} strategy={verticalListSortingStrategy}>
-              <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 max-[900px]:max-h-56" data-testid="form-outline">
+            <SortableContext
+              items={settings.questions.map((question) => question.columnKey)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ul
+                className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 max-[900px]:max-h-56"
+                data-testid="form-outline"
+              >
                 {settings.questions.map((question) => {
                   const column = columnByKey.get(question.columnKey);
                   return column ? (
@@ -366,8 +518,16 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
           </DndContext>
           <div className="border-t border-border-subtle p-2">{addMenu}</div>
         </aside>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-sunken px-6 py-8 max-[900px]:flex-none max-[900px]:overflow-visible max-[480px]:px-3 max-[480px]:py-4" data-testid="form-canvas">
-          <div className={cn('mx-auto transition-[max-width] duration-[var(--duration-slow)] ease-out', device === 'mobile' ? 'max-w-[390px]' : 'max-w-[680px]')}>
+        <div
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-sunken px-6 py-8 max-[900px]:flex-none max-[900px]:overflow-visible max-[480px]:px-3 max-[480px]:py-4"
+          data-testid="form-canvas"
+        >
+          <div
+            className={cn(
+              'mx-auto transition-[max-width] duration-[var(--duration-slow)] ease-out',
+              device === 'mobile' ? 'max-w-[390px]' : 'max-w-[680px]',
+            )}
+          >
             <PublicForm
               form={publicForm}
               preview
@@ -398,7 +558,10 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
             />
           </div>
         </div>
-        <aside aria-label={tab === 'build' ? 'Question settings' : tab === 'design' ? 'Design' : 'Form settings'} className="w-[320px] shrink-0 overflow-y-auto max-[900px]:overflow-visible border-l border-border-subtle bg-panel p-4 max-[900px]:w-full max-[900px]:border-t max-[900px]:border-l-0">
+        <aside
+          aria-label={tab === 'build' ? 'Question settings' : tab === 'design' ? 'Design' : 'Form settings'}
+          className="w-[320px] shrink-0 overflow-y-auto max-[900px]:overflow-visible border-l border-border-subtle bg-panel p-4 max-[900px]:w-full max-[900px]:border-t max-[900px]:border-l-0"
+        >
           {!canEdit ? (
             <p className="text-sm text-fg-muted">You can view this form but not edit it.</p>
           ) : tab === 'design' ? (
@@ -414,7 +577,11 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
               columns={columns}
               onChange={(patch) => updateQuestion(selectedQuestion.columnKey, patch)}
               onRemove={() => {
-                update({ questions: settings.questions.filter((question) => question.columnKey !== selectedQuestion.columnKey) });
+                update({
+                  questions: settings.questions.filter(
+                    (question) => question.columnKey !== selectedQuestion.columnKey,
+                  ),
+                });
                 setSelected(NAME_QUESTION_KEY);
               }}
             />

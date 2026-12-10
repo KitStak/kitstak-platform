@@ -14,7 +14,7 @@ export type ReasonDirection = (typeof REASON_DIRECTIONS)[number];
 
 const DECREASE_RE =
   /\b(missing|lost|loss|damaged?|broken|stolen|theft|expired?|scrap(ped)?|shrink(age)?|destroy(ed)?|write[- ]?off|disposed?|spoil(ed|age)?|sample[sd]? (out|used)|consumed)\b/i;
-const INCREASE_RE = /\b(found|surplus|extra|overage|excess|returned to stock)\b/i;
+const INCREASE_RE = /\b(found|surplus|extra|overage|excess|returned to stock|opening (balance|stock))\b/i;
 
 /** Direction from an explicit meta value, else from the name, else "both". */
 export function reasonDirection(
@@ -34,6 +34,19 @@ export function reasonAllows(direction: ReasonDirection, delta: number | null | 
   if (direction === 'both' || delta === null || delta === undefined || delta === 0 || Number.isNaN(delta))
     return true;
   return direction === 'increase' ? delta > 0 : delta < 0;
+}
+
+/**
+ * The change to filter reasons by. Add and Remove always go one way, so their reasons follow the
+ * mode even before a quantity is typed; Adjust follows the typed change.
+ */
+export function reasonFilterDelta(
+  mode: 'add' | 'remove' | 'adjust',
+  delta: number | null | undefined,
+): number | null {
+  if (mode === 'remove') return -1;
+  if (mode === 'add') return 1;
+  return delta ?? null;
 }
 
 /** Message for a reason used the wrong way. */

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { RETURN_SOURCES, RETURN_STATUSES, type ReturnStatus } from '@/lib/enums';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
+import { can } from '@/server/auth/permissions';
 import type { Scope } from '@/server/auth/scope';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
@@ -30,6 +31,17 @@ export const RETURN_PERMISSIONS = {
   /** Receiving at the Return Station posts inventory: dedicated key (viewers lack it). REQ-1. */
   receive: 'inventory.return_station.receive_return',
 } as const;
+
+/** Key that saves the Return Process settings (`PUT /api/company/return-rules`). */
+export const RETURN_SETTINGS_PERMISSION = 'settings.data_setup.view';
+
+/**
+ * "Receive anyway" on a pack type mismatch (Return Process › Pack type match): allowed for whoever
+ * can receive returns or change the Return Process settings, so nobody has to turn the
+ * company-wide rule off for one receipt.
+ */
+export const canOverridePackType = (auth: AuthContext): boolean =>
+  can(auth, RETURN_PERMISSIONS.receive) || can(auth, RETURN_SETTINGS_PERMISSION);
 
 /** Domain ctx carrying the caller's full scope (cross-scope -> 404). */
 export type ScopedCtx = DomainCtx & { readonly scope: Scope };
@@ -116,6 +128,8 @@ export interface ReturnDetail {
   readonly customerName: string | null;
   readonly fromCountry: string | null;
   readonly note: string | null;
+  /** Restock flag set at Create RMA (F-26): the Return Station starts items as Restock when true, Quarantine when false. */
+  readonly restock: boolean;
   readonly createdAt: string;
   readonly createdByName: string;
   readonly createdByEmail: string | null;
@@ -314,6 +328,7 @@ export async function getReturnDetail(db: AppDb, scope: Scope, id: string): Prom
     customerName: ro.customerName ?? so?.customerName ?? null,
     fromCountry: ro.fromCountry,
     note: ro.note,
+    restock: ro.restock !== false,
     createdAt: ro.createdAt,
     createdByName: creator?.name ?? 'System',
     createdByEmail: creator?.email ?? null,
@@ -642,52 +657,32 @@ export function splitTracking(value: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
-/** A typed RMA code. Only asked for when Settings › Auto code generation keeps RMA codes manual. */
+/** Longest RMA code a person can type at Create RMA. */
+export const RMA_CODE_MAX = 40;
+/** Letters and numbers, then also `. _ - / #` (scannable: no spaces). */
+const RMA_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/#]*$/;
+
+/**
+ * A custom RMA code typed at Create RMA (F-26), e.g. the client's own return number. Blank means
+ * the next code from the RMA sequence. Unique per client, in any letter case.
+ */
 export const rmaCodeSchema = z
   .string()
   .trim()
-  .max(50, 'Use at most 50 characters')
-  .regex(/^[A-Za-z0-9._\-/]*$/, 'Use letters, numbers, dots, dashes or slashes')
-  .nullish();
-
-/** `{ code }` for the RMA forms: null when RMA codes are kept manual (the form then asks for one). */
-export async function nextRmaCode(db: AppDb): Promise<string | null> {
-  return await sequences.suggest(db, 'rma');
-}
-
-/**
- * The code a new RMA is saved with: the typed one (must be unique), else the next automatic one.
- * When RMA codes are kept manual a person must type one; `system` (imports, channel sync) still
- * takes the next automatic code, since nobody is there to type it.
- */
-export async function rmaCodeFor(
-  tx: AppDb,
-  typed: string | null | undefined,
-  opts: { readonly system?: boolean } = {},
-): Promise<string> {
-  const code = typed?.trim();
-  if (code) {
-    const taken = (
-      await tx
-        .select({ id: schema.returnOrders.id })
-        .from(schema.returnOrders)
-        .where(sql`lower(${schema.returnOrders.rmaCode}) = lower(${code})`)
-        .limit(1)
-    )[0];
-    if (taken)
-      throw validationError(`RMA code ${code} is already used`, {
-        rmaCode: [`RMA code ${code} is already used`],
-      });
-    await sequences.consumeIfSuggested(tx, 'rma', code);
-    return code;
-  }
-  if (opts.system || (await sequences.autoGenerates(tx, 'rma'))) return await sequences.next(tx, 'rma');
-  throw validationError('Enter an RMA code', { rmaCode: ['Enter an RMA code'] });
-}
+  .max(RMA_CODE_MAX, `At most ${RMA_CODE_MAX} characters`)
+  .refine((v) => v === '' || RMA_CODE_PATTERN.test(v), {
+    message: 'Use letters, numbers and . _ - / # only (no spaces)',
+  });
 
 export const createRmaSchema = z.object({
-  rmaCode: rmaCodeSchema,
   shipmentOrderId: idSchema,
+  /** Custom RMA code (F-26); blank or missing = auto generated. */
+  rmaCode: rmaCodeSchema.nullish(),
+  /**
+   * Restock flag (F-26): whether the returned items go back to stock. The Return Station starts
+   * each item as Restock when true (the default) or Quarantine when false.
+   */
+  restock: z.boolean().default(true),
   lines: z
     .array(
       z.object({
@@ -704,7 +699,10 @@ export const createRmaSchema = z.object({
   /** Return info recorded without buying a label (customer-supplied or marketplace label). Ignored when `label` is set. */
   returnInfo: returnInfoSchema.nullish(),
 });
-export type CreateRmaInput = z.output<typeof createRmaSchema>;
+/** Parsed Create RMA body; `restock` may be left out by internal callers (imports): it means true. */
+export type CreateRmaInput = Omit<z.output<typeof createRmaSchema>, 'restock'> & {
+  readonly restock?: boolean;
+};
 
 export interface CreateRmaResult {
   readonly id: string;
@@ -842,6 +840,56 @@ export async function recordReturnShippingCost(
   });
 }
 
+/** True when the client already has an RMA with this code (any letter case). */
+export async function rmaCodeTaken(tx: AppDb, clientId: string, code: string): Promise<boolean> {
+  const hit = await dbGet<{ id: string }>(
+    tx,
+    sql`SELECT id FROM return_orders WHERE client_id = ${clientId} AND lower(rma_code) = lower(${code}) LIMIT 1`,
+  );
+  return Boolean(hit);
+}
+
+/**
+ * The next code of the RMA sequence that the client does not already use. A typed custom code
+ * can match a future sequence code (RMA000123), so a taken one is skipped instead of failing.
+ */
+export async function nextRmaCode(tx: AppDb, clientId: string): Promise<string> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const code = await sequences.next(tx, 'rma');
+    if (!(await rmaCodeTaken(tx, clientId, code))) return code;
+  }
+  throw new DomainError(
+    'CONFLICT',
+    'Could not find a free RMA code. Check Settings > Data setup > Code generation.',
+  );
+}
+
+/**
+ * The code a new RMA gets: the typed custom code (unique per client), else the next free sequence
+ * code. When Settings > Auto code generation keeps RMA codes manual, a person must type one; a
+ * system-made RMA (`system`: channel import) still takes the next code.
+ */
+export async function resolveRmaCode(
+  tx: AppDb,
+  clientId: string,
+  typed: string | null | undefined,
+  opts: { readonly system?: boolean; readonly clientName?: string } = {},
+): Promise<string> {
+  const custom = typed?.trim() || null;
+  const auto = opts.system || (await sequences.autoGenerates(tx, 'rma'));
+  if (custom && (await rmaCodeTaken(tx, clientId, custom)))
+    throw validationError(`RMA code ${custom} is already used for ${opts.clientName || 'this client'}`, {
+      rmaCode: [
+        auto
+          ? `${custom} is already used for this client. Enter another code or leave it blank.`
+          : `${custom} is already used for this client. Enter another code.`,
+      ],
+    });
+  if (custom) return custom;
+  if (!auto) throw validationError('Enter an RMA code', { rmaCode: ['Enter an RMA code'] });
+  return nextRmaCode(tx, clientId);
+}
+
 /** Synchronous part (inside a transaction): validates quantities and inserts the RMA as Pending. */
 export async function insertRma(
   tx: AppDb,
@@ -882,7 +930,10 @@ export async function insertRma(
     });
   }
   const manual = input.label ? null : (input.returnInfo ?? null);
-  const rmaCode = await rmaCodeFor(tx, input.rmaCode, { system: opts.system });
+  const rmaCode = await resolveRmaCode(tx, order.clientId, input.rmaCode, {
+    system: opts.system,
+    clientName: order.clientName,
+  });
   const ro = (
     await tx
       .insert(schema.returnOrders)
@@ -901,6 +952,7 @@ export async function insertRma(
         carrierServiceName: manual?.carrierServiceName || null,
         trackingNumber: joinTracking(manual?.trackingNumbers),
         note: input.note ?? null,
+        restock: input.restock ?? true,
         createdBy: ctx.userId,
         updatedBy: ctx.userId,
       })

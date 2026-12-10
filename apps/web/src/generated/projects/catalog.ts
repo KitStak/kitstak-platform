@@ -109,6 +109,16 @@ export const PROJECTS_CATALOG = {
       "type": "wms_count",
       "label": "WMS cycle count",
       "app": "wms"
+    },
+    {
+      "type": "ledger_invoice",
+      "label": "Ledger invoice",
+      "app": "core"
+    },
+    {
+      "type": "ledger_close_task",
+      "label": "Ledger close",
+      "app": "core"
     }
   ],
   "automation": {

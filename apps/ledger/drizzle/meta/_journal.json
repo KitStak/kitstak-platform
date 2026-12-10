@@ -43,6 +43,90 @@
       "when": 1796169600000,
       "tag": "0005_ledger_launch",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796256000000,
+      "tag": "0006_ledger_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796342400000,
+      "tag": "0007_ledger_bills",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796428800000,
+      "tag": "0008_ledger_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796515200000,
+      "tag": "0009_ledger_bank",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796601600000,
+      "tag": "0010_ledger_close",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796688000000,
+      "tag": "0011_ledger_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796774400000,
+      "tag": "0012_ledger_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796860800000,
+      "tag": "0013_ledger_opening",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796947200000,
+      "tag": "0014_ledger_polish",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797033600000,
+      "tag": "0015_ledger_estimates_mileage",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797120000000,
+      "tag": "0016_recurring_bills",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797206400000,
+      "tag": "0017_pulse_door_grant",
+      "breakpoints": true
     }
   ]
 }

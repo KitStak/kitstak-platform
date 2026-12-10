@@ -306,6 +306,75 @@ export const LOCATION_INFO_DEFAULTS: LocationInfoInput = {
   autoRemoveLpAfterTransfer: false,
 };
 
+/** The collapsed sections of the location form and the fields each one holds. */
+export const LOCATION_OPTIONAL_SECTIONS = {
+  capacity: ['capacityType', 'maxCapacityQty', 'maxSkuQty'],
+  dimensions: [
+    'mezzanine',
+    'aisle',
+    'rack',
+    'column',
+    'level',
+    'position',
+    'dimensionUnit',
+    'height',
+    'width',
+    'length',
+    'volumeUnit',
+    'volume',
+  ],
+  other: [
+    'displayMember',
+    'barcode',
+    'abcCode',
+    'colorCode',
+    'singleClient',
+    'isLocked',
+    'dedicatedClientId',
+    'printApplyOnPacking',
+  ],
+} as const satisfies Record<string, readonly (keyof LocationInfoInput)[]>;
+
+export type LocationOptionalSection = keyof typeof LOCATION_OPTIONAL_SECTIONS;
+
+/** Units only describe the numbers next to them, so on their own they never open a section. */
+const UNIT_FIELDS: ReadonlySet<string> = new Set(['dimensionUnit', 'volumeUnit']);
+
+/**
+ * True when a collapsed section of the location form holds a value someone set, so it opens
+ * to show it. Defaults, blanks and a barcode equal to the code count as unset.
+ */
+export function locationSectionInUse(
+  section: LocationOptionalSection,
+  info: Partial<LocationInfoInput>,
+): boolean {
+  return LOCATION_OPTIONAL_SECTIONS[section].some((field) => {
+    if (UNIT_FIELDS.has(field)) return false;
+    const value = info[field];
+    if (value === undefined || value === null || value === '') return false;
+    if (field === 'barcode') {
+      const code = (info.code ?? '').trim().toUpperCase();
+      return String(value).trim().toUpperCase() !== code;
+    }
+    return value !== LOCATION_INFO_DEFAULTS[field];
+  });
+}
+
+/** Unit of the location capacity quantity (F-19): units for a unit limit, packs for a pack limit. */
+export function capacityUnit(capacityType: string): 'units' | 'packs' | null {
+  if (capacityType === 'Maximum Unit Quantity') return 'units';
+  if (capacityType === 'Maximum Pack Quantity') return 'packs';
+  return null;
+}
+
+/** "Maximum unit quantity: 500 units", "None (unit limit off)" (F-19: the quantity has a unit). */
+export function locationCapacityLabel(capacityType: string, maxQty: number): string {
+  const unit = capacityUnit(capacityType);
+  if (!unit) return 'None (unit limit off)';
+  const name = capacityType.charAt(0) + capacityType.slice(1).toLowerCase();
+  return `${name}: ${maxQty.toLocaleString('en-US')} ${unit}`;
+}
+
 /** Legacy role column, derived from the authoritative area type. */
 export function legacyRoleFor(
   areaType: (typeof AREA_TYPES)[number],
@@ -466,3 +535,36 @@ export const lockBodySchema = z.object({
   ids: z.array(z.string().trim().min(1).max(64)).min(1, 'Select at least one location').max(1000),
   locked: z.boolean(),
 });
+
+/** A rarely used location attribute someone set, for "More attributes" on the detail page. */
+export interface RareLocationAttribute {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+/**
+ * Logiwa carry overs most warehouses never use (F-42): mezzanine, cell display member, ABC code,
+ * color code and print and apply on packing. The detail page keeps them out of Attributes and lists
+ * only the ones set to something other than their default, under a closed "More attributes".
+ */
+export function rareLocationAttributes(d: {
+  /** The location code: a display member equal to it is the default and is left out. */
+  readonly code?: string | null;
+  readonly mezzanine: string | null;
+  readonly displayMember: string | null;
+  readonly abcCode: string | null;
+  readonly colorCode?: string | null;
+  readonly printApplyOnPacking: boolean;
+}): RareLocationAttribute[] {
+  const text = (value: string | null | undefined) => (value ?? '').trim();
+  const out: RareLocationAttribute[] = [];
+  if (text(d.mezzanine)) out.push({ key: 'mezz', label: 'Mezzanine', value: text(d.mezzanine) });
+  if (text(d.displayMember) && text(d.displayMember) !== text(d.code))
+    out.push({ key: 'display', label: 'Cell display member', value: text(d.displayMember) });
+  if (text(d.abcCode) && text(d.abcCode) !== LOCATION_INFO_DEFAULTS.abcCode)
+    out.push({ key: 'abc', label: 'ABC code', value: text(d.abcCode) });
+  if (text(d.colorCode)) out.push({ key: 'color', label: 'Color code', value: text(d.colorCode) });
+  if (d.printApplyOnPacking) out.push({ key: 'pap', label: 'Print & apply on packing', value: 'Yes' });
+  return out;
+}

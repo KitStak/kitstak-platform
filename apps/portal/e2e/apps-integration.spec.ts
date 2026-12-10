@@ -1,8 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
-import { APP_URLS, CART_CRM_2, allowAllIsOn, appIsUp, entitlementsOf, expectPhase, holdDevReloads, runTestTool, sql, textOf, trialAccount } from './support';
+import {
+  APP_URLS,
+  CART_CRM_2,
+  allowAllIsOn,
+  appIsUp,
+  entitlementsOf,
+  expectPhase,
+  holdDevReloads,
+  runTestTool,
+  sql,
+  textOf,
+  trialAccount,
+} from './support';
 
 type AppId = keyof typeof APP_URLS;
-const APP_NAME: Readonly<Record<AppId, string>> = { crm: 'CRM', wms: 'WMS', projects: 'Projects', pulse: 'Pulse' };
+const APP_NAME: Readonly<Record<AppId, string>> = {
+  crm: 'CRM',
+  wms: 'WMS',
+  projects: 'Projects',
+  pulse: 'Pulse',
+};
 
 async function slugOf(orgId: string): Promise<string> {
   const rows = await sql<{ slug: string }>(`SELECT slug FROM core.organization WHERE id = $1`, [orgId]);
@@ -31,7 +48,9 @@ async function openApp(page: Page, app: AppId, slug: string): Promise<'lock' | '
 }
 
 test.describe('one suite: the same banner and lock screen in every app', () => {
-  test('the trial banner says the same words everywhere, and an app that is not in the trial shows its price', async ({ page }) => {
+  test('the trial banner says the same words everywhere, and an app that is not in the trial shows its price', async ({
+    page,
+  }) => {
     test.setTimeout(420_000);
     await holdDevReloads(page.context());
     const { orgId } = await trialAccount(page, 'suite', CART_CRM_2);
@@ -56,7 +75,10 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
         // The same sentence as the portal, word for word.
         expect((await textOf(banner)).startsWith(`Free trial. 13 days left. Ends ${endsOn}.`)).toBe(true);
         await expect(page.getByTestId('plan-notice-action').first()).toHaveText(/Pick a plan/);
-        await expect(page.getByTestId('plan-notice-action').first()).toHaveAttribute('href', /\/billing\/plan/);
+        await expect(page.getByTestId('plan-notice-action').first()).toHaveAttribute(
+          'href',
+          /\/billing\/plan/,
+        );
         checked.push('crm: trial banner');
       } else {
         skipped.push(`crm showed "${state}", expected the trial banner`);
@@ -80,8 +102,19 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       const lock = page.getByTestId('plan-lock');
       await expect(lock).toContainText(`${APP_NAME[app]} is not in your trial yet`);
       await expect(lock).toContainText(`Add it now. It is free until ${endsOn}.`);
-      // The price after the trial, with the bundle discount that a second app turns on.
-      await expect(lock).toContainText(new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ .*with your bundle discount\\.`));
+      // The price after the trial. The bundle discount is for every app but the largest: Projects
+      // (2 x $22 = $44) is smaller than CRM (2 x $49 = $98) and gets it. Pulse ($169) and the WMS
+      // ($1,329) would be the largest app, so they keep their full price and the line does not promise a discount.
+      if (app === 'projects') {
+        await expect(lock).toContainText(
+          new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ .*with your bundle discount\\.`),
+        );
+      } else {
+        await expect(lock).toContainText(
+          new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ [^.]*\\.`),
+        );
+        await expect(lock).not.toContainText('with your bundle discount');
+      }
       const primary = page.getByTestId('plan-lock-primary');
       await expect(primary).toHaveText(`Add ${APP_NAME[app]} to my trial`);
       await expect(primary).toHaveAttribute('href', new RegExp(`/billing/plan\\?add=${app}`));
@@ -90,15 +123,19 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     }
 
     /* ----- adding an app from another app: the lock button, then one click to save ----- */
-    const firstLocked = (['pulse', 'projects', 'wms'] as const).find((app) => checked.includes(`${app}: lock screen with price`));
+    const firstLocked = (['pulse', 'projects', 'wms'] as const).find((app) =>
+      checked.includes(`${app}: lock screen with price`),
+    );
     if (firstLocked) {
       await openApp(page, firstLocked, slug);
       let clicks = 0;
       await page.getByTestId('plan-lock-primary').click();
       clicks += 1;
       await page.waitForURL(/\/billing\/plan\?add=/, { timeout: 90_000 });
-      await expect(page.getByTestId(`plan-product-${firstLocked}`)).toHaveAttribute('aria-checked', 'true', { timeout: 90_000 });
-      // Both apps now show the bundle discount in the same summary.
+      await expect(page.getByTestId(`plan-product-${firstLocked}`)).toHaveAttribute('aria-checked', 'true', {
+        timeout: 90_000,
+      });
+      // With a second app the summary shows the bundle discount (on whichever app is not the largest).
       await expect(page.getByTestId('quote-bundle-discount').first()).toBeVisible();
       await page.getByTestId('plan-submit').click();
       clicks += 1;
@@ -130,9 +167,14 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     for (const line of checked) test.info().annotations.push({ type: 'checked', description: line });
     for (const line of skipped) test.info().annotations.push({ type: 'skipped part', description: line });
     // The test is only worth a pass if at least one product app was really checked.
-    test.skip(checked.filter((line) => !line.startsWith('portal')).length === 0, `No product app could be checked: ${skipped.join('; ')}.`);
+    test.skip(
+      checked.filter((line) => !line.startsWith('portal')).length === 0,
+      `No product app could be checked: ${skipped.join('; ')}.`,
+    );
   });
-  test('view only is told before a form opens: the create buttons open one small dialog, never the form', async ({ page }) => {
+  test('view only is told before a form opens: the create buttons open one small dialog, never the form', async ({
+    page,
+  }) => {
     test.setTimeout(420_000);
     await holdDevReloads(page.context());
     const { orgId } = await trialAccount(page, 'viewonly', CART_CRM_2);
@@ -144,12 +186,19 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
 
     if (!(await appIsUp(page, `${APP_URLS.crm}/login`))) test.skip(true, 'The CRM is not running.');
     const state = await openApp(page, 'crm', slug);
-    test.skip(state !== 'banner', 'The CRM runs with the allow all switch on, so it is never view only here.');
+    test.skip(
+      state !== 'banner',
+      'The CRM runs with the allow all switch on, so it is never view only here.',
+    );
     await expect(page.getByTestId('plan-notice-trial_ended')).toBeVisible();
     await expect(page.getByTestId('home-page')).toBeVisible({ timeout: 90_000 });
 
     const dialog = page.getByTestId('view-only-dialog');
-    for (const button of [page.getByTestId('home-new-board'), page.getByRole('button', { name: /^Invite/ }).first(), page.getByRole('button', { name: 'Import' }).first()]) {
+    for (const button of [
+      page.getByTestId('home-new-board'),
+      page.getByRole('button', { name: /^Invite/ }).first(),
+      page.getByRole('button', { name: 'Import' }).first(),
+    ]) {
       if ((await button.count()) === 0) continue;
       await button.click();
       // The dialog repeats the banner's words and the banner's button. No create or invite form is open.
@@ -162,9 +211,14 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       await expect(dialog).toBeHidden();
     }
     // Nothing was created by any of the presses.
-    const boards = await sql<{ n: string }>(`SELECT count(*)::text AS n FROM crm.boards WHERE org_id = $1`, [orgId]);
+    const boards = await sql<{ n: string }>(`SELECT count(*)::text AS n FROM crm.boards WHERE org_id = $1`, [
+      orgId,
+    ]);
     expect(boards[0]?.n).toBe('0');
-    const invites = await sql<{ n: string }>(`SELECT count(*)::text AS n FROM core.invitation WHERE organization_id = $1`, [orgId]);
+    const invites = await sql<{ n: string }>(
+      `SELECT count(*)::text AS n FROM core.invitation WHERE organization_id = $1`,
+      [orgId],
+    );
     expect(invites[0]?.n).toBe('0');
     // The dialog's button is the way out: the plan picker in the Portal.
     await page.getByTestId('home-new-board').click();
@@ -172,13 +226,22 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     await page.waitForURL(/\/billing\/plan/, { timeout: 90_000 });
     await expect(page.getByTestId('plan-picker')).toHaveAttribute('data-mode', 'checkout');
   });
-  test('view only in the WMS and in Pulse: every create entry opens the small dialog, and a locked app has no create buttons', async ({ page }) => {
+  test('view only in the WMS and in Pulse: every create entry opens the small dialog, and a locked app has no create buttons', async ({
+    page,
+  }) => {
     test.setTimeout(600_000);
     await holdDevReloads(page.context());
     // A trial with the WMS and Pulse. Projects is not in it.
-    const { orgId } = await trialAccount(page, 'viewonly-wms', { products: ['wms', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
+    const { orgId } = await trialAccount(page, 'viewonly-wms', {
+      products: ['wms', 'pulse'],
+      seats: 1,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     const slug = await slugOf(orgId);
-    if (!(await appIsUp(page, `${APP_URLS.wms}/login`)) || !(await appIsUp(page, `${APP_URLS.pulse}/login`))) test.skip(true, 'The WMS or Pulse is not running.');
+    if (!(await appIsUp(page, `${APP_URLS.wms}/login`)) || !(await appIsUp(page, `${APP_URLS.pulse}/login`)))
+      test.skip(true, 'The WMS or Pulse is not running.');
 
     // First run of the WMS: one screen, one required field that is already filled in, one press.
     const consoleErrors: string[] = [];
@@ -189,7 +252,10 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     const setup = page.getByTestId('setup-form');
     const lock = page.getByTestId('plan-lock');
     await expect(setup.or(lock).or(page.getByTestId('top-bar')).first()).toBeVisible({ timeout: 120_000 });
-    test.skip(!(await setup.isVisible()), 'The WMS runs with the allow all switch on, or already has a warehouse for this person.');
+    test.skip(
+      !(await setup.isVisible()),
+      'The WMS runs with the allow all switch on, or already has a warehouse for this person.',
+    );
     await expect(page).toHaveURL(/\/setup-warehouse$/);
     await expect(page.getByTestId('setup-back-to-portal')).toBeVisible();
     await expect(page.getByTestId('setup-name')).not.toHaveValue('');
@@ -236,7 +302,10 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
 
     // WMS: the dashboard step, the Clients page buttons, and a create screen opened by its address.
     await openViewOnly(`${APP_URLS.wms}/dashboard`);
-    const addClient = page.getByRole('link', { name: 'Add client' }).or(page.getByRole('button', { name: 'Add client' })).first();
+    const addClient = page
+      .getByRole('link', { name: 'Add client' })
+      .or(page.getByRole('button', { name: 'Add client' }))
+      .first();
     await expect(addClient).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
     await expectDialog(() => addClient.click());
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -252,17 +321,26 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     await expect(createClient).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
     await expect(createClient).toHaveCSS('opacity', '0.55');
     await expectDialog(() => createClient.click());
-    await expectDialog(() => page.getByRole('button', { name: /Bulk import/ }).first().click());
+    await expectDialog(() =>
+      page
+        .getByRole('button', { name: /Bulk import/ })
+        .first()
+        .click(),
+    );
     await createClient.focus();
     await expectDialog(() => page.keyboard.press('Enter'));
     await openViewOnly(`${APP_URLS.wms}/products/new`);
     await expect(page.getByTestId('view-only-page')).toBeVisible();
     await expect(page.getByTestId('top-bar')).toBeVisible();
-    await expect(page.getByTestId('view-only-page').getByTestId('view-only-action')).toHaveText('Pick a plan');
+    await expect(page.getByTestId('view-only-page').getByTestId('view-only-action')).toHaveText(
+      'Pick a plan',
+    );
 
     // Pulse: the home buttons, "Other ways to start", the labor page, and two screens opened by address.
     await openViewOnly(`${APP_URLS.pulse}/`);
-    await expect(page.getByTestId('home-new-job')).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
+    await expect(page.getByTestId('home-new-job')).toHaveAttribute('data-plan-write', '', {
+      timeout: 30_000,
+    });
     await expect(page.getByTestId('home-new-job')).toHaveCSS('opacity', '0.55');
     await expectDialog(() => page.getByTestId('home-new-job').click());
     const otherWays = page.getByText('Other ways to start').first();

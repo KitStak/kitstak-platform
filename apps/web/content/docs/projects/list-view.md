@@ -5,7 +5,7 @@ section: Views
 order: 30
 ---
 
-The **List** tab shows a project's tasks as rows, grouped into sections by default. It is the best place to plan the order of work, split a project into phases and edit many tasks quickly.
+The **List** view shows a project's tasks as rows, grouped into sections by default. It is the best place to plan the order of work, split a project into phases and edit many tasks quickly.
 
 ## Before you start
 
@@ -43,12 +43,12 @@ Deleting a section never deletes its tasks. They stay in the project, under **No
 
 Open **Display** in the filter bar.
 
-| Option | Choices |
-| --- | --- |
-| **Group by** | **Section**, **Status**, **Priority**, **Assignee**, **Label**, **No grouping** |
-| **Order tasks by** | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
-| **Done tasks** | Show or hide done tasks |
-| **Subtasks opened** | Show every task's subtasks under it |
+| Option              | Choices                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| **Group by**        | **Section**, **Status**, **Priority**, **Assignee**, **Label**, **No grouping**               |
+| **Order tasks by**  | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
+| **Done tasks**      | Show or hide done tasks                                                                       |
+| **Subtasks opened** | Show every task's subtasks under it                                                           |
 
 ## Select and edit many tasks
 

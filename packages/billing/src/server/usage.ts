@@ -8,14 +8,14 @@ import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import {
   CATALOG,
   formatMoney,
-  isBundle,
   normalizeSelection,
   type PlanSelection,
   productListLabel,
+  quantityFor,
   seatLimitFor,
-  unitCents,
 } from '../catalog';
 import { isLiveSubscriptionStatus } from '../plan-state';
+import { quote } from '../quote';
 import { type BillingReadDb, isUuid, rows } from './db';
 import { isFreeRole, usesSeat } from './roles';
 
@@ -37,7 +37,11 @@ export async function countBillableSeats(
     .select({ id: invitation.id, role: invitation.role, email: invitation.email })
     .from(invitation)
     .where(
-      and(eq(invitation.organizationId, orgId), eq(invitation.status, 'pending'), gt(invitation.expiresAt, now)),
+      and(
+        eq(invitation.organizationId, orgId),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, now),
+      ),
     );
   const ignoreEmail = options?.ignoreInviteEmail?.trim().toLowerCase();
   const pendingInvites = invites.filter((row) => {
@@ -53,7 +57,10 @@ export async function countWarehouses(db: BillingReadDb, orgId: string): Promise
   if (!isUuid(orgId)) return null;
   try {
     // `findWmsTenantSchema` validates the schema name before it is ever used as an identifier.
-    const schemaName = await findWmsTenantSchema(db as unknown as Parameters<typeof findWmsTenantSchema>[0], orgId);
+    const schemaName = await findWmsTenantSchema(
+      db as unknown as Parameters<typeof findWmsTenantSchema>[0],
+      orgId,
+    );
     if (!schemaName) return null;
     const result = await db.execute(
       sql`SELECT count(*)::int AS "count" FROM ${wmsTable(schemaName, 'warehouses')} WHERE "is_active" = true`,
@@ -127,7 +134,11 @@ async function livePlan(db: BillingReadDb, orgId: string): Promise<LivePlan | nu
     people: row.people,
     interval: row.interval,
   });
-  return { selection, hasWms: selection.products.includes('wms'), hasCrew: selection.products.includes('crew') };
+  return {
+    selection,
+    hasWms: selection.products.includes('wms'),
+    hasCrew: selection.products.includes('crew'),
+  };
 }
 
 /**
@@ -136,7 +147,13 @@ async function livePlan(db: BillingReadDb, orgId: string): Promise<LivePlan | nu
  */
 export async function checkSeatAvailable(
   db: BillingReadDb,
-  input: { orgId: string; adding: number; role: string; ignoreInvitationId?: string; ignoreInviteEmail?: string },
+  input: {
+    orgId: string;
+    adding: number;
+    role: string;
+    ignoreInvitationId?: string;
+    ignoreInviteEmail?: string;
+  },
 ): Promise<
   | { ok: true }
   | { ok: false; code: 'seat_limit'; message: string; limit: number; used: number; pulseOnly: boolean }
@@ -160,17 +177,30 @@ export async function checkSeatAvailable(
   return { ok: false, code: 'seat_limit', message, limit, used, pulseOnly };
 }
 
+/**
+ * What one more unit adds to each bill: the whole plan priced after minus before. With the bundle
+ * rule the largest app pays its full price, so this is not always the unit price of the app.
+ */
+function addOneCents(
+  selection: PlanSelection,
+  change: Partial<Pick<PlanSelection, 'warehouses' | 'people'>>,
+): number {
+  return quote({ ...selection, ...change }).totalCents - quote(selection).totalCents;
+}
+
 /** May `adding` more warehouses be created? Always yes with no paid plan and when WMS is not paid for. */
 export async function checkWarehouseAvailable(
   db: BillingReadDb,
   input: { orgId: string; adding: number },
-): Promise<{ ok: true } | { ok: false; code: 'warehouse_limit'; message: string; paid: number; used: number }> {
+): Promise<
+  { ok: true } | { ok: false; code: 'warehouse_limit'; message: string; paid: number; used: number }
+> {
   const plan = await livePlan(db, input.orgId);
   if (!plan || !plan.hasWms) return { ok: true };
   const paid = plan.selection.warehouses;
   const used = (await countWarehouses(db, input.orgId)) ?? 0;
   if (used + Math.max(0, input.adding) <= paid) return { ok: true };
-  const unit = unitCents('wms', plan.selection.interval, isBundle(plan.selection.products));
+  const unit = addOneCents(plan.selection, { warehouses: plan.selection.warehouses + 1 });
   const period = plan.selection.interval === 'yearly' ? 'year' : 'month';
   const message = `Your plan covers ${paid} ${paid === 1 ? 'warehouse' : 'warehouses'}. Add one more for ${formatMoney(unit)} more per ${period}.`;
   return { ok: false, code: 'warehouse_limit', message, paid, used };
@@ -186,10 +216,11 @@ export async function checkPeopleAvailable(
 ): Promise<{ ok: true } | { ok: false; code: 'people_limit'; message: string; paid: number; used: number }> {
   const plan = await livePlan(db, input.orgId);
   if (!plan || !plan.hasCrew) return { ok: true };
-  const paid = plan.selection.people;
+  // Crew charges for at least 5 people, so a plan with fewer on the floor still covers 5.
+  const paid = quantityFor('crew', plan.selection);
   const used = (await countPeopleOnFloor(db, input.orgId)) ?? 0;
   if (used + Math.max(0, input.adding) <= paid) return { ok: true };
-  const unit = unitCents('crew', plan.selection.interval, isBundle(plan.selection.products));
+  const unit = addOneCents(plan.selection, { people: paid + 1 });
   const period = plan.selection.interval === 'yearly' ? 'year' : 'month';
   const message = `Your plan covers ${paid} ${paid === 1 ? 'person' : 'people'}. Add one more for ${formatMoney(unit)} more per ${period}.`;
   return { ok: false, code: 'people_limit', message, paid, used };

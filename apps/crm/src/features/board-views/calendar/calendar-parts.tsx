@@ -30,7 +30,13 @@ export interface EventChipProps {
   readonly dragKey?: string;
 }
 
-function EventTooltip({ item, start, end, time, look }: Pick<EventChipProps, 'item' | 'start' | 'end' | 'time' | 'look'>) {
+function EventTooltip({
+  item,
+  start,
+  end,
+  time,
+  look,
+}: Pick<EventChipProps, 'item' | 'start' | 'end' | 'time' | 'look'>) {
   return (
     <div className="flex max-w-64 flex-col gap-1 py-0.5">
       <span className="font-semibold">{item.name}</span>
@@ -40,7 +46,10 @@ function EventTooltip({ item, start, end, time, look }: Pick<EventChipProps, 'it
       </span>
       {look.groupTitle ? <span className="opacity-80">{look.groupTitle}</span> : null}
       {look.label ? (
-        <span style={labelColorStyle(look.color)} className="mt-0.5 inline-flex h-5 w-fit items-center rounded-sm bg-[var(--lc-bg)] px-2 text-xs font-medium text-[var(--lc-fg)]">
+        <span
+          style={labelColorStyle(look.color)}
+          className="mt-0.5 inline-flex h-5 w-fit items-center rounded-sm bg-[var(--lc-bg)] px-2 text-xs font-medium text-[var(--lc-fg)]"
+        >
           {look.label}
         </span>
       ) : null}
@@ -69,7 +78,10 @@ export function EventChip({
     disabled: !draggable,
   });
   return (
-    <Tooltip content={<EventTooltip item={item} start={start} end={end} time={time} look={look} />} delayDuration={350}>
+    <Tooltip
+      content={<EventTooltip item={item} start={start} end={end} time={time} look={look} />}
+      delayDuration={350}
+    >
       <button
         ref={setNodeRef}
         type="button"
@@ -103,7 +115,9 @@ export function EventChip({
           className,
         )}
       >
-        {time && variant === 'chip' ? <span className="shrink-0 opacity-85 tabular-nums">{formatTime(time)}</span> : null}
+        {time && variant === 'chip' ? (
+          <span className="shrink-0 opacity-85 tabular-nums">{formatTime(time)}</span>
+        ) : null}
         <span className="truncate">{item.name}</span>
       </button>
     </Tooltip>
@@ -150,10 +164,20 @@ export function QuickCreate({
   return (
     <div className="flex w-64 flex-col gap-2" data-testid="calendar-quick-create">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-fg">New {noun.toLowerCase()} · {formatIso(date, 'full')}</span>
+        <span className="text-sm font-semibold text-fg">
+          New {noun.toLowerCase()} · {formatIso(date, 'full')}
+        </span>
         <IconButton size="xs" label="Close" icon={<X aria-hidden />} onClick={onClose} />
       </div>
-      <Input ref={ref} size="sm" value={value} onChange={(event) => setValue(event.target.value)} onKeyDown={onKeyDown} placeholder={`${noun} name`} aria-label={`${noun} name`} />
+      <Input
+        ref={ref}
+        size="sm"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder={`${noun} name`}
+        aria-label={`${noun} name`}
+      />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
@@ -166,8 +190,22 @@ export function QuickCreate({
   );
 }
 
-function TrayItem({ item, look, onOpen, draggable }: { readonly item: ItemDto; readonly look: EventLook; readonly onOpen: (id: string) => void; readonly draggable: boolean }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `event:${item.id}`, data: { itemId: item.id, unscheduled: true }, disabled: !draggable });
+function TrayItem({
+  item,
+  look,
+  onOpen,
+  draggable,
+}: {
+  readonly item: ItemDto;
+  readonly look: EventLook;
+  readonly onOpen: (id: string) => void;
+  readonly draggable: boolean;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `event:${item.id}`,
+    data: { itemId: item.id, unscheduled: true },
+    disabled: !draggable,
+  });
   return (
     <li>
       <div

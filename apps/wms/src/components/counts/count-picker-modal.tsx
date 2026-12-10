@@ -73,7 +73,14 @@ function PickerBody<T>({
   isBlocked,
   blockedNote,
 }: Omit<CountPickerModalProps<T>, 'open'>) {
-  const g = useLocalGrid<T>({ gridKey, path, fields, extraQuery });
+  const g = useLocalGrid<T>({
+    gridKey,
+    path,
+    fields,
+    extraQuery,
+    // "Select all" here pages through every match itself (up to PICKER_ALL_MAX) on confirm.
+    resolveAllMatching: false,
+  });
   const [picked, setPicked] = React.useState<ReadonlyMap<string, T>>(new Map());
   const excluded = React.useMemo(() => new Set(excludeIds), [excludeIds]);
   const onSelectionChange = (next: Readonly<Record<string, boolean>>) => {

@@ -29,6 +29,7 @@ import {
   listWmsOrgs,
   openableOrgs,
   rankWmsOrgs,
+  scopeToActiveOrg,
   setupCandidates,
   WMS_ORG_COOKIE,
   type WmsOrgChoice,
@@ -95,8 +96,27 @@ const toIso = (value: Date | string): string =>
   value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 
 /**
+ * The session store could not answer (database down, a stalled or garbled pool). This is NOT
+ * a sign out: callers must fail the request (500 / error page) instead of sending the person to
+ * the sign in page while their session is still valid.
+ */
+export class SessionUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super('The session could not be checked right now', { cause });
+    this.name = 'SessionUnavailableError';
+  }
+}
+
+/** True when Better Auth rejected the session itself (a 4xx), not when it failed to look it up. */
+function isSessionRejection(error: unknown): boolean {
+  const status = (error as { statusCode?: unknown } | null)?.statusCode;
+  return typeof status === 'number' && status >= 400 && status < 500;
+}
+
+/**
  * Verifies the request's Better Auth session, picks the org (warehouse) and loads the WMS
- * identity columns from it. `db` is the PLATFORM handle. Never throws for bad/missing cookies.
+ * identity columns from it. `db` is the PLATFORM handle. Never throws for bad/missing cookies;
+ * throws `SessionUnavailableError` (or the database error) when the lookup itself fails.
  */
 export async function resolveSession(db: AppDb, headers: Headers): Promise<SessionResolution> {
   const auth = await getWmsAuth();
@@ -106,16 +126,16 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
       headers,
       query: { disableCookieCache: true },
     });
-  } catch {
-    return { ok: false, reason: 'unauthenticated' };
+  } catch (error: unknown) {
+    if (isSessionRejection(error)) return { ok: false, reason: 'unauthenticated' };
+    throw new SessionUnavailableError(error);
   }
   if (!resolved) return { ok: false, reason: 'unauthenticated' };
 
-  const choices = await listWmsOrgs(db, resolved.user.id);
-  const ranked = rankWmsOrgs(choices, {
-    cookieOrgId: cookieFrom(headers, WMS_ORG_COOKIE),
-    activeOrgId: (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null,
-  });
+  const activeOrgId =
+    (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const choices = scopeToActiveOrg(await listWmsOrgs(db, resolved.user.id), activeOrgId);
+  const ranked = rankWmsOrgs(choices, { cookieOrgId: cookieFrom(headers, WMS_ORG_COOKIE), activeOrgId });
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
   // Setup offers ride along only when there are some (callers compare results exactly).
   const setup = offers.length > 0 ? { setup: offers } : {};
@@ -247,7 +267,11 @@ export async function revokeUserSessions(
  * deactivation): with Better Auth there is no session_version — ending every session of
  * the user IS the semantics. Returns the number of sessions revoked.
  */
-export async function bumpSessionVersion(db: AppDb, userId: string, _now: Date = new Date()): Promise<number> {
+export async function bumpSessionVersion(
+  db: AppDb,
+  userId: string,
+  _now: Date = new Date(),
+): Promise<number> {
   return await revokeUserSessions(db, userId);
 }
 

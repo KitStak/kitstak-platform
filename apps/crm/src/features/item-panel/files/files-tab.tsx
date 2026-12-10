@@ -70,15 +70,32 @@ function sourceLabel(file: FileDto, columns: readonly ColumnDto[]): string {
   return 'Uploaded';
 }
 
-function UploadRow({ entry, onRetry, onDismiss }: { readonly entry: UploadEntry; readonly onRetry: () => void; readonly onDismiss: () => void }) {
+function UploadRow({
+  entry,
+  onRetry,
+  onDismiss,
+}: {
+  readonly entry: UploadEntry;
+  readonly onRetry: () => void;
+  readonly onDismiss: () => void;
+}) {
   return (
-    <li className={cn('flex items-center gap-3 rounded-md border bg-panel px-3 py-2', entry.status === 'error' ? 'border-danger' : 'border-border-subtle')}>
+    <li
+      className={cn(
+        'flex items-center gap-3 rounded-md border bg-panel px-3 py-2',
+        entry.status === 'error' ? 'border-danger' : 'border-border-subtle',
+      )}
+    >
       <FileKindIcon mime={entry.file.type} name={entry.file.name} size={28} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.file.name}</span>
           <span className="shrink-0 text-xs text-fg-muted tabular-nums">
-            {entry.status === 'done' ? 'Uploaded' : entry.status === 'error' ? 'Failed' : `${Math.round(entry.progress * 100)}%`}
+            {entry.status === 'done'
+              ? 'Uploaded'
+              : entry.status === 'error'
+                ? 'Failed'
+                : `${Math.round(entry.progress * 100)}%`}
           </span>
         </div>
         {entry.status === 'error' ? (
@@ -86,12 +103,25 @@ function UploadRow({ entry, onRetry, onDismiss }: { readonly entry: UploadEntry;
             {entry.error}
           </p>
         ) : (
-          <ProgressBar value={Math.round(entry.progress * 100)} size="sm" tone={entry.status === 'done' ? 'success' : 'data'} label={`Uploading ${entry.file.name}`} className="mt-1" />
+          <ProgressBar
+            value={Math.round(entry.progress * 100)}
+            size="sm"
+            tone={entry.status === 'done' ? 'success' : 'data'}
+            label={`Uploading ${entry.file.name}`}
+            className="mt-1"
+          />
         )}
       </div>
-      {entry.status === 'error' ? <IconButton size="sm" label="Retry upload" icon={<RotateCw aria-hidden />} onClick={onRetry} /> : null}
+      {entry.status === 'error' ? (
+        <IconButton size="sm" label="Retry upload" icon={<RotateCw aria-hidden />} onClick={onRetry} />
+      ) : null}
       {entry.status !== 'done' ? (
-        <IconButton size="sm" label={entry.status === 'error' ? 'Dismiss' : 'Cancel upload'} icon={<X aria-hidden />} onClick={onDismiss} />
+        <IconButton
+          size="sm"
+          label={entry.status === 'error' ? 'Dismiss' : 'Cancel upload'}
+          icon={<X aria-hidden />}
+          onClick={onDismiss}
+        />
       ) : null}
     </li>
   );
@@ -115,7 +145,9 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (files.data ?? []).filter((file) => !hidden.has(file.id) && (!q || file.name.toLowerCase().includes(q)));
+    return (files.data ?? []).filter(
+      (file) => !hidden.has(file.id) && (!q || file.name.toLowerCase().includes(q)),
+    );
   }, [files.data, hidden, query]);
 
   const changeLayout = (next: Layout) => {
@@ -131,7 +163,8 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
     (list: readonly File[]) => {
       if (!canWrite || list.length === 0) return;
       void uploads.upload(list).then((done) => {
-        if (done.length > 0) toast.success(done.length === 1 ? `Added ${done[0]?.name}` : `Added ${done.length} files`);
+        if (done.length > 0)
+          toast.success(done.length === 1 ? `Added ${done[0]?.name}` : `Added ${done.length} files`);
       });
     },
     [canWrite, uploads],
@@ -166,7 +199,10 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
 
   const remove = (file: FileDto) => {
     setHidden((current) => new Set(current).add(file.id));
-    pending.current.set(file.id, setTimeout(() => commitDelete(file), UNDO_MS));
+    pending.current.set(
+      file.id,
+      setTimeout(() => commitDelete(file), UNDO_MS),
+    );
     toast.undo(`Deleted ${file.name}`, {
       duration: UNDO_MS,
       onUndo: () => {
@@ -214,13 +250,24 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
   const fileMenu = (file: FileDto) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton size="sm" label={`Actions for ${file.name}`} icon={<MoreHorizontal aria-hidden />} onClick={(event) => event.stopPropagation()} />
+        <IconButton
+          size="sm"
+          label={`Actions for ${file.name}`}
+          icon={<MoreHorizontal aria-hidden />}
+          onClick={(event) => event.stopPropagation()}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem icon={<ExternalLink aria-hidden />} onSelect={() => window.open(api.files.url(file.id), '_blank', 'noopener')}>
+        <DropdownMenuItem
+          icon={<ExternalLink aria-hidden />}
+          onSelect={() => window.open(api.files.url(file.id), '_blank', 'noopener')}
+        >
           Open in new tab
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Download aria-hidden />} onSelect={() => window.location.assign(api.files.url(file.id, true))}>
+        <DropdownMenuItem
+          icon={<Download aria-hidden />}
+          onSelect={() => window.location.assign(api.files.url(file.id, true))}
+        >
           Download
         </DropdownMenuItem>
         {canWrite ? (
@@ -250,7 +297,12 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
     >
       <div className="flex flex-wrap items-center gap-2">
         {canWrite ? (
-          <Button size="sm" leadingIcon={<Upload aria-hidden />} onClick={() => input.current?.click()} data-testid="upload-files">
+          <Button
+            size="sm"
+            leadingIcon={<Upload aria-hidden />}
+            onClick={() => input.current?.click()}
+            data-testid="upload-files"
+          >
             Upload
           </Button>
         ) : null}
@@ -267,7 +319,16 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
         />
         {total > 0 ? <span className="text-sm text-fg-secondary">{pluralize(total, 'file')}</span> : null}
         <div className="ml-auto flex items-center gap-2">
-          {total > 4 ? <SearchInput value={query} onValueChange={setQuery} placeholder="Search files" size="sm" containerClassName="w-40 sm:w-52" aria-label="Search files" /> : null}
+          {total > 4 ? (
+            <SearchInput
+              value={query}
+              onValueChange={setQuery}
+              placeholder="Search files"
+              size="sm"
+              containerClassName="w-40 sm:w-52"
+              aria-label="Search files"
+            />
+          ) : null}
           <ToggleGroup<Layout>
             label="File layout"
             size="sm"
@@ -284,13 +345,24 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
       {uploads.entries.length > 0 ? (
         <ul className="flex flex-col gap-1.5" aria-label="Uploads" aria-live="polite">
           {uploads.entries.map((entry) => (
-            <UploadRow key={entry.id} entry={entry} onRetry={() => uploads.retry(entry.id)} onDismiss={() => uploads.dismiss(entry.id)} />
+            <UploadRow
+              key={entry.id}
+              entry={entry}
+              onRetry={() => uploads.retry(entry.id)}
+              onDismiss={() => uploads.dismiss(entry.id)}
+            />
           ))}
         </ul>
       ) : null}
 
       {files.isLoading ? (
-        <div role="status" aria-busy="true" aria-label="Loading files" data-skeleton className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading files"
+          data-skeleton
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        >
           {[0, 1, 2].map((key) => (
             <div key={key} className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
               <Skeleton height={104} rounded="sm" className="rounded-none" />
@@ -302,22 +374,42 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
           ))}
         </div>
       ) : files.isError ? (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center">
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center"
+        >
           <p className="font-medium">Couldn’t load files</p>
           <p className="text-sm text-fg-secondary">{errorMessage(files.error)}</p>
-          <Button variant="secondary" size="sm" leadingIcon={<RotateCw aria-hidden />} onClick={() => void files.refetch()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<RotateCw aria-hidden />}
+            onClick={() => void files.refetch()}
+          >
             Try again
           </Button>
         </div>
       ) : total === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-default bg-sunken" data-testid="files-dropzone">
+        <div
+          className="flex flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-default bg-sunken"
+          data-testid="files-dropzone"
+        >
           <EmptyState
             visual={<FilesArt />}
             title="No files yet"
-            description={canWrite ? `Drag files here to share proposals, contracts and screenshots for this ${term.toLowerCase()}.` : 'Files added to this item will show up here.'}
+            description={
+              canWrite
+                ? `Drag files here to share proposals, contracts and screenshots for this ${term.toLowerCase()}.`
+                : 'Files added to this item will show up here.'
+            }
             actions={
               canWrite ? (
-                <Button variant="secondary" size="sm" leadingIcon={<Upload aria-hidden />} onClick={() => input.current?.click()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Upload aria-hidden />}
+                  onClick={() => input.current?.click()}
+                >
                   Choose files
                 </Button>
               ) : null
@@ -329,12 +421,26 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
       ) : layout === 'grid' ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Files" data-testid="files-grid">
           {visible.map((file, index) => (
-            <li key={file.id} data-testid="file-tile" className="group relative overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-xs transition-[border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-out hover:-translate-y-px hover:border-border-default hover:shadow-md focus-within:border-primary">
-              <button type="button" onClick={() => setViewer(index)} className="block w-full text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus" aria-label={`Preview ${file.name}`}>
+            <li
+              key={file.id}
+              data-testid="file-tile"
+              className="group relative overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-xs transition-[border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-out hover:-translate-y-px hover:border-border-default hover:shadow-md focus-within:border-primary"
+            >
+              <button
+                type="button"
+                onClick={() => setViewer(index)}
+                className="block w-full text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                aria-label={`Preview ${file.name}`}
+              >
                 <div className="flex h-[104px] items-center justify-center overflow-hidden bg-sunken">
                   {file.mime.startsWith('image/') ? (
                     // eslint-disable-next-line @next/next/no-img-element -- authenticated file URL
-                    <img src={file.url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-[var(--duration-slow)] ease-out group-hover:scale-[1.03]" />
+                    <img
+                      src={file.url}
+                      alt=""
+                      loading="lazy"
+                      className="size-full object-cover transition-transform duration-[var(--duration-slow)] ease-out group-hover:scale-[1.03]"
+                    />
                   ) : (
                     <FileKindIcon mime={file.mime} name={file.name} size={48} className="rounded-lg" />
                   )}
@@ -353,10 +459,23 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
           ))}
         </ul>
       ) : (
-        <ul className="flex flex-col divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-panel" aria-label="Files" data-testid="files-list">
+        <ul
+          className="flex flex-col divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-panel"
+          aria-label="Files"
+          data-testid="files-list"
+        >
           {visible.map((file, index) => (
-            <li key={file.id} data-testid="file-tile" className="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-hover">
-              <button type="button" onClick={() => setViewer(index)} className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={`Preview ${file.name}`}>
+            <li
+              key={file.id}
+              data-testid="file-tile"
+              className="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-hover"
+            >
+              <button
+                type="button"
+                onClick={() => setViewer(index)}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                aria-label={`Preview ${file.name}`}
+              >
                 {file.mime.startsWith('image/') ? (
                   // eslint-disable-next-line @next/next/no-img-element -- authenticated file URL
                   <img src={file.url} alt="" loading="lazy" className="size-8 rounded-md object-cover" />
@@ -366,11 +485,16 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium text-fg">{file.name}</span>
                   <span className="truncate text-xs text-fg-muted">
-                    {sourceLabel(file, columns)} · {(file.uploadedBy && usersById.get(file.uploadedBy)?.name) || 'Someone'}
+                    {sourceLabel(file, columns)} ·{' '}
+                    {(file.uploadedBy && usersById.get(file.uploadedBy)?.name) || 'Someone'}
                   </span>
                 </span>
-                <span className="hidden w-16 shrink-0 text-right text-xs text-fg-muted tabular-nums sm:block">{formatBytes(file.size)}</span>
-                <span className="w-16 shrink-0 text-right text-xs text-fg-muted">{formatRelativeShort(file.createdAt, now)}</span>
+                <span className="hidden w-16 shrink-0 text-right text-xs text-fg-muted tabular-nums sm:block">
+                  {formatBytes(file.size)}
+                </span>
+                <span className="w-16 shrink-0 text-right text-xs text-fg-muted">
+                  {formatRelativeShort(file.createdAt, now)}
+                </span>
               </button>
               {fileMenu(file)}
             </li>
@@ -379,7 +503,10 @@ export function FilesTab({ itemId, boardId, term, canWrite, columns, usersById }
       )}
 
       {dragging ? (
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-10 flex animate-fade-in flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary-subtle/90">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-10 flex animate-fade-in flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary-subtle/90"
+        >
           <Upload className="size-8 text-primary-text" />
           <p className="text-md font-semibold text-primary-text">Drop to upload</p>
         </div>

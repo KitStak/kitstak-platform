@@ -38,7 +38,9 @@ describe('waitText', () => {
     expect(waitText(60)).toBe('1 minute');
     expect(waitText(61)).toBe('2 minutes');
     expect(waitText(600)).toBe('10 minutes');
-    expect(codeSentRecentlyMessage(41)).toBe('We sent a code to this address a moment ago. Use that one, or ask for a new one in 41 seconds.');
+    expect(codeSentRecentlyMessage(41)).toBe(
+      'We sent a code to this address a moment ago. Use that one, or ask for a new one in 41 seconds.',
+    );
   });
 });
 
@@ -47,7 +49,8 @@ describe.skipIf(!available)('enforceSpacedLimit', () => {
     const key = `billing:test:${tag}:spaced`;
     const gaps = [0, 0, 60, 600];
     const start = 1_800_000_000_000;
-    const at = (seconds: number) => enforceSpacedLimit(db, { key, gaps, quietSeconds: 3600, now: start + seconds * 1000 });
+    const at = (seconds: number) =>
+      enforceSpacedLimit(db, { key, gaps, quietSeconds: 3600, now: start + seconds * 1000 });
 
     expect(await at(0)).toEqual({ allowed: true, retryAfterSeconds: 0 });
     expect(await at(0)).toEqual({ allowed: true, retryAfterSeconds: 0 });
@@ -72,7 +75,11 @@ describe.skipIf(!available)('enforceSpacedLimit', () => {
   it('two calls at the same moment can not both take the last free slot', async () => {
     const key = `billing:test:${tag}:race`;
     const now = 1_800_000_000_000;
-    const results = await Promise.all(Array.from({ length: 12 }, () => enforceSpacedLimit(db, { key, gaps: [0, 60], quietSeconds: 3600, now })));
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        enforceSpacedLimit(db, { key, gaps: [0, 60], quietSeconds: 3600, now }),
+      ),
+    );
     expect(results.filter((result) => result.allowed)).toHaveLength(1);
   });
 });
@@ -83,11 +90,20 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
     const start = 1_800_000_000_000;
     let sent = 0;
     for (let i = 0; i < 30; i += 1) {
-      if ((await reserveCodeSend(db, { email, kind: 'forget-password', known: false, now: start + i * 100 })).allowed) sent += 1;
+      if (
+        (await reserveCodeSend(db, { email, kind: 'forget-password', known: false, now: start + i * 100 }))
+          .allowed
+      )
+        sent += 1;
     }
     // Two at once. Not 20, and no counter for the day exists.
     expect(sent).toBe(2);
-    const refused = await reserveCodeSend(db, { email, kind: 'forget-password', known: false, now: start + 3_000 });
+    const refused = await reserveCodeSend(db, {
+      email,
+      kind: 'forget-password',
+      known: false,
+      now: start + 3_000,
+    });
     expect(refused.allowed).toBe(false);
     expect(refused.retryAfterSeconds).toBeLessThanOrEqual(60);
 
@@ -105,7 +121,10 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
     expect(CODE_SEND_MAX_WAIT_SECONDS).toBe(1800);
     // The mailbox is still protected: about two an hour once the address is busy, not one a minute.
     expect(mails).toBeLessThan(70);
-    const dayKeys = await pool.query(`SELECT key FROM core.rate_limit WHERE key LIKE $1 AND key LIKE '%day%'`, [`%${email}%`]);
+    const dayKeys = await pool.query(
+      `SELECT key FROM core.rate_limit WHERE key LIKE $1 AND key LIKE '%day%'`,
+      [`%${email}%`],
+    );
     expect(dayKeys.rows).toEqual([]);
   });
 
@@ -115,10 +134,17 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
     for (let i = 0; i < 30; i += 1) await reserveCodeSend(db, { email, kind: 'sign-in', known: false, now });
     expect((await reserveCodeSend(db, { email, kind: 'sign-in', known: false, now })).allowed).toBe(false);
     // The owner on a known browser: a sign in code at once.
-    expect(await reserveCodeSend(db, { email, kind: 'sign-in', known: true, now })).toEqual({ allowed: true, retryAfterSeconds: 0 });
+    expect(await reserveCodeSend(db, { email, kind: 'sign-in', known: true, now })).toEqual({
+      allowed: true,
+      retryAfterSeconds: 0,
+    });
     // And a reset code, for anyone: each kind of code has its own count.
-    expect((await reserveCodeSend(db, { email, kind: 'forget-password', known: false, now })).allowed).toBe(true);
-    expect(codeSendKey({ email: ` ${email.toUpperCase()} `, kind: 'sign-in', known: true })).toBe(`billing:code-send:known:sign-in:${email}`);
+    expect((await reserveCodeSend(db, { email, kind: 'forget-password', known: false, now })).allowed).toBe(
+      true,
+    );
+    expect(codeSendKey({ email: ` ${email.toUpperCase()} `, kind: 'sign-in', known: true })).toBe(
+      `billing:code-send:known:sign-in:${email}`,
+    );
   });
 
   it('the answer is the same for an address with no account (nothing is looked up)', async () => {
@@ -127,7 +153,8 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
     const b = address('does-not-exist');
     const run = async (email: string) => {
       const out: boolean[] = [];
-      for (let i = 0; i < 4; i += 1) out.push((await reserveCodeSend(db, { email, kind: 'sign-in', known: false, now })).allowed);
+      for (let i = 0; i < 4; i += 1)
+        out.push((await reserveCodeSend(db, { email, kind: 'sign-in', known: false, now })).allowed);
       return out;
     };
     expect(await run(a)).toEqual(await run(b));
@@ -136,7 +163,8 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
   it('tries at a code stay counted per address, and 31 wrong tries by a stranger leave a known browser its own tries', async () => {
     const email = address('guessed');
     // The short count is the smaller one. It is cleared here to stand in for a stranger who paces the tries.
-    const clearShort = () => pool.query(`DELETE FROM core.rate_limit WHERE key = $1`, [`billing:code-signin:${email}`]);
+    const clearShort = () =>
+      pool.query(`DELETE FROM core.rate_limit WHERE key = $1`, [`billing:code-signin:${email}`]);
     for (let i = 0; i < CODE_TRIES['sign-in'].day; i += 1) {
       if (i % CODE_TRIES['sign-in'].short === 0) await clearShort();
       expect((await countCodeTry(db, { email, kind: 'sign-in', known: false })).allowed).toBe(true);
@@ -144,15 +172,22 @@ describe.skipIf(!available)('email code limits (review round 5)', () => {
     await clearShort();
     const refused = await countCodeTry(db, { email, kind: 'sign-in', known: false });
     expect(refused.allowed).toBe(false);
-    expect(refused.message).toBe('Too many codes were tried for this address today. Use a browser you have signed in with before, or try again tomorrow.');
+    expect(refused.message).toBe(
+      'Too many codes were tried for this address today. Use a browser you have signed in with before, or try again tomorrow.',
+    );
     // The owner on a browser the account knows is not touched by any of it.
-    expect(await countCodeTry(db, { email, kind: 'sign-in', known: true })).toEqual({ allowed: true, message: '' });
+    expect(await countCodeTry(db, { email, kind: 'sign-in', known: true })).toEqual({
+      allowed: true,
+      message: '',
+    });
   });
 
   it('the short count names a true wait of 10 minutes', async () => {
     const email = address('short');
     for (let i = 0; i < CODE_TRIES['email-verification'].short; i += 1) {
-      expect((await countCodeTry(db, { email, kind: 'email-verification', known: false })).allowed).toBe(true);
+      expect((await countCodeTry(db, { email, kind: 'email-verification', known: false })).allowed).toBe(
+        true,
+      );
     }
     expect(await countCodeTry(db, { email, kind: 'email-verification', known: false })).toEqual({
       allowed: false,

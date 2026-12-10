@@ -38,35 +38,8 @@ import { portalUrl } from '@/server/billing/runtime';
 import { db } from '@/server/db';
 import { env, isProduction, trustedOrigins } from '@/server/env';
 
-const KITSTAK_METADATA_KEY = 'kitstak';
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True when a metadata write would touch the private `kitstak` section (CRM admin-owned). */
-function metadataTouchesKitstak(metadata: unknown): boolean {
-  if (typeof metadata === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(metadata);
-      return isObject(parsed) && KITSTAK_METADATA_KEY in parsed;
-    } catch {
-      return false;
-    }
-  }
-  return isObject(metadata) && KITSTAK_METADATA_KEY in metadata;
-}
-
-/** Strips every `metadata` key from organization endpoint responses (depth-limited). */
-function redactOrgMetadata<T>(payload: T, depth = 0): T {
-  if (depth > 6 || payload === null || typeof payload !== 'object') return payload;
-  if (payload instanceof Date) return payload;
-  if (Array.isArray(payload)) return payload.map((entry) => redactOrgMetadata(entry, depth + 1)) as T;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
-    out[key] = key === 'metadata' ? null : redactOrgMetadata(value, depth + 1);
-  }
-  return out as T;
 }
 
 /** How long an email code works. The emails and the screens say the same number. */
@@ -120,7 +93,11 @@ async function knownFromHeaders(requestHeaders: Headers | null | undefined, emai
   try {
     const ids = knownDeviceUserIds(requestHeaders?.get('cookie'), env.BETTER_AUTH_SECRET);
     if (ids.length === 0) return false;
-    const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email)).limit(1);
+    const [row] = await db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(eq(schema.user.email, email))
+      .limit(1);
     return row !== undefined && ids.includes(row.id);
   } catch (error: unknown) {
     console.error('[portal] could not tell whether this browser is known', error);
@@ -155,17 +132,26 @@ export async function reserveEmailCode(
   requestHeaders: Headers,
 ): Promise<{ allowed: boolean; retryAfterSeconds: number; message: string }> {
   const address = email.trim().toLowerCase();
-  const slot = await reserveCodeSend(db, { email: address, kind, known: await knownFromHeaders(requestHeaders, address) });
+  const slot = await reserveCodeSend(db, {
+    email: address,
+    kind,
+    known: await knownFromHeaders(requestHeaders, address),
+  });
   return { ...slot, message: slot.allowed ? '' : codeSentRecentlyMessage(slot.retryAfterSeconds) };
 }
 
 function tooMany(code: string, message: string, retryAfterSeconds?: number): APIError {
-  return new APIError('TOO_MANY_REQUESTS', { code, message, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) });
+  return new APIError('TOO_MANY_REQUESTS', {
+    code,
+    message,
+    ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+  });
 }
 
 /** The kind of code a send path mails. null when the path sends none. */
 function sendKind(path: string, body: unknown): CodeKind | null {
-  if (path === '/email-otp/request-password-reset' || path === '/forget-password/email-otp') return 'forget-password';
+  if (path === '/email-otp/request-password-reset' || path === '/forget-password/email-otp')
+    return 'forget-password';
   if (path !== '/email-otp/send-verification-otp') return null;
   const type = bodyText(body, 'type');
   return type === 'sign-in' || type === 'email-verification' || type === 'forget-password' ? type : null;
@@ -217,7 +203,12 @@ async function guardEmailCodes(ctx: HookContext): Promise<void> {
     const kind = sendKind(path, body);
     if (email && kind) {
       const slot = await reserveCodeSend(db, { email, kind, known: await isKnownCaller(ctx, email) });
-      if (!slot.allowed) throw tooMany(CODE_SENT_RECENTLY, codeSentRecentlyMessage(slot.retryAfterSeconds), slot.retryAfterSeconds);
+      if (!slot.allowed)
+        throw tooMany(
+          CODE_SENT_RECENTLY,
+          codeSentRecentlyMessage(slot.retryAfterSeconds),
+          slot.retryAfterSeconds,
+        );
     }
   }
 
@@ -289,7 +280,11 @@ export function withSignInCode<T>(run: () => Promise<T>): Promise<T> {
  */
 export async function maySignInWithCode(email: string): Promise<boolean> {
   const address = email.trim().toLowerCase();
-  const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, address)).limit(1);
+  const [row] = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.email, address))
+    .limit(1);
   if (!row) return false;
   return !(await isSignInBlocked(db, row.id));
 }
@@ -300,7 +295,13 @@ export async function hasPassword(email: string): Promise<boolean> {
     .select({ id: schema.account.id })
     .from(schema.account)
     .innerJoin(schema.user, eq(schema.account.userId, schema.user.id))
-    .where(and(eq(schema.user.email, email.trim().toLowerCase()), eq(schema.account.providerId, 'credential'), isNotNull(schema.account.password)))
+    .where(
+      and(
+        eq(schema.user.email, email.trim().toLowerCase()),
+        eq(schema.account.providerId, 'credential'),
+        isNotNull(schema.account.password),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }
@@ -330,9 +331,14 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
   // A sign in code is the same 6 digit code email, with one sentence that says what it is for.
   const signIn = data.type === 'sign-in';
   const template =
-    data.type === 'email-verification' || signIn ? 'verify_email' : data.type === 'forget-password' ? 'reset_password' : null;
+    data.type === 'email-verification' || signIn
+      ? 'verify_email'
+      : data.type === 'forget-password'
+        ? 'reset_password'
+        : null;
   if (template === null) return;
-  if (template === 'verify_email' && signupCodeOff.getStore()?.email === data.email.trim().toLowerCase()) return;
+  if (template === 'verify_email' && signupCodeOff.getStore()?.email === data.email.trim().toLowerCase())
+    return;
   const send = async (): Promise<void> => {
     try {
       // A code a person is waiting for goes out at once (CONTRACTS 13.2), not with the one minute
@@ -343,7 +349,11 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
           orgId: null,
           to: data.email,
           template,
-          payload: { code: data.otp, minutes: EMAIL_CODE_MINUTES, ...(signIn ? { purpose: 'sign_in' as const } : {}) },
+          payload: {
+            code: data.otp,
+            minutes: EMAIL_CODE_MINUTES,
+            ...(signIn ? { purpose: 'sign_in' as const } : {}),
+          },
           // Every code is its own email. The key never holds the code itself.
           dedupeKey: `code:${template}:${data.email.toLowerCase()}:${Date.now()}`,
         },
@@ -352,7 +362,8 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
           env: mailEnv(),
         },
       );
-      if (!sent.ok) console.error(`[portal] the ${template} email is not out yet: ${sent.error ?? 'no detail'}`);
+      if (!sent.ok)
+        console.error(`[portal] the ${template} email is not out yet: ${sent.error ?? 'no detail'}`);
     } catch (error: unknown) {
       console.error(`[portal] could not send the ${template} email`, error);
     }
@@ -366,40 +377,17 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
 }
 
 /**
- * Organization metadata holds KitStak's private org settings (managed by CRM's audited
- * admin routes). The portal mounts the same Better Auth organization endpoints, so the
- * same policy applies here: never let them write it, never expose it (CRM auth.ts parity).
- * The same hooks carry the rules for email codes (see `guardEmailCodes`).
+ * The rules for email codes (see `guardEmailCodes`). The organization metadata guard is not here:
+ * `createAuth` mounts it on every instance (`@kitstak/auth/org-metadata-guard`).
  */
-const kitstakOrgMetadataHooks = {
+const emailCodeHooks = {
   before: createAuthMiddleware(async (ctx) => {
     await guardEmailCodes(ctx);
-    if (!ctx.path.startsWith('/organization/')) return;
-    const body = (ctx.body ?? {}) as { data?: { metadata?: unknown }; metadata?: unknown };
-    if (ctx.path === '/organization/update' && body.data?.metadata !== undefined) {
-      throw new APIError('FORBIDDEN', {
-        message: 'Organization metadata is managed by KitStak admin settings',
-      });
-    }
-    if (ctx.path === '/organization/create' && metadataTouchesKitstak(body.metadata)) {
-      throw new APIError('FORBIDDEN', { message: 'The kitstak metadata key is reserved' });
-    }
   }),
   after: createAuthMiddleware(async (ctx) => {
     if (ctx.path === OTP_RESET_PATH && !(ctx.context.returned instanceof Error)) {
       await clearLockoutAfterReset(ctx.body);
-      return;
     }
-    if (!ctx.path.startsWith('/organization')) return;
-    const returned = ctx.context.returned;
-    if (
-      !returned ||
-      typeof returned !== 'object' ||
-      returned instanceof Response ||
-      returned instanceof Error
-    )
-      return;
-    return ctx.json(redactOrgMetadata(returned));
   }),
 };
 
@@ -432,7 +420,7 @@ function buildAuth(): KitstakAuth {
     useSecureCookies: isProduction(),
     ...(env.AUTH_COOKIE_DOMAIN ? { cookieDomain: env.AUTH_COOKIE_DOMAIN } : {}),
     ...(ipAddress ? { ipAddress } : {}),
-    hooks: kitstakOrgMetadataHooks,
+    hooks: emailCodeHooks,
     // Seat checks, the invite email and the delete guard, the same as in every other app.
     organization: billingOrganizationOptions({
       db,
@@ -444,7 +432,10 @@ function buildAuth(): KitstakAuth {
       emailEnv: mailEnv(),
     }),
     // The known device cookie is written at every new session (see `known-device.ts`).
-    extraPlugins: [emailCodePlugin(), knownDevicePlugin({ secret: env.BETTER_AUTH_SECRET, secure: isProduction() })],
+    extraPlugins: [
+      emailCodePlugin(),
+      knownDevicePlugin({ secret: env.BETTER_AUTH_SECRET, secure: isProduction() }),
+    ],
     ...(socialProviders ? { socialProviders } : {}),
   });
 }
@@ -518,7 +509,11 @@ export async function mailInviteJoinCode(email: string): Promise<void> {
  * They sign in with an emailed code from then on, and can set a password on their account page.
  * Only call it after the mailbox is proven (the invite link's proof, or the emailed code).
  */
-export async function createCodeOnlyUser(input: { name: string; email: string; timezone?: string }): Promise<string> {
+export async function createCodeOnlyUser(input: {
+  name: string;
+  email: string;
+  timezone?: string;
+}): Promise<string> {
   const context = await getAuth().$context;
   const created = await context.internalAdapter.createUser(
     {
@@ -538,11 +533,17 @@ export async function createCodeOnlyUser(input: { name: string; email: string; t
  * (they carry the new session cookie). With `code`, the emailed code they typed is used up here.
  * Without, the server makes a code and uses it at once: nothing is mailed and nothing is guessed.
  */
-export async function signInProvenMailbox(input: { email: string; code?: string; headers: Headers }): Promise<Headers> {
+export async function signInProvenMailbox(input: {
+  email: string;
+  code?: string;
+  headers: Headers;
+}): Promise<Headers> {
   const email = input.email.trim().toLowerCase();
   const otp = input.code ?? (await newSignInCode(email));
   const signedIn = await mailboxProvenDoor.run(true, () =>
-    withSignInCode(() => emailCodeApi().signInEmailOTP({ body: { email, otp }, headers: input.headers, returnHeaders: true })),
+    withSignInCode(() =>
+      emailCodeApi().signInEmailOTP({ body: { email, otp }, headers: input.headers, returnHeaders: true }),
+    ),
   );
   return signedIn.headers;
 }

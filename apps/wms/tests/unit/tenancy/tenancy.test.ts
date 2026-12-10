@@ -12,10 +12,23 @@ import type { AppDb } from '@/server/api/db';
 import { ensurePlatformOrg, identityManagedHere, warehouseOrgId } from '@/server/auth/credentials';
 import { companySettings, users, warehouses } from '@/server/db/schema';
 import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
-import { buildTenantDb, currentWmsSchema, rewriteTenantSql, setPathSql, tenantSchemaOf } from '@/server/db/tenant';
+import {
+  buildTenantDb,
+  currentWmsSchema,
+  rewriteTenantSql,
+  setPathSql,
+  tenantSchemaOf,
+} from '@/server/db/tenant';
 import { migrateTenantSchema, TENANT_MIGRATIONS } from '@/server/tenancy/migrations';
 import { provisionWarehouse } from '@/server/tenancy/provision';
-import { listWmsOrgs, pickWmsOrg, rankWmsOrgs, setupCandidates, type WmsOrgChoice } from '@/server/tenancy/registry';
+import {
+  listWmsOrgs,
+  pickWmsOrg,
+  rankWmsOrgs,
+  scopeToActiveOrg,
+  setupCandidates,
+  type WmsOrgChoice,
+} from '@/server/tenancy/registry';
 import { loadWarehouseAccess } from '@/server/auth/session-store';
 import { createTestDb, type TestDb } from '../../setup/test-db';
 
@@ -52,9 +65,18 @@ async function addOrg(slug: string): Promise<string> {
 
 async function addUser(email: string, memberships: readonly [string, string][]): Promise<string> {
   const id = randomUUID();
-  await platform.insert(user).values({ id, name: 'Ada Owner', email, emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
+  await platform.insert(user).values({
+    id,
+    name: 'Ada Owner',
+    email,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
   for (const [organizationId, role] of memberships)
-    await platform.insert(member).values({ id: randomUUID(), organizationId, userId: id, role, createdAt: new Date() });
+    await platform
+      .insert(member)
+      .values({ id: randomUUID(), organizationId, userId: id, role, createdAt: new Date() });
   return id;
 }
 
@@ -104,7 +126,9 @@ describe('setPathSql', () => {
 describe('writer gate (one queue per warehouse)', () => {
   // Handles over fake drivers: nothing here is serialised by a database, only by the gate.
   const fakeTx = { execute: async () => ({ rows: [{ locked: true }] }) };
-  const platformHandle = { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => await fn(fakeTx) } as unknown as AppDb;
+  const platformHandle = {
+    transaction: async <T>(fn: (tx: unknown) => Promise<T>) => await fn(fakeTx),
+  } as unknown as AppDb;
   const tenantHandle = async (schema: string): Promise<AppDb> =>
     await buildTenantDb(
       {
@@ -199,7 +223,11 @@ describe('provisioning an org warehouse', () => {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('acme');
     const ownerId = await addUser('ada@acme.example', [[orgId, 'owner']]);
-    const result = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
+    const result = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
     return { orgId, ownerId, result, tenant: await tenantDb(result.schemaName) };
   }
 
@@ -218,7 +246,10 @@ describe('provisioning an org warehouse', () => {
       ).map((r) => normalize(r.k));
     const indexes = async (schema: string) =>
       (
-        await dbAll<{ k: string }>(platform, sql`SELECT indexdef AS k FROM pg_indexes WHERE schemaname = ${schema} ORDER BY indexname`)
+        await dbAll<{ k: string }>(
+          platform,
+          sql`SELECT indexdef AS k FROM pg_indexes WHERE schemaname = ${schema} ORDER BY indexname`,
+        )
       ).map((r) => normalize(r.k));
     // Printed with search_path = pg_catalog so every schema's references are qualified alike.
     const constraints = async (schema: string) =>
@@ -226,8 +257,8 @@ describe('provisioning an org warehouse', () => {
         await platform.transaction(async (tx) => {
           await tx.execute(sql`SELECT set_config('search_path', 'pg_catalog', true)`);
           return await dbAll<{ k: string }>(
-          tx,
-          sql`SELECT c.relname || ':' || k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) AS k FROM pg_constraint k
+            tx,
+            sql`SELECT c.relname || ':' || k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) AS k FROM pg_constraint k
               JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = ${schema} ORDER BY 1`,
           );
@@ -253,7 +284,9 @@ describe('provisioning an org warehouse', () => {
     const { orgId, ownerId, result, tenant } = await provisionAcme();
     const [company] = await tenant.select().from(companySettings);
     expect(company?.displayName).toBe('acme Inc');
-    const whs = await tenant.select({ code: warehouses.code, isDefault: warehouses.isDefault }).from(warehouses);
+    const whs = await tenant
+      .select({ code: warehouses.code, isDefault: warehouses.isDefault })
+      .from(warehouses);
     expect(whs).toEqual([{ code: 'ACME1', isDefault: true }]);
     const [admin] = await tenant.select({ id: users.id, role: users.role }).from(users);
     expect(admin).toEqual({ id: ownerId, role: 'admin' });
@@ -289,7 +322,11 @@ describe('provisioning an org warehouse', () => {
     const orgId = await addOrg('gamma');
     const ownerId = await addUser('o@gamma.example', [[orgId, 'owner']]);
     await expect(
-      provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: { ...WAREHOUSE, code: 'bad code!' } }),
+      provisionWarehouse(
+        platform,
+        { tenantDb },
+        { orgId, userId: ownerId, warehouse: { ...WAREHOUSE, code: 'bad code!' } },
+      ),
     ).rejects.toThrow();
     expect(await platform.select().from(wmsTenants).where(eq(wmsTenants.orgId, orgId))).toEqual([]);
     const ns = await dbGet<{ n: number }>(
@@ -301,19 +338,33 @@ describe('provisioning an org warehouse', () => {
 
   it('isolates data between warehouses for Drizzle, raw SQL and transactions', async () => {
     const { tenant, result } = await provisionAcme();
-    await platform
-      .insert(warehouses)
-      .values({ id: 'wh-platform', code: 'PLAT', name: 'Platform', addressLine: '1', city: 'X', state: 'TX' });
+    await platform.insert(warehouses).values({
+      id: 'wh-platform',
+      code: 'PLAT',
+      name: 'Platform',
+      addressLine: '1',
+      city: 'X',
+      state: 'TX',
+    });
 
     // Drizzle reads: each handle sees only its own warehouse rows.
-    expect((await platform.select({ code: warehouses.code }).from(warehouses)).map((r) => r.code)).toEqual(['PLAT']);
-    expect((await tenant.select({ code: warehouses.code }).from(warehouses)).map((r) => r.code)).toEqual(['ACME1']);
+    expect((await platform.select({ code: warehouses.code }).from(warehouses)).map((r) => r.code)).toEqual([
+      'PLAT',
+    ]);
+    expect((await tenant.select({ code: warehouses.code }).from(warehouses)).map((r) => r.code)).toEqual([
+      'ACME1',
+    ]);
     // Raw, unqualified SQL resolves through the tenant's search_path.
-    expect((await dbGet<{ n: number }>(tenant, sql`SELECT count(*)::int AS n FROM warehouses WHERE code = 'PLAT'`))?.n).toBe(0);
+    expect(
+      (await dbGet<{ n: number }>(tenant, sql`SELECT count(*)::int AS n FROM warehouses WHERE code = 'PLAT'`))
+        ?.n,
+    ).toBe(0);
     expect((await dbGet<{ code: string }>(tenant, sql`SELECT code FROM warehouses`))?.code).toBe('ACME1');
     // Writes land in the tenant schema only — also inside a (write-locked) transaction.
     await withWriteTx(tenant, async (tx) => {
-      await tx.insert(warehouses).values({ id: 'wh-acme-2', code: 'ACME2', name: 'Acme 2', addressLine: '2', city: 'Y', state: 'TX' });
+      await tx
+        .insert(warehouses)
+        .values({ id: 'wh-acme-2', code: 'ACME2', name: 'Acme 2', addressLine: '2', city: 'Y', state: 'TX' });
       expect(await currentWmsSchema(tx)).toBe(result.schemaName);
       expect((await dbGet<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM warehouses`))?.n).toBe(2);
     });
@@ -333,13 +384,14 @@ describe('org choice', () => {
     entitled: true,
     ...over,
   });
-  it('prefers the switcher cookie, then the active org, then the platform org', () => {
+  it('prefers the active org, then the switcher cookie, then the platform org', () => {
     const plat = choice({ schemaName: 'wms', slug: 'kitstak' });
     const acme = choice({ schemaName: 'wms_0123456789abcdef0123456789abcdef' });
     const unprovisioned = choice({ memberRole: 'owner' });
     const all = [acme, plat, unprovisioned];
     expect(pickWmsOrg(all, { cookieOrgId: acme.orgId })).toBe(acme);
     expect(pickWmsOrg(all, { cookieOrgId: unprovisioned.orgId, activeOrgId: acme.orgId })).toBe(acme);
+    expect(pickWmsOrg([acme, plat], { cookieOrgId: plat.orgId, activeOrgId: acme.orgId })).toBe(acme);
     expect(pickWmsOrg(all, {})).toBe(plat);
     expect(pickWmsOrg([unprovisioned], {})).toBeNull();
     expect(setupCandidates(all)).toEqual([unprovisioned]);
@@ -354,6 +406,27 @@ describe('org choice', () => {
     const locked = choice({ schemaName: 'wms_0123456789abcdef0123456789abcdef', entitled: false });
     expect(pickWmsOrg([locked], {})).toBe(locked);
   });
+  it("keeps to the active org, so another org's warehouse never opens in its place", () => {
+    const plat = choice({ schemaName: 'wms', slug: 'kitstak' });
+    const blank = choice({ memberRole: 'admin' });
+    expect(scopeToActiveOrg([plat, blank], blank.orgId)).toEqual([blank]);
+    expect(rankWmsOrgs(scopeToActiveOrg([plat, blank], blank.orgId), { activeOrgId: blank.orgId })).toEqual(
+      [],
+    );
+    expect(setupCandidates(scopeToActiveOrg([plat, blank], blank.orgId))).toEqual([blank]);
+    // No active org, or one the user is no longer in: every org is in play.
+    expect(scopeToActiveOrg([plat, blank], null)).toEqual([plat, blank]);
+    expect(scopeToActiveOrg([plat, blank], randomUUID())).toEqual([plat, blank]);
+  });
+  it('leaves out orgs where the member is switched off', async () => {
+    const onId = await addOrg('on-org');
+    const offId = await addOrg('off-org');
+    const userId = await addUser('switched@off.example', [
+      [onId, 'admin'],
+      [offId, 'deactivated:admin'],
+    ]);
+    expect((await listWmsOrgs(platform, userId)).map((c) => c.orgId)).toEqual([onId]);
+  });
   it('lists the platform org as owning wms even before it is registered', async () => {
     const orgId = await addOrg('kitstak');
     const userId = await addUser('u@kitstak.example', [[orgId, 'member']]);
@@ -367,10 +440,20 @@ describe('shared identities', () => {
     const platformOrg = await ensurePlatformOrg(platform);
     const orgId = await addOrg('delta');
     const ownerId = await addUser('o@delta.example', [[orgId, 'owner']]);
-    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
+    const { schemaName } = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
     const tenant = await tenantDb(schemaName);
     expect(await identityManagedHere(tenant, ownerId)).toBe(true);
-    await platform.insert(member).values({ id: randomUUID(), organizationId: platformOrg, userId: ownerId, role: 'member', createdAt: new Date() });
+    await platform.insert(member).values({
+      id: randomUUID(),
+      organizationId: platformOrg,
+      userId: ownerId,
+      role: 'member',
+      createdAt: new Date(),
+    });
     expect(await identityManagedHere(tenant, ownerId)).toBe(false);
     expect(await identityManagedHere(platform, ownerId)).toBe(false);
   });
@@ -381,12 +464,19 @@ describe('tenant migration stream', () => {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('zeta');
     const ownerId = await addUser('o@zeta.example', [[orgId, 'owner']]);
-    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
+    const { schemaName } = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
     const names = TENANT_MIGRATIONS.map((m) => m.name);
     for (const schema of ['wms', schemaName]) {
       await migrateTenantSchema(platform, schema);
       expect((await migrateTenantSchema(platform, schema)).applied).toEqual([]);
-      const ledger = await dbAll<{ name: string }>(platform, sql.raw(`SELECT "name" FROM "${schema}"."__tenant_migrations" ORDER BY 1`));
+      const ledger = await dbAll<{ name: string }>(
+        platform,
+        sql.raw(`SELECT "name" FROM "${schema}"."__tenant_migrations" ORDER BY 1`),
+      );
       expect(ledger.map((r) => r.name)).toEqual(expect.arrayContaining(names));
     }
   });
@@ -394,8 +484,15 @@ describe('tenant migration stream', () => {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('epsilon');
     const ownerId = await addUser('o@eps.example', [[orgId, 'owner']]);
-    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
-    const migration = { name: '9001_test_note', sql: 'ALTER TABLE __TENANT__.warehouses ADD COLUMN test_note text' };
+    const { schemaName } = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
+    const migration = {
+      name: '9001_test_note',
+      sql: 'ALTER TABLE __TENANT__.warehouses ADD COLUMN test_note text',
+    };
     for (const schema of ['wms', schemaName]) {
       expect((await migrateTenantSchema(platform, schema, [migration])).applied).toEqual(['9001_test_note']);
       expect((await migrateTenantSchema(platform, schema, [migration])).applied).toEqual([]);
@@ -416,14 +513,30 @@ describe('warehouse access', () => {
     const orgId = await addOrg('zeta');
     const ownerId = await addUser('o@zeta.example', [[orgId, 'owner']]);
     const memberId = await addUser('m@zeta.example', [[orgId, 'member']]);
-    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
-    expect(await loadWarehouseAccess(platform, schemaName, ownerId, tenantDb)).toMatchObject({ ok: true, role: 'admin' });
-    expect(await loadWarehouseAccess(platform, schemaName, memberId, tenantDb)).toEqual({ ok: false, reason: 'no_profile' });
+    const { schemaName } = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
+    expect(await loadWarehouseAccess(platform, schemaName, ownerId, tenantDb)).toMatchObject({
+      ok: true,
+      role: 'admin',
+    });
+    expect(await loadWarehouseAccess(platform, schemaName, memberId, tenantDb)).toEqual({
+      ok: false,
+      reason: 'no_profile',
+    });
     // The owner has no profile in the platform warehouse.
-    expect(await loadWarehouseAccess(platform, 'wms', ownerId, tenantDb)).toEqual({ ok: false, reason: 'no_profile' });
+    expect(await loadWarehouseAccess(platform, 'wms', ownerId, tenantDb)).toEqual({
+      ok: false,
+      reason: 'no_profile',
+    });
     const tenant = await tenantDb(schemaName);
     await tenant.update(users).set({ isActive: false }).where(eq(users.id, ownerId));
-    expect(await loadWarehouseAccess(platform, schemaName, ownerId, tenantDb)).toEqual({ ok: false, reason: 'user_inactive' });
+    expect(await loadWarehouseAccess(platform, schemaName, ownerId, tenantDb)).toEqual({
+      ok: false,
+      reason: 'user_inactive',
+    });
   });
 });
 
@@ -443,7 +556,8 @@ describe('runtime SQL never names the platform schema in forms the tenant rewrit
               if (/^\s*(\/\/|\*)/.test(line)) return;
               // `wms.` right after a cast, `=`, or a quote/backtick: a sequence/regclass literal or
               // glued SQL the bare-prefix rewriter does not retarget (it would hit the platform schema).
-              if (/(::|=|['"`])wms\.[a-z_]/.test(line)) offenders.push(`${path.relative(process.cwd(), full)}:${i + 1}`);
+              if (/(::|=|['"`])wms\.[a-z_]/.test(line))
+                offenders.push(`${path.relative(process.cwd(), full)}:${i + 1}`);
             });
         }
       }
@@ -459,7 +573,11 @@ describe('core identity email clashes', () => {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('eta');
     const ownerId = await addUser('o@eta.example', [[orgId, 'owner']]);
-    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
+    const { schemaName } = await provisionWarehouse(
+      platform,
+      { tenantDb },
+      { orgId, userId: ownerId, warehouse: WAREHOUSE },
+    );
     const victim = await addUser('victim@elsewhere.example', []); // no org at all
     await expect(
       upsertCoreIdentity(await tenantDb(schemaName), {
@@ -472,6 +590,8 @@ describe('core identity email clashes', () => {
         allClients: true,
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(await platform.select({ id: user.id }).from(user).where(eq(user.id, victim))).toEqual([{ id: victim }]);
+    expect(await platform.select({ id: user.id }).from(user).where(eq(user.id, victim))).toEqual([
+      { id: victim },
+    ]);
   });
 });

@@ -6,15 +6,15 @@ steps to add its project. KitStak Crew and KitStak Ledger launched on 2026-12-02
 
 ## Per-project settings
 
-| Setting | kitstak-portal | kitstak-crm | kitstak-wms | projects | pulse |
-|---|---|---|---|---|---|
-| Root Directory | `apps/portal` | `apps/crm` | `apps/wms` | `apps/projects` | `apps/pulse` |
-| Framework | Next.js (auto) | Next.js (auto) | Next.js (auto) | Next.js (auto) | Next.js (auto) |
-| Install Command | default (`pnpm install`) | default | default | default | default |
-| Build Command | default | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default | default | default (migrations are run by hand, see below) |
-| Node | 22.x | 22.x | 22.x | 22.x | 22.x |
-| Function region | `sfo1` | `sfo1` | `sfo1` | `sfo1` | `sfo1` |
-| Domain (prod) | `kitstak.app` | `crm.kitstak.app` | `wms.kitstak.app` | `projects.kitstak.app` | `pulse.kitstak.app` |
+| Setting         | kitstak-portal           | kitstak-crm                                                     | kitstak-wms                                                   | projects               | pulse                                           |
+| --------------- | ------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------- | ----------------------------------------------- |
+| Root Directory  | `apps/portal`            | `apps/crm`                                                      | `apps/wms`                                                    | `apps/projects`        | `apps/pulse`                                    |
+| Framework       | Next.js (auto)           | Next.js (auto)                                                  | Next.js (auto)                                                | Next.js (auto)         | Next.js (auto)                                  |
+| Install Command | default (`pnpm install`) | default                                                         | default                                                       | default                | default                                         |
+| Build Command   | default                  | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default (`vercel-build` runs migrations — needs `DIRECT_URL`) | default                | default (migrations are run by hand, see below) |
+| Node            | 22.x                     | 22.x                                                            | 22.x                                                          | 22.x                   | 22.x                                            |
+| Function region | `sfo1`                   | `sfo1`                                                          | `sfo1`                                                        | `sfo1`                 | `sfo1`                                          |
+| Domain (prod)   | `kitstak.app`            | `crm.kitstak.app`                                               | `wms.kitstak.app`                                             | `projects.kitstak.app` | `pulse.kitstak.app`                             |
 
 Function region: every app that reads the database (Crew and Ledger too) pins `"regions": ["sfo1"]` in its
 `vercel.json`, next to the Supabase project in `us-west-1`. The code runs statements one at a time, so from
@@ -33,6 +33,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
 Database (Supabase project `kitstak-platform`, ref `uvrcwgyzbtcujcbdwjom`):
+
 - Pooled (runtime): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-0-us-west-1.pooler.supabase.com:6543/postgres`
 - Direct (migrations): `postgres://postgres:<PASSWORD>@db.uvrcwgyzbtcujcbdwjom.supabase.co:5432/postgres`
 
@@ -45,26 +46,27 @@ script pushes the other four apps exactly as before, so it keeps working until t
 
 ### All five product projects
 
-| Var | Value |
-|---|---|
-| `BETTER_AUTH_SECRET` | shared value (above) |
-| `BETTER_AUTH_URL` | that app's own origin (e.g. `https://kitstak-portal.vercel.app`) |
-| `TRUSTED_ORIGINS` | comma list of the other deployed origins |
-| `DATABASE_URL` | pooled connection string |
+| Var                          | Value                                                                                                                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BETTER_AUTH_SECRET`         | shared value (above)                                                                                                                                                                                                                       |
+| `BETTER_AUTH_URL`            | that app's own origin (e.g. `https://kitstak-portal.vercel.app`)                                                                                                                                                                           |
+| `TRUSTED_ORIGINS`            | comma list of the other deployed origins                                                                                                                                                                                                   |
+| `DATABASE_URL`               | pooled connection string                                                                                                                                                                                                                   |
 | `ENTITLEMENTS_DEV_ALLOW_ALL` | `1` until billing is enforced (else an organization with no access rows is locked out). `deploy/push-env.mjs` keeps it at `1` in all five until `ENFORCE_ENTITLEMENTS=1` is in `deploy/secrets.env`. See `docs/billing/GO-LIVE.md` step 11 |
 
 ### kitstak-portal only
 
-| Var | Value |
-|---|---|
-| `NEXT_PUBLIC_APP_URL` | portal origin |
-| `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (launcher tiles, app switcher, command palette) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | signup and billing. Both or neither. With neither, production billing is off and says so (it fails closed). Production target only |
-| `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_AUTOMATIC_TAX` | optional. The Billing Portal configuration from `pnpm -F @kitstak/billing stripe:setup apply`, and `1` to turn Stripe Tax on |
-| `CRON_SECRET` | required for billing. Vercel Cron sends it to `/api/billing/jobs/tick` every minute (`apps/portal/vercel.json`): queued emails, trial and late payment reminders, and a second look at plans a lost webhook could have left behind. Without it the route answers 503 and no email goes out |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | platform mail through Resend (`packages/mail`). With no key, production mail stays queued in `core.billing_emails` until a key is set. `push-env.mjs` also sends these three to CRM, WMS, Projects and Pulse (production only): invites leave at once from any app, and WMS sends password resets, welcome emails and report links through Resend when a company has no SMTP server of its own |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` / `MICROSOFT_TENANT_ID` | optional sign in buttons. Each shows only when its id and secret are both set |
-| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL` | optional links (marketing site, legal pages) |
+| Var                                                                                                                    | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                                                                  | portal origin                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL`                                             | the other origins (launcher tiles, app switcher, command palette)                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                                                           | signup and billing. Both or neither. With neither, production billing is off and says so (it fails closed). Production target only                                                                                                                                                                                                                                                                                                                                                        |
+| `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_AUTOMATIC_TAX`                                                               | optional. The Billing Portal configuration from `pnpm -F @kitstak/billing stripe:setup apply`, and `1` to turn Stripe Tax on                                                                                                                                                                                                                                                                                                                                                              |
+| `CRON_SECRET`                                                                                                          | required for billing. Vercel Cron sends it to `/api/billing/jobs/tick` every minute (`apps/portal/vercel.json`): queued emails, trial and late payment reminders, and a second look at plans a lost webhook could have left behind. Without it the route answers 503 and no email goes out                                                                                                                                                                                                |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`                                                                       | platform mail through Resend (`packages/mail`). With no key, production mail stays queued in `core.billing_emails` until a key is set. `push-env.mjs` also sends these three to CRM, WMS, Projects and Pulse (production only): invites leave at once from any app, and WMS sends password resets, welcome emails and report links through Resend when a company has no SMTP server of its own                                                                                            |
+| `EMAIL_CUSTOMER_SENDS`, `EMAIL_CUSTOMER_ALLOWLIST`                                                                     | customer mail switch (`packages/mail`). Customer mail (Ledger invoices, estimates, statements and reminders, WMS reports to anyone who is not warehouse staff, trial, plan and payment mail) is held, on every transport including company SMTP, until `EMAIL_CUSTOMER_SENDS=on`. Sign-in codes, resets, invites, welcome and teammate mail always go. The allowlist (comma separated addresses or `@domain`) lets test sends through while it is off. Sent with the mail variables above |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` / `MICROSOFT_TENANT_ID` | optional sign in buttons. Each shows only when its id and secret are both set                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL`                                             | optional links (marketing site, legal pages)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 The full list with meanings, and the order to set them in, is `docs/billing/GO-LIVE.md`. The payment, mail
 and sign in secrets are pushed to the production target only and removed from preview and development, so
@@ -72,41 +74,41 @@ a preview build can never charge a card or send real mail.
 
 ### kitstak-crm only
 
-| Var | Value |
-|---|---|
-| `NEXT_PUBLIC_APP_URL` | CRM origin |
-| `DATABASE_URL_UNPOOLED` | direct connection string (**required** — realtime LISTEN/NOTIFY cannot go through the transaction pooler) |
-| `WEBHOOK_KDF_SECRET` | its own random 32+ chars (webhook secret encryption) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links) |
+| Var                                                                           | Value                                                                                                     |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                         | CRM origin                                                                                                |
+| `DATABASE_URL_UNPOOLED`                                                       | direct connection string (**required** — realtime LISTEN/NOTIFY cannot go through the transaction pooler) |
+| `WEBHOOK_KDF_SECRET`                                                          | its own random 32+ chars (webhook secret encryption)                                                      |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links)                                       |
 
 ### kitstak-wms only
 
-| Var | Value |
-|---|---|
-| `DIRECT_URL` | direct connection string (deploy-time migrations) |
-| `INTEGRATION_KEY` | its own random 32+ chars (integration config encryption) |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | from the Supabase dashboard (file storage bucket `wms-files`) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores) |
+| Var                                                                                                   | Value                                                         |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `DIRECT_URL`                                                                                          | direct connection string (deploy-time migrations)             |
+| `INTEGRATION_KEY`                                                                                     | its own random 32+ chars (integration config encryption)      |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`                                                          | from the Supabase dashboard (file storage bucket `wms-files`) |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores)    |
 
 ### projects only
 
-| Var | Value |
-|---|---|
-| `NEXT_PUBLIC_APP_URL` | Projects origin |
-| `DIRECT_URL` | direct connection string (run `db:migrate` with it) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` | sibling origins (deep links on linked CRM/WMS records) |
-| `WMS_PLATFORM_ORG_SLUG` | org that owns the single-tenant WMS (default `kitstak`); only it can link WMS records |
-| `CRON_SECRET` | optional, 16+ chars. Vercel Cron sends it to `/api/v1/integrations/events` (every 5 min, `apps/projects/vercel.json`) so CRM/WMS events and scheduled rules (due soon, overdue, deal stage, order shipped) run Projects automations even when nobody has Projects open |
-| `BLOB_READ_WRITE_TOKEN` | optional; attachments go to Vercel Blob instead of the database |
+| Var                                                                      | Value                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                    | Projects origin                                                                                                                                                                                                                                                        |
+| `DIRECT_URL`                                                             | direct connection string (run `db:migrate` with it)                                                                                                                                                                                                                    |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` | sibling origins (deep links on linked CRM/WMS records)                                                                                                                                                                                                                 |
+| `WMS_PLATFORM_ORG_SLUG`                                                  | org that owns the single-tenant WMS (default `kitstak`); only it can link WMS records                                                                                                                                                                                  |
+| `CRON_SECRET`                                                            | optional, 16+ chars. Vercel Cron sends it to `/api/v1/integrations/events` (every 5 min, `apps/projects/vercel.json`) so CRM/WMS events and scheduled rules (due soon, overdue, deal stage, order shipped) run Projects automations even when nobody has Projects open |
+| `BLOB_READ_WRITE_TOKEN`                                                  | optional; attachments go to Vercel Blob instead of the database                                                                                                                                                                                                        |
 
 ### pulse only
 
-| Var | Value |
-|---|---|
-| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_PULSE_URL` | Pulse origin |
-| `DIRECT_URL` | direct connection string (run `db:migrate` with it) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher, links from a job to its deal, work order or project) |
-| `CRON_SECRET` | 16+ chars, strongly advised. Vercel Cron sends it to the three routes in `apps/pulse/vercel.json`: `/api/v1/cron/tick` (every 15 min: sibling sync, change notes from the other apps, day rollover, alerts), `/api/v1/cron/reports` (hourly: scheduled report builds) and `/api/v1/cron/cleanup` (daily). Without it each answers 503 and that work only happens while someone has Pulse open |
+| Var                                                                                                   | Value                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_PULSE_URL`                                                       | Pulse origin                                                                                                                                                                                                                                                                                                                                                                                  |
+| `DIRECT_URL`                                                                                          | direct connection string (run `db:migrate` with it)                                                                                                                                                                                                                                                                                                                                           |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher, links from a job to its deal, work order or project)                                                                                                                                                                                                                                                                                                           |
+| `CRON_SECRET`                                                                                         | 16+ chars, strongly advised. Vercel Cron sends it to the three routes in `apps/pulse/vercel.json`: `/api/v1/cron/tick` (every 15 min: sibling sync, change notes from the other apps, day rollover, alerts), `/api/v1/cron/reports` (hourly: scheduled report builds) and `/api/v1/cron/cleanup` (daily). Without it each answers 503 and that work only happens while someone has Pulse open |
 
 The other four apps each need `NEXT_PUBLIC_PULSE_URL` (app switcher row, the Profit tab in CRM, the Job profit card
 in WMS, the Job profit strip in Projects, the Portal tile) and the Pulse origin in `TRUSTED_ORIGINS`.
@@ -152,8 +154,8 @@ DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-pulse db:migrate
 Pulse migrates last: `@kitstak/db` migration `0006_core_pulse_module` must already have widened the
 `core.entitlements` module check to include `pulse`, and Pulse's own first migration reads `core.*`.
 
-(CRM's `vercel-build.sh` also runs its migrations on deploy; WMS deploys run
-theirs. Seeding is optional — `db:seed` in each app for demo data.)
+(CRM's and WMS's `vercel-build.sh` also run their migrations on every production deploy;
+for WMS that includes each new `TENANT_MIGRATIONS` entry on every warehouse schema. Seeding is optional — `db:seed` in each app for demo data.)
 
 ## Programs release (migration and seed order)
 

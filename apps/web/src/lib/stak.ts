@@ -14,7 +14,15 @@ import type {
   StartMode,
   TeamSize,
 } from '@kitstak/billing/handoff';
-import { LINKS, ROUTES, parseStack, stackParam, startableStack, toStack, walkthroughHref } from '@/components/site-links';
+import {
+  LINKS,
+  ROUTES,
+  parseStack,
+  stackParam,
+  startableStack,
+  toStack,
+  walkthroughHref,
+} from '@/components/site-links';
 import type { ProductId, Stack } from '@/components/site-links';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
 import { MAX_PEOPLE, MAX_SEATS, MAX_WAREHOUSES, normalizeSelection } from './pricing';
@@ -86,7 +94,7 @@ export const PROJECT_TEMPLATES: readonly Option<string>[] = PROJECTS_CATALOG.tem
 
 /** What a new Pulse workspace can look at first. Each one is a screen in the Pulse spec. */
 export const PULSE_NEEDS: readonly Option<string>[] = [
-  { value: 'job_profit', label: 'Profit by job', note: 'What each job earned and what it really cost.' },
+  { value: 'job_profit', label: 'Profit by job', note: 'What each job earned and what it cost.' },
   {
     value: 'client_profit',
     label: 'Profit by client and extra service',
@@ -96,7 +104,7 @@ export const PULSE_NEEDS: readonly Option<string>[] = [
   {
     value: 'plan_actual',
     label: 'Quote vs actual',
-    note: 'The quote next to what really happened.',
+    note: 'The quote next to what happened.',
   },
   { value: 'at_risk', label: 'Jobs at risk', note: 'Open jobs that are off pace or losing money.' },
   { value: 'csv', label: 'CSV import and export', note: 'Bring spreadsheets in and take reports out.' },
@@ -363,5 +371,7 @@ export function applyPrefill(base: StakAnswers, params: URLSearchParams): StakAn
       warehouses === null ? base.warehouses : clampInt(Number(warehouses), MAX_WAREHOUSES, base.warehouses),
     people: people === null ? base.people : clampInt(Number(people), MAX_PEOPLE, base.people),
     billing: intervalFrom(billing) ?? base.billing,
+    // The Solutions menu opens the wizard with the business already picked (`?business=3pl`).
+    businessType: oneOf(BUSINESS_TYPES, params.get('business')) ?? base.businessType,
   };
 }

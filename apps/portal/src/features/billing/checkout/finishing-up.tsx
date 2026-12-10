@@ -25,11 +25,19 @@ export function FinishingUp() {
 
   const waiting = tries < TRIES;
   return (
-    <section data-testid="checkout-finishing" role="status" className="mx-auto flex max-w-[520px] flex-col items-center py-16 text-center">
+    <section
+      data-testid="checkout-finishing"
+      role="status"
+      className="mx-auto flex max-w-[520px] flex-col items-center py-16 text-center"
+    >
       {waiting ? <Spinner size="lg" label={null} className="text-fg-secondary" /> : null}
-      <h1 className="mt-5 text-xl font-semibold tracking-[-0.02em] text-fg">{waiting ? 'Finishing up.' : 'This is taking longer than usual.'}</h1>
+      <h1 className="mt-5 text-xl font-semibold tracking-[-0.02em] text-fg">
+        {waiting ? 'Finishing up.' : 'This is taking longer than usual.'}
+      </h1>
       <p className="mt-2 text-md text-fg-secondary">
-        {waiting ? 'This takes a few seconds.' : 'Your payment may still be on its way. Nothing is lost. Check again in a moment.'}
+        {waiting
+          ? 'This takes a few seconds.'
+          : 'Your payment may still be on its way. Nothing is lost. Check again in a moment.'}
       </p>
       {waiting ? null : (
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">

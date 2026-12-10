@@ -70,25 +70,35 @@ export default async function CheckoutSuccessPage({
   const quote = state.quote;
   const facts: string[] = [];
   if (usesSeats(state.selection)) facts.push(plural(state.selection.seats, 'seat', 'seats'));
-  if (state.selection.products.includes('wms')) facts.push(plural(state.selection.warehouses, 'warehouse', 'warehouses'));
-  if (usesPeople(state.selection)) facts.push(`${plural(state.selection.people, 'person', 'people')} on the floor`);
+  if (state.selection.products.includes('wms'))
+    facts.push(plural(state.selection.warehouses, 'warehouse', 'warehouses'));
+  if (usesPeople(state.selection))
+    facts.push(`${plural(state.selection.people, 'person', 'people')} on the floor`);
   facts.push(state.selection.interval === 'yearly' ? 'Yearly' : 'Monthly');
 
   // The app a person came from to pick a plan, when this tab remembers one: "Back to Pulse".
   const backTargets = Object.fromEntries(
-    state.selection.products.map((id) => [id, { label: `Back to ${CATALOG.products[id].shortName}`, base: APP_URL[id]() }]),
+    state.selection.products.map((id) => [
+      id,
+      { label: `Back to ${CATALOG.products[id].shortName}`, base: APP_URL[id]() },
+    ]),
   );
 
   return (
     // The two buttons sit right under the good news, so "Open my apps" is on the first screen at
     // 1280 by 800 and on a phone. The plan details follow as the record of what was bought.
-    <section data-testid="checkout-success" className="relative mx-auto flex max-w-[560px] flex-col items-center py-2 text-center sm:py-4">
+    <section
+      data-testid="checkout-success"
+      className="relative mx-auto flex max-w-[560px] flex-col items-center py-2 text-center sm:py-4"
+    >
       <span className="inline-flex size-14 items-center justify-center rounded-full bg-success-subtle text-success-text motion-safe:animate-check-pop">
         <CircleCheck aria-hidden className="size-8" />
       </span>
       <h1 className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-fg">You are all set.</h1>
       <p className="mt-2 text-md text-fg-secondary">
-        {inTrial ? 'Your card is saved. Your free trial carries on, and nothing is charged today.' : 'Your payment went through. Your apps are fully open.'}
+        {inTrial
+          ? 'Your card is saved. Your free trial carries on, and nothing is charged today.'
+          : 'Your payment went through. Your apps are fully open.'}
       </p>
       <div className="mt-2">
         <TestModeBadge mode={state.mode} />
@@ -99,7 +109,10 @@ export default async function CheckoutSuccessPage({
       <Card as="div" className="mt-6 w-full p-5 text-left">
         <div className="flex flex-wrap gap-1.5">
           {state.selection.products.map((id) => (
-            <span key={id} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-sunken pr-2.5 pl-1 text-xs font-semibold text-fg">
+            <span
+              key={id}
+              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-sunken pr-2.5 pl-1 text-xs font-semibold text-fg"
+            >
               <AppIcon app={id} size={20} />
               {CATALOG.products[id].shortName}
             </span>
@@ -110,7 +123,8 @@ export default async function CheckoutSuccessPage({
           <div className="flex items-baseline justify-between gap-4 py-2.5">
             <dt className="text-fg-secondary">Your plan</dt>
             <dd className="font-semibold text-fg tabular-nums">
-              {formatMoney(quote.totalCents)} <span className="font-normal text-fg-secondary">{perPeriod(quote.interval)}</span>
+              {formatMoney(quote.totalCents)}{' '}
+              <span className="font-normal text-fg-secondary">{perPeriod(quote.interval)}</span>
             </dd>
           </div>
           {/* The promo code and credit are their own lines, so the charge below adds up on the page. */}
@@ -120,13 +134,17 @@ export default async function CheckoutSuccessPage({
                 {state.nextCharge.discountLabel ?? 'Promo code'}
                 <span className="block text-xs text-fg-muted">On this charge only.</span>
               </dt>
-              <dd data-testid="success-discount" className="font-semibold text-success-text tabular-nums">-{formatMoney(state.nextCharge.discountCents)}</dd>
+              <dd data-testid="success-discount" className="font-semibold text-success-text tabular-nums">
+                -{formatMoney(state.nextCharge.discountCents)}
+              </dd>
             </div>
           ) : null}
           {state.nextCharge && state.nextCharge.creditAppliedCents > 0 ? (
             <div className="flex items-baseline justify-between gap-4 py-2.5">
               <dt className="text-fg-secondary">Credit on your account</dt>
-              <dd data-testid="success-credit" className="font-semibold text-success-text tabular-nums">-{formatMoney(state.nextCharge.creditAppliedCents)}</dd>
+              <dd data-testid="success-credit" className="font-semibold text-success-text tabular-nums">
+                -{formatMoney(state.nextCharge.creditAppliedCents)}
+              </dd>
             </div>
           ) : null}
           {state.nextCharge ? (

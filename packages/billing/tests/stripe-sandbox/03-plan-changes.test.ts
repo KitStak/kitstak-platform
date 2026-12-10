@@ -7,7 +7,19 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATALOG } from '../../src/catalog';
 import { getInvoicePdf, listInvoices } from '../../src/server/invoices';
-import { buyPlan, changePlan, DAY_MS, failures, itemKeys, type Json, openTestDb, Sandbox, SANDBOX_ENABLED, stripeApi, stripeSubscription } from './harness';
+import {
+  buyPlan,
+  changePlan,
+  DAY_MS,
+  failures,
+  itemKeys,
+  type Json,
+  openTestDb,
+  Sandbox,
+  SANDBOX_ENABLED,
+  stripeApi,
+  stripeSubscription,
+} from './harness';
 
 const test = SANDBOX_ENABLED ? await openTestDb() : null;
 vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
@@ -23,23 +35,39 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   let periodDays = 0;
 
   const invoiceOf = async (id: string): Promise<Json> => stripeApi('GET', `/v1/invoices/${id}`);
-  const customerBalance = async (): Promise<number> => Number((await stripeApi('GET', `/v1/customers/${box.customerId}`)).balance);
+  const customerBalance = async (): Promise<number> =>
+    Number((await stripeApi('GET', `/v1/customers/${box.customerId}`)).balance);
   /** Invoice lines that wait for the next renewal. The adapter must never leave any. */
-  const waitingLines = async (): Promise<Json[]> => (await stripeApi('GET', '/v1/invoiceitems', { customer: box.customerId, pending: true, limit: 100 })).data as Json[];
-  const latestInvoice = async (): Promise<Json> => invoiceOf(String((await stripeSubscription(subscriptionId)).latest_invoice));
+  const waitingLines = async (): Promise<Json[]> =>
+    (await stripeApi('GET', '/v1/invoiceitems', { customer: box.customerId, pending: true, limit: 100 }))
+      .data as Json[];
+  const latestInvoice = async (): Promise<Json> =>
+    invoiceOf(String((await stripeSubscription(subscriptionId)).latest_invoice));
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '03 plan changes');
-    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, {
+      products: ['crm'],
+      seats: 2,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(bought.delivered)).toEqual([]);
     subscriptionId = String(bought.subscription.id);
     box.note('subscriptionId', subscriptionId);
-    expect(await box.subscriptionRow()).toMatchObject({ status: 'active', seats: 2, recurring_cents: 2 * CRM.monthly });
+    expect(await box.subscriptionRow()).toMatchObject({
+      status: 'active',
+      seats: 2,
+      recurring_cents: 2 * CRM.monthly,
+    });
     // Ten days into the month, so every change below is for part of a period.
     await box.advanceBy(10 * DAY_MS);
     expect(failures(await box.sync())).toEqual([]);
     const row = await box.subscriptionRow();
-    periodDays = Math.round((new Date(row!.current_period_end).getTime() - new Date(row!.current_period_start).getTime()) / DAY_MS);
+    periodDays = Math.round(
+      (new Date(row!.current_period_end).getTime() - new Date(row!.current_period_start).getTime()) / DAY_MS,
+    );
     daysLeft = periodDays - 10;
   });
 
@@ -50,9 +78,18 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
 
   it('adding seats charges the days left now, to the cent of the preview', async () => {
     const before = await latestInvoice();
-    const { preview, state, delivered } = await changePlan(box, { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
+    const { preview, state, delivered } = await changePlan(box, {
+      products: ['crm'],
+      seats: 5,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(delivered)).toEqual([]);
-    box.note('eventsAfterSeatIncrease', delivered.map((event) => `${event.type}:${event.outcome.result}`));
+    box.note(
+      'eventsAfterSeatIncrease',
+      delivered.map((event) => `${event.type}:${event.outcome.result}`),
+    );
 
     // Three more seats for the whole days left.
     const expected = Math.round((3 * CRM.monthly * daysLeft) / periodDays);
@@ -70,24 +107,49 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     expect(invoice.amount_paid).toBe(preview.dueTodayCents);
     box.note('seatIncreaseInvoiceId', invoice.id);
 
-    expect(await box.subscriptionRow()).toMatchObject({ status: 'active', seats: 5, recurring_cents: 5 * CRM.monthly, latest_invoice_id: invoice.id, credit_cents: 0 });
-    expect(await box.entitlements()).toMatchObject([{ module: 'crm', status: 'active', source: 'stripe', seats: 5 }]);
+    expect(await box.subscriptionRow()).toMatchObject({
+      status: 'active',
+      seats: 5,
+      recurring_cents: 5 * CRM.monthly,
+      latest_invoice_id: invoice.id,
+      credit_cents: 0,
+    });
+    expect(await box.entitlements()).toMatchObject([
+      { module: 'crm', status: 'active', source: 'stripe', seats: 5 },
+    ]);
     expect(state.usage.seatLimit).toBe(5);
 
     const stored = (await box.invoices()).find((entry) => entry.id === invoice.id);
-    expect(stored).toMatchObject({ status: 'paid', total_cents: preview.dueTodayCents, amount_paid_cents: preview.dueTodayCents, billing_reason: 'subscription_update' });
+    expect(stored).toMatchObject({
+      status: 'paid',
+      total_cents: preview.dueTodayCents,
+      amount_paid_cents: preview.dueTodayCents,
+      billing_reason: 'subscription_update',
+    });
     expect((stored!.lines as Json[]).every((line) => line.proration === true)).toBe(true);
-    expect((stored!.lines as Json[]).reduce((sum, line) => sum + Number(line.amountCents), 0)).toBe(preview.dueTodayCents);
+    expect((stored!.lines as Json[]).reduce((sum, line) => sum + Number(line.amountCents), 0)).toBe(
+      preview.dueTodayCents,
+    );
 
     const changed = (await box.audit()).filter((entry) => entry.action === 'plan.changed').pop();
-    expect(changed!.data).toMatchObject({ dueTodayCents: preview.dueTodayCents, creditCents: 0, invoiceId: invoice.id });
+    expect(changed!.data).toMatchObject({
+      dueTodayCents: preview.dueTodayCents,
+      creditCents: 0,
+      invoiceId: invoice.id,
+    });
     const receipts = (await box.emails()).filter((email) => email.template === 'receipt');
     expect(receipts.map((email) => email.payload.invoiceId)).toContain(invoice.id);
   });
 
   it('removing seats makes no charge and becomes credit on the balance at once', async () => {
     const before = await latestInvoice();
-    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
+    const { preview, delivered } = await changePlan(box, {
+      products: ['crm'],
+      seats: 3,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(delivered)).toEqual([]);
 
     // Two seats back for the full days left (rounded down, never more than was paid).
@@ -102,20 +164,35 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     // customer's credit balance. Nothing is left waiting for the next renewal.
     const invoice = await latestInvoice();
     expect(invoice.id).not.toBe(before.id);
-    expect(invoice).toMatchObject({ status: 'paid', total: -preview.creditCents, amount_paid: 0, amount_due: 0, billing_reason: 'subscription_update' });
+    expect(invoice).toMatchObject({
+      status: 'paid',
+      total: -preview.creditCents,
+      amount_paid: 0,
+      amount_due: 0,
+      billing_reason: 'subscription_update',
+    });
     expect(await customerBalance()).toBe(-preview.creditCents);
     expect(await waitingLines()).toEqual([]);
     box.note('seatDecreaseCreditInvoiceId', invoice.id);
 
     const row = await box.subscriptionRow();
-    expect(row).toMatchObject({ seats: 3, recurring_cents: 3 * CRM.monthly, credit_cents: preview.creditCents });
+    expect(row).toMatchObject({
+      seats: 3,
+      recurring_cents: 3 * CRM.monthly,
+      credit_cents: preview.creditCents,
+    });
     // The next bill is the plan price minus the credit, as Stripe's own preview says.
     expect(row!.next_charge_cents).toBe(3 * CRM.monthly - preview.creditCents);
     expect(row!.next_credit_cents).toBe(preview.creditCents);
     expect(await box.entitlements()).toMatchObject([{ module: 'crm', status: 'active', seats: 3 }]);
 
     const changed = (await box.audit()).filter((entry) => entry.action === 'plan.changed').pop();
-    expect(changed!.data).toMatchObject({ dueTodayCents: 0, creditCents: preview.creditCents, invoiceId: invoice.id, creditBalanceCents: preview.creditCents });
+    expect(changed!.data).toMatchObject({
+      dueTodayCents: 0,
+      creditCents: preview.creditCents,
+      invoiceId: invoice.id,
+      creditBalanceCents: preview.creditCents,
+    });
     expect(String(changed!.summary)).toContain('credit was added');
     // A credit is not a payment: no receipt goes out for it.
     const receipts = (await box.emails()).filter((email) => email.template === 'receipt');
@@ -123,18 +200,30 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     box.note('creditAfterSeatDecrease', preview.creditCents);
   });
 
-  it('adding a second app turns the bundle discount on for every app', async () => {
-    const { preview, delivered } = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 2, people: 1, interval: 'monthly' });
+  it('adding a second app turns the bundle discount on for every app but the largest', async () => {
+    const { preview, delivered } = await changePlan(box, {
+      products: ['crm', 'wms'],
+      seats: 3,
+      warehouses: 2,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(delivered)).toEqual([]);
 
+    // WMS 2 x $1,329 is the largest line, so it keeps its list price. The CRM gets 20% off.
     const subscription = await stripeSubscription(subscriptionId);
-    expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:2']);
-    const amounts = Object.fromEntries((subscription.items.data as Json[]).map((item) => [item.price.lookup_key, item.price.unit_amount]));
-    // 20% off both apps, straight from the catalog.
-    expect(amounts).toEqual({ kitstak_crm_monthly_bundle: CRM.monthlyBundle, kitstak_wms_monthly_bundle: WMS.monthlyBundle });
+    expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly:2']);
+    const amounts = Object.fromEntries(
+      (subscription.items.data as Json[]).map((item) => [item.price.lookup_key, item.price.unit_amount]),
+    );
+    // Straight from the catalog.
+    expect(amounts).toEqual({
+      kitstak_crm_monthly_bundle: CRM.monthlyBundle,
+      kitstak_wms_monthly: WMS.monthly,
+    });
     expect(CRM.monthlyBundle).toBe(CRM.monthly * 0.8);
 
-    const recurring = 3 * CRM.monthlyBundle + 2 * WMS.monthlyBundle;
+    const recurring = 3 * CRM.monthlyBundle + 2 * WMS.monthly;
     expect(preview.newRecurringCents).toBe(recurring);
     const invoice = await latestInvoice();
     expect(invoice.status).toBe('paid');
@@ -146,9 +235,17 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     expect(await customerBalance()).toBe(0);
     expect(await waitingLines()).toEqual([]);
     box.note('bundleOnInvoiceId', invoice.id);
-    box.note('bundleOnMoney', { totalCents: invoice.total, creditUsedCents: preview.creditAppliedCents, chargedCents: invoice.amount_paid });
+    box.note('bundleOnMoney', {
+      totalCents: invoice.total,
+      creditUsedCents: preview.creditAppliedCents,
+      chargedCents: invoice.amount_paid,
+    });
 
-    expect(await box.subscriptionRow()).toMatchObject({ seats: 3, warehouses: 2, recurring_cents: recurring });
+    expect(await box.subscriptionRow()).toMatchObject({
+      seats: 3,
+      warehouses: 2,
+      recurring_cents: recurring,
+    });
     expect(await box.entitlements()).toMatchObject([
       { module: 'crm', status: 'active', source: 'stripe', seats: 3 },
       { module: 'wms', status: 'active', source: 'stripe', seats: null },
@@ -156,27 +253,62 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   });
 
   it('adding and removing a warehouse prorates the same way', async () => {
-    const up = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 3, people: 1, interval: 'monthly' });
+    const up = await changePlan(box, {
+      products: ['crm', 'wms'],
+      seats: 3,
+      warehouses: 3,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(up.delivered)).toEqual([]);
-    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:3']);
+    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual([
+      'kitstak_crm_monthly_bundle:3',
+      'kitstak_wms_monthly:3',
+    ]);
     const invoice = await latestInvoice();
     expect(invoice.amount_paid).toBe(up.preview.dueTodayCents);
-    expect(Math.abs(up.preview.proratedCents - Math.round((WMS.monthlyBundle * up.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
+    // The WMS is the largest app, so a warehouse is prorated at its list price.
+    expect(
+      Math.abs(up.preview.proratedCents - Math.round((WMS.monthly * up.preview.daysLeft!) / periodDays)),
+    ).toBeLessThanOrEqual(1);
     expect(await box.subscriptionRow()).toMatchObject({ warehouses: 3 });
     box.note('warehouseIncreaseInvoiceId', invoice.id);
 
-    const down = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
+    const down = await changePlan(box, {
+      products: ['crm', 'wms'],
+      seats: 3,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(down.delivered)).toEqual([]);
     expect(down.preview.dueTodayCents).toBe(0);
-    expect(Math.abs(down.preview.creditCents - Math.round((2 * WMS.monthlyBundle * down.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
-    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:1']);
+    expect(
+      Math.abs(
+        down.preview.creditCents - Math.round((2 * WMS.monthly * down.preview.daysLeft!) / periodDays),
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual([
+      'kitstak_crm_monthly_bundle:3',
+      'kitstak_wms_monthly:1',
+    ]);
     expect(await customerBalance()).toBe(-down.preview.creditCents);
     expect(await waitingLines()).toEqual([]);
-    expect(await box.subscriptionRow()).toMatchObject({ warehouses: 1, recurring_cents: 3 * CRM.monthlyBundle + WMS.monthlyBundle, credit_cents: down.preview.creditCents });
+    expect(await box.subscriptionRow()).toMatchObject({
+      warehouses: 1,
+      recurring_cents: 3 * CRM.monthlyBundle + WMS.monthly,
+      credit_cents: down.preview.creditCents,
+    });
   });
 
   it('removing the second app turns the bundle discount off and makes that app view only', async () => {
-    const { delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
+    const { delivered } = await changePlan(box, {
+      products: ['crm'],
+      seats: 3,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(failures(delivered)).toEqual([]);
     const subscription = await stripeSubscription(subscriptionId);
     expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly:3']);
@@ -193,9 +325,18 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     const before = await box.subscriptionRow();
     const credit = Number(before!.credit_cents);
     expect(credit).toBeGreaterThan(0);
-    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' });
+    const { preview, delivered } = await changePlan(box, {
+      products: ['crm'],
+      seats: 3,
+      warehouses: 1,
+      people: 1,
+      interval: 'yearly',
+    });
     expect(failures(delivered)).toEqual([]);
-    box.note('eventsAfterYearly', delivered.map((event) => `${event.type}:${event.outcome.result}`));
+    box.note(
+      'eventsAfterYearly',
+      delivered.map((event) => `${event.type}:${event.outcome.result}`),
+    );
 
     const subscription = await stripeSubscription(subscriptionId);
     expect(itemKeys(subscription)).toEqual(['kitstak_crm_yearly:3']);
@@ -225,10 +366,20 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     expect(preview.dueTodayNote).toContain(`for the ${String(daysLeft)} full days left on your monthly plan`);
     expect(preview.nextChargeAt.getTime()).toBe(item.current_period_end * 1000);
     box.note('yearlyInvoiceId', invoice.id);
-    box.note('yearlyMoney', { totalCents: invoice.total, creditUsedCents: preview.creditAppliedCents, chargedCents: invoice.amount_paid, note: preview.dueTodayNote });
+    box.note('yearlyMoney', {
+      totalCents: invoice.total,
+      creditUsedCents: preview.creditAppliedCents,
+      chargedCents: invoice.amount_paid,
+      note: preview.dueTodayNote,
+    });
 
     const row = await box.subscriptionRow();
-    expect(row).toMatchObject({ interval: 'yearly', seats: 3, recurring_cents: 3 * CRM.yearly, credit_cents: 0 });
+    expect(row).toMatchObject({
+      interval: 'yearly',
+      seats: 3,
+      recurring_cents: 3 * CRM.yearly,
+      credit_cents: 0,
+    });
     expect(new Date(row!.current_period_start).getTime()).toBe(box.now().getTime());
     expect(new Date(row!.current_period_end).getTime()).toBe(item.current_period_end * 1000);
     expect(row!.next_charge_cents).toBe(3 * CRM.yearly);
@@ -240,10 +391,17 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     const shown = await listInvoices(box.rt.db, { orgId: box.org.orgId });
     const atStripe = await stripeApi('GET', '/v1/invoices', { customer: box.customerId, limit: 100 });
     const real = (atStripe.data as Json[]).filter((invoice) => invoice.status !== 'draft');
-    expect(shown.map((invoice) => invoice.id).sort()).toEqual(real.map((invoice) => String(invoice.id)).sort());
+    expect(shown.map((invoice) => invoice.id).sort()).toEqual(
+      real.map((invoice) => String(invoice.id)).sort(),
+    );
     for (const invoice of real) {
       const row = shown.find((entry) => entry.id === invoice.id)!;
-      expect(row).toMatchObject({ number: invoice.number, status: invoice.status, totalCents: invoice.total, amountPaidCents: invoice.amount_paid });
+      expect(row).toMatchObject({
+        number: invoice.number,
+        status: invoice.status,
+        totalCents: invoice.total,
+        amountPaidCents: invoice.amount_paid,
+      });
       const pdf = await getInvoicePdf(box.rt, { orgId: box.org.orgId, invoiceId: String(invoice.id) });
       expect(pdf.ok).toBe(true);
       if (pdf.ok) {
@@ -252,15 +410,27 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
         if (pdf.data.kind === 'redirect') {
           const url = new URL(pdf.data.url);
           expect(url.host).toBe(new URL(String(invoice.invoice_pdf)).host);
-          expect(url.pathname.startsWith(`/invoice/${String(invoice.account ?? '')}`) || url.pathname.includes('/invoice/')).toBe(true);
+          expect(
+            url.pathname.startsWith(`/invoice/${String(invoice.account ?? '')}`) ||
+              url.pathname.includes('/invoice/'),
+          ).toBe(true);
           expect(url.pathname.endsWith('/pdf')).toBe(true);
         }
       }
     }
-    box.note('invoiceNumbers', real.map((invoice) => `${String(invoice.number)} ${String(invoice.billing_reason)} total ${String(invoice.total)} paid ${String(invoice.amount_paid)}`));
+    box.note(
+      'invoiceNumbers',
+      real.map(
+        (invoice) =>
+          `${String(invoice.number)} ${String(invoice.billing_reason)} total ${String(invoice.total)} paid ${String(invoice.amount_paid)}`,
+      ),
+    );
     box.note('invoicePdfHost', new URL(String(real[0]!.invoice_pdf)).host);
     // An invoice of another organization is never handed out.
-    const other = await getInvoicePdf(box.rt, { orgId: '00000000-0000-4000-8000-000000000000', invoiceId: String(real[0]!.id) });
+    const other = await getInvoicePdf(box.rt, {
+      orgId: '00000000-0000-4000-8000-000000000000',
+      invoiceId: String(real[0]!.id),
+    });
     expect(other.ok).toBe(false);
   });
 
@@ -268,7 +438,12 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     // `refundAnyExcess` in the adapter sends back whatever an invoice asked above the confirmed
     // amount. That can only be a cent or two, so the smallest refund must be allowed.
     const invoice = await latestInvoice();
-    const note = await stripeApi('POST', '/v1/credit_notes', { invoice: String(invoice.id), amount: 1, refund_amount: 1, reason: 'order_change' });
+    const note = await stripeApi('POST', '/v1/credit_notes', {
+      invoice: String(invoice.id),
+      amount: 1,
+      refund_amount: 1,
+      reason: 'order_change',
+    });
     expect(note.status).toBe('issued');
     expect(note.total).toBe(1);
     expect((await invoiceOf(String(invoice.id))).post_payment_credit_notes_amount).toBe(1);

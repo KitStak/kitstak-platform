@@ -19,6 +19,7 @@ import {
   ToggleGroup,
   toast,
 } from '@/components/ui';
+import { REVENUE_SOURCE_LABELS, type RevenueSourceValue } from '@/lib/constants';
 import { formatMoney, formatPercentBp } from '@/lib/format';
 import { centsToDecimal, toCents } from '@/lib/money';
 import { planFigures } from '@/lib/profit';
@@ -116,6 +117,7 @@ export function EditJobDialog({
   open,
   onOpenChange,
   onSaved,
+  warehouseBill = false,
 }: {
   readonly job: JobDetailDTO;
   readonly jobTypes: readonly JobTypeDTO[];
@@ -123,8 +125,13 @@ export function EditJobDialog({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSaved: (job: JobDetailDTO) => void | Promise<void>;
+  /** The workspace has the warehouse app: show where the job's revenue comes from (SPEC 4.8). */
+  readonly warehouseBill?: boolean;
 }) {
   const [name, setName] = useState(job.name);
+  const [revenueSource, setRevenueSource] = useState<RevenueSourceValue>(job.revenueSource);
+  // Shown with the warehouse app, and always on a job that earns from the bill, so it can switch back.
+  const showRevenueSource = warehouseBill || job.revenueSource === 'wms_bill';
   const [jobTypeId, setJobTypeId] = useState(job.jobTypeId);
   const [kind, setKind] = useState(job.kind);
   const [units, setUnits] = useState(trim(job.plannedUnits));
@@ -171,6 +178,7 @@ export function EditJobDialog({
           poNumber: poNumber.trim() || null,
           pinnedNote: pinnedNote.trim() || null,
           description: description.trim() || null,
+          ...(revenueSource !== job.revenueSource ? { revenueSource } : {}),
         },
       }),
       setErrors,
@@ -219,6 +227,36 @@ export function EditJobDialog({
           />
         )}
       </Field>
+      {showRevenueSource ? (
+        <Field
+          label="Revenue comes from"
+          className="sm:col-span-2"
+          error={errors.revenueSource}
+          hint={
+            revenueSource !== job.revenueSource
+              ? 'Months already closed keep the revenue they show. Open months change when you save.'
+              : job.warehouseClient
+                ? 'Pick one, so revenue is never counted twice.'
+                : 'The warehouse bill is for a client from the warehouse.'
+          }
+        >
+          {() => (
+            <ToggleGroup
+              label="Revenue comes from"
+              value={revenueSource}
+              onValueChange={setRevenueSource}
+              options={[
+                { value: 'pulse', label: REVENUE_SOURCE_LABELS.pulse },
+                {
+                  value: 'wms_bill',
+                  label: REVENUE_SOURCE_LABELS.wms_bill,
+                  disabled: !job.warehouseClient && job.revenueSource !== 'wms_bill',
+                },
+              ]}
+            />
+          )}
+        </Field>
+      ) : null}
       <Field label="How long does it run?">
         {() => (
           <ToggleGroup
@@ -667,7 +705,8 @@ type ContractInfo = NonNullable<JobDetailDTO['links'][number]['contract']>;
 /** What a typed price does to a job whose price comes from the warehouse contract (wms-services.ts). */
 export function contractPriceNote(contract: ContractInfo): string {
   if (contract.billedBy) {
-    const why = contract.billedBy === 'tiers' ? 'its rate changes with volume' : 'its rate is for some products only';
+    const why =
+      contract.billedBy === 'tiers' ? 'its rate changes with volume' : 'its rate is for some products only';
     return `The warehouse contract ${contract.contractName} prices this job on its own bill, because ${why}. Pulse does not set this price from the contract, so the price you type here is the one Pulse uses.`;
   }
   if (contract.inEffect) {

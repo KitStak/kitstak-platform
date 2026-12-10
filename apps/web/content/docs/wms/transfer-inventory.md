@@ -48,13 +48,13 @@ Points to know:
 
 ## Rules the app enforces
 
-| Message | Cause |
-| --- | --- |
-| **Move to LP/Location is required** | No target was chosen. |
-| **Source and target locations are the same.** | The target is the same location. |
-| **Source and target LP are the same.** | The target is the same LP. |
-| **The stock is already in A0102.** | The stock is already in the target. The message names it. |
-| Count lock message | The source or target location is locked by an open count plan. Finish, update or cancel the count first. |
+| Message                                       | Cause                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Move to LP/Location is required**           | No target was chosen.                                                                                    |
+| **Source and target locations are the same.** | The target is the same location.                                                                         |
+| **Source and target LP are the same.**        | The target is the same LP.                                                                               |
+| **The stock is already in A0102.**            | The stock is already in the target. The message names it.                                                |
+| Count lock message                            | The source or target location is locked by an open count plan. Finish, update or cancel the count first. |
 
 Location rules such as **Only 1 SKU**, and LP type mixing rules, are checked when stock moves in. See [Create a location](/docs/wms/create-location) and [License plates](/docs/wms/license-plates).
 

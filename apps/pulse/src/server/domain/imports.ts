@@ -47,11 +47,36 @@ import {
   vasServices,
 } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
-import { DEFAULT_IMPORT_OPTIONS, EMPTY_IMPORT_COUNTS, IMPORT_LIMITS, type ImportAction, type ImportBatchDTO, type ImportChange, type ImportCounts, type ImportMessage, type ImportOptions, type ImportPresetDTO, type ImportProgressDTO, type ImportRowDTO, type ImportRowsPage, type ImportStartDTO, type ImportStatus, type ImportStreamSummaryDTO, type ImportWillCreate } from '@/features/imports/types';
+import {
+  DEFAULT_IMPORT_OPTIONS,
+  EMPTY_IMPORT_COUNTS,
+  IMPORT_LIMITS,
+  type ImportAction,
+  type ImportBatchDTO,
+  type ImportChange,
+  type ImportCounts,
+  type ImportMessage,
+  type ImportOptions,
+  type ImportPresetDTO,
+  type ImportProgressDTO,
+  type ImportRowDTO,
+  type ImportRowsPage,
+  type ImportStartDTO,
+  type ImportStatus,
+  type ImportStreamSummaryDTO,
+  type ImportWillCreate,
+} from '@/features/imports/types';
 import { cleanCell } from '@/lib/csv/coerce';
 import { headerSignature, mapHeaders, mappingToPreset } from '@/lib/csv/headers';
 import { readStreamRows } from '@/lib/csv/read';
-import { type ColumnDef, type LooseRecord, type RowIssue, anyStreamDef, planLayout, recordKey } from '@/lib/csv/streams';
+import {
+  type ColumnDef,
+  type LooseRecord,
+  type RowIssue,
+  anyStreamDef,
+  planLayout,
+  recordKey,
+} from '@/lib/csv/streams';
 import { formatCell } from '@/lib/csv/template';
 import { toCsv } from '@/lib/csv/write';
 import { mulQuantityPrice } from '@/lib/money';
@@ -60,7 +85,19 @@ import { loadedRate } from '@/lib/profit/rates';
 import { shortDate } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
 import { STREAM_IDS, isStreamId, streamInfo, type StreamId } from '@/lib/streams';
-import { cleanText, inTx, iso, isoRequired, isUuid, monthStart, monthYear, rows, todayInZone, uuidArray, type DomainContext } from './_shared';
+import {
+  cleanText,
+  inTx,
+  iso,
+  isoRequired,
+  isUuid,
+  monthStart,
+  monthYear,
+  rows,
+  todayInZone,
+  uuidArray,
+  type DomainContext,
+} from './_shared';
 import { entryDateProblem, type EntryDateKind } from '@/lib/entry-dates';
 import { pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
@@ -73,7 +110,19 @@ import { getPeople } from './people';
 import { upsertPlan, type PlanInput, type PlanLineInput } from './plans';
 import { dayLockReason } from './production';
 import { rollupPunches } from './punches';
-import { closedMonths, finishWrite, newTouched, recalcOrg, restampFixedJob, restampIndirect, restampProduction, restampUsage, restampVas, touchDay, touchJob } from './recalc';
+import {
+  closedMonths,
+  finishWrite,
+  newTouched,
+  recalcOrg,
+  restampFixedJob,
+  restampIndirect,
+  restampProduction,
+  restampUsage,
+  restampVas,
+  touchDay,
+  touchJob,
+} from './recalc';
 import { TYPED_UNITS_REFUSED } from './program-feed';
 import { loadSettings, type SettingsRow } from './settings';
 
@@ -86,7 +135,15 @@ type Rec = LooseRecord;
 
 type RefKind = 'client' | 'job_type' | 'labor_class' | 'item' | 'site' | 'service' | 'job';
 
-const KIND_WORDS: Readonly<Record<RefKind, string>> = { client: 'client', job_type: 'job type', labor_class: 'labor class', item: 'item', site: 'site', service: 'service', job: 'job' };
+const KIND_WORDS: Readonly<Record<RefKind, string>> = {
+  client: 'client',
+  job_type: 'job type',
+  labor_class: 'labor class',
+  item: 'item',
+  site: 'site',
+  service: 'service',
+  job: 'job',
+};
 const CREATABLE: ReadonlySet<RefKind> = new Set<RefKind>(['client', 'job_type', 'labor_class', 'item']);
 
 /** One record a file row can point at. `id` is null until a missing record is created at commit. */
@@ -137,42 +194,108 @@ interface Env {
   readonly tasksByJob: ReadonlyMap<string, Lookup>;
 }
 
-async function loadEnv(executor: Executor, ctx: DomainContext, access: PulseAccess, options: ImportOptions, batchId: string, stream: StreamId | null = null): Promise<Env> {
+async function loadEnv(
+  executor: Executor,
+  ctx: DomainContext,
+  access: PulseAccess,
+  options: ImportOptions,
+  batchId: string,
+  stream: StreamId | null = null,
+): Promise<Env> {
   const settings = await loadSettings(ctx.orgId, executor);
-  const lookups: Record<RefKind, Lookup> = { client: new Lookup(), job_type: new Lookup(), labor_class: new Lookup(), item: new Lookup(), site: new Lookup(), service: new Lookup(), job: new Lookup() };
+  const lookups: Record<RefKind, Lookup> = {
+    client: new Lookup(),
+    job_type: new Lookup(),
+    labor_class: new Lookup(),
+    item: new Lookup(),
+    site: new Lookup(),
+    service: new Lookup(),
+    job: new Lookup(),
+  };
   const org = ctx.orgId;
   const simple = async (kind: RefKind, query: SQL): Promise<void> => {
-    for (const row of await rows<{ id: string; code: string; name: string } & Record<string, unknown>>(executor, query)) {
+    for (const row of await rows<{ id: string; code: string; name: string } & Record<string, unknown>>(
+      executor,
+      query,
+    )) {
       const { id, code, name, ...data } = row;
       lookups[kind].add({ id, code, name: name ?? '', data });
     }
   };
-  await simple('site', sql`SELECT id, code, name, timezone, is_default FROM pulse.sites WHERE org_id = ${org} AND deleted_at IS NULL ORDER BY is_default DESC`);
-  await simple('client', sql`SELECT id, code, name FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`);
-  await simple('job_type', sql`SELECT id, code, name FROM pulse.job_types WHERE org_id = ${org} AND deleted_at IS NULL`);
-  await simple('labor_class', sql`SELECT id, code, name FROM pulse.labor_classes WHERE org_id = ${org} AND deleted_at IS NULL`);
-  await simple('service', sql`SELECT id, code, name, default_price, billing FROM pulse.vas_services WHERE org_id = ${org} AND deleted_at IS NULL`);
-  await simple('item', sql`SELECT id, sku AS code, name, uom, unit_cost FROM pulse.items WHERE org_id = ${org} AND deleted_at IS NULL`);
+  await simple(
+    'site',
+    sql`SELECT id, code, name, timezone, is_default FROM pulse.sites WHERE org_id = ${org} AND deleted_at IS NULL ORDER BY is_default DESC`,
+  );
+  await simple(
+    'client',
+    sql`SELECT id, code, name FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`,
+  );
+  await simple(
+    'job_type',
+    sql`SELECT id, code, name FROM pulse.job_types WHERE org_id = ${org} AND deleted_at IS NULL`,
+  );
+  await simple(
+    'labor_class',
+    sql`SELECT id, code, name FROM pulse.labor_classes WHERE org_id = ${org} AND deleted_at IS NULL`,
+  );
+  await simple(
+    'service',
+    sql`SELECT id, code, name, default_price, billing FROM pulse.vas_services WHERE org_id = ${org} AND deleted_at IS NULL`,
+  );
+  await simple(
+    'item',
+    sql`SELECT id, sku AS code, name, uom, unit_cost FROM pulse.items WHERE org_id = ${org} AND deleted_at IS NULL`,
+  );
   // Jobs are found by number only: a job name is not a safe key.
-  for (const row of await rows<{ id: string; number: string; client_id: string; site_id: string; pricing_model: string; entries: number; fed_by_program: boolean }>(
+  for (const row of await rows<{
+    id: string;
+    number: string;
+    client_id: string;
+    site_id: string;
+    pricing_model: string;
+    entries: number;
+    fed_by_program: boolean;
+  }>(
     executor,
     sql`SELECT j.id, j.number, j.client_id, j.site_id, j.pricing_model,
                (SELECT count(*)::int FROM pulse.production_entries p WHERE p.job_id = j.id AND p.deleted_at IS NULL) AS entries,
                EXISTS (SELECT 1 FROM pulse.job_links pl WHERE pl.job_id = j.id AND pl.target_type IN ('pm_program', 'pm_build')) AS fed_by_program
           FROM pulse.jobs j WHERE j.org_id = ${org} AND j.deleted_at IS NULL`,
   )) {
-    lookups.job.add({ id: row.id, code: row.number, name: '', data: { clientId: row.client_id, siteId: row.site_id, pricingModel: row.pricing_model, entries: row.entries, fedByProgram: Boolean(row.fed_by_program) } });
+    lookups.job.add({
+      id: row.id,
+      code: row.number,
+      name: '',
+      data: {
+        clientId: row.client_id,
+        siteId: row.site_id,
+        pricingModel: row.pricing_model,
+        entries: row.entries,
+        fedByProgram: Boolean(row.fed_by_program),
+      },
+    });
   }
-  const sites = await rows<{ id: string }>(executor, sql`SELECT id FROM pulse.sites WHERE org_id = ${org} AND deleted_at IS NULL ORDER BY is_default DESC, created_at LIMIT 1`);
+  const sites = await rows<{ id: string }>(
+    executor,
+    sql`SELECT id FROM pulse.sites WHERE org_id = ${org} AND deleted_at IS NULL ORDER BY is_default DESC, created_at LIMIT 1`,
+  );
   const defaultSite = lookups.site.id(sites[0]?.id);
   if (!defaultSite) throw invalid('This workspace has no site yet. Add one in Settings, then import again.');
   const members = new Map(
-    (await rows<{ id: string; email: string }>(executor, sql`SELECT u.id, lower(u.email) AS email FROM core.member m JOIN core."user" u ON u.id = m.user_id WHERE m.organization_id = ${org}`)).map((row) => [row.email, row.id]),
+    (
+      await rows<{ id: string; email: string }>(
+        executor,
+        sql`SELECT u.id, lower(u.email) AS email FROM core.member m JOIN core."user" u ON u.id = m.user_id WHERE m.organization_id = ${org}`,
+      )
+    ).map((row) => [row.email, row.id]),
   );
   // Production files may name a Projects task per row: load the tasks of every job's linked projects once.
   const tasksByJob = new Map<string, Lookup>();
   if (stream === 'production' || stream === null) {
-    const links = await rows<{ job_id: string; project_id: string }>(executor, sql`SELECT job_id::text AS job_id, target_id AS project_id FROM pulse.job_links WHERE org_id = ${org} AND target_type = 'pm_project'`);
+    const links = await rows<{ job_id: string; project_id: string }>(
+      executor,
+      sql`SELECT job_id::text AS job_id, target_id AS project_id FROM pulse.job_links WHERE org_id = ${org} AND target_type = 'pm_project'`,
+    );
     if (links.length > 0) {
       const tasks = await tasksOfProjects(ctx, [...new Set(links.map((link) => link.project_id))]);
       for (const link of links) {
@@ -187,7 +310,21 @@ async function loadEnv(executor: Executor, ctx: DomainContext, access: PulseAcce
       }
     }
   }
-  return { ctx, access, settings, options, lookups, defaultSite, members, closed: await closedMonths(executor, org), pending: [], missingLaborClasses: new Set(), stream, batchId, tasksByJob };
+  return {
+    ctx,
+    access,
+    settings,
+    options,
+    lookups,
+    defaultSite,
+    members,
+    closed: await closedMonths(executor, org),
+    pending: [],
+    missingLaborClasses: new Set(),
+    stream,
+    batchId,
+    tasksByJob,
+  };
 }
 
 /**
@@ -204,12 +341,20 @@ function taskRef(env: Env, job: Ent | null, rec: Rec, issues: RowIssue[]): void 
   if (!job) return;
   const lookup = job.id ? env.tasksByJob.get(job.id) : undefined;
   if (!lookup) {
-    issues.push({ level: 'error', column: 'task', message: `Job ${job.code} is not linked to a project in Projects, so its rows cannot have a task. Link the project on the job first.` });
+    issues.push({
+      level: 'error',
+      column: 'task',
+      message: `Job ${job.code} is not linked to a project in Projects, so its rows cannot have a task. Link the project on the job first.`,
+    });
     return;
   }
   const found = lookup.find(text);
   if (!found?.id) {
-    issues.push({ level: 'error', column: 'task', message: `There is no task ${text} in the project linked to job ${job.code}. Use the task name or number, like ADV-12.` });
+    issues.push({
+      level: 'error',
+      column: 'task',
+      message: `There is no task ${text} in the project linked to job ${job.code}. Use the task name or number, like ADV-12.`,
+    });
     return;
   }
   rec.task = found.id;
@@ -226,19 +371,36 @@ function mayAddLaborClass(env: Env): boolean {
 }
 
 /** Finds a record by code or name. A missing one is queued for creation, or reported in plain words. */
-function ref(env: Env, kind: RefKind, text: unknown, column: string, issues: RowIssue[], data: Record<string, unknown> = {}): Ent | null {
+function ref(
+  env: Env,
+  kind: RefKind,
+  text: unknown,
+  column: string,
+  issues: RowIssue[],
+  data: Record<string, unknown> = {},
+): Ent | null {
   if (typeof text !== 'string' || text.trim() === '') return null;
   const found = env.lookups[kind].find(text);
   if (found) return found;
   const word = KIND_WORDS[kind];
   if (kind === 'labor_class' && !mayAddLaborClass(env)) {
     env.missingLaborClasses.add(text.trim());
-    issues.push({ level: 'error', column, message: `There is no labor class ${text.trim()}. Add it in Labor first, or turn on Add new labor classes.` });
+    issues.push({
+      level: 'error',
+      column,
+      message: `There is no labor class ${text.trim()}. Add it in Labor first, or turn on Add new labor classes.`,
+    });
     return null;
   }
   if (CREATABLE.has(kind) && env.options.createMissing) {
     const code = text.trim();
-    const ent: Ent = { id: null, code, name: typeof data.name === 'string' && data.name.trim() !== '' ? data.name.trim() : code, data, pending: true };
+    const ent: Ent = {
+      id: null,
+      code,
+      name: typeof data.name === 'string' && data.name.trim() !== '' ? data.name.trim() : code,
+      data,
+      pending: true,
+    };
     env.lookups[kind].add(ent);
     env.pending.push({ kind, ent });
     return ent;
@@ -246,7 +408,11 @@ function ref(env: Env, kind: RefKind, text: unknown, column: string, issues: Row
   issues.push({
     level: 'error',
     column,
-    message: CREATABLE.has(kind) ? `There is no ${word} ${text.trim()}. Add it first or turn on Create missing.` : kind === 'job' ? `There is no job ${text.trim()}. Add it first, or import your jobs before this file.` : `There is no ${word} ${text.trim()}. Add it first.`,
+    message: CREATABLE.has(kind)
+      ? `There is no ${word} ${text.trim()}. Add it first or turn on Create missing.`
+      : kind === 'job'
+        ? `There is no job ${text.trim()}. Add it first, or import your jobs before this file.`
+        : `There is no ${word} ${text.trim()}. Add it first.`,
   });
   return null;
 }
@@ -258,19 +424,35 @@ async function ensurePending(tx: Executor, env: Env): Promise<{ kind: RefKind; i
   for (const { kind, ent } of env.pending) {
     if (ent.id) continue;
     if (kind === 'client') {
-      const row = await insertClient(tx, env.ctx, { code: looksLikeCode(ent.code) ? ent.code : null, name: ent.name, source: 'csv' });
+      const row = await insertClient(tx, env.ctx, {
+        code: looksLikeCode(ent.code) ? ent.code : null,
+        name: ent.name,
+        source: 'csv',
+      });
       ent.id = row.id;
       ent.code = row.code;
     } else if (kind === 'job_type') {
-      const row = await insertJobType(tx, env.ctx, { code: looksLikeCode(ent.code) ? ent.code : null, name: ent.name });
+      const row = await insertJobType(tx, env.ctx, {
+        code: looksLikeCode(ent.code) ? ent.code : null,
+        name: ent.name,
+      });
       ent.id = row.id;
       ent.code = row.code;
     } else if (kind === 'labor_class') {
-      const row = await insertLaborClass(tx, env.ctx, { code: looksLikeCode(ent.code) ? ent.code : null, name: ent.name, kind: ent.data.kind === 'temp_agency' ? 'temp_agency' : 'employee' });
+      const row = await insertLaborClass(tx, env.ctx, {
+        code: looksLikeCode(ent.code) ? ent.code : null,
+        name: ent.name,
+        kind: ent.data.kind === 'temp_agency' ? 'temp_agency' : 'employee',
+      });
       ent.id = row.id;
       ent.code = row.code;
     } else if (kind === 'item') {
-      const row = await insertItem(tx, env.ctx, { sku: ent.code, name: ent.name, uom: typeof ent.data.uom === 'string' ? ent.data.uom : undefined, unitCost: env.access.seesMoney && typeof ent.data.unitCost === 'string' ? ent.data.unitCost : '0' });
+      const row = await insertItem(tx, env.ctx, {
+        sku: ent.code,
+        name: ent.name,
+        uom: typeof ent.data.uom === 'string' ? ent.data.uom : undefined,
+        unitCost: env.access.seesMoney && typeof ent.data.unitCost === 'string' ? ent.data.unitCost : '0',
+      });
       ent.id = row.id;
       ent.code = row.sku;
       ent.data = { ...ent.data, uom: row.uom, unit_cost: row.unitCost };
@@ -324,13 +506,20 @@ interface Handler {
   /** Extra values for a new row only. */
   readonly defaults?: (planned: Planned, env: Env) => Record<string, unknown>;
   readonly createOne?: (tx: Executor, env: Env, planned: Planned) => Promise<string>;
-  readonly updateOne?: (tx: Executor, env: Env, planned: Planned, existing: StreamRow, changed: ReadonlySet<string>) => Promise<void>;
+  readonly updateOne?: (
+    tx: Executor,
+    env: Env,
+    planned: Planned,
+    existing: StreamRow,
+    changed: ReadonlySet<string>,
+  ) => Promise<void>;
 }
 
 /** Drops blank values, so a blank cell leaves what is already there. */
 function drop(values: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(values)) if (value !== null && value !== undefined) out[key] = value;
+  for (const [key, value] of Object.entries(values))
+    if (value !== null && value !== undefined) out[key] = value;
   return out;
 }
 
@@ -338,12 +527,23 @@ const cents = (value: unknown): number | null => (typeof value === 'bigint' ? Nu
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 function siteOrDefault(env: Env, rec: Rec, issues: RowIssue[]): Ent {
-  const site = rec.siteCode === null ? env.defaultSite : (ref(env, 'site', rec.siteCode, 'site_code', issues) ?? env.defaultSite);
+  const site =
+    rec.siteCode === null
+      ? env.defaultSite
+      : (ref(env, 'site', rec.siteCode, 'site_code', issues) ?? env.defaultSite);
   rec.siteCode = site.code;
   return site;
 }
 
-function codeRef(env: Env, kind: RefKind, rec: Rec, field: string, column: string, issues: RowIssue[], data: Record<string, unknown> = {}): Ent | null {
+function codeRef(
+  env: Env,
+  kind: RefKind,
+  rec: Rec,
+  field: string,
+  column: string,
+  issues: RowIssue[],
+  data: Record<string, unknown> = {},
+): Ent | null {
   const ent = ref(env, kind, rec[field], column, issues, data);
   if (ent) rec[field] = ent.code;
   return ent;
@@ -374,7 +574,19 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     keying: { cols: ['client_code'], alt: ['name'] },
     recalc: 'org',
     canon: () => ({}),
-    values: ({ rec }) => drop({ code: rec.clientCode, name: rec.name, status: rec.status, contactName: rec.contactName, contactEmail: rec.contactEmail, phone: rec.phone, targetMarginBp: rec.targetMarginPct, paymentTermsDays: rec.paymentTermsDays, partsOwner: rec.partsOwner, notes: rec.notes }),
+    values: ({ rec }) =>
+      drop({
+        code: rec.clientCode,
+        name: rec.name,
+        status: rec.status,
+        contactName: rec.contactName,
+        contactEmail: rec.contactEmail,
+        phone: rec.phone,
+        targetMarginBp: rec.targetMarginPct,
+        paymentTermsDays: rec.paymentTermsDays,
+        partsOwner: rec.partsOwner,
+        notes: rec.notes,
+      }),
   },
   job_types: {
     table: jobTypes,
@@ -383,8 +595,19 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     softDelete: true,
     keying: { cols: ['job_type_code'] },
     recalc: 'org',
-    canon: (rec, env, issues) => ({ laborClass: codeRef(env, 'labor_class', rec, 'defaultLaborClass', 'default_labor_class', issues) }),
-    values: ({ rec, refs }) => drop({ code: rec.jobTypeCode, name: rec.name, unitLabel: rec.unitLabel, defaultPricingModel: rec.defaultPricingModel, defaultLaborClassId: refs.laborClass?.id, defaultStandardUph: rec.defaultUnitsPerLaborHour, targetMarginBp: rec.targetMarginPct }),
+    canon: (rec, env, issues) => ({
+      laborClass: codeRef(env, 'labor_class', rec, 'defaultLaborClass', 'default_labor_class', issues),
+    }),
+    values: ({ rec, refs }) =>
+      drop({
+        code: rec.jobTypeCode,
+        name: rec.name,
+        unitLabel: rec.unitLabel,
+        defaultPricingModel: rec.defaultPricingModel,
+        defaultLaborClassId: refs.laborClass?.id,
+        defaultStandardUph: rec.defaultUnitsPerLaborHour,
+        targetMarginBp: rec.targetMarginPct,
+      }),
   },
   jobs: {
     table: jobs,
@@ -400,26 +623,52 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
         site: codeRef(env, 'site', rec, 'siteCode', 'site_code', issues),
         laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
       };
-      if (typeof rec.startDate === 'string' && typeof rec.dueDate === 'string' && rec.dueDate < rec.startDate) issues.push({ level: 'error', column: 'due_date', message: 'The due date is before the start date.' });
+      if (typeof rec.startDate === 'string' && typeof rec.dueDate === 'string' && rec.dueDate < rec.startDate)
+        issues.push({
+          level: 'error',
+          column: 'due_date',
+          message: 'The due date is before the start date.',
+        });
       if (typeof rec.ownerEmail === 'string') {
         const email = rec.ownerEmail.toLowerCase();
         if (env.members.has(email)) rec.ownerEmail = email;
         else {
-          issues.push({ level: 'warning', column: 'owner_email', message: `Nobody in this workspace uses the email ${rec.ownerEmail}, so the job has no owner.` });
+          issues.push({
+            level: 'warning',
+            column: 'owner_email',
+            message: `Nobody in this workspace uses the email ${rec.ownerEmail}, so the job has no owner.`,
+          });
           rec.ownerEmail = null;
         }
       }
       return refs;
     },
     createOne: async (tx, env, { rec, refs }) => {
-      const hasQuote = ['quoteUnits', 'quoteRevenue', 'quoteLaborHours', 'quoteLaborCost', 'quoteMaterialCost', 'quoteOtherCost'].some((key) => rec[key] !== null);
+      const hasQuote = [
+        'quoteUnits',
+        'quoteRevenue',
+        'quoteLaborHours',
+        'quoteLaborCost',
+        'quoteMaterialCost',
+        'quoteOtherCost',
+      ].some((key) => rec[key] !== null);
       const quote: PlanInput | null = hasQuote
-        ? { units: text(rec.quoteUnits) ?? undefined, revenueCents: cents(rec.quoteRevenue) ?? undefined, laborHours: text(rec.quoteLaborHours) ?? undefined, laborCents: cents(rec.quoteLaborCost) ?? undefined, materialCents: cents(rec.quoteMaterialCost) ?? undefined, otherCents: cents(rec.quoteOtherCost) ?? undefined, origin: 'csv' }
+        ? {
+            units: text(rec.quoteUnits) ?? undefined,
+            revenueCents: cents(rec.quoteRevenue) ?? undefined,
+            laborHours: text(rec.quoteLaborHours) ?? undefined,
+            laborCents: cents(rec.quoteLaborCost) ?? undefined,
+            materialCents: cents(rec.quoteMaterialCost) ?? undefined,
+            otherCents: cents(rec.quoteOtherCost) ?? undefined,
+            origin: 'csv',
+          }
         : null;
       const links: NonNullable<JobInput['links']> = [];
-      if (typeof rec.wmsWorkOrder === 'string') links.push({ targetType: 'wms_work_order', targetId: rec.wmsWorkOrder });
+      if (typeof rec.wmsWorkOrder === 'string')
+        links.push({ targetType: 'wms_work_order', targetId: rec.wmsWorkOrder });
       if (typeof rec.crmDealId === 'string') links.push({ targetType: 'crm_deal', targetId: rec.crmDealId });
-      if (typeof rec.projectKey === 'string') links.push({ targetType: 'pm_project', targetId: rec.projectKey });
+      if (typeof rec.projectKey === 'string')
+        links.push({ targetType: 'pm_project', targetId: rec.projectKey });
       const job = await insertJob(tx, env.ctx, {
         number: text(rec.jobNumber),
         name: String(rec.name),
@@ -478,19 +727,28 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       if (has('start_date')) patch.startDate = rec.startDate;
       if (has('due_date')) patch.dueDate = rec.dueDate;
       if (has('po_number')) patch.poNumber = rec.poNumber;
-      if (has('owner_email')) patch.ownerId = typeof rec.ownerEmail === 'string' ? (env.members.get(rec.ownerEmail) ?? null) : null;
+      if (has('owner_email'))
+        patch.ownerId = typeof rec.ownerEmail === 'string' ? (env.members.get(rec.ownerEmail) ?? null) : null;
       if (has('kit_sku')) patch.kitSku = rec.kitSku;
       if (has('notes')) patch.description = rec.notes;
       const status = has('status') ? String(rec.status) : String(existing.record.status);
       if (has('status')) {
         patch.status = status;
-        if (status === 'active' || status === 'completed') patch.activatedAt = sql`COALESCE(activated_at, now())`;
+        if (status === 'active' || status === 'completed')
+          patch.activatedAt = sql`COALESCE(activated_at, now())`;
       }
       if (status === 'completed') {
         if (has('completed_date')) patch.completedDate = rec.completedDate;
-        else if (existing.record.completedDate === null) patch.completedDate = todayInZone(String((refs.site ?? env.defaultSite).data.timezone ?? env.settings.timezone));
+        else if (existing.record.completedDate === null)
+          patch.completedDate = todayInZone(
+            String((refs.site ?? env.defaultSite).data.timezone ?? env.settings.timezone),
+          );
       } else if (has('status')) patch.completedDate = null;
-      if (Object.keys(patch).length > 0) await tx.update(jobs).set({ ...patch, version: sql`version + 1`, updatedBy: env.ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, existing.id));
+      if (Object.keys(patch).length > 0)
+        await tx
+          .update(jobs)
+          .set({ ...patch, version: sql`version + 1`, updatedBy: env.ctx.userId, updatedAt: new Date() })
+          .where(eq(jobs.id, existing.id));
       // The newest price row mirrors the job row.
       if (has('unit_price') || has('bill_rate_per_hour') || has('material_cost_per_unit')) {
         const price: Record<string, unknown> = {};
@@ -500,9 +758,23 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
         await tx
           .update(jobPrices)
           .set({ ...price, updatedAt: new Date() })
-          .where(and(eq(jobPrices.jobId, existing.id), sql`${jobPrices.effectiveFrom} = (SELECT max(effective_from) FROM pulse.job_prices WHERE job_id = ${existing.id})`));
+          .where(
+            and(
+              eq(jobPrices.jobId, existing.id),
+              sql`${jobPrices.effectiveFrom} = (SELECT max(effective_from) FROM pulse.job_prices WHERE job_id = ${existing.id})`,
+            ),
+          );
       }
-      if (['quote_units', 'quote_revenue', 'quote_labor_hours', 'quote_labor_cost', 'quote_material_cost', 'quote_other_cost'].some(has)) {
+      if (
+        [
+          'quote_units',
+          'quote_revenue',
+          'quote_labor_hours',
+          'quote_labor_cost',
+          'quote_material_cost',
+          'quote_other_cost',
+        ].some(has)
+      ) {
         await upsertPlan(tx, env.ctx, existing.id, 'quote', {
           units: has('quote_units') ? (text(rec.quoteUnits) ?? undefined) : undefined,
           revenueCents: has('quote_revenue') ? (cents(rec.quoteRevenue) ?? undefined) : undefined,
@@ -519,8 +791,23 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       ];
       for (const [column, targetType, value] of links) {
         if (!has(column) || typeof value !== 'string') continue;
-        await tx.delete(jobLinks).where(and(eq(jobLinks.orgId, env.ctx.orgId), eq(jobLinks.jobId, existing.id), eq(jobLinks.targetType, targetType)));
-        await tx.insert(jobLinks).values({ orgId: env.ctx.orgId, jobId: existing.id, targetType, targetId: value, cachedAt: new Date(), createdBy: env.ctx.userId });
+        await tx
+          .delete(jobLinks)
+          .where(
+            and(
+              eq(jobLinks.orgId, env.ctx.orgId),
+              eq(jobLinks.jobId, existing.id),
+              eq(jobLinks.targetType, targetType),
+            ),
+          );
+        await tx.insert(jobLinks).values({
+          orgId: env.ctx.orgId,
+          jobId: existing.id,
+          targetType,
+          targetId: value,
+          cachedAt: new Date(),
+          createdBy: env.ctx.userId,
+        });
       }
     },
   },
@@ -532,8 +819,26 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     keying: { cols: ['job_number', 'plan'] },
     recalc: 'jobs',
     canon: (rec, env, issues) => {
-      if (typeof rec.setupHours === 'string' && typeof rec.laborHours === 'string' && Number(rec.setupHours) > Number(rec.laborHours)) issues.push({ level: 'error', column: 'setup_hours', message: 'Setup hours are part of labor hours, so they cannot be more than the labor hours.' });
-      if (typeof rec.setupCost === 'bigint' && typeof rec.laborCost === 'bigint' && rec.setupCost > rec.laborCost) issues.push({ level: 'error', column: 'setup_cost', message: 'Setup cost is part of labor cost, so it cannot be more than the labor cost.' });
+      if (
+        typeof rec.setupHours === 'string' &&
+        typeof rec.laborHours === 'string' &&
+        Number(rec.setupHours) > Number(rec.laborHours)
+      )
+        issues.push({
+          level: 'error',
+          column: 'setup_hours',
+          message: 'Setup hours are part of labor hours, so they cannot be more than the labor hours.',
+        });
+      if (
+        typeof rec.setupCost === 'bigint' &&
+        typeof rec.laborCost === 'bigint' &&
+        rec.setupCost > rec.laborCost
+      )
+        issues.push({
+          level: 'error',
+          column: 'setup_cost',
+          message: 'Setup cost is part of labor cost, so it cannot be more than the labor cost.',
+        });
       return {
         job: codeRef(env, 'job', rec, 'jobNumber', 'job_number', issues),
         laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
@@ -562,16 +867,41 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       else rec.shift = String(rec.shift).toLowerCase();
       // A job fed by KitStak Programs gets its units from builds: a file may bring hours and crew only.
       if (job?.data.fedByProgram) {
-        for (const [field, column] of [['unitsGood', 'units_good'], ['unitsScrap', 'units_scrap'], ['unitsRework', 'units_rework']] as const) {
-          if (rec[field] !== null && rec[field] !== undefined && Number(rec[field]) !== 0) issues.push({ level: 'error', column, message: TYPED_UNITS_REFUSED });
+        for (const [field, column] of [
+          ['unitsGood', 'units_good'],
+          ['unitsScrap', 'units_scrap'],
+          ['unitsRework', 'units_rework'],
+        ] as const) {
+          if (rec[field] !== null && rec[field] !== undefined && Number(rec[field]) !== 0)
+            issues.push({ level: 'error', column, message: TYPED_UNITS_REFUSED });
         }
       }
       taskRef(env, job, rec, issues);
-      return { job, site: jobSite(env, job), laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) };
+      return {
+        job,
+        site: jobSite(env, job),
+        laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
+      };
     },
     // Like every other column, a blank or missing task leaves the row's task as it is: a file never clears one by leaving it out.
     values: ({ rec, refs }) =>
-      drop({ jobId: refs.job?.id, siteId: refs.job?.data.siteId, workDate: rec.workDate, shift: rec.shift, laborClassId: refs.laborClass?.id, unitsGood: rec.unitsGood, unitsScrap: rec.unitsScrap, unitsRework: rec.unitsRework, headcount: rec.people, hours: rec.laborHours, overtimeHours: rec.overtimeHours, setupHours: rec.setupHours, note: rec.note, pmTaskId: rec.task, taskUnits: rec.taskUnits }),
+      drop({
+        jobId: refs.job?.id,
+        siteId: refs.job?.data.siteId,
+        workDate: rec.workDate,
+        shift: rec.shift,
+        laborClassId: refs.laborClass?.id,
+        unitsGood: rec.unitsGood,
+        unitsScrap: rec.unitsScrap,
+        unitsRework: rec.unitsRework,
+        headcount: rec.people,
+        hours: rec.laborHours,
+        overtimeHours: rec.overtimeHours,
+        setupHours: rec.setupHours,
+        note: rec.note,
+        pmTaskId: rec.task,
+        taskUnits: rec.taskUnits,
+      }),
     defaults: (_planned, env) => ({ enteredBy: env.ctx.userId }),
   },
   labor_rates: {
@@ -584,22 +914,47 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     keying: { cols: ['labor_class_code', 'site_code', 'effective_from'] },
     recalc: 'org',
     canon: (rec, env, issues) => ({
-      laborClass: codeRef(env, 'labor_class', rec, 'laborClassCode', 'labor_class_code', issues, { name: rec.laborClassName, kind: rec.kind }),
+      laborClass: codeRef(env, 'labor_class', rec, 'laborClassCode', 'labor_class_code', issues, {
+        name: rec.laborClassName,
+        kind: rec.kind,
+      }),
       site: codeRef(env, 'site', rec, 'siteCode', 'site_code', issues),
     }),
     values: ({ rec, refs }, env, existing) => {
-      const pick = <T>(file: unknown, old: unknown, fallback: T): T => (file !== null && file !== undefined ? (file as T) : old !== null && old !== undefined ? (old as T) : fallback);
+      const pick = <T>(file: unknown, old: unknown, fallback: T): T =>
+        file !== null && file !== undefined
+          ? (file as T)
+          : old !== null && old !== undefined
+            ? (old as T)
+            : fallback;
       const fields = {
         wageCents: Number(pick<bigint | number>(rec.wagePerHour, existing?.wagePerHour, 0)),
-        payrollTaxBp: Number(pick(rec.payrollTaxPct, existing?.payrollTaxPct, env.settings.defaultPayrollTaxBp)),
+        payrollTaxBp: Number(
+          pick(rec.payrollTaxPct, existing?.payrollTaxPct, env.settings.defaultPayrollTaxBp),
+        ),
         benefitsBp: Number(pick(rec.benefitsPct, existing?.benefitsPct, env.settings.defaultBenefitsBp)),
-        otherBurdenBp: Number(pick(rec.otherBurdenPct, existing?.otherBurdenPct, env.settings.defaultOtherBurdenBp)),
-        overheadPerHourCents: Number(pick<bigint | number>(rec.overheadPerHour, existing?.overheadPerHour, env.settings.defaultOverheadPerHourCents)),
-        overtimeMultiplier: String(pick(rec.overtimeMultiplier, existing?.overtimeMultiplier, env.settings.defaultOvertimeMultiplier)),
+        otherBurdenBp: Number(
+          pick(rec.otherBurdenPct, existing?.otherBurdenPct, env.settings.defaultOtherBurdenBp),
+        ),
+        overheadPerHourCents: Number(
+          pick<bigint | number>(
+            rec.overheadPerHour,
+            existing?.overheadPerHour,
+            env.settings.defaultOverheadPerHourCents,
+          ),
+        ),
+        overtimeMultiplier: String(
+          pick(rec.overtimeMultiplier, existing?.overtimeMultiplier, env.settings.defaultOvertimeMultiplier),
+        ),
       };
       const rate = loadedRate(fields);
       return {
-        ...drop({ laborClassId: refs.laborClass?.id, effectiveFrom: rec.effectiveFrom, billRateCents: cents(rec.billRatePerHour), note: rec.note }),
+        ...drop({
+          laborClassId: refs.laborClass?.id,
+          effectiveFrom: rec.effectiveFrom,
+          billRateCents: cents(rec.billRatePerHour),
+          note: rec.note,
+        }),
         siteId: refs.site?.id ?? null,
         ...fields,
         loadedRateCents: Number(rate.loadedRateCents),
@@ -616,8 +971,21 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     floor: true,
     keying: { cols: [] },
     recalc: 'days',
-    canon: (rec, env, issues) => ({ site: siteOrDefault(env, rec, issues), laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) }),
-    values: ({ rec, refs }) => drop({ siteId: refs.site?.id, workDate: rec.workDate, laborClassId: refs.laborClass?.id, reason: rec.reason, headcount: rec.people, hours: rec.laborHours, overtimeHours: rec.overtimeHours, note: rec.note }),
+    canon: (rec, env, issues) => ({
+      site: siteOrDefault(env, rec, issues),
+      laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
+    }),
+    values: ({ rec, refs }) =>
+      drop({
+        siteId: refs.site?.id,
+        workDate: rec.workDate,
+        laborClassId: refs.laborClass?.id,
+        reason: rec.reason,
+        headcount: rec.people,
+        hours: rec.laborHours,
+        overtimeHours: rec.overtimeHours,
+        note: rec.note,
+      }),
   },
   paid_hours: {
     table: paidHours,
@@ -627,8 +995,18 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     dateKey: 'workDate',
     keying: { cols: ['work_date', 'site_code', 'labor_class'] },
     recalc: 'days',
-    canon: (rec, env, issues) => ({ site: siteOrDefault(env, rec, issues), laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) }),
-    values: ({ rec, refs }) => drop({ siteId: refs.site?.id, workDate: rec.workDate, laborClassId: refs.laborClass?.id, paidHours: rec.paidHours, paidCents: rec.paidAmount }),
+    canon: (rec, env, issues) => ({
+      site: siteOrDefault(env, rec, issues),
+      laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
+    }),
+    values: ({ rec, refs }) =>
+      drop({
+        siteId: refs.site?.id,
+        workDate: rec.workDate,
+        laborClassId: refs.laborClass?.id,
+        paidHours: rec.paidHours,
+        paidCents: rec.paidAmount,
+      }),
   },
   time_punches: {
     table: timePunches,
@@ -642,15 +1020,31 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     canon: (rec, env, issues) => {
       const job = codeRef(env, 'job', rec, 'jobNumber', 'job_number', issues);
       if (job && rec.reason !== null) {
-        issues.push({ level: 'warning', column: 'reason', message: 'This row has a job, so the reason was left out.' });
+        issues.push({
+          level: 'warning',
+          column: 'reason',
+          message: 'This row has a job, so the reason was left out.',
+        });
         rec.reason = null;
       }
-      const site = rec.siteCode !== null ? (codeRef(env, 'site', rec, 'siteCode', 'site_code', issues) ?? env.defaultSite) : (jobSite(env, job) ?? env.defaultSite);
+      const site =
+        rec.siteCode !== null
+          ? (codeRef(env, 'site', rec, 'siteCode', 'site_code', issues) ?? env.defaultSite)
+          : (jobSite(env, job) ?? env.defaultSite);
       rec.siteCode = site.code;
       return { job, site, laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) };
     },
     values: ({ rec, refs }) => ({
-      ...drop({ siteId: refs.site?.id, workDate: rec.workDate, employeeCode: rec.employeeId, employeeName: rec.employeeName, laborClassId: refs.laborClass?.id, hours: rec.hours, overtimeHours: rec.overtimeHours, payCents: rec.payAmount }),
+      ...drop({
+        siteId: refs.site?.id,
+        workDate: rec.workDate,
+        employeeCode: rec.employeeId,
+        employeeName: rec.employeeName,
+        laborClassId: refs.laborClass?.id,
+        hours: rec.hours,
+        overtimeHours: rec.overtimeHours,
+        payCents: rec.payAmount,
+      }),
       jobId: refs.job?.id ?? null,
       reason: refs.job ? null : (rec.reason ?? null),
     }),
@@ -667,11 +1061,39 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     recalc: 'days',
     canon: (rec, env, issues) => {
       const job = codeRef(env, 'job', rec, 'jobNumber', 'job_number', issues);
-      return { job, site: jobSite(env, job), item: codeRef(env, 'item', rec, 'itemSku', 'item_sku', issues, { name: rec.itemName, uom: rec.uom, unitCost: rec.unitCost }) };
+      return {
+        job,
+        site: jobSite(env, job),
+        item: codeRef(env, 'item', rec, 'itemSku', 'item_sku', issues, {
+          name: rec.itemName,
+          uom: rec.uom,
+          unitCost: rec.unitCost,
+        }),
+      };
     },
     values: ({ rec, refs }) =>
-      drop({ jobId: refs.job?.id, siteId: refs.job?.data.siteId, usageDate: rec.usageDate, itemId: refs.item?.id, itemSku: refs.item?.code ?? rec.itemSku, itemName: rec.itemName, quantityUsed: rec.quantityUsed, quantityScrapped: rec.quantityScrapped, quantityPlanned: rec.quantityPlanned, unitCost: rec.unitCost, uom: rec.uom, lot: rec.lot, suppliedBy: rec.suppliedBy, note: rec.note }),
-    defaults: ({ rec, refs }) => drop({ itemName: rec.itemName ?? refs.item?.name, uom: rec.uom ?? refs.item?.data.uom, unitCost: rec.unitCost ?? refs.item?.data.unit_cost ?? '0' }),
+      drop({
+        jobId: refs.job?.id,
+        siteId: refs.job?.data.siteId,
+        usageDate: rec.usageDate,
+        itemId: refs.item?.id,
+        itemSku: refs.item?.code ?? rec.itemSku,
+        itemName: rec.itemName,
+        quantityUsed: rec.quantityUsed,
+        quantityScrapped: rec.quantityScrapped,
+        quantityPlanned: rec.quantityPlanned,
+        unitCost: rec.unitCost,
+        uom: rec.uom,
+        lot: rec.lot,
+        suppliedBy: rec.suppliedBy,
+        note: rec.note,
+      }),
+    defaults: ({ rec, refs }) =>
+      drop({
+        itemName: rec.itemName ?? refs.item?.name,
+        uom: rec.uom ?? refs.item?.data.uom,
+        unitCost: rec.unitCost ?? refs.item?.data.unit_cost ?? '0',
+      }),
   },
   items: {
     table: items,
@@ -680,8 +1102,19 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     softDelete: true,
     keying: { cols: ['item_sku'] },
     recalc: 'org',
-    canon: (rec, env, issues) => ({ client: codeRef(env, 'client', rec, 'clientCode', 'client_code', issues) }),
-    values: ({ rec, refs }) => drop({ sku: rec.itemSku, name: rec.name, uom: rec.uom, unitCost: rec.unitCost, costUpdatedAt: rec.unitCost !== null ? new Date() : null, suppliedBy: rec.suppliedBy, clientId: refs.client?.id }),
+    canon: (rec, env, issues) => ({
+      client: codeRef(env, 'client', rec, 'clientCode', 'client_code', issues),
+    }),
+    values: ({ rec, refs }) =>
+      drop({
+        sku: rec.itemSku,
+        name: rec.name,
+        uom: rec.uom,
+        unitCost: rec.unitCost,
+        costUpdatedAt: rec.unitCost !== null ? new Date() : null,
+        suppliedBy: rec.suppliedBy,
+        clientId: refs.client?.id,
+      }),
   },
   costs: {
     table: costEntries,
@@ -707,11 +1140,24 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       return { job: null, client: null, site: codeRef(env, 'site', rec, 'siteCode', 'site_code', issues) };
     },
     values: ({ rec, refs }, env) => ({
-      ...drop({ costDate: rec.costDate, category: rec.category, amountCents: rec.amount, vendor: rec.vendor, reference: rec.reference, note: rec.note }),
+      ...drop({
+        costDate: rec.costDate,
+        category: rec.category,
+        amountCents: rec.amount,
+        vendor: rec.vendor,
+        reference: rec.reference,
+        note: rec.note,
+      }),
       scope: refs.job ? 'job' : refs.client ? 'client' : 'company',
       jobId: refs.job?.id ?? null,
       clientId: refs.job ? (refs.job.data.clientId as string) : (refs.client?.id ?? null),
-      ...(refs.job ? { siteId: refs.job.data.siteId } : refs.client ? { siteId: env.defaultSite.id } : refs.site ? { siteId: refs.site.id } : {}),
+      ...(refs.job
+        ? { siteId: refs.job.data.siteId }
+        : refs.client
+          ? { siteId: env.defaultSite.id }
+          : refs.site
+            ? { siteId: refs.site.id }
+            : {}),
     }),
   },
   revenue: {
@@ -733,7 +1179,17 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       return { job: null, client: codeRef(env, 'client', rec, 'clientCode', 'client_code', issues), service };
     },
     values: ({ rec, refs }, env) => ({
-      ...drop({ revenueDate: rec.revenueDate, kind: rec.kind, description: rec.description, quantity: rec.quantity, unitPrice: rec.unitPrice, amountCents: rec.amount, invoiceNumber: rec.invoiceNumber, vasServiceId: refs.service?.id, note: rec.note }),
+      ...drop({
+        revenueDate: rec.revenueDate,
+        kind: rec.kind,
+        description: rec.description,
+        quantity: rec.quantity,
+        unitPrice: rec.unitPrice,
+        amountCents: rec.amount,
+        invoiceNumber: rec.invoiceNumber,
+        vasServiceId: refs.service?.id,
+        note: rec.note,
+      }),
       jobId: refs.job?.id ?? null,
       clientId: refs.job ? (refs.job.data.clientId as string) : refs.client?.id,
       siteId: refs.job ? (refs.job.data.siteId as string) : env.defaultSite.id,
@@ -746,8 +1202,21 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     softDelete: true,
     keying: { cols: ['service_code'] },
     recalc: 'org',
-    canon: (rec, env, issues) => ({ laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) }),
-    values: ({ rec, refs }) => drop({ code: rec.serviceCode, name: rec.name, unitLabel: rec.unitLabel, billing: rec.billing, defaultPrice: rec.defaultPrice, defaultCostPerUnit: rec.defaultCostPerUnit, standardUph: rec.unitsPerLaborHourStandard, defaultLaborClassId: refs.laborClass?.id, active: rec.active }),
+    canon: (rec, env, issues) => ({
+      laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
+    }),
+    values: ({ rec, refs }) =>
+      drop({
+        code: rec.serviceCode,
+        name: rec.name,
+        unitLabel: rec.unitLabel,
+        billing: rec.billing,
+        defaultPrice: rec.defaultPrice,
+        defaultCostPerUnit: rec.defaultCostPerUnit,
+        standardUph: rec.unitsPerLaborHourStandard,
+        defaultLaborClassId: refs.laborClass?.id,
+        active: rec.active,
+      }),
   },
   services_done: {
     table: vasEntries,
@@ -761,19 +1230,50 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     canon: (rec, env, issues) => {
       const client = codeRef(env, 'client', rec, 'clientCode', 'client_code', issues);
       const job = codeRef(env, 'job', rec, 'jobNumber', 'job_number', issues);
-      if (job && client?.id && job.data.clientId !== client.id) issues.push({ level: 'error', column: 'job_number', message: `Job ${job.code} belongs to another client. Fix the job number or the client code.` });
-      return { client, job, service: codeRef(env, 'service', rec, 'serviceCode', 'service_code', issues), laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues) };
+      if (job && client?.id && job.data.clientId !== client.id)
+        issues.push({
+          level: 'error',
+          column: 'job_number',
+          message: `Job ${job.code} belongs to another client. Fix the job number or the client code.`,
+        });
+      return {
+        client,
+        job,
+        service: codeRef(env, 'service', rec, 'serviceCode', 'service_code', issues),
+        laborClass: codeRef(env, 'labor_class', rec, 'laborClass', 'labor_class', issues),
+      };
     },
     values: ({ rec, refs }, env) => ({
-      ...drop({ vasServiceId: refs.service?.id, clientId: refs.client?.id, workDate: rec.workDate, quantity: rec.quantity, unitPrice: rec.unitPrice, amountCents: rec.amount, laborClassId: refs.laborClass?.id, headcount: rec.people, hours: rec.laborHours, overtimeHours: rec.overtimeHours, materialCents: rec.materialCost, note: rec.note }),
+      ...drop({
+        vasServiceId: refs.service?.id,
+        clientId: refs.client?.id,
+        workDate: rec.workDate,
+        quantity: rec.quantity,
+        unitPrice: rec.unitPrice,
+        amountCents: rec.amount,
+        laborClassId: refs.laborClass?.id,
+        headcount: rec.people,
+        hours: rec.laborHours,
+        overtimeHours: rec.overtimeHours,
+        materialCents: rec.materialCost,
+        note: rec.note,
+      }),
       jobId: refs.job?.id ?? null,
       siteId: refs.job ? (refs.job.data.siteId as string) : env.defaultSite.id,
     }),
     defaults: ({ rec, refs }) => {
-      const price = text(rec.unitPrice) ?? (typeof refs.service?.data.default_price === 'string' ? refs.service.data.default_price : null);
+      const price =
+        text(rec.unitPrice) ??
+        (typeof refs.service?.data.default_price === 'string' ? refs.service.data.default_price : null);
       if (rec.amount !== null || price === null) return drop({ unitPrice: price });
       const billing = refs.service?.data.billing;
-      const amount = billing === 'flat' ? mulQuantityPrice('1', price) : mulQuantityPrice(billing === 'per_hour' ? (text(rec.laborHours) ?? '0') : String(rec.quantity), price);
+      const amount =
+        billing === 'flat'
+          ? mulQuantityPrice('1', price)
+          : mulQuantityPrice(
+              billing === 'per_hour' ? (text(rec.laborHours) ?? '0') : String(rec.quantity),
+              price,
+            );
       return { unitPrice: price, amountCents: amount };
     },
   },
@@ -806,17 +1306,37 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     keying: { cols: ['scope', 'scope_code', 'metric', 'month'] },
     recalc: 'none',
     canon: (rec, env, issues) => {
-      const kind: RefKind | null = rec.scope === 'site' ? 'site' : rec.scope === 'client' ? 'client' : rec.scope === 'job_type' ? 'job_type' : rec.scope === 'service' ? 'service' : null;
+      const kind: RefKind | null =
+        rec.scope === 'site'
+          ? 'site'
+          : rec.scope === 'client'
+            ? 'client'
+            : rec.scope === 'job_type'
+              ? 'job_type'
+              : rec.scope === 'service'
+                ? 'service'
+                : null;
       if (kind === null) {
         rec.scopeCode = null;
         return { target: null };
       }
       const found = typeof rec.scopeCode === 'string' ? env.lookups[kind].find(rec.scopeCode) : null;
-      if (!found && typeof rec.scopeCode === 'string') issues.push({ level: 'error', column: 'scope_code', message: `There is no ${KIND_WORDS[kind]} ${rec.scopeCode}. Add it first.` });
+      if (!found && typeof rec.scopeCode === 'string')
+        issues.push({
+          level: 'error',
+          column: 'scope_code',
+          message: `There is no ${KIND_WORDS[kind]} ${rec.scopeCode}. Add it first.`,
+        });
       if (found) rec.scopeCode = found.code;
       return { target: found };
     },
-    values: ({ rec, refs }) => ({ scope: rec.scope === 'service' ? 'vas_service' : rec.scope, scopeId: refs.target?.id ?? null, metric: rec.metric, periodMonth: typeof rec.month === 'string' ? `${rec.month}-01` : null, value: rec.value }),
+    values: ({ rec, refs }) => ({
+      scope: rec.scope === 'service' ? 'vas_service' : rec.scope,
+      scopeId: refs.target?.id ?? null,
+      metric: rec.metric,
+      periodMonth: typeof rec.month === 'string' ? `${rec.month}-01` : null,
+      value: rec.value,
+    }),
   },
 };
 
@@ -834,8 +1354,19 @@ async function savePlanTotals(tx: Executor, env: Env, { rec, refs }: Planned): P
     materialCents: cents(rec.materialCost) ?? undefined,
     otherCents: cents(rec.otherCost) ?? undefined,
   };
-  const [before] = await tx.select({ id: jobPlans.id }).from(jobPlans).where(and(eq(jobPlans.orgId, env.ctx.orgId), eq(jobPlans.jobId, jobId), eq(jobPlans.plan, String(rec.plan))));
-  const row = await upsertPlan(tx, env.ctx, jobId, rec.plan as 'quote' | 'budget', before ? input : { ...input, origin: 'csv' });
+  const [before] = await tx
+    .select({ id: jobPlans.id })
+    .from(jobPlans)
+    .where(
+      and(eq(jobPlans.orgId, env.ctx.orgId), eq(jobPlans.jobId, jobId), eq(jobPlans.plan, String(rec.plan))),
+    );
+  const row = await upsertPlan(
+    tx,
+    env.ctx,
+    jobId,
+    rec.plan as 'quote' | 'budget',
+    before ? input : { ...input, origin: 'csv' },
+  );
   return { id: row.id };
 }
 
@@ -855,11 +1386,15 @@ function cellText(column: ColumnDef, value: unknown): string {
 function sameCell(column: ColumnDef, a: unknown, b: unknown): boolean {
   const left = cellText(column, a);
   const right = cellText(column, b);
-  return column.type === 'code' || column.type === 'email' ? left.toLowerCase() === right.toLowerCase() : left === right;
+  return column.type === 'code' || column.type === 'email'
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
 }
 
 function keyOf(columns: ReadonlyMap<string, ColumnDef>, rec: Rec, cols: readonly string[]): string {
-  return cols.map((key) => cellText(columns.get(key) as ColumnDef, rec[recordKey(key)]).toLowerCase()).join(SEP);
+  return cols
+    .map((key) => cellText(columns.get(key) as ColumnDef, rec[recordKey(key)]).toLowerCase())
+    .join(SEP);
 }
 
 interface RowPlan {
@@ -893,11 +1428,19 @@ interface RawRow {
 }
 
 /** True when a matched date column holds a date written with numbers only, like 3/4/2026. */
-function hasShortDates(columns: readonly { key: string; type: string }[], mapping: readonly (string | null)[], raw: readonly RawRow[]): boolean {
+function hasShortDates(
+  columns: readonly { key: string; type: string }[],
+  mapping: readonly (string | null)[],
+  raw: readonly RawRow[],
+): boolean {
   const dateKeys = new Set(columns.filter((column) => column.type === 'date').map((column) => column.key));
   const indexes = mapping.flatMap((key, index) => (key !== null && dateKeys.has(key) ? [index] : []));
   if (indexes.length === 0) return false;
-  return raw.some((row) => !row.skip && indexes.some((index) => /^\s*\d{1,2}[-/.]\d{1,2}[-/.](\d{2}|\d{4})\b/.test(row.cells[index] ?? '')));
+  return raw.some(
+    (row) =>
+      !row.skip &&
+      indexes.some((index) => /^\s*\d{1,2}[-/.]\d{1,2}[-/.](\d{2}|\d{4})\b/.test(row.cells[index] ?? '')),
+  );
 }
 
 function toMessages(issues: readonly RowIssue[]): ImportMessage[] {
@@ -908,13 +1451,28 @@ function closedMessage(month: string): string {
   return `${monthYear(month)} is closed. Ask the owner to reopen it.`;
 }
 
-async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAccess, batch: BatchRow, raw: readonly RawRow[], mapping: readonly (string | null)[], options: ImportOptions): Promise<Plan> {
+async function planBatch(
+  executor: Executor,
+  ctx: DomainContext,
+  access: PulseAccess,
+  batch: BatchRow,
+  raw: readonly RawRow[],
+  mapping: readonly (string | null)[],
+  options: ImportOptions,
+): Promise<Plan> {
   const stream = batch.stream as StreamId;
   const def = anyStreamDef(stream);
   const handler = HANDLERS[stream];
   const headers = batch.header ?? [];
   const columns = new Map(def.columns.map((column) => [column.key, column]));
-  const env = await loadEnv(executor, ctx, access, { ...options, createMissing: options.createMissing && canPulse(access.role, 'job:manage') }, batch.id, stream);
+  const env = await loadEnv(
+    executor,
+    ctx,
+    access,
+    { ...options, createMissing: options.createMissing && canPulse(access.role, 'job:manage') },
+    batch.id,
+    stream,
+  );
   const problems: string[] = [];
 
   // File level checks: needed columns, one header per column.
@@ -923,21 +1481,47 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
   const seenColumns = new Set<string>();
   for (const key of mapped) {
     if (!columns.has(key)) problems.push(`Pulse has no column called ${key} for this kind of file.`);
-    else if (seenColumns.has(key)) problems.push(`Two of your columns are matched to ${key}. Match only one.`);
+    else if (seenColumns.has(key))
+      problems.push(`Two of your columns are matched to ${key}. Match only one.`);
     seenColumns.add(key);
   }
   for (const column of def.columns) {
-    if (column.required && !seenColumns.has(column.key)) problems.push(`None of your columns is matched to ${column.key}, and it is needed. Match one of your columns to it.`);
+    if (column.required && !seenColumns.has(column.key))
+      problems.push(
+        `None of your columns is matched to ${column.key}, and it is needed. Match one of your columns to it.`,
+      );
   }
   if (raw.length === 0) problems.push('This file has no rows under the header row.');
   if (problems.length > 0) {
-    return { rows: raw.map((row) => ({ n: row.n, action: 'error' as const, messages: [], changes: [], entityId: null, planned: null, existing: null })), problems, willCreate: [], missingLaborClasses: [], dateOrderNote: null, layout, env };
+    return {
+      rows: raw.map((row) => ({
+        n: row.n,
+        action: 'error' as const,
+        messages: [],
+        changes: [],
+        entityId: null,
+        planned: null,
+        existing: null,
+      })),
+      problems,
+      willCreate: [],
+      missingLaborClasses: [],
+      dateOrderNote: null,
+      layout,
+      env,
+    };
   }
 
-  const input = { headers, rows: raw.map((row) => row.cells), rowNumbers: raw.map((row) => row.n), columns: mapping };
+  const input = {
+    headers,
+    rows: raw.map((row) => row.cells),
+    rowNumbers: raw.map((row) => row.n),
+    columns: mapping,
+  };
   let read = readStreamRows(stream, input, options.dateOrder ? { dateOrder: options.dateOrder } : {});
   // No proof in the file: fall back to the date order of the workspace.
-  if (read.dateOrderSource === 'default' && env.settings.dateOrder === 'DMY') read = { ...readStreamRows(stream, input, { dateOrder: 'DMY' }), dateOrderSource: 'default' };
+  if (read.dateOrderSource === 'default' && env.settings.dateOrder === 'DMY')
+    read = { ...readStreamRows(stream, input, { dateOrder: 'DMY' }), dateOrderSource: 'default' };
   const hasDates = def.columns.some((column) => column.type === 'date' && seenColumns.has(column.key));
   const dateOrderNote = !hasDates
     ? null
@@ -956,7 +1540,15 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
   // 1. Canonical records and lookups.
   read.rows.forEach((row, index) => {
     const source = raw[index] as RawRow;
-    const plan: RowPlan = { n: source.n, action: 'create', messages: toMessages(row.issues), changes: [], entityId: null, planned: null, existing: null };
+    const plan: RowPlan = {
+      n: source.n,
+      action: 'create',
+      messages: toMessages(row.issues),
+      changes: [],
+      entityId: null,
+      planned: null,
+      existing: null,
+    };
     plans.push(plan);
     if (source.skip) {
       plan.action = 'skip';
@@ -964,7 +1556,10 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
       const fresh = plan.messages.filter((message) => message.level === 'error');
       const problems = fresh.length > 0 ? fresh : (source.was ?? []);
       plan.messages.length = 0;
-      plan.messages.push({ level: 'info', column: null, text: 'You chose to leave this row out.' }, ...problems);
+      plan.messages.push(
+        { level: 'info', column: null, text: 'You chose to leave this row out.' },
+        ...problems,
+      );
       return;
     }
     if (!row.ok || row.record === null) {
@@ -977,7 +1572,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
       if (rec[field] === null || rec[field] === undefined) continue;
       if ((column.wage && wagesHidden) || (column.money && moneyHidden)) {
         rec[field] = null;
-        plan.messages.push({ level: 'warning', column: column.key, text: 'Your role cannot set money, so this cell was left out.' });
+        plan.messages.push({
+          level: 'warning',
+          column: column.key,
+          text: 'Your role cannot set money, so this cell was left out.',
+        });
       }
     }
     const issues: RowIssue[] = [];
@@ -1004,13 +1603,30 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
     }
   }
   const hasEntryId = columns.has('entry_id');
-  const entryIds = hasEntryId ? [...new Set(live.map((plan) => plan.planned?.rec.entryId).filter((value): value is string => typeof value === 'string'))] : [];
+  const entryIds = hasEntryId
+    ? [
+        ...new Set(
+          live
+            .map((plan) => plan.planned?.rec.entryId)
+            .filter((value): value is string => typeof value === 'string'),
+        ),
+      ]
+    : [];
   const existing = new Map<string, StreamRow>();
   if (live.length > 0) {
     const windowed = dateField && stream !== 'labor_rates' && from !== null && to !== null;
-    for (const row of await loadStreamRows(executor, ctx.orgId, stream, windowed ? { from, to, layout: 'totals' } : { layout: 'totals' })) existing.set(row.id, row);
+    for (const row of await loadStreamRows(
+      executor,
+      ctx.orgId,
+      stream,
+      windowed ? { from, to, layout: 'totals' } : { layout: 'totals' },
+    ))
+      existing.set(row.id, row);
     for (let offset = 0; offset < entryIds.length; offset += 5000) {
-      for (const row of await loadStreamRows(executor, ctx.orgId, stream, { ids: entryIds.slice(offset, offset + 5000) })) existing.set(row.id, row);
+      for (const row of await loadStreamRows(executor, ctx.orgId, stream, {
+        ids: entryIds.slice(offset, offset + 5000),
+      }))
+        existing.set(row.id, row);
     }
   }
   const byRef = new Map<string, StreamRow>();
@@ -1019,8 +1635,12 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
   const byLook = new Set<string>();
   const keying = handler.keying;
   const needsField = keying.needs ? recordKey(keying.needs) : null;
-  const naturalKey = (rec: Rec): string | null => (keying.cols.length === 0 || (needsField !== null && rec[needsField] === null) ? null : keyOf(columns, rec, keying.cols));
-  const lookKey = (rec: Rec): string | null => (def.lookAlikeColumns.length === 0 ? null : keyOf(columns, rec, def.lookAlikeColumns));
+  const naturalKey = (rec: Rec): string | null =>
+    keying.cols.length === 0 || (needsField !== null && rec[needsField] === null)
+      ? null
+      : keyOf(columns, rec, keying.cols);
+  const lookKey = (rec: Rec): string | null =>
+    def.lookAlikeColumns.length === 0 ? null : keyOf(columns, rec, def.lookAlikeColumns);
   for (const row of existing.values()) {
     if (row.ref) byRef.set(row.ref.toLowerCase(), row);
     const key = naturalKey(row.record);
@@ -1033,7 +1653,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
   // Production rows whose hours come from time punches: punches own the hours, overtime and people there.
   const punchOwned = new Set<string>();
   if (stream === 'production' && existing.size > 0) {
-    for (const row of await rows<{ id: string }>(executor, sql`SELECT id FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND meta ? 'punch_fields'`)) punchOwned.add(row.id);
+    for (const row of await rows<{ id: string }>(
+      executor,
+      sql`SELECT id FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND meta ? 'punch_fields'`,
+    ))
+      punchOwned.add(row.id);
   }
 
   if (layout === 'lines') {
@@ -1042,7 +1666,12 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
     // 3. Match each file row and give it an action.
     const seenKeys = new Map<string, number>();
     const seenIds = new Map<string, number>();
-    const comparable = def.columns.filter((column) => column.key !== 'entry_id' && !(handler.virtual ?? []).includes(column.key) && (column.layout === undefined || column.layout === 'totals'));
+    const comparable = def.columns.filter(
+      (column) =>
+        column.key !== 'entry_id' &&
+        !(handler.virtual ?? []).includes(column.key) &&
+        (column.layout === undefined || column.layout === 'totals'),
+    );
     const strict = new Set(handler.strict ?? []);
     for (const plan of live) {
       const rec = (plan.planned as Planned).rec;
@@ -1062,7 +1691,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
         const first = seenKeys.get(fileKey);
         if (first !== undefined) {
           plan.action = 'error';
-          plan.messages.push({ level: 'error', column: null, text: `This row is for the same record as row ${first}. Keep one of them.` });
+          plan.messages.push({
+            level: 'error',
+            column: null,
+            text: `This row is for the same record as row ${first}. Keep one of them.`,
+          });
           continue;
         }
         seenKeys.set(fileKey, plan.n);
@@ -1071,7 +1704,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
         const first = seenIds.get(match.id);
         if (first !== undefined) {
           plan.action = 'error';
-          plan.messages.push({ level: 'error', column: null, text: `This row is for the same record as row ${first}. Keep one of them.` });
+          plan.messages.push({
+            level: 'error',
+            column: null,
+            text: `This row is for the same record as row ${first}. Keep one of them.`,
+          });
           continue;
         }
         seenIds.set(match.id, plan.n);
@@ -1079,7 +1716,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
           const other = byKey.get(key);
           if (other && other.id !== match.id) {
             plan.action = 'error';
-            plan.messages.push({ level: 'error', column: null, text: 'Another row already here has the same key. Change that row instead, or remove the entry_id.' });
+            plan.messages.push({
+              level: 'error',
+              column: null,
+              text: 'Another row already here has the same key. Change that row instead, or remove the entry_id.',
+            });
             continue;
           }
         }
@@ -1089,31 +1730,53 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
         const look = entryId === null && key === null ? lookKey(rec) : null;
         if (look !== null && byLook.has(look) && options.lookalikes === 'skip') {
           plan.action = 'lookalike';
-          plan.messages.push({ level: 'info', column: null, text: 'This looks the same as a row already here, so it is left out. Pick "Add them anyway" if it really is a second one.' });
+          plan.messages.push({
+            level: 'info',
+            column: null,
+            text: 'This looks the same as a row already here, so it is left out. Pick "Add them anyway" if it really is a second one.',
+          });
         } else plan.action = 'create';
       } else {
         plan.existing = match;
         plan.entityId = match.id;
         if (punchOwned.has(match.id)) {
-          const typed = (['laborHours', 'overtimeHours', 'people', 'hoursEach'] as const).some((field) => rec[field] !== null && rec[field] !== undefined);
+          const typed = (['laborHours', 'overtimeHours', 'people', 'hoursEach'] as const).some(
+            (field) => rec[field] !== null && rec[field] !== undefined,
+          );
           const differs =
-            (rec.laborHours !== null && rec.laborHours !== undefined && Number(rec.laborHours) !== Number(match.record.laborHours ?? 0)) ||
-            (rec.overtimeHours !== null && rec.overtimeHours !== undefined && Number(rec.overtimeHours) !== Number(match.record.overtimeHours ?? 0)) ||
-            (rec.people !== null && rec.people !== undefined && Number(rec.people) !== Number(match.record.people ?? 0));
+            (rec.laborHours !== null &&
+              rec.laborHours !== undefined &&
+              Number(rec.laborHours) !== Number(match.record.laborHours ?? 0)) ||
+            (rec.overtimeHours !== null &&
+              rec.overtimeHours !== undefined &&
+              Number(rec.overtimeHours) !== Number(match.record.overtimeHours ?? 0)) ||
+            (rec.people !== null &&
+              rec.people !== undefined &&
+              Number(rec.people) !== Number(match.record.people ?? 0));
           if (typed) {
             rec.laborHours = null;
             rec.overtimeHours = null;
             rec.people = null;
             rec.hoursEach = null;
           }
-          if (differs) plan.messages.push({ level: 'warning', column: 'labor_hours', text: 'The hours on this row come from your time punches, so the hours, overtime and people in the file were left out. Change the punches to change them.' });
+          if (differs)
+            plan.messages.push({
+              level: 'warning',
+              column: 'labor_hours',
+              text: 'The hours on this row come from your time punches, so the hours, overtime and people in the file were left out. Change the punches to change them.',
+            });
         }
         const changes: ImportChange[] = [];
         for (const column of comparable) {
           const field = recordKey(column.key);
           const value = rec[field];
           if ((value === null || value === undefined) && !strict.has(column.key)) continue;
-          if (!sameCell(column, value, match.record[field])) changes.push({ column: column.key, from: cellText(column, match.record[field]), to: cellText(column, value) });
+          if (!sameCell(column, value, match.record[field]))
+            changes.push({
+              column: column.key,
+              from: cellText(column, match.record[field]),
+              to: cellText(column, value),
+            });
         }
         plan.changes = changes;
         plan.action = changes.length > 0 ? 'update' : 'unchanged';
@@ -1121,7 +1784,11 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
           const job = env.lookups.job.id(match.id);
           if (job && Number(job.data.entries ?? 0) > 0) {
             plan.action = 'error';
-            plan.messages.push({ level: 'error', column: 'site_code', text: 'This job already has work logged at its site. Copy the job to run it at another site.' });
+            plan.messages.push({
+              level: 'error',
+              column: 'site_code',
+              text: 'This job already has work logged at its site. Copy the job to run it at another site.',
+            });
           }
         }
       }
@@ -1134,7 +1801,9 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
     if (plan.action !== 'create' && plan.action !== 'update') continue;
     const rec = (plan.planned as Planned).rec;
     if (dateField) {
-      const dates = [rec[dateField], plan.existing?.record[dateField]].filter((value): value is string => typeof value === 'string');
+      const dates = [rec[dateField], plan.existing?.record[dateField]].filter(
+        (value): value is string => typeof value === 'string',
+      );
       const hit = dates.map(monthStart).find((month) => env.closed.has(month));
       if (hit) {
         plan.action = 'error';
@@ -1142,10 +1811,28 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
         continue;
       }
     }
-    if (handler.floor && !canPulse(access.role, 'production:edit_any') && dateField && typeof rec[dateField] === 'string') {
+    if (
+      handler.floor &&
+      !canPulse(access.role, 'production:edit_any') &&
+      dateField &&
+      typeof rec[dateField] === 'string'
+    ) {
       const site = (plan.planned as Planned).refs.site ?? env.defaultSite;
       const cacheKey = `${site.id}:${String(rec[dateField])}`;
-      if (!lockCache.has(cacheKey)) lockCache.set(cacheKey, site.id ? await dayLockReason(executor, ctx, access, site.id, String(site.data.timezone ?? env.settings.timezone), String(rec[dateField])) : null);
+      if (!lockCache.has(cacheKey))
+        lockCache.set(
+          cacheKey,
+          site.id
+            ? await dayLockReason(
+                executor,
+                ctx,
+                access,
+                site.id,
+                String(site.data.timezone ?? env.settings.timezone),
+                String(rec[dateField]),
+              )
+            : null,
+        );
       const reason = lockCache.get(cacheKey);
       if (reason) {
         plan.action = 'error';
@@ -1157,14 +1844,23 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
     // more than 10 years back. A row that breaks it is a problem row, the same rule as the forms,
     // the grid and the API. A row whose date did not change is left alone, so an old row can be fixed.
     const entryKind = ENTRY_KIND_OF_STREAM[stream];
-    if (entryKind && dateField && typeof rec[dateField] === 'string' && rec[dateField] !== plan.existing?.record[dateField]) {
+    if (
+      entryKind &&
+      dateField &&
+      typeof rec[dateField] === 'string' &&
+      rec[dateField] !== plan.existing?.record[dateField]
+    ) {
       const site = (plan.planned as Planned).refs.site ?? env.defaultSite;
       const today = todayInZone(String(site?.data.timezone ?? env.settings.timezone));
       const column = dateField.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       const problem = entryDateProblem(entryKind, String(rec[dateField]), today);
       if (problem) {
         plan.action = 'error';
-        plan.messages.push({ level: 'error', column, text: `${problem.message.replace(/ (Pick today or an earlier day|Check the year)\.$/, '')} Fix the date, or skip this row.` });
+        plan.messages.push({
+          level: 'error',
+          column,
+          text: `${problem.message.replace(/ (Pick today or an earlier day|Check the year)\.$/, '')} Fix the date, or skip this row.`,
+        });
         continue;
       }
     }
@@ -1178,19 +1874,51 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: PulseAc
       if (ent?.pending) {
         used.add(ent);
         const kind = env.pending.find((item) => item.ent === ent)?.kind;
-        if (kind) plan.messages.push({ level: 'info', column: null, text: `The ${KIND_WORDS[kind]} ${ent.code} is new and will be added.` });
+        if (kind)
+          plan.messages.push({
+            level: 'info',
+            column: null,
+            text: `The ${KIND_WORDS[kind]} ${ent.code} is new and will be added.`,
+          });
       }
     }
   }
-  const willCreate = env.pending.filter((item) => used.has(item.ent)).map((item) => ({ kind: item.kind as ImportWillCreate['kind'], code: item.ent.code }));
+  const willCreate = env.pending
+    .filter((item) => used.has(item.ent))
+    .map((item) => ({ kind: item.kind as ImportWillCreate['kind'], code: item.ent.code }));
   // Only create what a row that is saved really uses.
-  for (let index = env.pending.length - 1; index >= 0; index -= 1) if (!used.has((env.pending[index] as { ent: Ent }).ent)) env.pending.splice(index, 1);
-  return { rows: plans, problems, willCreate, missingLaborClasses: [...env.missingLaborClasses], dateOrderNote, layout, env };
+  for (let index = env.pending.length - 1; index >= 0; index -= 1)
+    if (!used.has((env.pending[index] as { ent: Ent }).ent)) env.pending.splice(index, 1);
+  return {
+    rows: plans,
+    problems,
+    willCreate,
+    missingLaborClasses: [...env.missingLaborClasses],
+    dateOrderNote,
+    layout,
+    env,
+  };
 }
 
 /** Line by line plans: all lines of a job and plan in the file replace the lines of that plan. */
-async function planPlanLines(executor: Executor, ctx: DomainContext, plans: RowPlan[], columns: ReadonlyMap<string, ColumnDef>, totals: ReadonlyMap<string, StreamRow>): Promise<void> {
-  const lineColumns = ['category', 'description', 'quantity', 'unit', 'unit_amount', 'amount', 'labor_class', 'service_code', 'item_sku'];
+async function planPlanLines(
+  executor: Executor,
+  ctx: DomainContext,
+  plans: RowPlan[],
+  columns: ReadonlyMap<string, ColumnDef>,
+  totals: ReadonlyMap<string, StreamRow>,
+): Promise<void> {
+  const lineColumns = [
+    'category',
+    'description',
+    'quantity',
+    'unit',
+    'unit_amount',
+    'amount',
+    'labor_class',
+    'service_code',
+    'item_sku',
+  ];
   const signature = (rec: Rec): string => keyOf(columns, rec, lineColumns);
   const groupOf = (rec: Rec): string => keyOf(columns, rec, ['job_number', 'plan']);
   const planIds = new Map<string, StreamRow>();
@@ -1220,7 +1948,12 @@ async function planPlanLines(executor: Executor, ctx: DomainContext, plans: RowP
       plan.existing = row;
       plan.entityId = row?.id ?? null;
       plan.action = same ? 'unchanged' : row ? 'update' : 'create';
-      if (!same && row && before.length > 0 && plan === list[0]) plan.messages.push({ level: 'info', column: null, text: `The ${before.length === 1 ? '1 line' : `${before.length} lines`} this plan has now will be replaced by the ${after.length === 1 ? '1 line' : `${after.length} lines`} in this file.` });
+      if (!same && row && before.length > 0 && plan === list[0])
+        plan.messages.push({
+          level: 'info',
+          column: null,
+          text: `The ${before.length === 1 ? '1 line' : `${before.length} lines`} this plan has now will be replaced by the ${after.length === 1 ? '1 line' : `${after.length} lines`} in this file.`,
+        });
     }
   }
 }
@@ -1234,7 +1967,10 @@ function optionsOf(batch: BatchRow): ImportOptions {
   return {
     mode: stored.mode === 'skip_bad_rows' ? 'skip_bad_rows' : DEFAULT_IMPORT_OPTIONS.mode,
     dateOrder: stored.dateOrder === 'MDY' || stored.dateOrder === 'DMY' ? stored.dateOrder : null,
-    createMissing: stored.createMissing === undefined ? DEFAULT_IMPORT_OPTIONS.createMissing : Boolean(stored.createMissing),
+    createMissing:
+      stored.createMissing === undefined
+        ? DEFAULT_IMPORT_OPTIONS.createMissing
+        : Boolean(stored.createMissing),
     createLaborClasses: stored.createLaborClasses === true,
     lookalikes: stored.lookalikes === 'add' ? 'add' : 'skip',
   };
@@ -1265,7 +2001,11 @@ const RESULT_URLS: Partial<Record<StreamId, () => string>> = {
   materials: () => routes.jobs(),
 };
 
-async function toBatchDTO(executor: Executor, batch: BatchRow, names?: ReadonlyMap<string, { name: string }>): Promise<ImportBatchDTO> {
+async function toBatchDTO(
+  executor: Executor,
+  batch: BatchRow,
+  names?: ReadonlyMap<string, { name: string }>,
+): Promise<ImportBatchDTO> {
   const stream = batch.stream as StreamId;
   const extra = (batch.options ?? {}) as Record<string, unknown>;
   const found = await rows<{ action: string | null; n: number; warned: number }>(
@@ -1277,9 +2017,12 @@ async function toBatchDTO(executor: Executor, batch: BatchRow, names?: ReadonlyM
     if (row.action && row.action in counts) counts[row.action] = row.n;
     counts.warning = (counts.warning ?? 0) + row.warned;
   }
-  const people = names ?? (batch.createdBy ? await getPeople([batch.createdBy], executor) : new Map<string, { name: string }>());
+  const people =
+    names ??
+    (batch.createdBy ? await getPeople([batch.createdBy], executor) : new Map<string, { name: string }>());
   const status = batch.status as ImportStatus;
-  const canUndo = status === 'committed' && batch.undoUntil !== null && batch.undoUntil.getTime() > Date.now();
+  const canUndo =
+    status === 'committed' && batch.undoUntil !== null && batch.undoUntil.getTime() > Date.now();
   let resultUrl: string | null = null;
   try {
     resultUrl = status === 'committed' ? (RESULT_URLS[stream]?.() ?? null) : null;
@@ -1299,7 +2042,9 @@ async function toBatchDTO(executor: Executor, batch: BatchRow, names?: ReadonlyM
     totalRows: batch.totalRows,
     counts: counts as unknown as ImportCounts,
     willCreate: Array.isArray(extra.willCreate) ? (extra.willCreate as ImportWillCreate[]) : [],
-    missingLaborClasses: Array.isArray(extra.missingLaborClasses) ? (extra.missingLaborClasses as unknown[]).filter((code): code is string => typeof code === 'string') : [],
+    missingLaborClasses: Array.isArray(extra.missingLaborClasses)
+      ? (extra.missingLaborClasses as unknown[]).filter((code): code is string => typeof code === 'string')
+      : [],
     problems: Array.isArray(extra.problems) ? (extra.problems as string[]) : [],
     sameFileNote: typeof extra.sameFileNote === 'string' ? extra.sameFileNote : null,
     dateOrderNote: typeof extra.dateOrderNote === 'string' ? extra.dateOrderNote : null,
@@ -1317,15 +2062,26 @@ async function toBatchDTO(executor: Executor, batch: BatchRow, names?: ReadonlyM
 
 async function accessFor(ctx: DomainContext, stream: string): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
-  if (!isStreamId(stream)) throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
-  if (!canImportStream(access.role, stream)) throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
-  if (stream === 'labor_rates' && !canPulse(access.role, 'rate:manage')) throw forbidden('Only an admin can import labor rates, because they hold wages.');
+  if (!isStreamId(stream))
+    throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
+  if (!canImportStream(access.role, stream))
+    throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
+  if (stream === 'labor_rates' && !canPulse(access.role, 'rate:manage'))
+    throw forbidden('Only an admin can import labor rates, because they hold wages.');
   return access;
 }
 
-async function getBatchRow(executor: Executor, ctx: DomainContext, batchId: string, lock = false): Promise<BatchRow> {
+async function getBatchRow(
+  executor: Executor,
+  ctx: DomainContext,
+  batchId: string,
+  lock = false,
+): Promise<BatchRow> {
   if (!isUuid(batchId)) throw notFound('That import');
-  const query = executor.select().from(importBatches).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+  const query = executor
+    .select()
+    .from(importBatches)
+    .where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
   const [batch] = lock ? await query.for('update') : await query;
   if (!batch) throw notFound('That import');
   return batch;
@@ -1341,7 +2097,15 @@ export interface CreateImportInput {
 }
 
 function presetDTO(row: typeof importPresets.$inferSelect, signature?: string): ImportPresetDTO {
-  return { id: row.id, stream: row.stream as StreamId, name: row.name, mapping: (row.mapping ?? {}) as Record<string, string | null>, options: (row.options ?? {}) as Partial<ImportOptions>, lastUsedAt: iso(row.lastUsedAt), matchesFile: signature ? row.headerSignature === signature : undefined };
+  return {
+    id: row.id,
+    stream: row.stream as StreamId,
+    name: row.name,
+    mapping: (row.mapping ?? {}) as Record<string, string | null>,
+    options: (row.options ?? {}) as Partial<ImportOptions>,
+    lastUsedAt: iso(row.lastUsedAt),
+    matchesFile: signature ? row.headerSignature === signature : undefined,
+  };
 }
 
 export interface CreateImportOptions {
@@ -1350,20 +2114,36 @@ export interface CreateImportOptions {
 }
 
 /** Opens a batch for a file. Returns the first column mapping (a saved preset when the headers are known). */
-export const createImportBatch = scoped(async function createImportBatch(ctx: DomainContext, input: CreateImportInput, options: CreateImportOptions = {}): Promise<ImportStartDTO> {
+export const createImportBatch = scoped(async function createImportBatch(
+  ctx: DomainContext,
+  input: CreateImportInput,
+  options: CreateImportOptions = {},
+): Promise<ImportStartDTO> {
   const access = await accessFor(ctx, input.stream);
   void access;
   const stream = input.stream as StreamId;
   const headers = input.headers.map((header) => String(header ?? '').slice(0, 200));
-  if (headers.length === 0 || headers.every((header) => header.trim() === '')) throw invalid('This file has no header row. The first row must name the columns.');
-  if (headers.length > IMPORT_LIMITS.maxColumns) throw invalid(`This file has ${headers.length} columns. The most Pulse can read is ${IMPORT_LIMITS.maxColumns}.`);
-  if ((input.fileSize ?? 0) > IMPORT_LIMITS.maxBytes) throw invalid('This file is bigger than 10 MB. Split it into smaller files and import them one at a time.');
+  if (headers.length === 0 || headers.every((header) => header.trim() === ''))
+    throw invalid('This file has no header row. The first row must name the columns.');
+  if (headers.length > IMPORT_LIMITS.maxColumns)
+    throw invalid(
+      `This file has ${headers.length} columns. The most Pulse can read is ${IMPORT_LIMITS.maxColumns}.`,
+    );
+  if ((input.fileSize ?? 0) > IMPORT_LIMITS.maxBytes)
+    throw invalid(
+      'This file is bigger than 10 MB. Split it into smaller files and import them one at a time.',
+    );
   return inTx(async (tx) => {
     await loadSettings(ctx.orgId, tx);
     // Old unfinished batches are cleaned up, then the limits apply.
-    const named = options.clearOldNamed === undefined ? sql`` : sql` AND starts_with(file_name, ${options.clearOldNamed}::text)`;
+    const named =
+      options.clearOldNamed === undefined
+        ? sql``
+        : sql` AND starts_with(file_name, ${options.clearOldNamed}::text)`;
     const old = sql`org_id = ${ctx.orgId} AND status IN ('uploading', 'mapped', 'checked') AND created_at < now() - interval '1 day'${named}`;
-    await tx.execute(sql`DELETE FROM pulse.import_rows WHERE batch_id IN (SELECT id FROM pulse.import_batches WHERE ${old})`);
+    await tx.execute(
+      sql`DELETE FROM pulse.import_rows WHERE batch_id IN (SELECT id FROM pulse.import_batches WHERE ${old})`,
+    );
     await tx.execute(sql`DELETE FROM pulse.import_batches WHERE ${old}`);
     const [load] = await rows<{ open: number; recent: number }>(
       tx,
@@ -1371,15 +2151,32 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
                  count(*) FILTER (WHERE created_by = ${ctx.userId} AND created_at > now() - interval '1 hour')::int AS recent
             FROM pulse.import_batches WHERE org_id = ${ctx.orgId}`,
     );
-    if ((load?.open ?? 0) >= IMPORT_LIMITS.unfinishedPerOrg) throw conflict(`Your workspace has ${IMPORT_LIMITS.unfinishedPerOrg} imports that are not finished. Finish or discard one on the Import page, then try again.`);
-    if ((load?.recent ?? 0) >= uploadsPerHour()) throw conflict(`You have started ${load?.recent} imports in the last hour. Wait a little, then try again.`);
+    if ((load?.open ?? 0) >= IMPORT_LIMITS.unfinishedPerOrg)
+      throw conflict(
+        `Your workspace has ${IMPORT_LIMITS.unfinishedPerOrg} imports that are not finished. Finish or discard one on the Import page, then try again.`,
+      );
+    if ((load?.recent ?? 0) >= uploadsPerHour())
+      throw conflict(
+        `You have started ${load?.recent} imports in the last hour. Wait a little, then try again.`,
+      );
 
     const signature = headerSignature(headers);
-    const presets = await tx.select().from(importPresets).where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.stream, stream))).orderBy(sql`${importPresets.lastUsedAt} DESC NULLS LAST`);
+    const presets = await tx
+      .select()
+      .from(importPresets)
+      .where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.stream, stream)))
+      .orderBy(sql`${importPresets.lastUsedAt} DESC NULLS LAST`);
     const applied = presets.find((preset) => preset.headerSignature === signature) ?? null;
     const def = anyStreamDef(stream);
-    const auto = mapHeaders(headers, def.columns, applied ? { preset: applied.mapping as Record<string, string | null>, fuzzy: true } : { fuzzy: true });
-    const stored: Record<string, unknown> = { ...DEFAULT_IMPORT_OPTIONS, ...(applied ? (applied.options as Record<string, unknown>) : {}) };
+    const auto = mapHeaders(
+      headers,
+      def.columns,
+      applied ? { preset: applied.mapping as Record<string, string | null>, fuzzy: true } : { fuzzy: true },
+    );
+    const stored: Record<string, unknown> = {
+      ...DEFAULT_IMPORT_OPTIONS,
+      ...(applied ? (applied.options as Record<string, unknown>) : {}),
+    };
     const settings = await loadSettings(ctx.orgId, tx);
     void settings;
     const hash = cleanText(input.fileHash);
@@ -1387,17 +2184,42 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
       const [same] = await tx
         .select({ at: importBatches.committedAt })
         .from(importBatches)
-        .where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.stream, stream), eq(importBatches.fileHash, hash), eq(importBatches.status, 'committed')))
+        .where(
+          and(
+            eq(importBatches.orgId, ctx.orgId),
+            eq(importBatches.stream, stream),
+            eq(importBatches.fileHash, hash),
+            eq(importBatches.status, 'committed'),
+          ),
+        )
         .orderBy(desc(importBatches.committedAt))
         .limit(1);
-      if (same?.at) stored.sameFileNote = `You imported this same file on ${shortDate(same.at.toISOString().slice(0, 10))}. Rows that are already here will read "No change".`;
+      if (same?.at)
+        stored.sameFileNote = `You imported this same file on ${shortDate(same.at.toISOString().slice(0, 10))}. Rows that are already here will read "No change".`;
     }
     const [batch] = await tx
       .insert(importBatches)
-      .values({ orgId: ctx.orgId, stream, fileName: cleanText(input.fileName)?.slice(0, 200) ?? null, fileSize: input.fileSize ?? null, fileHash: hash, delimiter: input.delimiter ?? ',', header: headers, mapping: { columns: auto.columns }, options: stored, status: 'uploading', createdBy: ctx.userId })
+      .values({
+        orgId: ctx.orgId,
+        stream,
+        fileName: cleanText(input.fileName)?.slice(0, 200) ?? null,
+        fileSize: input.fileSize ?? null,
+        fileHash: hash,
+        delimiter: input.delimiter ?? ',',
+        header: headers,
+        mapping: { columns: auto.columns },
+        options: stored,
+        status: 'uploading',
+        createdBy: ctx.userId,
+      })
       .returning();
-    if (applied) await tx.update(importPresets).set({ lastUsedAt: new Date() }).where(eq(importPresets.id, applied.id));
-    return { batch: await toBatchDTO(tx, batch as BatchRow), presets: presets.map((preset) => presetDTO(preset, signature)), appliedPresetId: applied?.id ?? null };
+    if (applied)
+      await tx.update(importPresets).set({ lastUsedAt: new Date() }).where(eq(importPresets.id, applied.id));
+    return {
+      batch: await toBatchDTO(tx, batch as BatchRow),
+      presets: presets.map((preset) => presetDTO(preset, signature)),
+      appliedPresetId: applied?.id ?? null,
+    };
   });
 });
 
@@ -1413,24 +2235,53 @@ export interface ImportRowInput {
 }
 
 /** Stores one chunk of raw rows. Only strings are kept: everything else happens on the server later. */
-export const appendImportRows = scoped(async function appendImportRows(ctx: DomainContext, batchId: string, chunk: readonly ImportRowInput[], options: { done?: boolean } = {}): Promise<{ totalRows: number; status: ImportStatus }> {
+export const appendImportRows = scoped(async function appendImportRows(
+  ctx: DomainContext,
+  batchId: string,
+  chunk: readonly ImportRowInput[],
+  options: { done?: boolean } = {},
+): Promise<{ totalRows: number; status: ImportStatus }> {
   if (chunk.length === 0 && !options.done) throw invalid('There are no rows in this part of the file.');
   if (chunk.length > 1000) throw invalid('Send at most 1,000 rows at a time.');
   return inTx(async (tx) => {
     const batch = await getBatchRow(tx, ctx, batchId, true);
     await accessFor(ctx, batch.stream);
-    if (batch.status !== 'uploading') throw conflict('This import already has its rows. Start a new import to send another file.');
+    if (batch.status !== 'uploading')
+      throw conflict('This import already has its rows. Start a new import to send another file.');
     const width = (batch.header ?? []).length;
-    if (batch.totalRows + chunk.length > IMPORT_LIMITS.maxRows) throw invalid(`This file has more than ${IMPORT_LIMITS.maxRows.toLocaleString('en-US')} rows. Split it into smaller files.`);
-    let last = batch.totalRows === 0 ? 1 : ((await rows<{ n: number }>(tx, sql`SELECT max(row_number)::int AS n FROM pulse.import_rows WHERE batch_id = ${batch.id}`))[0]?.n ?? 1);
+    if (batch.totalRows + chunk.length > IMPORT_LIMITS.maxRows)
+      throw invalid(
+        `This file has more than ${IMPORT_LIMITS.maxRows.toLocaleString('en-US')} rows. Split it into smaller files.`,
+      );
+    let last =
+      batch.totalRows === 0
+        ? 1
+        : ((
+            await rows<{ n: number }>(
+              tx,
+              sql`SELECT max(row_number)::int AS n FROM pulse.import_rows WHERE batch_id = ${batch.id}`,
+            )
+          )[0]?.n ?? 1);
     let bytes = 0;
     const values = chunk.map((row) => {
-      if (!Number.isInteger(row.n) || row.n <= last) throw invalid('The rows of this file arrived out of order. Start the import again.');
+      if (!Number.isInteger(row.n) || row.n <= last)
+        throw invalid('The rows of this file arrived out of order. Start the import again.');
       last = row.n;
-      if (!Array.isArray(row.cells) || row.cells.length > Math.max(width, 1) + 50 || row.cells.length > IMPORT_LIMITS.maxColumns) throw invalid(`Row ${row.n} has more cells than the header row has columns. Check for a stray separator.`);
+      if (
+        !Array.isArray(row.cells) ||
+        row.cells.length > Math.max(width, 1) + 50 ||
+        row.cells.length > IMPORT_LIMITS.maxColumns
+      )
+        throw invalid(
+          `Row ${row.n} has more cells than the header row has columns. Check for a stray separator.`,
+        );
       const cells = row.cells.slice(0, width).map((cell) => {
-        const value = typeof cell === 'string' ? cell : cell === null || cell === undefined ? '' : String(cell);
-        if (value.length > IMPORT_LIMITS.maxCellChars) throw invalid(`Row ${row.n} has a cell with more than ${IMPORT_LIMITS.maxCellChars.toLocaleString('en-US')} characters. Shorten it and try again.`);
+        const value =
+          typeof cell === 'string' ? cell : cell === null || cell === undefined ? '' : String(cell);
+        if (value.length > IMPORT_LIMITS.maxCellChars)
+          throw invalid(
+            `Row ${row.n} has a cell with more than ${IMPORT_LIMITS.maxCellChars.toLocaleString('en-US')} characters. Shorten it and try again.`,
+          );
         bytes += value.length;
         return value;
       });
@@ -1438,29 +2289,46 @@ export const appendImportRows = scoped(async function appendImportRows(ctx: Doma
       return { orgId: ctx.orgId, batchId: batch.id, rowNumber: row.n, raw: { c: cells } };
     });
     const stored = Number(((batch.options ?? {}) as Record<string, unknown>).bytes ?? 0) + bytes;
-    if (stored > IMPORT_LIMITS.maxBytes * 2) throw invalid('This file is bigger than 10 MB. Split it into smaller files and import them one at a time.');
+    if (stored > IMPORT_LIMITS.maxBytes * 2)
+      throw invalid(
+        'This file is bigger than 10 MB. Split it into smaller files and import them one at a time.',
+      );
     if (values.length > 0) await tx.insert(importRows).values(values);
     const totalRows = batch.totalRows + values.length;
     if (options.done && totalRows === 0) throw invalid('This file has no rows under the header row.');
     const status: ImportStatus = options.done ? 'mapped' : 'uploading';
-    await tx.update(importBatches).set({ totalRows, status, options: { ...(batch.options ?? {}), bytes: stored }, updatedAt: new Date() }).where(eq(importBatches.id, batch.id));
+    await tx
+      .update(importBatches)
+      .set({ totalRows, status, options: { ...(batch.options ?? {}), bytes: stored }, updatedAt: new Date() })
+      .where(eq(importBatches.id, batch.id));
     return { totalRows, status };
   });
 });
 
 async function loadRaw(executor: Executor, batchId: string): Promise<RawRow[]> {
-  const found = await rows<{ n: number; raw: { c?: unknown; s?: unknown } | null; messages: unknown }>(executor, sql`SELECT row_number AS n, raw, messages FROM pulse.import_rows WHERE batch_id = ${batchId} ORDER BY row_number`);
+  const found = await rows<{ n: number; raw: { c?: unknown; s?: unknown } | null; messages: unknown }>(
+    executor,
+    sql`SELECT row_number AS n, raw, messages FROM pulse.import_rows WHERE batch_id = ${batchId} ORDER BY row_number`,
+  );
   return found.map((row) => ({
     n: row.n,
     cells: Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [],
     skip: row.raw?.s === true,
-    was: Array.isArray(row.messages) ? (row.messages as ImportMessage[]).filter((message) => message.level === 'error') : [],
+    was: Array.isArray(row.messages)
+      ? (row.messages as ImportMessage[]).filter((message) => message.level === 'error')
+      : [],
   }));
 }
 
 async function writePlan(executor: Executor, batchId: string, plan: Plan): Promise<void> {
   for (let offset = 0; offset < plan.rows.length; offset += 2000) {
-    const part = plan.rows.slice(offset, offset + 2000).map((row) => ({ n: row.n, action: row.action, messages: row.messages, parsed: { changes: row.changes }, entity_id: row.entityId }));
+    const part = plan.rows.slice(offset, offset + 2000).map((row) => ({
+      n: row.n,
+      action: row.action,
+      messages: row.messages,
+      parsed: { changes: row.changes },
+      entity_id: row.entityId,
+    }));
     await executor.execute(sql`
       UPDATE pulse.import_rows ir SET action = v.action, messages = COALESCE(v.messages, '[]'::jsonb), parsed = v.parsed, entity_id = v.entity_id, before = NULL, updated_at = now()
         FROM jsonb_to_recordset(${JSON.stringify(part)}::jsonb) AS v(n int, action text, messages jsonb, parsed jsonb, entity_id uuid)
@@ -1477,10 +2345,15 @@ function countsOf(plan: Plan): ImportCounts {
   return counts;
 }
 
-const PROGRESS: Map<string, ImportProgressDTO> = ((globalThis as unknown as { __pulseImportProgress?: Map<string, ImportProgressDTO> }).__pulseImportProgress ??= new Map());
+const PROGRESS: Map<string, ImportProgressDTO> = ((
+  globalThis as unknown as { __pulseImportProgress?: Map<string, ImportProgressDTO> }
+).__pulseImportProgress ??= new Map());
 
 /** Where a running check or save is. Kept in memory on the server that runs it. */
-export const getImportProgress = scoped(async function getImportProgress(ctx: DomainContext, batchId: string): Promise<ImportProgressDTO> {
+export const getImportProgress = scoped(async function getImportProgress(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<ImportProgressDTO> {
   await getBatchRow(db, ctx, batchId);
   return PROGRESS.get(batchId) ?? { phase: 'idle', done: 0, total: 0 };
 });
@@ -1494,14 +2367,24 @@ export interface CheckImportInput {
 }
 
 /** The dry run. Reads every row, gives it an action and saves nothing but the check results. */
-export const checkImportBatch = scoped(async function checkImportBatch(ctx: DomainContext, batchId: string, input: CheckImportInput = {}): Promise<ImportBatchDTO> {
+export const checkImportBatch = scoped(async function checkImportBatch(
+  ctx: DomainContext,
+  batchId: string,
+  input: CheckImportInput = {},
+): Promise<ImportBatchDTO> {
   return inTx(async (tx) => {
     const batch = await getBatchRow(tx, ctx, batchId, true);
     const access = await accessFor(ctx, batch.stream);
-    if (batch.status === 'committed' || batch.status === 'undone') throw conflict('This import is already finished. Start a new import to bring in another file.');
-    if (batch.status === 'uploading') throw conflict('This file did not finish uploading. Discard this import and start again.');
+    if (batch.status === 'committed' || batch.status === 'undone')
+      throw conflict('This import is already finished. Start a new import to bring in another file.');
+    if (batch.status === 'uploading')
+      throw conflict('This file did not finish uploading. Discard this import and start again.');
     const headers = batch.header ?? [];
-    const mapping = input.mapping ? headers.map((_, index) => (typeof input.mapping?.[index] === 'string' ? (input.mapping[index] as string) : null)) : mappingOf(batch);
+    const mapping = input.mapping
+      ? headers.map((_, index) =>
+          typeof input.mapping?.[index] === 'string' ? (input.mapping[index] as string) : null,
+        )
+      : mappingOf(batch);
     const options: ImportOptions = { ...optionsOf(batch), ...(input.options ?? {}) };
     PROGRESS.set(batch.id, { phase: 'checking', done: 0, total: batch.totalRows });
     try {
@@ -1514,7 +2397,16 @@ export const checkImportBatch = scoped(async function checkImportBatch(ctx: Doma
         .update(importBatches)
         .set({
           mapping: { columns: mapping },
-          options: { ...options, bytes: stored.bytes ?? 0, sameFileNote: stored.sameFileNote ?? null, willCreate: plan.willCreate, missingLaborClasses: plan.missingLaborClasses, problems: plan.problems, dateOrderNote: plan.dateOrderNote, layout: plan.layout },
+          options: {
+            ...options,
+            bytes: stored.bytes ?? 0,
+            sameFileNote: stored.sameFileNote ?? null,
+            willCreate: plan.willCreate,
+            missingLaborClasses: plan.missingLaborClasses,
+            problems: plan.problems,
+            dateOrderNote: plan.dateOrderNote,
+            layout: plan.layout,
+          },
           status: 'checked',
           createCount: counts.create,
           updateCount: counts.update,
@@ -1527,7 +2419,16 @@ export const checkImportBatch = scoped(async function checkImportBatch(ctx: Doma
         .where(eq(importBatches.id, batch.id))
         .returning();
       const presetName = cleanText(input.savePresetAs);
-      if (presetName) await upsertPreset(tx, ctx, batch.stream as StreamId, presetName.slice(0, 80), headers, mapping, options);
+      if (presetName)
+        await upsertPreset(
+          tx,
+          ctx,
+          batch.stream as StreamId,
+          presetName.slice(0, 80),
+          headers,
+          mapping,
+          options,
+        );
       return await toBatchDTO(tx, updated as BatchRow);
     } finally {
       PROGRESS.delete(batch.id);
@@ -1535,24 +2436,56 @@ export const checkImportBatch = scoped(async function checkImportBatch(ctx: Doma
   });
 });
 
-async function upsertPreset(tx: Executor, ctx: DomainContext, stream: StreamId, name: string, headers: readonly string[], mapping: readonly (string | null)[], options: ImportOptions): Promise<void> {
-  const values = { headerSignature: headerSignature(headers), mapping: mappingToPreset(headers, mapping), options: { mode: options.mode, dateOrder: options.dateOrder, createMissing: options.createMissing, createLaborClasses: options.createLaborClasses, lookalikes: options.lookalikes }, lastUsedAt: new Date(), updatedAt: new Date() };
+async function upsertPreset(
+  tx: Executor,
+  ctx: DomainContext,
+  stream: StreamId,
+  name: string,
+  headers: readonly string[],
+  mapping: readonly (string | null)[],
+  options: ImportOptions,
+): Promise<void> {
+  const values = {
+    headerSignature: headerSignature(headers),
+    mapping: mappingToPreset(headers, mapping),
+    options: {
+      mode: options.mode,
+      dateOrder: options.dateOrder,
+      createMissing: options.createMissing,
+      createLaborClasses: options.createLaborClasses,
+      lookalikes: options.lookalikes,
+    },
+    lastUsedAt: new Date(),
+    updatedAt: new Date(),
+  };
   await tx
     .insert(importPresets)
     .values({ orgId: ctx.orgId, stream, name, ...values })
-    .onConflictDoUpdate({ target: [importPresets.orgId, importPresets.stream, importPresets.name], set: values });
+    .onConflictDoUpdate({
+      target: [importPresets.orgId, importPresets.stream, importPresets.name],
+      set: values,
+    });
 }
 
-export const getImportBatch = scoped(async function getImportBatch(ctx: DomainContext, batchId: string): Promise<ImportBatchDTO> {
+export const getImportBatch = scoped(async function getImportBatch(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<ImportBatchDTO> {
   const batch = await getBatchRow(db, ctx, batchId);
   await accessFor(ctx, batch.stream);
   return toBatchDTO(db, batch);
 });
 
 /** True when the batch exists in this workspace (for the real 404 of the batch page). */
-export const importBatchExists = scoped(async function importBatchExists(ctx: DomainContext, batchId: string): Promise<boolean> {
+export const importBatchExists = scoped(async function importBatchExists(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<boolean> {
   if (!isUuid(batchId)) return false;
-  const [row] = await db.select({ id: importBatches.id }).from(importBatches).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+  const [row] = await db
+    .select({ id: importBatches.id })
+    .from(importBatches)
+    .where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
   return Boolean(row);
 });
 
@@ -1563,7 +2496,11 @@ export interface ImportRowFilters {
 }
 
 /** The preview rows of a batch, with every message on its cell. */
-export const listImportRows = scoped(async function listImportRows(ctx: DomainContext, batchId: string, filters: ImportRowFilters = {}): Promise<ImportRowsPage> {
+export const listImportRows = scoped(async function listImportRows(
+  ctx: DomainContext,
+  batchId: string,
+  filters: ImportRowFilters = {},
+): Promise<ImportRowsPage> {
   const batch = await getBatchRow(db, ctx, batchId);
   await accessFor(ctx, batch.stream);
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 500);
@@ -1575,25 +2512,33 @@ export const listImportRows = scoped(async function listImportRows(ctx: DomainCo
         ? sql`AND action = ${filters.action}`
         : sql``;
   // The daily cleanup empties the row bodies once the undo window has passed. Counts and messages stay.
-  const [total] = await rows<{ n: number; cleared: number }>(db, sql`SELECT count(*) FILTER (WHERE raw IS NOT NULL)::int AS n, count(*) FILTER (WHERE raw IS NULL)::int AS cleared FROM pulse.import_rows WHERE batch_id = ${batch.id} ${where}`);
-  const found = await rows<{ n: number; raw: { c?: unknown; s?: unknown } | null; action: string | null; messages: unknown; parsed: { changes?: unknown } | null; entity_id: string | null }>(
+  const [total] = await rows<{ n: number; cleared: number }>(
+    db,
+    sql`SELECT count(*) FILTER (WHERE raw IS NOT NULL)::int AS n, count(*) FILTER (WHERE raw IS NULL)::int AS cleared FROM pulse.import_rows WHERE batch_id = ${batch.id} ${where}`,
+  );
+  const found = await rows<{
+    n: number;
+    raw: { c?: unknown; s?: unknown } | null;
+    action: string | null;
+    messages: unknown;
+    parsed: { changes?: unknown } | null;
+    entity_id: string | null;
+  }>(
     db,
     sql`SELECT row_number AS n, raw, action, messages, parsed, entity_id FROM pulse.import_rows WHERE batch_id = ${batch.id} AND raw IS NOT NULL ${where} ORDER BY row_number LIMIT ${limit} OFFSET ${offset}`,
   );
   return {
     total: total?.n ?? 0,
     cleared: (total?.n ?? 0) === 0 && (total?.cleared ?? 0) > 0,
-    rows: found.map(
-      (row): ImportRowDTO => ({
-        rowNumber: row.n,
-        cells: Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [],
-        action: (row.action as ImportAction | null) ?? null,
-        skippedByUser: row.raw?.s === true,
-        messages: Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : [],
-        changes: Array.isArray(row.parsed?.changes) ? (row.parsed.changes as ImportChange[]) : [],
-        entityId: row.entity_id,
-      }),
-    ),
+    rows: found.map((row): ImportRowDTO => ({
+      rowNumber: row.n,
+      cells: Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [],
+      action: (row.action as ImportAction | null) ?? null,
+      skippedByUser: row.raw?.s === true,
+      messages: Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : [],
+      changes: Array.isArray(row.parsed?.changes) ? (row.parsed.changes as ImportChange[]) : [],
+      entityId: row.entity_id,
+    })),
   };
 });
 
@@ -1606,38 +2551,57 @@ export interface EditImportRowInput {
 }
 
 /** Fixes one row in place (or leaves it out) and runs the check again. */
-export const editImportRows = scoped(async function editImportRows(ctx: DomainContext, batchId: string, edits: readonly EditImportRowInput[]): Promise<ImportBatchDTO> {
+export const editImportRows = scoped(async function editImportRows(
+  ctx: DomainContext,
+  batchId: string,
+  edits: readonly EditImportRowInput[],
+): Promise<ImportBatchDTO> {
   if (edits.length === 0 || edits.length > 500) throw invalid('Change between 1 and 500 rows at a time.');
   await inTx(async (tx) => {
     const batch = await getBatchRow(tx, ctx, batchId, true);
     await accessFor(ctx, batch.stream);
-    if (batch.status === 'committed' || batch.status === 'undone') throw conflict('This import is already finished, so its rows cannot be changed.');
+    if (batch.status === 'committed' || batch.status === 'undone')
+      throw conflict('This import is already finished, so its rows cannot be changed.');
     const width = (batch.header ?? []).length;
     for (const edit of edits) {
-      const [row] = await rows<{ id: string; raw: { c?: unknown; s?: unknown } | null }>(tx, sql`SELECT id, raw FROM pulse.import_rows WHERE batch_id = ${batch.id} AND row_number = ${edit.rowNumber}`);
+      const [row] = await rows<{ id: string; raw: { c?: unknown; s?: unknown } | null }>(
+        tx,
+        sql`SELECT id, raw FROM pulse.import_rows WHERE batch_id = ${batch.id} AND row_number = ${edit.rowNumber}`,
+      );
       if (!row) throw notFound(`Row ${edit.rowNumber}`);
       const cells = edit.cells
         ? Array.from({ length: width }, (_, index) => {
             const value = String(edit.cells?.[index] ?? '');
-            if (value.length > IMPORT_LIMITS.maxCellChars) throw invalid(`A cell can hold at most ${IMPORT_LIMITS.maxCellChars.toLocaleString('en-US')} characters.`);
+            if (value.length > IMPORT_LIMITS.maxCellChars)
+              throw invalid(
+                `A cell can hold at most ${IMPORT_LIMITS.maxCellChars.toLocaleString('en-US')} characters.`,
+              );
             return value;
           })
         : Array.isArray(row.raw?.c)
           ? (row.raw.c as string[])
           : [];
       const skip = edit.skip === undefined ? row.raw?.s === true : edit.skip;
-      await tx.execute(sql`UPDATE pulse.import_rows SET raw = ${JSON.stringify(skip ? { c: cells, s: true } : { c: cells })}::jsonb, updated_at = now() WHERE id = ${row.id}`);
+      await tx.execute(
+        sql`UPDATE pulse.import_rows SET raw = ${JSON.stringify(skip ? { c: cells, s: true } : { c: cells })}::jsonb, updated_at = now() WHERE id = ${row.id}`,
+      );
     }
   });
   return checkImportBatch(ctx, batchId);
 });
 
 /** Throws away a batch that was never saved. */
-export const discardImportBatch = scoped(async function discardImportBatch(ctx: DomainContext, batchId: string): Promise<void> {
+export const discardImportBatch = scoped(async function discardImportBatch(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<void> {
   await inTx(async (tx) => {
     const batch = await getBatchRow(tx, ctx, batchId, true);
     await accessFor(ctx, batch.stream);
-    if (batch.status === 'committed' || batch.status === 'undone') throw conflict('This import was saved, so it stays in the history. Use Undo to take its rows back out.');
+    if (batch.status === 'committed' || batch.status === 'undone')
+      throw conflict(
+        'This import was saved, so it stays in the history. Use Undo to take its rows back out.',
+      );
     await tx.delete(importRows).where(eq(importRows.batchId, batch.id));
     await tx.delete(importBatches).where(eq(importBatches.id, batch.id));
   });
@@ -1648,10 +2612,16 @@ export const discardImportBatch = scoped(async function discardImportBatch(ctx: 
 /* ------------------------------------------------------------------------------------------ */
 
 const tableName = (handler: Handler): SQL => sql.raw(`pulse.${getTableName(handler.table)}`);
-const stampExpr = (handler: Handler, alias = 't'): SQL => sql.raw(handler.stamp === 'version' ? `${alias}.version::text` : `${alias}.updated_at::text`);
+const stampExpr = (handler: Handler, alias = 't'): SQL =>
+  sql.raw(handler.stamp === 'version' ? `${alias}.version::text` : `${alias}.updated_at::text`);
 
 /** Snapshots for undo: the whole row, plus the price, quote and links of a job, or the lines of a plan. */
-async function snapshotBefore(tx: Executor, batchId: string, stream: StreamId, handler: Handler): Promise<void> {
+async function snapshotBefore(
+  tx: Executor,
+  batchId: string,
+  stream: StreamId,
+  handler: Handler,
+): Promise<void> {
   const extra =
     stream === 'jobs'
       ? sql`, 'extra', jsonb_build_object(
@@ -1674,7 +2644,11 @@ async function stampAfter(tx: Executor, batchId: string, handler: Handler): Prom
      WHERE ir.batch_id = ${batchId} AND ir.action IN ('create', 'update') AND ir.entity_id = t.id`);
 }
 
-async function setEntityIds(tx: Executor, batchId: string, pairs: readonly { n: number; id: string }[]): Promise<void> {
+async function setEntityIds(
+  tx: Executor,
+  batchId: string,
+  pairs: readonly { n: number; id: string }[],
+): Promise<void> {
   for (let offset = 0; offset < pairs.length; offset += 2000) {
     await tx.execute(sql`
       UPDATE pulse.import_rows ir SET entity_id = v.id
@@ -1691,15 +2665,31 @@ interface TouchedRow {
   readonly scope: string | null;
 }
 
-const writtenBy = (batchId: string): SQL => sql`(SELECT entity_id FROM pulse.import_rows WHERE batch_id = ${batchId} AND action IN ('create', 'update') AND entity_id IS NOT NULL)`;
+const writtenBy = (batchId: string): SQL =>
+  sql`(SELECT entity_id FROM pulse.import_rows WHERE batch_id = ${batchId} AND action IN ('create', 'update') AND entity_id IS NOT NULL)`;
 
 /** The site, day, job and client of every row a batch wrote, as they are now and as they were before it. */
-async function touchedRows(tx: Executor, batchId: string, stream: StreamId, handler: Handler): Promise<TouchedRow[]> {
+async function touchedRows(
+  tx: Executor,
+  batchId: string,
+  stream: StreamId,
+  handler: Handler,
+): Promise<TouchedRow[]> {
   if (handler.recalc === 'jobs') {
-    return rows<TouchedRow>(tx, sql`SELECT NULL::uuid AS site_id, NULL::text AS d, t.job_id, NULL::uuid AS client_id, NULL::text AS scope FROM pulse.job_plans t WHERE t.id IN ${writtenBy(batchId)}`);
+    return rows<TouchedRow>(
+      tx,
+      sql`SELECT NULL::uuid AS site_id, NULL::text AS d, t.job_id, NULL::uuid AS client_id, NULL::text AS scope FROM pulse.job_plans t WHERE t.id IN ${writtenBy(batchId)}`,
+    );
   }
   if (handler.recalc !== 'days') return [];
-  const dateColumn = stream === 'costs' ? 'cost_date' : stream === 'revenue' ? 'revenue_date' : stream === 'materials' ? 'usage_date' : 'work_date';
+  const dateColumn =
+    stream === 'costs'
+      ? 'cost_date'
+      : stream === 'revenue'
+        ? 'revenue_date'
+        : stream === 'materials'
+          ? 'usage_date'
+          : 'work_date';
   const hasJob = stream !== 'indirect_time' && stream !== 'paid_hours';
   const hasClient = stream === 'costs' || stream === 'revenue' || stream === 'services_done';
   return rows<TouchedRow>(
@@ -1714,7 +2704,14 @@ async function touchedRows(tx: Executor, batchId: string, stream: StreamId, hand
 }
 
 /** Restamps and rebuilds what the batch moved. Dated streams touch only their days and jobs. */
-async function recalcAfter(tx: Executor, ctx: DomainContext, batchId: string, stream: StreamId, handler: Handler, pre: readonly TouchedRow[] = []): Promise<void> {
+async function recalcAfter(
+  tx: Executor,
+  ctx: DomainContext,
+  batchId: string,
+  stream: StreamId,
+  handler: Handler,
+  pre: readonly TouchedRow[] = [],
+): Promise<void> {
   if (handler.recalc === 'none') return;
   if (handler.recalc === 'org') {
     await recalcOrg(tx, ctx);
@@ -1728,20 +2725,33 @@ async function recalcAfter(tx: Executor, ctx: DomainContext, batchId: string, st
     return;
   }
   const touched = newTouched();
-  const usesDays = stream === 'production' || stream === 'indirect_time' || stream === 'paid_hours' || stream === 'services_done' || stream === 'time_punches';
+  const usesDays =
+    stream === 'production' ||
+    stream === 'indirect_time' ||
+    stream === 'paid_hours' ||
+    stream === 'services_done' ||
+    stream === 'time_punches';
   const punchDays = new Map<string, { siteId: string; date: string }>();
   let defaultSite: string | null | undefined;
   for (const row of all) {
     if (stream === 'costs') {
       if (row.scope === 'company') {
-        if (defaultSite === undefined) defaultSite = (await rows<{ id: string }>(tx, sql`SELECT id FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY is_default DESC, created_at LIMIT 1`))[0]?.id ?? null;
+        if (defaultSite === undefined)
+          defaultSite =
+            (
+              await rows<{ id: string }>(
+                tx,
+                sql`SELECT id FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY is_default DESC, created_at LIMIT 1`,
+              )
+            )[0]?.id ?? null;
         touchDay(touched, row.site_id ?? defaultSite, row.d);
       } else touchJob(touched, row.job_id, row.client_id);
       continue;
     }
     if (usesDays) touchDay(touched, row.site_id, row.d);
     if (stream === 'time_punches') {
-      if (row.site_id && row.d) punchDays.set(`${row.site_id}:${row.d}`, { siteId: row.site_id, date: row.d });
+      if (row.site_id && row.d)
+        punchDays.set(`${row.site_id}:${row.d}`, { siteId: row.site_id, date: row.d });
       continue;
     }
     touchJob(touched, row.job_id, row.client_id);
@@ -1749,7 +2759,13 @@ async function recalcAfter(tx: Executor, ctx: DomainContext, batchId: string, st
   if (stream === 'production') {
     await restampProduction(tx, ctx.orgId, sql`src.id IN ${mine}`);
     const jobIds = [...touched.jobIds];
-    const fixed = jobIds.length > 0 ? await rows<{ id: string }>(tx, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND pricing_model = 'fixed' AND id = ANY(${uuidArray(jobIds)})`) : [];
+    const fixed =
+      jobIds.length > 0
+        ? await rows<{ id: string }>(
+            tx,
+            sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND pricing_model = 'fixed' AND id = ANY(${uuidArray(jobIds)})`,
+          )
+        : [];
     for (const job of fixed) await restampFixedJob(tx, ctx, job.id);
   } else if (stream === 'indirect_time') await restampIndirect(tx, ctx.orgId, sql`src.id IN ${mine}`);
   else if (stream === 'services_done') await restampVas(tx, ctx.orgId, sql`src.id IN ${mine}`);
@@ -1759,7 +2775,10 @@ async function recalcAfter(tx: Executor, ctx: DomainContext, batchId: string, st
 }
 
 /** Saves the batch in one transaction: either every row that should be saved is saved, or nothing is. */
-export const commitImportBatch = scoped(async function commitImportBatch(ctx: DomainContext, batchId: string): Promise<ImportBatchDTO> {
+export const commitImportBatch = scoped(async function commitImportBatch(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<ImportBatchDTO> {
   try {
     return await inTx(async (tx) => {
       const batch = await getBatchRow(tx, ctx, batchId, true);
@@ -1772,11 +2791,21 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
       const total = batch.totalRows;
       PROGRESS.set(batch.id, { phase: 'checking', done: 0, total });
       // Plan again inside the transaction: the data may have moved since the check.
-      const plan = await planBatch(tx, ctx, access, batch, await loadRaw(tx, batch.id), mappingOf(batch), options);
+      const plan = await planBatch(
+        tx,
+        ctx,
+        access,
+        batch,
+        await loadRaw(tx, batch.id),
+        mappingOf(batch),
+        options,
+      );
       if (plan.problems.length > 0) throw invalid(plan.problems[0] as string);
       const counts = countsOf(plan);
       if (counts.error > 0 && options.mode === 'all_or_nothing') {
-        throw invalid(`${counts.error} ${counts.error === 1 ? 'row has a problem' : 'rows have problems'}, so nothing was saved. Fix them, leave them out, or switch to "Skip bad rows".`);
+        throw invalid(
+          `${counts.error} ${counts.error === 1 ? 'row has a problem' : 'rows have problems'}, so nothing was saved. Fix them, leave them out, or switch to "Skip bad rows".`,
+        );
       }
       await writePlan(tx, batch.id, plan);
       await snapshotBefore(tx, batch.id, stream, handler);
@@ -1789,7 +2818,10 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
           if (row.action !== 'create' && row.action !== 'update' && row.action !== 'unchanged') continue;
           const rec = row.planned?.rec;
           if (!rec || typeof rec.laborClassCode !== 'string') continue;
-          named.set(rec.laborClassCode, { name: typeof rec.laborClassName === 'string' ? rec.laborClassName : null, kind: rec.kind === 'employee' || rec.kind === 'temp_agency' ? rec.kind : null });
+          named.set(rec.laborClassCode, {
+            name: typeof rec.laborClassName === 'string' ? rec.laborClassName : null,
+            kind: rec.kind === 'employee' || rec.kind === 'temp_agency' ? rec.kind : null,
+          });
         }
         for (const [code, { name, kind }] of named) {
           if (name === null && kind === null) continue;
@@ -1821,15 +2853,34 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
           if (!jobId) continue;
           const lines: PlanLineInput[] = list.map((row) => {
             const { rec, refs } = row.planned as Planned;
-            return { category: rec.category as PlanLineInput['category'], description: text(rec.description), quantity: text(rec.quantity), unit: (rec.unit as PlanLineInput['unit']) ?? null, unitAmount: text(rec.unitAmount), amountCents: cents(rec.amount) ?? 0, laborClassId: refs.laborClass?.id ?? null, vasServiceId: refs.service?.id ?? null, itemId: refs.item?.id ?? null };
+            return {
+              category: rec.category as PlanLineInput['category'],
+              description: text(rec.description),
+              quantity: text(rec.quantity),
+              unit: (rec.unit as PlanLineInput['unit']) ?? null,
+              unitAmount: text(rec.unitAmount),
+              amountCents: cents(rec.amount) ?? 0,
+              laborClassId: refs.laborClass?.id ?? null,
+              vasServiceId: refs.service?.id ?? null,
+              itemId: refs.item?.id ?? null,
+            };
           });
-          const saved = await upsertPlan(tx, ctx, jobId, first.rec.plan as 'quote' | 'budget', (list[0] as RowPlan).existing ? { lines } : { lines, origin: 'csv' });
+          const saved = await upsertPlan(
+            tx,
+            ctx,
+            jobId,
+            first.rec.plan as 'quote' | 'budget',
+            (list[0] as RowPlan).existing ? { lines } : { lines, origin: 'csv' },
+          );
           for (const row of list) pairs.push({ n: row.n, id: saved.id });
           tick(list.length);
         }
         await setEntityIds(tx, batch.id, pairs);
       } else {
-        const base = (): Record<string, unknown> => (handler.hasSource ? { source: 'csv', importBatchId: batch.id, createdBy: ctx.userId, updatedBy: ctx.userId } : {});
+        const base = (): Record<string, unknown> =>
+          handler.hasSource
+            ? { source: 'csv', importBatchId: batch.id, createdBy: ctx.userId, updatedBy: ctx.userId }
+            : {};
         const creates = writes.filter((row) => row.action === 'create');
         const pairs: { n: number; id: string }[] = [];
         if (handler.createOne) {
@@ -1842,8 +2893,17 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
             const part = creates.slice(offset, offset + 500);
             const values = part.map((row) => {
               const planned = row.planned as Planned;
-              const entryId = hasEntryId && typeof planned.rec.entryId === 'string' ? planned.rec.entryId.toLowerCase() : null;
-              return { orgId: ctx.orgId, ...base(), ...(handler.hasSource && entryId ? { sourceRef: entryId } : {}), ...(handler.defaults?.(planned, env) ?? {}), ...handler.values?.(planned, env, null) };
+              const entryId =
+                hasEntryId && typeof planned.rec.entryId === 'string'
+                  ? planned.rec.entryId.toLowerCase()
+                  : null;
+              return {
+                orgId: ctx.orgId,
+                ...base(),
+                ...(handler.hasSource && entryId ? { sourceRef: entryId } : {}),
+                ...(handler.defaults?.(planned, env) ?? {}),
+                ...handler.values?.(planned, env, null),
+              };
             });
             const inserted = (await tx
               .insert(handler.table)
@@ -1857,10 +2917,20 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
         for (const row of writes) {
           if (row.action !== 'update' || !row.existing) continue;
           const planned = row.planned as Planned;
-          if (handler.updateOne) await handler.updateOne(tx, env, planned, row.existing, new Set(row.changes.map((change) => change.column)));
+          if (handler.updateOne)
+            await handler.updateOne(
+              tx,
+              env,
+              planned,
+              row.existing,
+              new Set(row.changes.map((change) => change.column)),
+            );
           else if (handler.values) {
             const idColumn = (handler.table as unknown as { id: never }).id;
-            const extra: Record<string, unknown> = handler.stamp === 'version' ? { version: sql`version + 1`, updatedAt: new Date() } : { updatedAt: new Date() };
+            const extra: Record<string, unknown> =
+              handler.stamp === 'version'
+                ? { version: sql`version + 1`, updatedAt: new Date() }
+                : { updatedAt: new Date() };
             if (handler.hasSource) extra.updatedBy = ctx.userId;
             await tx
               .update(handler.table)
@@ -1896,7 +2966,15 @@ export const commitImportBatch = scoped(async function commitImportBatch(ctx: Do
         verb: 'import.committed',
         entityType: 'import',
         entityId: batch.id,
-        after: { stream, fileName: batch.fileName, created: counts.create, changed: counts.update, unchanged: counts.unchanged, skipped: counts.skip + counts.lookalike, problems: counts.error },
+        after: {
+          stream,
+          fileName: batch.fileName,
+          created: counts.create,
+          changed: counts.update,
+          unchanged: counts.unchanged,
+          skipped: counts.skip + counts.lookalike,
+          problems: counts.error,
+        },
         meta: { stream, added: made.map((item) => `${KIND_WORDS[item.kind]} ${item.code}`) },
       });
       return await toBatchDTO(tx, updated as BatchRow);
@@ -1945,16 +3023,27 @@ const USED_BY: Readonly<Record<string, readonly [string, string, boolean][]>> = 
   ],
   item: [['material_usage', 'item_id', true]],
 };
-const KIND_TABLES: Readonly<Record<string, string>> = { client: 'clients', job_type: 'job_types', labor_class: 'labor_classes', item: 'items' };
+const KIND_TABLES: Readonly<Record<string, string>> = {
+  client: 'clients',
+  job_type: 'job_types',
+  labor_class: 'labor_classes',
+  item: 'items',
+};
 
 /** Takes a saved batch back out: changed rows get their old values, new rows are removed. */
-export const undoImportBatch = scoped(async function undoImportBatch(ctx: DomainContext, batchId: string): Promise<ImportBatchDTO> {
+export const undoImportBatch = scoped(async function undoImportBatch(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<ImportBatchDTO> {
   return inTx(async (tx) => {
     const batch = await getBatchRow(tx, ctx, batchId, true);
     await accessFor(ctx, batch.stream);
     if (batch.status === 'undone') throw conflict('This import was already undone.');
     if (batch.status !== 'committed') throw conflict('Only a saved import can be undone.');
-    if (!batch.undoUntil || batch.undoUntil.getTime() <= Date.now()) throw conflict(`An import can be undone for ${IMPORT_LIMITS.undoDays} days. That time has passed for this one.`);
+    if (!batch.undoUntil || batch.undoUntil.getTime() <= Date.now())
+      throw conflict(
+        `An import can be undone for ${IMPORT_LIMITS.undoDays} days. That time has passed for this one.`,
+      );
     const stream = batch.stream as StreamId;
     const handler = HANDLERS[stream];
     const table = tableName(handler);
@@ -1966,7 +3055,8 @@ export const undoImportBatch = scoped(async function undoImportBatch(ctx: Domain
            WHERE ir.batch_id = ${batch.id} AND ir.action IN ('create', 'update') AND ir.entity_id IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM ${table} t WHERE t.id = ir.entity_id ${alive} AND ${stamp} = ir.before->>'stamp')`,
     );
-    const mine = (action: 'create' | 'update'): SQL => sql`ir.batch_id = ${batch.id} AND ir.action = ${action} AND ir.entity_id = t.id AND t.org_id = ${ctx.orgId} ${alive} AND ${stamp} = ir.before->>'stamp'`;
+    const mine = (action: 'create' | 'update'): SQL =>
+      sql`ir.batch_id = ${batch.id} AND ir.action = ${action} AND ir.entity_id = t.id AND t.org_id = ${ctx.orgId} ${alive} AND ${stamp} = ir.before->>'stamp'`;
 
     // Where the rows are now, so the rollups of those days and jobs are rebuilt after they move back.
     const pre = await touchedRows(tx, batch.id, stream, handler);
@@ -1999,11 +3089,15 @@ export const undoImportBatch = scoped(async function undoImportBatch(ctx: Domain
         ON CONFLICT DO NOTHING`);
     }
     if (stream === 'job_plans') {
-      await tx.execute(sql`DELETE FROM pulse.job_plan_lines l USING pulse.import_rows ir JOIN ${table} t ON ${mine('update')} WHERE l.plan_id = t.id`);
+      await tx.execute(
+        sql`DELETE FROM pulse.job_plan_lines l USING pulse.import_rows ir JOIN ${table} t ON ${mine('update')} WHERE l.plan_id = t.id`,
+      );
       await tx.execute(sql`
         INSERT INTO pulse.job_plan_lines SELECT DISTINCT ON (r.id) r.* FROM pulse.import_rows ir JOIN ${table} t ON ${mine('update')}
           CROSS JOIN LATERAL jsonb_populate_recordset(NULL::pulse.job_plan_lines, ir.before->'extra'->'lines') r`);
-      await tx.execute(sql`DELETE FROM pulse.job_plan_lines l USING pulse.import_rows ir JOIN ${table} t ON ${mine('create')} WHERE l.plan_id = t.id`);
+      await tx.execute(
+        sql`DELETE FROM pulse.job_plan_lines l USING pulse.import_rows ir JOIN ${table} t ON ${mine('create')} WHERE l.plan_id = t.id`,
+      );
     }
 
     // Changed rows get their old values back.
@@ -2015,7 +3109,9 @@ export const undoImportBatch = scoped(async function undoImportBatch(ctx: Domain
        WHERE ir.batch_id = ${batch.id} AND ir.action = 'update' AND ir.entity_id = t.id AND t.org_id = ${ctx.orgId} ${alive} AND ${stamp} = ir.before->>'stamp'`);
     // New rows are removed.
     if (handler.softDelete) {
-      await tx.execute(sql`UPDATE ${table} t SET deleted_at = now(), updated_at = now()${bump} FROM pulse.import_rows ir WHERE ${mine('create')}`);
+      await tx.execute(
+        sql`UPDATE ${table} t SET deleted_at = now(), updated_at = now()${bump} FROM pulse.import_rows ir WHERE ${mine('create')}`,
+      );
     } else {
       await tx.execute(sql`DELETE FROM ${table} t USING pulse.import_rows ir WHERE ${mine('create')}`);
     }
@@ -2028,19 +3124,35 @@ export const undoImportBatch = scoped(async function undoImportBatch(ctx: Domain
       const target = KIND_TABLES[item.kind];
       if (!usedBy || !target || !isUuid(item.id)) continue;
       const free = sql.join(
-        usedBy.map(([name, column]) => sql`NOT EXISTS (SELECT 1 FROM pulse.${sql.raw(name)} u WHERE u.org_id = ${ctx.orgId} AND u.${sql.raw(column)} = ${item.id} AND u.deleted_at IS NULL)`),
+        usedBy.map(
+          ([name, column]) =>
+            sql`NOT EXISTS (SELECT 1 FROM pulse.${sql.raw(name)} u WHERE u.org_id = ${ctx.orgId} AND u.${sql.raw(column)} = ${item.id} AND u.deleted_at IS NULL)`,
+        ),
         sql` AND `,
       );
-      await tx.execute(sql`UPDATE pulse.${sql.raw(target)} SET deleted_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ${item.id} AND deleted_at IS NULL AND ${free}`);
+      await tx.execute(
+        sql`UPDATE pulse.${sql.raw(target)} SET deleted_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ${item.id} AND deleted_at IS NULL AND ${free}`,
+      );
     }
 
     await recalcAfter(tx, ctx, batch.id, stream, handler, pre);
     const [updated] = await tx
       .update(importBatches)
-      .set({ status: 'undone', undoneAt: new Date(), options: { ...stored, undoLeft: left?.n ?? 0 }, updatedAt: new Date() })
+      .set({
+        status: 'undone',
+        undoneAt: new Date(),
+        options: { ...stored, undoLeft: left?.n ?? 0 },
+        updatedAt: new Date(),
+      })
       .where(eq(importBatches.id, batch.id))
       .returning();
-    await logActivity(tx, ctx, { verb: 'import.undone', entityType: 'import', entityId: batch.id, after: { stream, fileName: batch.fileName, leftAlone: left?.n ?? 0 }, meta: { stream } });
+    await logActivity(tx, ctx, {
+      verb: 'import.undone',
+      entityType: 'import',
+      entityId: batch.id,
+      after: { stream, fileName: batch.fileName, leftAlone: left?.n ?? 0 },
+      meta: { stream },
+    });
     return toBatchDTO(tx, updated as BatchRow);
   });
 });
@@ -2050,11 +3162,19 @@ export const undoImportBatch = scoped(async function undoImportBatch(ctx: Domain
 /* ------------------------------------------------------------------------------------------ */
 
 /** The rows that did not pass, with the file's own headers and a `problem` column, ready to fix and upload again. */
-export const importErrorReport = scoped(async function importErrorReport(ctx: DomainContext, batchId: string): Promise<{ fileName: string; csv: string; rows: number }> {
+export const importErrorReport = scoped(async function importErrorReport(
+  ctx: DomainContext,
+  batchId: string,
+): Promise<{ fileName: string; csv: string; rows: number }> {
   const batch = await getBatchRow(db, ctx, batchId);
   await accessFor(ctx, batch.stream);
   const headers = batch.header ?? [];
-  const found = await rows<{ n: number; raw: { c?: unknown } | null; messages: unknown; action: string | null }>(
+  const found = await rows<{
+    n: number;
+    raw: { c?: unknown } | null;
+    messages: unknown;
+    action: string | null;
+  }>(
     db,
     sql`SELECT row_number AS n, raw, messages, action FROM pulse.import_rows WHERE batch_id = ${batch.id} AND action IN ('error', 'lookalike', 'skip') ORDER BY row_number`,
   );
@@ -2062,34 +3182,58 @@ export const importErrorReport = scoped(async function importErrorReport(ctx: Do
     [...headers, 'problem'],
     found.map((row) => {
       const cells = Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [];
-      const messages = (Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : []).filter((message) => message.level === 'error' || row.action === 'lookalike' || row.action === 'skip');
-      return [...headers.map((_, index) => cleanCell(cells[index])), messages.map((message) => (message.column ? `${message.column}: ${message.text}` : message.text)).join(' ')];
+      const messages = (Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : []).filter(
+        (message) => message.level === 'error' || row.action === 'lookalike' || row.action === 'skip',
+      );
+      return [
+        ...headers.map((_, index) => cleanCell(cells[index])),
+        messages
+          .map((message) => (message.column ? `${message.column}: ${message.text}` : message.text))
+          .join(' '),
+      ];
     }),
   );
-  await logActivity(db, ctx, { verb: 'export.run', entityType: 'export', meta: { stream: batch.stream, report: 'import_errors', rows: found.length, batchId: batch.id } });
+  await logActivity(db, ctx, {
+    verb: 'export.run',
+    entityType: 'export',
+    meta: { stream: batch.stream, report: 'import_errors', rows: found.length, batchId: batch.id },
+  });
   const base = (batch.fileName ?? `${batch.stream}.csv`).replace(/\.[A-Za-z0-9]+$/, '');
   return { fileName: `${base}-problems.csv`, csv: body, rows: found.length };
 });
 
 /** Past imports, newest first. */
-export const listImportBatches = scoped(async function listImportBatches(ctx: DomainContext, filters: { limit?: number; stream?: string | null } = {}): Promise<ImportBatchDTO[]> {
+export const listImportBatches = scoped(async function listImportBatches(
+  ctx: DomainContext,
+  filters: { limit?: number; stream?: string | null } = {},
+): Promise<ImportBatchDTO[]> {
   const access = await pulseAccessFor(ctx);
-  if (!STREAM_IDS.some((stream) => canImportStream(access.role, stream))) throw forbidden('Your Pulse role cannot see imports.');
+  if (!STREAM_IDS.some((stream) => canImportStream(access.role, stream)))
+    throw forbidden('Your Pulse role cannot see imports.');
   const found = await db
     .select()
     .from(importBatches)
-    .where(and(eq(importBatches.orgId, ctx.orgId), filters.stream && isStreamId(filters.stream) ? eq(importBatches.stream, filters.stream) : undefined))
+    .where(
+      and(
+        eq(importBatches.orgId, ctx.orgId),
+        filters.stream && isStreamId(filters.stream) ? eq(importBatches.stream, filters.stream) : undefined,
+      ),
+    )
     .orderBy(desc(importBatches.createdAt))
     .limit(Math.min(Math.max(filters.limit ?? 30, 1), 100));
   const visible = found.filter((batch) => canImportStream(access.role, batch.stream));
-  const people = await getPeople(visible.map((batch) => batch.createdBy).filter((id): id is string => Boolean(id)));
+  const people = await getPeople(
+    visible.map((batch) => batch.createdBy).filter((id): id is string => Boolean(id)),
+  );
   const out: ImportBatchDTO[] = [];
   for (const batch of visible) out.push(await toBatchDTO(db, batch, people));
   return out;
 });
 
 /** One line per stream for the import center cards: rows in Pulse and the last saved import. */
-export const listImportStreams = scoped(async function listImportStreams(ctx: DomainContext): Promise<ImportStreamSummaryDTO[]> {
+export const listImportStreams = scoped(async function listImportStreams(
+  ctx: DomainContext,
+): Promise<ImportStreamSummaryDTO[]> {
   const counts = await countStreamRows(ctx);
   const last = await rows<{ stream: string; id: string; at: Date; n: number }>(
     db,
@@ -2099,38 +3243,85 @@ export const listImportStreams = scoped(async function listImportStreams(ctx: Do
   const byStream = new Map(last.map((row) => [row.stream, row]));
   return counts.map((count) => {
     const row = byStream.get(count.stream);
-    return { stream: count.stream, rows: count.rows, lastImportAt: row ? iso(row.at) : null, lastImportRows: row?.n ?? null, lastBatchId: row?.id ?? null };
+    return {
+      stream: count.stream,
+      rows: count.rows,
+      lastImportAt: row ? iso(row.at) : null,
+      lastImportRows: row?.n ?? null,
+      lastBatchId: row?.id ?? null,
+    };
   });
 });
 
-export const listImportPresets = scoped(async function listImportPresets(ctx: DomainContext, stream: string): Promise<ImportPresetDTO[]> {
+export const listImportPresets = scoped(async function listImportPresets(
+  ctx: DomainContext,
+  stream: string,
+): Promise<ImportPresetDTO[]> {
   await accessFor(ctx, stream);
-  const found = await db.select().from(importPresets).where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.stream, stream))).orderBy(sql`${importPresets.lastUsedAt} DESC NULLS LAST`);
+  const found = await db
+    .select()
+    .from(importPresets)
+    .where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.stream, stream)))
+    .orderBy(sql`${importPresets.lastUsedAt} DESC NULLS LAST`);
   return found.map((row) => presetDTO(row));
 });
 
 /** Saves a column mapping under a name. The same name saves over the old one. */
-export const saveImportPreset = scoped(async function saveImportPreset(ctx: DomainContext, input: { stream: string; name: string; headers: readonly string[]; mapping: readonly (string | null)[]; options?: Partial<ImportOptions> }): Promise<ImportPresetDTO[]> {
+export const saveImportPreset = scoped(async function saveImportPreset(
+  ctx: DomainContext,
+  input: {
+    stream: string;
+    name: string;
+    headers: readonly string[];
+    mapping: readonly (string | null)[];
+    options?: Partial<ImportOptions>;
+  },
+): Promise<ImportPresetDTO[]> {
   await accessFor(ctx, input.stream);
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the saved mapping a name.', { name: 'Give the saved mapping a name.' });
-  await inTx((tx) => upsertPreset(tx, ctx, input.stream as StreamId, name.slice(0, 80), input.headers, input.mapping, { ...DEFAULT_IMPORT_OPTIONS, ...(input.options ?? {}) }));
+  await inTx((tx) =>
+    upsertPreset(tx, ctx, input.stream as StreamId, name.slice(0, 80), input.headers, input.mapping, {
+      ...DEFAULT_IMPORT_OPTIONS,
+      ...(input.options ?? {}),
+    }),
+  );
   return listImportPresets(ctx, input.stream);
 });
 
-export const renameImportPreset = scoped(async function renameImportPreset(ctx: DomainContext, presetId: string, name: string): Promise<void> {
+export const renameImportPreset = scoped(async function renameImportPreset(
+  ctx: DomainContext,
+  presetId: string,
+  name: string,
+): Promise<void> {
   const clean = cleanText(name);
   if (!clean) throw invalid('Give the saved mapping a name.', { name: 'Give the saved mapping a name.' });
   await inTx(async (tx) => {
-    const [row] = isUuid(presetId) ? await tx.select().from(importPresets).where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.id, presetId))) : [];
+    const [row] = isUuid(presetId)
+      ? await tx
+          .select()
+          .from(importPresets)
+          .where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.id, presetId)))
+      : [];
     if (!row) throw notFound('That saved mapping');
     await accessFor(ctx, row.stream);
-    await tx.update(importPresets).set({ name: clean.slice(0, 80), updatedAt: new Date() }).where(eq(importPresets.id, row.id));
+    await tx
+      .update(importPresets)
+      .set({ name: clean.slice(0, 80), updatedAt: new Date() })
+      .where(eq(importPresets.id, row.id));
   });
 });
 
-export const deleteImportPreset = scoped(async function deleteImportPreset(ctx: DomainContext, presetId: string): Promise<void> {
-  const [row] = isUuid(presetId) ? await db.select().from(importPresets).where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.id, presetId))) : [];
+export const deleteImportPreset = scoped(async function deleteImportPreset(
+  ctx: DomainContext,
+  presetId: string,
+): Promise<void> {
+  const [row] = isUuid(presetId)
+    ? await db
+        .select()
+        .from(importPresets)
+        .where(and(eq(importPresets.orgId, ctx.orgId), eq(importPresets.id, presetId)))
+    : [];
   if (!row) throw notFound('That saved mapping');
   await accessFor(ctx, row.stream);
   await db.delete(importPresets).where(eq(importPresets.id, row.id));

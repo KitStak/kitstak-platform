@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { CART_CRM_2, auditOf, cents, expectPhase, invoicesOf, openBilling, paidAccount, runTestTool, setStepper, skipDays, sql, textOf, trialAccount } from './support';
+import {
+  CART_CRM_2,
+  auditOf,
+  cents,
+  expectPhase,
+  invoicesOf,
+  openBilling,
+  paidAccount,
+  runTestTool,
+  setStepper,
+  skipDays,
+  sql,
+  textOf,
+  trialAccount,
+} from './support';
 
 /**
  * Review round 2, in a real browser against the test gateway:
@@ -8,9 +22,14 @@ import { CART_CRM_2, auditOf, cents, expectPhase, invoicesOf, openBilling, paidA
  *    next renewal.
  */
 test.describe('round 2: the words under the amounts, and the renewal test card', () => {
-  const amounts = (text: string): number[] => [...text.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) => Math.round(Number(match[1]!.replace(/,/g, '')) * 100));
+  const amounts = (text: string): number[] =>
+    [...text.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) =>
+      Math.round(Number(match[1]!.replace(/,/g, '')) * 100),
+    );
 
-  test('add a seat, remove it, then switch to yearly with credit on the account: every sentence adds up', async ({ page }) => {
+  test('add a seat, remove it, then switch to yearly with credit on the account: every sentence adds up', async ({
+    page,
+  }) => {
     test.setTimeout(300_000);
     const { orgId } = await paidAccount(page, 'words', CART_CRM_2);
     await skipDays(page, 14);
@@ -35,7 +54,9 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
     await expect(panel).toBeVisible();
     const credit = cents(await textOf(page.getByTestId('change-credit')));
     const creditNote = await textOf(page.getByTestId('change-credit-note'));
-    expect(creditNote).toBe(`That is for the ${chargedDays - 1} full days left in this period. A day that has started counts as used.`);
+    expect(creditNote).toBe(
+      `That is for the ${chargedDays - 1} full days left in this period. A day that has started counts as used.`,
+    );
     expect(credit).toBeLessThan(added);
     // The two numbers explain themselves: the same price per day, for one day fewer.
     expect(Math.abs(credit / (chargedDays - 1) - added / chargedDays)).toBeLessThan(1);
@@ -86,7 +107,10 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
     expect(invoices.map((invoice) => invoice.status)).toEqual(['paid', 'open']);
   });
 
-  test('three tabs confirm the same plan change at the same moment: one charge, one activity line', async ({ page, context }) => {
+  test('three tabs confirm the same plan change at the same moment: one charge, one activity line', async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(300_000);
     const { orgId } = await paidAccount(page, 'triple', CART_CRM_2);
     await skipDays(page, 7);
@@ -108,23 +132,32 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
     // as soon as it has shown the message. So the proof is the message itself, not the address.
     for (const tab of tabs) {
       await tab.waitForURL((url) => url.pathname === '/billing', { timeout: 60_000 });
-      await expect(tab.getByTestId('billing-flash')).toContainText('Your plan is updated.', { timeout: 60_000 });
+      await expect(tab.getByTestId('billing-flash')).toContainText('Your plan is updated.', {
+        timeout: 60_000,
+      });
       await expect(tab.getByTestId('billing-usage-seats')).toContainText('of 5');
     }
 
     const invoices = await invoicesOf(orgId);
     expect(invoices.map((invoice) => [invoice.status, invoice.total_cents])).toEqual([
-      ['paid', 5800],
+      // CRM alone, 2 x $49 = $98.
+      ['paid', 9800],
       ['paid', dues[0]],
     ]);
     const audit = await auditOf(orgId);
     expect(audit.filter((row) => row.action === 'plan.changed')).toHaveLength(1);
     expect(audit.filter((row) => row.action === 'payment.succeeded')).toHaveLength(2);
-    const gateway = await sql(`SELECT id FROM core.billing_test_objects WHERE org_id = $1 AND kind = 'invoice'`, [orgId]);
+    const gateway = await sql(
+      `SELECT id FROM core.billing_test_objects WHERE org_id = $1 AND kind = 'invoice'`,
+      [orgId],
+    );
     expect(gateway).toHaveLength(2);
   });
 
-  test('two tabs open checkout at the same moment: one gateway customer and one open pay page', async ({ page, context }) => {
+  test('two tabs open checkout at the same moment: one gateway customer and one open pay page', async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(300_000);
     const { orgId } = await trialAccount(page, 'twotabs', CART_CRM_2);
     const tabs = [page, await context.newPage()];
@@ -135,7 +168,10 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
     await Promise.all(tabs.map((tab) => tab.getByTestId('review-pay').click()));
     for (const tab of tabs) await tab.waitForURL(/\/test-gateway\/checkout\//, { timeout: 60_000 });
 
-    const customers = await sql(`SELECT id FROM core.billing_test_objects WHERE org_id = $1 AND kind = 'customer'`, [orgId]);
+    const customers = await sql(
+      `SELECT id FROM core.billing_test_objects WHERE org_id = $1 AND kind = 'customer'`,
+      [orgId],
+    );
     expect(customers).toHaveLength(1);
     const sessions = await sql<{ status: string; customer: string }>(
       `SELECT data->>'status' AS status, data->>'customerId' AS customer FROM core.billing_test_objects WHERE org_id = $1 AND kind = 'checkout_session'`,
@@ -143,7 +179,10 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
     );
     expect(sessions.filter((row) => row.status === 'open')).toHaveLength(1);
     expect(new Set(sessions.map((row) => row.customer)).size).toBe(1);
-    const [stored] = await sql<{ id: string }>(`SELECT stripe_customer_id AS id FROM core.stripe_customers WHERE org_id = $1`, [orgId]);
+    const [stored] = await sql<{ id: string }>(
+      `SELECT stripe_customer_id AS id FROM core.stripe_customers WHERE org_id = $1`,
+      [orgId],
+    );
     expect(stored?.id).toBe((customers[0] as { id: string }).id);
   });
 });

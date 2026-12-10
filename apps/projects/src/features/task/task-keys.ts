@@ -29,7 +29,9 @@ export type TaskKeyAction =
   | 'copy-link';
 
 /** The action a key press asks for on the cursor task, or null. Pure, unit tested. */
-export function taskKeyAction(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>): TaskKeyAction | null {
+export function taskKeyAction(
+  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
+): TaskKeyAction | null {
   if (event.altKey) return null;
   const mod = event.metaKey || event.ctrlKey;
   if (mod) {
@@ -60,7 +62,11 @@ export function taskKeyAction(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'm
 }
 
 /** Copies a task's link and says so. */
-export async function copyTaskLink(task: { readonly key: string; readonly projectKey: string; readonly number: number }): Promise<void> {
+export async function copyTaskLink(task: {
+  readonly key: string;
+  readonly projectKey: string;
+  readonly number: number;
+}): Promise<void> {
   const url = `${window.location.origin}${routes.task(task.projectKey, task.number)}`;
   try {
     await navigator.clipboard.writeText(url);
@@ -88,12 +94,14 @@ function watchOverlays(): void {
   if (watching || typeof document === 'undefined') return;
   watching = true;
   const isOverlay = (node: Node): boolean =>
-    node instanceof Element && (node.matches(OVERLAY_SELECTOR) || Boolean(node.querySelector(OVERLAY_SELECTOR)));
+    node instanceof Element &&
+    (node.matches(OVERLAY_SELECTOR) || Boolean(node.querySelector(OVERLAY_SELECTOR)));
   new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'attributes') {
         const target = record.target as Element;
-        if (target.getAttribute('data-state') === 'closed' && target.matches(OVERLAY_SELECTOR)) overlayClosedAt = Date.now();
+        if (target.getAttribute('data-state') === 'closed' && target.matches(OVERLAY_SELECTOR))
+          overlayClosedAt = Date.now();
         continue;
       }
       for (const node of record.removedNodes) {
@@ -103,7 +111,12 @@ function watchOverlays(): void {
         }
       }
     }
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-state'],
+  });
 }
 
 /** Start watching early (call from any hook that handles letter shortcuts). */
@@ -143,7 +156,10 @@ export function letterKeysPaused(options: { readonly writes?: boolean } = {}): b
 /* ------------------------------------------------------------------------------------------- */
 
 /** Saves a patch; resolves false (or undefined) when the server refused it (already toasted). */
-export type TaskSave = (patch: TaskPatch, options?: { readonly toastId?: string | number }) => Promise<unknown>;
+export type TaskSave = (
+  patch: TaskPatch,
+  options?: { readonly toastId?: string | number },
+) => Promise<unknown>;
 
 /**
  * A keyboard or one-click write: the toast says what changed with Undo right away, the save

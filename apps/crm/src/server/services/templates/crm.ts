@@ -246,9 +246,9 @@ export const ACCOUNTS_TEMPLATE: BoardTemplate = {
       key: 'pipeline_value',
       title: 'Pipeline value',
       type: 'mirror',
-      settings: { connectColumnKey: 'deals', mirroredColumnKeys: {}, aggregate: 'sum' },
+      settings: { connectColumnKey: 'deals', mirroredColumnKeys: {}, aggregate: 'sum', openDealsOnly: true },
       mirrorOf: { templateId: 'crm-deals', columnKey: 'deal_value' },
-      description: 'Sum of connected deal values',
+      description: 'Sum of open deal values. Won and lost deals are left out.',
     },
     { key: 'hq', title: 'HQ', type: 'location' },
   ],
@@ -283,9 +283,11 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     { key: 'owner', title: 'Owner', type: 'people' },
     {
       key: 'deal_value',
-      title: 'Deal value',
+      // The value people type is the projected monthly value of the work (F-12).
+      title: 'Deal value, monthly',
       type: 'currency',
       settings: { currency: 'USD', decimals: 0, summary: 'sum' },
+      description: 'Projected value per month. For one time work, type the full value.',
     },
     {
       // Deliberately narrow: the values are 2–3 digit percentages, so the name column keeps
@@ -332,7 +334,13 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     { key: 'closed_lost', title: 'Closed lost', color: 'red', collapsedDefault: true },
   ],
   views: [
-    { type: 'table', name: 'Main table', config: {}, isDefault: true },
+    {
+      type: 'table',
+      name: 'Main table',
+      // Fewer columns on a new board. They stay on the board, so the Hide menu brings them back.
+      config: { hiddenColumnKeys: ['timeline', 'next_step', 'source', 'last_updated'] },
+      isDefault: true,
+    },
     {
       type: 'kanban',
       name: 'Pipeline',
@@ -363,12 +371,20 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     {
       name: 'Fleet automation rollout',
       group: 'this_quarter',
-      values: { stage: { labelId: 'proposal' }, probability: 50 },
+      values: {
+        stage: { labelId: 'proposal' },
+        deal_value: { amount: 48000, currency: 'USD' },
+        probability: 50,
+      },
     },
     {
       name: 'Warehouse pilot',
       group: 'next_quarter',
-      values: { stage: { labelId: 'discovery' }, probability: 25 },
+      values: {
+        stage: { labelId: 'discovery' },
+        deal_value: { amount: 18000, currency: 'USD' },
+        probability: 25,
+      },
     },
   ],
 };

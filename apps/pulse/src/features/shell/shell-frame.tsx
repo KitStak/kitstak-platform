@@ -28,7 +28,12 @@ export async function loadShell(context: PulseContext) {
   // Counts for the Jobs entry and the bell. Never blocks the shell: a failed read shows no badge.
   const counts = entitled && access.role !== 'none' ? await getBadges(ctx).catch(() => null) : null;
   // Programs in the top bar only when the tracker can be shown here. Never blocks the shell either.
-  const programs = entitled && access.role !== 'none' ? await getProgramsAvailability(ctx).then((state) => state.available).catch(() => false) : false;
+  const programs =
+    entitled && access.role !== 'none'
+      ? await getProgramsAvailability(ctx)
+          .then((state) => state.available)
+          .catch(() => false)
+      : false;
   const shellContext: ShellContextValue = {
     user: context.user,
     org: context.org,
@@ -62,7 +67,13 @@ export async function loadShell(context: PulseContext) {
 }
 
 /** The signed-in shell around arbitrary content. */
-export async function ShellFrame({ context, children }: { readonly context: PulseContext; readonly children: React.ReactNode }) {
+export async function ShellFrame({
+  context,
+  children,
+}: {
+  readonly context: PulseContext;
+  readonly children: React.ReactNode;
+}) {
   const shell = await loadShell(context);
   return <AppShell context={shell.shellContext}>{children}</AppShell>;
 }

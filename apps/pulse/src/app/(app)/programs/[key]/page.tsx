@@ -8,6 +8,12 @@ export async function generateMetadata({ params }: { readonly params: Params }):
   return { title: /^[A-Z][A-Z0-9]{1,5}$/.test(key) ? `${key} · Programs` : 'Program' };
 }
 
-export default function Page({ params, searchParams }: { readonly params: Params; readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default function Page({
+  params,
+  searchParams,
+}: {
+  readonly params: Params;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   return <ProgramPage params={params} searchParams={searchParams} />;
 }

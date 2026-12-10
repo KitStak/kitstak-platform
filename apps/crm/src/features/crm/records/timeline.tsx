@@ -1,13 +1,25 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { EmptyState, Tabs, TabsContent, TabsList, TabsTrigger, cn, labelColorStyle, toLabelColor } from '@/components/ui';
+import {
+  EmptyState,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  labelColorStyle,
+  toLabelColor,
+} from '@/components/ui';
 import { routes } from '@/features/shell/routes';
 import type { TimelineEntryDto } from '@/server/services/crm-contracts';
+import type { WmsOrderActivityDto } from '@/server/services/wms-link-contracts';
 import { formatDay, relativeDay } from '../lib/format';
+import { mergeWarehouseTimeline, type RecordTimelineRow } from '../lib/wms-activity';
 import { activityIcon } from './activity-composer';
+import { WarehouseDetails, WarehouseHeadline, WarehouseMark } from './warehouse-entry';
 
-type Filter = 'all' | 'upcoming' | 'call' | 'email' | 'meeting' | 'notes';
+type Filter = 'all' | 'upcoming' | 'call' | 'email' | 'meeting' | 'notes' | 'warehouse';
 
 const FILTERS: readonly { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -17,6 +29,9 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
   { value: 'meeting', label: 'Meetings' },
   { value: 'notes', label: 'Notes & updates' },
 ];
+
+/** Shown only when the record has warehouse activity to offer (WMS entitled and linked). */
+const WAREHOUSE_FILTER: { value: Filter; label: string } = { value: 'warehouse', label: 'Warehouse' };
 
 export function matchesTimelineFilter(entry: TimelineEntryDto, filter: Filter): boolean {
   switch (filter) {
@@ -28,35 +43,73 @@ export function matchesTimelineFilter(entry: TimelineEntryDto, filter: Filter): 
       return entry.kind === 'meeting' || entry.kind === 'demo';
     case 'notes':
       return entry.kind === 'update' || entry.kind === 'note' || entry.kind === 'task';
+    case 'warehouse':
+      return false;
     default:
       return entry.kind === filter;
   }
 }
 
-/** Merged activity + updates timeline with type filters and day grouping. */
-export function Timeline({ entries, orgSlug }: { readonly entries: readonly TimelineEntryDto[]; readonly orgSlug: string }) {
+/** Warehouse orders show under All and Warehouse only. */
+function matchesRow(row: RecordTimelineRow, filter: Filter): boolean {
+  if (row.type === 'warehouse') return filter === 'all' || filter === 'warehouse';
+  return matchesTimelineFilter(row.entry, filter);
+}
+
+/**
+ * Merged activity + updates timeline with type filters and day grouping. `warehouse` (orders of
+ * the linked WMS client) is woven into the history by time and adds a Warehouse filter; leave it
+ * undefined when the org has no WMS or the account is not linked.
+ */
+export function Timeline({
+  entries,
+  orgSlug,
+  warehouse,
+}: {
+  readonly entries: readonly TimelineEntryDto[];
+  readonly orgSlug: string;
+  readonly warehouse?: readonly WmsOrderActivityDto[];
+}) {
   const [filter, setFilter] = useState<Filter>('all');
-  const visible = useMemo(() => entries.filter((entry) => matchesTimelineFilter(entry, filter)), [entries, filter]);
+  const filters = useMemo(() => (warehouse ? [...FILTERS, WAREHOUSE_FILTER] : FILTERS), [warehouse]);
+  const rows = useMemo(() => mergeWarehouseTimeline(entries, warehouse ?? []), [entries, warehouse]);
+  const visible = useMemo(() => rows.filter((row) => matchesRow(row, filter)), [rows, filter]);
   const counts = useMemo(
-    () => Object.fromEntries(FILTERS.map((option) => [option.value, entries.filter((entry) => matchesTimelineFilter(entry, option.value)).length])),
-    [entries],
+    () =>
+      Object.fromEntries(
+        filters.map((option) => [option.value, rows.filter((row) => matchesRow(row, option.value)).length]),
+      ),
+    [filters, rows],
   );
   // Design-system Tabs (Radix): roving tabindex, ←/→/Home/End, tab ↔ tabpanel wiring.
   return (
-    <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)} className="flex flex-col gap-4" data-testid="crm-timeline">
+    <Tabs
+      value={filter}
+      onValueChange={(value) => setFilter(value as Filter)}
+      className="flex flex-col gap-4"
+      data-testid="crm-timeline"
+    >
       <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
         <TabsList variant="pill" aria-label="Filter timeline">
-          {FILTERS.map((option) => (
-            <TabsTrigger key={option.value} value={option.value} variant="pill" className="shrink-0" data-testid={`crm-timeline-tab-${option.value}`}>
+          {filters.map((option) => (
+            <TabsTrigger
+              key={option.value}
+              value={option.value}
+              variant="pill"
+              className="shrink-0"
+              data-testid={`crm-timeline-tab-${option.value}`}
+            >
               {option.label}
               <span className="text-xs tabular-nums opacity-75">{counts[option.value]}</span>
             </TabsTrigger>
           ))}
         </TabsList>
       </div>
-      {FILTERS.map((option) => (
+      {filters.map((option) => (
         <TabsContent key={option.value} value={option.value}>
-          {option.value === filter ? <TimelineList entries={entries} visible={visible} orgSlug={orgSlug} /> : null}
+          {option.value === filter ? (
+            <TimelineList total={rows.length} visible={visible} orgSlug={orgSlug} />
+          ) : null}
         </TabsContent>
       ))}
     </Tabs>
@@ -64,12 +117,12 @@ export function Timeline({ entries, orgSlug }: { readonly entries: readonly Time
 }
 
 function TimelineList({
-  entries,
+  total,
   visible,
   orgSlug,
 }: {
-  readonly entries: readonly TimelineEntryDto[];
-  readonly visible: readonly TimelineEntryDto[];
+  readonly total: number;
+  readonly visible: readonly RecordTimelineRow[];
   readonly orgSlug: string;
 }) {
   return (
@@ -78,29 +131,59 @@ function TimelineList({
         <EmptyState
           size="sm"
           illustration="inbox"
-          title={entries.length === 0 ? 'No activity yet' : 'Nothing matches this filter'}
-          description={entries.length === 0 ? 'Log the first call, email or meeting to start the history.' : 'Try another filter.'}
+          title={total === 0 ? 'No activity yet' : 'Nothing matches this filter'}
+          description={
+            total === 0 ? 'Log the first call, email or meeting to start the history.' : 'Try another filter.'
+          }
         />
       ) : (
         <ol className="relative flex flex-col" aria-label="Activity timeline">
           <span aria-hidden className="absolute top-2 bottom-2 left-[15px] w-px bg-border-subtle" />
-          {visible.map((entry, index) => {
+          {visible.map((row, index) => {
+            const upcoming = row.type === 'crm' && row.entry.upcoming;
             const previous = visible[index - 1];
-            const showDivider = entry.upcoming !== previous?.upcoming || index === 0;
+            const showDivider =
+              index === 0 || upcoming !== (previous?.type === 'crm' && previous.entry.upcoming);
             return (
-              <li key={entry.id} className="relative flex flex-col">
+              <li key={row.key} className="relative flex flex-col">
                 {showDivider ? (
                   <span className="relative z-[1] mb-2 ml-9 text-xs font-semibold text-fg-muted ">
-                    {entry.upcoming ? 'Upcoming' : 'History'}
+                    {upcoming ? 'Upcoming' : 'History'}
                   </span>
                 ) : null}
-                <TimelineRow entry={entry} orgSlug={orgSlug} />
+                {row.type === 'crm' ? (
+                  <TimelineRow entry={row.entry} orgSlug={orgSlug} />
+                ) : (
+                  <WarehouseRow order={row.order} />
+                )}
               </li>
             );
           })}
         </ol>
       )}
     </>
+  );
+}
+
+function WarehouseRow({ order }: { readonly order: WmsOrderActivityDto }) {
+  const day = order.at.slice(0, 10);
+  return (
+    <div className="group flex gap-3 pb-4" data-testid="crm-timeline-wms-order">
+      <WarehouseMark />
+      <div className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-1 transition-colors duration-[var(--duration-fast)] group-hover:border-border-subtle group-hover:bg-sunken">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <WarehouseHeadline order={order} />
+          <time
+            dateTime={order.at}
+            title={formatDay(day)}
+            className="shrink-0 text-xs tabular-nums text-fg-muted"
+          >
+            {relativeDay(day)}
+          </time>
+        </div>
+        <WarehouseDetails order={order} />
+      </div>
+    </div>
   );
 }
 
@@ -131,7 +214,11 @@ function TimelineRow({ entry, orgSlug }: { readonly entry: TimelineEntryDto; rea
               {entry.title}
             </span>
           )}
-          <time dateTime={entry.at} title={formatDay(day)} className="shrink-0 text-xs tabular-nums text-fg-muted">
+          <time
+            dateTime={entry.at}
+            title={formatDay(day)}
+            className="shrink-0 text-xs tabular-nums text-fg-muted"
+          >
             {pending ? 'Saving…' : relativeDay(day)}
           </time>
         </div>
@@ -147,10 +234,14 @@ function TimelineRow({ entry, orgSlug }: { readonly entry: TimelineEntryDto; rea
           ) : null}
           {entry.author ? <span>by {entry.author.name}</span> : null}
           {entry.relatedTo.length > 0 ? (
-            <span className="truncate text-fg-muted">· {entry.relatedTo.map((ref) => ref.name).join(', ')}</span>
+            <span className="truncate text-fg-muted">
+              · {entry.relatedTo.map((ref) => ref.name).join(', ')}
+            </span>
           ) : null}
         </div>
-        {entry.body ? <p className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-fg-secondary">{entry.body}</p> : null}
+        {entry.body ? (
+          <p className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-fg-secondary">{entry.body}</p>
+        ) : null}
       </div>
     </div>
   );

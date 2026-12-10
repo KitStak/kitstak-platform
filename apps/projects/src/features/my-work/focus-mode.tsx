@@ -97,13 +97,22 @@ function FocusBody({
   useHotkey('mod+Enter', () => void done(), { allowInDialogs: true, enabled: Boolean(task) });
   useHotkey('shift+t', () => void tomorrow(), { allowInDialogs: true, enabled: Boolean(task) });
   useHotkey('n', () => advance('skipped'), { allowInDialogs: true, enabled: Boolean(task) });
-  useHotkey('Enter', () => task && onOpenTask(task), { allowInDialogs: true, enabled: Boolean(task), preventDefault: false });
+  useHotkey('Enter', () => task && onOpenTask(task), {
+    allowInDialogs: true,
+    enabled: Boolean(task),
+    preventDefault: false,
+  });
 
   const project = task ? projects.get(task.projectId) : undefined;
   const progress = queue.length ? Math.round((Math.min(index, queue.length) / queue.length) * 100) : 100;
 
   return (
-    <DialogContent size="lg" className="overflow-hidden" data-testid="focus-mode" aria-describedby={undefined}>
+    <DialogContent
+      size="lg"
+      className="overflow-hidden"
+      data-testid="focus-mode"
+      aria-describedby={undefined}
+    >
       <div className="flex items-center gap-3 border-b border-border-subtle px-6 py-4 pr-14">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-fg">Focus mode</h2>
@@ -113,17 +122,30 @@ function FocusBody({
           {finished ? `${queue.length} of ${queue.length}` : `${index + 1} of ${queue.length}`}
         </span>
       </div>
-      <ProgressBar value={progress} size="sm" tone="success" label="Focus progress" className="[&>div]:rounded-none" />
+      <ProgressBar
+        value={progress}
+        size="sm"
+        tone="success"
+        label="Focus progress"
+        className="[&>div]:rounded-none"
+      />
 
       {finished || !task ? (
         <div className="flex flex-col items-center gap-3 px-8 py-14 text-center">
           <span className="flex size-14 items-center justify-center rounded-full bg-success-subtle text-success-text">
             <PartyPopper aria-hidden className="size-7" />
           </span>
-          <h3 className="text-xl font-semibold text-fg">{doneCount === queue.length && queue.length > 0 ? 'You cleared your list!' : 'That’s everything for now'}</h3>
+          <h3 className="text-xl font-semibold text-fg">
+            {doneCount === queue.length && queue.length > 0
+              ? 'You cleared your list!'
+              : 'That’s everything for now'}
+          </h3>
           <p className="max-w-md text-sm text-fg-muted">
             You finished {doneCount} {doneCount === 1 ? 'task' : 'tasks'}
-            {Object.values(outcomes).some((o) => o === 'tomorrow') ? ` and moved ${Object.values(outcomes).filter((o) => o === 'tomorrow').length} to tomorrow` : ''}. Nice focus.
+            {Object.values(outcomes).some((o) => o === 'tomorrow')
+              ? ` and moved ${Object.values(outcomes).filter((o) => o === 'tomorrow').length} to tomorrow`
+              : ''}
+            . Nice focus.
           </p>
           <Button onClick={onClose} className="mt-2" data-testid="focus-finish">
             Back to My work
@@ -136,7 +158,10 @@ function FocusBody({
             <span className="font-medium">{project?.name ?? task.projectKey}</span>
             <span className="text-fg-muted">· {task.key}</span>
           </div>
-          <h3 className="text-2xl leading-8 font-semibold tracking-[-0.01em] text-fg" data-testid="focus-title">
+          <h3
+            className="text-2xl leading-8 font-semibold tracking-[-0.01em] text-fg"
+            data-testid="focus-title"
+          >
             {task.title}
           </h3>
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -170,16 +195,46 @@ function FocusBody({
             </div>
           </dl>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="lg" leadingIcon={<Check aria-hidden />} onClick={() => void done()} loading={busy} data-testid="focus-done">
-              Mark done <Kbd tone="inverse" className="ml-1">{mod}</Kbd><Kbd tone="inverse">Enter</Kbd>
+            <Button
+              size="lg"
+              leadingIcon={<Check aria-hidden />}
+              onClick={() => void done()}
+              loading={busy}
+              data-testid="focus-done"
+            >
+              Mark done{' '}
+              <Kbd tone="inverse" className="ml-1">
+                {mod}
+              </Kbd>
+              <Kbd tone="inverse">Enter</Kbd>
             </Button>
-            <Button size="lg" variant="secondary" leadingIcon={<Sunrise aria-hidden />} onClick={() => void tomorrow()} disabled={busy} data-testid="focus-tomorrow">
-              Do it tomorrow <Kbd className="ml-1">Shift</Kbd><Kbd>T</Kbd>
+            <Button
+              size="lg"
+              variant="secondary"
+              leadingIcon={<Sunrise aria-hidden />}
+              onClick={() => void tomorrow()}
+              disabled={busy}
+              data-testid="focus-tomorrow"
+            >
+              Do it tomorrow <Kbd className="ml-1">Shift</Kbd>
+              <Kbd>T</Kbd>
             </Button>
-            <Button size="lg" variant="ghost" leadingIcon={<CornerUpRight aria-hidden />} onClick={() => advance('skipped')} disabled={busy} data-testid="focus-skip">
+            <Button
+              size="lg"
+              variant="ghost"
+              leadingIcon={<CornerUpRight aria-hidden />}
+              onClick={() => advance('skipped')}
+              disabled={busy}
+              data-testid="focus-skip"
+            >
               Skip <Kbd className="ml-1">N</Kbd>
             </Button>
-            <Button variant="ghost" trailingIcon={<ArrowRight aria-hidden />} onClick={() => onOpenTask(task)} className="ml-auto">
+            <Button
+              variant="ghost"
+              trailingIcon={<ArrowRight aria-hidden />}
+              onClick={() => onOpenTask(task)}
+              className="ml-auto"
+            >
               Open details <Kbd className="ml-1">Enter</Kbd>
             </Button>
           </div>
@@ -190,7 +245,13 @@ function FocusBody({
                 title={item.title}
                 className={cn(
                   'h-1.5 flex-1 rounded-full',
-                  outcomes[item.id] === 'done' ? 'bg-success' : outcomes[item.id] ? 'bg-border-strong' : i === index ? 'bg-icon-strong' : 'bg-sunken',
+                  outcomes[item.id] === 'done'
+                    ? 'bg-success'
+                    : outcomes[item.id]
+                      ? 'bg-border-strong'
+                      : i === index
+                        ? 'bg-icon-strong'
+                        : 'bg-sunken',
                 )}
               >
                 <span className="sr-only">

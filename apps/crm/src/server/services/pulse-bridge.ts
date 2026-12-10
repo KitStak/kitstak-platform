@@ -25,9 +25,12 @@ import {
   type PulsePeriodProfit,
 } from '@kitstak/pulse-bridge';
 import { dealFacts as sharedDealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
+import { linkRecords, RecordLinkError, type Executor as LinksExecutor } from '@kitstak/db/record-links';
 import { fromScaled } from '@kitstak/programs-engine/money';
 import { env } from '@/server/env';
 import { orgModuleFlags } from '@/server/entitlements';
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
+import { linkableDealJobs } from '@/lib/pulse-links';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
 import type { ServiceContext } from './context';
@@ -82,6 +85,11 @@ export interface ItemPulseDto {
   readonly totals: PulseJobTotals | null;
   /** "Create Pulse job" deep link, prefilled from this record. */
   readonly createJobUrl: string | null;
+  /**
+   * On a deal, for people who may manage jobs: the open Pulse jobs of the deal's client that are
+   * not linked to it yet, so a job that already exists is linked instead of made twice (F-11).
+   */
+  readonly linkableJobs: readonly ItemPulseJob[];
 }
 
 function pulseBase(): string {
@@ -104,6 +112,7 @@ function unavailable(reason: ItemPulseReason): ItemPulseDto {
     jobs: [],
     totals: null,
     createJobUrl: null,
+    linkableJobs: [],
   };
 }
 
@@ -126,7 +135,9 @@ interface DealFacts {
  * prefill a program, with the shared won rule (A12).
  */
 async function dealFacts(ctx: ServiceContext, itemId: string): Promise<DealFacts> {
-  const facts = await sharedDealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId).catch(() => null);
+  const facts = await sharedDealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId).catch(
+    () => null,
+  );
   const cents = facts?.valueCents ?? null;
   const asNumber = cents === null ? null : Number(cents);
   // Whole currency units as CRM stores them ("386400", "386400.5"), for the Pulse prefill link.
@@ -144,7 +155,9 @@ async function dealFacts(ctx: ServiceContext, itemId: string): Promise<DealFacts
 
 async function accountCustomerId(ctx: ServiceContext, itemId: string): Promise<string | null> {
   const rows = rowsOf<{ id: string }>(
-    await ctx.db.execute(sql`select cl.core_customer_id::text as id from crm.customer_links cl where cl.item_id = ${itemId} and cl.org_id = ${ctx.orgId} limit 1`),
+    await ctx.db.execute(
+      sql`select cl.core_customer_id::text as id from crm.customer_links cl where cl.item_id = ${itemId} and cl.org_id = ${ctx.orgId} limit 1`,
+    ),
   );
   return rows[0]?.id ?? null;
 }
@@ -160,7 +173,11 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
   if (!(await pulseAvailability(bridgeDb(ctx))).installed) return unavailable('not_installed');
   const who = { orgId: ctx.orgId, userId: ctx.userId };
   const urls = pulseUrls(pulseBase());
-  const withUrls = (job: PulseJobSummary): ItemPulseJob => ({ ...job, url: urls.path(job.path), logUrl: urls.log(job.number) });
+  const withUrls = (job: PulseJobSummary): ItemPulseJob => ({
+    ...job,
+    url: urls.path(job.path),
+    logUrl: urls.log(job.number),
+  });
 
   if (board.kind === 'deals') {
     const [result, facts] = await Promise.all([
@@ -168,6 +185,9 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       dealFacts(ctx, item.id),
     ]);
     if (!result.available) return unavailable(result.reason);
+    const linkable = result.access.canManageJobs
+      ? linkableDealJobs(await clientJobsOfDeal(ctx, who, facts), result.jobs)
+      : [];
     return {
       available: true,
       reason: null,
@@ -176,7 +196,12 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       moneyHidden: result.moneyHidden,
       canManageJobs: result.access.canManageJobs,
       canLog: result.access.canLog,
-      deal: { valueCents: facts.valueCents, currency: facts.currency, won: facts.won, accountName: facts.accountName },
+      deal: {
+        valueCents: facts.valueCents,
+        currency: facts.currency,
+        won: facts.won,
+        accountName: facts.accountName,
+      },
       client: null,
       jobs: result.jobs.map(withUrls),
       totals: result.totals,
@@ -189,6 +214,7 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
             coreCustomerId: facts.coreCustomerId,
           })
         : null,
+      linkableJobs: linkable.map(withUrls),
     };
   }
 
@@ -229,17 +255,98 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
     createJobUrl: result.access.canManageJobs
       ? `${pulseBase()}/jobs/new?${new URLSearchParams({ crmAccountItemId: item.id, ...(coreCustomerId ? { coreCustomerId } : {}) }).toString()}`
       : null,
+    linkableJobs: [],
   };
+}
+
+/** The Pulse jobs of a deal's client: by the CRM account, else by the shared customer. */
+async function clientJobsOfDeal(
+  ctx: ServiceContext,
+  who: { orgId: string; userId: string },
+  facts: DealFacts,
+): Promise<PulseJobSummary[]> {
+  const reads = [
+    facts.accountItemId
+      ? getJobsForRecord(bridgeDb(ctx), who, { type: 'crm_account', id: facts.accountItemId }, { limit: 50 })
+      : null,
+    facts.coreCustomerId
+      ? getJobsForRecord(
+          bridgeDb(ctx),
+          who,
+          { type: 'core_customer', id: facts.coreCustomerId },
+          { limit: 50 },
+        )
+      : null,
+  ].filter((read): read is NonNullable<typeof read> => read !== null);
+  const results = await Promise.all(reads);
+  return results.flatMap((result) => (result.available ? [...result.jobs] : []));
+}
+
+/**
+ * Links a Pulse job that already exists to a deal (F-11): one `related` edge in
+ * `core.record_links`, which the Profit tab and the deal chip read like a job made from the deal.
+ * Only an open job of the deal's client, and only for people who may manage Pulse jobs.
+ */
+export async function linkDealPulseJob(
+  ctx: ServiceContext,
+  itemId: string,
+  jobId: string,
+): Promise<{ linkId: string; jobNumber: string }> {
+  const { item, board } = await requireItem(ctx, itemId, 'write');
+  if (board.kind !== 'deals' || item.parentItemId !== null)
+    throw new NotFoundError('Deal', 'Only a deal can be linked to a Pulse job.');
+  const flags = await orgModuleFlags(ctx.orgId);
+  if (!flags.pulse || !ctx.userId) throw new ForbiddenError('Pulse is not part of this workspace.');
+  const who = { orgId: ctx.orgId, userId: ctx.userId };
+  const [result, facts] = await Promise.all([
+    getJobsForRecord(bridgeDb(ctx), who, { type: 'crm_deal', id: item.id }),
+    dealFacts(ctx, item.id),
+  ]);
+  if (!result.available) throw new ForbiddenError('Pulse jobs cannot be read right now.');
+  if (!result.access.canManageJobs)
+    throw new ForbiddenError('Your Pulse role cannot link jobs. Ask a manager to link it.');
+  if (result.jobs.some((job) => job.id === jobId))
+    throw new ConflictError('That job is already linked to this deal.');
+  const job = linkableDealJobs(await clientJobsOfDeal(ctx, who, facts), result.jobs).find(
+    (candidate) => candidate.id === jobId,
+  );
+  if (!job) throw new NotFoundError('Job', "Pick an open Pulse job of this deal's client.");
+  try {
+    const link = await linkRecords(ctx.db as unknown as LinksExecutor, {
+      orgId: ctx.orgId,
+      from: { type: 'crm_deal', id: item.id },
+      to: { type: 'pulse_job', id: job.id },
+      relation: 'related',
+      cache: { title: `${job.number} ${job.name}`, status: job.statusLabel, url: job.path },
+      meta: { linkedFrom: 'crm' },
+      createdBy: ctx.userId,
+    });
+    return { linkId: link.id, jobNumber: job.number };
+  } catch (error) {
+    if (error instanceof RecordLinkError) throw new ConflictError(error.message);
+    throw error;
+  }
 }
 
 /**
  * Tells Pulse a deal's stage changed, so "won deals with no job yet" and linked jobs refresh on
  * its next page load. Fire and forget: never throws, and does nothing when Pulse is absent.
  */
-export async function notifyPulseOfStageChange(ctx: ServiceContext, itemId: string, stageLabelId: string | null): Promise<void> {
+export async function notifyPulseOfStageChange(
+  ctx: ServiceContext,
+  itemId: string,
+  stageLabelId: string | null,
+): Promise<void> {
   try {
-    await emitBridgeEvent(bridgeDb(ctx), { orgId: ctx.orgId }, { kind: 'crm_deal_stage_changed', targetId: itemId, payload: { stage: stageLabelId } });
+    await emitBridgeEvent(
+      bridgeDb(ctx),
+      { orgId: ctx.orgId },
+      { kind: 'crm_deal_stage_changed', targetId: itemId, payload: { stage: stageLabelId } },
+    );
   } catch (error: unknown) {
-    logger.warn('pulse.stage_event_failed', { itemId, error: error instanceof Error ? error.message : String(error) });
+    logger.warn('pulse.stage_event_failed', {
+      itemId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }

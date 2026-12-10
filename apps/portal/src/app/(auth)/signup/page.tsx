@@ -27,7 +27,12 @@ async function resumeSignedIn(session: Session, handoff: SignupHandoff): Promise
     } else {
       const state = await getPlanState(context.rt, context.org.id);
       if (isPlanUntouched(state) && context.access.canStartTrial) {
-        await upsertSignupIntent(db, { userId: session.user.id, orgId: context.org.id, handoff, step: 'plan' });
+        await upsertSignupIntent(db, {
+          userId: session.user.id,
+          orgId: context.org.id,
+          handoff,
+          step: 'plan',
+        });
         redirect('/signup/plan');
       }
       // A team that already has a trial or a plan: open the picker with the first new app turned on.

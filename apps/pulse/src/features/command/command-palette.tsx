@@ -148,7 +148,15 @@ function Item({
 }
 
 /** Status line above the search everything row: looking, or nothing found yet. */
-function PaletteEmpty({ typing, looking, records }: { readonly typing: boolean; readonly looking: boolean; readonly records: number }) {
+function PaletteEmpty({
+  typing,
+  looking,
+  records,
+}: {
+  readonly typing: boolean;
+  readonly looking: boolean;
+  readonly records: number;
+}) {
   const localCount = useCommandState((state) => state.filtered.count);
   // The search everything row always counts as one match. Record rows that arrive after the typing
   // stops are not always in cmdk's count yet, so they are counted here too.
@@ -285,7 +293,9 @@ export function CommandPalette() {
     if (strong || selected === '' || selected.startsWith(ALWAYS)) setSelected(top);
   }
   // Pages that already have a row under "Do something" are not listed twice.
-  const subPages = subPagesFor(pulseRole, seesMoney, { programs }).filter((page) => !ACTION_PAGES.has(page.id));
+  const subPages = subPagesFor(pulseRole, seesMoney, { programs }).filter(
+    (page) => !ACTION_PAGES.has(page.id),
+  );
   // A page with its own row wins over the section it sits under, so the section drops that keyword.
   const subLabels = new Set(subPages.map((page) => page.label.toLowerCase()));
   const seesReports = pages.some((entry) => entry.id === 'reports');

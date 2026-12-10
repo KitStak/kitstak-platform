@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { PlanLockFrame, PlanLockScreen, billingOnlyLock } from '@kitstak/ui/plan-lock';
+import { PlanLockFrame, PlanLockScreen, billingOnlyLock, warehouseOnlyLock } from '@kitstak/ui/plan-lock';
 import { Logo } from '@/features/shell/logo';
-import { findBillingOnlyOrg, findOrgMembership, getSession } from '@/server/auth/session';
+import {
+  findBillingOnlyOrg,
+  findOrgMembership,
+  findWarehouseOnlyOrg,
+  getSession,
+} from '@/server/auth/session';
 import { getPlanView, portalUrl } from '@/server/plan';
 import { LockedSwitcher } from './locked-switcher';
 
@@ -25,6 +30,29 @@ export default async function LockedPage({ params }: LockedPageProps) {
   if (!session) redirect(`/login?next=${encodeURIComponent(`/${orgSlug}`)}`);
   const membership = await findOrgMembership(session.user.id, orgSlug);
   if (!membership) {
+    // A person who only works in the warehouse: no seat here, the WMS and Crew are theirs. The same
+    // frame, with a way back to their apps in the Portal.
+    const warehouseOrg = await findWarehouseOnlyOrg(session.user.id, orgSlug);
+    if (warehouseOrg) {
+      const plan = await getPlanView({
+        orgId: warehouseOrg.id,
+        userId: session.user.id,
+        role: 'warehouse',
+      }).catch(() => null);
+      return (
+        <PlanLockFrame
+          logo={
+            <Link href="/" aria-label="KitStak CRM home">
+              <Logo size={24} />
+            </Link>
+          }
+          orgName={warehouseOrg.name}
+          switcher={<LockedSwitcher badges={plan?.badges} warehouseOnly />}
+        >
+          <PlanLockScreen app="crm" lock={warehouseOnlyLock(warehouseOrg.name, portalUrl())} hidePoints />
+        </PlanLockFrame>
+      );
+    }
     // A person who only manages billing: no seat in any app. The same frame, with a way back to Billing.
     const billingOrg = await findBillingOnlyOrg(session.user.id, orgSlug);
     if (!billingOrg) notFound(); // signed in but not a member: do not reveal whether the org exists

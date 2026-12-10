@@ -3,12 +3,15 @@
  * Canceled views, and the order detail used by `/orders/[id]`. Every read is scoped.
  */
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { desc } from '@/server/db/order';
+import { alias } from 'drizzle-orm/pg-core';
+import { asc, desc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { stateMachines } from '@/server/domain';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
+import { effectiveWeightSql } from '@/server/domain/kit-weight';
 import { codeNameLabel } from '@/lib/utils';
 import type { SoStatus } from '@/lib/enums';
 import {
@@ -222,11 +225,16 @@ export interface OrderShipmentRef {
   readonly id: string;
   readonly trackingNumber: string;
   readonly carrierCode: string;
+  /** Setup name of the carrier account the label was bought on; null when the account is gone. */
+  readonly carrierName: string | null;
+  /** The label came from the KitStak Sandbox carrier, so it is a test label. */
+  readonly isSandbox: boolean;
   readonly serviceName: string;
   readonly labelType: string;
   readonly labelStatus: string;
   readonly labelFileId: string | null;
-  readonly weight: number;
+  /** Package weight in ounces, whatever unit the shipment row was stored in (F-53). */
+  readonly weightOz: number;
   readonly packageSeq: number;
   readonly shippingCost: number;
   readonly labelCreatedAt: string;
@@ -274,12 +282,74 @@ export interface OrderDetail {
     readonly at: string;
     readonly actions: readonly string[];
   } | null;
+  /** While Shortage: why allocation failed, per short line (F-20: the reason was only in the job dialog). */
+  readonly shortage: OrderShortageInfo | null;
   /** While On Hold: when, by whom and the optional reason (latest "Hold Reason" entry since the hold). */
   readonly hold: {
     readonly at: string | null;
     readonly by: string | null;
     readonly reason: string | null;
   } | null;
+}
+
+export interface OrderShortageInfo {
+  /** When allocation last failed. */
+  readonly at: string | null;
+  /** Order-level reason (no allocation rule matched, everything out of stock), when there is one. */
+  readonly explanation: string | null;
+  readonly lines: readonly {
+    readonly sku: string;
+    /** The Kit to Order kit this component line belongs to. */
+    readonly kitSku: string | null;
+    readonly shortQty: number;
+    readonly freeQty: number;
+    readonly reason: string;
+  }[];
+}
+
+/** Why a Shortage order could not be allocated: its open line shortages and the last run's order-level reason. */
+export async function shortageOf(
+  db: AppDb,
+  order: Pick<OrderRecord, 'id' | 'status'>,
+): Promise<OrderShortageInfo | null> {
+  if (order.status !== 'Shortage') return null;
+  const ols = schema.orderLineShortages;
+  const kit = alias(schema.products, 'kit');
+  const lines = await db
+    .select({
+      sku: schema.products.sku,
+      kitSku: kit.sku,
+      shortQty: ols.shortageQty,
+      freeQty: ols.freeQty,
+      reason: ols.reason,
+      at: ols.lastTrialAt,
+      need: sql<number>`${schema.orderLines.quantity} - ${schema.orderLines.cancelledQuantity} - ${schema.orderLines.allocatedQuantity}`,
+    })
+    .from(ols)
+    .innerJoin(schema.orderLines, eq(schema.orderLines.id, ols.orderLineId))
+    .innerJoin(schema.products, eq(schema.products.id, schema.orderLines.productId))
+    .leftJoin(kit, eq(kit.id, schema.orderLines.kitProductId))
+    .where(and(eq(ols.orderId, order.id), isNull(ols.resolvedAt)))
+    .orderBy(asc(schema.products.sku));
+  const ae = schema.allocationExceptions;
+  const last = (
+    await db
+      .select({ explanation: ae.explanation, at: ae.runAt, productId: ae.shortageProductId })
+      .from(ae)
+      .where(and(eq(ae.orderId, order.id), eq(ae.isRolledBack, false)))
+      .orderBy(sql`${ae.runAt} DESC`)
+      .limit(20)
+  ).filter((r, _i, all) => r.at === all[0]?.at);
+  const orderLevel = last.find((r) => !r.productId)?.explanation ?? null;
+  // A kit component with enough free stock is only short because another component caps the
+  // whole kits; the component that runs out is the one to show.
+  const shown = lines.filter((l) => !(l.kitSku && l.freeQty >= Number(l.need)));
+  if (shown.length === 0 && !orderLevel) return null;
+  return {
+    at: last[0]?.at ?? lines[0]?.at ?? null,
+    explanation: orderLevel,
+    lines: shown.map(({ at: _at, need: _need, ...l }) => l),
+  };
 }
 
 async function holdOf(db: AppDb, order: OrderRecord): Promise<OrderDetail['hold']> {
@@ -388,7 +458,8 @@ async function detailLines(db: AppDb, order: OrderRecord): Promise<OrderDetailLi
       imageUrl: p.imageUrl,
       isKit: p.isKit,
       uom: p.uom,
-      weightOz: p.weightOz,
+      // A kit with no weight of its own shows its components' weight (F-52).
+      weightOz: effectiveWeightSql(p),
       pinnedLocationCode: sql<
         string | null
       >`(SELECT loc.code FROM locations loc WHERE loc.id = ${l.pinnedLocationId})`,
@@ -414,7 +485,7 @@ async function detailLines(db: AppDb, order: OrderRecord): Promise<OrderDetailLi
     uomRatio: r.line.uomRatio,
     quantity: r.line.quantity,
     unitPrice: r.line.unitPrice,
-    weightOz: r.weightOz,
+    weightOz: Number(r.weightOz ?? 0),
     allocatedQuantity: r.line.allocatedQuantity,
     cancelledQuantity: r.line.cancelledQuantity,
     sortedQuantity: r.line.sortedQuantity,
@@ -462,26 +533,43 @@ async function orderJobs(db: AppDb, orderId: string, jobId: string | null): Prom
   return rows.filter((r) => r.status !== 'Cancelled' || r.id === jobId);
 }
 
+/** A shipment row's weight in ounces: labels store ounces, a pound row is converted (F-53). */
+export function shipmentWeightOz(weight: number, unit: string | null | undefined): number {
+  const u = (unit ?? 'Ounce').toLowerCase();
+  const oz = u === 'pound' || u === 'lb' || u === 'lbs' ? weight * 16 : weight;
+  return Math.round(oz * 100) / 100;
+}
+
 async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipmentRef[]> {
   const s = schema.shipments;
-  return await db
+  const cc = schema.carrierConnections;
+  const rows = await db
     .select({
       id: s.id,
       trackingNumber: s.trackingNumber,
       carrierCode: s.carrierCode,
+      carrierName: cc.setupName,
+      provider: cc.provider,
       serviceName: s.serviceName,
       labelType: s.labelType,
       labelStatus: s.labelStatus,
       labelFileId: s.labelFileId,
       weight: s.weight,
+      weightUnit: s.weightUnit,
       packageSeq: s.packageSeq,
       shippingCost: s.shippingCost,
       labelCreatedAt: s.labelCreatedAt,
       actualShipmentAt: s.actualShipmentAt,
     })
     .from(s)
+    .leftJoin(cc, eq(cc.id, s.carrierConnectionId))
     .where(eq(s.orderId, orderId))
     .orderBy(desc(s.labelCreatedAt));
+  return rows.map(({ provider, weight, weightUnit, ...r }) => ({
+    ...r,
+    weightOz: shipmentWeightOz(weight, weightUnit),
+    isSandbox: provider === SANDBOX_PROVIDER,
+  }));
 }
 
 async function tagsFor(db: AppDb, orderId: string): Promise<OrderTagChip[]> {
@@ -650,6 +738,7 @@ export async function getOrderDetail(
     lastUpdatedBy: updater?.email ?? null,
     actions: orderActionReasons(order, { hasActiveTask, hasLabel }),
     workflowBlock: await workflowBlockOf(db, order),
+    shortage: await shortageOf(db, order),
     hold: await holdOf(db, order),
   };
 }

@@ -93,6 +93,8 @@ const SOURCE_LABELS: Readonly<Record<StreamSource, string>> = {
   punch: 'Time punches',
   system: 'Pulse',
   sample: 'Sample data',
+  crew: 'KitStak Crew',
+  ledger: 'KitStak Ledger',
 };
 
 export function downloadCsv(fileName: string, body: string): void {
@@ -119,7 +121,8 @@ export function EntriesView({
   const canLog = shell.can('production:log');
   // Every filter lives in the address bar, so a list can be shared and kept as a saved view.
   const url = useUrlState();
-  const day = (value: string | null, fallback: string) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback);
+  const day = (value: string | null, fallback: string) =>
+    value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback;
   const from = day(url.get('from'), addDays(today, -13));
   const to = day(url.get('to'), today);
   const siteId = url.get('site') ?? 'all';
@@ -502,20 +505,20 @@ export function EntriesView({
                   Clear filters
                 </ButtonLink>
               ) : (
-              <>
-                <ButtonLink href={routes.log()} variant="secondary" icon={<ClipboardPen aria-hidden />}>
-                  Log today
-                </ButtonLink>
-                {canLog ? (
-                  <ButtonLink
-                    href={routes.newImport('production')}
-                    variant="secondary"
-                    icon={<FileSpreadsheet aria-hidden />}
-                  >
-                    Import production
+                <>
+                  <ButtonLink href={routes.log()} variant="secondary" icon={<ClipboardPen aria-hidden />}>
+                    Log today
                   </ButtonLink>
-                ) : null}
-              </>
+                  {canLog ? (
+                    <ButtonLink
+                      href={routes.newImport('production')}
+                      variant="secondary"
+                      icon={<FileSpreadsheet aria-hidden />}
+                    >
+                      Import production
+                    </ButtonLink>
+                  ) : null}
+                </>
               )
             }
             footnote={hasFilters ? 'Or try a wider range of days.' : undefined}
@@ -552,9 +555,13 @@ export function EntriesView({
                       </p>
                       <p className="mt-0.5 text-sm tabular-nums text-fg-secondary">
                         {formatNumber(day.unitsGood, { maxDigits: 0 })} units,{' '}
-                        {day.headcount ? `${formatNumber(day.headcount)} ${Number(day.headcount) === 1 ? 'person' : 'people'}, ` : ''}
+                        {day.headcount
+                          ? `${formatNumber(day.headcount)} ${Number(day.headcount) === 1 ? 'person' : 'people'}, `
+                          : ''}
                         {day.hoursConfirmed ? `${formatHours(day.hours)} labor hours` : 'needs hours'}
-                        {shell.seesMoney && day.laborCostCents !== null ? `, ${formatMoney(day.laborCostCents)}` : ''}
+                        {shell.seesMoney && day.laborCostCents !== null
+                          ? `, ${formatMoney(day.laborCostCents)}`
+                          : ''}
                       </p>
                     </div>
                     {day.locked ? (
@@ -654,7 +661,11 @@ export function EntriesView({
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           <Link
-                            href={routes.log({ date: first.workDate, site: first.siteId, job: first.jobNumber })}
+                            href={routes.log({
+                              date: first.workDate,
+                              site: first.siteId,
+                              job: first.jobNumber,
+                            })}
                             className="hover:text-fg-link hover:underline"
                             title="Open this day"
                           >
@@ -689,9 +700,7 @@ export function EntriesView({
                         <TableCell numeric>{day.headcount ? formatNumber(day.headcount) : ''}</TableCell>
                         <TableCell numeric>
                           {!day.hoursConfirmed ? (
-                            <Badge tone="warning">
-                              Needs hours
-                            </Badge>
+                            <Badge tone="warning">Needs hours</Badge>
                           ) : (
                             formatHours(day.hours)
                           )}
@@ -702,9 +711,7 @@ export function EntriesView({
                         {shell.seesMoney ? (
                           <TableCell numeric>
                             {day.needsRate ? (
-                              <Badge tone="warning">
-                                No rate
-                              </Badge>
+                              <Badge tone="warning">No rate</Badge>
                             ) : (
                               formatMoney(day.laborCostCents)
                             )}
@@ -776,7 +783,9 @@ export function EntriesView({
           laborClasses={laborClasses}
           refresh={refreshEntries}
           onOpenDay={(workDate) => {
-            const next = jobDays.find((item) => item.jobId === editingDay.jobId && item.first.workDate === workDate);
+            const next = jobDays.find(
+              (item) => item.jobId === editingDay.jobId && item.first.workDate === workDate,
+            );
             if (next) setEditingDay(next);
           }}
           onClose={() => setEditingDay(null)}
@@ -981,7 +990,9 @@ function EditDay({
         });
         if (!back.ok)
           throw new Error(
-            back.reason === 'stale' ? 'The day was changed again after your save, so it was left as it is.' : back.message,
+            back.reason === 'stale'
+              ? 'The day was changed again after your save, so it was left as it is.'
+              : back.message,
           );
         await refresh();
       },

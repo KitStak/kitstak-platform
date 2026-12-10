@@ -78,7 +78,12 @@ function FileTile({
       >
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- private, auth-checked file route; next/image can't proxy it
-          <img src={localPreviewFor(file.id) ?? file.url} alt="" loading="lazy" className="h-24 w-full bg-sunken object-cover" />
+          <img
+            src={localPreviewFor(file.id) ?? file.url}
+            alt=""
+            loading="lazy"
+            className="h-24 w-full bg-sunken object-cover"
+          />
         ) : (
           <span className="flex h-24 w-full flex-col items-center justify-center gap-1 bg-sunken text-icon">
             <KindIcon file={file} className="size-7" />
@@ -192,7 +197,12 @@ function FileRow({
           </a>
         </Tooltip>
         {canDelete ? (
-          <IconButton size="sm" label={`Delete ${file.name}`} icon={<Trash2 aria-hidden />} onClick={onDelete} />
+          <IconButton
+            size="sm"
+            label={`Delete ${file.name}`}
+            icon={<Trash2 aria-hidden />}
+            onClick={onDelete}
+          />
         ) : null}
       </span>
     </li>
@@ -388,7 +398,10 @@ export function AttachmentsSection({ uploads }: { readonly uploads: Uploads }) {
         // Row frames from the first paint (icon, room for name and size), never blank boxes.
         <ul className="mt-2 flex flex-col gap-1.5" aria-busy="true" aria-label="Loading files">
           {Array.from({ length: Math.min(task.attachmentCount, 6) }, (_, index) => (
-            <li key={index} className="flex min-h-12 items-center gap-2.5 rounded-lg border border-border-subtle bg-panel py-1.5 pr-2 pl-2">
+            <li
+              key={index}
+              className="flex min-h-12 items-center gap-2.5 rounded-lg border border-border-subtle bg-panel py-1.5 pr-2 pl-2"
+            >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-icon">
                 <FileText aria-hidden className="size-4 opacity-60" />
               </span>
@@ -413,7 +426,10 @@ export function AttachmentsSection({ uploads }: { readonly uploads: Uploads }) {
       ) : (
         <div className="mt-2 flex flex-col gap-2">
           {imageQueue.length || images.length ? (
-            <ul className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-3 @min-[900px]:grid-cols-4" aria-label="Images">
+            <ul
+              className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-3 @min-[900px]:grid-cols-4"
+              aria-label="Images"
+            >
               {imageQueue.map((item) => (
                 <li
                   key={item.id}

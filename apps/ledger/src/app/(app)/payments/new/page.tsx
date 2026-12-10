@@ -1,9 +1,16 @@
 import type { Metadata } from 'next';
-import { ScreenPage } from '@/features/routes/screen-page';
+import { NewPaymentPage } from '@/features/payments/payments-pages';
 
 export const metadata: Metadata = { title: 'Record payment' };
 
-export default async function Page({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { tab } = await searchParams;
-  return <ScreenPage id="payments-new" path="/payments/new" tab={typeof tab === 'string' ? tab : undefined} />;
+const one = (value: string | string[] | undefined): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+
+export default async function Page({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  return <NewPaymentPage customer={one(params.customer)} invoice={one(params.invoice)} />;
 }

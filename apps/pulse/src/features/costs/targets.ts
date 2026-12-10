@@ -16,7 +16,14 @@ export interface EntryTargets {
 }
 
 /** `enabled` false skips the reads (a ledger fixed to one job does not need the lists). */
-export function useEntryTargets(enabled: boolean, include: { company?: boolean; clients?: boolean; jobs?: boolean; clientId?: string | null } = { company: true, clients: true, jobs: true }): EntryTargets {
+export function useEntryTargets(
+  enabled: boolean,
+  include: { company?: boolean; clients?: boolean; jobs?: boolean; clientId?: string | null } = {
+    company: true,
+    clients: true,
+    jobs: true,
+  },
+): EntryTargets {
   const jobs = useJobs({ tab: 'all', limit: 500, clientId: include.clientId ?? undefined }, { enabled });
   const clients = useClients({}, { enabled });
   return useMemo(() => {
@@ -24,16 +31,36 @@ export function useEntryTargets(enabled: boolean, include: { company?: boolean; 
     const clientById = new Map((clients.data ?? []).map((client) => [client.id, client]));
     const options: { value: string; label: string }[] = [];
     if (include.company) options.push({ value: 'company', label: 'The whole company' });
-    if (include.clients) for (const client of clients.data ?? []) if (!include.clientId || client.id === include.clientId) options.push({ value: `client:${client.id}`, label: `Client: ${client.name}` });
-    if (include.jobs) for (const job of jobs.data ?? []) options.push({ value: `job:${job.id}`, label: `${job.number} ${job.name}` });
+    if (include.clients)
+      for (const client of clients.data ?? [])
+        if (!include.clientId || client.id === include.clientId)
+          options.push({ value: `client:${client.id}`, label: `Client: ${client.name}` });
+    if (include.jobs)
+      for (const job of jobs.data ?? [])
+        options.push({ value: `job:${job.id}`, label: `${job.number} ${job.name}` });
     return {
       loading: enabled && (jobs.isLoading || clients.isLoading),
       options,
-      jobLabel: (jobId) => (jobId ? (jobById.has(jobId) ? `${jobById.get(jobId)!.number} ${jobById.get(jobId)!.name}` : 'A job') : null),
+      jobLabel: (jobId) =>
+        jobId
+          ? jobById.has(jobId)
+            ? `${jobById.get(jobId)!.number} ${jobById.get(jobId)!.name}`
+            : 'A job'
+          : null,
       jobNumber: (jobId) => (jobId ? (jobById.get(jobId)?.number ?? null) : null),
       clientLabel: (clientId) => (clientId ? (clientById.get(clientId)?.name ?? 'A client') : null),
     };
-  }, [jobs.data, clients.data, jobs.isLoading, clients.isLoading, enabled, include.company, include.clients, include.jobs, include.clientId]);
+  }, [
+    jobs.data,
+    clients.data,
+    jobs.isLoading,
+    clients.isLoading,
+    enabled,
+    include.company,
+    include.clients,
+    include.jobs,
+    include.clientId,
+  ]);
 }
 
 /** Splits a "For" value into the ids a save needs. */

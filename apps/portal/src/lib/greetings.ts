@@ -45,7 +45,12 @@ export function dayPartOf(hour: number): DayPart {
 /** The hour (0 to 23) and weekday name at `now` in `timeZone`. An unknown zone falls back to UTC. */
 export function localTime(now: Date, timeZone: string): { readonly hour: number; readonly weekday: string } {
   const read = (zone: string) => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23', weekday: 'long' }).formatToParts(now);
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hour: 'numeric',
+      hourCycle: 'h23',
+      weekday: 'long',
+    }).formatToParts(now);
     const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0') % 24;
     const weekday = parts.find((part) => part.type === 'weekday')?.value ?? '';
     return { hour, weekday };

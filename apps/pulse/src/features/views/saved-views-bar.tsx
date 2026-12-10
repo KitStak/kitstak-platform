@@ -11,8 +11,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, MoreHorizontal, Pencil, RefreshCw, Star, StarOff, Trash2, Users, UsersRound } from 'lucide-react';
-import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Field, Input, Skeleton, toast } from '@/components/ui';
+import {
+  BookmarkPlus,
+  MoreHorizontal,
+  Pencil,
+  RefreshCw,
+  Star,
+  StarOff,
+  Trash2,
+  Users,
+  UsersRound,
+} from 'lucide-react';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Field,
+  Input,
+  Skeleton,
+  toast,
+} from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { ScrollX } from '@/components/ui/scroll-x';
 import { useShell } from '@/features/shell/shell-context';
@@ -64,7 +91,10 @@ export function SavedViewsBar({ page, ignore = [], label = 'Saved views', classN
 
   const refresh = (): Promise<void> => queryClient.invalidateQueries({ queryKey: qk.views(page) });
 
-  const save = async (input: Parameters<typeof saveViewAction>[0], done: string): Promise<SavedViewDTO | null> => {
+  const save = async (
+    input: Parameters<typeof saveViewAction>[0],
+    done: string,
+  ): Promise<SavedViewDTO | null> => {
     setBusy(true);
     try {
       const result = await saveViewAction(input);
@@ -90,14 +120,40 @@ export function SavedViewsBar({ page, ignore = [], label = 'Saved views', classN
       setError('Give the view a name.');
       return;
     }
-    if (list.some((view) => view.mine && view.name.toLowerCase() === clean.toLowerCase() && (dialog?.mode !== 'rename' || view.id !== dialog.view.id))) {
+    if (
+      list.some(
+        (view) =>
+          view.mine &&
+          view.name.toLowerCase() === clean.toLowerCase() &&
+          (dialog?.mode !== 'rename' || view.id !== dialog.view.id),
+      )
+    ) {
       setError('You already have a view with that name.');
       return;
     }
     const saved =
       dialog?.mode === 'rename'
-        ? await save({ id: dialog.view.id, page, name: clean, config: { ...dialog.view.config }, shared: canShare ? shared : dialog.view.shared, isDefault }, 'View saved')
-        : await save({ page, name: clean, config: { ...toViewConfig(params, ignore) }, shared: canShare && shared, isDefault }, `Saved "${clean}"`);
+        ? await save(
+            {
+              id: dialog.view.id,
+              page,
+              name: clean,
+              config: { ...dialog.view.config },
+              shared: canShare ? shared : dialog.view.shared,
+              isDefault,
+            },
+            'View saved',
+          )
+        : await save(
+            {
+              page,
+              name: clean,
+              config: { ...toViewConfig(params, ignore) },
+              shared: canShare && shared,
+              isDefault,
+            },
+            `Saved "${clean}"`,
+          );
     if (saved) setDialog(null);
   };
 
@@ -110,7 +166,13 @@ export function SavedViewsBar({ page, ignore = [], label = 'Saved views', classN
     await refresh();
     toast.undo(`Deleted "${view.name}"`, {
       onUndo: async () => {
-        const back = await saveViewAction({ page, name: view.name, config: { ...view.config }, shared: view.shared, isDefault: view.isDefault });
+        const back = await saveViewAction({
+          page,
+          name: view.name,
+          config: { ...view.config },
+          shared: view.shared,
+          isDefault: view.isDefault,
+        });
         if (!back.ok) throw new Error(back.error.message);
         await refresh();
       },
@@ -133,85 +195,166 @@ export function SavedViewsBar({ page, ignore = [], label = 'Saved views', classN
     setDialog({ mode: 'rename', view });
   };
 
-  const chip = 'inline-flex h-7 items-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  const chip =
+    'inline-flex h-7 items-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
   // Nothing saved and nothing to save: no row at all (docs/design/UI-NOISE.md rule 2).
-  if (!views.isLoading && !views.isError && list.length === 0 && current === '' && dialog === null) return null;
+  if (!views.isLoading && !views.isError && list.length === 0 && current === '' && dialog === null)
+    return null;
 
   return (
     // On a phone the views sit on one line that scrolls sideways. A wrapping list changed height
     // when the views arrived a moment after the page, and pushed the whole screen down (layout shift).
     // The row is as wide as its chips (`w-max`), so ScrollX sees it grow and gives the region a tab stop.
     <ScrollX label="Saved views" className={className} scrollerClassName="-m-1 p-1">
-      <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap sm:w-auto sm:flex-wrap [&>*]:shrink-0" data-testid={`views-bar-${page}`} role="group" aria-label={label}>
-      {views.isLoading ? <Skeleton width={160} height={28} /> : null}
-      {views.isError ? (
-        <button type="button" className="text-xs font-medium text-fg-link hover:underline" onClick={() => void views.refetch()}>
-          Views did not load. Try again
-        </button>
-      ) : null}
-      {list.map((view) => {
-        const config = readViewConfig(view.config);
-        const on = active?.id === view.id;
-        const canChange = view.mine || canShare;
-        return (
-          <span key={view.id} className={cn(chip, 'pr-0.5 pl-0', on ? 'bg-selected text-fg hover:bg-selected-hover' : 'bg-transparent text-fg-secondary hover:bg-hover hover:text-fg')} data-testid={`view-${view.name}`} data-active={on ? 'yes' : 'no'}>
-            <button
-              type="button"
-              aria-pressed={on}
-              title={`${view.name}. ${describeQuery(config.query)}${view.shared ? '. Shared with the workspace' : ''}${view.isDefault && view.mine ? '. Opens by default' : ''}`}
-              onClick={() => router.push(viewHref(pathname, config), { scroll: false })}
-              className="inline-flex h-full items-center gap-1 rounded-l-full pr-1 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      <div
+        className="flex w-max min-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap sm:w-auto sm:flex-wrap [&>*]:shrink-0"
+        data-testid={`views-bar-${page}`}
+        role="group"
+        aria-label={label}
+      >
+        {views.isLoading ? <Skeleton width={160} height={28} /> : null}
+        {views.isError ? (
+          <button
+            type="button"
+            className="text-xs font-medium text-fg-link hover:underline"
+            onClick={() => void views.refetch()}
+          >
+            Views did not load. Try again
+          </button>
+        ) : null}
+        {list.map((view) => {
+          const config = readViewConfig(view.config);
+          const on = active?.id === view.id;
+          const canChange = view.mine || canShare;
+          return (
+            <span
+              key={view.id}
+              className={cn(
+                chip,
+                'pr-0.5 pl-0',
+                on
+                  ? 'bg-selected text-fg hover:bg-selected-hover'
+                  : 'bg-transparent text-fg-secondary hover:bg-hover hover:text-fg',
+              )}
+              data-testid={`view-${view.name}`}
+              data-active={on ? 'yes' : 'no'}
             >
-              {view.isDefault && view.mine ? <Star aria-hidden className="size-3" /> : null}
-              {view.shared ? <Users aria-hidden className="size-3" /> : null}
-              {view.name}
-            </button>
-            {canChange ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label={`Options for the view ${view.name}`} className="inline-flex size-6 items-center justify-center rounded-full hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid={`view-menu-${view.name}`}>
-                    <MoreHorizontal aria-hidden className="size-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem icon={<Pencil aria-hidden />} onSelect={() => openRename(view)}>
-                    Rename and options
-                  </DropdownMenuItem>
-                  <DropdownMenuItem icon={<RefreshCw aria-hidden />} disabled={on} onSelect={() => void save({ id: view.id, page, name: view.name, config: { ...toViewConfig(params, ignore) } }, `"${view.name}" now holds what is on screen`)}>
-                    Update to what is on screen
-                  </DropdownMenuItem>
-                  {view.mine ? (
-                    <DropdownMenuItem icon={view.isDefault ? <StarOff aria-hidden /> : <Star aria-hidden />} onSelect={() => void save({ id: view.id, page, name: view.name, config: { ...view.config }, isDefault: !view.isDefault }, view.isDefault ? 'This view no longer opens by default' : `"${view.name}" opens by default now`)}>
-                      {view.isDefault ? 'Stop opening by default' : 'Open by default'}
+              <button
+                type="button"
+                aria-pressed={on}
+                title={`${view.name}. ${describeQuery(config.query)}${view.shared ? '. Shared with the workspace' : ''}${view.isDefault && view.mine ? '. Opens by default' : ''}`}
+                onClick={() => router.push(viewHref(pathname, config), { scroll: false })}
+                className="inline-flex h-full items-center gap-1 rounded-l-full pr-1 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {view.isDefault && view.mine ? <Star aria-hidden className="size-3" /> : null}
+                {view.shared ? <Users aria-hidden className="size-3" /> : null}
+                {view.name}
+              </button>
+              {canChange ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`Options for the view ${view.name}`}
+                      className="inline-flex size-6 items-center justify-center rounded-full hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      data-testid={`view-menu-${view.name}`}
+                    >
+                      <MoreHorizontal aria-hidden className="size-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem icon={<Pencil aria-hidden />} onSelect={() => openRename(view)}>
+                      Rename and options
                     </DropdownMenuItem>
-                  ) : null}
-                  {canShare ? (
-                    <DropdownMenuItem icon={<UsersRound aria-hidden />} onSelect={() => void save({ id: view.id, page, name: view.name, config: { ...view.config }, shared: !view.shared }, view.shared ? 'Only you see this view now' : 'Everyone in the workspace sees this view now')}>
-                      {view.shared ? 'Stop sharing' : 'Share with the workspace'}
+                    <DropdownMenuItem
+                      icon={<RefreshCw aria-hidden />}
+                      disabled={on}
+                      onSelect={() =>
+                        void save(
+                          { id: view.id, page, name: view.name, config: { ...toViewConfig(params, ignore) } },
+                          `"${view.name}" now holds what is on screen`,
+                        )
+                      }
+                    >
+                      Update to what is on screen
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem icon={<Trash2 aria-hidden />} onSelect={() => void remove(view)}>
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <span className="w-2" />
-            )}
-          </span>
-        );
-      })}
-      {active || current === '' ? null : (
-        <Button size="sm" variant="ghost" leadingIcon={<BookmarkPlus aria-hidden className="size-3.5" />} onClick={openNew} data-testid="view-save">
-          Save view
-        </Button>
-      )}
+                    {view.mine ? (
+                      <DropdownMenuItem
+                        icon={view.isDefault ? <StarOff aria-hidden /> : <Star aria-hidden />}
+                        onSelect={() =>
+                          void save(
+                            {
+                              id: view.id,
+                              page,
+                              name: view.name,
+                              config: { ...view.config },
+                              isDefault: !view.isDefault,
+                            },
+                            view.isDefault
+                              ? 'This view no longer opens by default'
+                              : `"${view.name}" opens by default now`,
+                          )
+                        }
+                      >
+                        {view.isDefault ? 'Stop opening by default' : 'Open by default'}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canShare ? (
+                      <DropdownMenuItem
+                        icon={<UsersRound aria-hidden />}
+                        onSelect={() =>
+                          void save(
+                            {
+                              id: view.id,
+                              page,
+                              name: view.name,
+                              config: { ...view.config },
+                              shared: !view.shared,
+                            },
+                            view.shared
+                              ? 'Only you see this view now'
+                              : 'Everyone in the workspace sees this view now',
+                          )
+                        }
+                      >
+                        {view.shared ? 'Stop sharing' : 'Share with the workspace'}
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem icon={<Trash2 aria-hidden />} onSelect={() => void remove(view)}>
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <span className="w-2" />
+              )}
+            </span>
+          );
+        })}
+        {active || current === '' ? null : (
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<BookmarkPlus aria-hidden className="size-3.5" />}
+            onClick={openNew}
+            data-testid="view-save"
+          >
+            Save view
+          </Button>
+        )}
       </div>
       <Dialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)}>
         <DialogContent size="sm" data-testid="view-dialog">
-          <DialogHeader title={dialog?.mode === 'rename' ? 'Rename view' : 'Save this view'} description={dialog?.mode === 'rename' ? undefined : `Keeps what is on screen now: ${describeQuery(current).toLowerCase()}.`} />
+          <DialogHeader
+            title={dialog?.mode === 'rename' ? 'Rename view' : 'Save this view'}
+            description={
+              dialog?.mode === 'rename'
+                ? undefined
+                : `Keeps what is on screen now: ${describeQuery(current).toLowerCase()}.`
+            }
+          />
           <DialogBody>
             <form
               id="view-form"
@@ -238,8 +381,22 @@ export function SavedViewsBar({ page, ignore = [], label = 'Saved views', classN
                   />
                 )}
               </Field>
-              <Checkbox checked={isDefault} onCheckedChange={(checked) => setIsDefault(checked === true)} label="Open this view by default" description="When you open this page with no filters, it starts on this view." data-testid="view-default" />
-              {canShare ? <Checkbox checked={shared} onCheckedChange={(checked) => setShared(checked === true)} label="Share with the workspace" description="Everyone who can open this page sees the view. Only managers can change it." data-testid="view-shared" /> : null}
+              <Checkbox
+                checked={isDefault}
+                onCheckedChange={(checked) => setIsDefault(checked === true)}
+                label="Open this view by default"
+                description="When you open this page with no filters, it starts on this view."
+                data-testid="view-default"
+              />
+              {canShare ? (
+                <Checkbox
+                  checked={shared}
+                  onCheckedChange={(checked) => setShared(checked === true)}
+                  label="Share with the workspace"
+                  description="Everyone who can open this page sees the view. Only managers can change it."
+                  data-testid="view-shared"
+                />
+              ) : null}
             </form>
           </DialogBody>
           <DialogFooter>

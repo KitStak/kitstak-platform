@@ -185,6 +185,9 @@ export const WORK_ORDER_TYPES = ['Work Order with Picking', 'Work Order without 
 export const RETURN_STATUSES = ['Pending', 'Started', 'In Transit', 'Completed', 'Cancelled'] as const;
 export const RETURN_SOURCES = ['RMA', 'Manual', 'Loop Returns'] as const;
 export const RETURN_DISPOSITIONS = ['Restock', 'Damaged', 'Quarantine', 'Dispose'] as const;
+/** How a shipment email went (F-22). */
+export const SHIPMENT_MAIL_STATUSES = ['Sent', 'Held', 'Not sent', 'Failed'] as const;
+export type ShipmentMailStatus = (typeof SHIPMENT_MAIL_STATUSES)[number];
 export const SHIPMENT_PLAN_STATUSES = [
   'Open',
   'In Progress',
@@ -195,7 +198,15 @@ export const SHIPMENT_PLAN_STATUSES = [
 ] as const;
 
 /* ---------------------------------------------------------------- facility */
-export const LOCATION_TYPES = ['Racks', 'Shelves', 'Bins', 'Floor', 'Virtual', 'BusinessStation', 'Ramps'] as const;
+export const LOCATION_TYPES = [
+  'Racks',
+  'Shelves',
+  'Bins',
+  'Floor',
+  'Virtual',
+  'BusinessStation',
+  'Ramps',
+] as const;
 /** Legacy `locations.type` role (kept; `location_type` + `area_type` are authoritative). */
 export const LEGACY_LOCATION_ROLES = [
   'Picking',
@@ -509,6 +520,7 @@ export const BILLING_CALCULATION_TYPES = [
   'Distinct Period Count',
   'Average Calculation',
   'Split Month Storage',
+  'On Bill Day',
 ] as const;
 export const BILLING_CALC_STATUSES = ['Successful', 'Failed'] as const;
 export const BILL_STATUSES = ['Draft', 'Approved', 'Canceled'] as const;

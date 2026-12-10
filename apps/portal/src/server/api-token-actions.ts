@@ -34,7 +34,9 @@ function fail(error: string, extra: Partial<ApiTokenActionResult> = {}): ApiToke
   return { ok: false, error, ...extra };
 }
 
-const FORM_FIELD: Readonly<Record<NonNullable<ApiTokenError['field']>, NonNullable<ApiTokenActionResult['field']>>> = {
+const FORM_FIELD: Readonly<
+  Record<NonNullable<ApiTokenError['field']>, NonNullable<ApiTokenActionResult['field']>>
+> = {
   name: 'name',
   scopes: 'apps',
   days: 'days',
@@ -62,20 +64,35 @@ export async function createApiTokenAction(input: unknown): Promise<ApiTokenActi
   if (apps.length === 0) return fail('Pick at least one app.', { field: 'apps' });
   // First, before reading anything about the organization: an old session learns nothing here.
   if (!isFreshSession(session.session.createdAt)) {
-    return fail('To keep your account safe, sign in again first. Then make the token.', { code: 'sign_in_again' });
+    return fail('To keep your account safe, sign in again first. Then make the token.', {
+      code: 'sign_in_again',
+    });
   }
 
   const org = await resolveActiveOrg(session);
   if (!org) return fail('Join an organization first.');
   const offered = new Set<TokenApp>(await tokenAppsFor(org.id));
   const missing = apps.filter((app) => !offered.has(app));
-  if (missing.length > 0) return fail('This organization does not have every app you picked.', { field: 'apps' });
-  if (!(await enforceRateLimit(db, { key: `portal:api-token:create:${session.user.id}`, windowSeconds: 600, max: 10 }))) {
+  if (missing.length > 0)
+    return fail('This organization does not have every app you picked.', { field: 'apps' });
+  if (
+    !(await enforceRateLimit(db, {
+      key: `portal:api-token:create:${session.user.id}`,
+      windowSeconds: 600,
+      max: 10,
+    }))
+  ) {
     return fail(TOO_MANY_TRIES);
   }
 
   try {
-    const made = await createApiToken(db, { orgId: org.id, userId: session.user.id, name, scopes: scopesFor(apps, access), days });
+    const made = await createApiToken(db, {
+      orgId: org.id,
+      userId: session.user.id,
+      name,
+      scopes: scopesFor(apps, access),
+      days,
+    });
     revalidatePath(PAGE);
     return { ok: true, token: made.token, record: made.record };
   } catch (error: unknown) {
@@ -95,11 +112,22 @@ export async function revokeApiTokenAction(input: unknown): Promise<ApiTokenActi
   if (!parsed.success) return fail('That token is not in this organization.');
   const org = await resolveActiveOrg(session);
   if (!org) return fail('Join an organization first.');
-  if (!(await enforceRateLimit(db, { key: `portal:api-token:revoke:${session.user.id}`, windowSeconds: 600, max: 60 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `portal:api-token:revoke:${session.user.id}`,
+      windowSeconds: 600,
+      max: 60,
+    }))
+  ) {
     return fail(TOO_MANY_TRIES);
   }
   try {
-    await revokeApiToken(db, { orgId: org.id, tokenId: parsed.data.tokenId, actorId: session.user.id, actorIsManager: isTokenManager(org.role) });
+    await revokeApiToken(db, {
+      orgId: org.id,
+      tokenId: parsed.data.tokenId,
+      actorId: session.user.id,
+      actorIsManager: isTokenManager(org.role),
+    });
     revalidatePath(PAGE);
     return { ok: true };
   } catch (error: unknown) {

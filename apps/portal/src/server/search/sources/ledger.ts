@@ -11,7 +11,17 @@ import { sql } from 'drizzle-orm';
 import { ledgerUrls, resolveLedgerAccess, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
-import { ROWS_PER_KIND, bestFirst, keywordsOf, label, matchesQuery, subtitleOf, text, type SearchContext, type SearchSource } from '../context';
+import {
+  ROWS_PER_KIND,
+  bestFirst,
+  keywordsOf,
+  label,
+  matchesQuery,
+  subtitleOf,
+  text,
+  type SearchContext,
+  type SearchSource,
+} from '../context';
 
 type Row = Record<string, unknown> & { readonly id: string };
 
@@ -91,7 +101,7 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
       id: row.id,
       app: 'ledger',
       kind: 'bill',
-      title: number ? `${noun} ${number}` : (text(row.vendor_ref) ? `${noun} ${text(row.vendor_ref)}` : noun),
+      title: number ? `${noun} ${number}` : text(row.vendor_ref) ? `${noun} ${text(row.vendor_ref)}` : noun,
       subtitle: subtitleOf(row.vendor, label(row.status)),
       href: urls.bill(number ?? row.id),
       ...keywordsOf(row.vendor_ref),
@@ -109,7 +119,10 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
 }
 
 export const searchLedger: SearchSource = async (ctx) => {
-  const access = await resolveLedgerAccess(ctx.db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId });
+  const access = await resolveLedgerAccess(ctx.db as unknown as BridgeExecutor, {
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+  });
   if (access.role === 'none') return [];
   const rights = new Set<string>(access.rights);
   const root = ctx.appUrl.ledger;

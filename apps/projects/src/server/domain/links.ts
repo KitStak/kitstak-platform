@@ -22,13 +22,20 @@ import { logActivity } from './activity';
 import { listProjects } from './projects';
 import { selectTaskSummaries } from './task-queries';
 
-export async function listLinks(ctx: DomainContext, owner: { taskId: string } | { projectId: string }): Promise<IntegrationLinkDTO[]> {
+export async function listLinks(
+  ctx: DomainContext,
+  owner: { taskId: string } | { projectId: string },
+): Promise<IntegrationLinkDTO[]> {
   if ('taskId' in owner) await requireTask(ctx, owner.taskId);
   else await requireProject(ctx, { id: owner.projectId });
   const rows = await db
     .select()
     .from(integrationLinks)
-    .where('taskId' in owner ? eq(integrationLinks.taskId, owner.taskId) : eq(integrationLinks.projectId, owner.projectId))
+    .where(
+      'taskId' in owner
+        ? eq(integrationLinks.taskId, owner.taskId)
+        : eq(integrationLinks.projectId, owner.projectId),
+    )
     .orderBy(asc(integrationLinks.createdAt));
   return rows.map(toIntegrationLinkDTO);
 }
@@ -37,13 +44,18 @@ export async function listLinks(ctx: DomainContext, owner: { taskId: string } | 
  * Every task-level link in a project (board/list/table chips). One query instead of one per task.
  * Added by views-a.
  */
-export async function listProjectTaskLinks(ctx: DomainContext, projectId: string): Promise<IntegrationLinkDTO[]> {
+export async function listProjectTaskLinks(
+  ctx: DomainContext,
+  projectId: string,
+): Promise<IntegrationLinkDTO[]> {
   await requireProject(ctx, { id: projectId });
   const rows = await db
     .select({ link: integrationLinks })
     .from(integrationLinks)
     .innerJoin(tasks, eq(tasks.id, integrationLinks.taskId))
-    .where(and(eq(integrationLinks.orgId, ctx.orgId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+    .where(
+      and(eq(integrationLinks.orgId, ctx.orgId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)),
+    )
     .orderBy(asc(integrationLinks.createdAt));
   return rows.map((row) => toIntegrationLinkDTO(row.link));
 }
@@ -66,7 +78,10 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
     projectId = input.projectId as string;
   }
   const target = await resolveTarget(ctx, input.targetType, input.targetId);
-  if (!target) throw invalid(`That ${INTEGRATION_TARGET_LABELS[input.targetType].toLowerCase()} can't be found or isn't available to this workspace.`);
+  if (!target)
+    throw invalid(
+      `That ${INTEGRATION_TARGET_LABELS[input.targetType].toLowerCase()} can't be found or isn't available to this workspace.`,
+    );
   const row = await db.transaction(async (tx) => {
     const [inserted] = await tx
       .insert(integrationLinks)
@@ -93,7 +108,9 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
           .from(integrationLinks)
           .where(
             and(
-              input.taskId ? eq(integrationLinks.taskId, input.taskId) : eq(integrationLinks.projectId, projectId),
+              input.taskId
+                ? eq(integrationLinks.taskId, input.taskId)
+                : eq(integrationLinks.projectId, projectId),
               eq(integrationLinks.targetType, input.targetType),
               eq(integrationLinks.targetId, input.targetId),
             ),
@@ -110,10 +127,16 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
       });
       // Mirror the primary CRM/customer pointer on the project for quick filters.
       if (!input.taskId && input.targetType === 'core_customer') {
-        await tx.update(projects).set({ crmCustomerId: input.targetId }).where(and(eq(projects.id, projectId), isNull(projects.crmCustomerId)));
+        await tx
+          .update(projects)
+          .set({ crmCustomerId: input.targetId })
+          .where(and(eq(projects.id, projectId), isNull(projects.crmCustomerId)));
       }
       if (!input.taskId && (input.targetType === 'crm_item' || input.targetType === 'crm_account')) {
-        await tx.update(projects).set({ crmItemId: input.targetId }).where(and(eq(projects.id, projectId), isNull(projects.crmItemId)));
+        await tx
+          .update(projects)
+          .set({ crmItemId: input.targetId })
+          .where(and(eq(projects.id, projectId), isNull(projects.crmItemId)));
       }
     }
     return link;
@@ -122,7 +145,10 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
 }
 
 export async function removeLink(ctx: DomainContext, linkId: string): Promise<void> {
-  const [link] = await db.select().from(integrationLinks).where(and(eq(integrationLinks.id, linkId), eq(integrationLinks.orgId, ctx.orgId)));
+  const [link] = await db
+    .select()
+    .from(integrationLinks)
+    .where(and(eq(integrationLinks.id, linkId), eq(integrationLinks.orgId, ctx.orgId)));
   if (!link) throw notFound('That link');
   let projectId = link.projectId;
   if (link.taskId) projectId = (await requireTask(ctx, link.taskId, 'task:update')).task.projectId;
@@ -141,10 +167,14 @@ export async function removeLink(ctx: DomainContext, linkId: string): Promise<vo
 }
 
 /** Re-reads cached title/status/url for the given links (or every link of a task/project). */
-export async function refreshLinks(ctx: DomainContext, owner: { taskId: string } | { projectId: string }): Promise<IntegrationLinkDTO[]> {
+export async function refreshLinks(
+  ctx: DomainContext,
+  owner: { taskId: string } | { projectId: string },
+): Promise<IntegrationLinkDTO[]> {
   const links = await listLinks(ctx, owner);
   const byType = new Map<IntegrationTargetType, string[]>();
-  for (const link of links) byType.set(link.targetType, [...(byType.get(link.targetType) ?? []), link.targetId]);
+  for (const link of links)
+    byType.set(link.targetType, [...(byType.get(link.targetType) ?? []), link.targetId]);
   const changes: LinkStatusChange[] = [];
   for (const [type, ids] of byType) {
     const resolved = await resolveTargets(ctx, type, ids);
@@ -152,18 +182,33 @@ export async function refreshLinks(ctx: DomainContext, owner: { taskId: string }
       const target = resolved.get(link.targetId);
       if (!target) continue;
       if (link.taskId && (link.status ?? '') !== (target.status ?? '')) {
-        changes.push({ taskId: link.taskId, targetType: type, targetId: link.targetId, title: target.title, before: link.status, after: target.status });
+        changes.push({
+          taskId: link.taskId,
+          targetType: type,
+          targetId: link.targetId,
+          title: target.title,
+          before: link.status,
+          after: target.status,
+        });
       }
       await db
         .update(integrationLinks)
-        .set({ cachedTitle: undash(target.title), cachedStatus: target.status, cachedUrl: linkPathOf(target.url), cachedAt: new Date(), meta: target.meta ?? {} })
+        .set({
+          cachedTitle: undash(target.title),
+          cachedStatus: target.status,
+          cachedUrl: linkPathOf(target.url),
+          cachedAt: new Date(),
+          meta: target.meta ?? {},
+        })
         .where(eq(integrationLinks.id, link.id));
     }
   }
   // Linked CRM stage / WMS shipment changes can trigger automations (studio team).
   if (changes.length) {
     const { runLinkStatusAutomations } = await import('./automation-sweep');
-    await runLinkStatusAutomations(ctx, changes).catch((error) => console.error('[automations] link triggers failed', error));
+    await runLinkStatusAutomations(ctx, changes).catch((error) =>
+      console.error('[automations] link triggers failed', error),
+    );
   }
   return listLinks(ctx, owner);
 }
@@ -178,18 +223,30 @@ export interface LinkedWork {
  * Everything in Projects linked to one external record (CRM item panel, WMS order page).
  * Includes projects whose crm_item_id / crm_customer_id point at it.
  */
-export async function findLinkedWork(ctx: DomainContext, type: IntegrationTargetType, targetId: string): Promise<LinkedWork> {
+export async function findLinkedWork(
+  ctx: DomainContext,
+  type: IntegrationTargetType,
+  targetId: string,
+): Promise<LinkedWork> {
   const links = await db
     .select({ projectId: integrationLinks.projectId, taskId: integrationLinks.taskId })
     .from(integrationLinks)
-    .where(and(eq(integrationLinks.orgId, ctx.orgId), eq(integrationLinks.targetType, type), eq(integrationLinks.targetId, targetId)));
+    .where(
+      and(
+        eq(integrationLinks.orgId, ctx.orgId),
+        eq(integrationLinks.targetType, type),
+        eq(integrationLinks.targetId, targetId),
+      ),
+    );
   const direct: string[] = [];
   if (type === 'crm_item' || type === 'crm_account' || type === 'core_customer') {
     const column = type === 'core_customer' ? projects.crmCustomerId : projects.crmItemId;
     const rows = await db
       .select({ id: projects.id })
       .from(projects)
-      .where(and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt), sql`${column}::text = ${targetId}`));
+      .where(
+        and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt), sql`${column}::text = ${targetId}`),
+      );
     direct.push(...rows.map((row) => row.id));
   }
   const projectIds = [...new Set([...links.flatMap((l) => (l.projectId ? [l.projectId] : [])), ...direct])];
@@ -197,7 +254,9 @@ export async function findLinkedWork(ctx: DomainContext, type: IntegrationTarget
   const [projectList, taskList] = await Promise.all([
     projectIds.length ? listProjects(ctx, { ids: projectIds, includeArchived: true }) : Promise.resolve([]),
     taskIds.length
-      ? selectTaskSummaries(and(inArray(tasks.id, taskIds), eq(tasks.orgId, ctx.orgId), visibleProjectsWhere(ctx)))
+      ? selectTaskSummaries(
+          and(inArray(tasks.id, taskIds), eq(tasks.orgId, ctx.orgId), visibleProjectsWhere(ctx)),
+        )
       : Promise.resolve([] as TaskSummary[]),
   ]);
   return { target: { type, id: targetId }, projects: projectList, tasks: taskList };
@@ -211,7 +270,11 @@ export async function countLinkedWork(
 ): Promise<Record<string, { tasks: number; projects: number }>> {
   if (targetIds.length === 0) return {};
   const rows = await db
-    .select({ targetId: integrationLinks.targetId, taskId: integrationLinks.taskId, projectId: integrationLinks.projectId })
+    .select({
+      targetId: integrationLinks.targetId,
+      taskId: integrationLinks.taskId,
+      projectId: integrationLinks.projectId,
+    })
     .from(integrationLinks)
     .leftJoin(tasks, eq(tasks.id, integrationLinks.taskId))
     .leftJoin(projects, or(eq(projects.id, integrationLinks.projectId), eq(projects.id, tasks.projectId)))

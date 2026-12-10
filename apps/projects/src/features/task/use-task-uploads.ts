@@ -89,7 +89,9 @@ export function useTaskUploads(
               }
               // Show the new tile now (with its local preview), not after the refetch.
               queryClient.setQueryData<AttachmentDTO[]>(qk.taskAttachments(task.id), (list) =>
-                Array.isArray(list) && !list.some((entry) => entry.id === result.data.id) ? [...list, result.data] : list,
+                Array.isArray(list) && !list.some((entry) => entry.id === result.data.id)
+                  ? [...list, result.data]
+                  : list,
               );
             } else toast.error(`Couldn't upload “${file.name}”`, result.error.message);
           } catch {

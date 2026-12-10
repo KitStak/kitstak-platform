@@ -106,6 +106,23 @@ export interface ComponentRow {
   readonly trackProductionDate: boolean;
   /** Count plan code locking the chosen source location, if any. */
   readonly sourceLockedBy?: string | null;
+  /** Every chosen stock row, in consumption order (several when one lot or bin is too small). */
+  readonly sources?: readonly ComponentSourceRow[];
+  /** Allocation algorithm the stock was reserved with; null = default FEFO. */
+  readonly allocatedBy?: string | null;
+}
+
+export interface ComponentSourceRow {
+  readonly locationId: string;
+  readonly locationCode: string | null;
+  readonly lpId: string | null;
+  readonly lpNumber: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  readonly qty: number;
+  readonly freeQty: number;
+  readonly lockedBy: string | null;
 }
 
 export interface WorkOrderDetail {
@@ -152,6 +169,7 @@ export interface WorkOrderDetail {
     readonly quantity: number;
     readonly locationCode: string;
     readonly lotNumber: string | null;
+    readonly expiryDate?: string | null;
     readonly receivedAt: string;
     readonly receivedBy: string;
     readonly cancelledAt: string | null;
@@ -245,6 +263,12 @@ export interface StockBucket {
   readonly status: string;
   /** Count plan code locking the bucket's location (stock can't move out), or null. */
   readonly lockedBy: string | null;
+  /** The location is a pick face: auto-assign uses storage first (F-16). */
+  readonly pickFace?: boolean;
+  /** The location holds stock allocated to open orders: auto-assign uses it last (F-16). */
+  readonly heldForOrders?: boolean;
+  /** The location is locked or flagged "prevent allocation": never auto-assigned. */
+  readonly blocked?: boolean;
 }
 
 export interface BulkResult {
@@ -329,7 +353,9 @@ export function useWoFilterFields(
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT' ? 'This work order changed since you opened it. Reload and try again.' : error.message;
+    return error.code === 'CONFLICT'
+      ? 'This work order changed since you opened it. Reload and try again.'
+      : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 

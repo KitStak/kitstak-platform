@@ -82,8 +82,15 @@ export function TimeView({
   const shell = useShell();
   const { state, setState } = useRange(today, 'last_30');
   const paidTimeHref = routes.report('paid-time-not-on-any-job', { from: state.from, to: state.to });
-  const fromServer = Boolean(initialSummary) && state.from === initialSummary?.from && state.to === initialSummary?.to && !state.siteId;
-  const summary = useLaborSummary({ from: state.from, to: state.to, siteId: state.siteId }, { initialData: fromServer ? initialSummary?.summary : undefined });
+  const fromServer =
+    Boolean(initialSummary) &&
+    state.from === initialSummary?.from &&
+    state.to === initialSummary?.to &&
+    !state.siteId;
+  const summary = useLaborSummary(
+    { from: state.from, to: state.to, siteId: state.siteId },
+    { initialData: fromServer ? initialSummary?.summary : undefined },
+  );
   const data = summary.data;
   const bridge = data?.bridge;
   const hasPaid = bridge ? Number(bridge.paidHours) > 0 : false;
@@ -100,10 +107,24 @@ export function TimeView({
       rawCell(row.indirectHours),
       rawCell(row.paidHours),
       rawCell(row.missingHours),
-      ...(seesMoney ? [rawCell(formatMoneyPlain(row.indirectCents)), rawCell(formatMoneyPlain(row.missingCents))] : []),
+      ...(seesMoney
+        ? [rawCell(formatMoneyPlain(row.indirectCents)), rawCell(formatMoneyPlain(row.missingCents))]
+        : []),
       row.overLogged ? 'More hours logged than paid' : '',
     ]);
-    downloadCsv(`paid-time-${state.from}-to-${state.to}.csv`, ['Day', 'Hours on jobs', 'Time not on a job', 'Paid hours', 'Paid time not on any job', ...(seesMoney ? ['Cost of time not on a job', 'Cost of paid time not on any job'] : []), 'Check'], rows);
+    downloadCsv(
+      `paid-time-${state.from}-to-${state.to}.csv`,
+      [
+        'Day',
+        'Hours on jobs',
+        'Time not on a job',
+        'Paid hours',
+        'Paid time not on any job',
+        ...(seesMoney ? ['Cost of time not on a job', 'Cost of paid time not on any job'] : []),
+        'Check',
+      ],
+      rows,
+    );
     toast.success(`Saved ${rows.length} ${rows.length === 1 ? 'day' : 'days'} as a CSV file`);
   };
 
@@ -112,7 +133,13 @@ export function TimeView({
       <SavedViewsBar page="labor" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <RangeBar state={state} onChange={setState} sites={sites} today={today} />
-        <Button variant="secondary" leadingIcon={<Download aria-hidden />} onClick={exportCsv} disabled={!data || data.byDay.length === 0} data-testid="labor-time-export">
+        <Button
+          variant="secondary"
+          leadingIcon={<Download aria-hidden />}
+          onClick={exportCsv}
+          disabled={!data || data.byDay.length === 0}
+          data-testid="labor-time-export"
+        >
           Export CSV
         </Button>
       </div>
@@ -151,7 +178,11 @@ export function TimeView({
             ]}
             actions={
               <>
-                {shell.can('production:log') ? <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink> : null}
+                {shell.can('production:log') ? (
+                  <ButtonLink href={routes.log()} variant="secondary">
+                    Log work
+                  </ButtonLink>
+                ) : null}
                 {shell.can('import:run') ? (
                   <ButtonLink href={routes.newImport('paid_hours')} variant="secondary">
                     Import paid hours
@@ -171,136 +202,167 @@ export function TimeView({
                 <ExplainStatic
                   title="Hours on jobs"
                   rule="People times hours each on every work log row, plus the labor hours typed on extra service entries."
-                  rows={[{ label: 'Hours on jobs', value: formatHours(bridge.directHours, { style: 'unit' }), kind: 'total' }]}
+                  rows={[
+                    {
+                      label: 'Hours on jobs',
+                      value: formatHours(bridge.directHours, { style: 'unit' }),
+                      kind: 'total',
+                    },
+                  ]}
                 />
               }
               value={statValue(formatHours(bridge.directHours, { maxDigits: 0, style: 'unit' }))}
             />
             {worthACard(bridge.indirectHours) ? (
-            <StatTile
-              label="Time not on a job"
-              href={null}
-              explain={
-                <ExplainStatic
-                  title="Time not on a job"
-                  rule="Hours typed as time not on a job, like cleaning, meetings, training and waiting on parts. These hours are paid, so their cost is spread over the jobs of the same day."
-                  rows={[{ label: 'Time not on a job', value: formatHours(bridge.indirectHours, { style: 'unit' }), kind: 'total' }]}
-                />
-              }
-              value={statValue(formatHours(bridge.indirectHours, { maxDigits: 0, style: 'unit' }))}
-              caption={
-                <span>
-                  {bridge.indirectCents !== null
-                    ? `${formatMoney(bridge.indirectCents, { cents: false })} of pay`
-                    : 'Meetings, cleanup and waiting'}
-                </span>
-              }
-            />
+              <StatTile
+                label="Time not on a job"
+                href={null}
+                explain={
+                  <ExplainStatic
+                    title="Time not on a job"
+                    rule="Hours typed as time not on a job, like cleaning, meetings, training and waiting on parts. These hours are paid, so their cost is spread over the jobs of the same day."
+                    rows={[
+                      {
+                        label: 'Time not on a job',
+                        value: formatHours(bridge.indirectHours, { style: 'unit' }),
+                        kind: 'total',
+                      },
+                    ]}
+                  />
+                }
+                value={statValue(formatHours(bridge.indirectHours, { maxDigits: 0, style: 'unit' }))}
+                caption={
+                  <span>
+                    {bridge.indirectCents !== null
+                      ? `${formatMoney(bridge.indirectCents, { cents: false })} of pay`
+                      : 'Meetings, cleanup and waiting'}
+                  </span>
+                }
+              />
             ) : null}
             {hasPaid && worthACard(bridge.missingHours) ? (
-            <StatTile
-              label="Paid time not on any job"
-              href={paidTimeHref}
-              value={statValue(hasPaid ? formatHours(bridge.missingHours, { maxDigits: 0, style: 'unit' }) : null, 'Type paid hours to see this')}
-              caption={
-                <span>
-                  {hasPaid
-                    ? bridge.missingCostCents !== null
-                      ? `${formatMoney(bridge.missingCostCents, { cents: false })} is the cost of those hours`
-                      : 'Paid, with no job or reason'
-                    : 'Paid hours minus all logged hours'}
-                </span>
-              }
-              explain={
-                <Explain label="How we got paid time not on any job">
-                  <p>
-                    For each site and day: paid hours, minus hours on jobs, minus time not on a job. It is
-                    never below zero.
-                  </p>
-                  <p className="mt-1 tabular-nums">
-                    {formatHours(bridge.paidHours)} paid, {formatHours(direct)} on jobs,{' '}
-                    {formatHours(indirect)} not on a job.
-                  </p>
-                  {bridge.overLoggedDays > 0 ? (
-                    <p className="mt-1">
-                      On {bridge.overLoggedDays} {bridge.overLoggedDays === 1 ? 'day' : 'days'} more hours
-                      were logged than paid. Those days count as zero here.
+              <StatTile
+                label="Paid time not on any job"
+                href={paidTimeHref}
+                value={statValue(
+                  hasPaid ? formatHours(bridge.missingHours, { maxDigits: 0, style: 'unit' }) : null,
+                  'Type paid hours to see this',
+                )}
+                caption={
+                  <span>
+                    {hasPaid
+                      ? bridge.missingCostCents !== null
+                        ? `${formatMoney(bridge.missingCostCents, { cents: false })} is the cost of those hours`
+                        : 'Paid, with no job or reason'
+                      : 'Paid hours minus all logged hours'}
+                  </span>
+                }
+                explain={
+                  <Explain label="How we got paid time not on any job">
+                    <p>
+                      For each site and day: paid hours, minus hours on jobs, minus time not on a job. It is
+                      never below zero.
                     </p>
-                  ) : null}
-                  {bridge.missingCostCents !== null ? (
-                    <p className="mt-1" data-testid="missing-cost-how">
-                      The cost prices each day&apos;s missing hours at that day&apos;s average pay per hour.
-                      {bridge.payrollGapCents !== null && bridge.payrollGapCents !== bridge.missingCostCents ? (
-                        <>
-                          {' '}
-                          The payroll gap under the tiles is a different check: all payroll paid, less the pay
-                          of the hours in Pulse at each person&apos;s own pay. That is why the cost here is{' '}
-                          <span className="tabular-nums">{formatMoney(bridge.missingCostCents)}</span> and the payroll gap is{' '}
-                          <span className="tabular-nums">{formatMoney(bridge.payrollGapCents)}</span>. Company profit uses the cost here.
-                        </>
-                      ) : null}
+                    <p className="mt-1 tabular-nums">
+                      {formatHours(bridge.paidHours)} paid, {formatHours(direct)} on jobs,{' '}
+                      {formatHours(indirect)} not on a job.
                     </p>
-                  ) : null}
-                </Explain>
-              }
-            />
+                    {bridge.overLoggedDays > 0 ? (
+                      <p className="mt-1">
+                        On {bridge.overLoggedDays} {bridge.overLoggedDays === 1 ? 'day' : 'days'} more hours
+                        were logged than paid. Those days count as zero here.
+                      </p>
+                    ) : null}
+                    {bridge.missingCostCents !== null ? (
+                      <p className="mt-1" data-testid="missing-cost-how">
+                        The cost prices each day&apos;s missing hours at that day&apos;s average pay per hour.
+                        {bridge.payrollGapCents !== null &&
+                        bridge.payrollGapCents !== bridge.missingCostCents ? (
+                          <>
+                            {' '}
+                            The payroll gap under the tiles is a different check: all payroll paid, less the
+                            pay of the hours in Pulse at each person&apos;s own pay. That is why the cost here
+                            is <span className="tabular-nums">
+                              {formatMoney(bridge.missingCostCents)}
+                            </span>{' '}
+                            and the payroll gap is{' '}
+                            <span className="tabular-nums">{formatMoney(bridge.payrollGapCents)}</span>.
+                            Company profit uses the cost here.
+                          </>
+                        ) : null}
+                      </p>
+                    ) : null}
+                  </Explain>
+                }
+              />
             ) : null}
             {bridge.utilizationBp !== null ? (
-            <StatTile
-              label="Share of paid time on jobs"
-              href={paidTimeHref}
-              value={statValue(bridge.utilizationBp === null ? null : formatPercentBp(bridge.utilizationBp))}
-              explain={
-                <Explain label="How we got the share of paid time on jobs">
-                  <p>
-                    {hasPaid
-                      ? 'Hours on jobs divided by paid hours.'
-                      : 'No paid hours are typed for these days, so this is hours on jobs divided by hours on jobs plus time not on a job.'}
-                  </p>
-                  <p className="mt-1 tabular-nums">
-                    {formatHours(direct)} divided by{' '}
-                    {formatHours(hasPaid ? bridge.paidHours : direct + indirect)}.
-                  </p>
-                </Explain>
-              }
-            />
+              <StatTile
+                label="Share of paid time on jobs"
+                href={paidTimeHref}
+                value={statValue(
+                  bridge.utilizationBp === null ? null : formatPercentBp(bridge.utilizationBp),
+                )}
+                explain={
+                  <Explain label="How we got the share of paid time on jobs">
+                    <p>
+                      {hasPaid
+                        ? 'Hours on jobs divided by paid hours.'
+                        : 'No paid hours are typed for these days, so this is hours on jobs divided by hours on jobs plus time not on a job.'}
+                    </p>
+                    <p className="mt-1 tabular-nums">
+                      {formatHours(direct)} divided by{' '}
+                      {formatHours(hasPaid ? bridge.paidHours : direct + indirect)}.
+                    </p>
+                  </Explain>
+                }
+              />
             ) : null}
           </StatRow>
 
           <PayrollCheck data={data} settings={settings} />
 
           {data.byDay.length > 1 ? (
-          <Panel title="Where the hours went, day by day">
-            <BarChart
-              title="Hours by day"
-              description="Each bar is one day: hours on jobs, time not on a job, and paid time that is not on any job."
-              dates={data.byDay.map((day) => day.date)}
-              bucket="day"
-              mode="stacked"
-              format="hours"
-              height={260}
-              tableToggle
-              series={[
-                { id: 'direct', label: 'On jobs', values: data.byDay.map((day) => Number(day.directHours)) },
-                {
-                  id: 'indirect',
-                  label: 'Not on a job',
-                  values: data.byDay.map((day) => Number(day.indirectHours)),
-                },
-                {
-                  id: 'missing',
-                  label: 'Paid, not on any job',
-                  values: data.byDay.map((day) => Number(day.missingHours)),
-                },
-              ]}
-              emptyTitle="No hours on these days"
-            />
-          </Panel>
+            <Panel title="Where the hours went, day by day">
+              <BarChart
+                title="Hours by day"
+                description="Each bar is one day: hours on jobs, time not on a job, and paid time that is not on any job."
+                dates={data.byDay.map((day) => day.date)}
+                bucket="day"
+                mode="stacked"
+                format="hours"
+                height={260}
+                tableToggle
+                series={[
+                  {
+                    id: 'direct',
+                    label: 'On jobs',
+                    values: data.byDay.map((day) => Number(day.directHours)),
+                  },
+                  {
+                    id: 'indirect',
+                    label: 'Not on a job',
+                    values: data.byDay.map((day) => Number(day.indirectHours)),
+                  },
+                  {
+                    id: 'missing',
+                    label: 'Paid, not on any job',
+                    values: data.byDay.map((day) => Number(day.missingHours)),
+                  },
+                ]}
+                emptyTitle="No hours on these days"
+              />
+            </Panel>
           ) : null}
 
-          <div className={cn('grid grid-cols-1 gap-4', data.byReason.length > 0 && data.byClass.length > 1 && 'lg:grid-cols-2')}>
+          <div
+            className={cn(
+              'grid grid-cols-1 gap-4',
+              data.byReason.length > 0 && data.byClass.length > 1 && 'lg:grid-cols-2',
+            )}
+          >
             {data.byReason.length > 0 ? (
-            <Panel title="Time not on a job, by reason" bodyClassName="p-0">
+              <Panel title="Time not on a job, by reason" bodyClassName="p-0">
                 <Table>
                   <TableHead>
                     <TableRow className="hover:bg-transparent">
@@ -333,33 +395,33 @@ export function TimeView({
                     ))}
                   </TableBody>
                 </Table>
-            </Panel>
+              </Panel>
             ) : null}
             {data.byClass.length > 1 || data.byClass.some((row) => Number(row.overtimeHours) > 0) ? (
-            <Panel title="Hours by labor class" bodyClassName="p-0">
-              <Table>
-                <TableHead>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHeaderCell>Labor class</TableHeaderCell>
-                    <TableHeaderCell numeric>On jobs</TableHeaderCell>
-                    <TableHeaderCell numeric>Not on a job</TableHeaderCell>
-                    <TableHeaderCell numeric>Overtime</TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {data.byClass.map((row) => (
-                    <TableRow key={row.laborClassId ?? 'none'}>
-                      <TableCell>{row.name}</TableCell>
-                      <TableCell numeric>{formatHours(row.directHours)}</TableCell>
-                      <TableCell numeric>{formatHours(row.indirectHours)}</TableCell>
-                      <TableCell numeric>
-                        {Number(row.overtimeHours) > 0 ? formatHours(row.overtimeHours) : ''}
-                      </TableCell>
+              <Panel title="Hours by labor class" bodyClassName="p-0">
+                <Table>
+                  <TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHeaderCell>Labor class</TableHeaderCell>
+                      <TableHeaderCell numeric>On jobs</TableHeaderCell>
+                      <TableHeaderCell numeric>Not on a job</TableHeaderCell>
+                      <TableHeaderCell numeric>Overtime</TableHeaderCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Panel>
+                  </TableHead>
+                  <TableBody>
+                    {data.byClass.map((row) => (
+                      <TableRow key={row.laborClassId ?? 'none'}>
+                        <TableCell>{row.name}</TableCell>
+                        <TableCell numeric>{formatHours(row.directHours)}</TableCell>
+                        <TableCell numeric>{formatHours(row.indirectHours)}</TableCell>
+                        <TableCell numeric>
+                          {Number(row.overtimeHours) > 0 ? formatHours(row.overtimeHours) : ''}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Panel>
             ) : null}
           </div>
         </>
@@ -592,25 +654,30 @@ function PunchesPanel({
     setDraft({ ...draft, code: '', name: '', hours: '', overtime: '' });
   }
 
-  const targetWords = (row: PunchDTO): string => (row.jobNumber ? `${row.jobNumber} ${row.jobName ?? ''}` : row.reason ? (INDIRECT_REASON_LABELS[row.reason as IndirectReason] ?? row.reason) : 'Paid, not on any job');
+  const targetWords = (row: PunchDTO): string =>
+    row.jobNumber
+      ? `${row.jobNumber} ${row.jobName ?? ''}`
+      : row.reason
+        ? (INDIRECT_REASON_LABELS[row.reason as IndirectReason] ?? row.reason)
+        : 'Paid, not on any job';
   const removeButton = (row: PunchDTO) =>
     canLog && !row.locked ? (
-                      <IconButton
-                        label={`Remove the punch of ${row.employeeName ?? row.employeeCode} on ${shortDate(row.workDate)}`}
-                        icon={<Trash2 aria-hidden />}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          void remove.run({ ids: [row.id] }).then((gone) => {
-                            if (gone)
-                              toast.undo('Punch removed', {
-                                description: 'The hours of that day were added up again.',
-                                onUndo: async () => void (await restore.run({ ids: [row.id] })),
-                              });
-                          })
-                        }
-                      />
-                    ) : null;
+      <IconButton
+        label={`Remove the punch of ${row.employeeName ?? row.employeeCode} on ${shortDate(row.workDate)}`}
+        icon={<Trash2 aria-hidden />}
+        size="sm"
+        variant="ghost"
+        onClick={() =>
+          void remove.run({ ids: [row.id] }).then((gone) => {
+            if (gone)
+              toast.undo('Punch removed', {
+                description: 'The hours of that day were added up again.',
+                onUndo: async () => void (await restore.run({ ids: [row.id] })),
+              });
+          })
+        }
+      />
+    ) : null;
 
   return (
     <Panel
@@ -686,7 +753,11 @@ function PunchesPanel({
               onValueChange={(value) => setDraft({ ...draft, target: value === NO_TARGET ? '' : value })}
               options={[
                 { value: NO_TARGET, label: 'Paid, not on any job' },
-                ...INDIRECT_REASONS.map((reason) => ({ value: reason, label: INDIRECT_REASON_LABELS[reason], description: 'Not on a job' })),
+                ...INDIRECT_REASONS.map((reason) => ({
+                  value: reason,
+                  label: INDIRECT_REASON_LABELS[reason],
+                  description: 'Not on a job',
+                })),
                 ...(jobs.data ?? []).map((job) => ({ value: job.id, label: `${job.number} ${job.name}` })),
               ]}
               data-testid="punch-target"
@@ -700,7 +771,9 @@ function PunchesPanel({
               onValueChange={(value) => setDraft({ ...draft, classId: value === DEFAULT_CLASS ? '' : value })}
               options={[
                 { value: DEFAULT_CLASS, label: 'Default class' },
-                ...laborClasses.filter((item) => !item.archivedAt).map((item) => ({ value: item.id, label: item.name })),
+                ...laborClasses
+                  .filter((item) => !item.archivedAt)
+                  .map((item) => ({ value: item.id, label: item.name })),
               ]}
               data-testid="punch-class"
             />
@@ -753,88 +826,92 @@ function PunchesPanel({
         </p>
       ) : (
         <>
-        {/* Phones: one card per punch, so the hours and the remove button are on screen. */}
-        <ul className="mt-3 flex flex-col divide-y divide-border-subtle border-t border-border-subtle sm:hidden" aria-label="Time punches" data-testid="punch-cards">
-          {rows.map((row) => (
-            <li key={row.id} className="flex items-start gap-2 px-4 py-3" data-testid="punch-card">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-fg">
-                  {row.employeeName ?? row.employeeCode}
-                  {row.employeeName ? <span className="ml-1.5 text-xs font-normal text-fg-muted">{row.employeeCode}</span> : null}
-                </p>
-                <p className="truncate text-xs text-fg-muted">
-                  {shortDate(row.workDate)} · {targetWords(row)}
-                </p>
-                <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-                  <div>
-                    <dt className="text-xs text-fg-muted">Hours</dt>
-                    <dd className="font-medium text-fg">{formatHours(row.hours)}</dd>
-                  </div>
-                  {Number(row.overtimeHours) > 0 ? (
-                    <div>
-                      <dt className="text-xs text-fg-muted">Overtime</dt>
-                      <dd className="text-fg">{formatHours(row.overtimeHours)}</dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt className="text-xs text-fg-muted">Labor class</dt>
-                    <dd className="text-fg">{classById.get(row.laborClassId ?? '') ?? 'Default class'}</dd>
-                  </div>
-                  {sites.length > 1 ? (
-                    <div>
-                      <dt className="text-xs text-fg-muted">Site</dt>
-                      <dd className="text-fg">{sites.find((site) => site.id === row.siteId)?.name}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </div>
-              {removeButton(row)}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 hidden overflow-x-auto border-t border-border-subtle sm:block">
-          <Table className="min-w-[640px]">
-            <TableHead>
-              <TableRow className="hover:bg-transparent">
-                <TableHeaderCell>Day</TableHeaderCell>
-                <TableHeaderCell>Person</TableHeaderCell>
-                <TableHeaderCell>Job or reason</TableHeaderCell>
-                <TableHeaderCell>Labor class</TableHeaderCell>
-                <TableHeaderCell numeric>Hours</TableHeaderCell>
-                <TableHeaderCell numeric>Overtime</TableHeaderCell>
-                {sites.length > 1 ? <TableHeaderCell>Site</TableHeaderCell> : null}
-                <TableHeaderCell className="w-10">
-                  <span className="sr-only">Actions</span>
-                </TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id} data-testid="punch-row">
-                  <TableCell className="whitespace-nowrap">{shortDate(row.workDate)}</TableCell>
-                  <TableCell>
+          {/* Phones: one card per punch, so the hours and the remove button are on screen. */}
+          <ul
+            className="mt-3 flex flex-col divide-y divide-border-subtle border-t border-border-subtle sm:hidden"
+            aria-label="Time punches"
+            data-testid="punch-cards"
+          >
+            {rows.map((row) => (
+              <li key={row.id} className="flex items-start gap-2 px-4 py-3" data-testid="punch-card">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-fg">
                     {row.employeeName ?? row.employeeCode}
                     {row.employeeName ? (
-                      <span className="ml-1.5 text-xs text-fg-muted">{row.employeeCode}</span>
+                      <span className="ml-1.5 text-xs font-normal text-fg-muted">{row.employeeCode}</span>
                     ) : null}
-                  </TableCell>
-                  <TableCell className="max-w-[260px] truncate">
-                    {targetWords(row)}
-                  </TableCell>
-                  <TableCell>{classById.get(row.laborClassId ?? '') ?? 'Default class'}</TableCell>
-                  <TableCell numeric>{formatHours(row.hours)}</TableCell>
-                  <TableCell numeric>
-                    {Number(row.overtimeHours) > 0 ? formatHours(row.overtimeHours) : ''}
-                  </TableCell>
-                  {sites.length > 1 ? (
-                    <TableCell>{sites.find((site) => site.id === row.siteId)?.name}</TableCell>
-                  ) : null}
-                  <TableCell>{removeButton(row)}</TableCell>
+                  </p>
+                  <p className="truncate text-xs text-fg-muted">
+                    {shortDate(row.workDate)} · {targetWords(row)}
+                  </p>
+                  <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+                    <div>
+                      <dt className="text-xs text-fg-muted">Hours</dt>
+                      <dd className="font-medium text-fg">{formatHours(row.hours)}</dd>
+                    </div>
+                    {Number(row.overtimeHours) > 0 ? (
+                      <div>
+                        <dt className="text-xs text-fg-muted">Overtime</dt>
+                        <dd className="text-fg">{formatHours(row.overtimeHours)}</dd>
+                      </div>
+                    ) : null}
+                    <div>
+                      <dt className="text-xs text-fg-muted">Labor class</dt>
+                      <dd className="text-fg">{classById.get(row.laborClassId ?? '') ?? 'Default class'}</dd>
+                    </div>
+                    {sites.length > 1 ? (
+                      <div>
+                        <dt className="text-xs text-fg-muted">Site</dt>
+                        <dd className="text-fg">{sites.find((site) => site.id === row.siteId)?.name}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+                {removeButton(row)}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 hidden overflow-x-auto border-t border-border-subtle sm:block">
+            <Table className="min-w-[640px]">
+              <TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHeaderCell>Day</TableHeaderCell>
+                  <TableHeaderCell>Person</TableHeaderCell>
+                  <TableHeaderCell>Job or reason</TableHeaderCell>
+                  <TableHeaderCell>Labor class</TableHeaderCell>
+                  <TableHeaderCell numeric>Hours</TableHeaderCell>
+                  <TableHeaderCell numeric>Overtime</TableHeaderCell>
+                  {sites.length > 1 ? <TableHeaderCell>Site</TableHeaderCell> : null}
+                  <TableHeaderCell className="w-10">
+                    <span className="sr-only">Actions</span>
+                  </TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id} data-testid="punch-row">
+                    <TableCell className="whitespace-nowrap">{shortDate(row.workDate)}</TableCell>
+                    <TableCell>
+                      {row.employeeName ?? row.employeeCode}
+                      {row.employeeName ? (
+                        <span className="ml-1.5 text-xs text-fg-muted">{row.employeeCode}</span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="max-w-[260px] truncate">{targetWords(row)}</TableCell>
+                    <TableCell>{classById.get(row.laborClassId ?? '') ?? 'Default class'}</TableCell>
+                    <TableCell numeric>{formatHours(row.hours)}</TableCell>
+                    <TableCell numeric>
+                      {Number(row.overtimeHours) > 0 ? formatHours(row.overtimeHours) : ''}
+                    </TableCell>
+                    {sites.length > 1 ? (
+                      <TableCell>{sites.find((site) => site.id === row.siteId)?.name}</TableCell>
+                    ) : null}
+                    <TableCell>{removeButton(row)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </>
       )}
     </Panel>

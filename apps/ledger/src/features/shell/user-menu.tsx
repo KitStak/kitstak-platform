@@ -31,11 +31,14 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Account menu"
         data-testid="user-menu"
-        className={cn('inline-flex size-8 items-center justify-center rounded-full', 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus')}
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-full',
+          'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        )}
       >
-        <Avatar name={user.name || user.email} src={user.image} size="sm" />
+        <Avatar name={user.name || user.email} src={user.image} size="sm" decorative />
+        <span className="sr-only">Account menu for {user.name || user.email}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <div className="px-2.5 py-2">
@@ -50,7 +53,10 @@ export function UserMenu() {
           Keyboard shortcuts
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           All KitStak apps
         </DropdownMenuItem>
         {can('settings:manage') ? (

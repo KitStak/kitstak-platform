@@ -62,6 +62,8 @@ export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<Wm
     .orderBy(asc(member.createdAt));
   const choices: WmsOrgChoice[] = [];
   for (const r of rows) {
+    // A switched off member (CRM "Deactivate", role `deactivated:<role>`) has no seat here.
+    if (r.memberRole.startsWith('deactivated:')) continue;
     // The platform org owns `wms` even before its registry row exists (fresh dev/test DBs).
     const registered =
       r.status === 'active' && r.schemaName && isWmsSchemaName(r.schemaName) ? r.schemaName : null;
@@ -86,7 +88,20 @@ export const openableOrgs = (choices: readonly WmsOrgChoice[]): WmsOrgChoice[] =
   choices.filter((c) => c.entitled && c.schemaName !== null);
 
 /**
- * Orgs in the order a request should try them: cookie pick, then active org, then the
+ * The orgs a request may open. The session's active org (picked in the Portal or any app's
+ * switcher) is authoritative: when the user is a member of it, only that org is in play, so the
+ * WMS never quietly opens another org's warehouse. With no active org (or one they left), all.
+ */
+export function scopeToActiveOrg(
+  choices: readonly WmsOrgChoice[],
+  activeOrgId: string | null | undefined,
+): WmsOrgChoice[] {
+  const active = activeOrgId ? choices.find((c) => c.orgId === activeOrgId) : undefined;
+  return active ? [active] : [...choices];
+}
+
+/**
+ * Orgs in the order a request should try them: active org, then cookie pick, then the
  * platform org, then membership order — openable orgs first, then provisioned but
  * unentitled ones (the entitlement gate then shows the locked page, not "no warehouse").
  * Session resolution walks this list until the user has an active profile in one.
@@ -97,7 +112,13 @@ export function rankWmsOrgs(
 ): WmsOrgChoice[] {
   const rank = (pool: readonly WmsOrgChoice[]): WmsOrgChoice[] => {
     const score = (c: WmsOrgChoice): number =>
-      c.orgId === prefs.cookieOrgId ? 0 : c.orgId === prefs.activeOrgId ? 1 : c.schemaName === WMS_PLATFORM_SCHEMA ? 2 : 3;
+      c.orgId === prefs.activeOrgId
+        ? 0
+        : c.orgId === prefs.cookieOrgId
+          ? 1
+          : c.schemaName === WMS_PLATFORM_SCHEMA
+            ? 2
+            : 3;
     return [...pool].sort((a, b) => score(a) - score(b)); // stable: membership order within a tier
   };
   const open = openableOrgs(choices);
@@ -122,7 +143,10 @@ export const setupCandidates = (choices: readonly WmsOrgChoice[]): WmsOrgChoice[
 
 /** True when a `core.member.role` string is the billing only role and nothing else. */
 export function isBillingOnlyMemberRole(memberRole: string | null): boolean {
-  const parts = (memberRole ?? '').split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const parts = (memberRole ?? '')
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
   return parts.length > 0 && parts.every((part) => part === 'billing');
 }
 
@@ -132,7 +156,10 @@ export function isBillingOnlyMemberRole(memberRole: string | null): boolean {
  * Billing. It answers when every organization of theirs is billing only, or when the one they
  * last worked in (`preferred`: the switcher cookie, then the active organization) is.
  */
-export function billingOnlyOrg(choices: readonly WmsOrgChoice[], preferred: readonly (string | null)[]): WmsOrgChoice | null {
+export function billingOnlyOrg(
+  choices: readonly WmsOrgChoice[],
+  preferred: readonly (string | null)[],
+): WmsOrgChoice | null {
   const billing = choices.filter((choice) => isBillingOnlyMemberRole(choice.memberRole));
   if (billing.length === 0) return null;
   const asked = billing.find((choice) => preferred.includes(choice.orgId));
@@ -155,7 +182,10 @@ export async function registerPlatformTenant(db: AppDb, orgId: string): Promise<
  */
 export async function orgIdForDb(db: AppDb): Promise<string | null> {
   const schemaName = assertWmsSchemaName(await currentWmsSchema(db));
-  const exists = await dbGet<{ ok: boolean }>(db, sql`SELECT to_regclass('core.wms_tenants') IS NOT NULL AS ok`);
+  const exists = await dbGet<{ ok: boolean }>(
+    db,
+    sql`SELECT to_regclass('core.wms_tenants') IS NOT NULL AS ok`,
+  );
   if (!exists?.ok) return null;
   const row = (
     await db

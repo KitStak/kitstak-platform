@@ -29,13 +29,12 @@ export default function SecurityPage() {
         <JsonLd data={breadcrumbLd([{ name: 'Security', path: ROUTES.security }])} />
         <section className={styles.hero} aria-labelledby="security-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Security</p>
             <h1 id="security-heading" className={styles.heroTitle}>
               Your orders, stock and customers, kept safe.
             </h1>
             <p className={styles.heroLead}>
-              KitStak holds the records your business runs on. Here is how we protect them, in plain words.
-              Everything on this page is how the apps work today.
+              KitStak holds the information your business runs on. Here is how we protect them, in plain
+              words. Everything on this page is how the apps work today.
             </p>
             <p className={styles.meta}>
               {SECURITY_GROUPS.map((group) => (

@@ -31,6 +31,7 @@ export const STATUS_META: Readonly<
 
 const ACTION_LABELS: Readonly<Record<string, string>> = {
   notify: 'Sent a notification',
+  send_email: 'Sent an email',
   set_status: 'Changed a status',
   set_column: 'Set a column',
   clear_column: 'Cleared a column',
@@ -63,18 +64,19 @@ function userNames(ids: readonly string[], context: BuilderContext): string {
 }
 
 /** Cell value → inline display (status pill, people names, date, text); null when unknown shape. */
-function cellDisplay(columnKey: string | undefined, value: unknown, context: BuilderContext): ReactNode | null {
+function cellDisplay(
+  columnKey: string | undefined,
+  value: unknown,
+  context: BuilderContext,
+): ReactNode | null {
   const column = columnKey ? context.columns.find((entry) => entry.key === columnKey) : undefined;
-  if (value === undefined || value === null || value === '') return <span className="text-fg-muted">Empty</span>;
+  if (value === undefined || value === null || value === '')
+    return <span className="text-fg-muted">Empty</span>;
   if (column?.type === 'status' && typeof (value as { labelId?: unknown }).labelId === 'string') {
     const found = createResolver(context).label(column.key, (value as { labelId: string }).labelId);
     return found ? (
       // Subtle tone (label-tinted background, AA label text) so every palette color stays readable.
-      <StatusPill
-        label={found.name}
-        color={toLabelColor(found.color)}
-        className="min-w-0 align-middle"
-      />
+      <StatusPill label={found.name} color={toLabelColor(found.color)} className="min-w-0 align-middle" />
     ) : (
       <span className="text-fg-muted">Deleted label</span>
     );
@@ -84,7 +86,8 @@ function cellDisplay(columnKey: string | undefined, value: unknown, context: Bui
     return ids.length ? userNames(ids, context) : 'Nobody';
   }
   if (typeof (value as { date?: unknown }).date === 'string') return (value as { date: string }).date;
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+    return String(value);
   if (typeof (value as { text?: unknown }).text === 'string') return (value as { text: string }).text;
   if (typeof (value as { number?: unknown }).number === 'number')
     return String((value as { number: number }).number);
@@ -119,12 +122,22 @@ function Strong({ children }: { readonly children: ReactNode }) {
 }
 
 /** "Set Stage to [Won]", "Assigned Maya Chen to Owner", "Moved to Closed won"… */
-export function OutcomeLine({ outcome, context }: { readonly outcome: Outcome; readonly context: BuilderContext }) {
+export function OutcomeLine({
+  outcome,
+  context,
+}: {
+  readonly outcome: Outcome;
+  readonly context: BuilderContext;
+}) {
   const detail = outcome.detail ?? {};
   const term = context.term.toLowerCase();
   const columnKey = typeof detail.columnKey === 'string' ? detail.columnKey : undefined;
   const column = columnKey ? context.columns.find((entry) => entry.key === columnKey) : undefined;
-  const columnName = column ? <Strong>{column.title}</Strong> : columnKey ? <Strong>a deleted column</Strong> : null;
+  const columnName = column ? (
+    <Strong>{column.title}</Strong>
+  ) : columnKey ? (
+    <Strong>a deleted column</Strong>
+  ) : null;
   switch (outcome.type) {
     case 'set_status':
       if (columnName && typeof detail.labelId === 'string')
@@ -186,6 +199,17 @@ export function OutcomeLine({ outcome, context }: { readonly outcome: Outcome; r
         </>
       );
     }
+    case 'send_email': {
+      const count = typeof detail.emailed === 'number' ? detail.emailed : null;
+      if (count === null) break;
+      return count === 0 ? (
+        <>Nobody to email (the recipients list was empty)</>
+      ) : (
+        <>
+          Emailed <Strong>{count === 1 ? '1 person' : `${count} people`}</Strong>
+        </>
+      );
+    }
     case 'create_item': {
       const board = context.boards.find((entry) => entry.id === detail.boardId);
       return (
@@ -214,6 +238,8 @@ function triggerText(type: string | undefined, columnTitle: string | undefined, 
       return `The ${term} moved to another group`;
     case 'date_arrived':
       return 'A date arrived';
+    case 'account_past_due':
+      return `The ${term} is past due in Ledger`;
     default:
       return 'Trigger event';
   }
@@ -248,12 +274,13 @@ export function RunDrawer({
   const retry = useRetryRun(context.boardId);
   const explained = explainRunError(run?.error ?? null);
   const event = run?.triggerEvent as
-    | { before?: unknown; after?: unknown; type?: string; columnKey?: string }
-    | undefined;
+    { before?: unknown; after?: unknown; type?: string; columnKey?: string } | undefined;
   const outcomes = ((run?.result as { actions?: Outcome[] } | null)?.actions ?? []).filter(
     (entry) => typeof entry?.type === 'string',
   );
-  const column = event?.columnKey ? context.columns.find((entry) => entry.key === event.columnKey) : undefined;
+  const column = event?.columnKey
+    ? context.columns.find((entry) => entry.key === event.columnKey)
+    : undefined;
   const term = context.term.toLowerCase();
   const sentence = automation ? draftParts(draftFromAutomation(automation), createResolver(context)) : null;
 
@@ -324,9 +351,19 @@ export function RunDrawer({
                 <p className="text-sm text-fg">{triggerText(event?.type, column?.title, term)}</p>
                 {'before' in (event ?? {}) || 'after' in (event ?? {}) ? (
                   <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
-                    <FriendlyValue label="Before" value={event?.before} context={context} columnKey={event?.columnKey} />
+                    <FriendlyValue
+                      label="Before"
+                      value={event?.before}
+                      context={context}
+                      columnKey={event?.columnKey}
+                    />
                     <ArrowRight aria-hidden className="mt-8 hidden size-4 shrink-0 text-icon sm:block" />
-                    <FriendlyValue label="After" value={event?.after} context={context} columnKey={event?.columnKey} />
+                    <FriendlyValue
+                      label="After"
+                      value={event?.after}
+                      context={context}
+                      columnKey={event?.columnKey}
+                    />
                   </div>
                 ) : null}
               </section>

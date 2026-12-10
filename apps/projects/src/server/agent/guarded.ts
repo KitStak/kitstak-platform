@@ -21,7 +21,10 @@ import { sanitizeRichText } from '@/server/sanitize';
  */
 function assertFillsOnly(current: string | null, next: string | null | undefined): void {
   if (next === undefined || !current?.trim() || next === current) return;
-  throw new DomainError('FORBIDDEN', 'An API token cannot replace a description that is already there. Add a comment, or change it in Projects.');
+  throw new DomainError(
+    'FORBIDDEN',
+    'An API token cannot replace a description that is already there. Add a comment, or change it in Projects.',
+  );
 }
 
 export const guardedUpdateTask = operation(updateTaskOperation.schema, async (data, ctx) => {
@@ -40,7 +43,16 @@ export const guardedUpdateProgram = operation(updateProgramOperation.schema, asy
   const { program } = await requireProgram(ctx, data.key, 'project:update');
   assertFillsOnly(program.description, data.patch.description);
   const { description } = data.patch;
-  return updateProgramOperation.run({ ...data, patch: { ...data.patch, ...(description !== undefined && { description: sanitizeRichText(description) }) } }, ctx);
+  return updateProgramOperation.run(
+    {
+      ...data,
+      patch: {
+        ...data.patch,
+        ...(description !== undefined && { description: sanitizeRichText(description) }),
+      },
+    },
+    ctx,
+  );
 });
 
 type LinkSide = { readonly type: string; readonly id: string };
@@ -50,7 +62,8 @@ async function assertCanOpen(ctx: DomainContext, side: LinkSide): Promise<void> 
   if (!side.type.startsWith('pm_')) return;
   if (side.type === 'pm_program') await requireProgram(ctx, { id: side.id }, 'project:update');
   else if (side.type === 'pm_project') await requireProject(ctx, { id: side.id }, 'project:update');
-  else if (side.type === 'pm_task' || side.type === 'pm_build') await requireTask(ctx, side.id, 'task:update');
+  else if (side.type === 'pm_task' || side.type === 'pm_build')
+    await requireTask(ctx, side.id, 'task:update');
   else throw new DomainError('FORBIDDEN', 'An API token cannot link a variant. Do that in Projects.');
 }
 

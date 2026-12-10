@@ -13,11 +13,11 @@ Money out has four buckets: labor, materials, other costs and time not on a job.
 
 ## Where a cost can sit
 
-| Level | Example | Where it counts |
-| --- | --- | --- |
-| A job | Freight in for one job. | In that job's cost and profit. |
-| A client, no job | Storage or a shared pallet run for one client. | In the client's profit and cost to serve, not in any job. |
-| The whole company | Rent, utilities, equipment, salaried staff, insurance. | Only in company profit, as your real overhead. |
+| Level             | Example                                                | Where it counts                                           |
+| ----------------- | ------------------------------------------------------ | --------------------------------------------------------- |
+| A job             | Freight in for one job.                                | In that job's cost and profit.                            |
+| A client, no job  | Storage or a shared pallet run for one client.         | In the client's profit and cost to serve, not in any job. |
+| The whole company | Rent, utilities, equipment, salaried staff, insurance. | Only in company profit, as your real overhead.            |
 
 Put each cost in one place only. A supervisor's pay goes either in overhead per hour or in company costs, never both.
 
@@ -39,15 +39,15 @@ You can also start from the job's **Overview** with **Add a cost**.
 
 ## The columns
 
-| Column | What it holds |
-| --- | --- |
-| **Date** | The day of the cost. |
-| **For** | A job, a client, or **The whole company**. |
-| **What for** | **Freight**, **Packaging**, **Equipment**, **Outside help**, **Rework**, **Supplies**, **Storage**, **Rent**, **Utilities**, **Salaried staff**, **Insurance** or **Other**. |
-| **Paid to** | Who was paid. |
-| **Reference** | A bill number. |
-| **Note** | Anything worth knowing. |
-| **Amount** | In dollars. Use a minus sign for a credit, like a vendor refund. It cannot be zero. |
+| Column        | What it holds                                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Date**      | The day of the cost.                                                                                                                                                         |
+| **For**       | A job, a client, or **The whole company**.                                                                                                                                   |
+| **What for**  | **Freight**, **Packaging**, **Equipment**, **Outside help**, **Rework**, **Supplies**, **Storage**, **Rent**, **Utilities**, **Salaried staff**, **Insurance** or **Other**. |
+| **Paid to**   | Who was paid.                                                                                                                                                                |
+| **Reference** | A bill number.                                                                                                                                                               |
+| **Note**      | Anything worth knowing.                                                                                                                                                      |
+| **Amount**    | In dollars. Use a minus sign for a credit, like a vendor refund. It cannot be zero.                                                                                          |
 
 Cells edit in place and every change has an undo. The list total adds every row, and a credit takes away from it.
 

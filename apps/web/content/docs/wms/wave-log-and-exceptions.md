@@ -17,54 +17,54 @@ Every wave run leaves a record. The **Wave log report** shows one row per run wi
 1. Go to **Reports > Wave log report**.
 2. Search by wave number, or filter by **Rule set**, **Run date**, **Status**, **Warehouse** or **Run by**.
 
-| Column | What it shows |
-| --- | --- |
-| **Rule set** | The wave rule that ran. |
-| **Wave no** | Select it to see the wave's jobs. |
-| **Wave status** | The run status. |
-| **Message** | Why a failed wave failed. |
-| **Run date** | When the wave ran. |
-| **# met** | Orders that met the rule set criteria. |
-| **# allocated** | Orders allocated. |
-| **# shortage** | Orders left short. |
+| Column           | What it shows                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| **Rule set**     | The wave rule that ran.                                                                 |
+| **Wave no**      | Select it to see the wave's jobs.                                                       |
+| **Wave status**  | The run status.                                                                         |
+| **Message**      | Why a failed wave failed.                                                               |
+| **Run date**     | When the wave ran.                                                                      |
+| **# met**        | Orders that met the rule set criteria.                                                  |
+| **# allocated**  | Orders allocated.                                                                       |
+| **# shortage**   | Orders left short.                                                                      |
 | **# eliminated** | Orders no job type matched. # met equals # allocated plus # shortage plus # eliminated. |
-| **# jobs** | Jobs created. |
-| **# merged** | Merged orders created, for order merge waves. |
-| **Run by** | The user, or "Integration" for scheduled runs. |
+| **# jobs**       | Jobs created.                                                                           |
+| **# merged**     | Merged orders created, for order merge waves.                                           |
+| **Run by**       | The user, or "Integration" for scheduled runs.                                          |
 
 ## Wave statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Pending** | The wave is queued. |
+| Status                                                                     | Meaning                                                     |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Pending**                                                                | The wave is queued.                                         |
 | **Preparing For Optimization**, **Optimizing**, **Optimization Completed** | AI job waves only, while the jobs are regrouped and routed. |
-| **Started** and **In Progress** | The wave is running. |
-| **Completed** | The wave finished. |
-| **Failed** | The wave stopped. See **Message**. |
+| **Started** and **In Progress**                                            | The wave is running.                                        |
+| **Completed**                                                              | The wave finished.                                          |
+| **Failed**                                                                 | The wave stopped. See **Message**.                          |
 
 ## Read Allocation exceptions
 
 1. Go to **Reports > Allocation exceptions**.
 2. Search by wave number, or filter by order, client, warehouse or run date.
 
-| Column | What it shows |
-| --- | --- |
-| **Order code** | The order that was not allocated. |
-| **Wave no** | The wave ID, or "Manual Allocation" when allocated from the order screens. |
-| **Explanation** | Why the order was not allocated or put into a job. |
-| **Shortage SKU** | The SKU that could not be allocated. |
-| **Inventory UOM qty** | Free stock found for the SKU when the wave ran. |
-| **Order line qty (UOM)** | Quantity the order line asked for. |
-| **Wave rule set name** and **Allocation algorithm rule name** | The rule set and the algorithm rule that applied. |
-| **Allocation algorithm** | The algorithm used. |
-| **Is rollbacked?** | The allocation was rolled back after the wave. |
+| Column                                                        | What it shows                                                              |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Order code**                                                | The order that was not allocated.                                          |
+| **Wave no**                                                   | The wave ID, or "Manual Allocation" when allocated from the order screens. |
+| **Explanation**                                               | Why the order was not allocated or put into a job.                         |
+| **Shortage SKU**                                              | The SKU that could not be allocated.                                       |
+| **Inventory UOM qty**                                         | Free stock found for the SKU when the wave ran.                            |
+| **Order line qty (UOM)**                                      | Quantity the order line asked for.                                         |
+| **Wave rule set name** and **Allocation algorithm rule name** | The rule set and the algorithm rule that applied.                          |
+| **Allocation algorithm**                                      | The algorithm used.                                                        |
+| **Is rollbacked?**                                            | The allocation was rolled back after the wave.                             |
 
 Common explanations:
 
-| Explanation | What to do |
-| --- | --- |
-| **Shortage** | Not enough eligible stock. Receive or move stock, then retry. |
-| **Order bypassed: All items are currently out of stock** | Nothing was allocated. Wait for stock. |
+| Explanation                                                   | What to do                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Shortage**                                                  | Not enough eligible stock. Receive or move stock, then retry.                             |
+| **Order bypassed: All items are currently out of stock**      | Nothing was allocated. Wait for stock.                                                    |
 | **Eliminated by** followed by rule names and **Condition(s)** | The named conditions excluded the order. Check those rules in the algorithm or job types. |
 
 ## Retry allocation

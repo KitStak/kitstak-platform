@@ -13,7 +13,16 @@ export const MAX_SHIFT_MINUTES = 24 * 60;
 /** Weekly scheduled minutes that warn when no labor rule says otherwise (40 hours). */
 export const DEFAULT_WEEKLY_LIMIT_MINUTES = 2400;
 
-export const WARNING_KINDS = ['overlap', 'over_hours', 'not_active', 'not_started', 'ended', 'not_cleared', 'time_off'] as const;
+export const WARNING_KINDS = [
+  'overlap',
+  'over_hours',
+  'not_active',
+  'not_started',
+  'ended',
+  'not_cleared',
+  'time_off',
+  'unavailable',
+] as const;
 export type WarningKind = (typeof WARNING_KINDS)[number];
 
 export interface ScheduleWarning {
@@ -25,7 +34,11 @@ export interface ScheduleWarning {
  * Warnings that need a typed reason before the person is put on the shift anyway (SPEC 4.10:
  * certifications and skills arrive in Phase 6, time off in Phase 5; the hook is wired now).
  */
-export const NEEDS_REASON: ReadonlySet<WarningKind> = new Set<WarningKind>(['not_cleared', 'time_off']);
+export const NEEDS_REASON: ReadonlySet<WarningKind> = new Set<WarningKind>([
+  'not_cleared',
+  'time_off',
+  'unavailable',
+]);
 
 export function needsReason(warnings: readonly ScheduleWarning[]): boolean {
   return warnings.some((warning) => NEEDS_REASON.has(warning.kind));
@@ -42,12 +55,20 @@ export interface ShiftTimes {
 }
 
 /** A template's start and end on a work date, in the site zone. An end at or before the start is the next day. */
-export function shiftTimes(workDate: string, startTime: string, endTime: string, timeZone: string): ShiftTimes {
+export function shiftTimes(
+  workDate: string,
+  startTime: string,
+  endTime: string,
+  timeZone: string,
+): ShiftTimes {
   const start = parseClock(startTime);
   const end = parseClock(endTime);
   if (start === null || end === null) throw new Error('A shift needs a start and an end time.');
   const endDate = end <= start ? addDays(workDate, 1) : workDate;
-  return { startAt: zonedToUtc(workDate, startTime, timeZone), endAt: zonedToUtc(endDate, endTime, timeZone) };
+  return {
+    startAt: zonedToUtc(workDate, startTime, timeZone),
+    endAt: zonedToUtc(endDate, endTime, timeZone),
+  };
 }
 
 /** Minutes between two instants. */
@@ -78,7 +99,9 @@ export function openSlots(headcount: number, assigned: number): number {
 /** The template days that fall in a week, as dates. */
 export function templateDates(weekStart: string, weekdays: readonly number[]): string[] {
   const days = new Set(weekdays);
-  return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)).filter((date) => days.has(weekdayOf(date)));
+  return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)).filter((date) =>
+    days.has(weekdayOf(date)),
+  );
 }
 
 /** What the warnings need to know about the person. */
@@ -107,20 +130,32 @@ export interface WarningInput {
   readonly clearance?: readonly ScheduleWarning[];
   /** Approved time off on the date (Phase 5). Empty until then. */
   readonly timeOff?: readonly ScheduleWarning[];
+  /** Outside the hours the person said they can work (polish round 3). */
+  readonly availability?: readonly ScheduleWarning[];
 }
 
 /** Every warning for putting a person on a shift (SPEC 6.1: time off, over 40 hours, overlapping, not cleared, ended person). */
 export function assignmentWarnings(input: WarningInput): ScheduleWarning[] {
   const out: ScheduleWarning[] = [];
   const { target, person } = input;
-  if (person.status === 'ended' || (person.endDate && person.endDate < target.workDate)) out.push({ kind: 'ended', text: 'This person has ended by this date.' });
+  if (person.status === 'ended' || (person.endDate && person.endDate < target.workDate))
+    out.push({ kind: 'ended', text: 'This person has ended by this date.' });
   else if (person.status === 'on_leave') out.push({ kind: 'not_active', text: 'This person is on leave.' });
-  if (person.startDate && person.startDate > target.workDate) out.push({ kind: 'not_started', text: 'This person has not started by this date.' });
-  if (input.others.some((other) => overlaps(other, target))) out.push({ kind: 'overlap', text: 'This shift overlaps another shift for this person.' });
+  if (person.startDate && person.startDate > target.workDate)
+    out.push({ kind: 'not_started', text: 'This person has not started by this date.' });
+  if (input.others.some((other) => overlaps(other, target)))
+    out.push({ kind: 'overlap', text: 'This shift overlaps another shift for this person.' });
   const limit = input.weeklyLimitMinutes ?? DEFAULT_WEEKLY_LIMIT_MINUTES;
-  const week = [...input.others.filter((other) => other.inWeek), target].reduce((sum, shift) => sum + paidMinutes(shift.startAt, shift.endAt, shift.unpaidBreakMinutes), 0);
-  if (week > limit) out.push({ kind: 'over_hours', text: `Over ${hoursLabel(limit).replace(/\.00$/, '')} hours this week (${hoursLabel(week)} scheduled).` });
-  out.push(...(input.clearance ?? []), ...(input.timeOff ?? []));
+  const week = [...input.others.filter((other) => other.inWeek), target].reduce(
+    (sum, shift) => sum + paidMinutes(shift.startAt, shift.endAt, shift.unpaidBreakMinutes),
+    0,
+  );
+  if (week > limit)
+    out.push({
+      kind: 'over_hours',
+      text: `Over ${hoursLabel(limit).replace(/\.00$/, '')} hours this week (${hoursLabel(week)} scheduled).`,
+    });
+  out.push(...(input.clearance ?? []), ...(input.timeOff ?? []), ...(input.availability ?? []));
   return out;
 }
 
@@ -154,7 +189,9 @@ export function shiftsHash(shifts: readonly SnapshotShift[]): string {
 }
 
 /** Per person id, the hash of what they would be sent now. People with no shifts are left out. */
-export function buildSnapshot(byPerson: ReadonlyMap<string, readonly SnapshotShift[]>): Record<string, string> {
+export function buildSnapshot(
+  byPerson: ReadonlyMap<string, readonly SnapshotShift[]>,
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [personId, shifts] of byPerson) if (shifts.length > 0) out[personId] = shiftsHash(shifts);
   return out;
@@ -164,10 +201,14 @@ export function buildSnapshot(byPerson: ReadonlyMap<string, readonly SnapshotShi
  * The people a publish must tell: their shifts were added, changed or taken away since the last
  * publish. An unchanged week tells nobody, which is what makes notices go once per publish.
  */
-export function changedPeople(previous: Readonly<Record<string, string>>, next: Readonly<Record<string, string>>): { readonly changed: string[]; readonly removed: string[] } {
+export function changedPeople(
+  previous: Readonly<Record<string, string>>,
+  next: Readonly<Record<string, string>>,
+): { readonly changed: string[]; readonly removed: string[] } {
   const changed: string[] = [];
   const removed: string[] = [];
-  for (const [personId, hash] of Object.entries(next)) if (previous[personId] !== hash) changed.push(personId);
+  for (const [personId, hash] of Object.entries(next))
+    if (previous[personId] !== hash) changed.push(personId);
   for (const personId of Object.keys(previous)) if (!(personId in next)) removed.push(personId);
   return { changed: changed.sort(), removed: removed.sort() };
 }
@@ -179,7 +220,11 @@ export type RequestKind = (typeof REQUEST_KINDS)[number];
 export const REQUEST_STATUSES = ['pending', 'approved', 'declined', 'cancelled', 'expired'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
-export const REQUEST_LABELS: Readonly<Record<RequestKind, string>> = { pickup: 'Pick up', swap: 'Swap', drop: 'Drop' };
+export const REQUEST_LABELS: Readonly<Record<RequestKind, string>> = {
+  pickup: 'Pick up',
+  swap: 'Swap',
+  drop: 'Drop',
+};
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatus, string>> = {
   pending: 'Waiting',
   approved: 'Approved',

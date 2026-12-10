@@ -39,25 +39,25 @@ Instead of picking from the list, scan a printer's label into **Scan a printer l
 
 ## How the agent works
 
-| Topic | Detail |
-| --- | --- |
-| Address | Listens on `127.0.0.1:9101` only, so nothing outside the workstation can reach it. |
-| Who may print | Accepts requests only from the KitStak site it was downloaded from. Add more with `--origin`. |
-| Port | Change it with `--port`. |
-| ZPL to a network printer | Sent over a raw socket to the IP address, port 9100 by default. |
-| ZPL or PDF to a named printer | Sent through the operating system spooler: `lp` on macOS and Linux, PowerShell on Windows. |
-| Printer list | Read from the operating system, so installed printers show in the popover. |
+| Topic                         | Detail                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| Address                       | Listens on `127.0.0.1:9101` only, so nothing outside the workstation can reach it.            |
+| Who may print                 | Accepts requests only from the KitStak site it was downloaded from. Add more with `--origin`. |
+| Port                          | Change it with `--port`.                                                                      |
+| ZPL to a network printer      | Sent over a raw socket to the IP address, port 9100 by default.                               |
+| ZPL or PDF to a named printer | Sent through the operating system spooler: `lp` on macOS and Linux, PowerShell on Windows.    |
+| Printer list                  | Read from the operating system, so installed printers show in the popover.                    |
 
 > **Tip:** Zebra printers work best with ZPL label templates. Network Zebras can be entered as IP and port 9100; other printers use their operating system name.
 
 ## Troubleshooting
 
-| Symptom | What to check |
-| --- | --- |
-| **Direct Print agent not connected** | The agent window is open and **Check for agent** was selected on the same workstation. |
-| **Test label failed: the Direct Print agent stopped answering.** | The agent window was closed. Start it again. |
-| The printer did not answer | The IP address and port, and that the printer is on the network. |
-| Printouts open in the browser | The agent isn't running. Printing still works through the print dialog. |
+| Symptom                                                          | What to check                                                                          |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Direct Print agent not connected**                             | The agent window is open and **Check for agent** was selected on the same workstation. |
+| **Test label failed: the Direct Print agent stopped answering.** | The agent window was closed. Start it again.                                           |
+| The printer did not answer                                       | The IP address and port, and that the printer is on the network.                       |
+| Printouts open in the browser                                    | The agent isn't running. Printing still works through the print dialog.                |
 
 ## Related
 

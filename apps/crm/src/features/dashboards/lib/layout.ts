@@ -29,7 +29,11 @@ export function collides(a: GridItem, b: GridItem): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-export function clampItem(item: GridItem, limits: SizeLimits = { minW: 1, minH: 1 }, cols: number = GRID_COLUMNS): GridItem {
+export function clampItem(
+  item: GridItem,
+  limits: SizeLimits = { minW: 1, minH: 1 },
+  cols: number = GRID_COLUMNS,
+): GridItem {
   const w = Math.min(Math.max(Math.round(item.w), Math.min(limits.minW, cols)), cols);
   const h = Math.min(Math.max(Math.round(item.h), limits.minH), limits.maxH ?? 48);
   const x = Math.min(Math.max(Math.round(item.x), 0), cols - w);
@@ -68,7 +72,13 @@ export function compact(layout: readonly GridItem[], cols: number = GRID_COLUMNS
  * Move `id` to (x, y) and re-pack. Items are ordered by vertical centre; the moved item wins
  * ties when moving up and yields when moving down.
  */
-export function moveItem(layout: readonly GridItem[], id: string, x: number, y: number, cols: number = GRID_COLUMNS): GridItem[] {
+export function moveItem(
+  layout: readonly GridItem[],
+  id: string,
+  x: number,
+  y: number,
+  cols: number = GRID_COLUMNS,
+): GridItem[] {
   const current = layout.find((item) => item.id === id);
   if (!current) return compact(layout, cols);
   const moved = clampItem({ ...current, x, y }, undefined, cols);
@@ -76,10 +86,20 @@ export function moveItem(layout: readonly GridItem[], id: string, x: number, y: 
   // dragged card falling below its neighbour).
   const blockers = layout.filter((item) => item.id !== id && collides(moved, item));
   const target = blockers[0];
-  if (blockers.length === 1 && target && target.w === current.w && target.h === current.h && target.y === moved.y) {
+  if (
+    blockers.length === 1 &&
+    target &&
+    target.w === current.w &&
+    target.h === current.h &&
+    target.y === moved.y
+  ) {
     return compact(
       layout.map((item) =>
-        item.id === id ? { ...moved, x: target.x, y: target.y } : item.id === target.id ? { ...target, x: current.x, y: current.y } : item,
+        item.id === id
+          ? { ...moved, x: target.x, y: target.y }
+          : item.id === target.id
+            ? { ...target, x: current.x, y: current.y }
+            : item,
       ),
       cols,
     );
@@ -109,7 +129,9 @@ export function resizeItem(
   cols: number = GRID_COLUMNS,
 ): GridItem[] {
   const ordered = [...layout]
-    .map((item) => (item.id === id ? clampItem({ ...item, w, h }, limits, cols) : clampItem(item, undefined, cols)))
+    .map((item) =>
+      item.id === id ? clampItem({ ...item, w, h }, limits, cols) : clampItem(item, undefined, cols),
+    )
     .sort((a, b) => a.y - b.y || (a.id === id ? -1 : b.id === id ? 1 : a.x - b.x));
   return pack(ordered);
 }
@@ -135,7 +157,13 @@ export function layoutHeight(layout: readonly GridItem[]): number {
 export function changedItems(before: readonly GridItem[], after: readonly GridItem[]): GridItem[] {
   return after.filter((item) => {
     const previous = before.find((entry) => entry.id === item.id);
-    return !previous || previous.x !== item.x || previous.y !== item.y || previous.w !== item.w || previous.h !== item.h;
+    return (
+      !previous ||
+      previous.x !== item.x ||
+      previous.y !== item.y ||
+      previous.w !== item.w ||
+      previous.h !== item.h
+    );
   });
 }
 
@@ -155,13 +183,23 @@ export function toPixels(
 }
 
 /** Grid cell nearest to a pixel offset. */
-export function toCell(left: number, top: number, width: number, cols: number = GRID_COLUMNS): { x: number; y: number } {
+export function toCell(
+  left: number,
+  top: number,
+  width: number,
+  cols: number = GRID_COLUMNS,
+): { x: number; y: number } {
   const colWidth = (width - GRID_GAP * (cols - 1)) / cols;
   return { x: Math.round(left / (colWidth + GRID_GAP)), y: Math.round(top / (ROW_HEIGHT + GRID_GAP)) };
 }
 
 /** Grid size nearest to a pixel size. */
-export function toSpan(widthPx: number, heightPx: number, width: number, cols: number = GRID_COLUMNS): { w: number; h: number } {
+export function toSpan(
+  widthPx: number,
+  heightPx: number,
+  width: number,
+  cols: number = GRID_COLUMNS,
+): { w: number; h: number } {
   const colWidth = (width - GRID_GAP * (cols - 1)) / cols;
   return {
     w: Math.max(1, Math.round((widthPx + GRID_GAP) / (colWidth + GRID_GAP))),
@@ -184,7 +222,11 @@ export function remapLayout(layout: readonly GridItem[], cols: number): GridItem
   if (cols >= GRID_COLUMNS) return compact(layout);
   const ratio = GRID_COLUMNS / cols;
   return compact(
-    layout.map((item) => ({ ...item, x: Math.floor(item.x / ratio), w: Math.max(1, Math.ceil(item.w / ratio)) })),
+    layout.map((item) => ({
+      ...item,
+      x: Math.floor(item.x / ratio),
+      w: Math.max(1, Math.ceil(item.w / ratio)),
+    })),
     cols,
   );
 }

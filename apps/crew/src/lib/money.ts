@@ -39,7 +39,8 @@ export function toScaled(value: string | number | bigint, scale: number): bigint
   if (typeof value === 'bigint') return value * pow10(scale);
   const text = typeof value === 'number' ? numberToPlain(value) : value.trim();
   const match = DECIMAL_TEXT.exec(text);
-  if (!match || (match[2] === '' && (match[3] ?? '') === '')) throw new RangeError(`Not a decimal number: "${String(value)}"`);
+  if (!match || (match[2] === '' && (match[3] ?? '') === ''))
+    throw new RangeError(`Not a decimal number: "${String(value)}"`);
   const negative = match[1] === '-';
   const whole = match[2] === '' ? '0' : (match[2] as string);
   const frac = match[3] ?? '';
@@ -53,7 +54,9 @@ export function toScaled(value: string | number | bigint, scale: number): bigint
 /** Scaled integer back to a fixed decimal string: `fromScaled(1950n, 2)` is `"19.50"`. */
 export function fromScaled(scaled: bigint, scale: number): string {
   const negative = scaled < ZERO;
-  const digits = absBig(scaled).toString().padStart(scale + 1, '0');
+  const digits = absBig(scaled)
+    .toString()
+    .padStart(scale + 1, '0');
   const whole = digits.slice(0, digits.length - scale);
   const frac = scale > 0 ? `.${digits.slice(digits.length - scale)}` : '';
   return `${negative ? '-' : ''}${whole}${frac}`;
@@ -71,4 +74,16 @@ export function formatCents(cents: number | bigint): string {
   const [whole, frac] = (negative ? text.slice(1) : text).split('.');
   const grouped = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${negative ? '-' : ''}$${grouped}.${frac ?? '00'}`;
+}
+
+/** Paid hours in a salaried year (40 hours times 52 weeks), used to turn a salary into a wage per hour. */
+export const SALARY_HOURS_PER_YEAR = 2080;
+/** The most a yearly salary may be, in cents ($10,000,000), as `crew.person_wages` allows. */
+export const MAX_ANNUAL_SALARY_CENTS = 1_000_000_000;
+
+/** A yearly salary in cents as its wage per hour in cents (over 2080 hours), rounded half away from zero. */
+export function salaryToHourlyCents(annualCents: number): number {
+  if (!Number.isInteger(annualCents) || annualCents < 0)
+    throw new RangeError('A salary must be whole cents, 0 or more');
+  return Number(divRound(BigInt(annualCents), BigInt(SALARY_HOURS_PER_YEAR)));
 }

@@ -24,5 +24,7 @@ export async function restoreCommentAction(input: z.input<typeof idSchema>) {
 
 const reactSchema = z.object({ commentId: uuid, emoji: z.string().min(1).max(16) });
 export async function toggleReactionAction(input: z.input<typeof reactSchema>) {
-  return runAction(reactSchema, input, (data, ctx) => toggleReaction(ctx, data.commentId, data.emoji), { revalidate: false });
+  return runAction(reactSchema, input, (data, ctx) => toggleReaction(ctx, data.commentId, data.emoji), {
+    revalidate: false,
+  });
 }

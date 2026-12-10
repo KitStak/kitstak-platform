@@ -5,7 +5,16 @@
  * Back / Skip, animated transitions, draft saved locally so a refresh resumes, and a single
  * POST /onboarding (plus invitations) at the end, landing on the new org home.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, LayoutDashboard, PartyPopper, Sparkles } from 'lucide-react';
 import { Badge, Button, Field, Input, Switch, cn } from '@/components/ui';
@@ -73,7 +82,10 @@ const STEP_COPY: Readonly<Record<string, { title: (name: string) => string; subt
     title: (name) => (name ? `Welcome, ${name}. Let’s set up KitStak.` : 'Welcome. Let’s set up KitStak.'),
   },
   team: { title: () => 'How big is your team?' },
-  manage: { title: () => 'What do you want to manage?', subtitle: 'Pick everything that applies. You can add more later.' },
+  manage: {
+    title: () => 'What do you want to manage?',
+    subtitle: 'Pick everything that applies. You can add more later.',
+  },
   starter: { title: () => 'Pick your starter CRM' },
   invite: { title: () => 'Invite your teammates', subtitle: 'You can skip this and invite people later.' },
   done: { title: () => 'Your workspace is ready' },
@@ -94,7 +106,12 @@ function useInertSiblings(ref: React.RefObject<HTMLElement | null>) {
     let node = ref.current;
     while (node && node.parentElement && node !== document.body) {
       for (const sibling of Array.from(node.parentElement.children)) {
-        if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert && sibling.tagName !== 'SCRIPT') {
+        if (
+          sibling !== node &&
+          sibling instanceof HTMLElement &&
+          !sibling.inert &&
+          sibling.tagName !== 'SCRIPT'
+        ) {
           sibling.inert = true;
           touched.push(sibling);
         }
@@ -124,9 +141,20 @@ export interface OnboardingFlowProps {
 }
 
 export function OnboardingFlow(props: OnboardingFlowProps) {
-  const isClient = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const isClient = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
   if (!isClient) {
-    return <div aria-busy="true" className="fixed inset-0 z-[var(--z-overlay)] bg-panel lg:grid lg:grid-cols-[320px_1fr]"><div className="auth-hero hidden lg:block" /></div>;
+    return (
+      <div
+        aria-busy="true"
+        className="fixed inset-0 z-[var(--z-overlay)] bg-panel lg:grid lg:grid-cols-[320px_1fr]"
+      >
+        <div className="auth-hero hidden lg:block" />
+      </div>
+    );
   }
   return <OnboardingFlowInner {...props} />;
 }
@@ -144,7 +172,9 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
   const [defaultRole, setDefaultRole] = useState<InviteRole>('member');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(
-    retry ? 'Your account is ready, but we couldn’t finish setting up your workspace. Let’s try again.' : null,
+    retry
+      ? 'Your account is ready, but we couldn’t finish setting up your workspace. Let’s try again.'
+      : null,
   );
   const [completion, setCompletion] = useState<Completion | null>(null);
   /** Orgs the user belonged to before the first POST, and whether a POST may have reached the server. */
@@ -194,7 +224,11 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
           // POST created (its response may have been lost) instead of creating a second one.
           const me = await apiRequest<MeDto>('/me');
           if (attempted.current && knownOrgIds.current) {
-            const committed = findCommittedOrg(me.organizations, knownOrgIds.current, payload.organizationName);
+            const committed = findCommittedOrg(
+              me.organizations,
+              knownOrgIds.current,
+              payload.organizationName,
+            );
             if (committed) {
               clearDraft(storage());
               router.replace(`/${committed.slug}`);
@@ -283,12 +317,16 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
       className="fixed inset-0 z-[var(--z-overlay)] flex flex-col overflow-hidden bg-panel text-fg lg:grid lg:grid-cols-[320px_minmax(0,1fr)]"
     >
       {/* Rail (desktop) */}
-      <aside className="auth-hero relative hidden flex-col gap-10 overflow-y-auto p-8 pb-20 text-white lg:flex" aria-label="Setup progress">
+      <aside
+        className="auth-hero relative hidden flex-col gap-10 overflow-y-auto p-8 pb-20 text-white lg:flex"
+        aria-label="Setup progress"
+      >
         <Logo size={30} tone="inverse" />
         <ol className="flex flex-col gap-1" data-testid="onboarding-stepper">
           {ONBOARDING_STEPS.map((item, index) => {
             const state = index < step ? 'done' : index === step ? 'current' : 'upcoming';
-            const clickable = !completion && index !== step && index <= maxReached && item.id !== 'done' && !submitting;
+            const clickable =
+              !completion && index !== step && index <= maxReached && item.id !== 'done' && !submitting;
             return (
               <li key={item.id} aria-current={state === 'current' ? 'step' : undefined}>
                 <button
@@ -305,13 +343,23 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
                   <span
                     className={cn(
                       'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-[var(--duration-normal)]',
-                      state === 'done' ? 'bg-white text-[var(--primary-700)]' : state === 'current' ? 'bg-white/25 ring-2 ring-white' : 'bg-white/10',
+                      state === 'done'
+                        ? 'bg-white text-[var(--primary-700)]'
+                        : state === 'current'
+                          ? 'bg-white/25 ring-2 ring-white'
+                          : 'bg-white/10',
                     )}
                   >
-                    {state === 'done' ? <Check aria-hidden strokeWidth={3} className="size-3.5" /> : index + 1}
+                    {state === 'done' ? (
+                      <Check aria-hidden strokeWidth={3} className="size-3.5" />
+                    ) : (
+                      index + 1
+                    )}
                   </span>
                   <span className="truncate">{item.title}</span>
-                  {item.optional && state === 'upcoming' ? <span className="ml-auto text-xs text-white/60">Optional</span> : null}
+                  {item.optional && state === 'upcoming' ? (
+                    <span className="ml-auto text-xs text-white/60">Optional</span>
+                  ) : null}
                 </button>
               </li>
             );
@@ -332,7 +380,13 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
             Step {step + 1} of {total}
           </span>
           {!isDone ? (
-            <Button variant="ghost" size="sm" onClick={skipAll} disabled={submitting} data-testid="onboarding-skip-all">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={skipAll}
+              disabled={submitting}
+              data-testid="onboarding-skip-all"
+            >
               Skip setup
             </Button>
           ) : null}
@@ -378,25 +432,29 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
                 <div className="flex flex-col gap-6">
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center gap-3">
-                    {isDone ? (
-                      <span className="inline-flex size-10 shrink-0 animate-pop-in items-center justify-center rounded-full bg-success-subtle text-success">
-                        <PartyPopper aria-hidden className="size-5" />
-                      </span>
-                    ) : null}
-                    <h1
-                      ref={headingRef}
-                      tabIndex={-1}
-                      className="text-2xl font-semibold tracking-[-0.01em] text-fg outline-none"
-                      data-testid="onboarding-heading"
-                    >
-                      {copy.title(firstName)}
-                    </h1>
+                      {isDone ? (
+                        <span className="inline-flex size-10 shrink-0 animate-pop-in items-center justify-center rounded-full bg-success-subtle text-success">
+                          <PartyPopper aria-hidden className="size-5" />
+                        </span>
+                      ) : null}
+                      <h1
+                        ref={headingRef}
+                        tabIndex={-1}
+                        className="text-2xl font-semibold tracking-[-0.01em] text-fg outline-none"
+                        data-testid="onboarding-heading"
+                      >
+                        {copy.title(firstName)}
+                      </h1>
                     </div>
-                    {copy.subtitle ? <p className="text-md text-fg-secondary [text-wrap:pretty]">{copy.subtitle}</p> : null}
+                    {copy.subtitle ? (
+                      <p className="text-md text-fg-secondary [text-wrap:pretty]">{copy.subtitle}</p>
+                    ) : null}
                   </div>
 
                   {submitError && !isDone ? (
-                    <InlineError onRetry={current.id === 'invite' ? () => void finish(draft) : undefined}>{submitError}</InlineError>
+                    <InlineError onRetry={current.id === 'invite' ? () => void finish(draft) : undefined}>
+                      {submitError}
+                    </InlineError>
                   ) : null}
 
                   <StepBody
@@ -417,7 +475,13 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
               </StepTransition>
               {!isDone ? (
                 <div className="hidden xl:block">
-                  <OnboardingPreview draft={draft} starter={starter} firstName={firstName} previews={previews} stepId={current.id} />
+                  <OnboardingPreview
+                    draft={draft}
+                    starter={starter}
+                    firstName={firstName}
+                    previews={previews}
+                    stepId={current.id}
+                  />
                 </div>
               ) : null}
             </div>
@@ -425,26 +489,44 @@ function OnboardingFlowInner({ firstName, retry = false, previews = {} }: Onboar
 
           <footer className="border-t border-border-subtle px-4 py-3 sm:px-8 lg:px-12">
             <div className={cn(COLUMN, 'flex items-center gap-2')} data-testid="onboarding-footer">
-            {step > 0 && !isDone ? (
-              <Button variant="ghost" size="lg" onClick={() => goTo(step - 1)} disabled={submitting} data-testid="onboarding-back">
-                Back
+              {step > 0 && !isDone ? (
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  onClick={() => goTo(step - 1)}
+                  disabled={submitting}
+                  data-testid="onboarding-back"
+                >
+                  Back
+                </Button>
+              ) : null}
+              <span className="flex-1" />
+              {current.optional && !isDone ? (
+                <Button
+                  variant="tertiary"
+                  size="lg"
+                  onClick={skipStep}
+                  disabled={submitting}
+                  data-testid="onboarding-skip"
+                >
+                  Skip
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                size="lg"
+                loading={submitting}
+                trailingIcon={<ArrowRight aria-hidden />}
+                data-testid="onboarding-next"
+              >
+                {isDone
+                  ? 'Go to my workspace'
+                  : current.id === 'invite'
+                    ? draft.invitees.length
+                      ? 'Invite and finish'
+                      : 'Finish setup'
+                    : 'Continue'}
               </Button>
-            ) : null}
-            <span className="flex-1" />
-            {current.optional && !isDone ? (
-              <Button variant="tertiary" size="lg" onClick={skipStep} disabled={submitting} data-testid="onboarding-skip">
-                Skip
-              </Button>
-            ) : null}
-            <Button
-              type="submit"
-              size="lg"
-              loading={submitting}
-              trailingIcon={<ArrowRight aria-hidden />}
-              data-testid="onboarding-next"
-            >
-              {isDone ? 'Go to my workspace' : current.id === 'invite' ? (draft.invitees.length ? 'Invite and finish' : 'Finish setup') : 'Continue'}
-            </Button>
             </div>
           </footer>
         </form>
@@ -550,7 +632,9 @@ function StepBody({
           )}
         </Field>
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-fg-secondary">What best describes your role?</legend>
+          <legend className="mb-2 text-sm font-semibold text-fg-secondary">
+            What best describes your role?
+          </legend>
           <OptionCards<RoleId>
             label="Your role"
             testId="onboarding-roles"
@@ -559,7 +643,11 @@ function StepBody({
             className="auto-rows-fr"
             value={draft.role}
             onChange={(role) => update({ role })}
-            options={ROLE_OPTIONS.map((option) => ({ value: option.id, title: option.label, description: option.hint }))}
+            options={ROLE_OPTIONS.map((option) => ({
+              value: option.id,
+              title: option.label,
+              description: option.hint,
+            }))}
           />
         </fieldset>
       </div>
@@ -589,7 +677,11 @@ function StepBody({
         options={MANAGE_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
         value={draft.manages}
         onToggle={(id) =>
-          update({ manages: draft.manages.includes(id) ? draft.manages.filter((value) => value !== id) : [...draft.manages, id] })
+          update({
+            manages: draft.manages.includes(id)
+              ? draft.manages.filter((value) => value !== id)
+              : [...draft.manages, id],
+          })
         }
       />
     );
@@ -634,7 +726,8 @@ function StepBody({
             {boards.includes('Deals') ? (
               <span className="font-normal text-fg-muted">
                 {' '}
-                + <LayoutDashboard aria-hidden className="inline size-3.5 align-[-2px] text-icon" /> Sales dashboard
+                + <LayoutDashboard aria-hidden className="inline size-3.5 align-[-2px] text-icon" /> Sales
+                dashboard
               </span>
             ) : null}
           </p>
@@ -643,8 +736,15 @@ function StepBody({
               const preview = previews[id];
               if (!preview) return null;
               return (
-                <li key={id} className="h-[124px] animate-fade-in overflow-hidden rounded-xl border border-border-subtle">
-                  <TemplateThumbnail board={preview.board} accent={preview.accent} icon={<BoardGlyph templateId={id} />} />
+                <li
+                  key={id}
+                  className="h-[124px] animate-fade-in overflow-hidden rounded-xl border border-border-subtle"
+                >
+                  <TemplateThumbnail
+                    board={preview.board}
+                    accent={preview.accent}
+                    icon={<BoardGlyph templateId={id} />}
+                  />
                 </li>
               );
             })}
@@ -654,7 +754,9 @@ function StepBody({
                 data-testid="onboarding-starter-more"
               >
                 <span className="text-lg font-semibold text-fg">+{extra}</span>
-                <span className="text-sm text-fg-secondary">{extra === 1 ? 'more board' : 'more boards'}</span>
+                <span className="text-sm text-fg-secondary">
+                  {extra === 1 ? 'more board' : 'more boards'}
+                </span>
               </li>
             ) : null}
           </ul>
@@ -681,26 +783,33 @@ function StepBody({
       <div className="flex flex-col gap-4" data-testid="onboarding-done">
         <ul className="flex flex-col gap-2 rounded-lg border border-border-subtle p-4">
           <li className="flex items-center gap-2 text-base text-fg">
-            <Check aria-hidden className="size-4 text-success" /> Organization <strong className="font-semibold">{result.organization.name}</strong>
+            <Check aria-hidden className="size-4 text-success" /> Organization{' '}
+            <strong className="font-semibold">{result.organization.name}</strong>
           </li>
           <li className="flex items-center gap-2 text-base text-fg">
-            <Check aria-hidden className="size-4 text-success" /> Workspace <strong className="font-semibold">{result.workspace.name}</strong> with{' '}
-            {result.boards.length} connected boards
+            <Check aria-hidden className="size-4 text-success" /> Workspace{' '}
+            <strong className="font-semibold">{result.workspace.name}</strong> with {result.boards.length}{' '}
+            connected boards
           </li>
           {invited ? (
             <li className="flex items-center gap-2 text-base text-fg">
-              <Check aria-hidden className="size-4 text-success" /> {invited} {invited === 1 ? 'invitation' : 'invitations'} sent
+              <Check aria-hidden className="size-4 text-success" /> {invited}{' '}
+              {invited === 1 ? 'invitation' : 'invitations'} sent
             </li>
           ) : null}
         </ul>
         {inviteFailures ? (
           <InlineError>
-            {inviteFailures === 1 ? 'One invitation' : `${inviteFailures} invitations`} couldn’t be sent. Use Invite in the top bar to try again.
+            {inviteFailures === 1 ? 'One invitation' : `${inviteFailures} invitations`} couldn’t be sent. Use
+            Invite in the top bar to try again.
           </InlineError>
         ) : null}
         <div className="flex flex-wrap gap-1.5">
           {result.boards.map((board) => (
-            <span key={board.id} className="inline-flex h-7 items-center rounded-md bg-muted px-2.5 text-sm text-fg">
+            <span
+              key={board.id}
+              className="inline-flex h-7 items-center rounded-md bg-muted px-2.5 text-sm text-fg"
+            >
               {board.name}
             </span>
           ))}

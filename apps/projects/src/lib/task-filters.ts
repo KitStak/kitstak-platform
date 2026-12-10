@@ -136,7 +136,11 @@ export function matchesCondition(task: TaskSummary, condition: FilterCondition, 
   }
 }
 
-export function matchesFilters(task: TaskSummary, filters: FilterGroup | undefined, ctx: FilterContext): boolean {
+export function matchesFilters(
+  task: TaskSummary,
+  filters: FilterGroup | undefined,
+  ctx: FilterContext,
+): boolean {
   if (!filters || filters.conditions.length === 0) return true;
   return filters.match === 'all'
     ? filters.conditions.every((condition) => matchesCondition(task, condition, ctx))
@@ -195,7 +199,10 @@ function sortKey(task: TaskSummary, rule: SortRule): string | number | null {
 }
 
 /** Stable multi-key sort; nulls always sort last. Falls back to manual position. */
-export function sortTasks(tasks: readonly TaskSummary[], rules: readonly SortRule[] | undefined): TaskSummary[] {
+export function sortTasks(
+  tasks: readonly TaskSummary[],
+  rules: readonly SortRule[] | undefined,
+): TaskSummary[] {
   const effective = rules && rules.length > 0 ? rules : [{ field: 'position', dir: 'asc' } as const];
   return [...tasks].sort((a, b) => {
     for (const rule of effective) {
@@ -261,7 +268,11 @@ function groupKeys(task: TaskSummary, field: GroupField, fieldId?: string): stri
 export function groupTasks(
   tasks: readonly TaskSummary[],
   field: GroupField,
-  options: { readonly order?: readonly string[]; readonly fieldId?: string; readonly includeEmpty?: boolean } = {},
+  options: {
+    readonly order?: readonly string[];
+    readonly fieldId?: string;
+    readonly includeEmpty?: boolean;
+  } = {},
 ): TaskGroup[] {
   const buckets = new Map<string, TaskSummary[]>();
   if (options.includeEmpty && options.order) for (const key of options.order) buckets.set(key, []);

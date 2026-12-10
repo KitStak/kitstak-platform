@@ -8,23 +8,12 @@ import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, CircleAlert, Zap } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  SearchInput,
-  Select,
-  Skeleton,
-  Tooltip,
-  cn,
-} from '@/components/ui';
+import { Badge, Button, EmptyState, SearchInput, Select, Skeleton, Tooltip, cn } from '@/components/ui';
 import { errorMessage } from '@/lib/hooks';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import { PageFrame, PageSection } from '@/features/shell/pages/page-frame';
-import type {
-  AutomationUsageDto,
-} from '@/server/services/contracts/automations-center';
+import type { AutomationUsageDto } from '@/server/services/contracts/automations-center';
 import { useAutomationUsage } from './api';
 import { useAutomationToggle, useEnabledOverrides } from './hooks/use-automation-toggle';
 import { formatDateTime, relativeTime } from './components/format';
@@ -52,7 +41,11 @@ function useStatusFilter(): readonly [StatusFilter, (next: StatusFilter) => void
     if (next === 'all') params.delete('status');
     else params.set('status', next);
     const qs = params.toString();
-    window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    window.history.replaceState(
+      null,
+      '',
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+    );
   }, []);
   return [status, setStatus] as const;
 }
@@ -80,12 +73,18 @@ function DailyBars({ usage }: { readonly usage: AutomationUsageDto }) {
         <span className="text-xs text-fg-secondary tabular-nums">{total.toLocaleString()} total</span>
       </figcaption>
       <div className="relative flex min-h-[140px] flex-1 flex-col">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border-default">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border-default"
+        >
           <span className="absolute -top-2.5 right-0 bg-panel pl-1.5 text-2xs leading-5 text-fg-muted tabular-nums">
             {max.toLocaleString()}
           </span>
         </div>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-border-subtle" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-border-subtle"
+        />
         <div
           role="img"
           aria-label={summary}
@@ -105,11 +104,7 @@ function DailyBars({ usage }: { readonly usage: AutomationUsageDto }) {
                   <span
                     className={cn(
                       'block w-full rounded-t-xs transition-[background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)]',
-                      future
-                        ? 'bg-sunken'
-                        : today
-                          ? 'bg-data'
-                          : 'bg-data/45 group-hover/bar:bg-data/75',
+                      future ? 'bg-sunken' : today ? 'bg-data' : 'bg-data/45 group-hover/bar:bg-data/75',
                     )}
                     style={{ height: future || runs === 0 ? '3px' : `${Math.max(4, (runs / max) * 100)}%` }}
                   />
@@ -150,7 +145,11 @@ function DailyBarsSkeleton() {
       <div className="flex min-h-[140px] flex-1 flex-col">
         <div className="flex flex-1 items-end gap-[3px] border-b border-border-default pt-3">
           {Array.from({ length: 30 }, (_, index) => (
-            <div key={index} className="min-w-0 flex-1 animate-pulse rounded-t-xs bg-sunken" style={{ height: `${20 + ((index * 37) % 60)}%` }} />
+            <div
+              key={index}
+              className="min-w-0 flex-1 animate-pulse rounded-t-xs bg-sunken"
+              style={{ height: `${20 + ((index * 37) % 60)}%` }}
+            />
           ))}
         </div>
         <div className="mt-1.5 h-8" />
@@ -241,11 +240,7 @@ export function OrgAutomationsPage() {
   const filtered = q !== '' || status !== 'all' || boardFilter !== 'all';
 
   return (
-    <PageFrame
-      title="Automations"
-      icon={<Zap />}
-      width="wide"
-    >
+    <PageFrame title="Automations" icon={<Zap />} width="wide">
       {isEmpty ? null : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <PageSection className="flex flex-col gap-5 p-5">

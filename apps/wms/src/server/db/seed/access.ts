@@ -5,6 +5,8 @@
  */
 import { hashPassword } from '@/server/auth/password';
 import { upsertCoreIdentity } from '@/server/auth/credentials';
+import { member } from '@kitstak/db/schema';
+import { and, eq } from 'drizzle-orm';
 import {
   DEFAULT_ROLE_PERMISSIONS,
   DEFAULT_ROLES,
@@ -40,6 +42,17 @@ interface UserSeedSpec {
   readonly isApiUser?: boolean;
   readonly daysAgo: number;
 }
+
+/** The platform org role of each demo staff login (see the seed of `core.member` below). */
+const DEMO_ORG_ROLES: Readonly<Record<string, 'owner' | 'member' | 'viewer'>> = {
+  'admin@kitstak.io': 'owner',
+  'ops.manager@kitstak.io': 'member',
+  'j.okafor@kitstak.io': 'member',
+  't.nguyen@kitstak.io': 'member',
+  'd.castillo@kitstak.io': 'member',
+  'finance@kitstak.io': 'viewer',
+  'cs.team@kitstak.io': 'viewer',
+};
 
 export const USER_SPECS: readonly UserSeedSpec[] = [
   {
@@ -269,6 +282,17 @@ export async function seedAccess(tx: Tx, org: OrgRefs, password: string): Promis
       passwordChangedAt: new Date(isoOf(utcAt(14, 15))),
       createdAt: new Date(createdAt),
     });
+    // The WMS makes every person it adds "warehouse only" (orgRoleForWmsUser). The demo staff
+    // also use Projects, Pulse and the Portal, so the seed gives them the org role they would get
+    // in the Portal: the owner login owns the org, staff are members or viewers. Client users and
+    // the API user stay warehouse only. Without this the Projects and Pulse seeds find no members.
+    const demoOrgRole = DEMO_ORG_ROLES[u.email];
+    if (demoOrgRole) {
+      await tx
+        .update(member)
+        .set({ role: demoOrgRole })
+        .where(and(eq(member.userId, id), eq(member.role, 'warehouse')));
+    }
     await tx.insert(schema.userRoles).values({ userId: id, roleId: roleIds.get(u.roleKey) as Id });
     await tx
       .insert(schema.userWarehouses)

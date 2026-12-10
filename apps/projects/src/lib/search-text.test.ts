@@ -3,7 +3,9 @@ import { commentPlainText, excerptAround } from './search-text';
 
 describe('commentPlainText', () => {
   it('turns mention tokens into @Name and drops markdown', () => {
-    expect(commentPlainText('Hey @[Maya Chen](user:1a36494e-24f0-44b1-ad16-799053515679), **ship** it `now`')).toBe('Hey @Maya Chen, ship it now');
+    expect(
+      commentPlainText('Hey @[Maya Chen](user:1a36494e-24f0-44b1-ad16-799053515679), **ship** it `now`'),
+    ).toBe('Hey @Maya Chen, ship it now');
     expect(commentPlainText('See [the doc](https://x.test) and ![img](a.png)')).toBe('See the doc and');
   });
 });

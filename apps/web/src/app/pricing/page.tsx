@@ -12,10 +12,10 @@ import { Faq } from '@/components/product/cta';
 import { BUNDLE_OFF, TRIAL_LINE, priceInWords } from '@/lib/pricing';
 import { comingSoonSentence } from '@/components/site-links';
 
-const DESCRIPTION = `KitStak CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. Save ${BUNDLE_OFF} with two or more apps. ${TRIAL_LINE}${comingSoonSentence()}`;
+const DESCRIPTION = `KitStak CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. Save ${BUNDLE_OFF} on every app but your largest with two or more. ${TRIAL_LINE}${comingSoonSentence()}`;
 
 export const metadata: Metadata = {
-  title: 'KitStak pricing - simple prices for the CRM, the WMS, Projects, Pulse, Crew and Ledger',
+  title: 'KitStak pricing - CRM, WMS, Projects, Pulse, Crew and Ledger',
   description: DESCRIPTION,
   alternates: { canonical: '/pricing' },
   openGraph: {

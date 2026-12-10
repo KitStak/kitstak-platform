@@ -19,7 +19,8 @@ let session: Cookie[] | null = null;
  */
 async function signIn(page: Page) {
   // Optional: reuse a saved session (JSON cookie list) instead of signing in again.
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
     const response = await page.request.post('/api/auth/sign-in/email', {
       data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
@@ -47,7 +48,10 @@ const unique = (label: string) => `${label} ${Date.now().toString(36)}`;
 test.describe('smoke', () => {
   test('sign in lands on Home with the shell', async ({ page }) => {
     await page.goto('/login?local=1');
-    await page.locator('input[type="email"], input[name="email"]').first().fill('maya@northwind-robotics.example');
+    await page
+      .locator('input[type="email"], input[name="email"]')
+      .first()
+      .fill('maya@northwind-robotics.example');
     await page.locator('input[type="password"]').fill('Northwind-Demo-2026!');
     await page.locator('button[type="submit"]').click();
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
@@ -121,14 +125,23 @@ test.describe('smoke', () => {
       await page.keyboard.type(title);
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('board-card').filter({ hasText: title })).toBeVisible();
-      const key = (await page.getByTestId('board-card').filter({ hasText: title }).getAttribute('data-task-key')) as string;
+      const key = (await page
+        .getByTestId('board-card')
+        .filter({ hasText: title })
+        .getAttribute('data-task-key')) as string;
       await page.goto('/p/OPS/table');
       const row = page.locator(`tr[data-task-key="${key}"]`);
       await row.locator('td[data-col="title"]').getByText(title).dblclick();
       await page.keyboard.type(' v2');
       await page.keyboard.press('Enter');
       await expect(page).not.toHaveURL(/task=/);
-      await expect.poll(async () => ((await (await page.request.get(`/api/v1/tasks/${key}`)).json()) as { data: { title: string } }).data.title).toBe(`${title} v2`);
+      await expect
+        .poll(
+          async () =>
+            ((await (await page.request.get(`/api/v1/tasks/${key}`)).json()) as { data: { title: string } })
+              .data.title,
+        )
+        .toBe(`${title} v2`);
       await deleteTask(page, key);
     });
 
@@ -143,14 +156,26 @@ test.describe('smoke', () => {
       await expect(page.getByTestId('board-card').first()).toBeVisible();
       // Warm each tab once (dev servers compile on first visit).
       for (const tab of ['list', 'table', 'board'] as const) {
+        // Views share one switcher: open it, then pick the view.
+        await page.getByTestId('project-view-menu').click();
         await page.getByTestId(`project-tab-${tab}`).click();
-        await expect(page.getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row').first()).toBeVisible();
+        await expect(
+          page
+            .getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row')
+            .first(),
+        ).toBeVisible();
       }
       const budget = Number(process.env.E2E_TAB_BUDGET_MS ?? 1500);
       for (const tab of ['list', 'table', 'board'] as const) {
         const started = Date.now();
+        // Views share one switcher: open it, then pick the view.
+        await page.getByTestId('project-view-menu').click();
         await page.getByTestId(`project-tab-${tab}`).click();
-        await expect(page.getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row').first()).toBeVisible();
+        await expect(
+          page
+            .getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row')
+            .first(),
+        ).toBeVisible();
         expect(Date.now() - started, `${tab} tab switch`).toBeLessThan(budget);
       }
     });
@@ -158,8 +183,12 @@ test.describe('smoke', () => {
 
   test('public intake form submits and creates a task', async ({ page, browser }) => {
     await signIn(page);
-    const forms = (await (await page.request.get('/api/v1/forms')).json()) as { data: { publicToken: string; name: string; enabled: boolean; isPublic: boolean }[] };
-    const form = forms.data.find((entry) => entry.name === 'Request warehouse work') ?? forms.data.find((entry) => entry.enabled && entry.isPublic);
+    const forms = (await (await page.request.get('/api/v1/forms')).json()) as {
+      data: { publicToken: string; name: string; enabled: boolean; isPublic: boolean }[];
+    };
+    const form =
+      forms.data.find((entry) => entry.name === 'Request warehouse work') ??
+      forms.data.find((entry) => entry.enabled && entry.isPublic);
     test.skip(!form, 'No public form in the seed');
     const visitor = await browser.newPage();
     await visitor.goto(`/forms/${form?.publicToken}`);

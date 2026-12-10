@@ -6,8 +6,20 @@
  * program overview shows. Keep the two in lockstep; `programs.db.test.ts` compares them.
  */
 import { sql } from 'drizzle-orm';
-import { loadProgramBuilds, loadProgramMonthInputs, loadTrailingDays, type Executor as SharedExecutor } from '@kitstak/db/programs';
-import { addDays, firstDayOfMonth, isPlannableDay, lastDayOfMonth, monthOf } from '@kitstak/programs-engine/calendar';
+import {
+  COUNTED_OUTPUT,
+  loadProgramBuilds,
+  loadProgramMonthInputs,
+  loadTrailingDays,
+  type Executor as SharedExecutor,
+} from '@kitstak/db/programs';
+import {
+  addDays,
+  firstDayOfMonth,
+  isPlannableDay,
+  lastDayOfMonth,
+  monthOf,
+} from '@kitstak/programs-engine/calendar';
 import { forecastMonth, type ForecastResult } from '@kitstak/programs-engine/forecast';
 import { monthCharges, type MonthResult } from '@kitstak/programs-engine/month';
 import { fromScaled, maxCents, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
@@ -28,20 +40,29 @@ export interface BridgeMonthStats {
 export const shared = (db: BridgeExecutor): SharedExecutor => db as unknown as SharedExecutor;
 
 /** Stored revenue of a month: output snapshots of live builds plus live ledger rows. */
-export async function storedMonthCents(db: BridgeExecutor, programId: string, month: IsoMonth): Promise<Cents> {
+export async function storedMonthCents(
+  db: BridgeExecutor,
+  programId: string,
+  month: IsoMonth,
+): Promise<Cents> {
   const from = firstDayOfMonth(month);
   const to = lastDayOfMonth(month);
   const [row] = await query<{ output: string; ledger: string }>(
     db,
     sql`select (select coalesce(sum(o.revenue_cents), 0)::text from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-                 where o.program_id = ${programId}::uuid and o.deleted_at is null and o.work_date between ${from}::date and ${to}::date) as output,
+                 where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date) as output,
                (select coalesce(sum(cents), 0)::text from pm.program_ledger where program_id = ${programId}::uuid and deleted_at is null and month = ${from}::date) as ledger`,
   );
   return BigInt(row?.output ?? '0') + BigInt(row?.ledger ?? '0');
 }
 
 /** Stored revenue per month for a range of months (`YYYY-MM` to cents), one query. */
-export async function storedMonthsCents(db: BridgeExecutor, programId: string, from: IsoMonth, to: IsoMonth): Promise<Map<IsoMonth, Cents>> {
+export async function storedMonthsCents(
+  db: BridgeExecutor,
+  programId: string,
+  from: IsoMonth,
+  to: IsoMonth,
+): Promise<Map<IsoMonth, Cents>> {
   const out = new Map<IsoMonth, Cents>();
   if (to < from) return out;
   const rows = await query<{ month: string; cents: string }>(
@@ -49,7 +70,7 @@ export async function storedMonthsCents(db: BridgeExecutor, programId: string, f
     sql`select m.month, coalesce(sum(m.cents), 0)::text as cents from (
           select to_char(o.work_date, 'YYYY-MM') as month, o.revenue_cents as cents
             from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-           where o.program_id = ${programId}::uuid and o.deleted_at is null
+           where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
              and o.work_date between ${firstDayOfMonth(from)}::date and ${lastDayOfMonth(to)}::date
           union all
           select to_char(l.month, 'YYYY-MM'), l.cents from pm.program_ledger l
@@ -78,8 +99,25 @@ export async function programMonthStats(
   const [revenueCents, trailing, plannedRows, oneTime] = await Promise.all([
     storedMonthCents(db, program.id, month),
     loadTrailingDays(shared(db), orgId, program.id, { from: trailingFrom, before: asOf }),
-    loadProgramBuilds(shared(db), orgId, program.id, { from, to }).then((builds) => builds.map((build) => ({ id: build.id, date: build.date, planned: build.planned, built: build.built, variant_id: build.variantId, rate: build.rate }))),
-    query<{ id: string; kind: string; charge_on: string; amount_cents: string; label: string; variant_id: string | null; counts: boolean }>(
+    loadProgramBuilds(shared(db), orgId, program.id, { from, to }).then((builds) =>
+      builds.map((build) => ({
+        id: build.id,
+        date: build.date,
+        planned: build.planned,
+        built: build.built,
+        variant_id: build.variantId,
+        rate: build.rate,
+      })),
+    ),
+    query<{
+      id: string;
+      kind: string;
+      charge_on: string;
+      amount_cents: string;
+      label: string;
+      variant_id: string | null;
+      counts: boolean;
+    }>(
       db,
       sql`select id::text as id, kind, charge_on::text as charge_on, amount_cents::text as amount_cents, label, variant_id::text as variant_id, counts_toward_minimum as counts
             from pm.program_one_time_charges where program_id = ${program.id}::uuid and deleted_at is null and charge_on between ${from}::date and ${to}::date`,
@@ -91,12 +129,23 @@ export async function programMonthStats(
       const remaining = maxCents(ZERO, quantityToScaled(row.planned) - quantityToScaled(row.built));
       let unitPrice = '0.0000';
       try {
-        unitPrice = resolveUnitPrice({ workDate: row.date, variantId: row.variant_id, buildOverride: row.rate, versions: inputs.versions }).unitPrice;
+        unitPrice = resolveUnitPrice({
+          workDate: row.date,
+          variantId: row.variant_id,
+          buildOverride: row.rate,
+          versions: inputs.versions,
+        }).unitPrice;
       } catch {
         unitPrice = '0.0000';
       }
       const order = remaining > ZERO ? resolveOrderCharge(inputs.versions, row.variant_id, row.date) : null;
-      return { buildId: row.id, date: row.date, remainingQty: fromScaled(remaining, 3), unitPrice, orderCents: order ? order.amountCents : null };
+      return {
+        buildId: row.id,
+        date: row.date,
+        remainingQty: fromScaled(remaining, 3),
+        unitPrice,
+        orderCents: order ? order.amountCents : null,
+      };
     })
     .filter((row) => quantityToScaled(row.remainingQty) > ZERO);
   const trailingDaily = trailing

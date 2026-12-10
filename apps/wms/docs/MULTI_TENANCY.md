@@ -5,10 +5,10 @@ schema with its own stock, orders, clients, users, settings and history. Nothing
 between two orgs' warehouses except the platform tables in `core` (identity, orgs,
 entitlements).
 
-| Org | Schema |
-| --- | --- |
+| Org                           | Schema                                                             |
+| ----------------------------- | ------------------------------------------------------------------ |
 | Platform org (slug `kitstak`) | `wms` — the original schema; its data and query path are unchanged |
-| Any other org | `wms_<32 hex of the org uuid>` |
+| Any other org                 | `wms_<32 hex of the org uuid>`                                     |
 
 The mapping is `core.wms_tenants` (`packages/db/drizzle/0005_core_wms_tenants.sql`,
 mirrored by `drizzle/0012_core_wms_tenants.sql`): `org_id → schema_name`, `status`
@@ -82,6 +82,11 @@ changes.** Every change to a WMS table from now on is an entry in `TENANT_MIGRAT
 `wms` and every registered tenant schema, recording it in that schema's
 `__tenant_migrations` ledger. New tenants are cloned from `wms` (already at head) and copy
 its ledger. Update the Drizzle definitions in `src/server/db/schema/*` as before.
+
+Production deploys run it automatically: `scripts/vercel-build.sh` (the `vercel-build` script)
+runs `db:migrate` against `DIRECT_URL` before `next build`, so merging a PR applies its tenant
+migration to every warehouse schema. A failed migration fails the build, and the previous
+deploy stays live. Preview builds never migrate (they share the production database).
 
 ## Identities are shared — guarded
 

@@ -26,13 +26,7 @@ import { PageFrame } from '@/features/shell/pages/page-frame';
 import type { MyWorkBoardDto, MyWorkItemDto } from '@/server/services/contracts/inbox-mywork';
 import { useIsMutating } from '@tanstack/react-query';
 import { useOrgId } from '@/lib/hooks/org-context';
-import {
-  DEFERRED_WRITE_MS,
-  myWorkCellKey,
-  useDeferredMyWorkCell,
-  useMyWork,
-  useMyWorkCell,
-} from './api';
+import { DEFERRED_WRITE_MS, myWorkCellKey, useDeferredMyWorkCell, useMyWork, useMyWorkCell } from './api';
 import { DateCell, StatusPillCell } from './my-work-cells';
 import { useUrlState, writeSearchParam } from './use-url-state';
 import {
@@ -46,6 +40,7 @@ import {
   type MyWorkSection,
 } from './my-work-model';
 import { countOf } from '@/lib/plural';
+import { showBoardFilter } from './inbox-model';
 import { allDoneText } from './my-work-model';
 
 const LEAVE_MS = 180;
@@ -235,9 +230,7 @@ function Section({
               collapsed && '-rotate-90',
             )}
           />
-          <span className={cn('text-md font-semibold', TONE[section.tone])}>
-            {section.title}
-          </span>
+          <span className={cn('text-md font-semibold', TONE[section.tone])}>{section.title}</span>
           <span className="rounded-full bg-muted px-1.5 text-xs font-semibold text-fg-secondary tabular-nums">
             {section.rows.length}
           </span>
@@ -417,11 +410,7 @@ export function MyWorkPage() {
   const showTools = !view || filtered || showDone || showRecords || view.sections.length > 0;
 
   return (
-    <PageFrame
-      title="My work"
-      icon={<CalendarCheck />}
-      width="wide"
-    >
+    <PageFrame title="My work" icon={<CalendarCheck />} width="wide">
       {showTools ? (
         <div className="-mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
           <SearchInput
@@ -431,13 +420,15 @@ export function MyWorkPage() {
             aria-label="Search my items"
             containerClassName="sm:w-72"
           />
-          <Select
-            value={boardId ?? 'all'}
-            onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
-            options={boardOptions}
-            aria-label="Filter by board"
-            className="sm:w-56"
-          />
+          {showBoardFilter(myWork.data?.boards.length ?? 0, Boolean(boardId)) ? (
+            <Select
+              value={boardId ?? 'all'}
+              onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
+              options={boardOptions}
+              aria-label="Filter by board"
+              className="sm:w-56"
+            />
+          ) : null}
           <span className="hidden flex-1 sm:block" />
           <div className="flex items-center justify-between gap-4 sm:justify-end">
             <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">

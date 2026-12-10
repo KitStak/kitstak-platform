@@ -30,7 +30,13 @@ export function CrmItemActions({ itemId, itemName, boardKind, canEdit, isSubitem
     if (!canEdit) return null;
     return (
       <>
-        <Button size="sm" variant="secondary" leadingIcon={<UserCheck aria-hidden />} onClick={() => setConverting(true)} data-testid="crm-convert-lead">
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<UserCheck aria-hidden />}
+          onClick={() => setConverting(true)}
+          data-testid="crm-convert-lead"
+        >
           Convert
         </Button>
         <ConvertLeadDialog itemId={itemId} open={converting} onOpenChange={setConverting} />
@@ -56,7 +62,12 @@ export function CrmItemActions({ itemId, itemName, boardKind, canEdit, isSubitem
       ) : null}
       {canEdit ? (
         <>
-          <IconButton label="Log activity" icon={<NotebookPen aria-hidden />} onClick={() => setLogging(true)} data-testid="crm-item-log-activity" />
+          <IconButton
+            label="Log activity"
+            icon={<NotebookPen aria-hidden />}
+            onClick={() => setLogging(true)}
+            data-testid="crm-item-log-activity"
+          />
           <LogActivityDialog open={logging} onOpenChange={setLogging} itemId={itemId} recordName={itemName} />
         </>
       ) : null}

@@ -12,12 +12,18 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { billingSubscriptions, billingTestObjects, organization, type BillingTestObjectKind } from '@kitstak/db/schema';
+import {
+  billingSubscriptions,
+  billingTestObjects,
+  organization,
+  type BillingTestObjectKind,
+} from '@kitstak/db/schema';
 import {
   type BillingInterval,
   CATALOG,
   formatMoney,
   isBundle,
+  isBundledLine,
   isProductId,
   normalizeSelection,
   parsePriceKey,
@@ -60,7 +66,8 @@ export { GatewayCardError, WebhookSignatureError } from './types';
 
 /* ===== test cards ===== */
 
-export type TestCardOutcome = 'success' | 'declined' | 'insufficient_funds' | 'requires_action' | 'fails_on_renewal';
+export type TestCardOutcome =
+  'success' | 'declined' | 'insufficient_funds' | 'requires_action' | 'fails_on_renewal';
 
 export const TEST_CARDS: readonly {
   readonly number: string;
@@ -70,7 +77,12 @@ export const TEST_CARDS: readonly {
   readonly detail: string;
 }[] = [
   { number: '4242 4242 4242 4242', label: 'Works', outcome: 'success', detail: 'Every charge is paid.' },
-  { number: '4000 0000 0000 0002', label: 'Declined', outcome: 'declined', detail: 'The bank says no. The card is not saved.' },
+  {
+    number: '4000 0000 0000 0002',
+    label: 'Declined',
+    outcome: 'declined',
+    detail: 'The bank says no. The card is not saved.',
+  },
   {
     number: '4000 0000 0000 9995',
     label: 'Not enough money',
@@ -277,7 +289,12 @@ async function load<T>(db: BillingDb, id: string, kind: BillingTestObjectKind): 
   return row ? (row.data as unknown as T) : null;
 }
 
-async function save(db: BillingDb, kind: BillingTestObjectKind, orgId: string | null, doc: { id: string }): Promise<void> {
+async function save(
+  db: BillingDb,
+  kind: BillingTestObjectKind,
+  orgId: string | null,
+  doc: { id: string },
+): Promise<void> {
   const data = doc as unknown as Record<string, unknown>;
   await db
     .insert(billingTestObjects)
@@ -289,7 +306,11 @@ async function listKind<T>(db: BillingDb, kind: BillingTestObjectKind, orgId?: s
   const found = await db
     .select({ data: billingTestObjects.data })
     .from(billingTestObjects)
-    .where(orgId ? and(eq(billingTestObjects.kind, kind), eq(billingTestObjects.orgId, orgId)) : eq(billingTestObjects.kind, kind))
+    .where(
+      orgId
+        ? and(eq(billingTestObjects.kind, kind), eq(billingTestObjects.orgId, orgId))
+        : eq(billingTestObjects.kind, kind),
+    )
     .orderBy(desc(billingTestObjects.createdAt));
   return found.map((row) => row.data as unknown as T);
 }
@@ -343,7 +364,13 @@ function billMath(subtotalCents: number, promoCode: string | null, creditCents: 
   }
   const afterDiscount = subtotalCents - discountCents;
   const creditUsedCents = creditCents > 0 && afterDiscount > 0 ? Math.min(creditCents, afterDiscount) : 0;
-  return { subtotalCents, discountCents, discountLabel, creditUsedCents, totalCents: afterDiscount - creditUsedCents };
+  return {
+    subtotalCents,
+    discountCents,
+    discountLabel,
+    creditUsedCents,
+    totalCents: afterDiscount - creditUsedCents,
+  };
 }
 
 /* ===== signing ===== */
@@ -364,7 +391,8 @@ function verifyTestSignature(rawBody: string, header: string | null, secret: str
   }
   const t = Number(parts.get('t'));
   const v1 = parts.get('v1') ?? '';
-  if (!Number.isInteger(t) || !/^[0-9a-f]{64}$/.test(v1)) throw new WebhookSignatureError('Malformed signature');
+  if (!Number.isInteger(t) || !/^[0-9a-f]{64}$/.test(v1))
+    throw new WebhookSignatureError('Malformed signature');
   if (Math.abs(Math.floor(now.getTime() / 1000) - t) > SIGNATURE_TOLERANCE_SECONDS) {
     throw new WebhookSignatureError('Signature is too old');
   }
@@ -386,7 +414,12 @@ function parseEvent(rawBody: string): GatewayEvent {
   } catch {
     throw new WebhookSignatureError('Body is not JSON');
   }
-  const event = (parsed ?? {}) as { id?: unknown; type?: unknown; created?: unknown; data?: { object?: Record<string, unknown> } };
+  const event = (parsed ?? {}) as {
+    id?: unknown;
+    type?: unknown;
+    created?: unknown;
+    data?: { object?: Record<string, unknown> };
+  };
   const id = text(event.id);
   const type = text(event.type);
   if (!id || !type) throw new WebhookSignatureError('Body is not an event');
@@ -410,14 +443,16 @@ function parseEvent(rawBody: string): GatewayEvent {
 /* ===== mapping ===== */
 
 function itemsFor(selection: PlanSelection): ItemDoc[] {
-  const bundle = isBundle(selection.products);
-  return selection.products.map((product) => ({
-    id: newId('si_test_'),
-    product,
-    priceKey: priceKey(product, selection.interval, bundle),
-    quantity: quantityFor(product, selection),
-    unitCents: unitCents(product, selection.interval, bundle),
-  }));
+  return selection.products.map((product) => {
+    const bundled = isBundledLine(product, selection);
+    return {
+      id: newId('si_test_'),
+      product,
+      priceKey: priceKey(product, selection.interval, bundled),
+      quantity: quantityFor(product, selection),
+      unitCents: unitCents(product, selection.interval, bundled),
+    };
+  });
 }
 
 function recurringOf(items: readonly ItemDoc[]): number {
@@ -448,7 +483,9 @@ async function cardOf(db: BillingDb, customerId: string): Promise<PaymentMethodD
 }
 
 function cardSummary(card: PaymentMethodDoc | null): PaymentMethodSummary | null {
-  return card ? { brand: card.brand, last4: card.last4, expMonth: card.expMonth, expYear: card.expYear } : null;
+  return card
+    ? { brand: card.brand, last4: card.last4, expMonth: card.expMonth, expYear: card.expYear }
+    : null;
 }
 
 /** What the next bill of a subscription will charge, or null when no bill is coming. */
@@ -473,7 +510,9 @@ async function toGatewaySubscription(db: BillingDb, doc: SubscriptionDoc): Promi
     orgId: doc.orgId,
     status: doc.status,
     interval: doc.interval,
-    items: doc.items.filter((item) => isProductId(item.product) && parsePriceKey(item.priceKey) !== null).map(toGatewayItem),
+    items: doc.items
+      .filter((item) => isProductId(item.product) && parsePriceKey(item.priceKey) !== null)
+      .map(toGatewayItem),
     currentPeriodStart: new Date(doc.currentPeriodStart),
     currentPeriodEnd: new Date(doc.currentPeriodEnd),
     trialEnd: dateOrNull(doc.trialEnd),
@@ -514,7 +553,9 @@ function toGatewayInvoice(doc: InvoiceDoc): GatewayInvoice {
     paymentMethodLast4: doc.paymentMethodLast4,
     creditAppliedCents:
       doc.creditAppliedCents ??
-      doc.lines.filter((line) => line.description === CREDIT_LINE).reduce((sum, line) => sum - line.amountCents, 0),
+      doc.lines
+        .filter((line) => line.description === CREDIT_LINE)
+        .reduce((sum, line) => sum - line.amountCents, 0),
     refundedCents: doc.refundedCents ?? 0,
   };
 }
@@ -568,7 +609,12 @@ function invoiceObject(doc: InvoiceDoc): Record<string, unknown> {
 }
 
 /** Builds, signs and delivers one event through the same door Stripe uses. */
-async function deliver(ctx: Ctx, gateway: BillingGateway, type: string, object: Record<string, unknown>): Promise<void> {
+async function deliver(
+  ctx: Ctx,
+  gateway: BillingGateway,
+  type: string,
+  object: Record<string, unknown>,
+): Promise<void> {
   const at = ctx.now();
   const rawBody = buildEvent(type, object, at);
   const signature = signTestPayload(rawBody, ctx.webhookSecret, at);
@@ -580,7 +626,12 @@ async function deliver(ctx: Ctx, gateway: BillingGateway, type: string, object: 
 type ChargeResult = { ok: true; last4: string } | { ok: false; code: string };
 
 /** Tries the card on file. Mutates `sub.failNextPayment`; the caller saves the subscription. */
-async function attemptCharge(ctx: Ctx, sub: SubscriptionDoc, amountCents: number, kind: ChargeKind): Promise<ChargeResult> {
+async function attemptCharge(
+  ctx: Ctx,
+  sub: SubscriptionDoc,
+  amountCents: number,
+  kind: ChargeKind,
+): Promise<ChargeResult> {
   const card = await cardOf(ctx.db, sub.customerId);
   if (!card) return { ok: false, code: 'no_payment_method' };
   if (amountCents <= 0) return { ok: true, last4: card.last4 };
@@ -614,7 +665,11 @@ async function draftInvoice(
   if (!customer) throw new Error('Test customer is missing.');
   const lines = [...input.lines];
   const subtotal = lines.reduce((sum, line) => sum + line.amountCents, 0);
-  const bill = billMath(subtotal, input.usePromo ? sub.promoCode : null, input.useCredit ? creditOf(customer, sub) : 0);
+  const bill = billMath(
+    subtotal,
+    input.usePromo ? sub.promoCode : null,
+    input.useCredit ? creditOf(customer, sub) : 0,
+  );
   const discount = bill.discountCents;
   const promoUsed = discount > 0;
   if (bill.discountLabel) {
@@ -751,14 +806,27 @@ function changeMath(
     const fullDays = Math.max(0, Math.round((periodEnd.getTime() - prorationDate.getTime()) / DAY_MS));
     const unusedWords = `unused time, ${plural(fullDays, 'full day', 'full days')} left`;
     const prorated = (cents: number) => roundCents(cents * fraction);
-    const push = (description: string, product: ProductId, quantity: number, unit: number, amountCents: number) => {
-      if (amountCents !== 0) lines.push({ description, product, quantity, unitCents: unit, amountCents, proration: true });
+    const push = (
+      description: string,
+      product: ProductId,
+      quantity: number,
+      unit: number,
+      amountCents: number,
+    ) => {
+      if (amountCents !== 0)
+        lines.push({ description, product, quantity, unitCents: unit, amountCents, proration: true });
     };
 
     if (intervalChanged) {
       // A new billing period starts today. The unused part of the old one comes back as credit.
       for (const old of sub.items) {
-        push(`${lineLabel(old)}: ${unusedWords}`, old.product, old.quantity, old.unitCents, -prorated(old.unitCents * old.quantity));
+        push(
+          `${lineLabel(old)}: ${unusedWords}`,
+          old.product,
+          old.quantity,
+          old.unitCents,
+          -prorated(old.unitCents * old.quantity),
+        );
       }
       for (const item of newItems) {
         lines.push({
@@ -774,7 +842,10 @@ function changeMath(
       // unused time comes back.
       nextChargeAt = addInterval(now, normalized.interval);
     } else {
-      const products = new Set<ProductId>([...sub.items.map((item) => item.product), ...newItems.map((item) => item.product)]);
+      const products = new Set<ProductId>([
+        ...sub.items.map((item) => item.product),
+        ...newItems.map((item) => item.product),
+      ]);
       for (const product of products) {
         const old = sub.items.find((item) => item.product === product);
         const next = newItems.find((item) => item.product === product);
@@ -784,7 +855,9 @@ function changeMath(
           if (diff !== 0) {
             const what = plural(Math.abs(diff), pricing.unit, pricing.unitPlural);
             push(
-              diff > 0 ? `${pricing.name}: ${what} more for ${leftWords}` : `${pricing.name}: ${what} fewer, ${unusedWords}`,
+              diff > 0
+                ? `${pricing.name}: ${what} more for ${leftWords}`
+                : `${pricing.name}: ${what} fewer, ${unusedWords}`,
               product,
               Math.abs(diff),
               next.unitCents,
@@ -796,9 +869,25 @@ function changeMath(
           // name their price, so "See the math" shows why there are two lines for one app.
           const repriced = old !== undefined && next !== undefined;
           const at = (item: ItemDoc) =>
-            repriced ? ` at ${formatMoney(item.unitCents)}${pricing.quantityFrom === 'flat' ? '' : ` per ${pricing.unit}`}` : '';
-          if (old) push(`${lineLabel(old)}${at(old)}: ${unusedWords}`, product, old.quantity, old.unitCents, -prorated(old.unitCents * old.quantity));
-          if (next) push(`${lineLabel(next)}${at(next)} for ${leftWords}`, product, next.quantity, next.unitCents, prorated(next.unitCents * next.quantity));
+            repriced
+              ? ` at ${formatMoney(item.unitCents)}${pricing.quantityFrom === 'flat' ? '' : ` per ${pricing.unit}`}`
+              : '';
+          if (old)
+            push(
+              `${lineLabel(old)}${at(old)}: ${unusedWords}`,
+              product,
+              old.quantity,
+              old.unitCents,
+              -prorated(old.unitCents * old.quantity),
+            );
+          if (next)
+            push(
+              `${lineLabel(next)}${at(next)} for ${leftWords}`,
+              product,
+              next.quantity,
+              next.unitCents,
+              prorated(next.unitCents * next.quantity),
+            );
         }
       }
     }
@@ -1032,7 +1121,9 @@ export function createTestGateway(input: {
     async findSubscriptionForCustomer(customerId) {
       const customer = await load<CustomerDoc>(db, customerId, 'customer');
       if (!customer) return null;
-      const all = (await listKind<SubscriptionDoc>(db, 'subscription', customer.orgId)).filter((doc) => doc.customerId === customerId);
+      const all = (await listKind<SubscriptionDoc>(db, 'subscription', customer.orgId)).filter(
+        (doc) => doc.customerId === customerId,
+      );
       const doc = all.find((entry) => entry.status !== 'canceled') ?? all[0];
       return doc ? toGatewaySubscription(db, doc) : null;
     },
@@ -1049,7 +1140,8 @@ export function createTestGateway(input: {
       // One step (review round 2): the documents are read, changed and saved under the lock of the
       // organization and in one transaction. Two calls at the same moment run one after the other,
       // and the second one meets the plan the first one left: it charges nothing twice.
-      type Changed = { ok: true; sub: SubscriptionDoc; paidInvoice: InvoiceDoc | null } | { ok: false; code: string };
+      type Changed =
+        { ok: true; sub: SubscriptionDoc; paidInvoice: InvoiceDoc | null } | { ok: false; code: string };
       const changed = await db.transaction(async (tx): Promise<Changed> => {
         const locked: Ctx = { ...ctx, db: tx as unknown as BillingDb };
         await lockOrg(locked.db, orgId);
@@ -1067,7 +1159,9 @@ export function createTestGateway(input: {
             reason: 'subscription_update',
             lines: math.lines,
             periodStart: now,
-            periodEnd: math.intervalChanged ? addInterval(now, normalized.interval) : new Date(sub.currentPeriodEnd),
+            periodEnd: math.intervalChanged
+              ? addInterval(now, normalized.interval)
+              : new Date(sub.currentPeriodEnd),
             issuedAt: now,
             usePromo: false,
             useCredit: true,
@@ -1110,7 +1204,8 @@ export function createTestGateway(input: {
       if (!changed.ok) throw new GatewayCardError('The test card was declined.', changed.code);
 
       // Events go out after the commit, through the same door Stripe uses.
-      if (changed.paidInvoice) await deliver(ctx, gateway, 'invoice.paid', invoiceObject(changed.paidInvoice));
+      if (changed.paidInvoice)
+        await deliver(ctx, gateway, 'invoice.paid', invoiceObject(changed.paidInvoice));
       await deliver(ctx, gateway, 'customer.subscription.updated', subscriptionObject(changed.sub));
       return toGatewaySubscription(db, changed.sub);
     },
@@ -1118,7 +1213,11 @@ export function createTestGateway(input: {
     async setCancelAtPeriodEnd(subscriptionId, cancel) {
       const sub = await requireSubscription(subscriptionId);
       sub.cancelAtPeriodEnd = cancel;
-      sub.cancelAt = cancel ? (sub.status === 'trialing' && sub.trialEnd ? sub.trialEnd : sub.currentPeriodEnd) : null;
+      sub.cancelAt = cancel
+        ? sub.status === 'trialing' && sub.trialEnd
+          ? sub.trialEnd
+          : sub.currentPeriodEnd
+        : null;
       await save(db, 'subscription', sub.orgId, sub);
       await deliver(ctx, gateway, 'customer.subscription.updated', subscriptionObject(sub));
       return toGatewaySubscription(db, sub);
@@ -1145,7 +1244,13 @@ export function createTestGateway(input: {
         failed = !billed.paid;
       }
       await save(db, 'subscription', sub.orgId, sub);
-      if (invoice) await deliver(ctx, gateway, failed ? 'invoice.payment_failed' : 'invoice.paid', invoiceObject(invoice));
+      if (invoice)
+        await deliver(
+          ctx,
+          gateway,
+          failed ? 'invoice.payment_failed' : 'invoice.paid',
+          invoiceObject(invoice),
+        );
       await deliver(ctx, gateway, 'customer.subscription.resumed', subscriptionObject(sub));
       return toGatewaySubscription(db, sub);
     },
@@ -1182,7 +1287,9 @@ export function createTestGateway(input: {
     async listInvoices(customerId, limit) {
       const customer = await load<CustomerDoc>(db, customerId, 'customer');
       if (!customer) return [];
-      const all = (await listKind<InvoiceDoc>(db, 'invoice', customer.orgId)).filter((doc) => doc.customerId === customerId);
+      const all = (await listKind<InvoiceDoc>(db, 'invoice', customer.orgId)).filter(
+        (doc) => doc.customerId === customerId,
+      );
       return all
         .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
         .slice(0, Math.max(1, limit))
@@ -1206,7 +1313,11 @@ export function createTestGateway(input: {
       if (customer?.taxId) billTo.push(`Tax ID: ${customer.taxId.value}`);
       return {
         kind: 'bytes',
-        bytes: renderInvoicePdf({ invoice: toGatewayInvoice(doc), orgName: customer?.name ?? 'KitStak customer', billTo }),
+        bytes: renderInvoicePdf({
+          invoice: toGatewayInvoice(doc),
+          orgName: customer?.name ?? 'KitStak customer',
+          billTo,
+        }),
         filename: `KitStak-${doc.number}.pdf`,
       };
     },
@@ -1305,7 +1416,10 @@ export interface TestCardUpdateView {
 }
 
 async function orgNameOf(db: BillingDb, orgId: string): Promise<string> {
-  const [org] = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, orgId));
+  const [org] = await db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, orgId));
   return org?.name ?? 'your organization';
 }
 
@@ -1324,7 +1438,11 @@ function isTestRuntime(rt: BillingRuntime): rt is BillingRuntime & { gateway: Bi
   return rt.mode === 'test_gateway' && rt.gateway !== null && rt.gateway.kind === 'test';
 }
 
-export async function getTestCheckout(db: BillingDb, sessionId: string, now: Date = new Date()): Promise<TestCheckoutView | null> {
+export async function getTestCheckout(
+  db: BillingDb,
+  sessionId: string,
+  now: Date = new Date(),
+): Promise<TestCheckoutView | null> {
   const session = await load<CheckoutSessionDoc>(db, sessionId, 'checkout_session');
   if (!session) return null;
   const priced = quote(session.selection);
@@ -1371,7 +1489,10 @@ export async function applyTestPromo(
   }
   const code = input.promoCode.trim().toUpperCase();
   if (code !== '' && code !== TEST_PROMO_CODE) {
-    return billingError('invalid_input', `That promo code is not valid. In test mode, try ${TEST_PROMO_CODE}.`);
+    return billingError(
+      'invalid_input',
+      `That promo code is not valid. In test mode, try ${TEST_PROMO_CODE}.`,
+    );
   }
   session.promoCode = code === '' ? null : code;
   await save(rt.db, 'checkout_session', session.orgId, session);
@@ -1432,22 +1553,30 @@ export async function completeTestCheckout(
   if (!session) return billingError('not_found');
   const successUrl = session.successUrl.replace('{CHECKOUT_SESSION_ID}', session.id);
   if (session.status === 'complete') return billingOk({ status: 'complete', redirectUrl: successUrl });
-  if (session.status !== 'open') return billingError('not_found', 'This checkout page has closed. Go back to Billing and start again.');
+  if (session.status !== 'open')
+    return billingError('not_found', 'This checkout page has closed. Go back to Billing and start again.');
 
   // The bank step answers for the card that was entered before it.
   const answeringBank = input.approve3ds !== undefined && session.pending !== null;
-  const entered = answeringBank && session.pending
-    ? session.pending
-    : {
-        cardNumber: input.cardNumber,
-        expMonth: input.expMonth,
-        expYear: input.expYear,
-        // The box on the form wins; with nothing typed, the code applied on the page counts.
-        promoCode: input.promoCode?.trim() ? input.promoCode.trim().toUpperCase() : (session.promoCode ?? null),
-      };
+  const entered =
+    answeringBank && session.pending
+      ? session.pending
+      : {
+          cardNumber: input.cardNumber,
+          expMonth: input.expMonth,
+          expYear: input.expYear,
+          // The box on the form wins; with nothing typed, the code applied on the page counts.
+          promoCode: input.promoCode?.trim()
+            ? input.promoCode.trim().toUpperCase()
+            : (session.promoCode ?? null),
+        };
 
   const known = findTestCard(entered.cardNumber);
-  if (!known) return billingError('card_declined', 'Use one of the test cards on this page. Real cards do not work in test mode.');
+  if (!known)
+    return billingError(
+      'card_declined',
+      'Use one of the test cards on this page. Real cards do not work in test mode.',
+    );
   if (!answeringBank) {
     if (cardExpired(entered.expMonth, entered.expYear, ctx.now())) {
       return billingError('card_declined', 'That expiry date is in the past. Check it and try again.');
@@ -1456,7 +1585,10 @@ export async function completeTestCheckout(
       return billingError('card_declined', 'Enter the 3 digit security code from the back of the card.');
     }
     if (entered.promoCode && entered.promoCode !== TEST_PROMO_CODE) {
-      return billingError('invalid_input', `That promo code is not valid. In test mode, try ${TEST_PROMO_CODE}.`);
+      return billingError(
+        'invalid_input',
+        `That promo code is not valid. In test mode, try ${TEST_PROMO_CODE}.`,
+      );
     }
   }
   if (known.outcome === 'declined') return billingError('card_declined');
@@ -1475,7 +1607,10 @@ export async function completeTestCheckout(
     if (!input.approve3ds) {
       session.pending = null;
       await save(ctx.db, 'checkout_session', session.orgId, session);
-      return billingError('card_declined', 'Your bank did not approve the payment. Try again or use another card.');
+      return billingError(
+        'card_declined',
+        'Your bank did not approve the payment. Try again or use another card.',
+      );
     }
   }
 
@@ -1493,7 +1628,13 @@ export async function completeTestCheckout(
       await lockOrg(locked.db, session.orgId);
       const fresh = await load<CheckoutSessionDoc>(locked.db, session.id, 'checkout_session');
       if (!fresh || fresh.status !== 'open') {
-        return { ok: false, error: billingError('not_found', 'This checkout page has closed. Go back to Billing and start again.') };
+        return {
+          ok: false,
+          error: billingError(
+            'not_found',
+            'This checkout page has closed. Go back to Billing and start again.',
+          ),
+        };
       }
       const live = (await listKind<SubscriptionDoc>(locked.db, 'subscription', session.orgId)).find((doc) =>
         LIVE_TEST_STATUSES.includes(doc.status),
@@ -1503,7 +1644,10 @@ export async function completeTestCheckout(
         fresh.status = 'expired';
         fresh.pending = null;
         await save(locked.db, 'checkout_session', fresh.orgId, fresh);
-        return { ok: false, error: billingError('already_subscribed', 'You already have a plan. Nothing was charged here.') };
+        return {
+          ok: false,
+          error: billingError('already_subscribed', 'You already have a plan. Nothing was charged here.'),
+        };
       }
 
       const customer = await load<CustomerDoc>(locked.db, session.customerId, 'customer');
@@ -1576,7 +1720,10 @@ export async function completeTestCheckout(
 }
 
 /** The back link on the test checkout page. No charge was made and the cart is kept. */
-export async function cancelTestCheckout(rt: BillingRuntime, sessionId: string): Promise<{ redirectUrl: string }> {
+export async function cancelTestCheckout(
+  rt: BillingRuntime,
+  sessionId: string,
+): Promise<{ redirectUrl: string }> {
   const fallback = `${rt.portalUrl}/billing/checkout/canceled`;
   if (!isTestRuntime(rt)) return { redirectUrl: fallback };
   const session = await load<CheckoutSessionDoc>(rt.db, sessionId, 'checkout_session');
@@ -1588,7 +1735,10 @@ export async function cancelTestCheckout(rt: BillingRuntime, sessionId: string):
   return { redirectUrl: session.cancelUrl };
 }
 
-export async function getTestCardUpdate(db: BillingDb, sessionId: string): Promise<TestCardUpdateView | null> {
+export async function getTestCardUpdate(
+  db: BillingDb,
+  sessionId: string,
+): Promise<TestCardUpdateView | null> {
   const session = await load<PortalSessionDoc>(db, sessionId, 'portal_session');
   if (!session) return null;
   // The open bill of the customer's running subscription, if there is one.
@@ -1620,7 +1770,11 @@ export async function completeTestCardUpdate(
   const session = await load<PortalSessionDoc>(ctx.db, input.sessionId, 'portal_session');
   if (!session) return billingError('not_found');
   const known = findTestCard(input.cardNumber);
-  if (!known) return billingError('card_declined', 'Use one of the test cards on this page. Real cards do not work in test mode.');
+  if (!known)
+    return billingError(
+      'card_declined',
+      'Use one of the test cards on this page. Real cards do not work in test mode.',
+    );
   if (cardExpired(input.expMonth, input.expYear, ctx.now())) {
     return billingError('card_declined', 'That expiry date is in the past. Check it and try again.');
   }
@@ -1649,13 +1803,21 @@ export async function completeTestCardUpdate(
 
 type DueAction = 'cancel' | 'resume' | 'retry' | 'boundary';
 
-function nextDue(sub: SubscriptionDoc, invoice: InvoiceDoc | null, now: Date): { action: DueAction; at: Date } | null {
+function nextDue(
+  sub: SubscriptionDoc,
+  invoice: InvoiceDoc | null,
+  now: Date,
+): { action: DueAction; at: Date } | null {
   const candidates: { action: DueAction; at: Date }[] = [];
   const active = sub.status === 'active' || sub.status === 'trialing';
-  if (active && sub.cancelAtPeriodEnd) candidates.push({ action: 'cancel', at: new Date(sub.currentPeriodEnd) });
+  if (active && sub.cancelAtPeriodEnd)
+    candidates.push({ action: 'cancel', at: new Date(sub.currentPeriodEnd) });
   if (active && sub.pauseResumesAt) candidates.push({ action: 'resume', at: new Date(sub.pauseResumesAt) });
   if (active && !sub.cancelAtPeriodEnd) {
-    candidates.push({ action: 'boundary', at: new Date(sub.status === 'trialing' && sub.trialEnd ? sub.trialEnd : sub.currentPeriodEnd) });
+    candidates.push({
+      action: 'boundary',
+      at: new Date(sub.status === 'trialing' && sub.trialEnd ? sub.trialEnd : sub.currentPeriodEnd),
+    });
   }
   if (sub.status === 'past_due' && invoice && invoice.status === 'open' && invoice.nextPaymentAttempt) {
     candidates.push({ action: 'retry', at: new Date(invoice.nextPaymentAttempt) });
@@ -1672,7 +1834,10 @@ function nextDue(sub: SubscriptionDoc, invoice: InvoiceDoc | null, now: Date): {
  * retries of failed payments, pauses that end, and plans that reach their last day. This is the
  * work Stripe does by itself over time.
  */
-export async function testRunDue(rt: BillingRuntime, input?: { orgId?: string }): Promise<{ renewed: number; failed: number }> {
+export async function testRunDue(
+  rt: BillingRuntime,
+  input?: { orgId?: string },
+): Promise<{ renewed: number; failed: number }> {
   const counts = { renewed: 0, failed: 0 };
   if (!isTestRuntime(rt)) return counts;
   const ctx = ctxOf(rt);
@@ -1685,7 +1850,9 @@ export async function testRunDue(rt: BillingRuntime, input?: { orgId?: string })
     for (let step = 0; step < 80; step += 1) {
       const sub = await load<SubscriptionDoc>(ctx.db, listed.id, 'subscription');
       if (!sub || sub.status === 'canceled') break;
-      const invoice = sub.latestInvoiceId ? await load<InvoiceDoc>(ctx.db, sub.latestInvoiceId, 'invoice') : null;
+      const invoice = sub.latestInvoiceId
+        ? await load<InvoiceDoc>(ctx.db, sub.latestInvoiceId, 'invoice')
+        : null;
       const due = nextDue(sub, invoice, ctx.now());
       if (!due) break;
 
@@ -1735,7 +1902,9 @@ export async function testRunDue(rt: BillingRuntime, input?: { orgId?: string })
           await deliver(ctx, gateway, 'customer.subscription.deleted', subscriptionObject(sub));
           break;
         }
-        invoice.nextPaymentAttempt = iso(new Date(new Date(invoice.issuedAt).getTime() + nextRetryDay * DAY_MS));
+        invoice.nextPaymentAttempt = iso(
+          new Date(new Date(invoice.issuedAt).getTime() + nextRetryDay * DAY_MS),
+        );
         await save(ctx.db, 'invoice', sub.orgId, invoice);
         await save(ctx.db, 'subscription', sub.orgId, sub);
         await deliver(ctx, gateway, 'invoice.payment_failed', invoiceObject(invoice));
@@ -1799,7 +1968,10 @@ function shiftDoc(doc: Record<string, unknown>, ms: number): Record<string, unkn
  * This is how a test reaches "trial ended" or "renewal day" without waiting. It is the one place the
  * test gateway touches dates in our own tables, and it only exists in test gateway mode.
  */
-export async function testShiftTime(rt: BillingRuntime, input: { orgId: string; days: number }): Promise<BillingResult<PlanState>> {
+export async function testShiftTime(
+  rt: BillingRuntime,
+  input: { orgId: string; days: number },
+): Promise<BillingResult<PlanState>> {
   if (!isTestRuntime(rt)) return billingError('billing_unavailable');
   const days = Math.round(input.days);
   if (!isUuid(input.orgId) || !Number.isFinite(days) || days < 1 || days > 800) {
@@ -1884,7 +2056,10 @@ async function liveTestSubscription(rt: BillingRuntime, orgId: string): Promise<
 }
 
 /** Test tool: the next charge for this org fails once, as if the bank said no. */
-export async function testFailNextPayment(rt: BillingRuntime, input: { orgId: string }): Promise<BillingResult<null>> {
+export async function testFailNextPayment(
+  rt: BillingRuntime,
+  input: { orgId: string },
+): Promise<BillingResult<null>> {
   if (!isTestRuntime(rt)) return billingError('billing_unavailable');
   const sub = await liveTestSubscription(rt, input.orgId);
   if (!sub) return billingError('no_subscription');
@@ -1903,9 +2078,16 @@ export async function testFailNextPayment(rt: BillingRuntime, input: { orgId: st
  * Test tool: builds and signs an event for the org's current test objects, and returns the raw body
  * and the signature without sending it. Used by the webhook replay tests.
  */
-export async function testSendEvent(rt: BillingRuntime, input: { type: string; orgId: string }): Promise<{ rawBody: string; signature: string }> {
+export async function testSendEvent(
+  rt: BillingRuntime,
+  input: { type: string; orgId: string },
+): Promise<{ rawBody: string; signature: string }> {
   const at = rt.now();
-  let object: Record<string, unknown> = { id: newId('obj_test_'), object: 'unknown', metadata: { kitstak_org_id: input.orgId } };
+  let object: Record<string, unknown> = {
+    id: newId('obj_test_'),
+    object: 'unknown',
+    metadata: { kitstak_org_id: input.orgId },
+  };
   const sub = rt.mode === 'test_gateway' ? await liveTestSubscription(rt, input.orgId) : null;
   if (sub && input.type.startsWith('invoice.') && sub.latestInvoiceId) {
     const invoice = await load<InvoiceDoc>(rt.db, sub.latestInvoiceId, 'invoice');

@@ -33,25 +33,25 @@ Pulse lines up your columns with its own by name, so `Units Good`, `units_good` 
 2. Set the options under **Before you check**. See the table below.
 3. Select **Check the file**.
 
-| Option | What it does |
-| --- | --- |
-| **Use a saved mapping** | Picks a mapping you saved before for this kind of file. |
-| **Dates like 3/4/2026** | **Let Pulse work it out**, **Month first: March 4** or **Day first: April 3**. Dates like 2026-03-04 or Mar 4 2026 are always read the same way. |
-| **Add what is missing** | On by default. When the file names a client, job type or item Pulse does not have yet, add it. Each one is listed in the check. |
-| **Remember this mapping** | The next file with the same column names matches itself. |
+| Option                    | What it does                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Use a saved mapping**   | Picks a mapping you saved before for this kind of file.                                                                                          |
+| **Dates like 3/4/2026**   | **Let Pulse work it out**, **Month first: March 4** or **Day first: April 3**. Dates like 2026-03-04 or Mar 4 2026 are always read the same way. |
+| **Add what is missing**   | On by default. When the file names a client, job type or item Pulse does not have yet, add it. Each one is listed in the check.                  |
+| **Remember this mapping** | The next file with the same column names matches itself.                                                                                         |
 
 ## Step 3: Check every row
 
 The check saves nothing. It shows what each row would do. The counters across the top are:
 
-| Counter | What it counts |
-| --- | --- |
-| **New** | Rows that will be added. |
-| **Changed** | Rows already here that will change. Each shows the fields that change, from and to. |
-| **No change** | Already here and the same. |
+| Counter           | What it counts                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| **New**           | Rows that will be added.                                                                |
+| **Changed**       | Rows already here that will change. Each shows the fields that change, from and to.     |
+| **No change**     | Already here and the same.                                                              |
 | **Look the same** | Rows with no key that match a row already here, left out so money is not counted twice. |
-| **Left out** | Rows you chose to leave out. |
-| **Problems** | Rows that cannot be saved as they are. |
+| **Left out**      | Rows you chose to leave out.                                                            |
+| **Problems**      | Rows that cannot be saved as they are.                                                  |
 
 Select a counter to show only those rows. Each problem is named on its exact cell, for example "Row 22, job_number: there is no job J-2040. Add it first or turn on Create missing." or "October 2026 is closed. Ask the owner to reopen it."
 
@@ -63,10 +63,10 @@ To deal with problems:
 
 Then pick **When a row has a problem**:
 
-| Choice | What happens |
-| --- | --- |
-| **Save nothing** | One problem stops the whole file, so you never end up with half of it saved. The default. |
-| **Skip bad rows** | The rows with problems are left out. The rest are saved. |
+| Choice            | What happens                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| **Save nothing**  | One problem stops the whole file, so you never end up with half of it saved. The default. |
+| **Skip bad rows** | The rows with problems are left out. The rest are saved.                                  |
 
 Two more switches may show:
 

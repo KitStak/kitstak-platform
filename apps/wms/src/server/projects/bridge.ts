@@ -37,6 +37,7 @@ import { warehouseOrgId } from '@/server/auth/credentials';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 export type WmsRecordType = 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count';
 
@@ -69,7 +70,7 @@ const ORG_TTL_MS = 5 * 60_000;
 const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
 
 export function projectsUrl(): string {
-  return (process.env.NEXT_PUBLIC_PROJECTS_URL || 'http://localhost:3400').replace(/\/+$/, '');
+  return resolveAppOrigin('projects', process.env.NEXT_PUBLIC_PROJECTS_URL, buildAppOriginOptions());
 }
 
 /** The org owning this handle's warehouse (one separate warehouse per organization). */
@@ -165,7 +166,13 @@ async function snapshot(
   if (type === 'wms_count') {
     const t = schema.countPlans;
     const [row] = await db
-      .select({ id: t.id, code: t.code, status: t.status, description: t.description, warehouseId: t.warehouseId })
+      .select({
+        id: t.id,
+        code: t.code,
+        status: t.status,
+        description: t.description,
+        warehouseId: t.warehouseId,
+      })
       .from(t)
       .where(or(eq(t.id, idOrCode), eq(t.code, idOrCode)))
       .limit(1);
@@ -381,18 +388,29 @@ export interface ClientProjectsDto {
  * KitStak Projects health for a WMS client: the projects serving the shared core customer
  * (WMS client ids are the core.customers ids) with their health and progress. Fails soft.
  */
-export async function getClientProjects(db: AppDb, auth: AuthContext, clientId: string): Promise<ClientProjectsDto> {
+export async function getClientProjects(
+  db: AppDb,
+  auth: AuthContext,
+  clientId: string,
+): Promise<ClientProjectsDto> {
   const base = projectsUrl();
   const filteredUrl = `${base}/projects?customer=${encodeURIComponent(clientId)}`;
   const { reason, orgId } = await unavailable(db, auth);
-  if (reason || !orgId) return { available: false, projectsUrl: base, projects: [], openTasks: 0, filteredUrl };
+  if (reason || !orgId)
+    return { available: false, projectsUrl: base, projects: [], openTasks: 0, filteredUrl };
   const work = await listLinkedWork(
     bridgeDb(db),
     { orgId, userId: auth.user.id },
     [{ type: 'core_customer', id: clientId }],
     { projectsUrl: base },
   );
-  return { available: true, projectsUrl: base, projects: work.projects, openTasks: work.openTasks, filteredUrl };
+  return {
+    available: true,
+    projectsUrl: base,
+    projects: work.projects,
+    openTasks: work.openTasks,
+    filteredUrl,
+  };
 }
 
 export interface ProductProgramsDto {
@@ -407,7 +425,11 @@ export interface ProductProgramsDto {
  * programs whose variants build this product, matched by its core item or its WMS id. Units
  * only, never money. Read only: planned builds never reserve stock or make work orders.
  */
-export async function getProductPrograms(db: AppDb, auth: AuthContext, productId: string): Promise<ProductProgramsDto> {
+export async function getProductPrograms(
+  db: AppDb,
+  auth: AuthContext,
+  productId: string,
+): Promise<ProductProgramsDto> {
   const base = projectsUrl();
   const hidden: ProductProgramsDto = { available: false, projectsUrl: base, programs: [] };
   const t = schema.products;

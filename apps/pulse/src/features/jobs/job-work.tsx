@@ -38,17 +38,35 @@ import {
   formatPace,
 } from '@/lib/format';
 import { laborCostPerUnit, paceDays, unitsPerHour } from '@/lib/profit';
-import { fromScaled, HOURS_SCALE, hoursToScaled, QUANTITY_SCALE, quantityToScaled, toCents, ZERO } from '@/lib/money';
+import {
+  fromScaled,
+  HOURS_SCALE,
+  hoursToScaled,
+  QUANTITY_SCALE,
+  quantityToScaled,
+  toCents,
+  ZERO,
+} from '@/lib/money';
 import { shortDate, weekdayName } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
 import { deleteProductionEntriesAction, restoreProductionEntriesAction } from '@/server/actions/log';
 import { WorkEntryForm, type DaySaved } from './forms/work-entry-form';
+import { JobShipments } from './job-shipments';
 import { JobTaskCosts } from './job-task-costs';
 import { useDeleteWithUndo, useJobProduction, useRefreshJob } from './job-data';
 import { rowPace, shiftDate, singularUnit } from './job-math';
 import type { JobTabProps } from './job-overview';
 import { Explain, LoadError } from './job-ui';
-import { groupWorkDays, hasShifts, isEmptyEntry, laborLineWords, restoreDayLines, saveDay, shiftWords, type WorkDay } from './work-days';
+import {
+  groupWorkDays,
+  hasShifts,
+  isEmptyEntry,
+  laborLineWords,
+  restoreDayLines,
+  saveDay,
+  shiftWords,
+  type WorkDay,
+} from './work-days';
 
 const SOURCE_WORDS: Readonly<Record<string, string>> = {
   manual: 'Typed in',
@@ -115,8 +133,15 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
     const first = lines[0]?.fromProjects;
     if (!first) return null;
     const keys = [...new Set(lines.map((row) => row.fromProjects?.key).filter(Boolean))];
-    const words = lines.length === 1 ? first.message : `These lines come from ${keys.length === 1 ? keys[0] : `${keys.length} builds`} in Projects.`;
-    const href = projectsHref(first.kind === 'build' && lines.length > 1 && first.path ? first.path.replace(/\/\d+$/, '') : first.path);
+    const words =
+      lines.length === 1
+        ? first.message
+        : `These lines come from ${keys.length === 1 ? keys[0] : `${keys.length} builds`} in Projects.`;
+    const href = projectsHref(
+      first.kind === 'build' && lines.length > 1 && first.path
+        ? first.path.replace(/\/\d+$/, '')
+        : first.path,
+    );
     return (
       <Tooltip content={`${words} Change them there.`}>
         {href ? (
@@ -132,7 +157,11 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
             <span className="sr-only">(opens in a new tab). {words}</span>
           </a>
         ) : (
-          <span tabIndex={0} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-fg-muted" data-testid={`work-projects-${day.workDate}`}>
+          <span
+            tabIndex={0}
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-fg-muted"
+            data-testid={`work-projects-${day.workDate}`}
+          >
             <Repeat aria-hidden className="size-3.5" />
             From Projects
           </span>
@@ -145,7 +174,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
   // A row with nothing on it (every box cleared on Log work) is not a day of work: it stays out.
   const rows = useMemo(
     () =>
-      (production.data ?? []).filter((row) => row.deletedAt === null && !hidden.has(row.id) && !isEmptyEntry(row)),
+      (production.data ?? []).filter(
+        (row) => row.deletedAt === null && !hidden.has(row.id) && !isEmptyEntry(row),
+      ),
     [production.data, hidden],
   );
 
@@ -165,18 +196,45 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
     const shifts = hasShifts(typed);
     const lines: DayLine[] = typed.map((row) => {
       const shift = shifts ? (shiftWords(row.shift) ?? 'Day shift').toLowerCase() : null;
-      return { key: row.id, label: shift ? `${className(row.laborClassId)}, ${shift}` : className(row.laborClassId), hours: row.hours, headcount: row.headcount, units: null };
+      return {
+        key: row.id,
+        label: shift ? `${className(row.laborClassId)}, ${shift}` : className(row.laborClassId),
+        hours: row.hours,
+        headcount: row.headcount,
+        units: null,
+      };
     });
     const fold = (key: string, list: WorkDay['rows'], label: string, withUnits: boolean): DayLine => {
-      const hours = fromScaled(list.reduce((total, row) => total + hoursToScaled(row.hours), ZERO), HOURS_SCALE);
-      const units = fromScaled(list.reduce((total, row) => total + quantityToScaled(row.unitsGood), ZERO), QUANTITY_SCALE);
+      const hours = fromScaled(
+        list.reduce((total, row) => total + hoursToScaled(row.hours), ZERO),
+        HOURS_SCALE,
+      );
+      const units = fromScaled(
+        list.reduce((total, row) => total + quantityToScaled(row.unitsGood), ZERO),
+        QUANTITY_SCALE,
+      );
       const crew = list.map((row) => row.headcount).filter((value): value is string => value !== null);
-      return { key, label, hours, headcount: crew.length > 0 ? String(crew.reduce((total, value) => total + Number(value), 0)) : null, units: withUnits ? units : null };
+      return {
+        key,
+        label,
+        hours,
+        headcount: crew.length > 0 ? String(crew.reduce((total, value) => total + Number(value), 0)) : null,
+        units: withUnits ? units : null,
+      };
     };
     const builds = day.rows.filter((row) => row.fromProjects?.kind === 'build');
     if (builds.length > 0) {
       const keys = [...new Set(builds.map((row) => row.fromProjects?.key).filter(Boolean))];
-      lines.push(fold('builds', builds, keys.length === 1 ? `From ${keys[0]} in Projects` : `From ${formatNumber(builds.length)} builds in Projects`, true));
+      lines.push(
+        fold(
+          'builds',
+          builds,
+          keys.length === 1
+            ? `From ${keys[0]} in Projects`
+            : `From ${formatNumber(builds.length)} builds in Projects`,
+          true,
+        ),
+      );
     }
     const prep = day.rows.filter((row) => row.fromProjects?.kind === 'prep');
     if (prep.length > 0) lines.push(fold('prep', prep, 'Prep time from Projects', false));
@@ -186,7 +244,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
   const lineDetail = (line: DayLine): string =>
     [
       Number(line.hours) > 0 || line.units === null ? formatHours(line.hours) : null,
-      line.units !== null && Number(line.units) > 0 ? `${formatNumber(line.units, { maxDigits: 0 })} ${Number(line.units) === 1 ? unit : job.unitLabel.toLowerCase()}` : null,
+      line.units !== null && Number(line.units) > 0
+        ? `${formatNumber(line.units, { maxDigits: 0 })} ${Number(line.units) === 1 ? unit : job.unitLabel.toLowerCase()}`
+        : null,
       line.headcount ? people(line.headcount) : null,
     ]
       .filter(Boolean)
@@ -197,7 +257,11 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
    */
   const focusDay = (workDate: string) =>
     requestAnimationFrame(() => {
-      const target = [...document.querySelectorAll<HTMLElement>(`[data-testid="work-edit-${workDate}"], [data-testid="work-card-edit-${workDate}"]`)].find((element) => element.getClientRects().length > 0);
+      const target = [
+        ...document.querySelectorAll<HTMLElement>(
+          `[data-testid="work-edit-${workDate}"], [data-testid="work-card-edit-${workDate}"]`,
+        ),
+      ].find((element) => element.getClientRects().length > 0);
       target?.focus();
     });
   const openDay = (workDate: string) => {
@@ -205,7 +269,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
     // The one form sits at the top of the tab: bring it into view and put the keyboard in it.
     requestAnimationFrame(() => {
       formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      formRef.current?.querySelector<HTMLElement>('[data-testid="work-good"]')?.focus({ preventScroll: true });
+      formRef.current
+        ?.querySelector<HTMLElement>('[data-testid="work-good"]')
+        ?.focus({ preventScroll: true });
     });
   };
 
@@ -323,7 +389,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
         });
         if (!back.ok)
           throw new Error(
-            back.reason === 'stale' ? 'The day was changed again after your save, so it was left as it is.' : back.message,
+            back.reason === 'stale'
+              ? 'The day was changed again after your save, so it was left as it is.'
+              : back.message,
           );
         await refresh();
         toast.success(`Put the work for ${dayLabel(before.workDate, today)} back`);
@@ -344,124 +412,152 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
     <div className="flex flex-col gap-5" data-testid="job-work">
       {/* Before the first entry there is nothing to count: the form and the empty list say what to do. */}
       {rows.length > 0 ? (
-      <StatRow label="Work log numbers">
-        <StatTile
-          label={`Good ${job.unitLabel}`}
-          href={null}
-          explain={
-            <Explain
-              title={`Good ${job.unitLabel}`}
-              rule="Good units from every row on the work log, added up. Scrap and rework are counted on their own and never earn revenue."
-              rows={[
-                { label: 'Good units', value: formatNumber(job.stats.unitsGood, { maxDigits: 0 }), kind: 'total' },
-                { label: 'Scrapped units', value: formatNumber(job.stats.unitsScrap, { maxDigits: 0 }), kind: 'note' },
-              ]}
-            />
-          }
-          value={statValue(formatNumber(job.stats.unitsGood, { maxDigits: 0 }))}
-          caption={
-            Number(job.stats.unitsScrap) > 0 ? (
-              <span className="text-xs text-fg-muted">{formatNumber(job.stats.unitsScrap, { maxDigits: 0 })} scrapped</span>
-            ) : undefined
-          }
-        />
-        <StatTile
-          label="Labor hours"
-          href={null}
-          explain={
-            <Explain
-              title="Labor hours"
-              rule="People times hours each, added up over every row on the work log. Overtime hours are part of the total."
-              rows={[
-                { label: 'Hours logged', value: formatHours(job.stats.hours), kind: 'total' },
-                { label: 'of that, overtime', value: formatHours(job.stats.overtimeHours), kind: 'note' },
-              ]}
-            />
-          }
-          value={statValue(formatHours(job.stats.hours, { maxDigits: 0 }))}
-          caption={
-            <span className="text-xs text-fg-muted">
-              {[
-                job.planLaborHours ? `plan ${formatHours(job.planLaborHours, { maxDigits: 0 })}` : null,
-                Number(job.stats.overtimeHours) > 0 ? `${formatHours(job.stats.overtimeHours, { maxDigits: 0 })} overtime` : null,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-            </span>
-          }
-        />
-        <StatTile
-          label="Pace on days with hours"
-          href={null}
-          explain={
-            <Explain
-              title="Pace"
-              rule="Good units over labor hours: how many units one person finishes in an hour. Only days with both units and hours count, so a day with missing hours cannot make the pace look fast."
-              rows={[
-                { label: 'Pace on counted days', value: job.stats.uph === null ? 'No counted day yet' : formatPace(job.stats.uph), kind: 'total' },
-                { label: 'Target pace', value: job.stats.standardUph === null ? 'Not set' : formatPace(job.stats.standardUph), kind: 'note' },
-              ]}
-            />
-          }
-          value={statValue(job.stats.uph === null ? null : formatPace(job.stats.uph), 'No counted day yet')}
-          caption={
-            <span className="text-xs text-fg-muted">
-              {job.stats.standardUph !== null ? `target ${formatPace(job.stats.standardUph)}` : null}
-            </span>
-          }
-        />
-        {seesMoney ? (
+        <StatRow label="Work log numbers">
           <StatTile
-            label={`Labor cost for one ${unit}`}
+            label={`Good ${job.unitLabel}`}
             href={null}
-            value={statValue(laborPerUnit === null ? null : formatMoney(laborPerUnit), 'No units yet')}
-            caption={
-              <span className="text-xs text-fg-muted">
-                {formatMoney(job.stats.laborCents, { cents: false })} of labor
-              </span>
-            }
             explain={
               <Explain
-                title={`Labor cost for one ${unit}`}
-                rule="Labor cost so far over the good units made. Labor cost is hours times the real cost of an hour for the crew that day."
+                title={`Good ${job.unitLabel}`}
+                rule="Good units from every row on the work log, added up. Scrap and rework are counted on their own and never earn revenue."
                 rows={[
-                  { label: 'Labor cost', value: formatMoney(job.stats.laborCents) },
-                  { label: 'Good units', value: formatNumber(job.stats.unitsGood) },
                   {
-                    label: `Labor cost for one ${unit}`,
-                    value: laborPerUnit === null ? 'No units yet' : formatMoney(laborPerUnit),
+                    label: 'Good units',
+                    value: formatNumber(job.stats.unitsGood, { maxDigits: 0 }),
                     kind: 'total',
+                  },
+                  {
+                    label: 'Scrapped units',
+                    value: formatNumber(job.stats.unitsScrap, { maxDigits: 0 }),
+                    kind: 'note',
                   },
                 ]}
               />
             }
+            value={statValue(formatNumber(job.stats.unitsGood, { maxDigits: 0 }))}
+            caption={
+              Number(job.stats.unitsScrap) > 0 ? (
+                <span className="text-xs text-fg-muted">
+                  {formatNumber(job.stats.unitsScrap, { maxDigits: 0 })} scrapped
+                </span>
+              ) : undefined
+            }
           />
-        ) : (
           <StatTile
-            label="Days logged"
+            label="Labor hours"
             href={null}
             explain={
               <Explain
-                title="Days logged"
-                rule="A count of the days that have at least one row on the work log for this job."
-                rows={[{ label: 'Days with work logged', value: formatNumber(chart.labels.length), kind: 'total' }]}
+                title="Labor hours"
+                rule="People times hours each, added up over every row on the work log. Overtime hours are part of the total."
+                rows={[
+                  { label: 'Hours logged', value: formatHours(job.stats.hours), kind: 'total' },
+                  { label: 'of that, overtime', value: formatHours(job.stats.overtimeHours), kind: 'note' },
+                ]}
               />
             }
-            value={statValue(formatNumber(chart.labels.length))}
+            value={statValue(formatHours(job.stats.hours, { maxDigits: 0 }))}
             caption={
               <span className="text-xs text-fg-muted">
-                {job.stats.lastEntryDate ? `last on ${shortDate(job.stats.lastEntryDate)}` : 'none yet'}
+                {[
+                  job.planLaborHours ? `plan ${formatHours(job.planLaborHours, { maxDigits: 0 })}` : null,
+                  Number(job.stats.overtimeHours) > 0
+                    ? `${formatHours(job.stats.overtimeHours, { maxDigits: 0 })} overtime`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
               </span>
             }
           />
-        )}
-      </StatRow>
+          <StatTile
+            label="Pace on days with hours"
+            href={null}
+            explain={
+              <Explain
+                title="Pace"
+                rule="Good units over labor hours: how many units one person finishes in an hour. Only days with both units and hours count, so a day with missing hours cannot make the pace look fast."
+                rows={[
+                  {
+                    label: 'Pace on counted days',
+                    value: job.stats.uph === null ? 'No counted day yet' : formatPace(job.stats.uph),
+                    kind: 'total',
+                  },
+                  {
+                    label: 'Target pace',
+                    value: job.stats.standardUph === null ? 'Not set' : formatPace(job.stats.standardUph),
+                    kind: 'note',
+                  },
+                ]}
+              />
+            }
+            value={statValue(job.stats.uph === null ? null : formatPace(job.stats.uph), 'No counted day yet')}
+            caption={
+              <span className="text-xs text-fg-muted">
+                {job.stats.standardUph !== null ? `target ${formatPace(job.stats.standardUph)}` : null}
+              </span>
+            }
+          />
+          {seesMoney ? (
+            <StatTile
+              label={`Labor cost for one ${unit}`}
+              href={null}
+              value={statValue(laborPerUnit === null ? null : formatMoney(laborPerUnit), 'No units yet')}
+              caption={
+                <span className="text-xs text-fg-muted">
+                  {formatMoney(job.stats.laborCents, { cents: false })} of labor
+                </span>
+              }
+              explain={
+                <Explain
+                  title={`Labor cost for one ${unit}`}
+                  rule="Labor cost so far over the good units made. Labor cost is hours times the real cost of an hour for the crew that day."
+                  rows={[
+                    { label: 'Labor cost', value: formatMoney(job.stats.laborCents) },
+                    { label: 'Good units', value: formatNumber(job.stats.unitsGood) },
+                    {
+                      label: `Labor cost for one ${unit}`,
+                      value: laborPerUnit === null ? 'No units yet' : formatMoney(laborPerUnit),
+                      kind: 'total',
+                    },
+                  ]}
+                />
+              }
+            />
+          ) : (
+            <StatTile
+              label="Days logged"
+              href={null}
+              explain={
+                <Explain
+                  title="Days logged"
+                  rule="A count of the days that have at least one row on the work log for this job."
+                  rows={[
+                    {
+                      label: 'Days with work logged',
+                      value: formatNumber(chart.labels.length),
+                      kind: 'total',
+                    },
+                  ]}
+                />
+              }
+              value={statValue(formatNumber(chart.labels.length))}
+              caption={
+                <span className="text-xs text-fg-muted">
+                  {job.stats.lastEntryDate ? `last on ${shortDate(job.stats.lastEntryDate)}` : 'none yet'}
+                </span>
+              }
+            />
+          )}
+        </StatRow>
       ) : null}
 
       {canLog && (jobOpen || editingDay) ? (
         <div ref={formRef} className="scroll-mt-24">
           <Panel
-            title={editingDay ? `Edit the work for ${dayLabel(editingDay.workDate, today)}` : 'Add a day of work'}
+            title={
+              editingDay ? `Edit the work for ${dayLabel(editingDay.workDate, today)}` : 'Add a day of work'
+            }
             action={
               <ButtonLink
                 href={routes.log({ job: job.number })}
@@ -534,6 +630,8 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
       ) : null}
 
       <JobTaskCosts job={job} seesMoney={seesMoney} />
+
+      {shell.integrations.wms ? <JobShipments job={job} seesMoney={seesMoney} /> : null}
 
       <Panel
         title="Entries"
@@ -617,7 +715,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
                             {dayLines(day).map((line) => (
                               <li key={line.key} className="whitespace-nowrap">
                                 {line.label}{' '}
-                                <span className="text-2xs text-fg-muted tabular-nums">{lineDetail(line)}</span>
+                                <span className="text-2xs text-fg-muted tabular-nums">
+                                  {lineDetail(line)}
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -685,7 +785,10 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
                         <TableCell numeric>{formatMoney(day.laborCostCents, { empty: '' })}</TableCell>
                       ) : null}
                       <TableCell className="hidden xl:table-cell">
-                        <PersonAvatar userId={day.rows[0]?.enteredBy ?? day.rows[0]?.createdBy ?? null} size="sm" />
+                        <PersonAvatar
+                          userId={day.rows[0]?.enteredBy ?? day.rows[0]?.createdBy ?? null}
+                          size="sm"
+                        />
                       </TableCell>
                       <TableCell className="pl-0 text-right whitespace-nowrap">
                         {day.locked ? (
@@ -823,15 +926,25 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
               This takes the whole day off the job:{' '}
               {[
                 `${formatNumber(deleting.unitsGood, { maxDigits: 0 })} good ${job.unitLabel}`,
-                Number(deleting.unitsScrap) > 0 ? `${formatNumber(deleting.unitsScrap, { maxDigits: 0 })} scrapped` : null,
+                Number(deleting.unitsScrap) > 0
+                  ? `${formatNumber(deleting.unitsScrap, { maxDigits: 0 })} scrapped`
+                  : null,
                 `${formatHours(deleting.hours)} labor hours`,
-                seesMoney && deleting.laborCostCents !== null ? `${formatMoney(deleting.laborCostCents)} of labor cost` : null,
+                seesMoney && deleting.laborCostCents !== null
+                  ? `${formatMoney(deleting.laborCostCents)} of labor cost`
+                  : null,
               ]
                 .filter(Boolean)
                 .join(', ')}
               . Labor classes:{' '}
-              {deleting.rows.map((row) => laborLineWords(row, className(row.laborClassId), hasShifts(deleting.rows), (hours) => formatHours(hours))).join('; ')}. You
-              can undo it right after. Later, find it under Log work, All entries, Removed.
+              {deleting.rows
+                .map((row) =>
+                  laborLineWords(row, className(row.laborClassId), hasShifts(deleting.rows), (hours) =>
+                    formatHours(hours),
+                  ),
+                )
+                .join('; ')}
+              . You can undo it right after. Later, find it under Log work, All entries, Removed.
             </span>
           ) : undefined
         }

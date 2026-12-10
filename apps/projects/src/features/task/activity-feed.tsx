@@ -48,7 +48,8 @@ const FOLD_AFTER = 8;
 /** Verbs that are shown as comments (or are noise) rather than history lines. */
 const HIDDEN_VERBS = new Set(['comment.added', 'comment.edited']);
 
-const record = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {});
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
 /**
  * One drag, one line: older history logged a bare reorder next to the status or section change
@@ -58,7 +59,8 @@ const record = (value: unknown): Record<string, unknown> => (value && typeof val
 export function withoutMoveEchoes(events: readonly ActivityDTO[]): ActivityDTO[] {
   return events.filter((event) => {
     if (event.verb !== 'task.moved') return true;
-    if ((record(event.before).parentTaskId ?? null) !== (record(event.after).parentTaskId ?? null)) return true;
+    if ((record(event.before).parentTaskId ?? null) !== (record(event.after).parentTaskId ?? null))
+      return true;
     const at = new Date(event.createdAt).getTime();
     return !events.some(
       (other) =>
@@ -120,8 +122,14 @@ function HistoryLine({ event }: { readonly event: ActivityDTO }) {
   const people = usePeopleMap();
   const isBuild = task.kind === 'build';
   // Builds speak in the program's words: "created this build", "logged 100 kits".
-  const program = useProgram(task.projectKey, { enabled: isBuild && task.projectKind === 'program', staleTime: 60_000 });
-  const variants = useVariants(task.projectKey, false, { enabled: isBuild && task.projectKind === 'program', staleTime: 60_000 });
+  const program = useProgram(task.projectKey, {
+    enabled: isBuild && task.projectKind === 'program',
+    staleTime: 60_000,
+  });
+  const variants = useVariants(task.projectKey, false, {
+    enabled: isBuild && task.projectKind === 'program',
+    staleTime: 60_000,
+  });
   const actor =
     event.actorKind === 'automation'
       ? 'Automation'
@@ -131,15 +139,17 @@ function HistoryLine({ event }: { readonly event: ActivityDTO }) {
   // A subtask's "created" event, listed in its parent's history.
   const subtask = event.taskId && event.taskId !== task.id ? describeSubtaskAdded(event, project.key) : null;
   const subtaskNumber = (event.after as { number?: unknown } | null)?.number;
-  const text = subtask ?? describeActivity(event, {
-    statusName: (id) => statusById.get(id)?.name,
-    personName: (id) => people.get(id)?.name,
-    labelName: (id) => project.labels.find((label) => label.id === id)?.name,
-    sectionName: (id) => project.sections.find((section) => section.id === id)?.name,
-    viewerId: user.id,
-    unit: program.data?.unit,
-    variantName: (id) => variants.data?.find((variant) => variant.id === id)?.name,
-  });
+  const text =
+    subtask ??
+    describeActivity(event, {
+      statusName: (id) => statusById.get(id)?.name,
+      personName: (id) => people.get(id)?.name,
+      labelName: (id) => project.labels.find((label) => label.id === id)?.name,
+      sectionName: (id) => project.sections.find((section) => section.id === id)?.name,
+      viewerId: user.id,
+      unit: program.data?.unit,
+      variantName: (id) => variants.data?.find((variant) => variant.id === id)?.name,
+    });
   const sentence = isBuild && text === 'created this task' ? 'created this build' : text;
   return (
     <li className="flex items-start gap-3 py-1.5 pl-1" data-testid="history-item">

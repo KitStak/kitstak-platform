@@ -79,7 +79,8 @@ export function axisNameProblem(axes: readonly Pick<AttributeAxis, 'name' | 'val
       continue;
     }
     if (/[{}]/.test(name)) return `The attribute name ${name} cannot use { or }.`;
-    if (name.toLowerCase() === 'program') return 'An attribute cannot be called program. That word is kept for the program key.';
+    if (name.toLowerCase() === 'program')
+      return 'An attribute cannot be called program. That word is kept for the program key.';
     const folded = name.toLowerCase();
     const first = seen.get(folded);
     if (first !== undefined) return `Two attributes are called ${first}. Give each a different name.`;
@@ -128,12 +129,18 @@ function comboKeyOf(axes: readonly AttributeAxis[], attributes: Readonly<Record<
 export function cartesian(axes: readonly AttributeAxis[]): GeneratedVariant[] {
   const used = axes.filter((axis) => axis.values.length > 0);
   if (used.length === 0) return [];
-  let combos: { attributes: Record<string, string>; labels: string[]; codes: string[] }[] = [{ attributes: {}, labels: [], codes: [] }];
+  let combos: { attributes: Record<string, string>; labels: string[]; codes: string[] }[] = [
+    { attributes: {}, labels: [], codes: [] },
+  ];
   for (const axis of used) {
     const next: typeof combos = [];
     for (const combo of combos) {
       for (const value of axis.values) {
-        next.push({ attributes: { ...combo.attributes, [axis.id]: value.id }, labels: [...combo.labels, value.label], codes: [...combo.codes, value.code] });
+        next.push({
+          attributes: { ...combo.attributes, [axis.id]: value.id },
+          labels: [...combo.labels, value.label],
+          codes: [...combo.codes, value.code],
+        });
       }
     }
     combos = next;
@@ -152,12 +159,22 @@ export function cartesian(axes: readonly AttributeAxis[]): GeneratedVariant[] {
  * `{program}` the program key. Attribute names match without regard to case. Unknown tokens are
  * left as typed so a typo shows. A token for an axis the variant has no value on is empty.
  */
-export function applyPattern(pattern: string, axes: readonly AttributeAxis[], attributes: Readonly<Record<string, string>>, extra: { readonly program?: string } = {}): string {
+export function applyPattern(
+  pattern: string,
+  axes: readonly AttributeAxis[],
+  attributes: Readonly<Record<string, string>>,
+  extra: { readonly program?: string } = {},
+): string {
   return pattern.replace(/\{([^{}]+)\}/g, (token, body: string) => {
     const inner = body.trim();
     if (inner.toLowerCase() === 'program') return extra.program ?? '';
     const dot = inner.lastIndexOf('.');
-    const wantsCode = dot > 0 && inner.slice(dot + 1).trim().toLowerCase() === 'code';
+    const wantsCode =
+      dot > 0 &&
+      inner
+        .slice(dot + 1)
+        .trim()
+        .toLowerCase() === 'code';
     const name = (wantsCode ? inner.slice(0, dot) : inner).trim().toLowerCase();
     const axis = axes.find((row) => row.name.trim().toLowerCase() === name);
     if (!axis) return token;
@@ -169,7 +186,15 @@ export function applyPattern(pattern: string, axes: readonly AttributeAxis[], at
 
 function tokenBase(inner: string): string {
   const dot = inner.lastIndexOf('.');
-  return (dot > 0 && inner.slice(dot + 1).trim().toLowerCase() === 'code' ? inner.slice(0, dot) : inner).trim();
+  return (
+    dot > 0 &&
+    inner
+      .slice(dot + 1)
+      .trim()
+      .toLowerCase() === 'code'
+      ? inner.slice(0, dot)
+      : inner
+  ).trim();
 }
 
 /** The tokens of a pattern that no axis or the program can fill, as typed (`{Szie}`). */
@@ -222,7 +247,9 @@ function emptyCodeMessage(what: 'key' | 'SKU', name: string): string {
 
 /** True when a pattern has a token for an attribute (not only `{program}`). */
 function usesAttribute(pattern: string): boolean {
-  return [...pattern.matchAll(/\{([^{}]+)\}/g)].some((match) => (match[1] ?? '').trim().toLowerCase() !== 'program');
+  return [...pattern.matchAll(/\{([^{}]+)\}/g)].some(
+    (match) => (match[1] ?? '').trim().toLowerCase() !== 'program',
+  );
 }
 
 /**
@@ -239,7 +266,13 @@ function usesAttribute(pattern: string): boolean {
  * aside (`axisNameProblem`, a RangeError otherwise). Throws above 200 combinations (the UI blocks
  * before that with `variantLimitMessage`).
  */
-export function generateVariants(input: { readonly axes: readonly AttributeAxis[]; readonly namePattern: string; readonly keyPattern: string; readonly skuPattern: string | null; readonly programKey: string }): GeneratedVariant[] {
+export function generateVariants(input: {
+  readonly axes: readonly AttributeAxis[];
+  readonly namePattern: string;
+  readonly keyPattern: string;
+  readonly skuPattern: string | null;
+  readonly programKey: string;
+}): GeneratedVariant[] {
   const nameProblem = axisNameProblem(input.axes);
   if (nameProblem !== null) throw new RangeError(nameProblem);
   const count = combinationCount(input.axes);
@@ -257,11 +290,14 @@ export function generateVariants(input: { readonly axes: readonly AttributeAxis[
   const programCode = toCodeText(input.programKey);
   const skuUsesAttribute = skuPattern !== null && usesAttribute(skuPattern);
   return cartesian(axes).map((combo) => {
-    const name = applyPattern(namePattern, axes, combo.attributes, extra).replace(/\s+/g, ' ').trim() || combo.name;
+    const name =
+      applyPattern(namePattern, axes, combo.attributes, extra).replace(/\s+/g, ' ').trim() || combo.name;
     const key = toCodeText(applyPattern(keyPattern, axes, combo.attributes, extra)) || combo.key;
     if (key === '') throw new RangeError(emptyCodeMessage('key', name));
-    const skuText = skuPattern === null ? null : toCodeText(applyPattern(skuPattern, axes, combo.attributes, extra));
-    if (skuText !== null && skuUsesAttribute && (skuText === '' || skuText === programCode)) throw new RangeError(emptyCodeMessage('SKU', name));
+    const skuText =
+      skuPattern === null ? null : toCodeText(applyPattern(skuPattern, axes, combo.attributes, extra));
+    if (skuText !== null && skuUsesAttribute && (skuText === '' || skuText === programCode))
+      throw new RangeError(emptyCodeMessage('SKU', name));
     return { ...combo, name, key, sku: skuText === '' ? null : skuText };
   });
 }
@@ -306,21 +342,42 @@ function fold(text: string | null): string {
  */
 export function findConflicts(
   generated: readonly GeneratedVariant[],
-  existing: readonly { readonly key: string; readonly name: string; readonly sku: string | null; readonly attributes: Record<string, string> }[],
+  existing: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly sku: string | null;
+    readonly attributes: Record<string, string>;
+  }[],
 ): readonly VariantConflict[] {
   const out: VariantConflict[] = [];
-  const seen: { key: string; name: string; sku: string | null; attributes: Readonly<Record<string, string>> }[] = [...existing];
+  const seen: {
+    key: string;
+    name: string;
+    sku: string | null;
+    attributes: Readonly<Record<string, string>>;
+  }[] = [...existing];
   for (const variant of generated) {
     // Characters are counted as people see them (an accented letter is one).
     const keyLength = [...variant.key].length;
     const nameLength = [...variant.name].length;
-    if (keyLength > MAX_VARIANT_KEY_LENGTH) out.push({ comboKey: variant.comboKey, field: 'key_length', with: variant.name, length: keyLength });
-    if (nameLength > MAX_VARIANT_NAME_LENGTH) out.push({ comboKey: variant.comboKey, field: 'name_length', with: variant.name, length: nameLength });
+    if (keyLength > MAX_VARIANT_KEY_LENGTH)
+      out.push({ comboKey: variant.comboKey, field: 'key_length', with: variant.name, length: keyLength });
+    if (nameLength > MAX_VARIANT_NAME_LENGTH)
+      out.push({ comboKey: variant.comboKey, field: 'name_length', with: variant.name, length: nameLength });
     for (const other of seen) {
-      if (sameAttributes(variant.attributes, other.attributes)) out.push({ comboKey: variant.comboKey, field: 'combo', with: other.name });
-      if (fold(variant.key) === fold(other.key)) out.push({ comboKey: variant.comboKey, field: 'key', with: other.name });
-      if (fold(variant.name) !== '' && fold(variant.name) === fold(other.name)) out.push({ comboKey: variant.comboKey, field: 'name', with: other.name });
-      if (variant.sku !== null && other.sku !== null && fold(variant.sku) !== '' && fold(variant.sku) === fold(other.sku)) out.push({ comboKey: variant.comboKey, field: 'sku', with: other.name });
+      if (sameAttributes(variant.attributes, other.attributes))
+        out.push({ comboKey: variant.comboKey, field: 'combo', with: other.name });
+      if (fold(variant.key) === fold(other.key))
+        out.push({ comboKey: variant.comboKey, field: 'key', with: other.name });
+      if (fold(variant.name) !== '' && fold(variant.name) === fold(other.name))
+        out.push({ comboKey: variant.comboKey, field: 'name', with: other.name });
+      if (
+        variant.sku !== null &&
+        other.sku !== null &&
+        fold(variant.sku) !== '' &&
+        fold(variant.sku) === fold(other.sku)
+      )
+        out.push({ comboKey: variant.comboKey, field: 'sku', with: other.name });
     }
     seen.push(variant);
   }
@@ -408,7 +465,9 @@ export function labelForCode(code: string): string {
 export function suggestCode(label: string, taken: ReadonlySet<string>): string {
   const words = foldAccents(label).trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
   const known = KNOWN_CODES.find(([word]) => word === words)?.[1];
-  const letters = foldAccents(label).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const letters = foldAccents(label)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
   const base = known ?? (letters.length <= 3 ? letters : letters.slice(0, 3));
   const start = base === '' ? 'V' : base;
   const upperTaken = new Set([...taken].map((code) => code.toUpperCase()));
@@ -512,7 +571,8 @@ export function sheetDelimiter(lines: readonly { raw: string }[]): SheetDelimite
     const onLines = counts.filter((count) => count > 0).length;
     if (onLines <= half) continue;
     const uses = counts.reduce((sum, count) => sum + count, 0);
-    if (!best || onLines > best.lines || (onLines === best.lines && uses > best.uses)) best = { delimiter, lines: onLines, uses };
+    if (!best || onLines > best.lines || (onLines === best.lines && uses > best.uses))
+      best = { delimiter, lines: onLines, uses };
   }
   return best ? best.delimiter : null;
 }
@@ -599,7 +659,11 @@ function qtyNumberProblem(plain: string): 'negative' | 'decimals' | 'too_large' 
  * with a dollar sign is refused too: "$10" in a qty column almost always means a price column was
  * read as the qty, so it is never taken as 10 kits.
  */
-export function readQtyCell(cell: string, what: 'qty' | 'scrap', where?: string): { plain: string } | { why: string } {
+export function readQtyCell(
+  cell: string,
+  what: 'qty' | 'scrap',
+  where?: string,
+): { plain: string } | { why: string } {
   const text = cell.trim();
   const number = plainNumber(text);
   if (text.includes('$') && number !== null) return { why: qtyMessage('price', what, where, text) };
@@ -610,12 +674,16 @@ export function readQtyCell(cell: string, what: 'qty' | 'scrap', where?: string)
 
 /** How many cells a row has, up to its last filled one ("a,b,," has 2). */
 export function filledWidth(cells: readonly string[]): number {
-  for (let index = cells.length - 1; index >= 0; index -= 1) if ((cells[index] ?? '').trim() !== '') return index + 1;
+  for (let index = cells.length - 1; index >= 0; index -= 1)
+    if ((cells[index] ?? '').trim() !== '') return index + 1;
   return 0;
 }
 
 /** What a row is held to: the header's cells, the cells most rows have, or the named columns a file without a header uses. */
-export type ExpectedCells = { readonly kind: 'header'; readonly cells: number } | { readonly kind: 'most'; readonly cells: number } | { readonly kind: 'columns'; readonly names: readonly string[] };
+export type ExpectedCells =
+  | { readonly kind: 'header'; readonly cells: number }
+  | { readonly kind: 'most'; readonly cells: number }
+  | { readonly kind: 'columns'; readonly names: readonly string[] };
 
 function listWords(words: readonly string[]): string {
   if (words.length <= 1) return words.join('');
@@ -631,7 +699,12 @@ function listWords(words: readonly string[]): string {
  * cells than the header. It has 4 cells and the header has 3. Put "1,200" in quotes, or type it as
  * 1200." `line` is the row's line in the pasted text or file (the header is line 1).
  */
-export function extraCellsMessage(cells: readonly string[], expected: ExpectedCells, delimiter: SheetDelimiter, line?: number): string {
+export function extraCellsMessage(
+  cells: readonly string[],
+  expected: ExpectedCells,
+  delimiter: SheetDelimiter,
+  line?: number,
+): string {
   const count = filledWidth(cells);
   const row = line === undefined ? 'This row' : `Row ${line}`;
   const want =
@@ -657,8 +730,16 @@ export function extraCellsMessage(cells: readonly string[], expected: ExpectedCe
     // The 1,200 hint only fits when the cells that split look like a thousands group (the last
     // cell is exactly 3 digits). "2.10" then "5" is a decimal rate, not a number with a comma.
     const extra = cells.slice(columns, count).map((cell) => cell.trim());
-    const digits = extra.length > 0 && extra.every((cell) => /^\d+(\.\d+)?$/.test(cell) || cell === '') && /^\d{3}$/.test(extra[extra.length - 1] ?? '');
-    fix = split !== null ? `Put "${split}" in quotes, or type it as ${plainNumber(split)}.` : digits ? 'Put a number like 1,200 in quotes, or type it as 1200.' : 'Take out the extra comma, or put a cell that has a comma in quotes.';
+    const digits =
+      extra.length > 0 &&
+      extra.every((cell) => /^\d+(\.\d+)?$/.test(cell) || cell === '') &&
+      /^\d{3}$/.test(extra[extra.length - 1] ?? '');
+    fix =
+      split !== null
+        ? `Put "${split}" in quotes, or type it as ${plainNumber(split)}.`
+        : digits
+          ? 'Put a number like 1,200 in quotes, or type it as 1200.'
+          : 'Take out the extra comma, or put a cell that has a comma in quotes.';
   } else fix = delimiter === ';' ? 'Take out the extra semicolon.' : 'Take out the extra tab.';
   return `${want} ${fix}`;
 }
@@ -713,7 +794,9 @@ function addValue(values: { label: string; code: string }[], label: string): voi
 function numberColumnRole(cells: readonly string[]): 'qty' | 'rate' | null {
   const filled = cells.map((cell) => cell.trim()).filter((cell) => cell !== '');
   if (filled.length === 0 || !filled.every((cell) => looksLikeNumber(cell))) return null;
-  const rate = filled.some((cell) => cell.includes('$') || ((plainNumber(cell) as string).split('.')[1] ?? '').length > 3);
+  const rate = filled.some(
+    (cell) => cell.includes('$') || ((plainNumber(cell) as string).split('.')[1] ?? '').length > 3,
+  );
   return rate ? 'rate' : 'qty';
 }
 
@@ -736,14 +819,22 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
   const table = lines.map((row) => ({ ...row, cells: splitCells(row.raw, delimiter) }));
   const first = table[0] as (typeof table)[number];
   const rest = table.slice(1);
-  const repeatsBelow = (cell: string, index: number): boolean => rest.some((row) => (row.cells[index] ?? '').toLowerCase() === cell.toLowerCase() && cell !== '');
+  const repeatsBelow = (cell: string, index: number): boolean =>
+    rest.some((row) => (row.cells[index] ?? '').toLowerCase() === cell.toLowerCase() && cell !== '');
   const named = first.cells.some((cell) => roleOf(cell) !== 'attribute');
-  const header = named || first.cells.every((cell, index) => cell !== '' && !looksLikeNumber(cell) && !SKU_LIKE.test(cell) && !repeatsBelow(cell, index));
+  const header =
+    named ||
+    first.cells.every(
+      (cell, index) =>
+        cell !== '' && !looksLikeNumber(cell) && !SKU_LIKE.test(cell) && !repeatsBelow(cell, index),
+    );
   const body = header ? rest : table;
   // The column count is the header's when there is one. With no header it is the count most rows
   // have (the larger on a tie). A row with filled cells past it is left out, never read as an
   // extra attribute: one stray comma ("Small,Brown,0,500") must not add an axis to every row.
-  const width = header ? filledWidth(first.cells) : mostCommonWidth(body.map((row) => filledWidth(row.cells)));
+  const width = header
+    ? filledWidth(first.cells)
+    : mostCommonWidth(body.map((row) => filledWidth(row.cells)));
   const expected: ExpectedCells = header ? { kind: 'header', cells: width } : { kind: 'most', cells: width };
   const unmatched: { line: number; raw: string; why: string }[] = [];
   const notes: { line: number; text: string }[] = [];
@@ -752,9 +843,14 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
   let attributeCount = 0;
   // axisNameProblem only checks that an axis with values has a fine, unique name, so one stand in value is enough.
   const STAND_IN = [{ id: '', label: '', code: '' }];
-  const attributeNames = (): Pick<AttributeAxis, 'name' | 'values'>[] => columns.filter((column) => column.role === 'attribute').map((column) => ({ name: column.name, values: STAND_IN }));
+  const attributeNames = (): Pick<AttributeAxis, 'name' | 'values'>[] =>
+    columns
+      .filter((column) => column.role === 'attribute')
+      .map((column) => ({ name: column.name, values: STAND_IN }));
   // Roles a header names, so a number column is never read as a Qty (or Rate) the header has elsewhere.
-  const headerRoles = new Set<ColumnRole>(header ? first.cells.slice(0, width).map((cell) => roleOf(cell)) : []);
+  const headerRoles = new Set<ColumnRole>(
+    header ? first.cells.slice(0, width).map((cell) => roleOf(cell)) : [],
+  );
   for (let index = 0; index < width; index += 1) {
     const title = header ? (first.cells[index] ?? '').trim().replace(/\s+/g, ' ') : '';
     let role: ColumnRole = header ? roleOf(title) : 'attribute';
@@ -765,13 +861,18 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
       // with the reason.
       const numbers = numberColumnRole(body.map((row) => row.cells[index] ?? ''));
       if (numbers !== null) {
-        const free = (want: 'qty' | 'rate'): boolean => !headerRoles.has(want) && !columns.some((column) => column.role === want);
+        const free = (want: 'qty' | 'rate'): boolean =>
+          !headerRoles.has(want) && !columns.some((column) => column.role === want);
         // With no header, a second column of plain numbers is the rate ("Small,Brown,100,1.95").
         // Under a header it is not: a column called Pack with 12 and 24 is no price.
         const pick = free(numbers) ? numbers : !header && numbers === 'qty' && free('rate') ? 'rate' : null;
         if (pick === null) {
           const which = title === '' ? `Column ${index + 1}` : `The column ${title}`;
-          unmatched.push({ line: first.line, raw: first.raw, why: `${which} has only numbers and was left out. An attribute needs words, such as Small or Brown.` });
+          unmatched.push({
+            line: first.line,
+            raw: first.raw,
+            why: `${which} has only numbers and was left out. An attribute needs words, such as Small or Brown.`,
+          });
           continue;
         }
         role = pick;
@@ -783,33 +884,60 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
       const problem = axisNameProblem([...attributeNames(), { name, values: STAND_IN }]);
       if (problem !== null && problem.startsWith('Two attributes are called')) {
         const base = name;
-        for (let n = 2; axisNameProblem([...attributeNames(), { name, values: STAND_IN }]) !== null; n += 1) name = `${base} ${n}`;
-        notes.push({ line: first.line, text: `Two columns are called ${base}. The second one is now ${name}.` });
+        for (let n = 2; axisNameProblem([...attributeNames(), { name, values: STAND_IN }]) !== null; n += 1)
+          name = `${base} ${n}`;
+        notes.push({
+          line: first.line,
+          text: `Two columns are called ${base}. The second one is now ${name}.`,
+        });
       } else if (problem !== null) {
         attributeCount -= 1;
-        unmatched.push({ line: first.line, raw: first.raw, why: `${problem} The column ${title} was left out.` });
+        unmatched.push({
+          line: first.line,
+          raw: first.raw,
+          why: `${problem} The column ${title} was left out.`,
+        });
         continue;
       }
       if (attributeCount > MAX_AXES) {
-        unmatched.push({ line: first.line, raw: first.raw, why: `Only ${MAX_AXES} attributes fit. The column ${name} was left out.` });
+        unmatched.push({
+          line: first.line,
+          raw: first.raw,
+          why: `Only ${MAX_AXES} attributes fit. The column ${name} was left out.`,
+        });
         continue;
       }
       columns.push({ index, role, name });
     } else if (!columns.some((column) => column.role === role)) columns.push({ index, role, name: title });
-    else if (header) unmatched.push({ line: first.line, raw: first.raw, why: `Two columns are called ${title}. The second one was left out.` });
+    else if (header)
+      unmatched.push({
+        line: first.line,
+        raw: first.raw,
+        why: `Two columns are called ${title}. The second one was left out.`,
+      });
   }
 
-  const axes = columns.filter((column) => column.role === 'attribute').map((column) => ({ name: column.name, values: [] as { label: string; code: string }[] }));
+  const axes = columns
+    .filter((column) => column.role === 'attribute')
+    .map((column) => ({ name: column.name, values: [] as { label: string; code: string }[] }));
   const rows: InferredRow[] = [];
   const skuLines = new Map<string, number>();
   const comboLines = new Map<string, number>();
   for (const row of body) {
     if (filledWidth(row.cells) > width) {
-      unmatched.push({ line: row.line, raw: row.raw, why: extraCellsMessage(row.cells, expected, delimiter, row.line) });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: extraCellsMessage(row.cells, expected, delimiter, row.line),
+      });
       continue;
     }
     if (rows.length >= MAX_PASTE_ROWS) {
-      unmatched.push({ line: row.line, raw: row.raw, why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.` });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.`,
+      });
       continue;
     }
     const cell = (role: ColumnRole): string | null => {
@@ -842,7 +970,11 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
     // A rate cell is read the way the price card reads a typed rate, with the same words.
     const rateRead = rateText === null ? null : readRateText(rateText);
     if (rateRead !== null && !rateRead.ok) {
-      unmatched.push({ line: row.line, raw: row.raw, why: rateTextMessage(rateRead.problem, rateText as string) });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: rateTextMessage(rateRead.problem, rateText as string),
+      });
       continue;
     }
     const rate = rateText === null ? null : (plainNumber(rateText) ?? (rateRead?.ok ? rateRead.price : null));
@@ -853,7 +985,10 @@ function inferColumns(lines: { line: number; raw: string }[], delimiter: SheetDe
       unmatched.push({ line: row.line, raw: row.raw, why: repeatedSkuMessage(skuLine) });
       continue;
     }
-    const combo = comboText(columns.filter((column) => column.role === 'attribute').map((column) => column.name), attributes);
+    const combo = comboText(
+      columns.filter((column) => column.role === 'attribute').map((column) => column.name),
+      attributes,
+    );
     const comboLine = combo === null ? undefined : comboLines.get(combo);
     if (comboLine !== undefined) {
       unmatched.push({ line: row.line, raw: row.raw, why: repeatedValuesMessage(comboLine) });
@@ -878,7 +1013,10 @@ export function repeatedValuesMessage(line: number): string {
 }
 
 /** The attribute values of a row in axis order, case aside, or null when the row has no attributes. */
-function comboText(axisNames: readonly string[], attributes: Readonly<Record<string, string>>): string | null {
+function comboText(
+  axisNames: readonly string[],
+  attributes: Readonly<Record<string, string>>,
+): string | null {
   if (axisNames.length === 0) return null;
   return axisNames.map((name) => (attributes[name] ?? '').trim().toLowerCase()).join('\u0000');
 }
@@ -915,7 +1053,11 @@ function knownCode(label: string): string | null {
  * is all XL keeps its XL).
  */
 function programPrefix(parts: readonly string[]): boolean {
-  return parts.length > 0 && /^[A-Z0-9]+$/.test(parts[0] as string) && KNOWN_LABELS[parts[0] as string] === undefined;
+  return (
+    parts.length > 0 &&
+    /^[A-Z0-9]+$/.test(parts[0] as string) &&
+    KNOWN_LABELS[parts[0] as string] === undefined
+  );
 }
 
 /**
@@ -935,7 +1077,10 @@ function readsAsSku(raw: string): boolean {
 function labelAsTyped(text: string): string {
   const clean = text.trim().replace(/\s+/g, ' ');
   if (/[A-Z]/.test(clean)) return clean;
-  return clean.replace(/(^|[\s-])([a-z])/g, (_, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  return clean.replace(
+    /(^|[\s-])([a-z])/g,
+    (_, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`,
+  );
 }
 
 /**
@@ -981,7 +1126,11 @@ function commonCount(rows: readonly { parts: readonly string[] }[]): number {
 
 /** The kind of an attribute from its values: Size when every value is a known size, Color when every value is a known color, else null. */
 function kindOfValues(values: readonly { label: string }[]): 'Size' | 'Color' | null {
-  const codes = values.map((value) => knownCode(value.label) ?? (KNOWN_LABELS[value.label.toUpperCase()] !== undefined ? value.label.toUpperCase() : null));
+  const codes = values.map(
+    (value) =>
+      knownCode(value.label) ??
+      (KNOWN_LABELS[value.label.toUpperCase()] !== undefined ? value.label.toUpperCase() : null),
+  );
   if (codes.length === 0 || codes.some((code) => code === null)) return null;
   if (codes.every((code) => SIZE_CODES.has(code as string))) return 'Size';
   if (codes.every((code) => !SIZE_CODES.has(code as string))) return 'Color';
@@ -994,12 +1143,19 @@ function kindOfValues(values: readonly { label: string }[]): 'Size' | 'Color' | 
  * (the fallback the wizard then asks people to rename). Names never repeat: a second Size is
  * Size 2. Returns the old name to new name map so rows can follow.
  */
-function nameAxes(axes: { name: string; values: { label: string; code: string }[] }[], given: readonly (string | null)[] = []): Map<string, string> {
+function nameAxes(
+  axes: { name: string; values: { label: string; code: string }[] }[],
+  given: readonly (string | null)[] = [],
+): Map<string, string> {
   const renamed = new Map<string, string>();
   const taken = new Set<string>();
   axes.forEach((axis, index) => {
     const wanted = given[index] ?? null;
-    const usable = wanted !== null && axisNameProblem([{ name: wanted, values: [{ id: '', label: '', code: '' }] }]) === null ? wanted : null;
+    const usable =
+      wanted !== null &&
+      axisNameProblem([{ name: wanted, values: [{ id: '', label: '', code: '' }] }]) === null
+        ? wanted
+        : null;
     const kind = kindOfValues(axis.values) ?? usable ?? `Part ${index + 1}`;
     let name = kind;
     for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${kind} ${n}`;
@@ -1025,25 +1181,51 @@ function inferSkus(all: { line: number; raw: string }[], separator: string | und
         axes: [],
         rows: [{ raw: only.raw, attributes: {}, sku, name: sku, qty: null, rate: null }],
         unmatched: [],
-        notes: [{ line: only.line, text: 'This SKU has a hyphen, so it stayed one kit. Choose Dash if the hyphen separates attributes.' }],
+        notes: [
+          {
+            line: only.line,
+            text: 'This SKU has a hyphen, so it stayed one kit. Choose Dash if the hyphen separates attributes.',
+          },
+        ],
       };
     }
   }
   const sep = separator && separator !== '' ? separator : commonSeparator(lines);
   // A space never sits in a SKU, and mixed case reads as words: such a list is a list of names.
   if (sep === ' ' || !lines.every((row) => readsAsSku(row.raw))) return inferNames(lines, sep);
-  const split = lines.map((row) => ({ ...row, sku: row.raw.trim(), parts: row.raw.trim().split(sep).map((part) => part.trim()).filter((part) => part !== '') }));
+  const split = lines.map((row) => ({
+    ...row,
+    sku: row.raw.trim(),
+    parts: row.raw
+      .trim()
+      .split(sep)
+      .map((part) => part.trim())
+      .filter((part) => part !== ''),
+  }));
   const mode = commonCount(split);
   const unmatched: { line: number; raw: string; why: string }[] = [];
   const good = split.filter((row) => {
     if (row.parts.length === mode) return true;
-    unmatched.push({ line: row.line, raw: row.raw, why: `This SKU has ${row.parts.length} ${row.parts.length === 1 ? 'part' : 'parts'}. The others have ${mode}.` });
+    unmatched.push({
+      line: row.line,
+      raw: row.raw,
+      why: `This SKU has ${row.parts.length} ${row.parts.length === 1 ? 'part' : 'parts'}. The others have ${mode}.`,
+    });
     return false;
   });
   const firstPart = (row: { parts: readonly string[] }): string => (row.parts[0] as string).toUpperCase();
-  const prefix = good.length > 0 && mode > 1 && good.every((row) => firstPart(row) === firstPart(good[0] as (typeof good)[number])) && programPrefix([firstPart(good[0] as (typeof good)[number])]) ? 1 : 0;
+  const prefix =
+    good.length > 0 &&
+    mode > 1 &&
+    good.every((row) => firstPart(row) === firstPart(good[0] as (typeof good)[number])) &&
+    programPrefix([firstPart(good[0] as (typeof good)[number])])
+      ? 1
+      : 0;
   const positions = mode - prefix;
-  const axes = Array.from({ length: Math.min(positions, MAX_AXES) }, (_, index) => ({ name: `Part ${index + 1}`, values: [] as { label: string; code: string }[] }));
+  const axes = Array.from({ length: Math.min(positions, MAX_AXES) }, (_, index) => ({
+    name: `Part ${index + 1}`,
+    values: [] as { label: string; code: string }[],
+  }));
   /** Each axis's values by the part as typed (upper case), so a part that needs a new code keeps one value. */
   const byPart = axes.map(() => new Map<string, { label: string; code: string }>());
   const rows: InferredRow[] = [];
@@ -1051,16 +1233,27 @@ function inferSkus(all: { line: number; raw: string }[], separator: string | und
   const comboLines = new Map<string, number>();
   for (const row of good) {
     if (positions > MAX_AXES) {
-      unmatched.push({ line: row.line, raw: row.raw, why: `This SKU has ${positions} parts after the program code. The limit is ${MAX_AXES}.` });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: `This SKU has ${positions} parts after the program code. The limit is ${MAX_AXES}.`,
+      });
       continue;
     }
     if (rows.length >= MAX_PASTE_ROWS) {
-      unmatched.push({ line: row.line, raw: row.raw, why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.` });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.`,
+      });
       continue;
     }
     // The same SKU (or the same parts with other separators, such as A-1 and A--1) makes the same variant, so it goes to unmatched.
     const upperSku = row.sku.toUpperCase();
-    const comboKey = row.parts.slice(prefix).map((part) => part.toUpperCase()).join('\u0000');
+    const comboKey = row.parts
+      .slice(prefix)
+      .map((part) => part.toUpperCase())
+      .join('\u0000');
     const firstLine = skuLines.get(upperSku) ?? comboLines.get(comboKey);
     if (firstLine !== undefined) {
       unmatched.push({ line: row.line, raw: row.raw, why: repeatedSkuMessage(firstLine) });
@@ -1078,7 +1271,10 @@ function inferSkus(all: { line: number; raw: string }[], separator: string | und
       if (!value) {
         const label = labelForCode(upper);
         // A part the database cannot hold as a code (longer than 6, or with other characters) gets a short one.
-        const code = VALUE_CODE_RULE.test(upper) && !axis.values.some((entry) => entry.code === upper) ? upper : suggestCode(label, new Set(axis.values.map((entry) => entry.code)));
+        const code =
+          VALUE_CODE_RULE.test(upper) && !axis.values.some((entry) => entry.code === upper)
+            ? upper
+            : suggestCode(label, new Set(axis.values.map((entry) => entry.code)));
         value = { label, code };
         seen.set(upper, value);
         axis.values.push(value);
@@ -1090,8 +1286,19 @@ function inferSkus(all: { line: number; raw: string }[], separator: string | und
   }
   // Name the attributes from their values, as names mode does (S, M, XL is Size; BRN, YLW is Color).
   const renamed = nameAxes(axes);
-  const named = rows.map((row) => ({ ...row, attributes: Object.fromEntries(Object.entries(row.attributes).map(([name, label]) => [renamed.get(name) ?? name, label])) }));
-  return { mode: 'sku', axes: positions > MAX_AXES ? [] : axes, rows: named, unmatched: unmatched.sort((a, b) => a.line - b.line), notes: [] };
+  const named = rows.map((row) => ({
+    ...row,
+    attributes: Object.fromEntries(
+      Object.entries(row.attributes).map(([name, label]) => [renamed.get(name) ?? name, label]),
+    ),
+  }));
+  return {
+    mode: 'sku',
+    axes: positions > MAX_AXES ? [] : axes,
+    rows: named,
+    unmatched: unmatched.sort((a, b) => a.line - b.line),
+    notes: [],
+  };
 }
 
 /**
@@ -1106,7 +1313,17 @@ function inferSkus(all: { line: number; raw: string }[], separator: string | und
  */
 function inferNames(lines: { line: number; raw: string }[], sep: string): InferResult {
   const splitter = sep === ' ' ? /\s+/ : sep;
-  const split = lines.map((row) => ({ ...row, parts: mergeKnownWords(row.raw.trim().split(splitter).map((part) => part.trim()).filter((part) => part !== ''), sep) }));
+  const split = lines.map((row) => ({
+    ...row,
+    parts: mergeKnownWords(
+      row.raw
+        .trim()
+        .split(splitter)
+        .map((part) => part.trim())
+        .filter((part) => part !== ''),
+      sep,
+    ),
+  }));
   const mode = commonCount(split);
   const unmatched: { line: number; raw: string; why: string }[] = [];
   const notes: { line: number; text: string }[] = [];
@@ -1119,22 +1336,46 @@ function inferNames(lines: { line: number; raw: string }[], sep: string): InferR
     });
     return false;
   });
-  const sharedFirst = good.length > 1 && mode > 1 && good.every((row) => (row.parts[0] as string).toLowerCase() === (good[0]?.parts[0] as string).toLowerCase()) ? (good[0]?.parts[0] as string) : null;
+  const sharedFirst =
+    good.length > 1 &&
+    mode > 1 &&
+    good.every(
+      (row) => (row.parts[0] as string).toLowerCase() === (good[0]?.parts[0] as string).toLowerCase(),
+    )
+      ? (good[0]?.parts[0] as string)
+      : null;
   // A shared first part that is not a known value is dropped: a program code (GLOVE) is just
   // left out, and a word ("size" in "size 7", "size 8") names the attribute after it.
-  const sharedWord = sharedFirst !== null && !programPrefix([sharedFirst]) && knownCode(sharedFirst) === null && KNOWN_LABELS[sharedFirst.toUpperCase()] === undefined ? sharedFirst : null;
+  const sharedWord =
+    sharedFirst !== null &&
+    !programPrefix([sharedFirst]) &&
+    knownCode(sharedFirst) === null &&
+    KNOWN_LABELS[sharedFirst.toUpperCase()] === undefined
+      ? sharedFirst
+      : null;
   const prefix = sharedFirst !== null && (programPrefix([sharedFirst]) || sharedWord !== null) ? 1 : 0;
   const positions = mode - prefix;
-  const axes = Array.from({ length: Math.min(positions, MAX_AXES) }, (_, index) => ({ name: `Part ${index + 1}`, values: [] as { label: string; code: string }[] }));
+  const axes = Array.from({ length: Math.min(positions, MAX_AXES) }, (_, index) => ({
+    name: `Part ${index + 1}`,
+    values: [] as { label: string; code: string }[],
+  }));
   const kept: { line: number; raw: string; labels: string[] }[] = [];
   const comboLines = new Map<string, number>();
   for (const row of good) {
     if (positions > MAX_AXES) {
-      unmatched.push({ line: row.line, raw: row.raw, why: `This name has ${positions} parts. The limit is ${MAX_AXES}.` });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: `This name has ${positions} parts. The limit is ${MAX_AXES}.`,
+      });
       continue;
     }
     if (kept.length >= MAX_PASTE_ROWS) {
-      unmatched.push({ line: row.line, raw: row.raw, why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.` });
+      unmatched.push({
+        line: row.line,
+        raw: row.raw,
+        why: `Only ${MAX_PASTE_ROWS} rows fit. This row was left out.`,
+      });
       continue;
     }
     const labels = row.parts.slice(prefix).map((part) => nameLabel(part));
@@ -1155,19 +1396,34 @@ function inferNames(lines: { line: number; raw: string }[], sep: string): InferR
   if (first && sharedWord !== null && kept.length > 0 && axes[0]) {
     notes.push({
       line: first.line,
-      text: axes[0].name === wordName ? `Every line starts with ${sharedWord}, so ${wordName} is the name of the attribute, not a value.` : `Every line starts with ${sharedWord}, so it was left out of the values.`,
+      text:
+        axes[0].name === wordName
+          ? `Every line starts with ${sharedWord}, so ${wordName} is the name of the attribute, not a value.`
+          : `Every line starts with ${sharedWord}, so it was left out of the values.`,
     });
   }
   const rows: InferredRow[] = kept.map((row) => {
     const attributes: Record<string, string> = {};
     row.labels.forEach((label, index) => {
       const axis = axes[index] as (typeof axes)[number];
-      attributes[axis.name] = (axis.values.find((value) => value.label.toLowerCase() === label.toLowerCase()) as { label: string }).label;
+      attributes[axis.name] = (
+        axis.values.find((value) => value.label.toLowerCase() === label.toLowerCase()) as { label: string }
+      ).label;
     });
     return { raw: row.raw, attributes, sku: null, name: row.labels.join(' '), qty: null, rate: null };
   });
-  if (first && rows.length > 0) notes.push({ line: first.line, text: 'These lines were read as names, not SKUs, so the kits have no SKU yet. Each part of a name is one attribute.' });
-  return { mode: 'sku', axes: positions > MAX_AXES ? [] : axes, rows, unmatched: unmatched.sort((a, b) => a.line - b.line), notes };
+  if (first && rows.length > 0)
+    notes.push({
+      line: first.line,
+      text: 'These lines were read as names, not SKUs, so the kits have no SKU yet. Each part of a name is one attribute.',
+    });
+  return {
+    mode: 'sku',
+    axes: positions > MAX_AXES ? [] : axes,
+    rows,
+    unmatched: unmatched.sort((a, b) => a.line - b.line),
+    notes,
+  };
 }
 
 /**
@@ -1200,10 +1456,19 @@ export function inferAxes(input: { readonly text: string; readonly separator?: s
  * Returns one item per SKU, each keeping the line it came from, or null when the text has no
  * such list (a real sheet, or one SKU per line).
  */
-function skuListCells(lines: readonly { line: number; raw: string }[]): { line: number; raw: string }[] | null {
+function skuListCells(
+  lines: readonly { line: number; raw: string }[],
+): { line: number; raw: string }[] | null {
   if (!lines.some((row) => /[\t,;]/.test(row.raw))) return null;
-  const table = lines.map((row) => ({ line: row.line, cells: row.raw.split(/[\t,;]/).map((cell) => cell.trim()).filter((cell) => cell !== '') }));
-  if (!table.every((row) => row.cells.length > 0 && row.cells.every((cell) => SKU_LIKE.test(cell)))) return null;
+  const table = lines.map((row) => ({
+    line: row.line,
+    cells: row.raw
+      .split(/[\t,;]/)
+      .map((cell) => cell.trim())
+      .filter((cell) => cell !== ''),
+  }));
+  if (!table.every((row) => row.cells.length > 0 && row.cells.every((cell) => SKU_LIKE.test(cell))))
+    return null;
   const cells = table.flatMap((row) => row.cells.map((cell) => ({ line: row.line, raw: cell })));
   // Hyphenated labels in a sheet ("X-Large,Dark-Brown") look like SKUs too. Read the cells as a
   // SKU list only when they all start with the same program code, or all have the shape of a
@@ -1223,12 +1488,36 @@ function codeShaped(cell: string): boolean {
 }
 
 /** Words a pasted SKU column may keep as its header ("SKU", "Item code", "Kit SKUs"). */
-const SKU_HEADER_WORDS = new Set(['sku', 'skus', 'item', 'items', 'code', 'codes', 'kit', 'kits', 'variant', 'variants', 'product', 'products', 'part', 'number', 'no', 'id']);
+const SKU_HEADER_WORDS = new Set([
+  'sku',
+  'skus',
+  'item',
+  'items',
+  'code',
+  'codes',
+  'kit',
+  'kits',
+  'variant',
+  'variants',
+  'product',
+  'products',
+  'part',
+  'number',
+  'no',
+  'id',
+]);
 
 /** True when a line is a column header such as "SKU", "Item code" or "Variant SKU", not a SKU. */
 export function isSkuHeader(raw: string): boolean {
-  const words = raw.trim().toLowerCase().replace(/[#.:]/g, ' ').split(/[\s_]+/).filter((word) => word !== '');
+  const words = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[#.:]/g, ' ')
+    .split(/[\s_]+/)
+    .filter((word) => word !== '');
   if (words.length === 0 || words.length > 3) return false;
   if (!words.every((word) => SKU_HEADER_WORDS.has(word))) return false;
-  return words.some((word) => ['sku', 'skus', 'item', 'items', 'code', 'codes', 'kit', 'kits', 'variant', 'variants'].includes(word));
+  return words.some((word) =>
+    ['sku', 'skus', 'item', 'items', 'code', 'codes', 'kit', 'kits', 'variant', 'variants'].includes(word),
+  );
 }

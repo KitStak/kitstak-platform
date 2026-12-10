@@ -96,15 +96,13 @@ describe('file store', () => {
       uploadedBy: testDb.ids.admin,
     });
     expect(record.expiresAt).toBe('2026-11-08T00:00:00.000Z');
-    await testDb.db
-      .insert(backgroundTasks)
-      .values({
-        kind: 'export',
-        title: 't',
-        userId: testDb.ids.admin,
-        fileId: record.id,
-        status: 'completed',
-      });
+    await testDb.db.insert(backgroundTasks).values({
+      kind: 'export',
+      title: 't',
+      userId: testDb.ids.admin,
+      fileId: record.id,
+      status: 'completed',
+    });
     expect(await temp.store.deleteExpired(testDb.db)).toBe(0);
     clock = new Date('2026-11-08T00:00:01.000Z');
     await expect(async () => await temp.store.read(testDb.db, record.id)).rejects.toThrow(/not found/i);

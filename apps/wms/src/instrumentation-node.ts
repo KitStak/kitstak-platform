@@ -8,7 +8,9 @@ import { startScheduler } from './server/scheduler';
 const IGNORED_STDIO_ERRORS: ReadonlySet<string> = new Set(['EPIPE', 'ERR_STREAM_DESTROYED']);
 
 function hasCode(error: unknown): error is { readonly code: string } {
-  return typeof error === 'object' && error !== null && typeof (error as { code?: unknown }).code === 'string';
+  return (
+    typeof error === 'object' && error !== null && typeof (error as { code?: unknown }).code === 'string'
+  );
 }
 
 /**

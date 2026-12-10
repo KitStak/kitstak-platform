@@ -11,14 +11,26 @@ import { derivePlanState, type PlanStateInput } from '../plan-state';
 import type { BillingReadDb } from './db';
 import { belowUsageMessage } from './checkout';
 import { describePlanChange } from './changes';
-import { checkPeopleAvailable, checkSeatAvailable, checkWarehouseAvailable, countPeopleOnFloor } from './usage';
+import {
+  checkPeopleAvailable,
+  checkSeatAvailable,
+  checkWarehouseAvailable,
+  countPeopleOnFloor,
+} from './usage';
 
 const ORG = '33333333-3333-4333-8333-333333333333';
 const dialect = new PgDialect();
 
 interface FakeOptions {
   /** The billing_subscriptions row livePlan reads, or null for none. */
-  readonly plan: { status: string; interval: 'monthly' | 'yearly'; seats: number; warehouses: number; people: number; products: ProductId[] } | null;
+  readonly plan: {
+    status: string;
+    interval: 'monthly' | 'yearly';
+    seats: number;
+    warehouses: number;
+    people: number;
+    products: ProductId[];
+  } | null;
   /** null: no crew schema in this database. */
   readonly onFloor: number | null;
   readonly failCount?: boolean;
@@ -55,7 +67,11 @@ function fakeDb(options: FakeOptions) {
   return { db: db as unknown as BillingReadDb, asked };
 }
 
-const crewPlan = (people: number, interval: 'monthly' | 'yearly' = 'monthly', products: ProductId[] = ['crew']) => ({
+const crewPlan = (
+  people: number,
+  interval: 'monthly' | 'yearly' = 'monthly',
+  products: ProductId[] = ['crew'],
+) => ({
   status: 'active',
   interval,
   seats: 1,
@@ -83,7 +99,9 @@ describe('countPeopleOnFloor', () => {
 
   it('is null when Crew is not in this database, when the read fails, or for a bad org id or date', async () => {
     await expect(countPeopleOnFloor(fakeDb({ plan: null, onFloor: null }).db, ORG)).resolves.toBeNull();
-    await expect(countPeopleOnFloor(fakeDb({ plan: null, onFloor: 4, failCount: true }).db, ORG)).resolves.toBeNull();
+    await expect(
+      countPeopleOnFloor(fakeDb({ plan: null, onFloor: 4, failCount: true }).db, ORG),
+    ).resolves.toBeNull();
     const { db, asked } = fakeDb({ plan: null, onFloor: 4 });
     await expect(countPeopleOnFloor(db, 'not-a-uuid')).resolves.toBeNull();
     await expect(countPeopleOnFloor(db, ORG, { onDate: '2026-12-02; drop table x' })).resolves.toBeNull();
@@ -93,12 +111,20 @@ describe('countPeopleOnFloor', () => {
 
 describe('checkPeopleAvailable', () => {
   it('always ok with no plan, in a trial row that is not live, and when Crew is not paid for', async () => {
-    await expect(checkPeopleAvailable(fakeDb({ plan: null, onFloor: 999 }).db, { orgId: ORG, adding: 5 })).resolves.toEqual({ ok: true });
     await expect(
-      checkPeopleAvailable(fakeDb({ plan: { ...crewPlan(2), status: 'canceled' }, onFloor: 9 }).db, { orgId: ORG, adding: 1 }),
+      checkPeopleAvailable(fakeDb({ plan: null, onFloor: 999 }).db, { orgId: ORG, adding: 5 }),
     ).resolves.toEqual({ ok: true });
     await expect(
-      checkPeopleAvailable(fakeDb({ plan: crewPlan(2, 'monthly', ['crm', 'ledger']), onFloor: 9 }).db, { orgId: ORG, adding: 1 }),
+      checkPeopleAvailable(fakeDb({ plan: { ...crewPlan(2), status: 'canceled' }, onFloor: 9 }).db, {
+        orgId: ORG,
+        adding: 1,
+      }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(2, 'monthly', ['crm', 'ledger']), onFloor: 9 }).db, {
+        orgId: ORG,
+        adding: 1,
+      }),
     ).resolves.toEqual({ ok: true });
   });
 
@@ -109,31 +135,77 @@ describe('checkPeopleAvailable', () => {
   });
 
   it('says what one more person costs when the plan is full', async () => {
-    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(10), onFloor: 10 }).db, { orgId: ORG, adding: 1 })).resolves.toEqual({
-      ok: false,
-      code: 'people_limit',
-      message: 'Your plan covers 10 people. Add one more for $4.00 more per month.',
-      paid: 10,
-      used: 10,
-    });
-    // One person, yearly, in a bundle: the bundle price per year.
     await expect(
-      checkPeopleAvailable(fakeDb({ plan: crewPlan(1, 'yearly', ['crew', 'ledger']), onFloor: 1 }).db, { orgId: ORG, adding: 1 }),
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(10), onFloor: 10 }).db, { orgId: ORG, adding: 1 }),
     ).resolves.toEqual({
       ok: false,
       code: 'people_limit',
-      message: 'Your plan covers 1 person. Add one more for $32.64 more per year.',
-      paid: 1,
-      used: 1,
+      // Crew alone: 11 x $7 - 10 x $7 = $7.00.
+      message: 'Your plan covers 10 people. Add one more for $7.00 more per month.',
+      paid: 10,
+      used: 10,
+    });
+    // A plan for 1 person still pays for 5 (the Crew minimum). Yearly, next to Ledger: Ledger $169 is the
+    // largest app, so Crew is at its yearly bundle price, $7 x 12 x 0.85 x 0.8 = $57.12 a person.
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(1, 'yearly', ['crew', 'ledger']), onFloor: 5 }).db, {
+        orgId: ORG,
+        adding: 1,
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      message: 'Your plan covers 5 people. Add one more for $57.12 more per year.',
+      paid: 5,
+      used: 5,
+    });
+  });
+
+  it('one more person that makes Crew the largest app costs the real difference in the bill', async () => {
+    // Crew 24 x $7 = $168 is under Ledger $169: Crew is at $5.60, Ledger at $169. Total 24 x $5.60 + $169 = $303.40.
+    // With 25: Crew 25 x $7 = $175 is now the largest, so Crew pays $7 and Ledger $135.20. Total $175 + $135.20 = $310.20.
+    // One more person adds $310.20 - $303.40 = $6.80.
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(24, 'monthly', ['crew', 'ledger']), onFloor: 24 }).db, {
+        orgId: ORG,
+        adding: 1,
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      message: 'Your plan covers 24 people. Add one more for $6.80 more per month.',
+      paid: 24,
+      used: 24,
+    });
+  });
+
+  it('a plan for fewer than 5 people covers 5, because Crew charges for at least 5', async () => {
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(2), onFloor: 4 }).db, { orgId: ORG, adding: 1 }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(2), onFloor: 5 }).db, { orgId: ORG, adding: 1 }),
+    ).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      // 6 x $7 - 5 x $7 = $7.00.
+      message: 'Your plan covers 5 people. Add one more for $7.00 more per month.',
+      paid: 5,
+      used: 5,
     });
   });
 
   it('with no Crew tables nobody is on the floor yet', async () => {
-    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 3 })).resolves.toEqual({ ok: true });
-    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 4 })).resolves.toMatchObject({
+    // A plan for 3 covers 5, the Crew minimum.
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 5 }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 6 }),
+    ).resolves.toMatchObject({
       ok: false,
       used: 0,
-      paid: 3,
+      paid: 5,
     });
   });
 
@@ -145,7 +217,14 @@ describe('checkPeopleAvailable', () => {
 
 describe('the seat limit of a flat app names the app', () => {
   it('Ledger alone covers 5 seats', async () => {
-    const plan = { status: 'active', interval: 'monthly' as const, seats: 1, warehouses: 1, people: 1, products: ['ledger'] as ProductId[] };
+    const plan = {
+      status: 'active',
+      interval: 'monthly' as const,
+      seats: 1,
+      warehouses: 1,
+      people: 1,
+      products: ['ledger'] as ProductId[],
+    };
     const { db } = fakeDb({ plan, onFloor: null });
     // countBillableSeats reads members through select(); the fake answers the plan row, which has no role.
     const seatDb = {
@@ -157,7 +236,9 @@ describe('the seat limit of a flat app names the app', () => {
             ? { from: () => ({ where: async () => [] }) }
             : (db as unknown as { select: () => unknown }).select(),
     } as unknown as BillingReadDb;
-    await expect(checkSeatAvailable(seatDb, { orgId: ORG, adding: 1, role: 'member' })).resolves.toMatchObject({
+    await expect(
+      checkSeatAvailable(seatDb, { orgId: ORG, adding: 1, role: 'member' }),
+    ).resolves.toMatchObject({
       ok: false,
       code: 'seat_limit',
       message: 'Ledger covers up to 5 seats. For a bigger team, talk to us.',
@@ -169,7 +250,15 @@ describe('the seat limit of a flat app names the app', () => {
 function state(usage: PlanStateInput['usage']) {
   const entitlements = {} as Record<ProductId, null>;
   for (const id of PRODUCT_IDS) entitlements[id] = null;
-  return derivePlanState({ orgId: ORG, mode: 'test_gateway', now: new Date('2026-12-02T12:00:00.000Z'), account: null, subscription: null, entitlements, usage });
+  return derivePlanState({
+    orgId: ORG,
+    mode: 'test_gateway',
+    now: new Date('2026-12-02T12:00:00.000Z'),
+    account: null,
+    subscription: null,
+    entitlements,
+    usage,
+  });
 }
 
 describe('checkout floor for Crew', () => {
@@ -181,7 +270,9 @@ describe('checkout floor for Crew', () => {
     // Without Crew in the cart the people count does not matter.
     expect(belowUsageMessage(normalizeSelection({ products: ['ledger'], people: 1 }), today)).toBeNull();
     // No Crew tables: no floor.
-    expect(belowUsageMessage(crew(1), state({ seatsUsed: 1, pendingInvites: 0, warehousesUsed: null }))).toBeNull();
+    expect(
+      belowUsageMessage(crew(1), state({ seatsUsed: 1, pendingInvites: 0, warehousesUsed: null })),
+    ).toBeNull();
   });
 
   it('Ledger and Pulse name themselves when the team is bigger than they cover', () => {
@@ -202,14 +293,26 @@ describe('describePlanChange: people', () => {
   const plan = (people: number, products: ProductId[] = ['crew']) => normalizeSelection({ products, people });
 
   it('says how many people were added or removed, and what the plan is now', () => {
-    expect(describePlanChange('Maya Chen', plan(10), plan(14))).toBe('Maya Chen added 4 people. The plan is now 14 people.');
-    expect(describePlanChange('Maya Chen', plan(10), plan(9))).toBe('Maya Chen removed 1 person. The plan is now 9 people.');
-    expect(describePlanChange('Maya Chen', plan(2), plan(1))).toBe('Maya Chen removed 1 person. The plan is now 1 person.');
+    expect(describePlanChange('Maya Chen', plan(10), plan(14))).toBe(
+      'Maya Chen added 4 people. The plan is now 14 people.',
+    );
+    expect(describePlanChange('Maya Chen', plan(10), plan(9))).toBe(
+      'Maya Chen removed 1 person. The plan is now 9 people.',
+    );
+    expect(describePlanChange('Maya Chen', plan(2), plan(1))).toBe(
+      'Maya Chen removed 1 person. The plan is now 1 person.',
+    );
   });
 
   it('says nothing about people when Crew is added or removed', () => {
-    expect(describePlanChange('Maya Chen', plan(1, ['ledger']), plan(25, ['crew', 'ledger']))).toBe('Maya Chen added Crew.');
-    expect(describePlanChange('Maya Chen', plan(25, ['crew', 'ledger']), plan(1, ['ledger']))).toBe('Maya Chen removed Crew.');
-    expect(describePlanChange('Maya Chen', plan(5, ['ledger']), plan(9, ['ledger']))).toBe('Maya Chen confirmed the plan.');
+    expect(describePlanChange('Maya Chen', plan(1, ['ledger']), plan(25, ['crew', 'ledger']))).toBe(
+      'Maya Chen added Crew.',
+    );
+    expect(describePlanChange('Maya Chen', plan(25, ['crew', 'ledger']), plan(1, ['ledger']))).toBe(
+      'Maya Chen removed Crew.',
+    );
+    expect(describePlanChange('Maya Chen', plan(5, ['ledger']), plan(9, ['ledger']))).toBe(
+      'Maya Chen confirmed the plan.',
+    );
   });
 });

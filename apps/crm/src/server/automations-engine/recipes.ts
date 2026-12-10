@@ -28,6 +28,14 @@ export const triggerSchema = z.discriminatedUnion('type', [
     config: z.object({ columnKey, offsetDays: z.number().int().min(-365).max(365).default(0) }),
   }),
   z.object({ type: z.literal('item_moved_to_group'), config: z.object({ groupId: z.uuid() }) }),
+  /**
+   * KitStak Ledger (docs/ledger/SPEC.md 9.6): an account's oldest open invoice is at least `days`
+   * late. Account boards only; checked by the scheduled scan, at most once per account and day.
+   */
+  z.object({
+    type: z.literal('account_past_due'),
+    config: z.object({ days: z.number().int().min(1).max(3650).default(30) }),
+  }),
 ]);
 export type AutomationTriggerRecipe = z.infer<typeof triggerSchema>;
 
@@ -73,6 +81,24 @@ export const actionSchema = z.discriminatedUnion('type', [
       })
       .refine((value) => value.userIds.length > 0 || value.peopleColumnKey, {
         message: 'Choose who to notify',
+      }),
+  }),
+  /**
+   * Email teammates: org members picked in the recipe or in a people column of the item. Never an
+   * outside address. Subject and body take the same `{name}` and `{board}` placeholders as notify.
+   * The email goes out with the next notification email run and links to the item.
+   */
+  z.object({
+    type: z.literal('send_email'),
+    config: z
+      .object({
+        userIds: z.array(z.uuid()).max(50).default([]),
+        peopleColumnKey: columnKey.optional(),
+        subject: z.string().trim().min(1).max(200),
+        body: messageTemplate,
+      })
+      .refine((value) => value.userIds.length > 0 || value.peopleColumnKey, {
+        message: 'Choose who to email',
       }),
   }),
   z.object({

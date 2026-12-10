@@ -24,12 +24,12 @@ People who also sign in to KitStak can clock in on their phone. A site fence can
 
 ## What a punch can be
 
-| Punch | What it records |
-| --- | --- |
-| Clock in | The start of a shift. |
-| Break start and end | A meal or rest break. |
-| Switch | A move to another job or area during the shift. |
-| Clock out | The end of a shift. |
+| Punch               | What it records                                 |
+| ------------------- | ----------------------------------------------- |
+| Clock in            | The start of a shift.                           |
+| Break start and end | A meal or rest break.                           |
+| Switch              | A move to another job or area during the shift. |
+| Clock out           | The end of a shift.                             |
 
 Switches are optional. When people clock onto a job, Pulse can use that time for the job's labor hours instead of a supervisor typing people times hours. Whether that writes Pulse hours on its own or waits for a supervisor to approve them is still being decided.
 

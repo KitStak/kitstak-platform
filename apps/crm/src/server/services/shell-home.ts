@@ -61,7 +61,9 @@ async function loadRecents(ctx: ServiceContext): Promise<HomeRecentDto[]> {
     (visit) => visit.entityType === 'board' || visit.entityType === 'dashboard',
   );
   const boardIds = visits.filter((visit) => visit.entityType === 'board').map((visit) => visit.entityId);
-  const dashboardIds = visits.filter((visit) => visit.entityType === 'dashboard').map((visit) => visit.entityId);
+  const dashboardIds = visits
+    .filter((visit) => visit.entityType === 'dashboard')
+    .map((visit) => visit.entityId);
 
   const [boardRows, countRows, groupRows, groupCountRows, widgetRows] = await Promise.all([
     boardIds.length
@@ -123,7 +125,9 @@ async function loadRecents(ctx: ServiceContext): Promise<HomeRecentDto[]> {
       ? ctx.db
           .select({ dashboardId: dashboardWidgets.dashboardId, total: count() })
           .from(dashboardWidgets)
-          .where(and(eq(dashboardWidgets.orgId, ctx.orgId), inArray(dashboardWidgets.dashboardId, dashboardIds)))
+          .where(
+            and(eq(dashboardWidgets.orgId, ctx.orgId), inArray(dashboardWidgets.dashboardId, dashboardIds)),
+          )
           .groupBy(dashboardWidgets.dashboardId)
       : [],
   ]);
@@ -233,11 +237,19 @@ async function loadWork(ctx: ServiceContext, query: ShellHomeQuery): Promise<Hom
   const candidates = await Promise.all(
     boardsWithWork.map(async ([boardId, entry]) => {
       const assigned = sql.join(
-        entry.people.map((key) => sql`(${items.values} -> ${key} -> 'ids') @> ${JSON.stringify([userId])}::jsonb`),
+        entry.people.map(
+          (key) => sql`(${items.values} -> ${key} -> 'ids') @> ${JSON.stringify([userId])}::jsonb`,
+        ),
         sql` or `,
       );
       const rows = await ctx.db
-        .select({ id: items.id, name: items.name, values: items.values, groupTitle: groups.title, groupColor: groups.color })
+        .select({
+          id: items.id,
+          name: items.name,
+          values: items.values,
+          groupTitle: groups.title,
+          groupColor: groups.color,
+        })
         .from(items)
         .innerJoin(groups, eq(groups.id, items.groupId))
         .where(
@@ -315,7 +327,9 @@ async function loadUpdates(ctx: ServiceContext): Promise<HomeUpdateDto[]> {
     itemName: row.itemName,
     boardId: row.boardId,
     boardName: row.boardName,
-    author: row.authorId ? { id: row.authorId, name: row.authorName ?? 'Someone', image: row.authorImage } : null,
+    author: row.authorId
+      ? { id: row.authorId, name: row.authorName ?? 'Someone', image: row.authorImage }
+      : null,
   }));
 }
 

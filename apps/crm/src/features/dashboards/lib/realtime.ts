@@ -11,7 +11,14 @@ export interface RealtimePlan {
 }
 
 const NONE: RealtimePlan = { dashboard: false, data: false, pulseWidgetIds: [] };
-const BOARD_DATA_EVENTS = new Set<string>(['items.changed', 'items.deleted', 'columns.changed', 'groups.changed', 'board.updated', 'board.deleted']);
+const BOARD_DATA_EVENTS = new Set<string>([
+  'items.changed',
+  'items.deleted',
+  'columns.changed',
+  'groups.changed',
+  'board.updated',
+  'board.deleted',
+]);
 
 export function planRealtimeRefresh(
   event: RealtimeEvent,
@@ -27,7 +34,11 @@ export function planRealtimeRefresh(
       pulseWidgetIds: remote ? event.ids.slice(1) : [],
     };
   }
-  if (BOARD_DATA_EVENTS.has(event.type) && event.boardId !== null && context.boardIds.includes(event.boardId)) {
+  if (
+    BOARD_DATA_EVENTS.has(event.type) &&
+    event.boardId !== null &&
+    context.boardIds.includes(event.boardId)
+  ) {
     return { dashboard: false, data: true, pulseWidgetIds: [] };
   }
   return NONE;

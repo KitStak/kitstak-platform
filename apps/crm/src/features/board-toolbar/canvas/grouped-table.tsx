@@ -11,7 +11,14 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, Maximize2, MessageCircle } from 'lucide-react';
 import { Avatar, Button, EmptyState, Tooltip, cn } from '@/components/ui';
 import { countLabel, filterItems, pluralize, sortItems, type OpenItemOptions } from '@/features/board-table';
-import { Cell, CellServicesProvider, useBoardCellServices, type CellBoard, type CellCommitValue, type CellDensity } from '@/features/cells';
+import {
+  Cell,
+  CellServicesProvider,
+  useBoardCellServices,
+  type CellBoard,
+  type CellCommitValue,
+  type CellDensity,
+} from '@/features/cells';
 import { useUpdateCell } from '@/lib/hooks';
 import type { BoardPayloadDto, ColumnDto, ItemDto } from '@/server/services/contracts/dto';
 import type { GroupBySpec, ToolbarDraft } from '../lib/draft';
@@ -46,10 +53,14 @@ export function GroupedTable(props: GroupedTableProps) {
   const { payload, working, groupBy, boardId } = props;
   const board = payload.board;
   const noun = board.itemTerminology || 'Item';
-  const columns = useMemo(() => payload.columns.filter((column) => column.scope === 'item'), [payload.columns]);
+  const columns = useMemo(
+    () => payload.columns.filter((column) => column.scope === 'item'),
+    [payload.columns],
+  );
   const groupColumn = columns.find((column) => column.key === groupBy.columnKey);
   const shownColumns = useMemo(
-    () => columns.filter((column) => column.type !== 'name' && !working.hiddenColumnKeys.includes(column.key)),
+    () =>
+      columns.filter((column) => column.type !== 'name' && !working.hiddenColumnKeys.includes(column.key)),
     [columns, working.hiddenColumnKeys],
   );
   const nameColumn = columns.find((column) => column.type === 'name');
@@ -60,7 +71,12 @@ export function GroupedTable(props: GroupedTableProps) {
   const usersById = useMemo(() => new Map(payload.users.map((user) => [user.id, user])), [payload.users]);
   const visible = useMemo(() => {
     const ctx = { columns, users: usersById };
-    const state = { filters: working.filters, search: props.search, personFilter: working.personFilter, sort: working.sort };
+    const state = {
+      filters: working.filters,
+      search: props.search,
+      personFilter: working.personFilter,
+      sort: working.sort,
+    };
     return sortItems(filterItems(topItems, state, ctx), state, ctx);
   }, [columns, props.search, topItems, usersById, working.filters, working.personFilter, working.sort]);
   const buckets = useMemo(
@@ -89,7 +105,13 @@ export function GroupedTable(props: GroupedTableProps) {
     getScrollElement: () => scrollRef.current,
     estimateSize: (index) => {
       const row = rows[index];
-      return row?.kind === 'group' ? HEADER : row?.kind === 'columns' ? COLUMN_HEADER : row?.kind === 'gap' ? GAP : rowHeight;
+      return row?.kind === 'group'
+        ? HEADER
+        : row?.kind === 'columns'
+          ? COLUMN_HEADER
+          : row?.kind === 'gap'
+            ? GAP
+            : rowHeight;
     },
     overscan: 12,
   });
@@ -97,7 +119,13 @@ export function GroupedTable(props: GroupedTableProps) {
   const services = useBoardCellServices(boardId, topItems);
   const updateCell = useUpdateCell();
   const cellBoard = useMemo<CellBoard>(
-    () => ({ id: board.id, itemTerminology: noun, columns: payload.columns, groups: payload.groups, canEdit: board.canEdit }),
+    () => ({
+      id: board.id,
+      itemTerminology: noun,
+      columns: payload.columns,
+      groups: payload.groups,
+      canEdit: board.canEdit,
+    }),
     [board.canEdit, board.id, noun, payload.columns, payload.groups],
   );
   const commit = (item: ItemDto, column: ColumnDto) => (value: CellCommitValue) =>
@@ -111,7 +139,11 @@ export function GroupedTable(props: GroupedTableProps) {
         title="The grouping column was removed"
         description="Pick another column to group by, or go back to board groups."
         actions={
-          <button type="button" className="text-base font-medium text-fg-link hover:underline" onClick={props.onClearGroupBy}>
+          <button
+            type="button"
+            className="text-base font-medium text-fg-link hover:underline"
+            onClick={props.onClearGroupBy}
+          >
             Use board groups
           </button>
         }
@@ -152,7 +184,10 @@ export function GroupedTable(props: GroupedTableProps) {
         data-testid="board-table"
         data-grouped-by={groupColumn.key}
       >
-        <div className="relative px-8 max-md:px-4" style={{ height: virtualizer.getTotalSize(), minWidth: totalWidth + 64 }}>
+        <div
+          className="relative px-8 max-md:px-4"
+          style={{ height: virtualizer.getTotalSize(), minWidth: totalWidth + 64 }}
+        >
           {virtualizer.getVirtualItems().map((virtual) => {
             const row = rows[virtual.index];
             if (!row || row.kind === 'gap') return null;
@@ -160,7 +195,13 @@ export function GroupedTable(props: GroupedTableProps) {
             const style = { top: virtual.start, height: virtual.size, width: totalWidth } as const;
             if (row.kind === 'group') {
               return (
-                <div key={`g-${row.bucket.key}`} role="row" className="absolute left-8 flex items-end pb-1.5 max-md:left-4" style={style} data-testid="board-group">
+                <div
+                  key={`g-${row.bucket.key}`}
+                  role="row"
+                  className="absolute left-8 flex items-end pb-1.5 max-md:left-4"
+                  style={style}
+                  data-testid="board-group"
+                >
                   <div role="rowheader" className="sticky left-8 flex items-center gap-2">
                     <button
                       type="button"
@@ -169,11 +210,21 @@ export function GroupedTable(props: GroupedTableProps) {
                       className="flex items-center gap-1.5 rounded-sm px-1 text-md font-semibold transition-colors duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
                       style={{ color: `var(--label-${row.bucket.color}-text, ${color})` }}
                     >
-                      <ChevronDown aria-hidden className={cn('size-4 transition-transform duration-[var(--duration-fast)]', row.collapsed && '-rotate-90')} />
-                      {row.bucket.userId ? <Avatar name={row.bucket.title} colorKey={row.bucket.userId} size="xs" /> : null}
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          'size-4 transition-transform duration-[var(--duration-fast)]',
+                          row.collapsed && '-rotate-90',
+                        )}
+                      />
+                      {row.bucket.userId ? (
+                        <Avatar name={row.bucket.title} colorKey={row.bucket.userId} size="xs" />
+                      ) : null}
                       {row.bucket.title}
                     </button>
-                    <span className="text-sm text-fg-muted tabular-nums">{countLabel(row.bucket.items.length, noun).toLowerCase()}</span>
+                    <span className="text-sm text-fg-muted tabular-nums">
+                      {countLabel(row.bucket.items.length, noun).toLowerCase()}
+                    </span>
                   </div>
                 </div>
               );
@@ -186,11 +237,20 @@ export function GroupedTable(props: GroupedTableProps) {
                   className="absolute left-8 flex rounded-t-md border-y border-border-subtle bg-panel text-sm font-medium text-fg-secondary max-md:left-4"
                   style={style}
                 >
-                  <div role="columnheader" className="sticky left-0 z-[1] flex shrink-0 items-center border-l-[6px] bg-panel px-3" style={{ width: NAME_WIDTH, borderLeftColor: color }}>
+                  <div
+                    role="columnheader"
+                    className="sticky left-0 z-[1] flex shrink-0 items-center border-l-[6px] bg-panel px-3"
+                    style={{ width: NAME_WIDTH, borderLeftColor: color }}
+                  >
                     {nameColumn?.title ?? noun}
                   </div>
                   {shownColumns.map((column) => (
-                    <div role="columnheader" key={column.id} className="flex shrink-0 items-center justify-center truncate border-l border-border-subtle px-2" style={{ width: widthOf(column) }}>
+                    <div
+                      role="columnheader"
+                      key={column.id}
+                      className="flex shrink-0 items-center justify-center truncate border-l border-border-subtle px-2"
+                      style={{ width: widthOf(column) }}
+                    >
                       <span className="truncate">{column.title}</span>
                     </div>
                   ))}
@@ -207,7 +267,11 @@ export function GroupedTable(props: GroupedTableProps) {
                 className="group/row absolute left-8 flex border-b border-border-subtle bg-panel transition-colors duration-[var(--duration-instant)] hover:bg-hover max-md:left-4"
                 style={style}
               >
-                <div role="gridcell" className="sticky left-0 z-[1] flex shrink-0 items-center gap-1 border-l-[6px] bg-inherit pr-2 pl-3" style={{ width: NAME_WIDTH, borderLeftColor: color }}>
+                <div
+                  role="gridcell"
+                  className="sticky left-0 z-[1] flex shrink-0 items-center gap-1 border-l-[6px] bg-inherit pr-2 pl-3"
+                  style={{ width: NAME_WIDTH, borderLeftColor: color }}
+                >
                   <button
                     type="button"
                     onClick={() => props.onOpenItem(item.id)}
@@ -233,7 +297,9 @@ export function GroupedTable(props: GroupedTableProps) {
                       onClick={() => props.onOpenItem(item.id, { tab: 'updates' })}
                       className={cn(
                         'inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-xs px-1 text-xs transition-opacity hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus',
-                        item.updateCount ? 'text-primary-text' : 'text-icon opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100',
+                        item.updateCount
+                          ? 'text-primary-text'
+                          : 'text-icon opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100',
                       )}
                     >
                       <MessageCircle aria-hidden className="size-3.5" />
@@ -242,7 +308,14 @@ export function GroupedTable(props: GroupedTableProps) {
                   </Tooltip>
                 </div>
                 {shownColumns.map((column) => (
-                  <div role="gridcell" key={column.id} data-column-key={column.key} data-column-type={column.type} className="flex shrink-0 items-stretch border-l border-border-subtle" style={{ width: widthOf(column) }}>
+                  <div
+                    role="gridcell"
+                    key={column.id}
+                    data-column-key={column.key}
+                    data-column-type={column.type}
+                    className="flex shrink-0 items-stretch border-l border-border-subtle"
+                    style={{ width: widthOf(column) }}
+                  >
                     <Cell
                       column={column}
                       item={item}

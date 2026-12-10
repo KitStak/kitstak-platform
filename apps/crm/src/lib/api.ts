@@ -329,7 +329,8 @@ export function createApi(orgId: string) {
     },
     files: {
       url: (fileId: string, download = false) =>
-        buildApiUrl(`/files/${fileId}`, download ? { download: '1' } : undefined),
+        // Org in the path: <img>, new tabs and download links cannot send the org header.
+        buildApiUrl(`/orgs/${orgId}/files/${fileId}`, download ? { download: '1' } : undefined),
       remove: (fileId: string) => write<{ id: string }>('DELETE', `/files/${fileId}`),
     },
     dashboards: {

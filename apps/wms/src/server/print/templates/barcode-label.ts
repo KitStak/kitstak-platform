@@ -3,6 +3,7 @@
  * with `labelSize: "4x6"`), PDF (bwip-js Code 128 image) or ZPL (native ^BC).
  */
 import { z } from 'zod';
+import { printDate } from '@/lib/grid-defs/admin/printouts';
 import { renderBarcodePng } from '../barcode';
 import { PAGE_LABEL_4X2, PAGE_LABEL_4X6, pdfSafe, PdfWriter } from '../pdf';
 import { pdfOutput, zplOutput, type PrintTemplate, type RenderContext } from '../types';
@@ -41,6 +42,10 @@ export const productLabelSchema = z.object({
   clientCode: opt(),
   packType: opt(),
   lotNumber: opt(),
+  /** YYYY-MM-DD, printed M/D/YYYY. */
+  expiryDate: opt(40),
+  workOrderCode: opt(),
+  quantity: z.number().int().min(1).optional(),
 });
 export const mobileCartLabelSchema = z.object({ code: code(), name: opt(), cartType: opt() });
 
@@ -70,7 +75,14 @@ export const toProductSpec = (r: z.output<typeof productLabelSchema>): LabelSpec
   barcode: r.barcode,
   title: r.sku,
   subtitle: r.name,
-  details: [join([r.clientCode, r.packType, r.lotNumber && `Lot ${r.lotNumber}`])].filter(Boolean),
+  details: [
+    join([r.clientCode, r.packType, r.lotNumber && `Lot ${r.lotNumber}`]),
+    join([
+      r.expiryDate && `Exp ${printDate(r.expiryDate)}`,
+      r.workOrderCode && `WO ${r.workOrderCode}`,
+      r.quantity !== undefined ? `Qty ${r.quantity}` : undefined,
+    ]),
+  ].filter(Boolean),
 });
 export const toMobileCartSpec = (r: z.output<typeof mobileCartLabelSchema>): LabelSpec => ({
   barcode: r.code,

@@ -26,7 +26,9 @@ export function SeatLimitLink({ text }: { readonly text: string | null | undefin
   // "Ask Maya Chen to add one." already names the next step for people who cannot change the plan.
   if (kind === null || kind === 'ask') return null;
   const href =
-    kind === 'pulse' ? `${SITE_URL}/contact` : billingLink(org?.apps?.urls.portal ?? PORTAL_URL, { to: 'seats' }, 'crm');
+    kind === 'pulse'
+      ? `${SITE_URL}/contact`
+      : billingLink(org?.apps?.urls.portal ?? PORTAL_URL, { to: 'seats' }, 'crm');
   return (
     <a
       href={href}

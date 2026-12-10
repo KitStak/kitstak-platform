@@ -1,7 +1,14 @@
 /** Against the local dev Postgres (docs/billing/DEV.md). Skipped when it is not reachable. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { completeTestCheckout } from '../gateway/test';
-import { addPerson, createTestOrg, openTestDb, removeTestOrg, testRuntime, type TestOrg } from '../testing/db';
+import {
+  addPerson,
+  createTestOrg,
+  openTestDb,
+  removeTestOrg,
+  testRuntime,
+  type TestOrg,
+} from '../testing/db';
 import { addBillingManager, getBillingAccess, listBillingHolders, removeBillingManager } from './access';
 import { createCheckout } from './checkout';
 import { billingRecipients } from './outbox';
@@ -29,6 +36,13 @@ describe('roles', () => {
     expect(usesSeat('viewer')).toBe(true);
     expect(usesSeat('guest')).toBe(false);
     expect(usesSeat('deactivated:member')).toBe(false);
+  });
+
+  it('warehouse staff use no seat (2026-12-07): they only sign in to the WMS and Crew', () => {
+    expect(isFreeRole('warehouse')).toBe(true);
+    expect(isFreeRole('warehouse,guest')).toBe(true);
+    expect(isFreeRole('member,warehouse')).toBe(false);
+    expect(usesSeat('warehouse')).toBe(false);
   });
 });
 
@@ -61,7 +75,9 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
 
   it('counts people who use a seat, and open invites that would', async () => {
     await expect(countBillableSeats(db, org.orgId)).resolves.toEqual({ used: 4, pendingInvites: 1 });
-    await expect(countBillableSeats(db, org.orgId, { ignoreInviteEmail: 'PENDING@kitstak-test.example' })).resolves.toEqual({
+    await expect(
+      countBillableSeats(db, org.orgId, { ignoreInviteEmail: 'PENDING@kitstak-test.example' }),
+    ).resolves.toEqual({
       used: 4,
       pendingInvites: 0,
     });
@@ -73,7 +89,9 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
   });
 
   it('no limits without a paid plan', async () => {
-    await expect(checkSeatAvailable(db, { orgId: org.orgId, adding: 50, role: 'member' })).resolves.toEqual({ ok: true });
+    await expect(checkSeatAvailable(db, { orgId: org.orgId, adding: 50, role: 'member' })).resolves.toEqual({
+      ok: true,
+    });
     await expect(checkWarehouseAvailable(db, { orgId: org.orgId, adding: 9 })).resolves.toEqual({ ok: true });
   });
 
@@ -90,7 +108,8 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
       ok: false,
       error: {
         code: 'below_usage',
-        message: 'You have 4 people and 1 open invite. Each open invite holds a seat. Pick 5 seats or more, or cancel an invite first.',
+        message:
+          'You have 4 people and 1 open invite. Each open invite holds a seat. Pick 5 seats or more, or cancel an invite first.',
       },
     });
   });
@@ -117,7 +136,9 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     expect(paid.ok).toBe(true);
 
     // 4 people + 1 open invite = 5 of 5 seats.
-    await expect(checkSeatAvailable(db, { orgId: org.orgId, adding: 1, role: 'guest' })).resolves.toEqual({ ok: true });
+    await expect(checkSeatAvailable(db, { orgId: org.orgId, adding: 1, role: 'guest' })).resolves.toEqual({
+      ok: true,
+    });
     await expect(checkSeatAvailable(db, { orgId: org.orgId, adding: 1, role: 'member' })).resolves.toEqual({
       ok: false,
       code: 'seat_limit',
@@ -128,28 +149,37 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     });
     // Inviting the same address again replaces the open invite, so it fits.
     await expect(
-      checkSeatAvailable(db, { orgId: org.orgId, adding: 1, role: 'member', ignoreInviteEmail: 'pending@kitstak-test.example' }),
+      checkSeatAvailable(db, {
+        orgId: org.orgId,
+        adding: 1,
+        role: 'member',
+        ignoreInviteEmail: 'pending@kitstak-test.example',
+      }),
     ).resolves.toEqual({ ok: true });
 
     // The plan pays for 1 warehouse and the org has none yet: one more fits, two do not.
+    // The WMS is the largest app, so a second warehouse costs its list price: $1,525 to $2,854, $1,329 more.
     await expect(checkWarehouseAvailable(db, { orgId: org.orgId, adding: 1 })).resolves.toEqual({ ok: true });
     await expect(checkWarehouseAvailable(db, { orgId: org.orgId, adding: 2 })).resolves.toEqual({
       ok: false,
       code: 'warehouse_limit',
-      message: 'Your plan covers 1 warehouse. Add one more for $279.20 more per month.',
+      message: 'Your plan covers 1 warehouse. Add one more for $1,329.00 more per month.',
       paid: 1,
       used: 0,
     });
   });
 
   it('Crew people: counts who is on the floor and holds the paid people count', async () => {
-    const crewThere = (await pool.query(`select to_regclass('crew.people') is not null as ok`)).rows[0]?.ok === true;
+    const crewThere =
+      (await pool.query(`select to_regclass('crew.people') is not null as ok`)).rows[0]?.ok === true;
     const crewOrg = await createTestOrg(pool);
     orgs.push(crewOrg);
     if (!crewThere) {
       // No Crew tables in this database: nothing to count, and no limit.
       await expect(countPeopleOnFloor(db, crewOrg.orgId)).resolves.toBeNull();
-      await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 50 })).resolves.toEqual({ ok: true });
+      await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 50 })).resolves.toEqual({
+        ok: true,
+      });
       return;
     }
     const site = (
@@ -178,7 +208,9 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     await expect(countPeopleOnFloor(db, crewOrg.orgId, { onDate: '2026-12-02' })).resolves.toBe(3);
 
     // No paid plan: no limit.
-    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 100 })).resolves.toEqual({ ok: true });
+    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 100 })).resolves.toEqual({
+      ok: true,
+    });
 
     // Today (the real clock): people 1 and 2 always count; 3, 8 and 9 depend on the date.
     const today = (await countPeopleOnFloor(db, crewOrg.orgId)) ?? 0;
@@ -192,7 +224,10 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
       actor,
       actorEmail: crewOrg.owner.email,
     });
-    expect(small).toEqual({ ok: false, error: { code: 'below_usage', message: `You have ${today} people in Crew. Pick ${today} or more.` } });
+    expect(small).toEqual({
+      ok: false,
+      error: { code: 'below_usage', message: `You have ${today} people in Crew. Pick ${today} or more.` },
+    });
 
     const paidFor = today + 2;
     const checkout = await createCheckout(rt, {
@@ -214,22 +249,28 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
       postalCode: '60601',
     });
     expect(paid.ok).toBe(true);
-    expect((await pool.query(`select people from core.billing_subscriptions where org_id = $1`, [crewOrg.orgId])).rows[0].people).toBe(paidFor);
+    expect(
+      (await pool.query(`select people from core.billing_subscriptions where org_id = $1`, [crewOrg.orgId]))
+        .rows[0].people,
+    ).toBe(paidFor);
     // Room for exactly two more, then the limit.
-    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 2 })).resolves.toEqual({ ok: true });
+    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 2 })).resolves.toEqual({
+      ok: true,
+    });
     await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 3 })).resolves.toEqual({
       ok: false,
       code: 'people_limit',
-      message: `Your plan covers ${paidFor} people. Add one more for $4.00 more per month.`,
+      message: `Your plan covers ${paidFor} people. Add one more for $7.00 more per month.`,
       paid: paidFor,
       used: today,
     });
   });
 
-
   it('billing access: owners and managers manage, admins see, members do not', async () => {
     const [owner, admin, member] = org.people;
-    await expect(getBillingAccess(db, { orgId: org.orgId, userId: owner!.id, role: 'owner' })).resolves.toEqual({
+    await expect(
+      getBillingAccess(db, { orgId: org.orgId, userId: owner!.id, role: 'owner' }),
+    ).resolves.toEqual({
       isOwner: true,
       isAdmin: false,
       isBillingManager: false,
@@ -239,19 +280,25 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
       canAssignManagers: true,
       ownerName: 'Maya Chen',
     });
-    await expect(getBillingAccess(db, { orgId: org.orgId, userId: admin!.id, role: 'admin' })).resolves.toMatchObject({
+    await expect(
+      getBillingAccess(db, { orgId: org.orgId, userId: admin!.id, role: 'admin' }),
+    ).resolves.toMatchObject({
       canView: true,
       canManage: false,
       canStartTrial: true,
       canAssignManagers: false,
     });
-    await expect(getBillingAccess(db, { orgId: org.orgId, userId: member!.id, role: 'member' })).resolves.toMatchObject({
+    await expect(
+      getBillingAccess(db, { orgId: org.orgId, userId: member!.id, role: 'member' }),
+    ).resolves.toMatchObject({
       canView: false,
       canManage: false,
       canStartTrial: false,
       ownerName: 'Maya Chen',
     });
-    await expect(getBillingAccess(db, { orgId: org.orgId, userId: owner!.id, role: 'deactivated:owner' })).resolves.toMatchObject({
+    await expect(
+      getBillingAccess(db, { orgId: org.orgId, userId: owner!.id, role: 'deactivated:owner' }),
+    ).resolves.toMatchObject({
       canView: false,
       canManage: false,
     });
@@ -260,10 +307,18 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
   it('a plain member can be made a billing manager, and removed again', async () => {
     const actor = { userId: org.owner.id, label: org.owner.name };
     const member = org.people[2]!;
-    await expect(addBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({ ok: true, data: null });
+    await expect(addBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
     // Adding twice changes nothing.
-    await expect(addBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({ ok: true, data: null });
-    await expect(getBillingAccess(db, { orgId: org.orgId, userId: member.id, role: 'member' })).resolves.toMatchObject({
+    await expect(addBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    await expect(
+      getBillingAccess(db, { orgId: org.orgId, userId: member.id, role: 'member' }),
+    ).resolves.toMatchObject({
       isBillingManager: true,
       canView: true,
       canManage: true,
@@ -278,15 +333,25 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     expect([...recipients].sort()).toEqual([org.owner.email, member.email].sort());
 
     const stranger = await addPerson(pool, null, 'member');
-    await expect(addBillingManager(rt, { orgId: org.orgId, userId: stranger.id, actor })).resolves.toMatchObject({
+    await expect(
+      addBillingManager(rt, { orgId: org.orgId, userId: stranger.id, actor }),
+    ).resolves.toMatchObject({
       ok: false,
       error: { code: 'not_found' },
     });
     await pool.query(`delete from core."user" where id = $1`, [stranger.id]);
 
-    await expect(removeBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({ ok: true, data: null });
-    await expect(removeBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toMatchObject({ ok: false });
-    const audits = await pool.query(`select action, summary from core.billing_audit_log where org_id = $1 and action like 'manager.%' order by created_at`, [org.orgId]);
+    await expect(removeBillingManager(rt, { orgId: org.orgId, userId: member.id, actor })).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    await expect(
+      removeBillingManager(rt, { orgId: org.orgId, userId: member.id, actor }),
+    ).resolves.toMatchObject({ ok: false });
+    const audits = await pool.query(
+      `select action, summary from core.billing_audit_log where org_id = $1 and action like 'manager.%' order by created_at`,
+      [org.orgId],
+    );
     expect(audits.rows).toEqual([
       { action: 'manager.added', summary: `Maya Chen made ${member.name} a billing manager.` },
       { action: 'manager.removed', summary: `Maya Chen removed ${member.name} as a billing manager.` },
@@ -296,7 +361,8 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
   it('rate limits count per key inside one window', async () => {
     const key = `test:${org.orgId}`;
     const answers: boolean[] = [];
-    for (let i = 0; i < 4; i += 1) answers.push(await enforceRateLimit(db, { key, windowSeconds: 600, max: 3 }));
+    for (let i = 0; i < 4; i += 1)
+      answers.push(await enforceRateLimit(db, { key, windowSeconds: 600, max: 3 }));
     expect(answers).toEqual([true, true, true, false]);
     const stored = await pool.query(`select count from core.rate_limit where key = $1`, [`billing:${key}`]);
     expect(stored.rows[0].count).toBe(4);

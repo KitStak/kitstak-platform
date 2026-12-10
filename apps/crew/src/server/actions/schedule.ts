@@ -10,8 +10,17 @@ import { deliverScheduleEmail, markNoticesRead } from '@/server/domain/notices';
 import { swapOptions } from '@/server/domain/my-work';
 import { publishPreview, publishWeek } from '@/server/domain/publish';
 import { clearDraft, removeShift, unassignPerson } from '@/server/domain/schedule';
-import { answerSwap, cancelRequest, decideShiftRequest, requestDrop, requestPickup, requestSwap } from '@/server/domain/shift-requests';
+import {
+  answerSwap,
+  cancelRequest,
+  decideShiftRequest,
+  requestDrop,
+  requestPickup,
+  requestSwap,
+} from '@/server/domain/shift-requests';
 import { archiveTemplate } from '@/server/domain/templates';
+import { fillOpenSpots } from '@/server/domain/schedule-fill';
+import { setAvailability } from '@/server/domain/availability';
 import {
   addFromTemplatesOperation,
   assignCrewOperation,
@@ -75,11 +84,52 @@ export async function assignCrewAction(input: z.input<typeof assignCrewOperation
 export async function copyLastWeekAction(input: z.input<typeof copyLastWeekOperation.schema>) {
   return runAction(copyLastWeekOperation.schema, input, copyLastWeekOperation.run);
 }
+const fillSchema = weekRef.extend({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+});
+/** One click fill of open spots (the toolbar for the week, the plan gap dialog for one day). */
+export async function fillOpenSpotsAction(input: z.input<typeof fillSchema>) {
+  return runAction(fillSchema, input, (data, ctx) => fillOpenSpots(ctx, data));
+}
+
+const minute = z.number().int().min(0).max(1440).nullable();
+const availabilitySchema = z.object({
+  personId: id,
+  days: z
+    .array(
+      z.object({
+        weekday: z.number().int().min(0).max(6),
+        available: z.boolean(),
+        fromMinute: minute,
+        toMinute: minute,
+      }),
+    )
+    .max(7),
+  until: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+});
+/** When a person can work: a worker for themselves on /me, a supervisor on the person page. */
+export async function setAvailabilityAction(input: z.input<typeof availabilitySchema>) {
+  return runAction(availabilitySchema, input, (data, ctx) =>
+    setAvailability(ctx, data.personId, { days: data.days, until: data.until ?? null }),
+  );
+}
+
 export async function clearDraftAction(input: z.input<typeof weekRef>) {
   return runAction(weekRef, input, (data, ctx) => clearDraft(ctx, data));
 }
 export async function publishPreviewAction(input: z.input<typeof weekRef>) {
-  return runAction(weekRef, input, (data, ctx) => publishPreview(ctx, data), { read: true, revalidate: false });
+  return runAction(weekRef, input, (data, ctx) => publishPreview(ctx, data), {
+    read: true,
+    revalidate: false,
+  });
 }
 const publishSchema = weekRef.extend({ version: z.number().int().min(0).nullable().optional() });
 export async function publishWeekAction(input: z.input<typeof publishSchema>) {
@@ -104,7 +154,10 @@ export async function requestSwapAction(input: z.input<typeof swapSchema>) {
   return runAction(swapSchema, input, (data, ctx) => requestSwap(ctx, data));
 }
 export async function swapOptionsAction(input: z.input<typeof shiftIdSchema>) {
-  return runAction(shiftIdSchema, input, (data, ctx) => swapOptions(ctx, data.shiftId), { read: true, revalidate: false });
+  return runAction(shiftIdSchema, input, (data, ctx) => swapOptions(ctx, data.shiftId), {
+    read: true,
+    revalidate: false,
+  });
 }
 const requestIdSchema = z.object({ requestId: id });
 export async function cancelRequestAction(input: z.input<typeof requestIdSchema>) {

@@ -8,14 +8,15 @@
  *
  *  - `manual`: a manual grant for every app. Never billed, never changed by billing. This keeps
  *    today's behavior exactly.
- *  - `trial`: a 14 day free trial of every app, started in the name of the organization's owner.
+ *  - `trial`: a free trial of every app, started in the name of the organization's owner. Every app
+ *    includes the WMS, so the trial runs `trialDaysFor` days (30).
  *
  * Only organizations with no entitlement row at all are touched, so running it again changes nothing.
  */
 import { asc, eq, sql } from 'drizzle-orm';
 import { billingEmails, entitlements, member, organization, user } from '@kitstak/db/schema';
 import { type EntitlementsDb, grantModule } from '@kitstak/entitlements';
-import { CATALOG, PRODUCT_IDS, type PlanSelection } from '../src/catalog';
+import { PRODUCT_IDS, type PlanSelection, trialDaysFor } from '../src/catalog';
 import type { BillingDb, BillingReadDb, BillingRuntime } from '../src/server/db';
 import { rows } from '../src/server/db';
 import { startTrial } from '../src/server/trial';
@@ -28,7 +29,10 @@ export interface BackfillOrg {
 }
 
 /** Every organization with no row in core.entitlements, oldest first. */
-export async function findOrgsWithoutEntitlements(db: BillingReadDb, options?: { onlyOrgIds?: readonly string[] }): Promise<readonly BackfillOrg[]> {
+export async function findOrgsWithoutEntitlements(
+  db: BillingReadDb,
+  options?: { onlyOrgIds?: readonly string[] },
+): Promise<readonly BackfillOrg[]> {
   const result = await db.execute(sql`
     SELECT o."id", o."name", o."slug",
            (SELECT count(*)::int FROM "core"."member" m WHERE m."organization_id" = o."id") AS members
@@ -49,12 +53,16 @@ export interface BackfillLine {
 }
 
 /** A manual grant for every app, for every organization that has no rows. */
-export async function backfillManual(db: BillingDb, options?: { onlyOrgIds?: readonly string[] }): Promise<readonly BackfillLine[]> {
+export async function backfillManual(
+  db: BillingDb,
+  options?: { onlyOrgIds?: readonly string[] },
+): Promise<readonly BackfillLine[]> {
   const orgs = await findOrgsWithoutEntitlements(db, options);
   const lines: BackfillLine[] = [];
   for (const org of orgs) {
     await db.transaction(async (tx) => {
-      for (const product of PRODUCT_IDS) await grantModule(tx as unknown as EntitlementsDb, org.id, product, 'manual');
+      for (const product of PRODUCT_IDS)
+        await grantModule(tx as unknown as EntitlementsDb, org.id, product, 'manual');
     });
     lines.push({ org, outcome: 'granted', note: `Manual grant for ${PRODUCT_IDS.join(', ')}.` });
   }
@@ -69,7 +77,12 @@ async function ownersOf(db: BillingReadDb, orgId: string): Promise<{ userId: str
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(member.createdAt));
   return found
-    .filter((row) => row.role.split(',').map((part) => part.trim()).includes('owner'))
+    .filter((row) =>
+      row.role
+        .split(',')
+        .map((part) => part.trim())
+        .includes('owner'),
+    )
     .map((row) => ({ userId: row.userId, name: row.name.trim() || row.email }));
 }
 
@@ -100,14 +113,18 @@ export async function backfillTrial(
     let started = false;
     let reason = '';
     for (const owner of owners) {
-      const result = await startTrial(rt, { orgId: org.id, selection, actor: { userId: owner.userId, label: owner.name } });
+      const result = await startTrial(rt, {
+        orgId: org.id,
+        selection,
+        actor: { userId: owner.userId, label: owner.name },
+      });
       if (result.ok) {
         started = true;
         const endsAt = result.data.trial?.endsAt;
         lines.push({
           org,
           outcome: 'trial_started',
-          note: `${CATALOG.trialDays} day trial in the name of ${owner.name}${endsAt ? `, ends ${endsAt.toISOString().slice(0, 10)}` : ''}.`,
+          note: `${trialDaysFor(selection.products)} day trial in the name of ${owner.name}${endsAt ? `, ends ${endsAt.toISOString().slice(0, 10)}` : ''}.`,
         });
         break;
       }
@@ -122,7 +139,9 @@ export async function backfillTrial(
       await rt.db
         .update(billingEmails)
         .set({ status: 'skipped', error: 'Held back by the backfill (quiet).' })
-        .where(sql`${billingEmails.dedupeKey} = ${`welcome:${org.id}`} AND ${billingEmails.status} = 'queued'`);
+        .where(
+          sql`${billingEmails.dedupeKey} = ${`welcome:${org.id}`} AND ${billingEmails.status} = 'queued'`,
+        );
     }
   }
   return lines;
@@ -131,6 +150,8 @@ export async function backfillTrial(
 /** How many organizations and entitlement rows exist. Printed after a run as a sanity line. */
 export async function entitlementCounts(db: BillingReadDb): Promise<{ orgs: number; withRows: number }> {
   const [orgCount] = await db.select({ count: sql<number>`count(*)::int` }).from(organization);
-  const [withRows] = await db.select({ count: sql<number>`count(distinct ${entitlements.orgId})::int` }).from(entitlements);
+  const [withRows] = await db
+    .select({ count: sql<number>`count(distinct ${entitlements.orgId})::int` })
+    .from(entitlements);
   return { orgs: orgCount?.count ?? 0, withRows: withRows?.count ?? 0 };
 }

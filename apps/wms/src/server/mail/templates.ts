@@ -84,6 +84,8 @@ export function scheduledReportEmail(input: {
   readonly cadence: string;
   readonly downloadUrl: string;
   readonly reportUrl: string;
+  /** Set when the schedule is limited to one client (F-21). */
+  readonly client?: string | null;
 }): EmailContent {
   const rows = input.rows.toLocaleString('en-US');
   return {
@@ -96,6 +98,7 @@ export function scheduledReportEmail(input: {
         kind: 'facts',
         rows: [
           { label: 'Report', value: input.reportTitle },
+          ...(input.client ? [{ label: 'Client', value: input.client }] : []),
           { label: 'Rows', value: rows },
           { label: 'Format', value: input.format.toUpperCase() },
           { label: 'Runs', value: input.cadence },
@@ -109,6 +112,47 @@ export function scheduledReportEmail(input: {
     button: { label: 'Download the report', url: input.downloadUrl },
     footer: 'You get this email because you are on the recipient list of this scheduled report.',
     style: style('notice', 'Scheduled report'),
+  };
+}
+
+/** The customer's "your order has shipped" email (F-22): one per order, every package's tracking. */
+export function orderShippedEmail(input: {
+  /** Who the customer bought from (the client's name). */
+  readonly brand: string;
+  readonly customerName: string;
+  /** The store's order number when there is one, else the shipment order code. */
+  readonly orderNumber: string;
+  readonly packages: readonly {
+    readonly carrier: string;
+    readonly service: string;
+    readonly trackingNumber: string;
+    readonly trackingUrl: string | null;
+  }[];
+}): EmailContent {
+  const brand = input.brand || 'your order';
+  const first = input.packages.find((p) => p.trackingUrl);
+  const many = input.packages.length > 1;
+  return {
+    subject: `Your order ${input.orderNumber} has shipped`,
+    preheader: many ? `${input.packages.length} packages are on the way.` : 'Your package is on the way.',
+    heading: 'Your order has shipped',
+    blocks: [
+      {
+        kind: 'text',
+        text: `Hi ${input.customerName.split(' ')[0] || 'there'}, your order ${input.orderNumber} from ${brand} is on the way.`,
+      },
+      {
+        kind: 'facts',
+        rows: input.packages.map((p, i) => ({
+          label: many ? `Package ${i + 1}` : 'Tracking',
+          value: [p.carrier, p.service, p.trackingNumber].filter(Boolean).join(' · '),
+        })),
+      },
+      { kind: 'note', text: 'Tracking can take a few hours to show the first scan.' },
+    ],
+    button: first?.trackingUrl ? { label: 'Track your package', url: first.trackingUrl } : null,
+    footer: `You get this email because you placed order ${input.orderNumber} with ${brand}.`,
+    style: style('notice', 'Shipped'),
   };
 }
 

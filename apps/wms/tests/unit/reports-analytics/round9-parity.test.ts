@@ -250,17 +250,15 @@ describe('Export History filters', () => {
   });
   it('filters on Exported By and Has Filters', async () => {
     for (const query of ['', 'f.status=in:Open']) {
-      await w.db
-        .insert(schema.backgroundTasks)
-        .values({
-          kind: 'export',
-          title: 'Shipment Orders export',
-          gridKey: 'orders-backlog',
-          query,
-          status: 'completed',
-          progress: 100,
-          userId: w.userId,
-        });
+      await w.db.insert(schema.backgroundTasks).values({
+        kind: 'export',
+        title: 'Shipment Orders export',
+        gridKey: 'orders-backlog',
+        query,
+        status: 'completed',
+        progress: 100,
+        userId: w.userId,
+      });
     }
     expect((await listExportHistory(w.db, auth, q('f.hasFilters=bool:true'))).total).toBe(1);
     expect((await listExportHistory(w.db, auth, q('f.hasFilters=bool:false'))).total).toBe(1);

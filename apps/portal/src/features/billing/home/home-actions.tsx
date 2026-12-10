@@ -9,7 +9,12 @@ import { useRouter } from 'next/navigation';
 import { CircleAlert } from 'lucide-react';
 import type { BillingResult } from '@kitstak/billing/errors';
 import { Button, LinkButton, type ButtonSize, type ButtonVariant } from '@/components/ui';
-import { keepPlanAction, openCardUpdateAction, retryPaymentAction, undoPauseAction } from '@/features/billing/actions';
+import {
+  keepPlanAction,
+  openCardUpdateAction,
+  retryPaymentAction,
+  undoPauseAction,
+} from '@/features/billing/actions';
 import type { HomeAction, HomeActionId } from '../phase-copy';
 
 const LINKS: Partial<Record<HomeActionId, string>> = {
@@ -90,14 +95,30 @@ export function HomeActionButton({
 
   if (off) {
     return (
-      <Button variant={variant} size={size} fullWidth={fullWidth} data-testid={testId} disabled title={BILLING_OFF} className={className}>
+      <Button
+        variant={variant}
+        size={size}
+        fullWidth={fullWidth}
+        data-testid={testId}
+        disabled
+        title={BILLING_OFF}
+        className={className}
+      >
         {action.label}
       </Button>
     );
   }
   if (href) {
     return (
-      <LinkButton href={href} variant={variant} size={size} fullWidth={fullWidth} data-testid={testId} autoFocus={autoFocus} className={className}>
+      <LinkButton
+        href={href}
+        variant={variant}
+        size={size}
+        fullWidth={fullWidth}
+        data-testid={testId}
+        autoFocus={autoFocus}
+        className={className}
+      >
         {action.label}
       </LinkButton>
     );

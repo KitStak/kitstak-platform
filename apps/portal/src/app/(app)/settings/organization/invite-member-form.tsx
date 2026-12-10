@@ -6,10 +6,30 @@ import { Mail } from 'lucide-react';
 import { formatMoney, type PlanSelection } from '@kitstak/billing/catalog';
 import type { ChangePreview } from '@kitstak/billing/server';
 import { Button, Field, Input, LinkButton, Notice, Select } from '@/components/ui';
-import { clearInviteDraft, clearInviteWaiting, readInviteDraft, readInviteWaiting, saveInviteDraft, saveInviteWaiting } from '@/lib/invite-draft';
+import {
+  clearInviteDraft,
+  clearInviteWaiting,
+  readInviteDraft,
+  readInviteWaiting,
+  saveInviteDraft,
+  saveInviteWaiting,
+} from '@/lib/invite-draft';
 import { inviteMemberAction } from '@/server/auth-relay-actions';
 import { confirmPlanChangeAction, previewPlanChangeAction } from '@/features/billing/actions';
-import { INVITE_ROLES, ROLE_LABEL, countTyped, findOnTeam, inviteErrorWords, invitePlanLine, notInvitedYet, parseInviteEmails, seatOfferPayLine, type InviteRole, type TeamPerson } from './invite-model';
+import {
+  INVITE_ROLES,
+  ROLE_DESCRIPTION,
+  ROLE_LABEL,
+  countTyped,
+  findOnTeam,
+  inviteErrorWords,
+  invitePlanLine,
+  notInvitedYet,
+  parseInviteEmails,
+  seatOfferPayLine,
+  type InviteRole,
+  type TeamPerson,
+} from './invite-model';
 
 export interface InviteSeatInfo {
   /** The viewer may pay and change the plan (owner or billing manager). */
@@ -111,7 +131,9 @@ export function InviteMemberForm({
     if (!waiting || readInviteDraft()) return;
     let live = true;
     const frame = window.requestAnimationFrame(() => {
-      const waitingRole = (INVITE_ROLES as readonly string[]).includes(waiting.role) ? (waiting.role as InviteRole) : 'member';
+      const waitingRole = (INVITE_ROLES as readonly string[]).includes(waiting.role)
+        ? (waiting.role as InviteRole)
+        : 'member';
       setEmail(waiting.emails.join(', '));
       setRole(waitingRole);
       setRestored(waiting.emails);
@@ -124,7 +146,8 @@ export function InviteMemberForm({
         const selection = { ...seats.paidSelection, seats: seats.paidSelection.seats + short };
         void previewPlanChangeAction({ selection })
           .then((preview) => {
-            if (live && preview.ok) setOffer({ emails: waiting.emails, role: waitingRole, selection, preview: preview.data });
+            if (live && preview.ok)
+              setOffer({ emails: waiting.emails, role: waitingRole, selection, preview: preview.data });
           })
           .catch(() => undefined);
       }
@@ -143,7 +166,11 @@ export function InviteMemberForm({
   const sendOne = async (to: string, as: InviteRole): Promise<SendOutcome> => {
     // A teammate: say so by name, with no request at all.
     const onTeam = findOnTeam(to, team);
-    if (onTeam) return { kind: 'failed', message: inviteErrorWords({ code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION' }, to, team) };
+    if (onTeam)
+      return {
+        kind: 'failed',
+        message: inviteErrorWords({ code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION' }, to, team),
+      };
     const result = await inviteMemberAction({ email: to, role: as, organizationId: orgId });
     if (!result.error) {
       // "Sent" is only said for an email that has left (review round 4). When the mail provider
@@ -152,13 +179,18 @@ export function InviteMemberForm({
       else slowMail.current.delete(to);
       return { kind: 'sent' };
     }
-    if (result.error.code === 'SEAT_LIMIT_REACHED') return { kind: 'seat_limit', message: result.error.message ?? 'All your seats are in use. Add a seat first.' };
+    if (result.error.code === 'SEAT_LIMIT_REACHED')
+      return {
+        kind: 'seat_limit',
+        message: result.error.message ?? 'All your seats are in use. Add a seat first.',
+      };
     return { kind: 'failed', message: inviteErrorWords(result.error, to, team) };
   };
 
   /** Keeps the people who wait for a seat for this tab, or forgets them once none is left. */
   const rememberWaiting = (left: readonly string[], as: InviteRole, stop: SendOutcome | null) => {
-    if (stop?.kind === 'seat_limit' && left.length > 0) saveInviteWaiting({ orgId, emails: left, role: as, message: stop.message });
+    if (stop?.kind === 'seat_limit' && left.length > 0)
+      saveInviteWaiting({ orgId, emails: left, role: as, message: stop.message });
     else clearInviteWaiting();
   };
 
@@ -175,7 +207,10 @@ export function InviteMemberForm({
    * Sends the invites one after another and stops at the first that cannot go. The addresses that
    * were not sent stay in the field, so nothing typed is lost. Returns what is left and why.
    */
-  const sendAll = async (emails: readonly string[], as: InviteRole): Promise<{ sentTo: string[]; left: readonly string[]; stop: SendOutcome | null }> => {
+  const sendAll = async (
+    emails: readonly string[],
+    as: InviteRole,
+  ): Promise<{ sentTo: string[]; left: readonly string[]; stop: SendOutcome | null }> => {
     const sentTo: string[] = [];
     for (let index = 0; index < emails.length; index += 1) {
       const to = emails[index] as string;
@@ -192,7 +227,10 @@ export function InviteMemberForm({
     const waiting = sentTo.filter((to) => slowMail.current.has(to));
     const parts: string[] = [];
     if (out.length > 0) parts.push(`${out.length === 1 ? 'Invite' : 'Invites'} sent to ${listOf(out)}.`);
-    if (waiting.length > 0) parts.push(`The ${waiting.length === 1 ? 'invite' : 'invites'} for ${listOf(waiting)} will go out in about a minute.`);
+    if (waiting.length > 0)
+      parts.push(
+        `The ${waiting.length === 1 ? 'invite' : 'invites'} for ${listOf(waiting)} will go out in about a minute.`,
+      );
     return `${lead}${parts.join(' ')}`;
   };
 
@@ -218,7 +256,8 @@ export function InviteMemberForm({
       setEmail(left.join(', '));
       setSent(sentWords(sentTo));
       if (sentTo.length > 0) router.refresh();
-      if (stop?.kind === 'failed') setError(left.length > 1 || sentTo.length > 0 ? `${left[0]}: ${stop.message}` : stop.message);
+      if (stop?.kind === 'failed')
+        setError(left.length > 1 || sentTo.length > 0 ? `${left[0]}: ${stop.message}` : stop.message);
       if (stop?.kind === 'seat_limit') {
         setSeatMessage(stop.message);
         if (seats.canManageBilling && seats.paidSelection) {
@@ -257,7 +296,8 @@ export function InviteMemberForm({
         }
         return;
       }
-      const added = offer.selection.seats - (seats.paidSelection?.seats ?? offer.selection.seats - offer.emails.length);
+      const added =
+        offer.selection.seats - (seats.paidSelection?.seats ?? offer.selection.seats - offer.emails.length);
       setOffer(null);
       setSeatMessage(null);
       setRestored(null);
@@ -265,10 +305,14 @@ export function InviteMemberForm({
       rememberWaiting(left, offer.role, stop);
       setEmail(left.join(', '));
       setSent(sentWords(sentTo, added === 1 ? 'Seat added. ' : `${added} seats added. `));
-      if (stop && stop.kind !== 'sent') setError(left.length > 1 ? `${left[0]}: ${stop.message}` : stop.message);
+      if (stop && stop.kind !== 'sent')
+        setError(left.length > 1 ? `${left[0]}: ${stop.message}` : stop.message);
       router.refresh();
     } catch {
-      setOfferError({ message: 'We could not reach KitStak. Check your connection and try again.', card: false });
+      setOfferError({
+        message: 'We could not reach KitStak. Check your connection and try again.',
+        card: false,
+      });
     } finally {
       setPending(null);
     }
@@ -279,7 +323,10 @@ export function InviteMemberForm({
       <Notice
         tone="info"
         action={
-          <Link href="/verify-email?next=/settings/organization" className="text-sm font-semibold underline underline-offset-2">
+          <Link
+            href="/verify-email?next=/settings/organization"
+            className="text-sm font-semibold underline underline-offset-2"
+          >
             Enter code
           </Link>
         }
@@ -297,16 +344,32 @@ export function InviteMemberForm({
   const offerPeople = offer?.emails.length ?? 0;
   const restoredLine = restored ? `${notInvitedYet(restored)} ` : '';
   const planLine = invitePlanLine(
-    { paid: seats.paid, limit: seats.limit, used: seats.used, canManageBilling: seats.canManageBilling, pulseOnly: seats.paid && seats.paidSelection === null && seats.limit !== null, unpaid: seats.unpaid },
+    {
+      paid: seats.paid,
+      limit: seats.limit,
+      used: seats.used,
+      canManageBilling: seats.canManageBilling,
+      pulseOnly: seats.paid && seats.paidSelection === null && seats.limit !== null,
+      unpaid: seats.unpaid,
+    },
     role,
     countTyped(email),
   );
 
   return (
     <div id="invite" className="flex scroll-mt-24 flex-col gap-3">
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-start" data-testid="invite-form">
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-3 sm:flex-row sm:items-start"
+        data-testid="invite-form"
+      >
         <div className="flex-1">
-          <Field label="Email" error={error} hint={sent ?? 'To invite several people, put a comma between the addresses.'}>
+          <Field
+            label="Email"
+            error={error}
+            hint={sent ?? 'To invite several people, put a comma between the addresses.'}
+          >
             {({ inputId, describedBy, invalid }) => (
               <Input
                 ref={inputRef}
@@ -332,10 +395,16 @@ export function InviteMemberForm({
             )}
           </Field>
         </div>
-        <div className="w-full sm:w-36">
+        <div className="w-full sm:w-40">
           <Field label="Role">
             {({ inputId }) => (
-              <Select id={inputId} value={role} onChange={(event) => setRole(event.target.value as InviteRole)} aria-describedby="invite-role-line" data-testid="invite-role">
+              <Select
+                id={inputId}
+                value={role}
+                onChange={(event) => setRole(event.target.value as InviteRole)}
+                aria-describedby="invite-role-line"
+                data-testid="invite-role"
+              >
                 {INVITE_ROLES.map((option) => (
                   <option key={option} value={option}>
                     {ROLE_LABEL[option]}
@@ -346,14 +415,22 @@ export function InviteMemberForm({
           </Field>
         </div>
         {/* While the seat offer is open, its button is the one filled button. This one steps back. */}
-        <Button type="submit" variant={offer ? 'secondary' : 'primary'} loading={pending === 'invite'} disabled={pending === 'seat'} className="sm:mt-[22px]" data-testid="invite-submit">
+        <Button
+          type="submit"
+          variant={offer ? 'secondary' : 'primary'}
+          loading={pending === 'invite'}
+          disabled={pending === 'seat'}
+          className="sm:mt-[22px]"
+          data-testid="invite-submit"
+        >
           Send invite
         </Button>
       </form>
 
       <div className="flex flex-col gap-0.5 text-xs text-fg-muted">
         <p id="invite-role-line" data-testid="invite-role-line">
-          Admin, Member and Viewer each use 1 seat. Guest is free. Guests see only what they are added to.
+          {ROLE_DESCRIPTION[role] ??
+            'Admin, Member and Viewer each use 1 seat. Guest is free. Guests see only what they are added to.'}
         </p>
         {/* The seat offer and the seat notice below say the same thing with the price, so this line steps aside for them. */}
         {offer || seatMessage ? null : (
@@ -370,22 +447,40 @@ export function InviteMemberForm({
           testId="invite-seat-offer"
           action={
             <>
-              <Button size="lg" data-testid="invite-add-seat" loading={pending === 'seat'} onClick={addSeatAndInvite}>
-                {offerCount === 1 ? `Add seat and send ${offerPeople === 1 ? 'invite' : 'invites'}` : `Add ${offerCount} seats and send invites`}
+              <Button
+                size="lg"
+                data-testid="invite-add-seat"
+                loading={pending === 'seat'}
+                onClick={addSeatAndInvite}
+              >
+                {offerCount === 1
+                  ? `Add seat and send ${offerPeople === 1 ? 'invite' : 'invites'}`
+                  : `Add ${offerCount} seats and send invites`}
               </Button>
-              <Button variant="ghost" size="lg" disabled={pending === 'seat'} onClick={dismissOffer} data-testid="invite-offer-dismiss">
+              <Button
+                variant="ghost"
+                size="lg"
+                disabled={pending === 'seat'}
+                onClick={dismissOffer}
+                data-testid="invite-offer-dismiss"
+              >
                 Not now
               </Button>
             </>
           }
         >
           {restored ? <span data-testid="invite-waiting">{restoredLine}</span> : null}
-          {seatsInUse(paid.seats)} Add {offerCount === 1 ? '1 seat' : `${offerCount} seats`} for {formatMoney(offer.preview.recurringDeltaCents)} more {period}.{' '}
+          {seatsInUse(paid.seats)} Add {offerCount === 1 ? '1 seat' : `${offerCount} seats`} for{' '}
+          {formatMoney(offer.preview.recurringDeltaCents)} more {period}.{' '}
           {/* The amount and its real reason: the days left, less any credit (review round 4). */}
           <span data-testid="invite-seat-pay">{seatOfferPayLine(offer.preview)}</span>
           {offerError ? (
             // The reason the seat was not added. Nothing was charged and no invite was sent.
-            <span role="alert" data-testid="invite-seat-error" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-warning/25 pt-2 text-danger-text">
+            <span
+              role="alert"
+              data-testid="invite-seat-error"
+              className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-warning/25 pt-2 text-danger-text"
+            >
               <span className="min-w-0">
                 {offerError.message} {offerError.card ? 'Nothing was charged and no invite was sent.' : null}
               </span>
@@ -411,11 +506,17 @@ export function InviteMemberForm({
           testId="invite-seat-limit"
           action={
             pulseOnly ? (
-              <a href={`${seats.siteUrl}/contact`} className="text-sm font-semibold underline underline-offset-2">
+              <a
+                href={`${seats.siteUrl}/contact`}
+                className="text-sm font-semibold underline underline-offset-2"
+              >
                 Talk to us
               </a>
             ) : seats.canManageBilling ? (
-              <Link href="/billing/plan?focus=seats" className="text-sm font-semibold underline underline-offset-2">
+              <Link
+                href="/billing/plan?focus=seats"
+                className="text-sm font-semibold underline underline-offset-2"
+              >
                 Add a seat
               </Link>
             ) : undefined
@@ -438,7 +539,8 @@ export function InviteMemberForm({
             </Button>
           }
         >
-          <span data-testid="invite-waiting">{restoredLine}</span>There is room for them now. Press Send invite.
+          <span data-testid="invite-waiting">{restoredLine}</span>There is room for them now. Press Send
+          invite.
         </Notice>
       ) : null}
     </div>

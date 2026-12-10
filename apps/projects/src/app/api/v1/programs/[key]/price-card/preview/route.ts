@@ -6,7 +6,10 @@ import { cardLineInputSchema, rateRuleInputSchema } from '@/lib/program-types';
 
 const body = z.object({
   versionId: z.uuid(),
-  effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  effectiveFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   lines: z.array(cardLineInputSchema).max(250).optional(),
   rules: z.array(rateRuleInputSchema).max(120).optional(),
 });

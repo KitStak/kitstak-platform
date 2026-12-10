@@ -130,7 +130,7 @@ export function usd(cents: number, withCents = true): string {
 export const META = {
   title: 'KitStak Pulse - know which jobs make money',
   description:
-    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. Log units and hours each day. See which jobs are at risk or losing money, and why.',
+    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. See which jobs are at risk or losing money, and why.',
   socialTitle: 'KitStak Pulse',
   socialDescription: 'Know which jobs make money. Profit by job, job type, client and extra service.',
   url: 'https://kitstak.com/pulse',
@@ -178,8 +178,6 @@ export const SECTIONS: readonly SubNavSection[] = [
 
 interface ChapterCopy {
   readonly id: string;
-  readonly index: string;
-  readonly label: string;
   readonly title: string;
   readonly lead: string;
 }
@@ -192,64 +190,46 @@ interface ChapterCopy {
 export const CHAPTERS = {
   problem: {
     id: 'problem',
-    index: '01',
-    label: 'The problem',
     title: 'Busy is not the same as profitable.',
     lead: 'You finish the work and send the bill. Weeks later, or never, you learn which jobs paid. By then the job is done and the price is set.',
   },
   answer: {
     id: 'answer',
-    index: '02',
-    label: 'The math',
     title: 'Revenue. Cost. Profit.',
     lead: 'Revenue is the money a job earns. Cost is what the work took. Profit is what is left. You log units, people and hours. Pulse does the sums and shows them.',
   },
   profit: {
     id: 'profit',
-    index: '03',
-    label: 'Profit',
     title: 'Profit, any way you cut it.',
     lead: 'See revenue, cost, profit and margin by job, client, job type and extra service. Or by site, month, week and day.',
   },
   risk: {
     id: 'risk',
-    index: '04',
-    label: 'At risk',
     title: 'Catch it before it ends.',
     lead: 'Pulse works out where each open job is heading, from your recent pace and the plan. Ongoing work is judged on its last 30 days. Each job gets one of five statuses, with the reason in a sentence.',
   },
   proof: {
     id: 'proof',
-    index: '05',
-    label: 'How we got this',
     title: 'Every number shows its work.',
     lead: 'Open any money figure, margin or status. Pulse says in words how it got the number, shows each step with your figures, and links to what is behind it.',
   },
   log: {
     id: 'log',
-    index: '06',
-    label: 'Log work',
     title: 'The whole day on one screen.',
     lead: 'Log work lists every active job for the day. Type the units, the people and the hours. A floor lead can do the whole day at the end of a shift.',
   },
   plan: {
     id: 'plan',
-    index: '07',
-    label: 'Quote vs actual',
     title: 'See where the gap came from.',
     lead: 'The quote is what you told the client. Actual is what happened. Pulse puts them side by side and splits the gap by cause. You can add your own budget and compare with that too.',
   },
   costs: {
     id: 'costs',
-    index: '08',
-    label: 'Real cost of an hour',
-    title: 'What an hour really costs.',
+    title: 'What an hour costs.',
     lead: 'The real cost of an hour is the wage, plus payroll taxes and benefits, plus overhead for each hour. Pulse builds that rate with you for each labor class, such as packer or line lead.',
   },
   csv: {
     id: 'csv',
-    index: '09',
-    label: 'CSV import and export',
     title: 'Your data in. Your data out.',
     lead: `Pulse reads and writes CSV for ${CSV_STREAMS.length} kinds of data, each with its own template. You do it yourself.`,
   },
@@ -276,7 +256,7 @@ export const PROBLEM_TILES: readonly Feature[] = [
 export const ANSWER_FEATURES: readonly Feature[] = [
   {
     name: 'Four kinds of cost',
-    note: 'Labor at what an hour really costs. Materials you pay for. Other costs like freight. And time not on a job, such as meetings and cleanup.',
+    note: 'Labor at what an hour costs. Materials you pay for. Other costs like freight. And time not on a job, such as meetings and cleanup.',
   },
   {
     name: 'Same day numbers',
@@ -349,7 +329,7 @@ export const PLAN_FEATURES: readonly Feature[] = [
 export const COST_FEATURES: readonly Feature[] = [
   {
     name: 'See it before you save',
-    note: 'Change the rate, then type the wage and what you pay on top. Pulse shows what one hour really costs, what an overtime hour costs, and how many logged entries the new rate changes.',
+    note: 'Change the rate, then type the wage and what you pay on top. Pulse shows what one hour costs, what an overtime hour costs, and how many logged entries the new rate changes.',
   },
   {
     name: 'Raises start on a date',

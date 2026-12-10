@@ -18,8 +18,22 @@ export function StakMark({ lit = 'both', size = 28, className }: StakMarkProps) 
   const top = lit === 'both' || lit === 'crm';
   const bottom = lit === 'both' || lit === 'wms';
   return (
-    <svg aria-hidden viewBox="0 0 10 5" width={size} height={size / 2} className={className} style={{ flex: 'none' }}>
-      <rect x="0" y="0" width="10" height="2" fill={top ? 'var(--brand-red)' : 'currentColor'} opacity={top ? 1 : DIM} />
+    <svg
+      aria-hidden
+      viewBox="0 0 10 5"
+      width={size}
+      height={size / 2}
+      className={className}
+      style={{ flex: 'none' }}
+    >
+      <rect
+        x="0"
+        y="0"
+        width="10"
+        height="2"
+        fill={top ? 'var(--brand-red)' : 'currentColor'}
+        opacity={top ? 1 : DIM}
+      />
       <rect
         x="0"
         y="3"

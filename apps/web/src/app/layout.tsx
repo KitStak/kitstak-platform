@@ -26,7 +26,13 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
   verification: {
     google: GOOGLE_VERIFICATION,
@@ -37,8 +43,8 @@ export const metadata: Metadata = {
   },
   title: 'KitStak - CRM, WMS, Projects, Pulse, Crew and Ledger on one stack',
   description: PULSE_IS_LIVE
-    ? 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Crew runs the floor and Ledger runs the money. Use one app or any mix.'
-    : 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects or any mix. Pulse is coming soon.',
+    ? 'KitStak runs your customers, warehouse, projects, floor and money with one sign-in. Pulse shows the profit on every job. Use one app or any mix.'
+    : 'KitStak runs your customers, your warehouse and your projects with one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects or any mix. Pulse is coming soon.',
   openGraph: {
     title: 'KitStak',
     description: 'CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.',
@@ -59,7 +65,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${bebas.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${bebas.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Static string: marks JS as available before first paint so scroll reveals do not flash. */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />

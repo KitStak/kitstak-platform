@@ -51,14 +51,23 @@ export type {
 export { quote, quoteSummaryLines } from '@kitstak/billing/quote';
 export type { Quote, QuoteLine } from '@kitstak/billing/quote';
 
-/** "20%": off every app when a plan has two or more. */
+/** "20%": off every app but the largest when a plan has two or more. */
 export const BUNDLE_OFF = percentLabel(CATALOG.bundlePercentOff);
+/**
+ * The bundle rule in one sentence (2026-12-07): the app that costs the most keeps its full price and every
+ * other app gets the discount, so adding a small app never takes money off a big one.
+ */
+export const BUNDLE_RULE = `With two or more apps you save ${BUNDLE_OFF} on every app but your largest.`;
 /** "15%": off when paying yearly. */
 export const YEARLY_OFF = percentLabel(CATALOG.yearlyPercentOff);
 /** 14: days in the free trial. */
 export const TRIAL_DAYS = CATALOG.trialDays;
+/** 30: days in the free trial when the WMS is in it. */
+export const WMS_TRIAL_DAYS = CATALOG.wmsTrialDays;
+/** The trial length in words: "14 days free, 30 with the WMS". */
+export const TRIAL_LENGTH = `${TRIAL_DAYS} days free, ${WMS_TRIAL_DAYS} with the WMS`;
 /** The line that sits under every start button. */
-export const TRIAL_LINE = `${TRIAL_DAYS} days free. No card needed.`;
+export const TRIAL_LINE = `${TRIAL_LENGTH}. No card needed.`;
 
 /** Any app with a page on the site: one you can buy, or Crew and Ledger, which you cannot buy yet. */
 export type PricedProductId = ProductId | PlannedProductId;
@@ -76,7 +85,7 @@ export function isPerSeat(product: ProductId): boolean {
   return priceOf(product).quantityFrom === 'seats';
 }
 
-/** The public monthly list price for one unit: "$29", "$349". */
+/** The public monthly list price for one unit: "$49", "$1,329". */
 export function listPrice(product: PricedProductId): string {
   return formatMoney(priceOf(product).cents.monthly, { trimZeroCents: true });
 }
@@ -90,17 +99,19 @@ export function unitPerMonth(product: PricedProductId, interval: BillingInterval
   return formatMoney(interval === 'yearly' ? cents.yearly / 12 : cents.monthly, { trimZeroCents: true });
 }
 
-/** What the gateway charges for one unit for a whole year: "$295.80". */
+/** What the gateway charges for one unit for a whole year: "$499.80". */
 export function unitPerYear(product: PricedProductId): string {
   return formatMoney(priceOf(product).cents.yearly, { trimZeroCents: true });
 }
 
 /** "per user each month", "per warehouse each month", "each month for your whole team". */
 export function monthlyTerms(product: PricedProductId): string {
-  return isPlannedProductId(product) ? plannedPriceTermsLabel(product, 'monthly') : priceTermsLabel(product, 'monthly');
+  return isPlannedProductId(product)
+    ? plannedPriceTermsLabel(product, 'monthly')
+    : priceTermsLabel(product, 'monthly');
 }
 
-/** The price in words: "$29 per user each month", "$29 each month for your whole team". */
+/** The price in words: "$49 per user each month", "$169 each month for your whole team". */
 export function priceInWords(product: PricedProductId): string {
   return `${listPrice(product)} ${monthlyTerms(product)}`;
 }
@@ -111,6 +122,13 @@ export function includedSeatsLabel(product: PricedProductId): string | null {
   return seats === null ? null : `Up to ${seats} seats`;
 }
 
+/** "5 people minimum" for an app that charges for a minimum number of units (Crew), otherwise null. */
+export function minimumLabel(product: PricedProductId): string | null {
+  if (isPlannedProductId(product)) return null;
+  const pricing = CATALOG.products[product];
+  return pricing.minQuantity > 1 ? `${pricing.minQuantity} ${pricing.unitPlural} minimum` : null;
+}
+
 /** The question a visitor over the seat limit has. Pages link it to the contact route. */
 export function moreSeatsPrompt(product: PricedProductId): string | null {
   const seats = priceOf(product).includedSeats;
@@ -119,7 +137,9 @@ export function moreSeatsPrompt(product: PricedProductId): string | null {
 
 /** "per person each year", "each year for your whole team": the terms for a yearly price. */
 export function yearlyTerms(product: PricedProductId): string {
-  return isPlannedProductId(product) ? plannedPriceTermsLabel(product, 'yearly') : priceTermsLabel(product, 'yearly');
+  return isPlannedProductId(product)
+    ? plannedPriceTermsLabel(product, 'yearly')
+    : priceTermsLabel(product, 'yearly');
 }
 
 /** The small print beside every planned price, so nobody reads it as something they can buy today. */

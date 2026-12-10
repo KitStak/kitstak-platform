@@ -38,12 +38,22 @@ export const settingsSchema = z.object({
     autoDoneWhenFull: z.boolean().optional(),
     moneyMinRole: z.enum(['owner', 'editor', 'commenter', 'viewer']).optional(),
     hourlyTimeBasis: z.enum(['billable', 'all']).optional(),
-    remindAt: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+    remindAt: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .nullable()
+      .optional(),
   }),
 });
 
-export const createProgramOperation = operation(programWizardPayloadSchema, (data, ctx) => createProgram(ctx, data));
+export const createProgramOperation = operation(programWizardPayloadSchema, (data, ctx) =>
+  createProgram(ctx, data),
+);
 
-export const updateProgramOperation = operation(updateSchema, (data, ctx) => updateProgram(ctx, data.key, data.patch));
+export const updateProgramOperation = operation(updateSchema, (data, ctx) =>
+  updateProgram(ctx, data.key, data.patch),
+);
 
-export const updateProgramSettingsOperation = operation(settingsSchema, (data, ctx) => updateProgramSettings(ctx, data.key, data.patch, data.expectedVersion));
+export const updateProgramSettingsOperation = operation(settingsSchema, (data, ctx) =>
+  updateProgramSettings(ctx, data.key, data.patch, data.expectedVersion),
+);

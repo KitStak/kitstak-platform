@@ -104,7 +104,7 @@ import { DEFAULT_VIEW, GROUP_OPTIONS, type GroupKey, type JobsViewConfig } from 
 import { JobsViewsBar } from './jobs-views-bar';
 import { DeleteJobDialog } from './delete-job-dialog';
 import { QuickAddJob } from './quick-add';
-import { trackedProgramsLine } from './program-job';
+import { trackedProgramJobLinks, trackedProgramsLine, type TrackedProgramJob } from './program-job';
 import { STATUS_MOVES, statusMoveLabel, useJobActions } from './use-job-actions';
 
 const EMPTY: Readonly<
@@ -181,25 +181,53 @@ export interface JobsViewProps {
   readonly initialViewId?: string | null;
   /** Programs tracked under Programs. Their jobs are not in this list (PULSE_PROGRAMS_SPEC 5.4). */
   readonly trackedPrograms?: number;
+  /** Each tracked program and its job, so a program job's number is findable from here (F-18). */
+  readonly trackedProgramJobs?: readonly TrackedProgramJob[];
 }
 
-/** "3 programs are tracked under Programs." under the list, with a link to Programs. */
-function TrackedProgramsNote({ count }: { readonly count: number }) {
-  const line = trackedProgramsLine(count);
+const NOTE_LINK =
+  'rounded-sm font-medium text-fg-secondary underline-offset-2 hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+/**
+ * "3 programs are tracked under Programs." under the list, with a link to Programs, then each
+ * program and its job: "GLOVE on J-1040", so a program job left out of this list can be found.
+ */
+export function TrackedProgramsNote({
+  count,
+  jobs = [],
+}: {
+  readonly count: number;
+  readonly jobs?: readonly TrackedProgramJob[];
+}) {
+  const line = trackedProgramsLine(Math.max(count, jobs.length));
   if (!line) return null;
   const [before] = line.split('Programs.');
+  const links = trackedProgramJobLinks(jobs);
   return (
     <p className="text-xs text-fg-muted" data-testid="jobs-programs-note">
       <Repeat aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
       {before}
-      <Link
-        href={routes.programs()}
-        className="rounded-sm font-medium text-fg-secondary underline-offset-2 hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        data-testid="jobs-programs-link"
-      >
+      <Link href={routes.programs()} className={NOTE_LINK} data-testid="jobs-programs-link">
         Programs
       </Link>
       .
+      {links.map((link, index) => (
+        <span key={link.key} data-testid="jobs-program-job">
+          {index === 0 ? ' ' : ', '}
+          <Link href={link.programHref} className={NOTE_LINK}>
+            {link.key}
+          </Link>
+          {' on '}
+          <Link
+            href={link.jobHref}
+            className={NOTE_LINK}
+            aria-label={`Job ${link.jobNumber}, which holds ${link.key}`}
+          >
+            {link.jobNumber}
+          </Link>
+        </span>
+      ))}
+      {links.length > 0 ? '.' : null}
     </p>
   );
 }
@@ -215,6 +243,7 @@ export function JobsView({
   today,
   initialViewId,
   trackedPrograms = 0,
+  trackedProgramJobs,
 }: JobsViewProps) {
   const shell = useShell();
   const router = useRouter();
@@ -335,7 +364,17 @@ export function JobsView({
       if (view.fedByProgram && !job.program) return false;
       return true;
     });
-  }, [all, view.q, view.clientId, view.jobTypeId, view.siteId, view.ownerId, view.dueFrom, view.dueTo, view.fedByProgram]);
+  }, [
+    all,
+    view.q,
+    view.clientId,
+    view.jobTypeId,
+    view.siteId,
+    view.ownerId,
+    view.dueFrom,
+    view.dueTo,
+    view.fedByProgram,
+  ]);
 
   const riskCounts = useMemo(() => {
     const counts: Record<PulseStatus, number> = {
@@ -382,12 +421,17 @@ export function JobsView({
                   ? [job.status, JOB_STATUS_LABELS[job.status]]
                   : view.group === 'program'
                     ? job.program
-                      ? [`program:${job.program.programId ?? job.program.key ?? ''}`, job.program.name ? `${job.program.key} ${job.program.name}` : (job.program.key ?? 'Program')]
+                      ? [
+                          `program:${job.program.programId ?? job.program.key ?? ''}`,
+                          job.program.name
+                            ? `${job.program.key} ${job.program.name}`
+                            : (job.program.key ?? 'Program'),
+                        ]
                       : ['none', 'Not fed by a program']
-                  : [
-                      job.stats.riskStatus ?? 'none',
-                      job.stats.riskStatus ? PULSE_STATUS_LABELS[job.stats.riskStatus] : 'No status yet',
-                    ];
+                    : [
+                        job.stats.riskStatus ?? 'none',
+                        job.stats.riskStatus ? PULSE_STATUS_LABELS[job.stats.riskStatus] : 'No status yet',
+                      ];
       const group = map.get(key) ?? { key, label, jobs: [] };
       group.jobs.push(job);
       map.set(key, group);
@@ -516,7 +560,7 @@ export function JobsView({
             }
           />
         </Panel>
-        <TrackedProgramsNote count={trackedPrograms} />
+        <TrackedProgramsNote count={trackedPrograms} jobs={trackedProgramJobs} />
       </div>
     );
   }
@@ -545,7 +589,11 @@ export function JobsView({
                   )}
                 >
                   <MarginPill status={status} />
-                  {count > 0 ? <Count value={count} /> : <span className="px-1 text-xs text-fg-muted tabular-nums">0</span>}
+                  {count > 0 ? (
+                    <Count value={count} />
+                  ) : (
+                    <span className="px-1 text-xs text-fg-muted tabular-nums">0</span>
+                  )}
                 </button>
               );
             })}
@@ -1005,7 +1053,11 @@ export function JobsView({
                         onSort={() => setSort(column.id === 'risk' ? 'worst' : column.id)}
                       />
                     ) : (
-                      <TableHeaderCell key={column.id} numeric={column.numeric} className={columnCellClass(column)}>
+                      <TableHeaderCell
+                        key={column.id}
+                        numeric={column.numeric}
+                        className={columnCellClass(column)}
+                      >
                         {column.label}
                       </TableHeaderCell>
                     ),
@@ -1054,9 +1106,14 @@ export function JobsView({
                               <span className="min-w-0 truncate xl:hidden">· {job.clientName}</span>
                             ) : null}
                             {job.program ? (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-2xs font-medium text-fg-secondary" data-testid="job-program-chip">
+                              <span
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-2xs font-medium text-fg-secondary"
+                                data-testid="job-program-chip"
+                              >
                                 <Repeat aria-hidden className="size-2.5" />
-                                {job.program.kind === 'program' ? (job.program.key ?? 'Program') : `${job.program.key ?? 'Program'} builds`}
+                                {job.program.kind === 'program'
+                                  ? (job.program.key ?? 'Program')
+                                  : `${job.program.key ?? 'Program'} builds`}
                               </span>
                             ) : null}
                             {job.archivedAt ? (
@@ -1071,7 +1128,11 @@ export function JobsView({
                         </Link>
                       </TableCell>
                       {columns.map((column) => (
-                        <TableCell key={column.id} numeric={column.numeric} className={columnCellClass(column)}>
+                        <TableCell
+                          key={column.id}
+                          numeric={column.numeric}
+                          className={columnCellClass(column)}
+                        >
                           {column.cell(job, columnContext)}
                         </TableCell>
                       ))}
@@ -1109,9 +1170,14 @@ export function JobsView({
                           <span className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
                             <span className="shrink-0">{job.number}</span>
                             {job.program ? (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-2xs font-medium text-fg-secondary" data-testid="job-card-program-chip">
+                              <span
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-2xs font-medium text-fg-secondary"
+                                data-testid="job-card-program-chip"
+                              >
                                 <Repeat aria-hidden className="size-2.5" />
-                                {job.program.kind === 'program' ? (job.program.key ?? 'Program') : `${job.program.key ?? 'Program'} builds`}
+                                {job.program.kind === 'program'
+                                  ? (job.program.key ?? 'Program')
+                                  : `${job.program.key ?? 'Program'} builds`}
                               </span>
                             ) : null}
                             <span className="min-w-0 truncate">· {job.clientName}</span>
@@ -1125,8 +1191,12 @@ export function JobsView({
                           <JobStatusBadge status={job.status} />
                         ) : null}
                         {job.dueDate ? (
-                          <span className="ml-auto text-xs whitespace-nowrap text-fg-muted" data-testid="job-card-due">
-                            Due <span className="font-medium text-fg-secondary">{shortDate(job.dueDate)}</span>
+                          <span
+                            className="ml-auto text-xs whitespace-nowrap text-fg-muted"
+                            data-testid="job-card-due"
+                          >
+                            Due{' '}
+                            <span className="font-medium text-fg-secondary">{shortDate(job.dueDate)}</span>
                           </span>
                         ) : null}
                       </div>
@@ -1180,7 +1250,7 @@ export function JobsView({
           : `${sorted.length} of ${all.length} jobs`}
         {trendQuery.isError ? '. Trends could not load.' : ''}
       </p>
-      <TrackedProgramsNote count={trackedPrograms} />
+      <TrackedProgramsNote count={trackedPrograms} jobs={trackedProgramJobs} />
       <DeleteJobDialog actions={actions} />
     </div>
   );

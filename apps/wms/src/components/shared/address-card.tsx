@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { countryName } from '@/lib/countries';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatAddressLines, type Address } from './address-model';
+import { formatAddressLines, hasAddress, type Address } from './address-model';
 
 export interface AddressCardProps {
   readonly title?: string;
@@ -34,7 +34,7 @@ export function AddressCard({ title = 'Address', address, onEdit, className }: A
           </Button>
         ) : null}
       </div>
-      {!address || !address.line1 ? (
+      {!address || !hasAddress(address) ? (
         <p className="text-sm text-faint">No address on file</p>
       ) : (
         <>

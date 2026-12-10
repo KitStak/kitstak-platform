@@ -1,4 +1,11 @@
-import { expect, request as playwrightRequest, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  request as playwrightRequest,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import { BASE_URL, holdDevReloads, newPerson, resetRateLimits, sql, type Person } from './support';
 
 /**
@@ -26,7 +33,12 @@ async function newestCode(email: string, kind: 'sign_in' | 'reset', after: Date)
           `SELECT body_text FROM core.billing_emails
             WHERE to_email = $1 AND template = $2 AND created_at > $3 AND coalesce(payload->>'purpose', '') = $4
             ORDER BY created_at DESC LIMIT 1`,
-          [email.toLowerCase(), kind === 'reset' ? 'reset_password' : 'verify_email', after, kind === 'sign_in' ? 'sign_in' : ''],
+          [
+            email.toLowerCase(),
+            kind === 'reset' ? 'reset_password' : 'verify_email',
+            after,
+            kind === 'sign_in' ? 'sign_in' : '',
+          ],
         );
         code = /^\s*(\d{6})\s*$/m.exec(rows[0]?.body_text ?? '')?.[1] ?? null;
         return code;
@@ -64,8 +76,12 @@ async function codeOnlyAccount(label: string): Promise<Person> {
   expect(made.status()).toBe(200);
   await api.dispose();
   await sql(`UPDATE core."user" SET email_verified = true WHERE email = $1`, [person.email]);
-  await sql(`DELETE FROM core.account WHERE user_id = (SELECT id FROM core."user" WHERE email = $1)`, [person.email]);
-  await sql(`DELETE FROM core.session WHERE user_id = (SELECT id FROM core."user" WHERE email = $1)`, [person.email]);
+  await sql(`DELETE FROM core.account WHERE user_id = (SELECT id FROM core."user" WHERE email = $1)`, [
+    person.email,
+  ]);
+  await sql(`DELETE FROM core.session WHERE user_id = (SELECT id FROM core."user" WHERE email = $1)`, [
+    person.email,
+  ]);
   return person;
 }
 
@@ -80,7 +96,9 @@ async function signOut(context: BrowserContext): Promise<void> {
 }
 
 test.describe('round 5: email codes can not be used to lock the owner out', () => {
-  test('30 anonymous code requests and 31 wrong codes later, the owner still gets a code and signs in on a browser the account knows', async ({ browser }) => {
+  test('30 anonymous code requests and 31 wrong codes later, the owner still gets a code and signs in on a browser the account knows', async ({
+    browser,
+  }) => {
     test.setTimeout(420_000);
     const owner = await codeOnlyAccount('r5lock');
     const home = await freshContext(browser);
@@ -125,14 +143,20 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     expect(answers.filter((status) => status === 200)).toHaveLength(2);
     expect(answers.filter((status) => status === 429)).toHaveLength(28);
     expect(lastBody.code).toBe('CODE_SENT_RECENTLY');
-    expect(lastBody.message).toMatch(/^We sent a code to this address a moment ago\. Use that one, or ask for a new one in \d+ (seconds?|minutes?)\.$/);
+    expect(lastBody.message).toMatch(
+      /^We sent a code to this address a moment ago\. Use that one, or ask for a new one in \d+ (seconds?|minutes?)\.$/,
+    );
     expect(lastBody.message).not.toMatch(/tomorrow/i);
     expect(longestWait).toBeGreaterThan(0);
     expect(longestWait).toBeLessThanOrEqual(MAX_WAIT_SECONDS);
     // The owner's mailbox got 2 emails from this, not 20.
     await expect.poll(() => codeMailsSince(owner.email, attackStarted), { timeout: 20_000 }).toBe(2);
     // The old day counters are gone.
-    expect(await sql(`SELECT key FROM core.rate_limit WHERE key LIKE 'billing:code-day:%' OR key LIKE 'billing:code:%'`)).toEqual([]);
+    expect(
+      await sql(
+        `SELECT key FROM core.rate_limit WHERE key LIKE 'billing:code-day:%' OR key LIKE 'billing:code:%'`,
+      ),
+    ).toEqual([]);
 
     // The stranger also asks for sign in codes on the sign in page, and types 31 wrong codes.
     const other = await freshContext(browser);
@@ -141,18 +165,34 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     await askForCode(otherPage, owner.email);
     await askForCode(otherPage, owner.email);
     // The third one in a row is slowed down, and the screen says so with the real wait.
-    await expect(otherPage.getByTestId('login-code-form')).toContainText(/Use that one, or ask for a new one in \d+ (seconds?|minutes?)\./);
+    await expect(otherPage.getByTestId('login-code-form')).toContainText(
+      /Use that one, or ask for a new one in \d+ (seconds?|minutes?)\./,
+    );
     for (let i = 0; i < 31; i += 1) {
       // A real stranger comes from many addresses. Here the count per calling address is cleared instead.
       await sql(`DELETE FROM core.rate_limit WHERE key LIKE 'billing:signup:signin-code:%'`);
       await otherPage.getByTestId('login-code').fill('');
       await otherPage.getByTestId('login-code').fill(String(100_000 + i));
       await expect(otherPage.locator('#login-code-error')).toBeVisible();
-      await expect.poll(async () => (await sql<{ count: number }>(`SELECT count FROM core.rate_limit WHERE key = $1`, [`billing:code-signin-day:${owner.email}`]))[0]?.count ?? 0, { timeout: 20_000 }).toBeGreaterThanOrEqual(i + 1);
+      await expect
+        .poll(
+          async () =>
+            (
+              await sql<{ count: number }>(`SELECT count FROM core.rate_limit WHERE key = $1`, [
+                `billing:code-signin-day:${owner.email}`,
+              ])
+            )[0]?.count ?? 0,
+          { timeout: 20_000 },
+        )
+        .toBeGreaterThanOrEqual(i + 1);
     }
     // For browsers nobody knows, the tries for this address are used up for today, and the screen says that.
-    await expect(otherPage.locator('#login-code-error')).toContainText('Too many codes were tried for this address today.');
-    await expect(otherPage.locator('#login-code-error')).toContainText('Use a browser you have signed in with before, or try again tomorrow.');
+    await expect(otherPage.locator('#login-code-error')).toContainText(
+      'Too many codes were tried for this address today.',
+    );
+    await expect(otherPage.locator('#login-code-error')).toContainText(
+      'Use a browser you have signed in with before, or try again tomorrow.',
+    );
 
     // The owner, on the browser the account knows: a sign in code arrives at once and works.
     asked = new Date();
@@ -160,7 +200,9 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     await expect(homePage.locator('#login-code-error')).toHaveCount(0);
     await homePage.getByTestId('login-code').fill(await newestCode(owner.email, 'sign_in', asked));
     await homePage.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 90_000 });
-    const session = (await (await home.request.get(`${BASE_URL}/api/auth/get-session`)).json()) as { user?: { email?: string } } | null;
+    const session = (await (await home.request.get(`${BASE_URL}/api/auth/get-session`)).json()) as {
+      user?: { email?: string };
+    } | null;
     expect(session?.user?.email).toBe(owner.email);
     await signOut(home);
 
@@ -176,7 +218,9 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     await other.close();
   });
 
-  test('on a browser nobody knows, the owner is told the truth: the last code still works and when a new one can be sent', async ({ browser }) => {
+  test('on a browser nobody knows, the owner is told the truth: the last code still works and when a new one can be sent', async ({
+    browser,
+  }) => {
     test.setTimeout(240_000);
     const owner = await codeOnlyAccount('r5wait');
     await resetRateLimits();
@@ -196,7 +240,9 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     const page = await laptop.newPage();
     const asked = new Date();
     await askForCode(page, owner.email);
-    await expect(page.locator('#login-code-error')).toContainText(/We sent a code to this address a moment ago\. Use that one, or ask for a new one in (\d+ seconds?|1 minute)\./);
+    await expect(page.locator('#login-code-error')).toContainText(
+      /We sent a code to this address a moment ago\. Use that one, or ask for a new one in (\d+ seconds?|1 minute)\./,
+    );
     await page.waitForTimeout(3_000);
     expect(await codeMailsSince(owner.email, asked)).toBe(0);
     // The code that is already in the mailbox signs the owner in.
@@ -211,7 +257,9 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     await askForCode(thirdPage, nobody);
     await askForCode(thirdPage, nobody);
     await askForCode(thirdPage, nobody);
-    await expect(thirdPage.locator('#login-code-error')).toContainText(/We sent a code to this address a moment ago\. Use that one, or ask for a new one in (\d+ seconds?|1 minute)\./);
+    await expect(thirdPage.locator('#login-code-error')).toContainText(
+      /We sent a code to this address a moment ago\. Use that one, or ask for a new one in (\d+ seconds?|1 minute)\./,
+    );
     expect(await codeMailsSince(nobody, attackStarted)).toBe(0);
     await third.close();
     await laptop.close();

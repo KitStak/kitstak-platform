@@ -3,7 +3,7 @@
  * that means (reorder / move into folder), and the optimistic tree that results. React-free so
  * it can be unit tested; the server re-validates (cycles, workspace, permissions).
  */
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankAfter, rankBetween } from '@kitstak/db/rank';
 import type { WorkspaceTreeDto } from '../api';
 
 export type DropPosition = 'before' | 'after' | 'inside';
@@ -22,8 +22,18 @@ export interface Placement {
 }
 
 export type TreeMove =
-  | { readonly type: 'board'; readonly id: string; readonly folderId: string | null; readonly placement: Placement }
-  | { readonly type: 'folder'; readonly id: string; readonly parentId: string | null; readonly placement: Placement };
+  | {
+      readonly type: 'board';
+      readonly id: string;
+      readonly folderId: string | null;
+      readonly placement: Placement;
+    }
+  | {
+      readonly type: 'folder';
+      readonly id: string;
+      readonly parentId: string | null;
+      readonly placement: Placement;
+    };
 
 /** Folder rows: top quarter = before, bottom quarter = after, middle = inside. Others: halves. */
 export function dropPositionFor(
@@ -65,9 +75,18 @@ export function resolveDrop(
   position: DropPosition,
 ): TreeMove | null {
   if (active.id === over.id || active.type === 'dashboard') return null;
-  const targetParent = position === 'inside' && over.type === 'folder' ? over.id : over.type === 'dashboard' ? null : over.parentId;
+  const targetParent =
+    position === 'inside' && over.type === 'folder'
+      ? over.id
+      : over.type === 'dashboard'
+        ? null
+        : over.parentId;
   const sameKind = over.type === active.type && position !== 'inside';
-  const placement: Placement = sameKind ? (position === 'before' ? { beforeId: over.id } : { afterId: over.id }) : {};
+  const placement: Placement = sameKind
+    ? position === 'before'
+      ? { beforeId: over.id }
+      : { afterId: over.id }
+    : {};
 
   if (active.type === 'folder') {
     if (isInsideFolder(tree.folders, active.id, targetParent)) return null; // into itself / descendant
@@ -86,17 +105,14 @@ function positionFor(
   siblings: readonly { readonly id: string; readonly position: string }[],
   placement: Placement,
 ): string {
-  const sorted = [...siblings].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+  const sorted = [...siblings].sort((a, b) =>
+    a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
+  );
   const anchorId = placement.beforeId ?? placement.afterId;
   const index = anchorId ? sorted.findIndex((entry) => entry.id === anchorId) : -1;
-  try {
-    if (index < 0) return generateKeyBetween(sorted.at(-1)?.position ?? null, null);
-    if (placement.beforeId) return generateKeyBetween(sorted[index - 1]?.position ?? null, sorted[index]?.position ?? null);
-    return generateKeyBetween(sorted[index]?.position ?? null, sorted[index + 1]?.position ?? null);
-  } catch {
-    // Legacy keys that fractional-indexing can't bisect: append (the server re-sorts on refetch).
-    return `${sorted.at(-1)?.position ?? 'a0'}~`;
-  }
+  if (index < 0) return rankAfter(sorted.at(-1)?.position);
+  if (placement.beforeId) return rankBetween(sorted[index - 1]?.position, sorted[index]?.position);
+  return rankBetween(sorted[index]?.position, sorted[index + 1]?.position);
 }
 
 /** Optimistic tree after a move. */
@@ -111,7 +127,9 @@ export function applyMove(tree: WorkspaceTreeDto, move: TreeMove): WorkspaceTree
       ),
     };
   }
-  const siblings = tree.folders.filter((folder) => folder.parentId === move.parentId && folder.id !== move.id);
+  const siblings = tree.folders.filter(
+    (folder) => folder.parentId === move.parentId && folder.id !== move.id,
+  );
   const position = positionFor(siblings, move.placement);
   return {
     ...tree,

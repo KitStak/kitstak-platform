@@ -23,7 +23,9 @@ import type { TaskRef, TaskSummary } from '@/lib/types';
 import { isoRequired, iso } from './_shared';
 
 /** Correlated aggregates, aliased so the outer query can read them. */
-const labelIdsSql = sql<string[]>`coalesce((select array_agg(tl.label_id::text order by tl.created_at) from ${taskLabels} tl where tl.task_id = ${tasks.id}), '{}')`;
+const labelIdsSql = sql<
+  string[]
+>`coalesce((select array_agg(tl.label_id::text order by tl.created_at) from ${taskLabels} tl where tl.task_id = ${tasks.id}), '{}')`;
 const subtaskCountSql = sql<number>`(select count(*)::int from ${tasks} st where st.parent_task_id = ${tasks.id} and st.deleted_at is null)`;
 const subtaskDoneSql = sql<number>`(select count(*)::int from ${tasks} st join ${statuses} ss on ss.id = st.status_id where st.parent_task_id = ${tasks.id} and st.deleted_at is null and ss.category in ('done', 'cancelled'))`;
 const commentCountSql = sql<number>`(select count(*)::int from ${comments} c where c.task_id = ${tasks.id} and c.deleted_at is null)`;
@@ -33,7 +35,9 @@ const blockingSql = sql<number>`(select count(*)::int from ${taskDependencies} d
 const linkCountSql = sql<number>`(select count(*)::int from ${integrationLinks} l where l.task_id = ${tasks.id})`;
 
 /** Live output of the build today and in total, for the posting chip. */
-const buildPostingSql = sql<string | null>`(select bo.posting from pm.build_output bo where bo.build_id = ${tasks.id} and bo.deleted_at is null order by bo.work_date desc limit 1)`;
+const buildPostingSql = sql<
+  string | null
+>`(select bo.posting from pm.build_output bo where bo.build_id = ${tasks.id} and bo.deleted_at is null order by bo.work_date desc limit 1)`;
 
 export const taskSummaryColumns = {
   id: tasks.id,
@@ -148,7 +152,12 @@ function toSummary(row: SummaryRow): TaskSummary {
 /** TaskSummary rows for an arbitrary WHERE (always excludes soft-deleted tasks and projects). */
 export async function selectTaskSummaries(
   where: SQL | undefined,
-  options: { readonly limit?: number; readonly orderBy?: SQL; readonly executor?: Executor; readonly kind?: TaskKind | 'all' } = {},
+  options: {
+    readonly limit?: number;
+    readonly orderBy?: SQL;
+    readonly executor?: Executor;
+    readonly kind?: TaskKind | 'all';
+  } = {},
 ): Promise<TaskSummary[]> {
   const executor = options.executor ?? db;
   const kind = options.kind && options.kind !== 'all' ? eq(tasks.kind, options.kind) : undefined;
@@ -160,13 +169,19 @@ export async function selectTaskSummaries(
   return rows.map(toSummary);
 }
 
-export async function selectTaskSummary(taskId: string, executor: Executor = db): Promise<TaskSummary | null> {
+export async function selectTaskSummary(
+  taskId: string,
+  executor: Executor = db,
+): Promise<TaskSummary | null> {
   const [row] = await selectTaskSummaries(eq(tasks.id, taskId), { executor, limit: 1 });
   return row ?? null;
 }
 
 /** Lightweight refs (dependencies, parents). */
-export async function selectTaskRefs(taskIds: readonly string[], executor: Executor = db): Promise<Map<string, TaskRef>> {
+export async function selectTaskRefs(
+  taskIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, TaskRef>> {
   if (taskIds.length === 0) return new Map();
   const rows = await executor
     .select({

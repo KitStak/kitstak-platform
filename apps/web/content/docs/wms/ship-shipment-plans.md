@@ -23,21 +23,21 @@ If you save without orders, KitStak asks **Save a plan with no orders?** The pla
 
 ### General
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Shipment plan code** | Up to 40 characters. | Yes |
-| **Warehouse** | Where the truck loads. | Yes |
-| **Client** | The client the plan is for. | No |
-| **Carrier** | A carrier set up for the warehouse. | No |
-| **Truck plate number** | For example `7KTR412`. | No |
-| **Loading gate** | A dock or staging location. | No |
-| **Status** | Only the legal next statuses are offered. Use **Ship** to ship the plan. | Yes |
-| **Prevent LPN edit during loading** | Stops LPN changes while the truck is loading. | No |
-| **Planned shipment date** | When the truck should leave. | No |
-| **Loading started date**, **Loading completed date** | Stamped when the status moves. You can correct them; the change is logged. | No |
-| **Truck departed date** | When the truck left the gate. Ship stamps it if empty. | No |
-| **Expected total weight** and **Expected total volume** | Computed from the orders you add. | No |
-| **Note** | Up to 2000 characters. | No |
+| Field                                                   | What it does                                                               | Required |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
+| **Shipment plan code**                                  | Up to 40 characters.                                                       | Yes      |
+| **Warehouse**                                           | Where the truck loads.                                                     | Yes      |
+| **Client**                                              | The client the plan is for.                                                | No       |
+| **Carrier**                                             | A carrier set up for the warehouse.                                        | No       |
+| **Truck plate number**                                  | For example `7KTR412`.                                                     | No       |
+| **Loading gate**                                        | A dock or staging location.                                                | No       |
+| **Status**                                              | Only the legal next statuses are offered. Use **Ship** to ship the plan.   | Yes      |
+| **Prevent LPN edit during loading**                     | Stops LPN changes while the truck is loading.                              | No       |
+| **Planned shipment date**                               | When the truck should leave.                                               | No       |
+| **Loading started date**, **Loading completed date**    | Stamped when the status moves. You can correct them; the change is logged. | No       |
+| **Truck departed date**                                 | When the truck left the gate. Ship stamps it if empty.                     | No       |
+| **Expected total weight** and **Expected total volume** | Computed from the orders you add.                                          | No       |
+| **Note**                                                | Up to 2000 characters.                                                     | No       |
 
 Loading can't complete before it started, and the truck can't depart before loading completed.
 
@@ -51,14 +51,14 @@ Select **Add order(s)** and pick orders from the warehouse. Orders already in an
 
 ## Shipment plan statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Open** | Created. Only Open plans can be deleted. |
-| **In Progress** | Set on the **Status** field once work on the plan begins. |
-| **Loading Started** | The truck is being loaded. |
+| Status                | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| **Open**              | Created. Only Open plans can be deleted.                        |
+| **In Progress**       | Set on the **Status** field once work on the plan begins.       |
+| **Loading Started**   | The truck is being loaded.                                      |
 | **Loading Completed** | Loading is done. **Truck departed** records the departure time. |
-| **Shipped** | Every order on the plan shipped. Read-only. |
-| **Cancelled** | Read-only. Its orders are released and can join another plan. |
+| **Shipped**           | Every order on the plan shipped. Read-only.                     |
+| **Cancelled**         | Read-only. Its orders are released and can join another plan.   |
 
 ## Work on a plan
 

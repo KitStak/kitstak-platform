@@ -1,5 +1,11 @@
 import { db } from '@/server/db';
-import { exportEverything, exportStream, listActivity, logActivity, type ExportFilters } from '@/server/domain';
+import {
+  exportEverything,
+  exportStream,
+  listActivity,
+  logActivity,
+  type ExportFilters,
+} from '@/server/domain';
 import { notFound } from '@/server/errors';
 import { csvResponse } from '@/server/http/api';
 import { dateParam, flag, oneOf, str, uuidParam } from '@/server/http/params';
@@ -42,13 +48,23 @@ export const GET = fileRoute<{ file: string }>(async ({ ctx, params, searchParam
       'KitStak Pulse export',
       `Workspace: ${ctx.orgSlug}`,
       `Made: ${new Date().toISOString()}`,
-      filters.from || filters.to ? `Dates: ${filters.from ?? 'the start'} to ${filters.to ?? 'today'}` : 'Dates: everything',
+      filters.from || filters.to
+        ? `Dates: ${filters.from ?? 'the start'} to ${filters.to ?? 'today'}`
+        : 'Dates: everything',
       '',
       'Each file has the same columns as its import template, so you can fix a file and import it back.',
-      ...files.map((entry) => `${entry.fileName}: ${entry.rowCount} rows${entry.cut ? ' (cut at 200,000 rows)' : ''}`),
+      ...files.map(
+        (entry) => `${entry.fileName}: ${entry.rowCount} rows${entry.cut ? ' (cut at 200,000 rows)' : ''}`,
+      ),
       files.length === 0 ? 'There were no rows to export.' : '',
     ].join('\r\n');
-    return zipResponse(exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'), [{ name: 'READ ME.txt', content: note }, ...files.map((entry) => ({ name: entry.fileName, content: entry.csv }))]);
+    return zipResponse(
+      exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'),
+      [
+        { name: 'READ ME.txt', content: note },
+        ...files.map((entry) => ({ name: entry.fileName, content: entry.csv })),
+      ],
+    );
   }
   if (file === 'audit.csv') {
     const rows: string[][] = [];
@@ -67,8 +83,15 @@ export const GET = fileRoute<{ file: string }>(async ({ ctx, params, searchParam
       for (const item of page.items) rows.push(auditCsvRow(item));
       cursor = page.nextCursor;
     } while (cursor && rows.length < AUDIT_CAP);
-    await logActivity(db, ctx, { verb: 'export.run', entityType: 'export', meta: { stream: 'audit_log', rows: rows.length, from: filters.from ?? null, to: filters.to ?? null } });
-    return csvResponse(exportFileName('audit-log', ctx.orgSlug, filters.from, filters.to), toCsv([...AUDIT_CSV_HEADERS], rows));
+    await logActivity(db, ctx, {
+      verb: 'export.run',
+      entityType: 'export',
+      meta: { stream: 'audit_log', rows: rows.length, from: filters.from ?? null, to: filters.to ?? null },
+    });
+    return csvResponse(
+      exportFileName('audit-log', ctx.orgSlug, filters.from, filters.to),
+      toCsv([...AUDIT_CSV_HEADERS], rows),
+    );
   }
   const match = /^([a-z_]+)\.csv$/.exec(file);
   if (!match || !isStreamId(match[1])) throw notFound('That file');

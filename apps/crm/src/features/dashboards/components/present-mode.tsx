@@ -47,7 +47,14 @@ function Clock() {
 
 const noop = () => undefined;
 
-export function PresentMode({ dashboard, filters, orgSlug, refetchInterval, actions, onExit }: PresentModeProps) {
+export function PresentMode({
+  dashboard,
+  filters,
+  orgSlug,
+  refetchInterval,
+  actions,
+  onExit,
+}: PresentModeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -144,7 +151,12 @@ export function PresentMode({ dashboard, filters, orgSlug, refetchInterval, acti
             Exit
           </Button>
         </header>
-        <DashboardGrid widgets={dashboard.widgets} canMove={false} onCommit={noop} renderWidget={renderWidget} />
+        <DashboardGrid
+          widgets={dashboard.widgets}
+          canMove={false}
+          onCommit={noop}
+          renderWidget={renderWidget}
+        />
       </div>
     </div>
   );

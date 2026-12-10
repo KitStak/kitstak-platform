@@ -3,7 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { created } from '@/server/api/envelope';
 import { forbiddenError } from '@/server/api/errors';
 import { can } from '@/server/auth/permissions';
-import { RETURN_PERMISSIONS, scopedCtx } from '@/server/repositories/returns';
+import { canOverridePackType, RETURN_PERMISSIONS, scopedCtx } from '@/server/repositories/returns';
 import { receiveManual, receiveManualSchema } from '@/server/repositories/returns-receive';
 
 export const POST = defineRoute({
@@ -13,6 +13,10 @@ export const POST = defineRoute({
   handler: async ({ db, auth, actor, body }) => {
     if (!can(auth, RETURN_PERMISSIONS.station))
       throw forbiddenError('You need access to the Return Station to receive returns.');
-    return created(await receiveManual(db, scopedCtx(actor, auth), body));
+    return created(
+      await receiveManual(db, scopedCtx(actor, auth), body, {
+        canOverridePackType: canOverridePackType(auth),
+      }),
+    );
   },
 });

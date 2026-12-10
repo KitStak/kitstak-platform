@@ -58,7 +58,9 @@ export const billingAccounts = coreSchema.table(
   },
   (t) => [
     check('billing_accounts_gateway_check', sql`${t.gateway} IS NULL OR ${t.gateway} IN ('stripe', 'test')`),
-    index('billing_accounts_trial_ends_idx').on(t.trialEndsAt).where(sql`${t.trialEndsAt} IS NOT NULL`),
+    index('billing_accounts_trial_ends_idx')
+      .on(t.trialEndsAt)
+      .where(sql`${t.trialEndsAt} IS NOT NULL`),
     index('billing_accounts_trial_started_by_idx')
       .on(t.trialStartedBy)
       .where(sql`${t.trialStartedBy} IS NOT NULL`),
@@ -207,7 +209,10 @@ export const billingInvoices = coreSchema.table(
     updatedAt: updatedAt(),
   },
   (t) => [
-    check('billing_invoices_status_check', sql`${t.status} IN ('draft', 'open', 'paid', 'void', 'uncollectible')`),
+    check(
+      'billing_invoices_status_check',
+      sql`${t.status} IN ('draft', 'open', 'paid', 'void', 'uncollectible')`,
+    ),
     index('billing_invoices_org_issued_idx').on(t.orgId, t.issuedAt.desc()),
   ],
 );
@@ -304,7 +309,9 @@ export const billingEmails = coreSchema.table(
   (t) => [
     unique('billing_emails_dedupe_key_unique').on(t.dedupeKey),
     check('billing_emails_status_check', sql`${t.status} IN ('queued', 'sent', 'failed', 'skipped')`),
-    index('billing_emails_queue_idx').on(t.sendAfter).where(sql`${t.status} = 'queued'`),
+    index('billing_emails_queue_idx')
+      .on(t.sendAfter)
+      .where(sql`${t.status} = 'queued'`),
   ],
 );
 
@@ -408,7 +415,9 @@ export const signupIntents = coreSchema.table(
       'signup_intents_source_check',
       sql`${t.source} IN ('wizard', 'pricing', 'product', 'app', 'direct', 'invite')`,
     ),
-    uniqueIndex('signup_intents_open_user_unique').on(t.userId).where(sql`${t.completedAt} IS NULL`),
+    uniqueIndex('signup_intents_open_user_unique')
+      .on(t.userId)
+      .where(sql`${t.completedAt} IS NULL`),
   ],
 );
 

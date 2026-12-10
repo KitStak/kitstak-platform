@@ -67,7 +67,11 @@ export async function archiveLaborClassAction(input: z.input<typeof classIdSchem
   return runAction(classIdSchema, input, (data, ctx) => archiveLaborClass(ctx, data.classId));
 }
 
-const roleSchema = z.object({ userId: id, role: z.enum(CREW_ROLES), siteIds: z.array(id).max(50).nullable().optional() });
+const roleSchema = z.object({
+  userId: id,
+  role: z.enum(CREW_ROLES),
+  siteIds: z.array(id).max(50).nullable().optional(),
+});
 export async function setMemberRoleAction(input: z.input<typeof roleSchema>) {
   return runAction(roleSchema, input, (data, ctx) => setMemberRole(ctx, data));
 }

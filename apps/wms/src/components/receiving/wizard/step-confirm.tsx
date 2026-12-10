@@ -18,7 +18,7 @@ import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import { receivingDifference } from '@/lib/grid-defs/receiving/po-schemas';
 import { ProductThumb, type VendorDetail, useCan } from '../receiving-shared';
-import { linesQty, linesTotal, type PoFormValues } from './po-form-model';
+import { clientNameOf, linesQty, linesTotal, type PoFormValues } from './po-form-model';
 
 export function StepOther({
   form,
@@ -115,7 +115,6 @@ export function StepConfirm({
     { retry: 2, staleTime: 60_000 },
   );
   const warehouse = me.data?.data.contextOptions.warehouses.find((w) => w.id === v.warehouseId);
-  const client = me.data?.data.contextOptions.clients.find((c) => c.id === v.clientId);
   const lines = v.lines ?? [];
   const vd = vendor.data?.data ?? fallback ?? undefined;
   const editLink = (key: string, label: string) =>
@@ -273,7 +272,7 @@ export function StepConfirm({
               </div>
               <div>
                 <dt className="text-faint">Client</dt>
-                <dd className="text-foreground">{client ? client.name : v.clientLabel || 'None'}</dd>
+                <dd className="text-foreground">{clientNameOf(v, me.data?.data.contextOptions.clients)}</dd>
               </div>
               <div>
                 <dt className="text-faint">PO date</dt>

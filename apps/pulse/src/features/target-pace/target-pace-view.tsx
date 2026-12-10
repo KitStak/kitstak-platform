@@ -161,7 +161,10 @@ export function TargetPaceView({
       unitsPerLaborHour: pace,
       effectiveFrom: today,
       basis: 'history',
-      note: row.days === 1 ? 'The 1 day with units and hours' : `Median of the last ${row.days} days with units and hours`,
+      note:
+        row.days === 1
+          ? 'The 1 day with units and hours'
+          : `Median of the last ${row.days} days with units and hours`,
     });
     if (!saved) return;
     toast.undo(`Target pace for ${row.jobTypeName} is now ${formatPace(pace)}`, {
@@ -222,7 +225,9 @@ export function TargetPaceView({
                   New target pace
                 </Button>
               ) : (
-                <ButtonLink href={routes.log()} variant="secondary">Log work to build history</ButtonLink>
+                <ButtonLink href={routes.log()} variant="secondary">
+                  Log work to build history
+                </ButtonLink>
               )
             }
             footnote={
@@ -422,102 +427,104 @@ export function TargetPaceView({
       </Panel>
 
       {standards.isError || rows.length > 0 ? (
-      <Panel title="Targets" bodyClassName="p-0">
-        {standards.isError ? (
-          <p role="alert" className="px-4 py-4 text-sm text-danger-text">
-            We could not load the targets. {standards.error.message}
-          </p>
-        ) : (
-          <div>
-            <Table className="min-w-[720px]" aria-label="Targets with a start day">
-              <TableHead>
-                <TableRow className="hover:bg-transparent">
-                  <TableHeaderCell>For</TableHeaderCell>
-                  <TableHeaderCell>Client</TableHeaderCell>
-                  <TableHeaderCell>Labor class</TableHeaderCell>
-                  <TableHeaderCell numeric>Units per person per hour</TableHeaderCell>
-                  <TableHeaderCell>Starts</TableHeaderCell>
-                  <TableHeaderCell>Where it came from</TableHeaderCell>
-                  <TableHeaderCell className="sticky right-0 z-[1] w-20 bg-panel">
-                    <span className="sr-only">Actions</span>
-                  </TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id} className="group" data-testid="standard-row">
-                    <TableCell>
-                      {row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}
-                      {row.vasServiceId ? (
-                        <Badge className="ml-1.5">
-                          Extra service
-                        </Badge>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-fg-secondary">{clientName(row.clientId)}</TableCell>
-                    <TableCell className="text-fg-secondary">{className(row.laborClassId)}</TableCell>
-                    <TableCell numeric className="font-medium">
-                      {formatPace(row.unitsPerLaborHour)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {shortDate(row.effectiveFrom)}, {row.effectiveFrom.slice(0, 4)}
-                      {row.effectiveFrom > today ? (
-                        <Badge tone="info" className="ml-1.5">
-                          Later
-                        </Badge>
-                      ) : null}
-                    </TableCell>
-                    <TableCell
-                      className="max-w-[220px] truncate text-fg-secondary"
-                      title={row.note ?? undefined}
-                    >
-                      {BASIS_LABELS[row.basis]}
-                      {row.note ? `. ${row.note}` : ''}
-                    </TableCell>
-                    <TableCell className={PINNED_ACTION_CELL}>
-                      {canManage ? (
-                        <span className="flex items-center justify-end gap-0.5">
-                          <IconButton
-                            label={`Edit the target for ${row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}`}
-                            icon={<Pencil aria-hidden />}
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setForm({
-                                id: row.id,
-                                version: row.version,
-                                scope: row.jobTypeId ? 'job_type' : 'service',
-                                jobTypeId: row.jobTypeId ?? '',
-                                vasServiceId: row.vasServiceId ?? '',
-                                clientId: row.clientId ?? 'all',
-                                laborClassId: row.laborClassId ?? 'all',
-                                pace: String(Number(row.unitsPerLaborHour)),
-                                effectiveFrom: row.effectiveFrom,
-                                basis: row.basis,
-                                note: row.note ?? '',
-                              })
-                            }
-                          />
-                          <IconButton
-                            label={`Remove the target for ${row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}`}
-                            icon={<Trash2 aria-hidden />}
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void removeStandard(row)}
-                          />
-                        </span>
-                      ) : null}
-                    </TableCell>
+        <Panel title="Targets" bodyClassName="p-0">
+          {standards.isError ? (
+            <p role="alert" className="px-4 py-4 text-sm text-danger-text">
+              We could not load the targets. {standards.error.message}
+            </p>
+          ) : (
+            <div>
+              <Table className="min-w-[720px]" aria-label="Targets with a start day">
+                <TableHead>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHeaderCell>For</TableHeaderCell>
+                    <TableHeaderCell>Client</TableHeaderCell>
+                    <TableHeaderCell>Labor class</TableHeaderCell>
+                    <TableHeaderCell numeric>Units per person per hour</TableHeaderCell>
+                    <TableHeaderCell>Starts</TableHeaderCell>
+                    <TableHeaderCell>Where it came from</TableHeaderCell>
+                    <TableHeaderCell className="sticky right-0 z-[1] w-20 bg-panel">
+                      <span className="sr-only">Actions</span>
+                    </TableHeaderCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </Panel>
+                </TableHead>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.id} className="group" data-testid="standard-row">
+                      <TableCell>
+                        {row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}
+                        {row.vasServiceId ? <Badge className="ml-1.5">Extra service</Badge> : null}
+                      </TableCell>
+                      <TableCell className="text-fg-secondary">{clientName(row.clientId)}</TableCell>
+                      <TableCell className="text-fg-secondary">{className(row.laborClassId)}</TableCell>
+                      <TableCell numeric className="font-medium">
+                        {formatPace(row.unitsPerLaborHour)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {shortDate(row.effectiveFrom)}, {row.effectiveFrom.slice(0, 4)}
+                        {row.effectiveFrom > today ? (
+                          <Badge tone="info" className="ml-1.5">
+                            Later
+                          </Badge>
+                        ) : null}
+                      </TableCell>
+                      <TableCell
+                        className="max-w-[220px] truncate text-fg-secondary"
+                        title={row.note ?? undefined}
+                      >
+                        {BASIS_LABELS[row.basis]}
+                        {row.note ? `. ${row.note}` : ''}
+                      </TableCell>
+                      <TableCell className={PINNED_ACTION_CELL}>
+                        {canManage ? (
+                          <span className="flex items-center justify-end gap-0.5">
+                            <IconButton
+                              label={`Edit the target for ${row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}`}
+                              icon={<Pencil aria-hidden />}
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                setForm({
+                                  id: row.id,
+                                  version: row.version,
+                                  scope: row.jobTypeId ? 'job_type' : 'service',
+                                  jobTypeId: row.jobTypeId ?? '',
+                                  vasServiceId: row.vasServiceId ?? '',
+                                  clientId: row.clientId ?? 'all',
+                                  laborClassId: row.laborClassId ?? 'all',
+                                  pace: String(Number(row.unitsPerLaborHour)),
+                                  effectiveFrom: row.effectiveFrom,
+                                  basis: row.basis,
+                                  note: row.note ?? '',
+                                })
+                              }
+                            />
+                            <IconButton
+                              label={`Remove the target for ${row.jobTypeId ? typeName(row.jobTypeId) : serviceName(row.vasServiceId)}`}
+                              icon={<Trash2 aria-hidden />}
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void removeStandard(row)}
+                            />
+                          </span>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Panel>
       ) : null}
 
-      <PaceBoard sites={sites} today={today} thresholds={thresholds} canManage={shell.can('job:manage')} initial={initialBoard} />
+      <PaceBoard
+        sites={sites}
+        today={today}
+        thresholds={thresholds}
+        canManage={shell.can('job:manage')}
+        initial={initialBoard}
+      />
 
       {form ? (
         <StandardDialog
@@ -805,8 +812,12 @@ function PaceBoard({
 }) {
   const { state, setState } = useRange(today, 'last_30');
   const [tab, setTab] = useState<BoardTab>('job');
-  const fromServer = Boolean(initial) && state.from === initial?.from && state.to === initial?.to && !state.siteId;
-  const board = usePaceBoard({ from: state.from, to: state.to, siteId: state.siteId }, { initialData: fromServer ? initial?.board : undefined });
+  const fromServer =
+    Boolean(initial) && state.from === initial?.from && state.to === initial?.to && !state.siteId;
+  const board = usePaceBoard(
+    { from: state.from, to: state.to, siteId: state.siteId },
+    { initialData: fromServer ? initial?.board : undefined },
+  );
   const [jobTarget, setJobTarget] = useState<PaceBoardDTO['byJob'][number] | null>(null);
   const data = board.data;
   const rows: readonly PaceBoardRowDTO[] = data
@@ -856,7 +867,11 @@ function PaceBoard({
           size="sm"
           title="No pace in these days"
           why="Pace needs two things on the same day: units finished and labor hours. Log both on the day grid, and each job shows here against its target."
-          actions={<ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink>}
+          actions={
+            <ButtonLink href={routes.log()} variant="secondary">
+              Log work
+            </ButtonLink>
+          }
         />
       ) : (
         <>
@@ -1012,17 +1027,26 @@ function MixedTargetHelp({ tab }: { readonly tab: BoardTab }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <IconButton label="How the target of a mix of jobs is made" icon={<Info aria-hidden />} size="sm" variant="ghost" />
+        <IconButton
+          label="How the target of a mix of jobs is made"
+          icon={<Info aria-hidden />}
+          size="sm"
+          variant="ghost"
+        />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-32px)] text-left text-sm font-normal text-fg-secondary">
+      <PopoverContent
+        align="end"
+        className="w-80 max-w-[calc(100vw-32px)] text-left text-sm font-normal text-fg-secondary"
+      >
         <h3 className="mb-1 text-sm font-semibold text-fg">How we got this</h3>
         <p>
-          A {tab === 'class' ? 'labor class' : 'day'} covers many jobs, each with its own target. Pulse works out the
-          hours those units should have taken at each job’s target, then divides the units by those hours.
+          A {tab === 'class' ? 'labor class' : 'day'} covers many jobs, each with its own target. Pulse works
+          out the hours those units should have taken at each job’s target, then divides the units by those
+          hours.
         </p>
         <p className="mt-1">
-          The share of target is those hours divided by the labor hours that were logged. Jobs with no target are left
-          out of it.
+          The share of target is those hours divided by the labor hours that were logged. Jobs with no target
+          are left out of it.
         </p>
       </PopoverContent>
     </Popover>
@@ -1067,7 +1091,10 @@ function PaceCards({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   {job ? (
-                    <Link href={routes.job(job.jobId)} className="block text-sm font-medium text-fg hover:text-fg-link hover:underline">
+                    <Link
+                      href={routes.job(job.jobId)}
+                      className="block text-sm font-medium text-fg hover:text-fg-link hover:underline"
+                    >
                       {row.label}
                     </Link>
                   ) : (
@@ -1075,7 +1102,12 @@ function PaceCards({
                   )}
                   {row.sublabel ? <p className="text-xs text-fg-muted">{row.sublabel}</p> : null}
                 </div>
-                <span className={cn('shrink-0 text-base font-semibold tabular-nums', compared ? TONE_TEXT[tone] : 'text-fg-muted')}>
+                <span
+                  className={cn(
+                    'shrink-0 text-base font-semibold tabular-nums',
+                    compared ? TONE_TEXT[tone] : 'text-fg-muted',
+                  )}
+                >
                   {compared ? formatPercentBp(row.productivityBp, { digits: 0 }) : null}
                 </span>
                 {tab === 'job' && canManage && job ? (
@@ -1106,7 +1138,9 @@ function PaceCards({
                   <dt className="text-2xs text-fg-muted">Target</dt>
                   <dd>
                     {row.targetUph ? formatPace(row.targetUph) : <span className="text-fg-muted">None</span>}
-                    {job?.jobTargetUph ? <span className="block text-xs text-fg-muted">Set on the job</span> : null}
+                    {job?.jobTargetUph ? (
+                      <span className="block text-xs text-fg-muted">Set on the job</span>
+                    ) : null}
                   </dd>
                 </div>
               </dl>
@@ -1119,7 +1153,9 @@ function PaceCards({
                   format="number"
                 />
               ) : (
-                <p className="text-xs text-fg-muted">{row.targetUph ? 'No units yet' : 'No target to compare'}</p>
+                <p className="text-xs text-fg-muted">
+                  {row.targetUph ? 'No units yet' : 'No target to compare'}
+                </p>
               )}
             </li>
           );

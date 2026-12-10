@@ -76,10 +76,7 @@ export function createPgDb(pool: pg.Pool): KitstakPgDatabase {
 }
 
 /** Pool + drizzle handle in one call; `close()` drains the pool. */
-export function createPgClient(
-  connectionString: string,
-  options: CreatePgPoolOptions = {},
-): PgClientHandle {
+export function createPgClient(connectionString: string, options: CreatePgPoolOptions = {}): PgClientHandle {
   const pool = createPgPool(connectionString, options);
   return { db: createPgDb(pool), pool, close: () => pool.end() };
 }

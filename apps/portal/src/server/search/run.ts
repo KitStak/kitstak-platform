@@ -6,6 +6,7 @@
 import 'server-only';
 import type { Module } from '@kitstak/entitlements';
 import { pagesFor } from '@/lib/search/pages';
+import { withAffinity, type PickStat } from '@/lib/search/affinity';
 import { rankResults } from '@/lib/search/rank';
 import type { SearchResult } from '@/lib/search/types';
 import type { SearchContext, SearchSource } from './context';
@@ -37,6 +38,11 @@ export interface RunSearchInput {
   readonly entitled: readonly Module[];
   /** Portal page gates the person passes: 'billing', 'invite'. */
   readonly portalGates: ReadonlySet<string>;
+  /** What this person opened before. Their usual records rank first. */
+  readonly picks?: readonly PickStat[];
+  /** Links this person opens after typing the start of this query. They rank first. */
+  readonly shortcuts?: ReadonlySet<string>;
+  readonly now?: Date;
   /** Swapped in tests. */
   readonly sources?: Readonly<Record<Module, SearchSource>>;
   readonly timeoutMs?: number;
@@ -64,7 +70,9 @@ export async function runSearch(input: RunSearchInput): Promise<RunSearchOutput>
   const sources = input.sources ?? SEARCH_SOURCES;
   const wrap = input.wrap ?? ((source: SearchSource) => source);
   const modules = [...new Set(input.entitled)];
-  const settled = await Promise.allSettled(modules.map((name) => withTimeout(wrap(sources[name])(input.ctx), input.timeoutMs ?? SOURCE_TIMEOUT_MS)));
+  const settled = await Promise.allSettled(
+    modules.map((name) => withTimeout(wrap(sources[name])(input.ctx), input.timeoutMs ?? SOURCE_TIMEOUT_MS)),
+  );
 
   const failed: Module[] = [];
   const found: SearchResult[] = [...pagesFor('portal', input.portalGates, (path) => path)];
@@ -79,5 +87,6 @@ export async function runSearch(input: RunSearchInput): Promise<RunSearchOutput>
     input.onSourceError?.(name, outcome.reason);
   });
 
-  return { results: rankResults(found, input.ctx.query, SEARCH_RESULT_LIMIT), failed };
+  const personal = withAffinity(found, input.picks ?? [], input.now ?? new Date(), input.shortcuts);
+  return { results: rankResults(personal, input.ctx.query, SEARCH_RESULT_LIMIT), failed };
 }

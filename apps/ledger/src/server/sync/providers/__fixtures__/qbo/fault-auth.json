@@ -1,0 +1,13 @@
+{
+  "fault": {
+    "error": [
+      {
+        "message": "message=AuthenticationFailed; errorCode=003200; statusCode=401",
+        "detail": "Token expired",
+        "code": "3200"
+      }
+    ],
+    "type": "AUTHENTICATION"
+  },
+  "time": "2026-12-01T08:04:00.000-08:00"
+}

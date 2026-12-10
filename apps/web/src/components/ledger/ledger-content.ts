@@ -16,12 +16,16 @@ import type { SubNavSection } from '../product/sub-nav';
 const IS_LIVE = isAppLive('ledger');
 
 export const META = {
-  title: IS_LIVE ? 'KitStak Ledger - invoices, collections, bills and month-end close' : 'KitStak Ledger - invoices, collections, bills and month-end close (coming soon)',
+  title: IS_LIVE
+    ? 'KitStak Ledger - invoices, collections, bills and month-end close'
+    : 'KitStak Ledger - invoices, collections, bills and month-end close (coming soon)',
   description: IS_LIVE
     ? 'KitStak Ledger: invoices from your WMS bill lines, collections, vendor bills, expenses, bank reconciliation and one month-end close.'
     : 'KitStak Ledger is coming soon: invoices from your WMS bill lines, collections, vendor bills, expenses, bank reconciliation and one month-end close.',
   socialTitle: 'KitStak Ledger. Bill it. Pay it. Close it.',
-  socialDescription: IS_LIVE ? 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse.' : 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse. Coming soon.',
+  socialDescription: IS_LIVE
+    ? 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse.'
+    : 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse. Coming soon.',
   url: 'https://kitstak.com/ledger',
 } as const;
 
@@ -54,99 +58,116 @@ export const SECTIONS: readonly SubNavSection[] = [
 export const CHAPTERS = {
   problem: {
     id: 'problem',
-    index: '01',
-    label: 'The problem',
     title: 'You know what you earned. The money is somewhere else.',
     lead: 'The WMS builds the bill lines and Pulse knows the profit. Then someone retypes it all into an accounting tool. Ledger closes that loop.',
   },
   invoices: {
     id: 'invoices',
-    index: '02',
-    label: 'Invoices',
     title: 'The bill lines are already written. Send them.',
     lead: 'Draft an invoice straight from approved WMS bill lines, from Pulse work not billed yet, from a program’s price card, or by hand. Then send it as a PDF by email.',
   },
   collections: {
     id: 'collections',
-    index: '03',
-    label: 'Collections',
     title: 'Know who owes you, and since when.',
     lead: 'Aging by bucket, reminders on a schedule, promises to pay with a date, and disputes on a single line, so one wrong charge does not hold up the whole invoice.',
   },
   bills: {
     id: 'bills',
-    index: '04',
-    label: 'Bills',
     title: 'Boxes, film, freight, temps. Approve, then pay.',
     lead: 'Vendor bills from suppliers, carriers, temp agencies, rent and utilities, each approved, scheduled and recorded. A temp agency bill is checked against the hours Crew recorded.',
   },
   expenses: {
     id: 'expenses',
-    index: '05',
-    label: 'Expenses',
     title: 'A receipt photo, a category, and the job it was for.',
     lead: 'Card spend and reimbursements come in with a photo of the receipt. Tag one to a job or a client and it counts as cost in Pulse.',
   },
   bank: {
     id: 'bank',
-    index: '06',
-    label: 'Bank',
     title: 'Every deposit matched to the invoice it paid.',
     lead: 'Bank and card feeds come in. Ledger matches payments and deposits to invoices and bills, and flags what does not match.',
   },
   close: {
     id: 'close',
-    index: '07',
-    label: 'Month-end close',
     title: 'Close the month once. For every app.',
     lead: 'A close checklist, accruals for work done and not billed yet, and a lock on the month. When you run Pulse too, the Ledger close runs the Pulse checks and locks both in one step.',
   },
   stack: {
     id: 'stack',
-    index: '08',
-    label: 'On the stack',
     title: 'Earned in Pulse. Billed and collected in Ledger.',
     lead: 'Pulse keeps profit on earned revenue, and invoices never change it. Ledger is where billed and collected live. The two sit side by side, and the gap is the accrual.',
   },
 } as const;
 
 export const PROBLEM_TILES: readonly Feature[] = [
-  { name: 'Bill lines retyped', note: 'The WMS exports approved invoice lines. Someone types them into an accounting tool again.' },
-  { name: 'Ready to bill ends in a CSV', note: 'Pulse knows the work not billed yet, then hands accounting a file.' },
-  { name: 'Who has paid?', note: 'The CRM knows the account and the terms, but not whether the customer paid.' },
-  { name: 'Temp bills on trust', note: 'The agency bills 412 hours. Nobody can easily check that against who clocked in.' },
-  { name: 'Two month-end closes', note: 'One in the cost model, one in the books, and they do not always agree.' },
+  {
+    name: 'Bill lines retyped',
+    note: 'The WMS exports approved invoice lines. Someone types them into an accounting tool again.',
+  },
+  {
+    name: 'Ready to bill ends in a CSV',
+    note: 'Pulse knows the work not billed yet, then hands accounting a file.',
+  },
+  {
+    name: 'Who has paid?',
+    note: 'The CRM knows the account and the terms, but not whether the customer paid.',
+  },
+  {
+    name: 'Temp bills on trust',
+    note: 'The agency bills 412 hours. Nobody can easily check that against who clocked in.',
+  },
+  {
+    name: 'Two month-end closes',
+    note: 'One in the cost model, one in the books, and they do not always agree.',
+  },
   { name: 'Receipts in a drawer', note: 'Card spend for a job never reaches the job’s cost.' },
 ];
 
 export const INVOICE_FEATURES: readonly Feature[] = [
-  { name: 'From WMS bill lines', note: 'Approved receiving, storage, pick and pack, shipment and work order lines become a draft.' },
+  {
+    name: 'From WMS bill lines',
+    note: 'Approved receiving, storage, pick and pack, shipment and work order lines become a draft.',
+  },
   { name: 'From Pulse', note: 'Ready to bill becomes Create invoice, instead of a CSV.' },
   { name: 'From a program', note: 'Program runs can invoice on a weekly or monthly cadence.' },
-  { name: 'Terms, taxes and credits', note: 'Line items, payment terms, a sales tax rate table, credits and recurring invoices.' },
+  {
+    name: 'Terms, taxes and credits',
+    note: 'Line items, payment terms, a sales tax rate table, credits and recurring invoices.',
+  },
   { name: 'PDF and email', note: 'Sent from the same mail service as the rest of KitStak.' },
 ];
 
 export const COLLECTION_FEATURES: readonly Feature[] = [
   { name: 'Aging', note: 'Current, 1 to 30, 31 to 60, 61 to 90 and over 90 days.' },
-  { name: 'Reminders on a schedule', note: 'Sent before and after the due date, without anyone remembering.' },
+  {
+    name: 'Reminders on a schedule',
+    note: 'Sent before and after the due date, without anyone remembering.',
+  },
   { name: 'Promise to pay', note: 'Record the date a customer promised, and see when it passes.' },
   { name: 'Disputes on a line', note: 'Hold one line. The rest of the invoice stays due.' },
   { name: 'Partial payments and write offs', note: 'Applied to the right invoice and line.' },
-  { name: 'Pay links', note: 'Card and ACH links through your own Stripe account. When they arrive is still being decided.' },
+  {
+    name: 'Pay links',
+    note: 'Card and ACH links through your own Stripe account. When they arrive is still being decided.',
+  },
 ];
 
 export const BILL_FEATURES: readonly Feature[] = [
   { name: 'Every kind of vendor', note: 'Packaging suppliers, carriers, temp agencies, rent and utilities.' },
   { name: 'Approve and schedule', note: 'A bill is approved, then scheduled, then recorded as paid.' },
-  { name: 'Match to what arrived', note: 'Check a supplier bill against what was received, where that applies.' },
+  {
+    name: 'Match to what arrived',
+    note: 'Check a supplier bill against what was received, where that applies.',
+  },
   { name: 'Temp agency check', note: 'Agency billed 412 hours. Crew recorded 396.' },
 ];
 
 export const EXPENSE_FEATURES: readonly Feature[] = [
   { name: 'Receipt photos', note: 'Snap it at the counter, not at month end.' },
   { name: 'Categories', note: 'So spend lands in the right account.' },
-  { name: 'Tagged to a job or client', note: 'And it counts as cost in Pulse at job, client or company level.' },
+  {
+    name: 'Tagged to a job or client',
+    note: 'And it counts as cost in Pulse at job, client or company level.',
+  },
   { name: 'Reimbursements', note: 'Money a person spent, paid back and recorded.' },
 ];
 
@@ -159,16 +180,25 @@ export const BANK_FEATURES: readonly Feature[] = [
 export const CLOSE_FEATURES: readonly Feature[] = [
   { name: 'Close checklist', note: 'The same steps every month, with an owner for each.' },
   { name: 'Accruals', note: 'Work done and not billed yet, booked at month end.' },
-  { name: 'Lock the month', note: 'No silent edits after it closes. Reopening needs a reason and is logged.' },
+  {
+    name: 'Lock the month',
+    note: 'No silent edits after it closes. Reopening needs a reason and is logged.',
+  },
   { name: 'One close with Pulse', note: 'Pulse’s checks run as one step of the Ledger close.' },
 ];
 
 export const STACK_FEATURES: readonly Feature[] = [
   { name: 'WMS', note: 'Approved 3PL bill lines per client and period become draft invoices.' },
-  { name: 'Pulse', note: 'Invoices replace typed billed amounts. Bills and expenses tagged to a job become its cost.' },
+  {
+    name: 'Pulse',
+    note: 'Invoices replace typed billed amounts. Bills and expenses tagged to a job become its cost.',
+  },
   { name: 'CRM', note: 'Balance, oldest open invoice and days past due show on the account.' },
   { name: 'Crew', note: 'Approved hours per agency and week, to check temp agency bills.' },
-  { name: 'Projects', note: 'Collection follow ups and close checklist items become tasks with an owner and a date.' },
+  {
+    name: 'Projects',
+    note: 'Collection follow ups and close checklist items become tasks with an owner and a date.',
+  },
 ];
 
 export const PRICE_INCLUDED: readonly string[] = [
@@ -216,8 +246,7 @@ export const FAQ: readonly FaqItem[] = [
   },
   {
     question: 'Who can see the money?',
-    answer:
-      'Only people you give money access to. A floor lead in the WMS never sees payables.',
+    answer: 'Only people you give money access to. A floor lead in the WMS never sees payables.',
   },
   {
     question: 'Can I use Ledger without the other apps?',

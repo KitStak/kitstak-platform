@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { boards, columns, groups, itemLinks, items, updates } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
 import { filterVisibleBoardIds, requireBoard, requireItem, type ItemRow } from './access';
+import { isLedgerBalanceColumn } from '@/lib/ledger-balance';
 import { computeItemValues, hasComputedColumns, type ComputeColumn, type ComputeItem } from './computed';
 import { concurrently, type ServiceContext } from './context';
 import type { ColumnDto, ItemDetailDto, ItemDto, LinkedItemDto } from './contracts/dto';
@@ -147,9 +148,22 @@ export async function hydrateItems(
       hasComputedColumns(boardColumns) ? loadMirrorSources(ctx, rows, boardColumns) : Promise.resolve(null),
   ]);
   const computeAll = hasComputedColumns(boardColumns);
+  // KitStak Ledger "Balance" column: read for this person at read time, never stored (SPEC 9.6).
+  const ledger = boardColumns.some(isLedgerBalanceColumn)
+    ? await (
+        await import('./ledger-bridge')
+      ).ledgerBalanceValues(
+        ctx,
+        rows.map((row) => row.id),
+        boardColumns,
+      )
+    : null;
   return rows.map((row) =>
     toItemDto(row, {
-      computed: computeAll ? computeItemValues(asComputeItem(row), boardColumns, mirror ?? {}) : {},
+      computed: {
+        ...(computeAll ? computeItemValues(asComputeItem(row), boardColumns, mirror ?? {}) : {}),
+        ...(ledger?.get(row.id) ?? {}),
+      },
       subitemCount: counts.subitems.get(row.id) ?? 0,
       updateCount: counts.updates.get(row.id) ?? 0,
     }),
@@ -217,7 +231,9 @@ export async function listBoardItems(
     const byName = ilike(items.name, `%${query.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
     // The Item ID column shows the uuid's first 8 hex chars ("#3f9a01c2"); accept that as a query too.
     const idPrefix = /^#?([0-9a-f]{6,36})$/i.exec(query.q.trim())?.[1]?.toLowerCase();
-    conditions.push(idPrefix ? ((or(byName, sql`${items.id}::text like ${`${idPrefix}%`}`) ?? byName) as SQL) : byName);
+    conditions.push(
+      idPrefix ? ((or(byName, sql`${items.id}::text like ${`${idPrefix}%`}`) ?? byName) as SQL) : byName,
+    );
   }
   if (query.state === 'active') conditions.push(isNull(groups.archivedAt), isNull(groups.deletedAt));
 

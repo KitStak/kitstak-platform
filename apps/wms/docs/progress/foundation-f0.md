@@ -25,14 +25,14 @@ Plan: `docs/BUILD_PLAN.md` § F0 (lines 177-206). Status: **complete**.
 - [x] next.config.ts: HSTS in production; legacy `?tab=` redirects (308), each enabled only once its
       destination page exists (re-evaluated at build / dev start) so current pages keep working.
 - [x] .env.example documented; .env.local created with random SESSION_SECRET + CRON_SECRET.
-- [x] src/instrumentation.ts (nodejs runtime only, SCHEDULER_ENABLED=0 opt-out, never blocks boot)
-      + src/server/scheduler/index.ts no-op `startScheduler()` stub (F6 owns it).
+- [x] src/instrumentation.ts (nodejs runtime only, SCHEDULER_ENABLED=0 opt-out, never blocks boot) + src/server/scheduler/index.ts no-op `startScheduler()` stub (F6 owns it).
 - [x] Unit tests: tests/unit/foundation/*.test.ts(x) — 46 passing.
 - [x] Verified: typecheck clean; `npm test` 46/46; lint 0 errors (22 pre-existing warnings);
       auth-setup project 4/4; dead-click audit runs (AUDIT_ROUTES=/clients finds 7 real dead
       controls in the baseline UI — expected until modules land).
 
 ## Handoffs / notes for later stages
+
 - `db:migrate` runs `src/server/db/migrate.ts` (F1) and `db:verify` runs `scripts/verify-ledger.ts`
   (F8); both scripts are wired but those files belong to their stages.
 - Running audit in Git Bash: set `MSYS_NO_PATHCONV=1` before `AUDIT_ROUTES=/orders`.

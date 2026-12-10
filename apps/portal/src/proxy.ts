@@ -51,7 +51,8 @@ export function proxy(request: NextRequest): NextResponse {
       clean.searchParams.delete('t');
       const response = NextResponse.redirect(clean);
       if (looksLikeInviteProof(proof)) {
-        const https = request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+        const https =
+          request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
         response.cookies.set(INVITE_PROOF_COOKIE, inviteProofCookieValue(invitationId, proof), {
           path: '/',
           maxAge: INVITE_PROOF_MAX_AGE_SECONDS,

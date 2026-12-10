@@ -43,6 +43,7 @@ interface JobRow {
   status: string;
   kind: string;
   pricing_model: string;
+  revenue_source: string;
   planned_units: string;
   unit_price: string | null;
   fixed_price_cents: string | null;
@@ -127,9 +128,16 @@ interface ProdRow {
 }
 
 /** Fully past work days in a row with nothing logged, for rule W5. */
-function workDaysQuiet(job: JobRow, lastEntry: string | null, today: string, workingDays: readonly number[]): number | null {
+function workDaysQuiet(
+  job: JobRow,
+  lastEntry: string | null,
+  today: string,
+  workingDays: readonly number[],
+): number | null {
   if (job.status !== 'active') return null;
-  const starts = [job.start_date, job.activated_date ?? job.created_date].filter((date): date is string => Boolean(date)).sort();
+  const starts = [job.start_date, job.activated_date ?? job.created_date]
+    .filter((date): date is string => Boolean(date))
+    .sort();
   const from = starts[starts.length - 1] ?? today;
   let cursor = lastEntry && lastEntry >= from ? addDays(lastEntry, 1) : from;
   let quiet = 0;
@@ -154,46 +162,65 @@ function sumScaled(values: readonly string[], scale: number): string {
   return negative ? `-${text}` : text;
 }
 
-const fixed = (value: number | null, digits: number): string | null => (value === null || !Number.isFinite(value) ? null : value.toFixed(digits));
+const fixed = (value: number | null, digits: number): string | null =>
+  value === null || !Number.isFinite(value) ? null : value.toFixed(digits);
 
 /**
  * Rebuilds `pulse.job_stats` for the given jobs: totals from the stream tables, then the
  * projection and the risk rules, then one batched upsert. Runs inside the caller's transaction.
  */
-export const recomputeJobs = scoped(async function recomputeJobs(executor: Executor, ctx: DomainContext, jobIds: readonly string[], options: { settings?: SettingsRow } = {}): Promise<void> {
+export const recomputeJobs = scoped(async function recomputeJobs(
+  executor: Executor,
+  ctx: DomainContext,
+  jobIds: readonly string[],
+  options: { settings?: SettingsRow } = {},
+): Promise<void> {
   const unique = [...new Set(jobIds)];
   if (unique.length === 0) return;
   const settings = options.settings ?? (await loadSettings(ctx.orgId, executor));
   const standards = (
-    await rows<{ id: string; job_type_id: string | null; vas_service_id: string | null; client_id: string | null; labor_class_id: string | null; uph: string; effective_from: string; created_at: string }>(
+    await rows<{
+      id: string;
+      job_type_id: string | null;
+      vas_service_id: string | null;
+      client_id: string | null;
+      labor_class_id: string | null;
+      uph: string;
+      effective_from: string;
+      created_at: string;
+    }>(
       executor,
       sql`select id, job_type_id, vas_service_id, client_id, labor_class_id, units_per_labor_hour::text as uph,
                  to_char(effective_from, 'YYYY-MM-DD') as effective_from, created_at::text as created_at
             from pulse.standards where org_id = ${ctx.orgId} and deleted_at is null and job_type_id is not null`,
     )
-  ).map(
-    (row): StandardRow => ({
-      id: row.id,
-      jobTypeId: row.job_type_id,
-      vasServiceId: row.vas_service_id,
-      clientId: row.client_id,
-      laborClassId: row.labor_class_id,
-      unitsPerLaborHour: row.uph,
-      effectiveFrom: row.effective_from,
-      createdAt: row.created_at,
-    }),
-  );
+  ).map((row): StandardRow => ({
+    id: row.id,
+    jobTypeId: row.job_type_id,
+    vasServiceId: row.vas_service_id,
+    clientId: row.client_id,
+    laborClassId: row.labor_class_id,
+    unitsPerLaborHour: row.uph,
+    effectiveFrom: row.effective_from,
+    createdAt: row.created_at,
+  }));
   for (let offset = 0; offset < unique.length; offset += 200) {
     await recomputeChunk(executor, ctx, unique.slice(offset, offset + 200), settings, standards);
   }
 }, 1);
 
-async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: readonly string[], settings: SettingsRow, standards: readonly StandardRow[]): Promise<void> {
+async function recomputeChunk(
+  executor: Executor,
+  ctx: DomainContext,
+  ids: readonly string[],
+  settings: SettingsRow,
+  standards: readonly StandardRow[],
+): Promise<void> {
   const idList = uuidArray(ids);
   const jobs = await rows<JobRow>(
     executor,
     sql`
-    SELECT j.id, j.status, j.kind, j.pricing_model, j.planned_units::text, j.unit_price::text, j.fixed_price_cents::text, j.bill_rate_cents,
+    SELECT j.id, j.status, j.kind, j.pricing_model, j.revenue_source, j.planned_units::text, j.unit_price::text, j.fixed_price_cents::text, j.bill_rate_cents,
            j.material_method, j.material_cost_per_unit::text, j.standard_uph::text, j.target_margin_bp,
            jt.target_margin_bp AS type_margin_bp, c.target_margin_bp AS client_margin_bp, jt.default_standard_uph::text AS type_standard_uph,
            to_char(j.due_date, 'YYYY-MM-DD') AS due_date, to_char(j.start_date, 'YYYY-MM-DD') AS start_date,
@@ -290,12 +317,30 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
     const prodBase = entries.reduce((sum, row) => sum + B(row.base_revenue_cents), BigInt(0));
     const stdMaterial = entries.reduce((sum, row) => sum + B(row.std_material_cents), BigInt(0));
     const stdScrap = entries.reduce((sum, row) => sum + B(row.std_scrap_cents), BigInt(0));
-    const unitsGood = sumScaled(entries.map((row) => row.units_good), 3);
-    const unitsScrap = sumScaled(entries.map((row) => row.units_scrap), 3);
-    const unitsRework = sumScaled(entries.map((row) => row.units_rework), 3);
-    const prodHours = sumScaled(entries.map((row) => row.hours), 2);
-    const overtimeHours = sumScaled(entries.map((row) => row.overtime_hours), 2);
-    const setupHours = sumScaled(entries.map((row) => row.setup_hours), 2);
+    const unitsGood = sumScaled(
+      entries.map((row) => row.units_good),
+      3,
+    );
+    const unitsScrap = sumScaled(
+      entries.map((row) => row.units_scrap),
+      3,
+    );
+    const unitsRework = sumScaled(
+      entries.map((row) => row.units_rework),
+      3,
+    );
+    const prodHours = sumScaled(
+      entries.map((row) => row.hours),
+      2,
+    );
+    const overtimeHours = sumScaled(
+      entries.map((row) => row.overtime_hours),
+      2,
+    );
+    const setupHours = sumScaled(
+      entries.map((row) => row.setup_hours),
+      2,
+    );
     const hours = sumScaled([prodHours, job.vas_hours], 2);
     const standard = job.material_method === 'standard';
     const baseRevenue = prodBase + B(job.true_up_cents);
@@ -329,23 +374,28 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
     const plan: PlanTotals | null = programJob
       ? programPlanTotals(programPlan)
       : job.has_plan
-      ? {
-          units: job.plan_units,
-          revenueCents: B(job.plan_revenue_cents),
-          laborHours: job.plan_labor_hours,
-          laborCents: B(job.plan_labor_cents),
-          setupHours: job.plan_setup_hours,
-          setupCents: B(job.plan_setup_cents),
-          materialCents: B(job.plan_material_cents),
-          otherCents: B(job.plan_other_cents),
-          sharedCents: B(job.plan_shared_cents),
-        }
-      : null;
+        ? {
+            units: job.plan_units,
+            revenueCents: B(job.plan_revenue_cents),
+            laborHours: job.plan_labor_hours,
+            laborCents: B(job.plan_labor_cents),
+            setupHours: job.plan_setup_hours,
+            setupCents: B(job.plan_setup_cents),
+            materialCents: B(job.plan_material_cents),
+            otherCents: B(job.plan_other_cents),
+            sharedCents: B(job.plan_shared_cents),
+          }
+        : null;
     const plannedUnits = programJob ? (programPlan?.plannedUnits ?? '0') : job.planned_units;
     const pace = targetPace({
       jobStandardUph: job.standard_uph,
       standards,
-      query: { jobTypeId: job.job_type_id, clientId: job.client_id, laborClassId: job.default_labor_class_id, date: today },
+      query: {
+        jobTypeId: job.job_type_id,
+        clientId: job.client_id,
+        laborClassId: job.default_labor_class_id,
+        date: today,
+      },
       plan,
     });
     const target = pace.uph ?? (job.type_standard_uph ? Number(job.type_standard_uph) : null);
@@ -362,10 +412,14 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       uph: overall.uph,
     };
     const status = job.status as 'planned' | 'active' | 'on_hold' | 'completed' | 'cancelled';
+    // A warehouse bill job earns only what the bill says (SPEC 4.8): its own price never projects
+    // revenue, so revenue at finish is what the bill lines brought in so far.
+    const billJob = job.revenue_source === 'wms_bill';
+    const unitPrice = billJob ? null : job.unit_price;
     const projection = projectJob({
       status,
       kind: job.kind as 'one_time' | 'ongoing',
-      pricingModel: job.pricing_model as 'per_unit' | 'fixed' | 'hourly',
+      pricingModel: billJob ? 'per_unit' : (job.pricing_model as 'per_unit' | 'fixed' | 'hourly'),
       plannedUnits,
       plan,
       actual,
@@ -373,16 +427,31 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       otherRevenueCents: otherRevenue,
       serviceCostCents: B(job.vas_labor_cents) + B(job.vas_material_cents) + B(job.vas_shared_cents),
       serviceMaterialCents: B(job.vas_material_cents),
-      window: window.days > 0 ? { days: window.days, unitsGood: window.unitsGood, paceHours: window.paceHours, hours: window.hours, laborCostCents: window.laborCostCents } : null,
+      window:
+        window.days > 0
+          ? {
+              days: window.days,
+              unitsGood: window.unitsGood,
+              paceHours: window.paceHours,
+              hours: window.hours,
+              laborCostCents: window.laborCostCents,
+            }
+          : null,
       evidenceDays,
       targetPace: target,
-      unitPrice: job.unit_price,
-      fixedPriceCents: job.fixed_price_cents === null ? null : B(job.fixed_price_cents),
-      billRateCents: job.bill_rate_cents === null ? null : B(job.bill_rate_cents),
+      unitPrice,
+      fixedPriceCents: billJob || job.fixed_price_cents === null ? null : B(job.fixed_price_cents),
+      billRateCents: billJob || job.bill_rate_cents === null ? null : B(job.bill_rate_cents),
       materialMethod: job.material_method as 'standard' | 'actual',
       materialCostPerUnit: job.material_cost_per_unit,
-      plannedMaterialLeftCents: !standard && job.usage_planned_rows > 0 ? B(job.usage_planned_left_cents) : null,
-      fallbackRateCents: job.fallback_rate_cents !== null ? B(job.fallback_rate_cents) : settings.defaultLoadedRateCents !== null ? B(settings.defaultLoadedRateCents) : null,
+      plannedMaterialLeftCents:
+        !standard && job.usage_planned_rows > 0 ? B(job.usage_planned_left_cents) : null,
+      fallbackRateCents:
+        job.fallback_rate_cents !== null
+          ? B(job.fallback_rate_cents)
+          : settings.defaultLoadedRateCents !== null
+            ? B(settings.defaultLoadedRateCents)
+            : null,
       today,
       workingDays: settings.workingDays,
       last30: {
@@ -396,25 +465,43 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       },
     });
     // A job a KitStak program feeds is priced by the card of the program: every build line carries its own price.
+    // A warehouse bill job is priced by the bill, so it never needs a price of its own.
     const noPrice =
-      (job.pricing_model === 'per_unit' && job.unit_price === null && !job.fed_by_program) ||
-      (job.pricing_model === 'fixed' && job.fixed_price_cents === null) ||
-      (job.pricing_model === 'hourly' && job.bill_rate_cents === null && entries.some((row) => Number(row.hours) > 0 && B(row.base_revenue_cents) === BigInt(0)));
+      !billJob &&
+      ((job.pricing_model === 'per_unit' && job.unit_price === null && !job.fed_by_program) ||
+        (job.pricing_model === 'fixed' && job.fixed_price_cents === null) ||
+        (job.pricing_model === 'hourly' &&
+          job.bill_rate_cents === null &&
+          entries.some((row) => Number(row.hours) > 0 && B(row.base_revenue_cents) === BigInt(0))));
     const needsRateCount = entries.filter((row) => row.needs_rate).length + job.vas_needs_rate;
     // 0014: once a job uses tasks (one tagged line), its hours with no task leave the cost by task incomplete. A job whose
     // project has no tasks is never asked. Projects time rows come in untagged by design.
     const usesTasks = job.has_project && entries.some((row) => row.pm_task_id !== null);
-    const untaggedLines = usesTasks ? entries.filter((row) => row.pm_task_id === null && Number(row.hours) > 0 && row.source !== 'projects').length : 0;
+    const untaggedLines = usesTasks
+      ? entries.filter((row) => row.pm_task_id === null && Number(row.hours) > 0 && row.source !== 'projects')
+          .length
+      : 0;
     // D1: warehouse rows that still need crew hours, plus typed days with units and no hours at all. A job a program
     // feeds gets units from each finished build during the day and its hours at the end of the day, so the site's
     // today is still open and is left out. Past days still count here and on the close checklist.
     const hoursDays = job.fed_by_program ? days.filter((day) => day.workDate < today) : days;
-    const missingDays = daysMissingHours(hoursDays) + hoursDays.filter((day) => !day.missingHours && Number(day.unitsGood) > 0 && Number(day.hours) === 0).length;
+    const missingDays =
+      daysMissingHours(hoursDays) +
+      hoursDays.filter((day) => !day.missingHours && Number(day.unitsGood) > 0 && Number(day.hours) === 0)
+        .length;
     const lastEntry = entries.length > 0 ? entries[entries.length - 1]!.work_date : null;
     // A program is judged by its customer's target, then the org default; a target on the job is ignored (3.5).
     const targetMargin = programJob
-      ? programTargetMargin({ clientTargetMarginBp: job.client_margin_bp, orgDefaultBp: settings.defaultTargetMarginBp }).targetMarginBp
-      : targetMarginBp({ job: job.target_margin_bp, jobType: job.type_margin_bp, client: job.client_margin_bp, orgDefault: settings.defaultTargetMarginBp });
+      ? programTargetMargin({
+          clientTargetMarginBp: job.client_margin_bp,
+          orgDefaultBp: settings.defaultTargetMarginBp,
+        }).targetMarginBp
+      : targetMarginBp({
+          job: job.target_margin_bp,
+          jobType: job.type_margin_bp,
+          client: job.client_margin_bp,
+          orgDefault: settings.defaultTargetMarginBp,
+        });
     const risk = assessRisk({
       status,
       projection,
@@ -424,9 +511,12 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       targetMarginBp: targetMargin,
       thresholds,
       evidenceDays,
-      window: window.days > 0 ? { uph: window.uph, paceHours: window.paceHours, unitsGood: window.unitsGood, days: window.days } : null,
+      window:
+        window.days > 0
+          ? { uph: window.uph, paceHours: window.paceHours, unitsGood: window.unitsGood, days: window.days }
+          : null,
       targetPace: target,
-      unitPrice: job.unit_price,
+      unitPrice,
       dueDate: job.due_date,
       today,
       workingDays: settings.workingDays,
@@ -468,7 +558,8 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       uph: fixed(overall.uph, 3),
       standardUph: fixed(target, 3),
       productivityBp: productivityBp(overall.uph, target),
-      pctCompleteBp: projection.pctCompleteBp === null ? null : Math.min(projection.pctCompleteBp, 2_000_000_000),
+      pctCompleteBp:
+        projection.pctCompleteBp === null ? null : Math.min(projection.pctCompleteBp, 2_000_000_000),
       targetMarginBp: targetMargin,
       mode: projection.mode,
       costAtFinishCents: hasMode && projection.costKnown ? projection.costAtFinishCents : null,
@@ -481,7 +572,12 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       paceWeightBp: hasMode ? projection.paceWeightBp : null,
       confidence: hasMode ? projection.confidence : null,
       riskStatus: risk.status,
-      riskReasons: risk.reasons.map((reason) => ({ rule: reason.rule, params: reason.params, impactCents: centsOut(reason.impactCents), nextStep: reason.nextStep })),
+      riskReasons: risk.reasons.map((reason) => ({
+        rule: reason.rule,
+        params: reason.params,
+        impactCents: centsOut(reason.impactCents),
+        nextStep: reason.nextStep,
+      })),
       needs: {
         laborMissing: risk.laborMissing,
         needsRate: needsRateCount,
@@ -510,7 +606,17 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
 /** A program's month plan as plan totals (5.2): units are the planned units, revenue is the forecast, and there is no labor or cost plan. */
 function programPlanTotals(plan: ProgramMonthPlan | null): PlanTotals | null {
   if (!plan) return null;
-  return { units: plan.plannedUnits, revenueCents: plan.forecastCents, laborHours: null, laborCents: null, setupHours: null, setupCents: null, materialCents: null, otherCents: null, sharedCents: null };
+  return {
+    units: plan.plannedUnits,
+    revenueCents: plan.forecastCents,
+    laborHours: null,
+    laborCents: null,
+    setupHours: null,
+    setupCents: null,
+    materialCents: null,
+    otherCents: null,
+    sharedCents: null,
+  };
 }
 
 /**
@@ -518,7 +624,10 @@ function programPlanTotals(plan: ProgramMonthPlan | null): PlanTotals | null {
  * recompute (one directory read for the batch, then one plan per program). Fail soft: a job whose
  * plan cannot be read gets none, and its quote or budget is still never used.
  */
-async function programPlansFor(ctx: DomainContext, jobs: readonly JobRow[]): Promise<Map<string, ProgramMonthPlan>> {
+async function programPlansFor(
+  ctx: DomainContext,
+  jobs: readonly JobRow[],
+): Promise<Map<string, ProgramMonthPlan>> {
   const out = new Map<string, ProgramMonthPlan>();
   const programJobs = jobs.filter((job) => job.program_job && job.program_id);
   if (programJobs.length === 0) return out;

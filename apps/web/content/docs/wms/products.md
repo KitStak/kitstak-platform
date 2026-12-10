@@ -24,23 +24,23 @@ The page has two tabs: **Products** and **Product listings**.
 
 Every product has one category, chosen when you create it. You can't change the category later.
 
-| Category | Use it for |
-| --- | --- |
-| **Product** | Standard products. Barcodes live on the pack types. |
-| **Kit** | Kit-to-order or kit-to-stock products made of components. |
+| Category               | Use it for                                                             |
+| ---------------------- | ---------------------------------------------------------------------- |
+| **Product**            | Standard products. Barcodes live on the pack types.                    |
+| **Kit**                | Kit-to-order or kit-to-stock products made of components.              |
 | **Packaging material** | Boxes and fillers matched to shipment packages for inventory tracking. |
 
 See [Create a product](/docs/wms/create-product).
 
 ## Actions on the list
 
-| Button | What it does |
-| --- | --- |
-| **New product** | Opens the product wizard. |
+| Button                 | What it does                                                                                                                                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **New product**        | Opens the product wizard.                                                                                                                                                                                                                                             |
 | **Bulk import/update** | Opens an importer: **Products**, **Pack types & barcodes**, **Warehouse replenishment levels**, **SKU based inventory allocation** under **Import**, and **Products** and **Kit-components** under **Update**. See [Import data from Excel](/docs/wms/excel-imports). |
-| **Status** | **Activate** or **Deactivate** the selected products. |
-| **Delete** | Deletes the selected products that can be deleted. |
-| **Label** | Prints product labels for the selected products. |
+| **Status**             | **Activate** or **Deactivate** the selected products.                                                                                                                                                                                                                 |
+| **Delete**             | Deletes the selected products that can be deleted.                                                                                                                                                                                                                    |
+| **Label**              | Prints product labels for the selected products.                                                                                                                                                                                                                      |
 
 Each row also has **Show details**, **Edit**, **Change log**, **Duplicate**, **Activate** or **Deactivate**, **Print label** and **Delete**.
 
@@ -81,28 +81,28 @@ Header buttons: **Edit**, **Print labels**, **Duplicate**, **Activate** or **Dea
 
 Availability figures:
 
-| Figure | Meaning |
-| --- | --- |
-| **On hand** | Units physically in stock. |
-| **Unallocated** | On hand minus allocated minus damaged. Stock no order has reserved yet. |
-| **ATP** | Undamaged on hand minus open order demand, allocated or not. See [Total inventory and available to promise](/docs/wms/total-inventory-and-atp). |
-| **Allocated** | Units allocated to orders. |
-| **Damaged** | Units with a damage reason. |
-| **Open order demand** | Units still to ship on open orders. |
-| **Inbound** | Units still to receive on open purchase orders. |
+| Figure                | Meaning                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **On hand**           | Units physically in stock.                                                                                                                      |
+| **Unallocated**       | On hand minus allocated minus damaged. Stock no order has reserved yet.                                                                         |
+| **ATP**               | Undamaged on hand minus open order demand, allocated or not. See [Total inventory and available to promise](/docs/wms/total-inventory-and-atp). |
+| **Allocated**         | Units allocated to orders.                                                                                                                      |
+| **Damaged**           | Units with a damage reason.                                                                                                                     |
+| **Open order demand** | Units still to ship on open orders.                                                                                                             |
+| **Inbound**           | Units still to receive on open purchase orders.                                                                                                 |
 
 Tabs:
 
-| Tab | What it shows |
-| --- | --- |
-| **Overview** | The product's settings. |
-| **Pack types & barcodes** | Every pack type with its barcodes and dimensions. |
-| **Inventory** | Stock rows by location. |
-| **Orders & POs** | Open orders and open purchase orders for the SKU. |
-| **Listings** | Channel listings linked to the product. |
+| Tab                                | What it shows                                         |
+| ---------------------------------- | ----------------------------------------------------- |
+| **Overview**                       | The product's settings.                               |
+| **Pack types & barcodes**          | Every pack type with its barcodes and dimensions.     |
+| **Inventory**                      | Stock rows by location.                               |
+| **Orders & POs**                   | Open orders and open purchase orders for the SKU.     |
+| **Listings**                       | Channel listings linked to the product.               |
 | **Components** or **Used in kits** | A kit's components, or the kits a product is part of. |
-| **Replenishment** | Replenishment levels. Not shown for kits. |
-| **Transactions** | The ledger of stock movements. |
+| **Replenishment**                  | Replenishment levels. Not shown for kits.             |
+| **Transactions**                   | The ledger of stock movements.                        |
 
 ## Related pages
 

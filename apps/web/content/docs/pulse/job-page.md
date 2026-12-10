@@ -14,14 +14,14 @@ Each job has its own page with six tabs. The **Overview** says where the job sta
 
 ## The tabs
 
-| Tab | What is on it |
-| --- | --- |
-| **Overview** | The verdict, the tiles, the charts, the what if panel and quick actions. |
-| **Plan vs actual** | The quote or budget next to what happened, and why profit changed. See [Compare plan with actual](/docs/pulse/plan-vs-actual). |
-| **Work log** | Every day of work, with units, people, hours, pace and labor cost. |
-| **Materials** | Who buys the parts, how material is costed, parts used and other costs. See [Track materials and scrap](/docs/pulse/materials). |
-| **Money in** | The price and its history, earned revenue, invoices, fees and extra services. See [Set prices and track revenue](/docs/pulse/prices-and-revenue). |
-| **Activity** | Who changed what, with before and after, and notes. |
+| Tab                | What is on it                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**       | The verdict, the tiles, the charts, the what if panel and quick actions.                                                                          |
+| **Plan vs actual** | The quote or budget next to what happened, and why profit changed. See [Compare plan with actual](/docs/pulse/plan-vs-actual).                    |
+| **Work log**       | Every day of work, with units, people, hours, pace and labor cost.                                                                                |
+| **Materials**      | Who buys the parts, how material is costed, parts used and other costs. See [Track materials and scrap](/docs/pulse/materials).                   |
+| **Money in**       | The price and its history, earned revenue, invoices, fees and extra services. See [Set prices and track revenue](/docs/pulse/prices-and-revenue). |
+| **Activity**       | Who changed what, with before and after, and notes.                                                                                               |
 
 ## The header
 
@@ -37,23 +37,23 @@ Linked records (a CRM deal, a work order, a project) show as chips that open the
 
 **Where this job stands** gives the status, up to three reasons in plain words, the next step for each, and where the job is heading at the finish with a confidence word. See [How Pulse judges a job](/docs/pulse/job-status).
 
-| Tile | What it shows |
-| --- | --- |
-| **Revenue** | Units made times the price, plus extra services and fees, less credits. Earned when the work is done, not when the invoice goes out. |
-| **Cost** | Labor at the real cost of an hour, material, other costs and the job's share of time not on a job. |
-| **Profit** | Revenue less every cost. What it is heading for is in **Where this job stands**. |
-| **Job margin** | Profit as a share of revenue. The last line, **Before time not on a job**, shows what the job earns on its own. |
+| Tile           | What it shows                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Revenue**    | Units made times the price, plus extra services and fees, less credits. Earned when the work is done, not when the invoice goes out. |
+| **Cost**       | Labor at the real cost of an hour, material, other costs and the job's share of time not on a job.                                   |
+| **Profit**     | Revenue less every cost. What it is heading for is in **Where this job stands**.                                                     |
+| **Job margin** | Profit as a share of revenue. The last line, **Before time not on a job**, shows what the job earns on its own.                      |
 
 Under the tiles, one line of facts:
 
-| Fact | What it shows |
-| --- | --- |
-| **Units done** | Good units against planned units. Scrap and rework never earn revenue. |
-| **Pace on days with hours** | Good units per person per hour on days that count, against the target pace. |
-| **Total cost for one unit so far** | All cost so far over good units, next to what it should cost in all by the plan. |
-| **Not billed yet** | Revenue the work earned that no approved invoice covers. |
-| **Labor hours** | Shown instead of money to roles that do not see it. People times hours each, over every row. Overtime is part of the total. |
-| **Last entry** | The latest day with a row on the work log. |
+| Fact                               | What it shows                                                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Units done**                     | Good units against planned units. Scrap and rework never earn revenue.                                                      |
+| **Pace on days with hours**        | Good units per person per hour on days that count, against the target pace.                                                 |
+| **Total cost for one unit so far** | All cost so far over good units, next to what it should cost in all by the plan.                                            |
+| **Not billed yet**                 | Revenue the work earned that no approved invoice covers.                                                                    |
+| **Labor hours**                    | Shown instead of money to roles that do not see it. People times hours each, over every row. Overtime is part of the total. |
+| **Last entry**                     | The latest day with a row on the work log.                                                                                  |
 
 Below them: **Money over time** (revenue and cost day by day), **Pace against the target**, **Where the cost went** and **Latest work**. When some days have units and no hours, profit is marked as not complete yet.
 
@@ -68,13 +68,13 @@ To keep a what if, open the job in the calculator. See [Price a job with the cal
 
 ## Quick actions
 
-| Button | What it does |
-| --- | --- |
-| **Log today** | Opens the Work log to add a day. Reads **Add a late day** on a completed or cancelled job. |
-| **Add a cost** | Opens other costs on the Materials tab. |
-| **Add an invoice or a fee** | Opens invoices on the Money in tab. |
-| **Add an extra service** | Opens extra services on the Money in tab. |
-| **Copy this job** | Makes a new planned job with the same price and plan and no entries. |
+| Button                      | What it does                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| **Log today**               | Opens the Work log to add a day. Reads **Add a late day** on a completed or cancelled job. |
+| **Add a cost**              | Opens other costs on the Materials tab.                                                    |
+| **Add an invoice or a fee** | Opens invoices on the Money in tab.                                                        |
+| **Add an extra service**    | Opens extra services on the Money in tab.                                                  |
+| **Copy this job**           | Makes a new planned job with the same price and plan and no entries.                       |
 
 ## Log work on the Work log tab
 
@@ -88,13 +88,13 @@ The table lists each day with labor class, good units, scrap, people, labor hour
 
 A job has one of five stages: **Planned**, **Active**, **On hold**, **Completed** and **Cancelled**. Open jobs are active and on hold.
 
-| From | Moves you can make |
-| --- | --- |
-| **Planned** | **Start the job**, **Put on hold**, **Mark complete**, **Cancel the job** |
-| **Active** | **Put on hold**, **Mark complete**, **Cancel the job**, **Move back to planned** |
-| **On hold** | **Resume the job**, **Mark complete**, **Cancel the job**, **Move back to planned** |
-| **Completed** | **Reopen the job** |
-| **Cancelled** | **Move back to planned**, **Start the job** |
+| From          | Moves you can make                                                                  |
+| ------------- | ----------------------------------------------------------------------------------- |
+| **Planned**   | **Start the job**, **Put on hold**, **Mark complete**, **Cancel the job**           |
+| **Active**    | **Put on hold**, **Mark complete**, **Cancel the job**, **Move back to planned**    |
+| **On hold**   | **Resume the job**, **Mark complete**, **Cancel the job**, **Move back to planned** |
+| **Completed** | **Reopen the job**                                                                  |
+| **Cancelled** | **Move back to planned**, **Start the job**                                         |
 
 A cancelled job's entries still count in the months they were logged.
 

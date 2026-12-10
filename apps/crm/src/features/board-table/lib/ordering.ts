@@ -2,7 +2,7 @@
  * Ordering helpers: fractional positions for drops, range selection, and multi-item moves.
  * Pure.
  */
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankBetween } from '@kitstak/db/rank';
 
 export interface Positioned {
   readonly id: string;
@@ -19,13 +19,9 @@ export interface Placement {
 const byPosition = (a: Positioned, b: Positioned) =>
   a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
 
+/** Tolerates legacy keys and out-of-order neighbours (it appends after `lower` then). */
 function between(lower: string | null, upper: string | null): string {
-  try {
-    return generateKeyBetween(lower, upper);
-  } catch {
-    // Corrupt/legacy keys: fall back to appending.
-    return generateKeyBetween(lower, null);
-  }
+  return rankBetween(lower, upper);
 }
 
 /**

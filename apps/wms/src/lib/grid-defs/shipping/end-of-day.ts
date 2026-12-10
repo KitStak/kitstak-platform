@@ -108,6 +108,26 @@ export function closeBlockReason(rows: readonly EodGuardRow[]): string | null {
   return null;
 }
 
+/**
+ * Selection after a grid change. Ticking several rows at once (the header checkbox) picks the
+ * open manifests only, so a page that mixes today's open manifests with old closed ones is ready
+ * to close in one step. Closed manifests are still ticked one by one, and a page with only
+ * closed manifests selects them all (for Reprint).
+ */
+export function eodSelection(
+  prev: Readonly<Record<string, boolean>>,
+  next: Readonly<Record<string, boolean>>,
+  rows: readonly { readonly id: string; readonly status: string }[],
+): Record<string, boolean> {
+  const added = Object.keys(next).filter((id) => next[id] && !prev[id]);
+  if (added.length < 2) return { ...next };
+  const closed = new Set(rows.filter((r) => r.status === 'Closed').map((r) => r.id));
+  if (added.every((id) => closed.has(id))) return { ...next };
+  return Object.fromEntries(
+    Object.entries(next).filter(([id, on]) => on && !(closed.has(id) && added.includes(id))),
+  );
+}
+
 /** Why "Reprint" is blocked for the selection, or null. */
 export function reprintBlockReason(rows: readonly EodGuardRow[]): string | null {
   if (rows.some((r) => r.status !== 'Closed')) return 'Only closed manifests have a report to reprint';

@@ -6,7 +6,15 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { todayIso } from '@/lib/dates';
 import { addDays } from '@/lib/profit';
 import { routes } from '@/lib/routes';
-import { getPaceBoard, getSettings, listJobTypes, listLaborClasses, listSites, listStandards, suggestAllStandards } from '@/server/domain';
+import {
+  getPaceBoard,
+  getSettings,
+  listJobTypes,
+  listLaborClasses,
+  listSites,
+  listStandards,
+  suggestAllStandards,
+} from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { TargetPaceView } from './target-pace-view';
 

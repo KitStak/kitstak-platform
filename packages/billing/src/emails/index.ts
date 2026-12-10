@@ -3,7 +3,14 @@
  * section 13.2). Server only. Resend when its key is set, a dev outbox outside production when it is
  * not, and in production with no key the mail stays queued.
  */
-export { renderEmail, emailContent, emailAuditSummary, isEmailTemplateId, EmailPayloadError, CODE_TEMPLATES } from './render';
+export {
+  renderEmail,
+  emailContent,
+  emailAuditSummary,
+  isEmailTemplateId,
+  EmailPayloadError,
+  CODE_TEMPLATES,
+} from './render';
 export type { RenderedEmail, EmailContent, EmailBlock, EmailButton } from './layout';
 export { resolveEmailProvider, type EmailProvider } from './provider';
 export {

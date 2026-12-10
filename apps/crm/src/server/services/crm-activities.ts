@@ -42,11 +42,22 @@ export function statusForOutcome(
   return usable.find((label) => label.isDone)?.id ?? null;
 }
 
-async function groupFor(ctx: ServiceContext, boardId: string, upcoming: boolean): Promise<string | undefined> {
+async function groupFor(
+  ctx: ServiceContext,
+  boardId: string,
+  upcoming: boolean,
+): Promise<string | undefined> {
   const rows = await ctx.db
     .select({ id: groups.id, title: groups.title })
     .from(groups)
-    .where(and(eq(groups.boardId, boardId), eq(groups.orgId, ctx.orgId), isNull(groups.deletedAt), isNull(groups.archivedAt)))
+    .where(
+      and(
+        eq(groups.boardId, boardId),
+        eq(groups.orgId, ctx.orgId),
+        isNull(groups.deletedAt),
+        isNull(groups.archivedAt),
+      ),
+    )
     .orderBy(asc(groups.position));
   const pattern = upcoming ? /upcoming|planned|scheduled|to ?do/i : /complete|done|past|logged/i;
   return rows.find((row) => pattern.test(row.title))?.id ?? rows[0]?.id;
@@ -81,18 +92,25 @@ export async function logCrmActivity(
     loadItemsByIds(ctx, input.contactIds, resolved.primary.contacts ? [resolved.primary.contacts.id] : []),
     loadItemsByIds(ctx, input.dealIds, resolved.primary.deals ? [resolved.primary.deals.id] : []),
   ]);
-  if (contacts.length !== new Set(input.contactIds).size) throw new BadRequestError('A linked contact was not found');
+  if (contacts.length !== new Set(input.contactIds).size)
+    throw new BadRequestError('A linked contact was not found');
   if (deals.length !== new Set(input.dealIds).size) throw new BadRequestError('A linked deal was not found');
-  if (contacts.length > 0 && !contactColumn) throw new BadRequestError('The Activities board has no Contacts column');
+  if (contacts.length > 0 && !contactColumn)
+    throw new BadRequestError('The Activities board has no Contacts column');
   if (deals.length > 0 && !dealColumn) throw new BadRequestError('The Activities board has no Deals column');
 
   const upcoming = activityIsUpcoming(input.date, input.outcome, now);
   const statusId = statusColumn ? statusForOutcome(labelsOf(statusColumn), input.outcome, upcoming) : null;
   const who = contacts[0]?.name ?? deals[0]?.name ?? '';
   const subject = input.subject?.trim() || `${typeLabel.name}${who ? ` with ${who}` : ''}`;
-  const outcomeLine = ['completed', 'scheduled'].includes(input.outcome) ? null : `Outcome: ${OUTCOME_TEXT[input.outcome]}`;
+  const outcomeLine = ['completed', 'scheduled'].includes(input.outcome)
+    ? null
+    : `Outcome: ${OUTCOME_TEXT[input.outcome]}`;
   const notes = [outcomeLine, input.notes?.trim()].filter(Boolean).join('\n\n');
-  const dealIds = dealColumn && (dealColumn.settings as { allowMultiple?: boolean }).allowMultiple === false ? input.dealIds.slice(0, 1) : input.dealIds;
+  const dealIds =
+    dealColumn && (dealColumn.settings as { allowMultiple?: boolean }).allowMultiple === false
+      ? input.dealIds.slice(0, 1)
+      : input.dealIds;
   const contactIds =
     contactColumn && (contactColumn.settings as { allowMultiple?: boolean }).allowMultiple === false
       ? input.contactIds.slice(0, 1)
@@ -102,7 +120,8 @@ export async function logCrmActivity(
     [typeColumn.key]: { labelId: typeLabel.id },
     ...(statusColumn && statusId && { [statusColumn.key]: { labelId: statusId } }),
     ...(dateColumn && { [dateColumn.key]: { date: input.date, ...(input.time && { time: input.time }) } }),
-    ...(durationColumn && input.durationMinutes !== undefined && { [durationColumn.key]: input.durationMinutes }),
+    ...(durationColumn &&
+      input.durationMinutes !== undefined && { [durationColumn.key]: input.durationMinutes }),
     ...(ownerColumn && ctx.userId && { [ownerColumn.key]: { ids: [ctx.userId] } }),
     ...(notesColumn && notes && { [notesColumn.key]: notes }),
     ...(dealColumn && dealIds.length > 0 && { [dealColumn.key]: { itemIds: dealIds } }),
@@ -125,7 +144,9 @@ export async function logCrmActivity(
   const updatedContactIds: string[] = [];
   if (!upcoming && input.outcome !== 'cancelled' && resolved.primary.contacts) {
     const contactsBoard = await loadCrmBoard(ctx, resolved.primary.contacts);
-    const lastColumn = contactsBoard ? findColumn(contactsBoard.columns, ['last_contacted', 'last_activity'], 'date') : undefined;
+    const lastColumn = contactsBoard
+      ? findColumn(contactsBoard.columns, ['last_contacted', 'last_activity'], 'date')
+      : undefined;
     if (contactsBoard && lastColumn) {
       const writable = await requireBoard(ctx, contactsBoard.row.id, 'write').then(
         () => true,

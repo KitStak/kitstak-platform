@@ -13,10 +13,18 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown } from 'lucide-react';
-import { CountBadge, DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger, MenuItemBody, cn } from '@/components/ui';
+import {
+  CountBadge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  MenuItemBody,
+  cn,
+} from '@/components/ui';
 import { navMatches, type NavEntry } from '@/lib/nav';
 import { NAV_ICONS } from './nav-icons';
-import { badgeFor, badgeLabel, useNavGroups } from './nav-model';
+import { badgeFor, badgeWords, useNavGroups } from './nav-model';
 
 // Never below 13px: people read these all day. Room is made with tighter padding, not smaller type.
 const triggerClass = [
@@ -39,11 +47,20 @@ function ActiveUnderline({ show }: { readonly show: boolean }) {
   );
 }
 
-function BarLink({ entry, badge, active, parked }: { readonly entry: NavEntry; readonly badge: number; readonly active: boolean; readonly parked: boolean }) {
+function BarLink({
+  entry,
+  badge,
+  active,
+  parked,
+}: {
+  readonly entry: NavEntry;
+  readonly badge: number;
+  readonly active: boolean;
+  readonly parked: boolean;
+}) {
   return (
     <Link
       href={entry.href}
-      aria-label={badgeLabel(entry, badge)}
       aria-current={active ? 'page' : undefined}
       // A parked link (moved into More) stays in the layout only so its width can be measured.
       tabIndex={parked ? -1 : undefined}
@@ -51,32 +68,44 @@ function BarLink({ entry, badge, active, parked }: { readonly entry: NavEntry; r
       className={triggerClass}
     >
       {entry.label}
-      {badge > 0 ? <CountBadge count={badge} /> : null}
+      {badge > 0 ? <CountBadge count={badge} label={badgeWords(entry, badge)} /> : null}
       <ActiveUnderline show={active} />
     </Link>
   );
 }
 
-function MenuLink({ entry, badge, active }: { readonly entry: NavEntry; readonly badge: number; readonly active: boolean }) {
+function MenuLink({
+  entry,
+  badge,
+  active,
+}: {
+  readonly entry: NavEntry;
+  readonly badge: number;
+  readonly active: boolean;
+}) {
   const Icon = NAV_ICONS[entry.id];
   return (
     <Menu.Item asChild>
       <Link
         href={entry.href}
-        aria-label={badgeLabel(entry, badge)}
         aria-current={active ? 'page' : undefined}
         data-testid={`nav-${entry.id}`}
         className="ks-menu-item aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-primary-text [&[aria-current=page]>svg]:text-primary-text"
       >
         <MenuItemBody icon={<Icon aria-hidden />}>{entry.label}</MenuItemBody>
-        {badge > 0 ? <CountBadge count={badge} /> : null}
+        {badge > 0 ? <CountBadge count={badge} label={badgeWords(entry, badge)} /> : null}
       </Link>
     </Menu.Item>
   );
 }
 
 /** How many links fit in `available` px, keeping room for the More button whenever it is needed. */
-export function fitCount(widths: readonly number[], available: number, moreWidth: number, alwaysMore: boolean): number {
+export function fitCount(
+  widths: readonly number[],
+  available: number,
+  moreWidth: number,
+  alwaysMore: boolean,
+): number {
   const total = widths.reduce((sum, width) => sum + width, 0);
   if (total + (alwaysMore ? moreWidth : 0) <= available) return widths.length;
   let used = moreWidth;
@@ -111,7 +140,14 @@ export function TopNav() {
     const moreSlot = nav.querySelector<HTMLElement>('[data-nav-more]');
     const measure = (): void => {
       if (nav.clientWidth === 0) return; // hidden below lg
-      setFits(fitCount(links.map((link) => link.offsetWidth), nav.clientWidth, moreSlot?.offsetWidth ?? 0, hasMoreGroup));
+      setFits(
+        fitCount(
+          links.map((link) => link.offsetWidth),
+          nav.clientWidth,
+          moreSlot?.offsetWidth ?? 0,
+          hasMoreGroup,
+        ),
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -127,30 +163,63 @@ export function TopNav() {
 
   if (mainCount === 0 && !hasMoreGroup) return null;
   return (
-    <nav ref={navRef} aria-label="Main" data-testid="top-nav" className="relative hidden h-full min-w-0 flex-1 overflow-hidden lg:block">
+    <nav
+      ref={navRef}
+      aria-label="Main"
+      data-testid="top-nav"
+      className="relative hidden h-full min-w-0 flex-1 overflow-hidden lg:block"
+    >
       <ul className="flex h-full items-center">
         {main.map((entry, index) => {
           const parked = index >= visible;
           return (
-            <li key={entry.id} data-nav-slot="" aria-hidden={parked || undefined} className={cn('shrink-0', parked && 'invisible absolute top-0 left-0')}>
-              <BarLink entry={entry} badge={badgeFor(entry, badges)} active={navMatches(entry, pathname)} parked={parked} />
+            <li
+              key={entry.id}
+              data-nav-slot=""
+              aria-hidden={parked || undefined}
+              className={cn('shrink-0', parked && 'invisible absolute top-0 left-0')}
+            >
+              <BarLink
+                entry={entry}
+                badge={badgeFor(entry, badges)}
+                active={navMatches(entry, pathname)}
+                parked={parked}
+              />
             </li>
           );
         })}
         <li data-nav-more="" className={cn('shrink-0', !showMore && 'invisible absolute top-0 left-0')}>
           <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger data-testid="nav-more" data-active={moreActive ? 'true' : undefined} tabIndex={showMore ? undefined : -1} className={triggerClass}>
+            <DropdownMenuTrigger
+              data-testid="nav-more"
+              data-active={moreActive ? 'true' : undefined}
+              tabIndex={showMore ? undefined : -1}
+              className={triggerClass}
+            >
               More
-              <ChevronDown aria-hidden className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180" />
+              <ChevronDown
+                aria-hidden
+                className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180"
+              />
               <ActiveUnderline show={moreActive} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={2} className="w-60" data-testid="nav-more-menu">
               {overflow.map((entry) => (
-                <MenuLink key={entry.id} entry={entry} badge={badgeFor(entry, badges)} active={navMatches(entry, pathname)} />
+                <MenuLink
+                  key={entry.id}
+                  entry={entry}
+                  badge={badgeFor(entry, badges)}
+                  active={navMatches(entry, pathname)}
+                />
               ))}
               {overflow.length > 0 && hasMoreGroup ? <DropdownMenuSeparator /> : null}
               {more.map((entry) => (
-                <MenuLink key={entry.id} entry={entry} badge={badgeFor(entry, badges)} active={navMatches(entry, pathname)} />
+                <MenuLink
+                  key={entry.id}
+                  entry={entry}
+                  badge={badgeFor(entry, badges)}
+                  active={navMatches(entry, pathname)}
+                />
               ))}
             </DropdownMenuContent>
           </DropdownMenu>

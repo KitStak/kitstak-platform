@@ -89,7 +89,10 @@ function AppsStep({
     <div className="flex flex-col gap-4">
       <ul className="grid gap-3 sm:grid-cols-2" aria-label="Your apps">
         {/* The apps the team has come first. */}
-        {[...SETUP_PRODUCTS.filter((product) => chosen.has(product)), ...SETUP_PRODUCTS.filter((product) => !chosen.has(product))].map((product) => {
+        {[
+          ...SETUP_PRODUCTS.filter((product) => chosen.has(product)),
+          ...SETUP_PRODUCTS.filter((product) => !chosen.has(product)),
+        ].map((product) => {
           const on = chosen.has(product);
           const pricing = CATALOG.products[product];
           return (
@@ -97,7 +100,9 @@ function AppsStep({
               key={product}
               className={cn(
                 'flex items-start gap-3 rounded-xl border p-4',
-                on ? 'border-border-default bg-panel shadow-xs' : 'border-dashed border-border-default bg-transparent',
+                on
+                  ? 'border-border-default bg-panel shadow-xs'
+                  : 'border-dashed border-border-default bg-transparent',
               )}
             >
               <span
@@ -109,7 +114,9 @@ function AppsStep({
                 <AppIcon app={product} size={28} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className={cn('text-sm font-semibold', on ? 'text-fg' : 'text-fg-muted')}>{pricing.name}</p>
+                <p className={cn('text-sm font-semibold', on ? 'text-fg' : 'text-fg-muted')}>
+                  {pricing.name}
+                </p>
                 <p className="mt-0.5 text-xs leading-4 text-fg-muted">{pricing.tagline}</p>
                 <p
                   className={cn(
@@ -139,7 +146,15 @@ function AppsStep({
   );
 }
 
-export function WelcomeWizard({ firstName, orgName, products, billing, trialEndsOn, prefill, answersSaved = false }: WelcomeWizardProps) {
+export function WelcomeWizard({
+  firstName,
+  orgName,
+  products,
+  billing,
+  trialEndsOn,
+  prefill,
+  answersSaved = false,
+}: WelcomeWizardProps) {
   const router = useRouter();
   const prefilled =
     prefill.businessType !== undefined && prefill.teamSize !== undefined && prefill.startMode !== undefined;
@@ -295,7 +310,9 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-8">
       <header className="flex flex-col gap-6">
         <div className="flex items-center justify-between">
-          <p className="text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase">Welcome to KitStak</p>
+          <p className="text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase">
+            Welcome to KitStak
+          </p>
           <button
             type="button"
             onClick={() => void skip()}
@@ -416,8 +433,12 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
               <p className="text-sm font-semibold text-fg">First steps for {orgName}</p>
               {/* The same count and minutes the launcher shows next. */}
               <p className="text-xs text-fg-muted tabular-nums" data-testid="welcome-plan-summary">
-                {planSummary.doneCount - (profileSaved ? 0 : planSteps.filter((planStep) => planStep.key === 'profile' && planStep.status === 'done').length)} of{' '}
-                {planSummary.totalCount} done · about {planMinutes} min left
+                {planSummary.doneCount -
+                  (profileSaved
+                    ? 0
+                    : planSteps.filter((planStep) => planStep.key === 'profile' && planStep.status === 'done')
+                        .length)}{' '}
+                of {planSummary.totalCount} done · about {planMinutes} min left
               </p>
             </div>
             {planSteps.length > 0 ? (
@@ -427,7 +448,12 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
                   const saving = planStep.key === 'profile' && planStep.status === 'done' && !profileSaved;
                   const done = planStep.status === 'done' && !saving;
                   return (
-                    <li key={planStep.key} data-step={planStep.key} data-state={done ? 'done' : saving ? 'saving' : 'open'} className="flex items-center gap-3 px-5 py-3">
+                    <li
+                      key={planStep.key}
+                      data-step={planStep.key}
+                      data-state={done ? 'done' : saving ? 'saving' : 'open'}
+                      className="flex items-center gap-3 px-5 py-3"
+                    >
                       {done ? (
                         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success text-fg-inverse">
                           <Check aria-hidden className="size-3.5" strokeWidth={3} />
@@ -438,10 +464,19 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className={cn('text-sm font-medium', done ? 'text-fg-muted' : 'text-fg')}>{planStep.title}</p>
-                        {done || saving ? null : <p className="mt-0.5 text-xs text-fg-muted">{planStep.description}</p>}
+                        <p className={cn('text-sm font-medium', done ? 'text-fg-muted' : 'text-fg')}>
+                          {planStep.title}
+                        </p>
+                        {done || saving ? null : (
+                          <p className="mt-0.5 text-xs text-fg-muted">{planStep.description}</p>
+                        )}
                       </div>
-                      <span className={cn('shrink-0 text-2xs tabular-nums', done ? 'font-medium text-success-text' : 'text-fg-muted')}>
+                      <span
+                        className={cn(
+                          'shrink-0 text-2xs tabular-nums',
+                          done ? 'font-medium text-success-text' : 'text-fg-muted',
+                        )}
+                      >
                         {done ? 'Done' : saving ? 'Saving' : `${planStep.minutes} min`}
                       </span>
                     </li>
@@ -462,7 +497,10 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-danger/45 bg-danger-subtle px-4 py-3 text-sm text-danger-text">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/45 bg-danger-subtle px-4 py-3 text-sm text-danger-text"
+        >
           {error}
         </p>
       ) : null}

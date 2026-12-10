@@ -63,7 +63,7 @@ interface WithBucket {
 /** Stable re-rank: same pack type first, then higher pack type; ties keep the order-by ranking. */
 export async function rankByPackType<C extends WithBucket>(
   tx: Tx,
-  line: OrderLineRow,
+  line: Pick<OrderLineRow, 'productId' | 'packType'>,
   ranked: readonly C[],
   prefs: AllocationPreferences,
 ): Promise<C[]> {
@@ -106,7 +106,7 @@ export interface FullLpSlice<C> {
  */
 export async function planFullLps<C extends WithBucket>(
   tx: Tx,
-  line: OrderLineRow,
+  line: Pick<OrderLineRow, 'productId'>,
   ranked: readonly C[],
   need: number,
   used: ReadonlyMap<string, number>,

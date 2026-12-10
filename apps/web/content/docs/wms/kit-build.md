@@ -15,15 +15,15 @@ order: 20
 
 ## When Create kit is available
 
-| Situation | Message |
-| --- | --- |
-| The work order is completed | This work order is already completed |
-| The work order is cancelled | Cancelled work orders can't build kits |
-| The work order is in Shortage | Components are short; allocate them first |
-| With picking, still Open | Run Picking/Job Operations first to allocate the components |
-| With picking, picks not finished | Components not yet picked to kitting area, with the count picked |
-| Every kit is built | Every requested kit is built |
-| A source is locked by a count plan | Finish, update or cancel the count first |
+| Situation                          | Message                                                          |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| The work order is completed        | This work order is already completed                             |
+| The work order is cancelled        | Cancelled work orders can't build kits                           |
+| The work order is in Shortage      | Components are short; allocate them first                        |
+| With picking, still Open           | Run Picking/Job Operations first to allocate the components      |
+| With picking, picks not finished   | Components not yet picked to kitting area, with the count picked |
+| Every kit is built                 | Every requested kit is built                                     |
+| A source is locked by a count plan | Finish, update or cancel the count first                         |
 
 Select exactly one work order to build kits.
 
@@ -36,15 +36,15 @@ Select exactly one work order to build kits.
 5. On **Information**, fill in the fields below.
 6. On **Summary**, check the kit, quantity, target and lot, then select **Save**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Kit quantity** | How many kits to build now. At least 1, up to what is left. | Yes |
-| **Target location** | Where the finished kits go. | Yes |
-| **Target LP** | An LP to receive the kits into. | No |
-| **Lot number** | The kit's lot. | When the kit tracks lots |
-| **Expiry date** | The kit's expiry date. | When the kit tracks expiry |
-| **Production date** | The kit's production date. | When the kit tracks production date |
-| **Actual start** and **Actual finish** | Stamped on the work order. Finish must be after start. | No |
+| Field                                  | What it does                                                | Required                            |
+| -------------------------------------- | ----------------------------------------------------------- | ----------------------------------- |
+| **Kit quantity**                       | How many kits to build now. At least 1, up to what is left. | Yes                                 |
+| **Target location**                    | Where the finished kits go.                                 | Yes                                 |
+| **Target LP**                          | An LP to receive the kits into.                             | No                                  |
+| **Lot number**                         | The kit's lot.                                              | When the kit tracks lots            |
+| **Expiry date**                        | The kit's expiry date.                                      | When the kit tracks expiry          |
+| **Production date**                    | The kit's production date.                                  | When the kit tracks production date |
+| **Actual start** and **Actual finish** | Stamped on the work order. Finish must be after start.      | No                                  |
 
 ## Partial builds
 

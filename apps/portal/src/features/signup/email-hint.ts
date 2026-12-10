@@ -30,18 +30,37 @@ const KNOWN_HOSTS: readonly string[] = [
 ];
 
 /** Endings typed by a finger that slipped on ".com". ".co" is a real ending and is left alone. */
-const COM_SLIPS: readonly string[] = ['con', 'cmo', 'ocm', 'vom', 'xom', 'comm', 'coom', 'cim', 'cpm', 'cm', 'om'];
+const COM_SLIPS: readonly string[] = [
+  'con',
+  'cmo',
+  'ocm',
+  'vom',
+  'xom',
+  'comm',
+  'coom',
+  'cim',
+  'cpm',
+  'cm',
+  'om',
+];
 
 /** Steps between two words: one wrong, missing or extra letter is 1, two swapped neighbors is 1. */
 function distance(a: string, b: string): number {
   const rows = a.length + 1;
   const cols = b.length + 1;
-  const table: number[][] = Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => (row === 0 ? col : col === 0 ? row : 0)));
+  const table: number[][] = Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: cols }, (_, col) => (row === 0 ? col : col === 0 ? row : 0)),
+  );
   for (let row = 1; row < rows; row += 1) {
     for (let col = 1; col < cols; col += 1) {
       const cost = a[row - 1] === b[col - 1] ? 0 : 1;
-      let best = Math.min(table[row - 1]![col]! + 1, table[row]![col - 1]! + 1, table[row - 1]![col - 1]! + cost);
-      if (row > 1 && col > 1 && a[row - 1] === b[col - 2] && a[row - 2] === b[col - 1]) best = Math.min(best, table[row - 2]![col - 2]! + 1);
+      let best = Math.min(
+        table[row - 1]![col]! + 1,
+        table[row]![col - 1]! + 1,
+        table[row - 1]![col - 1]! + cost,
+      );
+      if (row > 1 && col > 1 && a[row - 1] === b[col - 2] && a[row - 2] === b[col - 1])
+        best = Math.min(best, table[row - 2]![col - 2]! + 1);
       table[row]![col] = best;
     }
   }

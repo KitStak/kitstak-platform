@@ -93,6 +93,10 @@ export const shipmentOrders = wmsSchema.table(
     totalShippingCost: doublePrecision('total_shipping_cost').notNull().default(0),
     rate: doublePrecision('rate').notNull().default(0),
     discount: doublePrecision('discount').notNull().default(0),
+    /** What the customer paid for shipping on the store order (F-50); not the carrier cost. */
+    shippingPaid: doublePrecision('shipping_paid').notNull().default(0),
+    /** Tax the customer paid on the store order (F-50). */
+    taxAmount: doublePrecision('tax_amount').notNull().default(0),
     reasonForExport: text('reason_for_export', { enum: EXPORT_REASONS }),
     returnAddressId: text('return_address_id'),
     returnCarrierServiceId: text('return_carrier_service_id'),
@@ -176,13 +180,22 @@ export const orderLines = wmsSchema.table(
     lineNote1: text('line_note1'),
     lineNote2: text('line_note2'),
     lineNote3: text('line_note3'),
+    /** Set on a component line exploded from a Kit to Order line: the kit product. */
     kitProductId: text('kit_product_id'),
+    /** The Kit to Order line this component line was exploded from (tenant migration 0004). */
+    kitParentLineId: text('kit_parent_line_id'),
+    /** Units of this component in one kit, so the kit line's progress is derived from it. */
+    kitComponentQty: integer('kit_component_qty'),
     originalOrderCode: text('original_order_code'),
     storeUpdateNotes: text('store_update_notes'),
     isStoreUpdated: bool('is_store_updated').notNull().default(false),
     ...stamps(),
   },
-  (t) => [index('order_lines_order_idx').on(t.orderId), index('order_lines_product_idx').on(t.productId)],
+  (t) => [
+    index('order_lines_order_idx').on(t.orderId),
+    index('order_lines_product_idx').on(t.productId),
+    index('order_lines_kit_parent_idx').on(t.kitParentLineId),
+  ],
 );
 
 export const orderLineShortages = wmsSchema.table(

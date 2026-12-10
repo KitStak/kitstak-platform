@@ -222,9 +222,8 @@ export function PoListPage() {
         : prev,
     );
   }, [g.rows]);
-  const selected = g.selectedIds
-    .map((id) => g.rows.find((r) => r.id === id) ?? seen.get(id))
-    .filter((r): r is PoRow => Boolean(r));
+  // Includes every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const codeOf = (id: string) =>
     seen.get(id)?.code ?? g.rows.find((r) => r.id === id)?.code ?? 'selected order';
 

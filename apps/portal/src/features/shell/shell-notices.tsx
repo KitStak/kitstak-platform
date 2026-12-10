@@ -20,7 +20,8 @@ function localHref(href: string, portalUrl: string): string {
 }
 
 /** Lines the shared banner up with the Portal's centered 1120 px page column. */
-const BANNER_COLUMN = '[--ks-planbanner-max-width:1120px] [--ks-planbanner-pad-x:16px] sm:[--ks-planbanner-pad-x:24px]';
+const BANNER_COLUMN =
+  '[--ks-planbanner-max-width:1120px] [--ks-planbanner-pad-x:16px] sm:[--ks-planbanner-pad-x:24px]';
 
 export async function ShellNotices() {
   const context = await getBillingContext();
@@ -39,7 +40,12 @@ export async function ShellNotices() {
     appsOpen: isDevAllowAll(),
   });
   const plan: PlanNotice | null = found
-    ? { ...found, action: found.action ? { label: found.action.label, href: localHref(found.action.href, rt.portalUrl) } : null }
+    ? {
+        ...found,
+        action: found.action
+          ? { label: found.action.label, href: localHref(found.action.href, rt.portalUrl) }
+          : null,
+      }
     : null;
   if (!testMode && !plan && emailVerified) return null;
   const urgent = plan !== null && plan.tone !== 'info';
@@ -48,7 +54,13 @@ export async function ShellNotices() {
     <div data-testid="shell-notices">
       {testMode ? (
         <PortalNoticeBar
-          notice={{ kind: 'test_mode', tone: 'test', text: 'Test mode. No real money moves.', action: null, testId: 'test-mode-label' }}
+          notice={{
+            kind: 'test_mode',
+            tone: 'test',
+            text: 'Test mode. No real money moves.',
+            action: null,
+            testId: 'test-mode-label',
+          }}
         />
       ) : null}
       {showVerify ? (

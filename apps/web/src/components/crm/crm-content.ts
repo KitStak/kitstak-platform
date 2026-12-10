@@ -7,7 +7,37 @@ import type { FaqItem } from '../product/cta';
 import type { IntegrationGroup } from '../product/integrations';
 import type { HeroFact } from '../product/product-hero';
 import type { SubNavSection } from '../product/sub-nav';
-import { COLUMN_TYPES } from './crm-static-visuals';
+
+/** The 27 column types in the CRM. `calc` marks the ones the board fills in for you. */
+export const COLUMN_TYPES: readonly { readonly name: string; readonly calc?: true }[] = [
+  { name: 'Name' },
+  { name: 'Text' },
+  { name: 'Long text' },
+  { name: 'Status' },
+  { name: 'People' },
+  { name: 'Date' },
+  { name: 'Timeline' },
+  { name: 'Numbers' },
+  { name: 'Currency' },
+  { name: 'Email' },
+  { name: 'Phone' },
+  { name: 'Link' },
+  { name: 'Dropdown' },
+  { name: 'Tags' },
+  { name: 'Checkbox' },
+  { name: 'Rating' },
+  { name: 'Files' },
+  { name: 'Location' },
+  { name: 'Country' },
+  { name: 'Connect boards' },
+  { name: 'Progress', calc: true },
+  { name: 'Mirror', calc: true },
+  { name: 'Formula', calc: true },
+  { name: 'Last updated', calc: true },
+  { name: 'Creation log', calc: true },
+  { name: 'Item ID', calc: true },
+  { name: 'Button', calc: true },
+];
 
 export const BOARD_VIEWS: readonly string[] = [
   'Table',
@@ -76,7 +106,10 @@ export const HERO_FACTS: readonly HeroFact[] = [
 ];
 
 export const BOARD_FEATURES: readonly Feature[] = [
-  { name: 'Eight views, one set of records', note: `${BOARD_VIEWS.join(', ')}. Switch the view; the items stay put.` },
+  {
+    name: 'Eight views of the same deals',
+    note: `${BOARD_VIEWS.join(', ')}. Switch the view; the items stay put.`,
+  },
   { name: 'Groups and subitems', note: 'Break a board into stages or quarters, and a deal into its tasks.' },
   { name: 'Connected boards', note: 'Link a deal to its account and mirror the fields you need across.' },
   { name: 'Formulas and rollups', note: 'Progress, formula and mirror columns do the arithmetic for you.' },
@@ -88,8 +121,11 @@ export const SALES_FEATURES: readonly Feature[] = [
   { name: 'Pipeline', note: 'A funnel by stage and a forecast, built from your deals board.' },
   { name: 'Leads', note: 'Qualify a lead, then convert it into a deal in one step.' },
   { name: 'Accounts and contacts', note: 'A 360° page for each one: deals, people, activity and files.' },
-  { name: 'Activities', note: 'Log calls, meetings and follow-ups against the record they belong to.' },
-  { name: 'Duplicates', note: 'Find records that are the same customer and merge them.' },
+  {
+    name: 'Activities',
+    note: 'Log calls, meetings and follow-ups against the deal or contact they belong to.',
+  },
+  { name: 'Duplicates', note: 'Find entries that are the same customer and merge them.' },
   { name: 'Renewals and onboarding', note: 'Boards for what happens after the deal is won.' },
 ];
 
@@ -103,12 +139,18 @@ export const AUTOMATION_FEATURES: readonly Feature[] = [
     name: 'Nine actions',
     note: 'Notify, post an update, set a status or date, assign, clear, move, archive or create an item.',
   },
-  { name: 'Recipe gallery', note: 'Start from recipes for deals won and lost, close dates, due dates and more.' },
+  {
+    name: 'Recipe gallery',
+    note: 'Start from recipes for deals won and lost, close dates, due dates and more.',
+  },
   { name: 'Test runs and history', note: 'Try a recipe before turning it on, and see every run after.' },
 ];
 
 export const DASHBOARD_FEATURES: readonly Feature[] = [
-  { name: `${DASHBOARD_WIDGETS.length} widgets`, note: `${DASHBOARD_WIDGETS.slice(0, 8).join(', ')} and more.` },
+  {
+    name: `${DASHBOARD_WIDGETS.length} widgets`,
+    note: `${DASHBOARD_WIDGETS.slice(0, 8).join(', ')} and more.`,
+  },
   { name: 'Across boards', note: 'Roll several boards up into the numbers your team reviews each week.' },
   { name: 'Live', note: 'Numbers move as the work does. No refresh, no export to check.' },
   { name: 'Filters and export', note: 'Narrow to a person or a period, and take the data with you.' },
@@ -123,8 +165,14 @@ export const WORK_FEATURES: readonly Feature[] = [
 ];
 
 export const START_TILES: readonly Feature[] = [
-  { name: 'CRM suite', note: 'One click builds Leads, Deals, Accounts, Contacts and Activities, linked, with a sales dashboard.' },
-  { name: `${TEMPLATES.length} templates`, note: 'Sales, marketing, customer success, projects, operations and HR.' },
+  {
+    name: 'CRM suite',
+    note: 'One click builds Leads, Deals, Accounts, Contacts and Activities, linked, with a sales dashboard.',
+  },
+  {
+    name: `${TEMPLATES.length} templates`,
+    note: 'Sales, marketing, customer success, projects, operations and HR.',
+  },
   { name: 'Import a spreadsheet', note: 'CSV, TSV, TXT or XLSX. Upload, map the columns, review, done.' },
   { name: 'Export any time', note: 'Take a board out as CSV or XLSX. Your data is yours.' },
 ];
@@ -169,7 +217,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Does it sync our email?',
     answer:
-      'Not today. The CRM keeps the record of the relationship: deals, activities, updates and files. Notifications reach people in the app, and webhooks can pass events to the tools you already use.',
+      'Not today. The CRM keeps the history of the relationship: deals, activities, updates and files. Notifications reach people in the app, and webhooks can pass events to the tools you already use.',
   },
   {
     question: 'How does it connect to other tools?',

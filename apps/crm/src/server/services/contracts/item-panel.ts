@@ -36,5 +36,8 @@ export function applySubscriberChange(
     removed.add(id);
     added.delete(id);
   }
-  return { added: [...added].slice(0, MAX_EXPLICIT_SUBSCRIBERS), removed: [...removed].slice(0, MAX_EXPLICIT_SUBSCRIBERS) };
+  return {
+    added: [...added].slice(0, MAX_EXPLICIT_SUBSCRIBERS),
+    removed: [...removed].slice(0, MAX_EXPLICIT_SUBSCRIBERS),
+  };
 }

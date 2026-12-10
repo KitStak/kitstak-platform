@@ -4,6 +4,7 @@
  * graph does not crash; real use fails fast listing every invalid variable.
  */
 import { z } from 'zod';
+import { defaultAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
   .string()
@@ -35,12 +36,14 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   TRUSTED_ORIGINS: commaList,
   /** Launcher tile targets (BLUEPRINT.md §6). Absolute origins of the sibling apps. */
-  NEXT_PUBLIC_CRM_URL: z.url().default('http://localhost:3100'),
-  NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
-  NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
-  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
+  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
+  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
+  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
+  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  /** KitStak Crew origin (launcher tile, palette entry and guide steps; docs/crew/SPEC.md 8.7). */
+  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
+  /** KitStak Ledger origin (launcher tile, money tiles and guide steps; docs/ledger/SPEC.md 9.7). */
+  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
   /**
    * Cookie domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev:
    * localhost ports already share host-only `kitstak.*` cookies (BLUEPRINT.md §1.2).
@@ -111,7 +114,9 @@ const envSchema = z.object({
   // The marketing site ("Talk to us", Terms, Privacy, pricing). With no value set, local dev uses the
   // local site on port 3600 (docs/billing/DEV.md), so those links never leave the machine. Production
   // uses the real site.
-  NEXT_PUBLIC_SITE_URL: z.url().default(process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600'),
+  NEXT_PUBLIC_SITE_URL: z
+    .url()
+    .default(process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600'),
   /** Legal links on the signup and sign in screens. Default: the Terms and Privacy pages of the marketing site. */
   NEXT_PUBLIC_TERMS_URL: z.url().optional(),
   NEXT_PUBLIC_PRIVACY_URL: z.url().optional(),

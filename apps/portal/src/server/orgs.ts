@@ -21,6 +21,11 @@ export interface OrgSummary {
   readonly logo: string | null;
   /** First role string of the caller's membership ('owner' | 'admin' | 'member' | ...). */
   readonly role: string;
+  /**
+   * The whole `core.member.role` string, a comma list ('warehouse,billing'). Read it for a rule that
+   * depends on every role the person holds, such as `isWarehouseOnlyRole` in @kitstak/auth.
+   */
+  readonly roleString: string;
 }
 
 /** Every organization the user is an active member of, alphabetically. */
@@ -39,7 +44,7 @@ export async function listUserOrgs(userId: string): Promise<OrgSummary[]> {
     .orderBy(asc(organization.name));
   return rows
     .filter((row) => !row.role.startsWith(DEACTIVATED_PREFIX))
-    .map((row) => ({ ...row, role: row.role.split(',')[0]?.trim() || 'member' }));
+    .map((row) => ({ ...row, role: row.role.split(',')[0]?.trim() || 'member', roleString: row.role }));
 }
 
 export interface OrgOwner {
@@ -61,8 +66,7 @@ export async function getOrgOwner(orgId: string): Promise<OrgOwner | null> {
     .orderBy(asc(member.createdAt));
   const owner = rows.find(
     (row) =>
-      !row.role.startsWith(DEACTIVATED_PREFIX) &&
-      row.role.split(',').some((part) => part.trim() === 'owner'),
+      !row.role.startsWith(DEACTIVATED_PREFIX) && row.role.split(',').some((part) => part.trim() === 'owner'),
   );
   return owner ? { name: owner.name, email: owner.email } : null;
 }

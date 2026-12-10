@@ -9,7 +9,14 @@ import type { InitialShellContext } from '@/lib/context-label';
 import { getAppDb, getPlatformDb, type AppDb } from '@/server/api/db';
 import { getAuthContext } from '@/server/auth/context';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
-import { getPlanView, warehouseLimitNotice, wmsPlanLink, type WarehouseLimitNotice } from '@/server/auth/plan';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
+import {
+  getPlanView,
+  memberRole,
+  warehouseLimitNotice,
+  wmsPlanLink,
+  type WarehouseLimitNotice,
+} from '@/server/auth/plan';
 import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import { accessibleWmsOrgs } from '@/server/auth/session-store';
 import { getPasswordPolicy, isPasswordExpired } from '@/server/auth/password-policy';
@@ -41,7 +48,14 @@ export interface ShellProps {
   /** Custom Branding: CSS re-pointing the primary tokens at the brand accent (null = default theme). */
   readonly brandCss?: string | null;
   /** KitStak module unlock state for the request's org (shared app switcher). */
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
+  readonly entitledApps?: {
+    readonly crm: boolean;
+    readonly wms: boolean;
+    readonly projects: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   /** The organization whose warehouse is open, and every org warehouse the user can switch to. */
   readonly org?: { readonly id: string; readonly name: string };
   readonly orgs?: readonly { readonly id: string; readonly name: string }[];
@@ -62,14 +76,24 @@ export interface ShellPlan {
   readonly addHrefs: Readonly<Record<ProductId, string>>;
   /** Set when the plan has no room for one more warehouse: the sentence with the price, and the link. */
   readonly warehouseLimit: WarehouseLimitNotice | null;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
 }
 
 /** Sibling modules the org holds (allow-all outside production, like the WMS gate). */
 async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+  if (entitlementsAllowAll())
+    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
   try {
-    const check = (module: 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
-    const [crm, projects, pulse, crew, ledger] = await Promise.all([check('crm'), check('projects'), check('pulse'), check('crew'), check('ledger')]);
+    const check = (module: 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger') =>
+      hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
+    const [crm, projects, pulse, crew, ledger] = await Promise.all([
+      check('crm'),
+      check('projects'),
+      check('pulse'),
+      check('crew'),
+      check('ledger'),
+    ]);
     return { crm, wms: true, projects, pulse, crew, ledger };
   } catch {
     return { crm: false, wms: true, projects: false, pulse: false, crew: false, ledger: false };
@@ -120,9 +144,13 @@ export async function loadShellProps(): Promise<ShellProps | null> {
   // signed-in users land on the lock screen instead of the shell. A view only org (trial over,
   // payment late, paused, plan ended) still opens the shell, with the banner on top; the API
   // refuses every change. Dev/test default to allow-all.
-  const planView = await getPlanView(platformDb, { orgId: auth.user.orgId, userId: auth.user.id });
+  const role = await memberRole(platformDb, auth.user.orgId, auth.user.id);
+  const planView = await getPlanView(platformDb, { orgId: auth.user.orgId, userId: auth.user.id, role });
   if (planView.access === 'locked') redirect('/locked');
-  const orgs = (await accessibleWmsOrgs(platformDb, auth.user.id)).map((o) => ({ id: o.orgId, name: o.name }));
+  const orgs = (await accessibleWmsOrgs(platformDb, auth.user.id)).map((o) => ({
+    id: o.orgId,
+    name: o.name,
+  }));
   const initialContext = await loadInitialShellContext(db, auth);
   return {
     user,
@@ -147,7 +175,10 @@ export async function loadShellProps(): Promise<ShellProps | null> {
         crew: wmsPlanLink({ to: 'add', product: 'crew' }),
         ledger: wmsPlanLink({ to: 'add', product: 'ledger' }),
       },
-      warehouseLimit: planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
+      warehouseLimit:
+        planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
+      // Floor staff with the warehouse only role: the switcher offers the WMS and Crew, nothing else.
+      warehouseOnly: isWarehouseOnlyRole(role),
     },
   };
 }

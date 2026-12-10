@@ -15,9 +15,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { isUuid, isoTimestampOf, pgErrorOf, queryFirst, queryRows, type Executor } from './programs/executor';
-import { API_TOKEN_APPS, API_TOKEN_SCOPES, type ApiTokenApp, type ApiTokenScope } from './schema/core/api-tokens';
+import {
+  API_TOKEN_APPS,
+  API_TOKEN_SCOPES,
+  type ApiTokenApp,
+  type ApiTokenScope,
+} from './schema/core/api-tokens';
 
-export { API_TOKEN_APPS, API_TOKEN_SCOPES, type ApiTokenApp, type ApiTokenScope } from './schema/core/api-tokens';
+export {
+  API_TOKEN_APPS,
+  API_TOKEN_SCOPES,
+  type ApiTokenApp,
+  type ApiTokenScope,
+} from './schema/core/api-tokens';
 export type { Executor } from './programs/executor';
 
 export const API_TOKEN_PREFIX = 'ks_pat_';
@@ -108,11 +118,13 @@ export function parseApiTokenBearer(header: string | null | undefined): string |
 export function normalizeScopes(input: readonly string[]): ApiTokenScope[] {
   const known = new Set<string>(API_TOKEN_SCOPES);
   const unknown = input.filter((scope) => !known.has(scope));
-  if (unknown.length > 0) throw new ApiTokenError('INVALID', `These are not token scopes: ${unknown.join(', ')}.`, 'scopes');
+  if (unknown.length > 0)
+    throw new ApiTokenError('INVALID', `These are not token scopes: ${unknown.join(', ')}.`, 'scopes');
   const wanted = new Set(input);
   for (const app of API_TOKEN_APPS) if (wanted.has(`${app}:write`)) wanted.add(`${app}:read`);
   const scopes = API_TOKEN_SCOPES.filter((scope) => wanted.has(scope));
-  if (scopes.length === 0) throw new ApiTokenError('INVALID', 'Pick at least one app for the token.', 'scopes');
+  if (scopes.length === 0)
+    throw new ApiTokenError('INVALID', 'Pick at least one app for the token.', 'scopes');
   return scopes;
 }
 
@@ -135,7 +147,10 @@ export function tokenNameIssue(name: string): string | null {
   return null;
 }
 
-export function tokenState(token: { readonly expiresAt: Date | string; readonly revokedAt: Date | string | null }, now: Date = new Date()): ApiTokenState {
+export function tokenState(
+  token: { readonly expiresAt: Date | string; readonly revokedAt: Date | string | null },
+  now: Date = new Date(),
+): ApiTokenState {
   if (token.revokedAt) return 'revoked';
   const expires = token.expiresAt instanceof Date ? token.expiresAt.getTime() : Date.parse(token.expiresAt);
   return expires <= now.getTime() ? 'expired' : 'active';
@@ -158,7 +173,12 @@ interface TokenRow {
 
 /** node-postgres returns text[] as an array; some drivers return the `{a,b}` literal. */
 function scopesOf(value: string[] | string): ApiTokenScope[] {
-  const list = Array.isArray(value) ? value : value.replace(/^\{|\}$/g, '').split(',').filter((part) => part !== '');
+  const list = Array.isArray(value)
+    ? value
+    : value
+        .replace(/^\{|\}$/g, '')
+        .split(',')
+        .filter((part) => part !== '');
   const known = new Set<string>(API_TOKEN_SCOPES);
   return list.filter((scope): scope is ApiTokenScope => known.has(scope));
 }
@@ -205,9 +225,17 @@ async function isActiveMember(db: Executor, orgId: string, userId: string): Prom
  */
 export async function createApiToken(
   db: Executor,
-  input: { readonly orgId: string; readonly userId: string; readonly name: string; readonly scopes: readonly string[]; readonly days: number; readonly now?: Date },
+  input: {
+    readonly orgId: string;
+    readonly userId: string;
+    readonly name: string;
+    readonly scopes: readonly string[];
+    readonly days: number;
+    readonly now?: Date;
+  },
 ): Promise<{ readonly token: string; readonly record: ApiTokenSummary }> {
-  if (!isUuid(input.orgId) || !isUuid(input.userId)) throw new ApiTokenError('INVALID', 'The organization or person is not valid.');
+  if (!isUuid(input.orgId) || !isUuid(input.userId))
+    throw new ApiTokenError('INVALID', 'The organization or person is not valid.');
   const nameIssue = tokenNameIssue(input.name);
   if (nameIssue) throw new ApiTokenError('INVALID', nameIssue, 'name');
   const scopes = normalizeScopes(input.scopes);
@@ -222,8 +250,8 @@ export async function createApiToken(
   let inserted: Omit<TokenRow, 'owner_name'> | undefined;
   try {
     inserted = await queryFirst<Omit<TokenRow, 'owner_name'>>(
-    db,
-    sql`INSERT INTO core.api_tokens (org_id, user_id, name, token_hash, token_prefix, scopes, expires_at, created_at)
+      db,
+      sql`INSERT INTO core.api_tokens (org_id, user_id, name, token_hash, token_prefix, scopes, expires_at, created_at)
         SELECT CAST(${input.orgId} AS uuid), CAST(${input.userId} AS uuid), ${input.name.trim()}, ${hashApiToken(token)}, ${tokenDisplayPrefix(token)},
                ${scopeArray}, CAST(${expiresAt.toISOString()} AS timestamptz), CAST(${now.toISOString()} AS timestamptz)
         WHERE EXISTS (
@@ -246,7 +274,13 @@ export async function createApiToken(
   }
   let ownerName: string | null = null;
   try {
-    ownerName = (await queryFirst<{ name: string }>(db, sql`SELECT name FROM core."user" WHERE id = CAST(${input.userId} AS uuid)`))?.name ?? null;
+    ownerName =
+      (
+        await queryFirst<{ name: string }>(
+          db,
+          sql`SELECT name FROM core."user" WHERE id = CAST(${input.userId} AS uuid)`,
+        )
+      )?.name ?? null;
   } catch {
     // Only the display name; the token itself is made and is returned below.
   }
@@ -254,13 +288,21 @@ export async function createApiToken(
 }
 
 function limitError(): ApiTokenError {
-  return new ApiTokenError('LIMIT', `You have ${API_TOKEN_MAX_ACTIVE} live tokens. Revoke one you no longer use first.`);
+  return new ApiTokenError(
+    'LIMIT',
+    `You have ${API_TOKEN_MAX_ACTIVE} live tokens. Revoke one you no longer use first.`,
+  );
 }
 
 /** A person's own tokens in the organization, newest first; every member's when `includeOthers`. */
 export async function listApiTokens(
   db: Executor,
-  input: { readonly orgId: string; readonly userId: string; readonly includeOthers: boolean; readonly now?: Date },
+  input: {
+    readonly orgId: string;
+    readonly userId: string;
+    readonly includeOthers: boolean;
+    readonly now?: Date;
+  },
 ): Promise<ApiTokenSummary[]> {
   if (!isUuid(input.orgId) || !isUuid(input.userId)) return [];
   const owner = input.includeOthers ? sql`true` : sql`t.user_id = CAST(${input.userId} AS uuid)`;
@@ -280,7 +322,12 @@ export async function listApiTokens(
  */
 export async function revokeApiToken(
   db: Executor,
-  input: { readonly orgId: string; readonly tokenId: string; readonly actorId: string; readonly actorIsManager: boolean },
+  input: {
+    readonly orgId: string;
+    readonly tokenId: string;
+    readonly actorId: string;
+    readonly actorIsManager: boolean;
+  },
 ): Promise<void> {
   const notFound = new ApiTokenError('NOT_FOUND', 'That token is not in this organization.');
   if (!isUuid(input.orgId) || !isUuid(input.tokenId) || !isUuid(input.actorId)) throw notFound;
@@ -324,8 +371,20 @@ async function findLiveToken(
   now: Date,
 ): Promise<{ readonly token: ResolvedApiToken; readonly lastUsedAt: unknown }> {
   const token = parseApiTokenBearer(authorization);
-  if (!token) throw new ApiTokenError('UNAUTHENTICATED', 'Send a KitStak API token as "Authorization: Bearer ks_pat_...".');
-  const row = await queryFirst<{ id: string; org_id: string; user_id: string; name: string; scopes: string[] | string; expires_at: unknown; last_used_at: unknown }>(
+  if (!token)
+    throw new ApiTokenError(
+      'UNAUTHENTICATED',
+      'Send a KitStak API token as "Authorization: Bearer ks_pat_...".',
+    );
+  const row = await queryFirst<{
+    id: string;
+    org_id: string;
+    user_id: string;
+    name: string;
+    scopes: string[] | string;
+    expires_at: unknown;
+    last_used_at: unknown;
+  }>(
     db,
     sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
         WHERE t.token_hash = ${hashApiToken(token)} AND t.revoked_at IS NULL AND t.expires_at > CAST(${now.toISOString()} AS timestamptz)
@@ -333,7 +392,8 @@ async function findLiveToken(
           AND NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = t.user_id)
         LIMIT 1`,
   );
-  if (!row) throw new ApiTokenError('UNAUTHENTICATED', 'This API token is not valid, was revoked or has expired.');
+  if (!row)
+    throw new ApiTokenError('UNAUTHENTICATED', 'This API token is not valid, was revoked or has expired.');
   return {
     token: {
       tokenId: row.id,
@@ -347,7 +407,13 @@ async function findLiveToken(
   };
 }
 
-const APP_LABEL: Readonly<Record<ApiTokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse', crew: 'Crew', ledger: 'Ledger' };
+const APP_LABEL: Readonly<Record<ApiTokenApp, string>> = {
+  crm: 'CRM',
+  projects: 'Projects',
+  pulse: 'Pulse',
+  crew: 'Crew',
+  ledger: 'Ledger',
+};
 
 /** Plain words for a token whose scopes do not cover the request. */
 export function scopeRefusal(app: ApiTokenApp, level: ApiTokenLevel): string {
@@ -365,7 +431,8 @@ export async function authenticateApiToken(
 ): Promise<ApiTokenPrincipal> {
   const now = options.now ?? new Date();
   const { token, lastUsedAt } = await findLiveToken(db, authorization, now);
-  if (!scopeAllows(token.scopes, options.app, options.level)) throw new ApiTokenError('FORBIDDEN', scopeRefusal(options.app, options.level));
+  if (!scopeAllows(token.scopes, options.app, options.level))
+    throw new ApiTokenError('FORBIDDEN', scopeRefusal(options.app, options.level));
   await touchLastUsed(db, token.tokenId, lastUsedAt, now);
   return { tokenId: token.tokenId, orgId: token.orgId, userId: token.userId, scopes: token.scopes };
 }
@@ -407,7 +474,8 @@ export async function recordApiTokenEvent(
     readonly target?: Readonly<Record<string, unknown>>;
   },
 ): Promise<void> {
-  if (!isUuid(input.tokenId) || !isUuid(input.orgId)) throw new ApiTokenError('NOT_FOUND', 'That token is not in this organization.');
+  if (!isUuid(input.tokenId) || !isUuid(input.orgId))
+    throw new ApiTokenError('NOT_FOUND', 'That token is not in this organization.');
   const targetText = JSON.stringify(input.target ?? {});
   const target = targetText.length > API_TOKEN_EVENT_TARGET_MAX ? '{"truncated":true}' : targetText;
   const errorCode = input.errorCode ? input.errorCode.slice(0, 80) : null;

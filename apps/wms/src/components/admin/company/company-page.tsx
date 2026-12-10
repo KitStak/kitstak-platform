@@ -291,7 +291,9 @@ function InfoSection({
           maxLength={60}
           disabled={!canEdit}
           info={
-            hasLegalName ? 'Short name used in the header and emails' : 'Used in the header, in emails and on documents'
+            hasLegalName
+              ? 'Short name used in the header and emails'
+              : 'Used in the header, in emails and on documents'
           }
         />
         {hasLegalName ? (

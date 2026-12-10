@@ -9,7 +9,9 @@ import {
   BILLING_POLICY,
   BUNDLE_OFF,
   CATALOG,
+  BUNDLE_RULE,
   TRIAL_DAYS,
+  WMS_TRIAL_DAYS,
   YEARLY_OFF,
   includedSeatsLabel,
   midMonthSeatExample,
@@ -18,13 +20,12 @@ import {
 } from '@/lib/pricing';
 
 export const HERO = {
-  kicker: 'Pricing',
   titleTop: 'Simple prices.',
   titleBottom: 'Pay only for the apps you use.',
-  lead: `Try every app free for ${TRIAL_DAYS} days. No card needed. Cancel any time.`,
+  lead: `Try every app free for ${TRIAL_DAYS} days, or ${WMS_TRIAL_DAYS} days with the WMS. No card needed. Cancel any time.`,
 } as const;
 
-export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every one.`;
+export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every app but your largest.`;
 
 /** Above the coming soon cards, for an app that has a price but no app yet. Unused while every app is live. */
 export const PLANNED_LEAD = `${comingSoonNames()} ${COMING_SOON_APPS.length === 1 ? 'has a price' : 'have prices'} but no app yet. Not in the calculator. When an app opens, it counts toward the bundle.`;
@@ -47,7 +48,7 @@ export const BILLING_RULES: readonly BillingRule[] = [
   {
     title: 'Your trial is free',
     lines: [
-      `You get ${TRIAL_DAYS} days with full access to the apps you pick.`,
+      `You get ${TRIAL_DAYS} days with full access to the apps you pick. With the WMS you get ${WMS_TRIAL_DAYS} days, because a warehouse takes longer to set up.`,
       'No card needed. Nothing is charged unless you pick a plan.',
     ],
   },
@@ -86,7 +87,7 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   },
   {
     question: 'Do I need a card to start?',
-    answer: `No. The ${TRIAL_DAYS} day trial needs no card. Add one only when you pick a plan.`,
+    answer: 'No. The free trial needs no card. Add one only when you pick a plan.',
   },
   {
     question: 'Can I change seats later?',
@@ -106,7 +107,7 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   },
   {
     question: 'How does the bundle discount work?',
-    answer: `With two or more apps you save ${BUNDLE_OFF} on every app. It starts the moment you add the second app. It stops if you go back to one.`,
+    answer: `${BUNDLE_RULE} Your largest app is the one that costs the most each month. The discount starts the moment you add a second app. It stops if you go back to one.`,
   },
   {
     question: 'What do I save by paying yearly?',
@@ -122,7 +123,7 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   },
   {
     question: 'Who counts as a person in Crew?',
-    answer: `Everyone Crew schedules, temps included. ${priceInWords('crew')}. They do not need a login.`,
+    answer: `Everyone Crew schedules, temps included. ${priceInWords('crew')}, for at least ${priceOf('crew').minQuantity} people. They do not need a login.`,
   },
   ...COMING_SOON_APPS.map((id) => ({
     question: `When can I buy ${announcedName(id)}?`,

@@ -23,6 +23,7 @@ import {
   EOD_FIELDS,
   EOD_GRID_KEY,
   closeBlockReason,
+  eodSelection,
   openReportBlockReason,
   reprintBlockReason,
 } from '@/lib/grid-defs/shipping/end-of-day';
@@ -53,6 +54,7 @@ import {
   type ColumnSpec,
 } from './column-kit';
 import { CustomReportDialog } from './custom-report-dialog';
+import { TestLabelTag } from './test-label-tag';
 import {
   bulkToast,
   useHydratedPermissions,
@@ -99,6 +101,40 @@ export function voidedHref(
   ]);
 }
 
+/**
+ * Carrier mark + code never truncate; only the carrier setup name ellipsizes (full text in the title).
+ * A manifest of the KitStak Sandbox account carries the "Test label" tag (F-61).
+ */
+export function EodCarrierCell({
+  row: r,
+}: {
+  readonly row: Pick<EodRow, 'carrierCode' | 'carrierName' | 'isSandbox'>;
+}) {
+  return (
+    <span
+      className="flex min-w-0 items-center gap-1.5"
+      title={
+        r.carrierName && r.carrierName !== r.carrierCode
+          ? `${carrierLabel(r.carrierCode)} · ${r.carrierName}`
+          : carrierLabel(r.carrierCode)
+      }
+    >
+      <span className="shrink-0">
+        <CarrierMark code={r.carrierCode} />
+      </span>
+      {r.carrierName && r.carrierName !== r.carrierCode ? (
+        <>
+          <span aria-hidden className="shrink-0 text-faint">
+            ·
+          </span>
+          <span className="min-w-0 truncate text-xs text-secondary">{r.carrierName}</span>
+        </>
+      ) : null}
+      {r.isSandbox ? <TestLabelTag /> : null}
+    </span>
+  );
+}
+
 const SPECS: readonly ColumnSpec<EodRow>[] = [
   {
     id: 'carrierPrefix',
@@ -107,34 +143,12 @@ const SPECS: readonly ColumnSpec<EodRow>[] = [
     always: true,
     cell: (r) => <span className="font-semibold">{r.carrierPrefix || 'None'}</span>,
   },
-  // Carrier mark + code never truncate; only the carrier setup name ellipsizes (full text in the title).
   {
     id: 'carrierCode',
     label: 'Carrier',
     width: 240,
     minWidth: 200,
-    cell: (r) => (
-      <span
-        className="flex min-w-0 items-center gap-1.5"
-        title={
-          r.carrierName && r.carrierName !== r.carrierCode
-            ? `${carrierLabel(r.carrierCode)} · ${r.carrierName}`
-            : carrierLabel(r.carrierCode)
-        }
-      >
-        <span className="shrink-0">
-          <CarrierMark code={r.carrierCode} />
-        </span>
-        {r.carrierName && r.carrierName !== r.carrierCode ? (
-          <>
-            <span aria-hidden className="shrink-0 text-faint">
-              ·
-            </span>
-            <span className="min-w-0 truncate text-xs text-secondary">{r.carrierName}</span>
-          </>
-        ) : null}
-      </span>
-    ),
+    cell: (r) => <EodCarrierCell row={r} />,
   },
   {
     id: 'status',
@@ -268,8 +282,14 @@ const EXPORT_COLUMNS = exportColumnsOf(SPECS);
 export function EndOfDayPage() {
   const permissions = useHydratedPermissions();
   const fields = useFilterFields(EOD_FIELDS);
-  const g = useGrid<EodRow>({ gridKey: EOD_GRID_KEY, path: '/api/end-of-day', fields });
-  const selected = useSeenRows(g.rows, g.selectedIds);
+  const g = useGrid<EodRow>({
+    gridKey: EOD_GRID_KEY,
+    path: '/api/end-of-day',
+    fields,
+    // Close, reprint and custom reports take up to 200 manifests per request.
+    bulkLimit: 200,
+  });
+  const selected = useSeenRows([...g.rows, ...g.selectedRows], g.selectedIds);
   const [closing, setClosing] = React.useState<readonly EodRow[] | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [customOpen, setCustomOpen] = React.useState(false);
@@ -463,6 +483,10 @@ export function EndOfDayPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <DataGrid<EodRow>
           {...g.gridProps}
+          // The header checkbox ticks the open manifests, not old closed ones.
+          onSelectionChange={(next) =>
+            g.gridProps.onSelectionChange(eodSelection(g.gridProps.selection, next, g.rows))
+          }
           columns={COLUMNS}
           exportColumns={EXPORT_COLUMNS}
           getRowId={(r) => r.id}

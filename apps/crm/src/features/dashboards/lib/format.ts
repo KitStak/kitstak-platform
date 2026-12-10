@@ -16,8 +16,14 @@ export function resolveFormat(
   aggregate: string,
 ): ValueFormat {
   const isCount = aggregate === 'count' || !column;
-  const currency = !isCount && (settings.format === 'currency' || column?.type === 'currency') ? (column?.currency ?? 'USD') : undefined;
-  const prefix = currency && settings.prefix && currencySymbol(currency) === settings.prefix.trim() ? undefined : settings.prefix;
+  const currency =
+    !isCount && (settings.format === 'currency' || column?.type === 'currency')
+      ? (column?.currency ?? 'USD')
+      : undefined;
+  const prefix =
+    currency && settings.prefix && currencySymbol(currency) === settings.prefix.trim()
+      ? undefined
+      : settings.prefix;
   return {
     format: currency ? 'currency' : settings.format === 'currency' ? 'number' : settings.format,
     currency,
@@ -29,7 +35,11 @@ export function resolveFormat(
 
 function currencySymbol(currency: string): string {
   try {
-    const parts = new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
+    const parts = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0);
     return parts.find((part) => part.type === 'currency')?.value ?? currency;
   } catch {
     return currency;
@@ -46,7 +56,8 @@ export function abbreviate(value: number): string {
     [1e6, 'M'],
     [1e3, 'K'],
   ];
-  if (abs < 10_000) return `${sign}${abs.toLocaleString('en-US', { maximumFractionDigits: abs < 10 ? 2 : abs < 100 ? 1 : 0 })}`;
+  if (abs < 10_000)
+    return `${sign}${abs.toLocaleString('en-US', { maximumFractionDigits: abs < 10 ? 2 : abs < 100 ? 1 : 0 })}`;
   for (const [size, suffix] of units) {
     if (abs >= size) {
       const scaled = abs / size;
@@ -75,11 +86,16 @@ export function formatCompact(value: number, format: ValueFormat): string {
 
 /** Exact display for tooltips ("$1,250,000"). */
 export function formatExact(value: number, format: ValueFormat): string {
-  if (format.format === 'percent') return wrap(`${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`, format);
+  if (format.format === 'percent')
+    return wrap(`${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`, format);
   if (format.currency) {
     try {
       return wrap(
-        new Intl.NumberFormat('en-US', { style: 'currency', currency: format.currency, maximumFractionDigits: 0 }).format(value),
+        new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: format.currency,
+          maximumFractionDigits: 0,
+        }).format(value),
         format,
       );
     } catch {
@@ -109,8 +125,15 @@ const AGGREGATE_LABEL: Record<string, string> = {
 };
 
 /** "Sum of Deal value across 2 boards" / "Count of items on Deals". */
-export function describeAggregate(aggregate: string, column: InsightValueColumn | null, boards: readonly { name: string }[]): string {
-  const what = aggregate === 'count' || !column ? 'Count of items' : `${AGGREGATE_LABEL[aggregate] ?? 'Sum'} of ${column.title}`;
+export function describeAggregate(
+  aggregate: string,
+  column: InsightValueColumn | null,
+  boards: readonly { name: string }[],
+): string {
+  const what =
+    aggregate === 'count' || !column
+      ? 'Count of items'
+      : `${AGGREGATE_LABEL[aggregate] ?? 'Sum'} of ${column.title}`;
   if (boards.length === 0) return what;
   return boards.length === 1 ? `${what} on ${boards[0]?.name}` : `${what} across ${boards.length} boards`;
 }

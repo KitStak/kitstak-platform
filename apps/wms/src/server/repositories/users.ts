@@ -21,8 +21,10 @@ import {
   findCoreUserIdByEmail,
   identityManagedHere,
   isWarehouseOrgMember,
+  pendingWarehouseOrgInviteRole,
   setCredentialPassword,
   upsertCoreIdentity,
+  warehouseOrgId,
 } from '@/server/auth/credentials';
 import { hashPassword } from '@/server/auth/password';
 import { getPasswordPolicy, validatePassword } from '@/server/auth/password-policy';
@@ -39,7 +41,10 @@ import { runBulk } from '@/server/domain/bulk';
 import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
+import { mayResendInvite } from '@/server/repositories/users-org-invite';
 import {
+  PENDING_BILLING_INVITE_MESSAGE,
+  PENDING_INVITE_MESSAGE,
   USER_FIELDS,
   USER_SEARCH_FIELDS,
   USER_SORT_FIELDS,
@@ -392,6 +397,28 @@ async function writeLinks(
 
 const displayName = (first: string, last: string): string => `${first.trim()} ${last.trim()}`.trim();
 
+/**
+ * Why an address with its own KitStak account cannot be added yet. With an open invite (for
+ * example a billing only invite from the Portal) the fix is for them to accept it; the wizard
+ * offers to resend that invite (F-46, KS-09).
+ */
+export { PENDING_BILLING_INVITE_MESSAGE, PENDING_INVITE_MESSAGE };
+export const OUTSIDE_ACCOUNT_MESSAGE =
+  'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.';
+
+/**
+ * A billing invite can only be resent by an owner (as it can only be sent by one), so anyone else
+ * reads a refusal that offers no Resend (F-46).
+ */
+async function outsideAccountMessage(db: AppDb, email: string, viewerId: string): Promise<string> {
+  const role = await pendingWarehouseOrgInviteRole(db, email);
+  if (role === null) return OUTSIDE_ACCOUNT_MESSAGE;
+  const orgId = await warehouseOrgId(db);
+  return (await mayResendInvite(db, { orgId, actorUserId: viewerId, role }))
+    ? PENDING_INVITE_MESSAGE
+    : PENDING_BILLING_INVITE_MESSAGE;
+}
+
 /* ---------------- commands ---------------- */
 
 export async function createUser(
@@ -416,10 +443,7 @@ export async function createUser(
   // its id, name and credential; one that belongs only to other organizations is refused.
   const existingId = await findCoreUserIdByEmail(tx, input.email);
   if (existingId && !(await isWarehouseOrgMember(tx, existingId)))
-    throw fieldError(
-      'email',
-      'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.',
-    );
+    throw fieldError('email', await outsideAccountMessage(tx, input.email, auth.user.id));
   // ...and one whose owner has proven the mailbox keeps its own password (review round 5).
   const ownCredential =
     !existingId || ((await identityManagedHere(tx, existingId)) && !(await mailboxProven(tx, existingId)));
@@ -512,13 +536,20 @@ export async function updateUser(
   // A KitStak account shared with another org keeps its own password and email.
   const managed = await identityManagedHere(tx, id);
   if (!managed && input.password)
-    throw fieldError('password', "This person's KitStak account is shared with another organization; only they can change its password.");
+    throw fieldError(
+      'password',
+      "This person's KitStak account is shared with another organization; only they can change its password.",
+    );
   // Once the person proved the mailbox, the password is theirs alone (billing review round 5).
   if (input.password && (await mailboxProven(tx, id)))
     throw fieldError('password', PASSWORD_IS_THEIRS_MESSAGE);
   if (!managed && input.email.toLowerCase() !== before.email.toLowerCase())
-    throw fieldError('email', "This person's KitStak account is shared with another organization; only they can change its email.");
-  if (input.email.toLowerCase() !== before.email.toLowerCase()) await assertCoreEmailFree(tx, input.email, id);
+    throw fieldError(
+      'email',
+      "This person's KitStak account is shared with another organization; only they can change its email.",
+    );
+  if (input.email.toLowerCase() !== before.email.toLowerCase())
+    await assertCoreEmailFree(tx, input.email, id);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
   if (!input.allClients) await resolveClients(tx, input.clientIds);
@@ -555,9 +586,7 @@ export async function updateUser(
     userId: id,
     email: input.email.toLowerCase(),
     name: displayName(input.firstName, input.lastName),
-    ...(input.password && input.isActive
-      ? { password: input.password, passwordChangedAt: new Date() }
-      : {}),
+    ...(input.password && input.isActive ? { password: input.password, passwordChangedAt: new Date() } : {}),
     legacyRole: role,
     userType: input.userType,
     isApiUser: before.isApiUser,

@@ -17,6 +17,7 @@ export const POST = defineRoute({
       const content = mailTestEmail({ sentBy: auth.user.name });
       const result = await sendCompanyMail(db, {
         to: body.to,
+        audience: 'team',
         subject: content.subject,
         text: renderText(content),
         content,

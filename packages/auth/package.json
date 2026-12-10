@@ -14,10 +14,16 @@
     "./weak-passwords": "./src/weak-passwords.ts",
     "./session-cookie": "./src/session-cookie.ts",
     "./sign-in-block": "./src/sign-in-block.ts",
-    "./front-door": "./src/front-door.ts"
+    "./front-door": "./src/front-door.ts",
+    "./domain-errors": "./src/domain-errors.ts",
+    "./org-metadata": "./src/org-metadata.ts",
+    "./org-metadata-guard": "./src/org-metadata-guard.ts",
+    "./request-context": "./src/request-context.ts",
+    "./request-guards": "./src/request-guards.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -25,10 +31,14 @@
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",
-    "react": "^19"
+    "react": "^19",
+    "next": "16.4.5"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "next": {
       "optional": true
     }
   },
@@ -39,6 +49,7 @@
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.0"
   }
 }

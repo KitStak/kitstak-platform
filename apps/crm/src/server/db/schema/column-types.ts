@@ -109,6 +109,11 @@ export const COLUMN_SETTINGS_SCHEMAS = {
         .default('USD'),
       decimals: z.number().int().min(0).max(4).default(0),
       summary: numberSummaryFn.default('sum'),
+      /**
+       * `ledger_balance`: the column shows each account's balance from KitStak Ledger, worked out at
+       * read time for the person looking (docs/ledger/SPEC.md 9.6). Never stored, never typed into.
+       */
+      source: z.literal('ledger_balance').optional(),
     })
     .strict(),
   email: empty,
@@ -142,6 +147,8 @@ export const COLUMN_SETTINGS_SCHEMAS = {
       aggregate: z
         .enum(['list', 'sum', 'average', 'min', 'max', 'count', 'earliest', 'latest'])
         .default('list'),
+      /** Leave out linked deals at a won or lost stage (an account's open pipeline, F-12). */
+      openDealsOnly: z.boolean().optional(),
     })
     .strict(),
   formula: z.object({ expression: z.string().max(4_000).default('') }).strict(),

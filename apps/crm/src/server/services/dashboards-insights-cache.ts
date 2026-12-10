@@ -52,7 +52,9 @@ export class DatasetCache<T> {
   get(key: DatasetCacheKey, load: () => Promise<T>, options: { fresh?: boolean } = {}): Promise<T> {
     const exact = datasetCacheKey(key);
     if (!options.fresh) {
-      const hit = this.live(exact) ?? (key.hydrated ? undefined : this.live(datasetCacheKey({ ...key, hydrated: true })));
+      const hit =
+        this.live(exact) ??
+        (key.hydrated ? undefined : this.live(datasetCacheKey({ ...key, hydrated: true })));
       if (hit) return hit.promise;
     }
     const promise = load();

@@ -556,7 +556,12 @@ export interface ProgramSearchHit {
 
 export interface SearchResults {
   /** Builds are included with `kind: 'build'` and `projectKind: 'program'` when they live in a program. */
-  readonly tasks: readonly (TaskRef & { readonly projectName: string; readonly assigneeId: string | null; readonly kind?: TaskKind; readonly projectKind?: ProjectKind })[];
+  readonly tasks: readonly (TaskRef & {
+    readonly projectName: string;
+    readonly assigneeId: string | null;
+    readonly kind?: TaskKind;
+    readonly projectKind?: ProjectKind;
+  })[];
   /** Projects only (`kind = 'project'`). */
   readonly projects: readonly Pick<ProjectSummary, 'id' | 'key' | 'name' | 'color' | 'icon' | 'status'>[];
   /** Programs (`kind = 'program'`). */
@@ -622,7 +627,13 @@ export interface GoalCheckInDTO {
   readonly health: GoalHealth;
   readonly note: string | null;
   readonly progress: number;
-  readonly keyResults: readonly { readonly id: string; readonly name: string; readonly before: number; readonly after: number; readonly unit: string | null }[];
+  readonly keyResults: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly before: number;
+    readonly after: number;
+    readonly unit: string | null;
+  }[];
   readonly createdAt: IsoDateTime;
 }
 
@@ -709,7 +720,13 @@ export interface CustomerPulseRowDTO {
   readonly key: string;
   readonly customerName: string;
   readonly customerUrl: string | null;
-  readonly projects: readonly { readonly id: string; readonly key: string; readonly name: string; readonly openTasks: number; readonly overdue: number }[];
+  readonly projects: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly name: string;
+    readonly openTasks: number;
+    readonly overdue: number;
+  }[];
   readonly deal: {
     readonly name: string;
     readonly stage: string | null;
@@ -724,7 +741,12 @@ export interface CustomerPulseRowDTO {
   readonly openOrders: number;
   readonly receiptsUrl: string | null;
   readonly exceptionsUrl: string | null;
-  readonly risks: readonly { readonly id: string; readonly tone: 'danger' | 'warning'; readonly text: string; readonly href: string | null }[];
+  readonly risks: readonly {
+    readonly id: string;
+    readonly tone: 'danger' | 'warning';
+    readonly text: string;
+    readonly href: string | null;
+  }[];
 }
 
 export interface CustomerMismatchDTO {
@@ -733,7 +755,12 @@ export interface CustomerMismatchDTO {
   readonly tone: 'danger' | 'warning';
   readonly customer: string | null;
   readonly fact: string;
-  readonly task: { readonly id: string; readonly ref: string; readonly title: string; readonly href: string } | null;
+  readonly task: {
+    readonly id: string;
+    readonly ref: string;
+    readonly title: string;
+    readonly href: string;
+  } | null;
   readonly work: string;
   readonly projectHref: string;
   readonly dealUrl: string | null;

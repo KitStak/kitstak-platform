@@ -34,7 +34,9 @@ export function ShortcutsDialog() {
           <div className="columns-1 gap-8 sm:columns-2">
             {groups.map((group) => (
               <section key={group.title} className="mb-6 break-inside-avoid">
-                <h3 className="mb-2 text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">{group.title}</h3>
+                <h3 className="mb-2 text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+                  {group.title}
+                </h3>
                 <ul className="flex flex-col gap-1.5">
                   {group.items.map((item) => (
                     <li key={item.label} className="flex items-center justify-between gap-3 text-sm">

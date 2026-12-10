@@ -42,7 +42,11 @@ import { logSoftFail } from './log';
 import { projectsReady } from './projects';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuidList = (ids: readonly string[]) => sql.join([...new Set(ids.filter((id) => UUID.test(id)))].map((id) => sql`${id}::uuid`), sql`, `);
+const uuidList = (ids: readonly string[]) =>
+  sql.join(
+    [...new Set(ids.filter((id) => UUID.test(id)))].map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
 
 /** The shared loader takes a structural executor. Only `execute` is used by the readers. */
 const shared = siblingDb as unknown as ProgramsExecutor;
@@ -76,7 +80,9 @@ export const programsReady = scoped(async function programsReady(ctx: DomainCont
 });
 
 /** True when `pm.projects.kind` exists (Projects 0006), so project lists can leave programs out. */
-export const projectKindsReady = scoped(async function projectKindsReady(ctx: DomainContext): Promise<boolean> {
+export const projectKindsReady = scoped(async function projectKindsReady(
+  ctx: DomainContext,
+): Promise<boolean> {
   try {
     return (await programsAvailable(shared)).kinds;
   } catch (error) {
@@ -101,7 +107,13 @@ export interface ProgramEdge {
  */
 export const programEdges = scoped(async function programEdges(ctx: DomainContext): Promise<ProgramEdge[]> {
   try {
-    const found = await rows<{ id: string; from_type: string; from_id: string; to_id: string; meta: Record<string, unknown> | null }>(
+    const found = await rows<{
+      id: string;
+      from_type: string;
+      from_id: string;
+      to_id: string;
+      meta: Record<string, unknown> | null;
+    }>(
       siblingDb,
       sql`select l.id::text as id, l.from_type, l.from_id, l.to_id, l.meta
             from core.record_links l
@@ -111,7 +123,13 @@ export const programEdges = scoped(async function programEdges(ctx: DomainContex
     );
     return found
       .filter((row) => UUID.test(row.from_id) && UUID.test(row.to_id))
-      .map((row) => ({ id: row.id, fromType: row.from_type as 'pm_program' | 'pm_build', fromId: row.from_id, jobId: row.to_id, meta: row.meta ?? {} }));
+      .map((row) => ({
+        id: row.id,
+        fromType: row.from_type as 'pm_program' | 'pm_build',
+        fromId: row.from_id,
+        jobId: row.to_id,
+        meta: row.meta ?? {},
+      }));
   } catch (error) {
     logSoftFail(ctx.orgId, 'programs.programEdges', error);
     throw error;
@@ -119,15 +137,24 @@ export const programEdges = scoped(async function programEdges(ctx: DomainContex
 });
 
 /** Which of these edge ids still exist (the guard rail for an empty edge read). Strict. */
-export const existingEdgeIds = scoped(async function existingEdgeIds(ctx: DomainContext, ids: readonly string[]): Promise<Set<string>> {
+export const existingEdgeIds = scoped(async function existingEdgeIds(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Set<string>> {
   const clean = ids.filter((id) => UUID.test(id));
   if (clean.length === 0) return new Set();
-  const found = await rows<{ id: string }>(siblingDb, sql`select id::text as id from core.record_links where org_id = ${ctx.orgId}::uuid and id in (${uuidList(clean)})`);
+  const found = await rows<{ id: string }>(
+    siblingDb,
+    sql`select id::text as id from core.record_links where org_id = ${ctx.orgId}::uuid and id in (${uuidList(clean)})`,
+  );
   return new Set(found.map((row) => row.id));
 });
 
 /** The `bills_to` edge of one program, if it has one (live or not). Fail soft: null. */
-export const programEdgeOf = scoped(async function programEdgeOf(ctx: DomainContext, programId: string): Promise<{ id: string; jobId: string } | null> {
+export const programEdgeOf = scoped(async function programEdgeOf(
+  ctx: DomainContext,
+  programId: string,
+): Promise<{ id: string; jobId: string } | null> {
   if (!UUID.test(programId)) return null;
   try {
     const [row] = await rows<{ id: string; to_id: string }>(
@@ -177,11 +204,27 @@ export interface BuildFeed {
 }
 
 /** Programs by id, live or soft deleted, with their settings. Strict when `throwOnError`. */
-export const readPrograms = scoped(async function readPrograms(ctx: DomainContext, ids: readonly string[], options: { throwOnError?: boolean } = {}): Promise<Map<string, ProgramFeed>> {
+export const readPrograms = scoped(async function readPrograms(
+  ctx: DomainContext,
+  ids: readonly string[],
+  options: { throwOnError?: boolean } = {},
+): Promise<Map<string, ProgramFeed>> {
   const out = new Map<string, ProgramFeed>();
   if (ids.filter((id) => UUID.test(id)).length === 0) return out;
   try {
-    const found = await rows<{ id: string; key: string; name: string; status: string; deleted: boolean; timezone: string | null; unit_singular: string | null; unit_plural: string | null; start_date: string | null; settled_through: string | null; core_customer_id: string | null }>(
+    const found = await rows<{
+      id: string;
+      key: string;
+      name: string;
+      status: string;
+      deleted: boolean;
+      timezone: string | null;
+      unit_singular: string | null;
+      unit_plural: string | null;
+      start_date: string | null;
+      settled_through: string | null;
+      core_customer_id: string | null;
+    }>(
       siblingDb,
       sql`select p.id::text as id, p.key, p.name, p.status, (p.deleted_at is not null) as deleted,
                  ps.timezone, ps.unit_singular, ps.unit_plural, p.start_date::text as start_date,
@@ -214,11 +257,26 @@ export const readPrograms = scoped(async function readPrograms(ctx: DomainContex
 });
 
 /** Builds by id with their container, live or soft deleted. Strict when `throwOnError`. */
-export const readBuilds = scoped(async function readBuilds(ctx: DomainContext, ids: readonly string[], options: { throwOnError?: boolean } = {}): Promise<Map<string, BuildFeed>> {
+export const readBuilds = scoped(async function readBuilds(
+  ctx: DomainContext,
+  ids: readonly string[],
+  options: { throwOnError?: boolean } = {},
+): Promise<Map<string, BuildFeed>> {
   const out = new Map<string, BuildFeed>();
   if (ids.filter((id) => UUID.test(id)).length === 0) return out;
   try {
-    const found = await rows<{ id: string; number: number; title: string; container_id: string; container_key: string; container_kind: string; program_id: string | null; variant_id: string | null; build_date: string; deleted: boolean }>(
+    const found = await rows<{
+      id: string;
+      number: number;
+      title: string;
+      container_id: string;
+      container_key: string;
+      container_kind: string;
+      program_id: string | null;
+      variant_id: string | null;
+      build_date: string;
+      deleted: boolean;
+    }>(
       siblingDb,
       sql`select t.id::text as id, t.number, t.title, p.id::text as container_id, p.key as container_key, p.kind as container_kind,
                  b.program_id::text as program_id, b.variant_id::text as variant_id, b.build_date::text as build_date,
@@ -241,7 +299,10 @@ export const readBuilds = scoped(async function readBuilds(ctx: DomainContext, i
         variantId: row.variant_id,
         buildDate: row.build_date,
         deleted: Boolean(row.deleted),
-        path: row.container_kind === 'program' ? `/programs/${encodeURIComponent(row.container_key)}/${number}` : `/p/${encodeURIComponent(row.container_key)}/${number}`,
+        path:
+          row.container_kind === 'program'
+            ? `/programs/${encodeURIComponent(row.container_key)}/${number}`
+            : `/p/${encodeURIComponent(row.container_key)}/${number}`,
       });
     }
   } catch (error) {
@@ -251,8 +312,28 @@ export const readBuilds = scoped(async function readBuilds(ctx: DomainContext, i
   return out;
 });
 
+/**
+ * The builds among `ids` whose status category is `cancelled` (fix list F-73). Their output no
+ * longer counts in Projects or Pulse. Strict: a failed read throws, so it never looks like "none".
+ */
+export const cancelledBuildIds = scoped(async function cancelledBuildIds(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.filter((id) => UUID.test(id)).length === 0) return new Set();
+  const found = await rows<{ id: string }>(
+    siblingDb,
+    sql`select t.id::text as id from pm.tasks t join pm.statuses s on s.id = t.status_id
+         where t.org_id = ${ctx.orgId}::uuid and t.id in (${uuidList(ids)}) and s.category = 'cancelled'`,
+  );
+  return new Set(found.map((row) => row.id));
+});
+
 /** Builds of the org by key (`GLOVE-212`), for the words on a read only Pulse line. Fail soft. */
-export const buildKeysOf = scoped(async function buildKeysOf(ctx: DomainContext, buildIds: readonly string[]): Promise<Map<string, string>> {
+export const buildKeysOf = scoped(async function buildKeysOf(
+  ctx: DomainContext,
+  buildIds: readonly string[],
+): Promise<Map<string, string>> {
   const builds = await readBuilds(ctx, buildIds);
   return new Map([...builds.values()].map((build) => [build.id, build.key]));
 });
@@ -272,11 +353,26 @@ export interface ProgramVariant {
 }
 
 /** Variants of the given programs, including removed ones (so old rows still have a name). Fail soft. */
-export const programVariants = scoped(async function programVariants(ctx: DomainContext, programIds: readonly string[], options: { throwOnError?: boolean } = {}): Promise<Map<string, ProgramVariant>> {
+export const programVariants = scoped(async function programVariants(
+  ctx: DomainContext,
+  programIds: readonly string[],
+  options: { throwOnError?: boolean } = {},
+): Promise<Map<string, ProgramVariant>> {
   const out = new Map<string, ProgramVariant>();
   if (programIds.filter((id) => UUID.test(id)).length === 0) return out;
   try {
-    const found = await rows<{ id: string; program_id: string; key: string; name: string; sku: string | null; color: string | null; position: string; status: string; deleted: boolean; material_cost_per_unit: string | null }>(
+    const found = await rows<{
+      id: string;
+      program_id: string;
+      key: string;
+      name: string;
+      sku: string | null;
+      color: string | null;
+      position: string;
+      status: string;
+      deleted: boolean;
+      material_cost_per_unit: string | null;
+    }>(
       siblingDb,
       sql`select v.id::text as id, v.program_id::text as program_id, v.key, v.name, v.sku, v.color, v.position, v.status,
                  (v.deleted_at is not null) as deleted, v.material_cost_per_unit::text as material_cost_per_unit
@@ -306,7 +402,10 @@ export const programVariants = scoped(async function programVariants(ctx: Domain
 });
 
 /** Non build tasks of a program (prep work), for per task labor rows. Strict. */
-export const prepTaskIds = scoped(async function prepTaskIds(ctx: DomainContext, programId: string): Promise<string[]> {
+export const prepTaskIds = scoped(async function prepTaskIds(
+  ctx: DomainContext,
+  programId: string,
+): Promise<string[]> {
   if (!UUID.test(programId)) return [];
   const found = await rows<{ id: string }>(
     siblingDb,
@@ -324,17 +423,32 @@ export interface ProgramTaskName {
 }
 
 /** Prep tasks of programs by id (live or soft deleted), for the words on a Cost by task row. Fail soft. */
-export const programTaskNames = scoped(async function programTaskNames(ctx: DomainContext, taskIds: readonly string[]): Promise<Map<string, ProgramTaskName>> {
+export const programTaskNames = scoped(async function programTaskNames(
+  ctx: DomainContext,
+  taskIds: readonly string[],
+): Promise<Map<string, ProgramTaskName>> {
   const out = new Map<string, ProgramTaskName>();
   if (taskIds.filter((id) => UUID.test(id)).length === 0) return out;
   try {
-    const found = await rows<{ id: string; number: number; title: string; container_key: string; deleted: boolean }>(
+    const found = await rows<{
+      id: string;
+      number: number;
+      title: string;
+      container_key: string;
+      deleted: boolean;
+    }>(
       siblingDb,
       sql`select t.id::text as id, t.number, t.title, p.key as container_key, (t.deleted_at is not null or p.deleted_at is not null) as deleted
             from pm.tasks t join pm.projects p on p.id = t.project_id
            where t.org_id = ${ctx.orgId}::uuid and t.id in (${uuidList(taskIds)})`,
     );
-    for (const row of found) out.set(row.id, { id: row.id, key: `${row.container_key}-${Number(row.number)}`, title: row.title, deleted: Boolean(row.deleted) });
+    for (const row of found)
+      out.set(row.id, {
+        id: row.id,
+        key: `${row.container_key}-${Number(row.number)}`,
+        title: row.title,
+        deleted: Boolean(row.deleted),
+      });
   } catch (error) {
     logSoftFail(ctx.orgId, 'programs.programTaskNames', error);
   }
@@ -344,22 +458,36 @@ export const programTaskNames = scoped(async function programTaskNames(ctx: Doma
 /* ------------------------------------------------------------ money reads */
 
 /** Stored money of one program month: output snapshots and posted fees. Strict. */
-export const programMonth = scoped(async function programMonth(ctx: DomainContext, programId: string, month: IsoMonth): Promise<ProgramMonthRead> {
+export const programMonth = scoped(async function programMonth(
+  ctx: DomainContext,
+  programId: string,
+  month: IsoMonth,
+): Promise<ProgramMonthRead> {
   return readProgramMonth(shared, ctx.orgId, programId, month);
 });
 
 /** Live output of builds in a date range (builds billed on their own, outside a program). Strict. */
-export const buildOutput = scoped(async function buildOutput(ctx: DomainContext, buildIds: readonly string[], range: { from: IsoDate; to: IsoDate }): Promise<OutputRow[]> {
+export const buildOutput = scoped(async function buildOutput(
+  ctx: DomainContext,
+  buildIds: readonly string[],
+  range: { from: IsoDate; to: IsoDate },
+): Promise<OutputRow[]> {
   return readBuildOutput(shared, ctx.orgId, buildIds, range);
 });
 
 /** Labor minutes and people per build per day in `timezone`. Strict. */
-export const buildHours = scoped(async function buildHours(ctx: DomainContext, input: { buildIds: readonly string[]; timezone: string; from: IsoDate; to: IsoDate }) {
+export const buildHours = scoped(async function buildHours(
+  ctx: DomainContext,
+  input: { buildIds: readonly string[]; timezone: string; from: IsoDate; to: IsoDate },
+) {
   return loadBuildHoursByDay(shared, ctx.orgId, input);
 });
 
 /** Prep task labor per day, per task for `perTaskIds`, folded per program for the rest. Strict. */
-export const prepHours = scoped(async function prepHours(ctx: DomainContext, input: { programId: string; timezone: string; from: IsoDate; to: IsoDate; perTaskIds: readonly string[] }) {
+export const prepHours = scoped(async function prepHours(
+  ctx: DomainContext,
+  input: { programId: string; timezone: string; from: IsoDate; to: IsoDate; perTaskIds: readonly string[] },
+) {
   return loadPrepTimeByDay(shared, ctx.orgId, input);
 });
 
@@ -382,12 +510,24 @@ export interface ProgramPick {
  * Programs for Pulse's "Link a program" picker: live, not archived, in this org. A client hint
  * (`coreCustomerId`) sorts that customer's programs first. Fail soft: an empty list.
  */
-export const listProgramsForPicker = scoped(async function listProgramsForPicker(ctx: DomainContext, input: { q?: string | null; coreCustomerId?: string | null } = {}): Promise<ProgramPick[]> {
+export const listProgramsForPicker = scoped(async function listProgramsForPicker(
+  ctx: DomainContext,
+  input: { q?: string | null; coreCustomerId?: string | null } = {},
+): Promise<ProgramPick[]> {
   if (!(await programsReady(ctx))) return [];
   try {
     const text = (input.q ?? '').trim().slice(0, 80);
     const customer = input.coreCustomerId && UUID.test(input.coreCustomerId) ? input.coreCustomerId : null;
-    const found = await rows<{ id: string; key: string; name: string; status: string; unit_plural: string | null; core_customer_id: string | null; customer_name: string | null; job_id: string | null }>(
+    const found = await rows<{
+      id: string;
+      key: string;
+      name: string;
+      status: string;
+      unit_plural: string | null;
+      core_customer_id: string | null;
+      customer_name: string | null;
+      job_id: string | null;
+    }>(
       siblingDb,
       sql`select p.id::text as id, p.key, p.name, p.status, ps.unit_plural, p.crm_customer_id::text as core_customer_id, c.name as customer_name,
                  (select l.to_id from core.record_links l where l.org_id = p.org_id and l.relation = 'bills_to' and l.from_type = 'pm_program' and l.from_id = p.id::text limit 1) as job_id
@@ -421,7 +561,11 @@ export const listProgramsForPicker = scoped(async function listProgramsForPicker
  * True when the build, or its program, bills to this job (a `bills_to` edge). A typed Pulse line
  * may then be tagged to the build. Fail soft: false.
  */
-export const buildBillsToJob = scoped(async function buildBillsToJob(ctx: DomainContext, build: { readonly id: string; readonly programId: string | null }, jobId: string): Promise<boolean> {
+export const buildBillsToJob = scoped(async function buildBillsToJob(
+  ctx: DomainContext,
+  build: { readonly id: string; readonly programId: string | null },
+  jobId: string,
+): Promise<boolean> {
   if (!UUID.test(build.id) || !UUID.test(jobId)) return false;
   try {
     const [row] = await rows<{ ok: boolean }>(
@@ -439,7 +583,10 @@ export const buildBillsToJob = scoped(async function buildBillsToJob(ctx: Domain
 });
 
 /** Live builds of the given programs (ids only), for labor on days with time and no output. Strict. */
-export const programBuildIds = scoped(async function programBuildIds(ctx: DomainContext, programIds: readonly string[]): Promise<Map<string, string[]>> {
+export const programBuildIds = scoped(async function programBuildIds(
+  ctx: DomainContext,
+  programIds: readonly string[],
+): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (programIds.filter((id) => UUID.test(id)).length === 0) return out;
   const found = await rows<{ program_id: string; build_id: string }>(
@@ -455,11 +602,19 @@ export const programBuildIds = scoped(async function programBuildIds(ctx: Domain
 });
 
 /** Programs and builds that bill to this job (`bills_to` edges). Strict when `throwOnError`. */
-export const edgesToJob = scoped(async function edgesToJob(ctx: DomainContext, jobId: string, options: { throwOnError?: boolean } = {}): Promise<{ fromType: 'pm_program' | 'pm_build'; fromId: string; title: string | null }[]> {
+export const edgesToJob = scoped(async function edgesToJob(
+  ctx: DomainContext,
+  jobId: string,
+  options: { throwOnError?: boolean } = {},
+): Promise<{ fromType: 'pm_program' | 'pm_build'; fromId: string; title: string | null }[]> {
   if (!UUID.test(jobId)) return [];
   try {
     if (!(await tableExists('core.record_links'))) return [];
-    const found = await rows<{ from_type: 'pm_program' | 'pm_build'; from_id: string; cached_title: string | null }>(
+    const found = await rows<{
+      from_type: 'pm_program' | 'pm_build';
+      from_id: string;
+      cached_title: string | null;
+    }>(
       siblingDb,
       sql`select from_type, from_id, cached_title from core.record_links
            where org_id = ${ctx.orgId}::uuid and relation = 'bills_to' and to_type = 'pulse_job' and to_id = ${jobId}
@@ -474,7 +629,11 @@ export const edgesToJob = scoped(async function edgesToJob(ctx: DomainContext, j
 });
 
 /** The price card version number in force on a day (`2` for v2), or null. Fail soft. */
-export const cardVersionInForce = scoped(async function cardVersionInForce(ctx: DomainContext, programId: string, date: IsoDate): Promise<number | null> {
+export const cardVersionInForce = scoped(async function cardVersionInForce(
+  ctx: DomainContext,
+  programId: string,
+  date: IsoDate,
+): Promise<number | null> {
   if (!UUID.test(programId)) return null;
   try {
     const [row] = await rows<{ number: number | null }>(
@@ -520,13 +679,31 @@ export interface ProgramDirectoryRow {
  * customer and the job it bills to: the tracker's list and its key lookups. With `key` only the
  * programs with that key (case insensitive) are read. Strict when `throwOnError`, else empty.
  */
-export const programDirectory = scoped(async function programDirectory(ctx: DomainContext, options: { key?: string | null; ids?: readonly string[]; throwOnError?: boolean } = {}): Promise<ProgramDirectoryRow[]> {
+export const programDirectory = scoped(async function programDirectory(
+  ctx: DomainContext,
+  options: { key?: string | null; ids?: readonly string[]; throwOnError?: boolean } = {},
+): Promise<ProgramDirectoryRow[]> {
   if (!(await programsReady(ctx))) return [];
   const key = options.key?.trim().slice(0, 12) ?? null;
   const ids = options.ids ? options.ids.filter((id) => UUID.test(id)) : null;
   if (ids && ids.length === 0) return [];
   try {
-    const found = await rows<{ id: string; key: string; name: string; status: string; deleted: boolean; timezone: string | null; unit_singular: string | null; unit_plural: string | null; start_date: string | null; target: string | null; core_customer_id: string | null; crm_item_id: string | null; customer_name: string | null; job_id: string | null }>(
+    const found = await rows<{
+      id: string;
+      key: string;
+      name: string;
+      status: string;
+      deleted: boolean;
+      timezone: string | null;
+      unit_singular: string | null;
+      unit_plural: string | null;
+      start_date: string | null;
+      target: string | null;
+      core_customer_id: string | null;
+      crm_item_id: string | null;
+      customer_name: string | null;
+      job_id: string | null;
+    }>(
       siblingDb,
       sql`select p.id::text as id, p.key, p.name, p.status, (p.deleted_at is not null) as deleted, ps.timezone, ps.unit_singular, ps.unit_plural,
                  p.start_date::text as start_date, ps.monthly_target_cents::text as target, p.crm_customer_id::text as core_customer_id,
@@ -577,14 +754,23 @@ export interface ProgramPlanSource {
  * the program zone, or the first day of a month not started yet), through the shared loader so
  * it is what Projects reads. Null when the program is not there. Strict: a failed read throws.
  */
-export const programPlanSource = scoped(async function programPlanSource(ctx: DomainContext, programId: string, month: IsoMonth, asOf: IsoDate): Promise<ProgramPlanSource | null> {
+export const programPlanSource = scoped(async function programPlanSource(
+  ctx: DomainContext,
+  programId: string,
+  month: IsoMonth,
+  asOf: IsoDate,
+): Promise<ProgramPlanSource | null> {
   if (!UUID.test(programId)) return null;
   const facts = await loadProgramFacts(shared, ctx.orgId, programId);
   if (!facts) return null;
   const from = `${month}-01`;
-  const to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
+    .toISOString()
+    .slice(0, 10);
   const readAsOf = asOf < from ? from : asOf;
-  const trailingFrom = new Date(Date.parse(`${readAsOf}T00:00:00Z`) - 45 * 86_400_000).toISOString().slice(0, 10);
+  const trailingFrom = new Date(Date.parse(`${readAsOf}T00:00:00Z`) - 45 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const [monthInputs, builds, trailing] = await Promise.all([
     loadProgramMonthInputs(shared, ctx.orgId, programId, month),
     loadProgramBuilds(shared, ctx.orgId, programId, { from, to }),
@@ -605,11 +791,19 @@ export interface ProgramPersonTime {
  * Time logged in Projects on a program's tasks in a date range, per person and per kind, in the
  * program zone (the same filters as the build and prep labor rows). Fail soft: empty.
  */
-export const programTimeByPerson = scoped(async function programTimeByPerson(ctx: DomainContext, input: { programId: string; timezone: string; from: IsoDate; to: IsoDate }): Promise<ProgramPersonTime[]> {
+export const programTimeByPerson = scoped(async function programTimeByPerson(
+  ctx: DomainContext,
+  input: { programId: string; timezone: string; from: IsoDate; to: IsoDate },
+): Promise<ProgramPersonTime[]> {
   if (!UUID.test(input.programId)) return [];
   const zone = safeTimezone(input.timezone);
   try {
-    const found = await rows<{ user_id: string; name: string | null; kind: string; minutes: string | number }>(
+    const found = await rows<{
+      user_id: string;
+      name: string | null;
+      kind: string;
+      minutes: string | number;
+    }>(
       siblingDb,
       sql`select te.user_id::text as user_id, u.name, case when t.kind = 'build' then 'build' else 'prep' end as kind, sum(te.duration_minutes)::bigint as minutes
             from pm.time_entries te
@@ -624,7 +818,12 @@ export const programTimeByPerson = scoped(async function programTimeByPerson(ctx
            group by 1, 2, 3
            order by 4 desc, 2`,
     );
-    return found.map((row) => ({ userId: row.user_id, name: row.name || 'Someone in Projects', kind: row.kind === 'build' ? 'build' : 'prep', minutes: Number(row.minutes) }));
+    return found.map((row) => ({
+      userId: row.user_id,
+      name: row.name || 'Someone in Projects',
+      kind: row.kind === 'build' ? 'build' : 'prep',
+      minutes: Number(row.minutes),
+    }));
   } catch (error) {
     logSoftFail(ctx.orgId, 'programs.programTimeByPerson', error);
     return [];
@@ -632,7 +831,10 @@ export const programTimeByPerson = scoped(async function programTimeByPerson(ctx
 });
 
 /** The program's merged calendar and money settings plus its published card versions. Null when the program is not there. Strict. */
-export const programCardFacts = scoped(async function programCardFacts(ctx: DomainContext, programId: string): Promise<{ facts: ProgramFacts; versions: CardVersion[] } | null> {
+export const programCardFacts = scoped(async function programCardFacts(
+  ctx: DomainContext,
+  programId: string,
+): Promise<{ facts: ProgramFacts; versions: CardVersion[] } | null> {
   if (!UUID.test(programId)) return null;
   const facts = await loadProgramFacts(shared, ctx.orgId, programId);
   if (!facts) return null;

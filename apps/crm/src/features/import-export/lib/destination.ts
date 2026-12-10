@@ -29,7 +29,11 @@ export function boardNameFromFile(stem: string): string {
 }
 
 const KIND_SIGNALS: readonly [BoardKind, RegExp, number][] = [
-  ['deals', /\b(amount|deal|deal value|deal stage|stage|close date|expected close|probability|pipeline|opportunity|revenue|arr)\b/, 2],
+  [
+    'deals',
+    /\b(amount|deal|deal value|deal stage|stage|close date|expected close|probability|pipeline|opportunity|revenue|arr)\b/,
+    2,
+  ],
   ['leads', /\b(lead|lead source|lead status|source|campaign|mql|sql)\b/, 2],
   ['accounts', /\b(company|account|industry|employees|domain|website|annual revenue|headcount)\b/, 1],
   ['contacts', /\b(email|e mail|phone|mobile|first name|last name|full name|job title|title|linkedin)\b/, 1],
@@ -70,7 +74,11 @@ export function emptyExistingDestination(boardId: string | null = null): Existin
 }
 
 /** File-based defaults for an untouched new-board draft. */
-export function withFileDefaults(destination: NewDestination, fileStem: string, headers: readonly string[]): NewDestination {
+export function withFileDefaults(
+  destination: NewDestination,
+  fileStem: string,
+  headers: readonly string[],
+): NewDestination {
   if (destination.touched) return destination;
   return {
     ...destination,

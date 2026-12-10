@@ -5,7 +5,7 @@ section: Views
 order: 40
 ---
 
-The **Table** tab shows a project's tasks as a spreadsheet. Every field is a column, custom fields included. Edit any cell in place, sort and group by columns, and download what you see as a CSV file.
+The **Table** view shows a project's tasks as a spreadsheet. Every field is a column, custom fields included. Edit any cell in place, sort and group by columns, and download what you see as a CSV file.
 
 ## Before you start
 
@@ -13,24 +13,24 @@ The **Table** tab shows a project's tasks as a spreadsheet. Every field is a col
 
 ## Columns
 
-| Column | What it shows |
-| --- | --- |
-| **ID** | The task key, such as `OPS-42` |
-| **Task** | The task name. It always shows and stays in place as you scroll |
-| **Status** | The task's status |
-| **Assignee** | Who does the work |
-| **Priority** | **Urgent** to **No priority** |
-| **Start date** and **Due date** | The task's dates |
-| **Labels** | Its labels |
-| **Section** | Its section, or **No section** |
-| **Points** | Story points |
-| **Time estimate** | The time it should take |
-| **Subtasks** | How many subtasks are done |
-| **Cycle** | The cycle it is in |
-| **Linked to** | Linked CRM and WMS records |
-| **Client** | The linked client |
-| **Created** and **Updated** | When it was made and last changed |
-| Custom fields | One column per custom field, under **Custom** |
+| Column                          | What it shows                                                   |
+| ------------------------------- | --------------------------------------------------------------- |
+| **ID**                          | The task key, such as `OPS-42`                                  |
+| **Task**                        | The task name. It always shows and stays in place as you scroll |
+| **Status**                      | The task's status                                               |
+| **Assignee**                    | Who does the work                                               |
+| **Priority**                    | **Urgent** to **No priority**                                   |
+| **Start date** and **Due date** | The task's dates                                                |
+| **Labels**                      | Its labels                                                      |
+| **Section**                     | Its section, or **No section**                                  |
+| **Points**                      | Story points                                                    |
+| **Time estimate**               | The time it should take                                         |
+| **Subtasks**                    | How many subtasks are done                                      |
+| **Cycle**                       | The cycle it is in                                              |
+| **Linked to**                   | Linked CRM and WMS records                                      |
+| **Client**                      | The linked client                                               |
+| **Created** and **Updated**     | When it was made and last changed                               |
+| Custom fields                   | One column per custom field, under **Custom**                   |
 
 ## Choose, order and resize columns
 
@@ -58,11 +58,11 @@ The last row adds up number columns for the tasks you can see, such as points, t
 
 ## Display options
 
-| Option | What it does |
-| --- | --- |
-| **Group by** | Groups the rows |
-| **Done tasks** | Shows or hides done tasks |
-| **Subtasks as rows** | Shows subtasks as their own rows |
+| Option                            | What it does                         |
+| --------------------------------- | ------------------------------------ |
+| **Group by**                      | Groups the rows                      |
+| **Done tasks**                    | Shows or hides done tasks            |
+| **Subtasks as rows**              | Shows subtasks as their own rows     |
 | **Download as spreadsheet (CSV)** | Downloads the shown rows and columns |
 
 ## Download a CSV

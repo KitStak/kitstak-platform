@@ -25,12 +25,15 @@ describe('Logo', () => {
     expect(markup).toContain('>Pulse</span>');
   });
 
-  test.each<AppIconId>(['portal', 'crm', 'wms', 'projects'])('draws the %s icon in place of the bars', (app) => {
-    const markup = render({ app });
+  test.each<AppIconId>(['portal', 'crm', 'wms', 'projects'])(
+    'draws the %s icon in place of the bars',
+    (app) => {
+      const markup = render({ app });
 
-    expect(markup).not.toContain('var(--brand-red)');
-    expect(markup).toContain('viewBox="34 50 132 100"');
-  });
+      expect(markup).not.toContain('var(--brand-red)');
+      expect(markup).toContain('viewBox="34 50 132 100"');
+    },
+  );
 
   test('keeps the wordtype the same height and leaves room for the wider icon', () => {
     const bars = render({ size: 30 });

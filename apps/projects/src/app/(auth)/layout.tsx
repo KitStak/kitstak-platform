@@ -13,7 +13,9 @@ function BoardPreview() {
     <div className="relative w-full max-w-[480px] rounded-2xl border border-white/12 bg-white/[0.05] p-5 shadow-modal backdrop-blur-[2px]">
       <div className="flex items-center justify-between">
         <ProjectsMark size={28} />
-        <span className="rounded-md bg-white/10 px-2 py-0.5 text-2xs font-semibold tracking-[0.1em] text-white/80">OPS</span>
+        <span className="rounded-md bg-white/10 px-2 py-0.5 text-2xs font-semibold tracking-[0.1em] text-white/80">
+          OPS
+        </span>
       </div>
       <div className="mt-5 grid grid-cols-3 gap-3">
         {columns.map((column) => (
@@ -21,7 +23,10 @@ function BoardPreview() {
             <p className="text-2xs font-semibold tracking-[0.06em] text-white/60 uppercase">{column.name}</p>
             <div className="mt-2 flex flex-col gap-2">
               {column.cards.map((card) => (
-                <div key={card} className="rounded-lg border border-white/12 bg-white/[0.07] px-2.5 py-2 text-xs text-white">
+                <div
+                  key={card}
+                  className="rounded-lg border border-white/12 bg-white/[0.07] px-2.5 py-2 text-xs text-white"
+                >
                   {card}
                   <div className="mt-2 h-1 w-10 rounded-full bg-[var(--brand-red)]" />
                 </div>
@@ -44,7 +49,11 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
     <div className="grid min-h-dvh bg-panel lg:grid-cols-[minmax(480px,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col px-6 py-6 sm:px-12">
         <header>
-          <Link href="/login" aria-label="KitStak Projects" className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+          <Link
+            href="/login"
+            aria-label="KitStak Projects"
+            className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          >
             <Logo size={30} />
           </Link>
         </header>
@@ -63,10 +72,15 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
           </span>
         </footer>
       </div>
-      <aside aria-hidden className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12">
+      <aside
+        aria-hidden
+        className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12"
+      >
         <BoardPreview />
         <div className="relative max-w-md text-center text-white">
-          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">Plan it. Track it. Ship it.</p>
+          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">
+            Plan it. Track it. Ship it.
+          </p>
         </div>
       </aside>
     </div>

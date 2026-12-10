@@ -12,8 +12,14 @@ import { buttonVariants } from '@/components/ui/button';
 export function PulseMark({ size = 14 }: { readonly size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="32 45 136 110" className="shrink-0">
-      <polygon points="40,71 82,71 100,53 118,71 160,71 160,101 118,101 100,83 82,101 40,101" fill="#C8102E" />
-      <polygon points="40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147" fill="#D65A6E" />
+      <polygon
+        points="40,71 82,71 100,53 118,71 160,71 160,101 118,101 100,83 82,101 40,101"
+        fill="#C8102E"
+      />
+      <polygon
+        points="40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147"
+        fill="#D65A6E"
+      />
     </svg>
   );
 }
@@ -35,10 +41,22 @@ const DOT: Readonly<Record<PulseTone, string>> = {
 };
 
 /** Job health in words plus a dot. The words carry the meaning, the color only supports them. */
-export function PulseStatusPill({ risk, fallback }: { readonly risk: PulseStatus | null; readonly fallback: string }) {
+export function PulseStatusPill({
+  risk,
+  fallback,
+}: {
+  readonly risk: PulseStatus | null;
+  readonly fallback: string;
+}) {
   const tone = statusTone(risk);
   return (
-    <span className={cn('inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium', PILL[tone])} data-testid="pulse-status-pill">
+    <span
+      className={cn(
+        'inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium',
+        PILL[tone],
+      )}
+      data-testid="pulse-status-pill"
+    >
       <span aria-hidden className="size-1.5 rounded-full" style={{ background: DOT[tone] }} />
       {risk ? PULSE_STATUS_LABELS[risk] : fallback}
     </span>
@@ -58,7 +76,13 @@ export function PulseLink({
   readonly testId?: string;
 }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant, size: 'sm' }), 'gap-1.5')} data-testid={testId}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(buttonVariants({ variant, size: 'sm' }), 'gap-1.5')}
+      data-testid={testId}
+    >
       {children}
       <span className="sr-only"> (opens KitStak Pulse in a new tab)</span>
     </a>

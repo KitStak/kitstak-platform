@@ -2,7 +2,13 @@
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 
-export function AdminForbidden({ orgSlug, roleLabel }: { readonly orgSlug: string; readonly roleLabel: string }) {
+export function AdminForbidden({
+  orgSlug,
+  roleLabel,
+}: {
+  readonly orgSlug: string;
+  readonly roleLabel: string;
+}) {
   return (
     <div className="flex h-full items-center justify-center bg-app px-4 py-16" data-testid="admin-forbidden">
       <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border border-border-subtle bg-panel px-8 py-10 text-center shadow-sm">

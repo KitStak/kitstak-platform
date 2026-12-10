@@ -88,7 +88,7 @@ const context: BuilderContext = {
 
 describe('clause catalog', () => {
   it('covers every trigger, condition and action the engine supports', () => {
-    const roles = { trigger: 6, condition: 6, action: 9 };
+    const roles = { trigger: 7, condition: 6, action: 10 };
     for (const [role, count] of Object.entries(roles)) {
       expect(CLAUSES.filter((clause) => clause.role === role)).toHaveLength(count);
     }
@@ -152,6 +152,44 @@ describe('draft round trip', () => {
       copyValues: {},
       nameTemplate: '{name} onboarding',
     });
+  });
+
+  it('round trips a Send email action and names its recipients in the sentence', () => {
+    const email = {
+      trigger: { type: 'status_changed', config: { columnKey: 'stage', toLabelId: 'won' } },
+      conditions: [],
+      actions: [
+        {
+          type: 'send_email',
+          config: {
+            userIds: [uuid(20)],
+            peopleColumnKey: 'owner',
+            subject: '{name} was won',
+            body: 'Please send the contract for {name}.',
+          },
+        },
+      ],
+    };
+    const draft = draftFromAutomation(email);
+    const result = compileDraft(draft, { name: 'Won email' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.input.actions[0]).toEqual(email.actions[0]);
+    expect(automationRecipeSchema.safeParse(result.input).success).toBe(true);
+    const text = partsToText(draftParts(draft, createResolver(context)));
+    expect(text).toContain(
+      'email people in Owner and Maya Chen with the subject “Item name was won” and the message “Please send the contract for Item name.”',
+    );
+  });
+
+  it('asks for recipients, a subject and a message before a Send email action saves', () => {
+    const draft = {
+      trigger: newClause('trigger', 'item_created'),
+      conditions: [],
+      actions: [newClause('action', 'send_email')],
+    };
+    expect(missingTokens(draft).map((entry) => entry.token)).toEqual(['who', 'subject', 'body']);
+    expect(compileDraft(draft, { name: 'x' })).toEqual({ ok: false, message: 'Fill in all fields' });
   });
 
   it('renders a plain-English sentence with resolved names', () => {

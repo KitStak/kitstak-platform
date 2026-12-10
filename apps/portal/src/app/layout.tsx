@@ -4,12 +4,11 @@ import Script from 'next/script';
 import { THEME_INIT_SCRIPT } from '@kitstak/ui/theme';
 import { ThemeHandoff } from '@kitstak/ui/theme-handoff';
 import '@/styles/globals.css';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 
-/** Sibling-app origins for the cross-app theme handoff; dev defaults match the three dev ports. */
-const SIBLING_APP_URLS = [
-  process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-];
+/** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
+const APP_ORIGINS = appOriginsFromEnv();
+const SIBLING_APP_URLS = [APP_ORIGINS.crm, APP_ORIGINS.wms];
 
 /* KitStak type: Inter for all UI text and headings (same face as CRM and WMS). */
 const inter = Inter({

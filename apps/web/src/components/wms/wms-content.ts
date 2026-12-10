@@ -53,25 +53,37 @@ export const HERO_FACTS: readonly HeroFact[] = [
 
 export const INBOUND_FEATURES: readonly Feature[] = [
   { name: 'Purchase orders', note: 'Receive line by line or in bulk, with documents attached to the PO.' },
-  { name: 'Scan-first receiving', note: 'Scan the PO, the item and the location on a handheld, in the browser.' },
-  { name: 'Lots, dates and serials', note: 'Capture lot, expiry, production date and serial numbers at the dock.' },
+  {
+    name: 'Scan-first receiving',
+    note: 'Scan the PO, the item and the location on a handheld, in the browser.',
+  },
+  {
+    name: 'Lots, dates and serials',
+    note: 'Capture lot, expiry, production date and serial numbers at the dock.',
+  },
   { name: 'Directed putaway', note: 'Putaway rules suggest a location. Confirm one at a time or in bulk.' },
   { name: 'License plates', note: 'Receive onto a license plate, then move or transfer it as one.' },
   { name: 'Receiving history', note: 'Every receipt, who took it in, and what was short.' },
 ];
 
 export const INVENTORY_FEATURES: readonly Feature[] = [
-  { name: 'Locations and zones', note: 'Generate a rack layout, print the labels, lock a bin when you need to.' },
+  {
+    name: 'Locations and zones',
+    note: 'Generate a rack layout, print the labels, lock a bin when you need to.',
+  },
   { name: 'Four kinds of count', note: 'Cycle, blind, instant and SKU counts, with recounts and variance.' },
   { name: 'Lot and expiry control', note: 'Allocate first-expired, first-in or last-in, per your rules.' },
   { name: 'Transfers', note: 'Move by location, by license plate or by product.' },
   { name: 'Replenishment', note: 'Tasks raised from minimum levels before a pick face runs dry.' },
-  { name: 'Available to promise', note: 'What you can sell right now, not just what is on the shelf.' },
+  { name: 'Available to promise', note: 'What you can sell right now, after what is already promised.' },
   { name: 'Snapshots and aging', note: 'A daily inventory snapshot and a report of what is not moving.' },
 ];
 
 export const OUTBOUND_FEATURES: readonly Feature[] = [
-  { name: 'Allocation rules', note: 'Decide which stock serves which order, and dry-run a rule before using it.' },
+  {
+    name: 'Allocation rules',
+    note: 'Decide which stock serves which order, and dry-run a rule before using it.',
+  },
   { name: 'Wave rules', note: 'Release work on a schedule, with a log of every wave.' },
   {
     name: 'Jobs built to be walked',
@@ -100,18 +112,36 @@ export const CLIENT_FEATURES: readonly Feature[] = [
     note: 'Receiving, storage, pick and pack, shipments, returns, work orders and value-added services.',
   },
   { name: 'Storage, your way', note: 'Bill storage by daily, peak or average quantity, with split months.' },
-  { name: 'Tiers and minimums', note: 'Graduated tiers, charge-if conditions, and a minimum or maximum per bill.' },
+  {
+    name: 'Tiers and minimums',
+    note: 'Graduated tiers, charge-if conditions, and a minimum or maximum per bill.',
+  },
   { name: 'Bills with approval', note: 'Billing periods run on a schedule and bills wait for sign-off.' },
 ];
 
 export const CONTROL_TILES: readonly Feature[] = [
-  { name: 'Workflows', note: 'When an order matches, block it, set the carrier service, add a tag or notify someone.' },
-  { name: 'Test against an order', note: 'Run a workflow or allocation rule against real data. Nothing is saved.' },
-  { name: 'Roles and restrictions', note: 'Permission groups by job, including hiding carrier cost from a role.' },
-  { name: 'Audit and change logs', note: 'Field-level history on records, and an audit log of who did what.' },
-  { name: 'Reports', note: 'Shortage, aging, location utilization, serial history and more, to Excel or CSV.' },
+  {
+    name: 'Workflows',
+    note: 'When an order matches, block it, set the carrier service, add a tag or notify someone.',
+  },
+  {
+    name: 'Test against an order',
+    note: 'Run a workflow or allocation rule against real data. Nothing is saved.',
+  },
+  {
+    name: 'Roles and restrictions',
+    note: 'Permission groups by job, including hiding carrier cost from a role.',
+  },
+  { name: 'Audit and change logs', note: 'A history of every change, and a log of who did what.' },
+  {
+    name: 'Reports',
+    note: 'Shortage, aging, location utilization, serial history and more, to Excel or CSV.',
+  },
   { name: 'Scheduled reports', note: 'Send a report by email every day or every week.' },
-  { name: 'Labor analytics', note: 'Tasks per associate, receiving performance and productivity dashboards.' },
+  {
+    name: 'Labor analytics',
+    note: 'Tasks per associate, receiving performance and productivity dashboards.',
+  },
   { name: 'Single sign-on', note: 'OpenID Connect and SAML for teams that need it.' },
   { name: 'Direct printing', note: 'A small print agent sends labels straight to your network printers.' },
 ];

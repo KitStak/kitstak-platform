@@ -53,7 +53,13 @@ export function MyWorkRow({
         'hover:bg-hover focus-within:bg-hover data-[active=true]:shadow-[inset_2px_0_0_var(--color-border-strong)]',
       )}
     >
-      <GripVertical aria-hidden className={cn('hidden size-3.5 shrink-0 text-fg-disabled opacity-0 sm:block', canEdit && 'cursor-grab group-hover:opacity-100')} />
+      <GripVertical
+        aria-hidden
+        className={cn(
+          'hidden size-3.5 shrink-0 text-fg-disabled opacity-0 sm:block',
+          canEdit && 'cursor-grab group-hover:opacity-100',
+        )}
+      />
       <button
         type="button"
         onClick={() => onComplete(!done)}
@@ -72,7 +78,10 @@ export function MyWorkRow({
             <span className="group-hover/check:opacity-0">
               <StatusIcon category={task.statusCategory} size={18} />
             </span>
-            <span aria-hidden className="absolute inset-[3px] flex items-center justify-center rounded-full border-2 border-success text-success opacity-0 group-hover/check:opacity-100">
+            <span
+              aria-hidden
+              className="absolute inset-[3px] flex items-center justify-center rounded-full border-2 border-success text-success opacity-0 group-hover/check:opacity-100"
+            >
               <Check className="size-2.5" strokeWidth={3.5} />
             </span>
           </>
@@ -84,14 +93,27 @@ export function MyWorkRow({
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <span className={cn('min-w-0 truncate text-sm', done ? 'text-fg-muted line-through decoration-1' : 'text-fg')}>{task.title}</span>
+        <span
+          className={cn(
+            'min-w-0 truncate text-sm',
+            done ? 'text-fg-muted line-through decoration-1' : 'text-fg',
+          )}
+        >
+          {task.title}
+        </span>
         {task.subtaskCount > 0 ? (
-          <span className="shrink-0 rounded-sm bg-sunken px-1 text-2xs text-fg-muted tabular-nums" title={`${task.subtaskDoneCount} of ${task.subtaskCount} subtasks done`}>
+          <span
+            className="shrink-0 rounded-sm bg-sunken px-1 text-2xs text-fg-muted tabular-nums"
+            title={`${task.subtaskDoneCount} of ${task.subtaskCount} subtasks done`}
+          >
             {task.subtaskDoneCount}/{task.subtaskCount}
           </span>
         ) : null}
         {task.commentCount > 0 ? (
-          <span className="hidden shrink-0 items-center gap-0.5 text-2xs text-fg-muted sm:inline-flex" title={`${task.commentCount} comments`}>
+          <span
+            className="hidden shrink-0 items-center gap-0.5 text-2xs text-fg-muted sm:inline-flex"
+            title={`${task.commentCount} comments`}
+          >
             <MessageSquare aria-hidden className="size-3" />
             {task.commentCount}
           </span>
@@ -99,13 +121,22 @@ export function MyWorkRow({
       </button>
       {task.priority !== 'none' ? <PriorityIcon priority={task.priority} /> : null}
       {showProject ? (
-        <span className="hidden max-w-44 shrink-0 items-center gap-1.5 rounded-sm px-1 text-xs text-fg-secondary md:inline-flex" title={project?.name}>
+        <span
+          className="hidden max-w-44 shrink-0 items-center gap-1.5 rounded-sm px-1 text-xs text-fg-secondary md:inline-flex"
+          title={project?.name}
+        >
           {project ? <EntityIcon icon={project.icon} color={project.color} size={16} /> : null}
           <span className="truncate">{project?.name ?? task.projectKey}</span>
         </span>
       ) : null}
       <span className="hidden shrink-0 text-2xs font-medium text-fg-muted lg:inline">{task.key}</span>
-      <DuePicker value={task.dueDate} onChange={onReschedule} align="end" disabled={!canEdit} title="Reschedule">
+      <DuePicker
+        value={task.dueDate}
+        onChange={onReschedule}
+        align="end"
+        disabled={!canEdit}
+        title="Reschedule"
+      >
         <button
           type="button"
           data-testid="my-work-due"

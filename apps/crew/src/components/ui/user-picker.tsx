@@ -119,9 +119,15 @@ export function UserPicker(props: UserPickerProps) {
             />
           </div>
           <Command.List className="min-h-0 flex-1 overflow-y-auto p-1">
-            <Command.Empty className="px-3 py-6 text-center text-sm text-fg-muted">Nobody by that name</Command.Empty>
+            <Command.Empty className="px-3 py-6 text-center text-sm text-fg-muted">
+              Nobody by that name
+            </Command.Empty>
             {!props.multiple && props.allowNone !== false ? (
-              <Command.Item value="__none__ no one unassign nobody" onSelect={() => pick(null)} className="ks-menu-item">
+              <Command.Item
+                value="__none__ no one unassign nobody"
+                onSelect={() => pick(null)}
+                className="ks-menu-item"
+              >
                 <UserX aria-hidden />
                 <span className="flex-1">No one</span>
                 {props.value === null ? <Check aria-hidden className="size-4 text-primary-text" /> : null}

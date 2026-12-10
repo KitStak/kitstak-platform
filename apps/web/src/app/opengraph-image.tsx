@@ -1,6 +1,6 @@
-import { OG_CONTENT_TYPE, OG_SIZE, ogImage } from '@/lib/og-image';
+import { OG_CONTENT_TYPE, OG_SIZE, SITE_CARD, ogImage } from '@/lib/og-image';
 
-export const alt = 'KitStak. The whole operation on one stack.';
+export const alt = SITE_CARD.alt;
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 

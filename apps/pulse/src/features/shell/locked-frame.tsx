@@ -15,11 +15,11 @@ import type { ShellContextValue } from './shell-context';
 
 export interface LockedFrameProps {
   readonly lock: PlanLockView;
-  readonly context: Pick<ShellContextValue, 'org' | 'appUrls' | 'modules' | 'notInPlan' | 'planBadges' | 'addHrefs'>;
+  readonly context: Pick<ShellContextValue, 'org' | 'appUrls' | 'modules' | 'notInPlan' | 'planBadges'>;
 }
 
 export function LockedFrame({ lock, context }: LockedFrameProps) {
-  const { org, appUrls, modules, notInPlan, planBadges, addHrefs } = context;
+  const { org, appUrls, modules, notInPlan, planBadges } = context;
   return (
     <PlanLockFrame
       logo={
@@ -35,7 +35,6 @@ export function LockedFrame({ lock, context }: LockedFrameProps) {
           entitled={modules}
           notInPlan={notInPlan}
           planBadges={planBadges}
-          addHref={addHrefs ? (app) => (app === 'portal' ? undefined : addHrefs[app]) ?? `${appUrls.portal}/billing/plan?add=${app}` : undefined}
         />
       }
     >

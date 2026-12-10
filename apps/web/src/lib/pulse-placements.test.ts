@@ -38,14 +38,14 @@ describe('Pulse in the shared site data', () => {
 
   test('carries its price from the shared catalog, a live price like the other three', () => {
     expect(PRICING_IS_PLACEHOLDER).toBe(false);
-    // Pulse is $29 flat per organization, covering up to 5 seats.
+    // Pulse is $169 flat per organization, covering up to 5 seats.
     expect(CATALOG.products.pulse).toMatchObject({
       name: 'KitStak Pulse',
       quantityFrom: 'flat',
       unit: 'organization',
       includedSeats: 5,
     });
-    expect(CATALOG.products.pulse.cents.monthly).toBe(2900);
+    expect(CATALOG.products.pulse.cents.monthly).toBe(16900);
   });
 });
 
@@ -53,7 +53,14 @@ describe('Pulse in navigation', () => {
   const pulse = PRODUCT_NAV.find((product) => product.id === 'pulse');
 
   test('is listed with the other products, after Projects', () => {
-    expect(PRODUCT_NAV.map((product) => product.id)).toEqual(['wms', 'crm', 'projects', 'pulse', 'crew', 'ledger']);
+    expect(PRODUCT_NAV.map((product) => product.id)).toEqual([
+      'wms',
+      'crm',
+      'projects',
+      'pulse',
+      'crew',
+      'ledger',
+    ]);
     expect(pulse).toMatchObject({ href: '/pulse', name: 'KitStak Pulse', tag: 'Pulse' });
   });
 

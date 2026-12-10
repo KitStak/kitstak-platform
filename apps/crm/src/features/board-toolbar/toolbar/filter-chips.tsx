@@ -20,7 +20,9 @@ function FilterChip({ icon, label, onRemove, onClick, tone = 'filter' }: ChipPro
     <li
       className={cn(
         'flex h-7 max-w-72 min-w-0 items-center rounded-full border text-sm animate-fade-in',
-        tone === 'filter' ? 'border-primary/40 bg-primary-subtle text-fg' : 'border-border-subtle bg-muted text-fg-secondary',
+        tone === 'filter'
+          ? 'border-primary/40 bg-primary-subtle text-fg'
+          : 'border-border-subtle bg-muted text-fg-secondary',
       )}
       data-testid="filter-chip"
     >
@@ -67,10 +69,22 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
   return (
     <div className="order-last flex basis-full items-start gap-2 pb-2" data-testid="filter-chips">
       <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-label="Active filters">
-        {conj && working.filters.rules.length + groups.length > 1 ? <li className="text-sm text-fg-muted">{conj}:</li> : null}
-        {search ? <FilterChip icon={<Search aria-hidden />} label={`“${search}”`} onRemove={() => table.setSearch('')} /> : null}
+        {conj && working.filters.rules.length + groups.length > 1 ? (
+          <li className="text-sm text-fg-muted">{conj}:</li>
+        ) : null}
+        {search ? (
+          <FilterChip
+            icon={<Search aria-hidden />}
+            label={`“${search}”`}
+            onRemove={() => table.setSearch('')}
+          />
+        ) : null}
         {person ? (
-          <FilterChip icon={<UserRound aria-hidden />} label={`Person is ${person.name}`} onRemove={() => table.setPersonFilter(null)} />
+          <FilterChip
+            icon={<UserRound aria-hidden />}
+            label={`Person is ${person.name}`}
+            onRemove={() => table.setPersonFilter(null)}
+          />
         ) : null}
         {working.filters.rules.map((rule, index) => (
           <FilterChip
@@ -80,7 +94,10 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
             label={ruleSummary(rule, byKey.get(rule.columnKey), users)}
             onClick={onOpenFilter}
             onRemove={() =>
-              table.setFilters({ ...working.filters, rules: working.filters.rules.filter((_, position) => position !== index) })
+              table.setFilters({
+                ...working.filters,
+                rules: working.filters.rules.filter((_, position) => position !== index),
+              })
             }
           />
         ))}
@@ -90,7 +107,12 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
             icon={<ListFilter aria-hidden />}
             label={`(${group.rules.map((rule) => ruleSummary(rule, byKey.get(rule.columnKey), users)).join(group.conjunction === 'or' ? ' or ' : ' and ')})`}
             onClick={onOpenFilter}
-            onRemove={() => table.setFilters({ ...working.filters, groups: groups.filter((_, position) => position !== index) })}
+            onRemove={() =>
+              table.setFilters({
+                ...working.filters,
+                groups: groups.filter((_, position) => position !== index),
+              })
+            }
           />
         ))}
         {working.sort.length ? (
@@ -98,7 +120,10 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
             tone="neutral"
             icon={<ArrowUpDown aria-hidden />}
             label={`Sorted by ${working.sort
-              .map((rule) => `${byKey.get(rule.columnKey)?.title ?? rule.columnKey} ${rule.direction === 'desc' ? '↓' : '↑'}`)
+              .map(
+                (rule) =>
+                  `${byKey.get(rule.columnKey)?.title ?? rule.columnKey} ${rule.direction === 'desc' ? '↓' : '↑'}`,
+              )
               .join(', ')}`}
             onRemove={() => table.setSort([])}
           />
@@ -113,7 +138,13 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
         ) : null}
       </ul>
       {ruleCount || person || search ? (
-        <Button variant="ghost" size="xs" onClick={table.clearFilters} className="mt-0.5 shrink-0" data-testid="clear-filters">
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={table.clearFilters}
+          className="mt-0.5 shrink-0"
+          data-testid="clear-filters"
+        >
           Clear filters
         </Button>
       ) : null}

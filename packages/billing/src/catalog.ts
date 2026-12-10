@@ -29,6 +29,8 @@ export interface ProductPricing {
   readonly max: number;
   /** Seats a flat price covers: pulse 5, ledger 5, others null. */
   readonly includedSeats: number | null;
+  /** The fewest units a plan pays for: crew 5 (a $35 floor), every other app 1. */
+  readonly minQuantity: number;
   /** Unit amounts in cents, per unit per period. These are what the gateway charges. */
   readonly cents: {
     readonly monthly: number;
@@ -39,10 +41,10 @@ export interface ProductPricing {
 }
 
 /**
- * Prices. Pulse ($29 per organization, up to 5 seats) was confirmed by the owner first. On 2026-11-23 the owner
- * chose the per product model for self serve signup (docs/billing/DECISIONS.md section 1), so CRM, WMS and
- * Projects are live prices too. Customers never see the word "preliminary". Change a price here and nowhere
- * else, then run `pnpm -F @kitstak/billing stripe:setup check` to see what Stripe needs.
+ * Prices. On 2026-11-23 the owner chose the per product model for self serve signup, and on 2026-12-07 the
+ * owner reset every price to sit about 39% under the stack a buyer would assemble from other vendors
+ * (docs/billing/DECISIONS.md sections 1 and 6). Customers never see the word "preliminary". Change a price
+ * here and nowhere else, then run `pnpm -F @kitstak/billing stripe:setup check` to see what Stripe needs.
  */
 export const PRICING_IS_PLACEHOLDER = false;
 
@@ -59,32 +61,38 @@ export const BILLING_POLICY = {
 } as const;
 
 export const CATALOG: {
-  readonly version: '2026-11';
+  readonly version: '2026-12';
   readonly currency: 'usd';
   readonly bundlePercentOff: 20;
   readonly yearlyPercentOff: 15;
   readonly bundleMinProducts: 2;
+  /** The free trial for a plan without the WMS. */
   readonly trialDays: 14;
+  /** The free trial for a plan with the WMS in it: a warehouse takes longer to set up. */
+  readonly wmsTrialDays: 30;
   /** Must equal GRACE_DAYS in @kitstak/entitlements (a test asserts it). */
   readonly graceDays: 7;
   readonly trialReminderDays: readonly [7, 3, 1, 0];
   readonly pauseMonths: readonly [1, 2, 3];
-  /** Members with only these roles do not use a seat. */
-  /** Roles that use no seat: guests, and people who only manage billing (review round 2). */
-  readonly freeRoles: readonly ['guest', 'billing'];
+  /**
+   * Roles that use no seat: guests, people who only manage billing (review round 2), and warehouse
+   * staff who only sign in to the WMS and Crew (2026-12-07). Neither of those two apps is priced per seat.
+   */
+  readonly freeRoles: readonly ['guest', 'billing', 'warehouse'];
   readonly trialsPerUser: 1;
   readonly products: Readonly<Record<ProductId, ProductPricing>>;
 } = {
-  version: '2026-11',
+  version: '2026-12',
   currency: 'usd',
   bundlePercentOff: 20,
   yearlyPercentOff: 15,
   bundleMinProducts: 2,
   trialDays: 14,
+  wmsTrialDays: 30,
   graceDays: 7,
   trialReminderDays: [7, 3, 1, 0],
   pauseMonths: [1, 2, 3],
-  freeRoles: ['guest', 'billing'],
+  freeRoles: ['guest', 'billing', 'warehouse'],
   trialsPerUser: 1,
   products: {
     crm: {
@@ -97,7 +105,8 @@ export const CATALOG: {
       quantityFrom: 'seats',
       max: 500,
       includedSeats: null,
-      cents: { monthly: 2900, monthlyBundle: 2320, yearly: 29580, yearlyBundle: 23664 },
+      minQuantity: 1,
+      cents: { monthly: 4900, monthlyBundle: 3920, yearly: 49980, yearlyBundle: 39984 },
     },
     wms: {
       id: 'wms',
@@ -109,7 +118,8 @@ export const CATALOG: {
       quantityFrom: 'warehouses',
       max: 50,
       includedSeats: null,
-      cents: { monthly: 34900, monthlyBundle: 27920, yearly: 355980, yearlyBundle: 284784 },
+      minQuantity: 1,
+      cents: { monthly: 132900, monthlyBundle: 106320, yearly: 1355580, yearlyBundle: 1084464 },
     },
     projects: {
       id: 'projects',
@@ -121,7 +131,8 @@ export const CATALOG: {
       quantityFrom: 'seats',
       max: 500,
       includedSeats: null,
-      cents: { monthly: 1200, monthlyBundle: 960, yearly: 12240, yearlyBundle: 9792 },
+      minQuantity: 1,
+      cents: { monthly: 2200, monthlyBundle: 1760, yearly: 22440, yearlyBundle: 17952 },
     },
     pulse: {
       id: 'pulse',
@@ -133,7 +144,8 @@ export const CATALOG: {
       quantityFrom: 'flat',
       max: 1,
       includedSeats: 5,
-      cents: { monthly: 2900, monthlyBundle: 2320, yearly: 29580, yearlyBundle: 23664 },
+      minQuantity: 1,
+      cents: { monthly: 16900, monthlyBundle: 13520, yearly: 172380, yearlyBundle: 137904 },
     },
     crew: {
       id: 'crew',
@@ -145,7 +157,8 @@ export const CATALOG: {
       quantityFrom: 'people',
       max: 1000,
       includedSeats: null,
-      cents: { monthly: 400, monthlyBundle: 320, yearly: 4080, yearlyBundle: 3264 },
+      minQuantity: 5,
+      cents: { monthly: 700, monthlyBundle: 560, yearly: 7140, yearlyBundle: 5712 },
     },
     ledger: {
       id: 'ledger',
@@ -157,7 +170,8 @@ export const CATALOG: {
       quantityFrom: 'flat',
       max: 1,
       includedSeats: 5,
-      cents: { monthly: 4900, monthlyBundle: 3920, yearly: 49980, yearlyBundle: 39984 },
+      minQuantity: 1,
+      cents: { monthly: 16900, monthlyBundle: 13520, yearly: 172380, yearlyBundle: 137904 },
     },
   },
 };
@@ -262,6 +276,11 @@ export function isBundle(stack: Stack): boolean {
   return toStack(stack).length >= CATALOG.bundleMinProducts;
 }
 
+/** Days in the free trial for these apps: 30 with the WMS, 14 without. */
+export function trialDaysFor(stack: Stack): number {
+  return toStack(stack).includes('wms') ? CATALOG.wmsTrialDays : CATALOG.trialDays;
+}
+
 function clampWhole(value: unknown, min: number, max: number, fallback: number): number {
   const parsed = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof parsed !== 'number' || !Number.isFinite(parsed)) return fallback;
@@ -282,7 +301,8 @@ export function normalizeSelection(input: unknown): PlanSelection {
       ? parseStack(rawProducts)
       : [];
   const rawInterval = input.interval;
-  const interval: BillingInterval = rawInterval === 'yearly' || rawInterval === 'annual' ? 'yearly' : 'monthly';
+  const interval: BillingInterval =
+    rawInterval === 'yearly' || rawInterval === 'annual' ? 'yearly' : 'monthly';
   return {
     products,
     seats: clampWhole(input.seats, 1, MAX_SEATS, 1),
@@ -292,13 +312,49 @@ export function normalizeSelection(input: unknown): PlanSelection {
   };
 }
 
-/** Units charged for a product: seats, warehouses, people, or 1 for a flat price. */
+/**
+ * Units charged for a product: seats, warehouses, people, or 1 for a flat price. Never below the
+ * product's `minQuantity`, so Crew charges for at least 5 people.
+ */
 export function quantityFor(product: ProductId, selection: PlanSelection): number {
-  const source = CATALOG.products[product].quantityFrom;
-  if (source === 'seats') return selection.seats;
-  if (source === 'warehouses') return selection.warehouses;
-  if (source === 'people') return selection.people;
-  return 1;
+  const pricing = CATALOG.products[product];
+  const source = pricing.quantityFrom;
+  const raw =
+    source === 'seats'
+      ? selection.seats
+      : source === 'warehouses'
+        ? selection.warehouses
+        : source === 'people'
+          ? selection.people
+          : 1;
+  return Math.max(raw, pricing.minQuantity);
+}
+
+/**
+ * The app that pays its full price in a bundle: the one with the largest monthly list amount for this
+ * plan (unit list price x units). Ties go to the first in PRODUCT_IDS order. Every other app gets the
+ * bundle discount, so adding a small app never takes money off a big one (2026-12-07, DECISIONS.md
+ * section 6). null when the plan is not a bundle. The billing period does not change the answer.
+ */
+export function bundleAnchor(selection: PlanSelection): ProductId | null {
+  const stack = toStack(selection.products);
+  if (!isBundle(stack)) return null;
+  let anchor: ProductId | null = null;
+  let largest = -1;
+  for (const product of stack) {
+    const amount = CATALOG.products[product].cents.monthly * quantityFor(product, selection);
+    if (amount > largest) {
+      anchor = product;
+      largest = amount;
+    }
+  }
+  return anchor;
+}
+
+/** True when this app's line is charged at its bundle price: the plan is a bundle and the app is not the anchor. */
+export function isBundledLine(product: ProductId, selection: PlanSelection): boolean {
+  const anchor = bundleAnchor(selection);
+  return anchor !== null && anchor !== product && toStack(selection.products).includes(product);
 }
 
 /** What the gateway charges for one unit of a product for one period. */
@@ -320,8 +376,7 @@ export function seatLimitFor(selection: PlanSelection): number | null {
 }
 
 export type PriceKey =
-  | `kitstak_${ProductId}_${BillingInterval}`
-  | `kitstak_${ProductId}_${BillingInterval}_bundle`;
+  `kitstak_${ProductId}_${BillingInterval}` | `kitstak_${ProductId}_${BillingInterval}_bundle`;
 
 export function priceKey(product: ProductId, interval: BillingInterval, bundle: boolean): PriceKey {
   return bundle ? `kitstak_${product}_${interval}_bundle` : `kitstak_${product}_${interval}`;

@@ -36,7 +36,10 @@ function LinkedCustomer({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-3 px-2 py-2">
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text">
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text"
+      >
         <Warehouse aria-hidden className="size-4.5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -52,8 +55,8 @@ function LinkedCustomer({
         {/* The ops row wraps rather than truncates: the counts are its point on phones. */}
         {ops ? (
           <span className="text-xs text-fg-secondary tabular-nums" data-testid="crm-wms-ops">
-            Open orders {COUNT_FORMAT.format(ops.openOrders)} · On hand{' '}
-            {COUNT_FORMAT.format(ops.onHandUnits)} units
+            Open orders {COUNT_FORMAT.format(ops.openOrders)} · On hand {COUNT_FORMAT.format(ops.onHandUnits)}{' '}
+            units
           </span>
         ) : null}
       </span>
@@ -71,7 +74,13 @@ function LinkedCustomer({
   );
 }
 
-function LinkPicker({ onLink, busy }: { readonly onLink: (coreCustomerId: string) => void; readonly busy: boolean }) {
+function LinkPicker({
+  onLink,
+  busy,
+}: {
+  readonly onLink: (coreCustomerId: string) => void;
+  readonly busy: boolean;
+}) {
   const customers = useWmsCustomers(true);
   const [selected, setSelected] = useState<string | null>(null);
   const options = (customers.data ?? []).map((customer) => ({
@@ -106,7 +115,9 @@ function LinkPicker({ onLink, busy }: { readonly onLink: (coreCustomerId: string
           Link
         </Button>
       </div>
-      {customers.isError ? <p className="text-xs text-danger-text">Couldn’t load WMS clients. Try again later.</p> : null}
+      {customers.isError ? (
+        <p className="text-xs text-danger-text">Couldn’t load WMS clients. Try again later.</p>
+      ) : null}
     </div>
   );
 }
@@ -115,18 +126,18 @@ export function WmsCard({ itemId }: { readonly itemId: string }) {
   const query = useWmsLink(itemId);
   const mutation = useSetWmsLink(itemId);
   return (
-    <CrmCard
-      id="crm-wms-card"
-      testId="crm-wms-card"
-      title="Warehouse (WMS)"
-      bodyClassName="p-2 sm:p-3"
-    >
+    <CrmCard id="crm-wms-card" testId="crm-wms-card" title="Warehouse (WMS)" bodyClassName="p-2 sm:p-3">
       {query.isPending ? (
         <div className="p-2">
           <CardSkeleton rows={1} height={44} />
         </div>
       ) : query.isError ? (
-        <ErrorBlock error={query.error} title="Couldn’t load the WMS link" onRetry={() => void query.refetch()} className="m-2" />
+        <ErrorBlock
+          error={query.error}
+          title="Couldn’t load the WMS link"
+          onRetry={() => void query.refetch()}
+          className="m-2"
+        />
       ) : query.data.customer ? (
         <LinkedCustomer
           customer={query.data.customer}

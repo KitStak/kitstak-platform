@@ -4,81 +4,49 @@
     {
       "name": "crm",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/crm",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/crm", "dev"],
       "port": 3100
     },
     {
       "name": "portal",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/portal",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/portal", "dev"],
       "port": 3300
     },
     {
       "name": "wms",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/wms",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/wms", "dev"],
       "port": 3000
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/web",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/web", "dev"],
       "port": 3600
     },
     {
       "name": "pulse",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/pulse",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/pulse", "dev"],
       "port": 3500
     },
     {
       "name": "projects",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/projects",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/projects", "dev"],
       "port": 3400
     },
     {
       "name": "ledger",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/ledger",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/ledger", "dev"],
       "port": 3700
     },
     {
       "name": "crew",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--dir",
-        "apps/crew",
-        "dev"
-      ],
+      "runtimeArgs": ["--dir", "apps/crew", "dev"],
       "port": 3800
     }
   ]

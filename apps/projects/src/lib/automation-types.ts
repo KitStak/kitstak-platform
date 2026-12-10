@@ -47,7 +47,19 @@ export type AutomationTrigger =
 
 export type AutomationTriggerType = AutomationTrigger['type'];
 
-export type AutomationConditionField = 'project' | 'priority' | 'assignee' | 'label' | 'status' | 'statusCategory' | 'section' | 'dueDate' | 'title' | 'isSubtask' | 'workKind' | 'variant';
+export type AutomationConditionField =
+  | 'project'
+  | 'priority'
+  | 'assignee'
+  | 'label'
+  | 'status'
+  | 'statusCategory'
+  | 'section'
+  | 'dueDate'
+  | 'title'
+  | 'isSubtask'
+  | 'workKind'
+  | 'variant';
 
 export interface AutomationCondition {
   readonly field: AutomationConditionField;
@@ -56,11 +68,16 @@ export interface AutomationCondition {
 }
 
 /** People targets resolved at run time. */
-export type AutomationPersonTarget = 'assignee' | 'reporter' | 'project_owner' | 'watchers' | 'actor' | 'user';
+export type AutomationPersonTarget =
+  'assignee' | 'reporter' | 'project_owner' | 'watchers' | 'actor' | 'user';
 
 export type AutomationAction =
   | { readonly type: 'set_status'; readonly statusId: string }
-  | { readonly type: 'set_assignee'; readonly target: 'user' | 'reporter' | 'actor' | 'none'; readonly userId?: string }
+  | {
+      readonly type: 'set_assignee';
+      readonly target: 'user' | 'reporter' | 'actor' | 'none';
+      readonly userId?: string;
+    }
   | { readonly type: 'set_priority'; readonly priority: Priority }
   | { readonly type: 'set_due_date'; readonly offsetDays: number }
   | { readonly type: 'add_label'; readonly labelId: string }
@@ -120,10 +137,21 @@ export const TRIGGER_PHRASES: Readonly<Record<AutomationTriggerType, string>> = 
 export const RUN_TRIGGER_TYPES: readonly AutomationTriggerType[] = ['run_done', 'run_below_plan'];
 
 /** Triggers about one build's output: they act on that build and apply to builds only. */
-export const BUILD_TRIGGER_TYPES: readonly AutomationTriggerType[] = ['build_output_logged', 'build_done_short', 'build_over_plan'];
+export const BUILD_TRIGGER_TYPES: readonly AutomationTriggerType[] = [
+  'build_output_logged',
+  'build_done_short',
+  'build_over_plan',
+];
 
 /** Triggers checked on a schedule (or when a linked record changes) instead of on a task edit. */
-export const SCHEDULED_TRIGGER_TYPES: readonly AutomationTriggerType[] = ['due_date_approaching', 'task_overdue', 'crm_stage_changed', 'wms_order_shipped', 'run_done', 'run_below_plan'];
+export const SCHEDULED_TRIGGER_TYPES: readonly AutomationTriggerType[] = [
+  'due_date_approaching',
+  'task_overdue',
+  'crm_stage_changed',
+  'wms_order_shipped',
+  'run_done',
+  'run_below_plan',
+];
 
 /** WMS order statuses that count as "shipped". */
 export const WMS_SHIPPED_STATUSES: readonly string[] = ['shipped', 'delivered'];

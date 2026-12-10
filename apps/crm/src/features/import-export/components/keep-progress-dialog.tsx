@@ -11,7 +11,13 @@ export interface KeepProgressDialogProps {
   readonly returnFocus: RefObject<HTMLElement | null>;
 }
 
-export function KeepProgressDialog({ open, onOpenChange, onKeep, onDiscard, returnFocus }: KeepProgressDialogProps) {
+export function KeepProgressDialog({
+  open,
+  onOpenChange,
+  onKeep,
+  onDiscard,
+  returnFocus,
+}: KeepProgressDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent

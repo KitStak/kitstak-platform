@@ -27,7 +27,9 @@ function reportNotReady(reason: string): void {
  * with REQUIRE_DB=1) instead of returning false, and warns loudly otherwise, so a skipped suite is
  * never silent.
  */
-export async function databaseReady(tables: readonly string[] = ['pm.projects', 'core.organization']): Promise<boolean> {
+export async function databaseReady(
+  tables: readonly string[] = ['pm.projects', 'core.organization'],
+): Promise<boolean> {
   if (!TEST_DATABASE_URL) {
     reportNotReady('DATABASE_URL is not set');
     return false;
@@ -62,7 +64,10 @@ export interface TestOrg {
   /** Adds a person to the org with an org role and returns their context. */
   readonly member: (orgRole: OrgRole, name?: string) => Promise<DomainContext>;
   /** Runs a raw statement (setup and assertions only). */
-  readonly query: <T extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values?: unknown[]) => Promise<T[]>;
+  readonly query: <T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ) => Promise<T[]>;
   /** Runs `fn` in one transaction on one client: COMMIT on success, ROLLBACK (and rethrow) on error. */
   readonly tx: <T>(fn: (client: pg.PoolClient) => Promise<T>) => Promise<T>;
   /** Removes the org, its people and every `pm` row. */
@@ -75,7 +80,11 @@ export async function createTestOrg(label = 'projects-test'): Promise<TestOrg> {
   const orgId = randomUUID();
   const slug = `${label}-${orgId.slice(0, 8)}`;
   const userIds: string[] = [];
-  await pool.query('insert into core.organization (id, name, slug, created_at) values ($1, $2, $3, now())', [orgId, `Test ${slug}`, slug]);
+  await pool.query('insert into core.organization (id, name, slug, created_at) values ($1, $2, $3, now())', [
+    orgId,
+    `Test ${slug}`,
+    slug,
+  ]);
   const query: TestOrg['query'] = async (text, values) => (await pool.query(text, values)).rows;
   return {
     orgId,
@@ -85,8 +94,14 @@ export async function createTestOrg(label = 'projects-test'): Promise<TestOrg> {
     member: async (orgRole, name = `Test ${orgRole}`) => {
       const userId = randomUUID();
       userIds.push(userId);
-      await pool.query('insert into core."user" (id, name, email, email_verified, created_at, updated_at) values ($1, $2, $3, true, now(), now())', [userId, name, `${userId}@projects-test.example`]);
-      await pool.query('insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, $4, now())', [randomUUID(), orgId, userId, orgRole]);
+      await pool.query(
+        'insert into core."user" (id, name, email, email_verified, created_at, updated_at) values ($1, $2, $3, true, now(), now())',
+        [userId, name, `${userId}@projects-test.example`],
+      );
+      await pool.query(
+        'insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, $4, now())',
+        [randomUUID(), orgId, userId, orgRole],
+      );
       return { orgId, orgSlug: slug, userId, userName: name, orgRole, actorKind: 'user' };
     },
     tx: async (fn) => {
@@ -105,7 +120,8 @@ export async function createTestOrg(label = 'projects-test'): Promise<TestOrg> {
     },
     destroy: async () => {
       await pool.query('delete from core.organization where id = $1', [orgId]);
-      if (userIds.length > 0) await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);
+      if (userIds.length > 0)
+        await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);
       await pool.end();
     },
   };

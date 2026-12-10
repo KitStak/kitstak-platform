@@ -35,5 +35,11 @@ export function downloadBlob(content: BlobPart, fileName: string, type: string):
 }
 
 export function baseFileName(name: string): string {
-  return name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Imported data';
+  return (
+    name
+      .replace(/\.[^.]+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Imported data'
+  );
 }

@@ -2,7 +2,11 @@
 import { toCsv, type CsvCell } from '@/lib/csv/write';
 
 /** Saves rows as a CSV file from the browser: exactly what is on screen, in the order shown. */
-export function downloadCsv(fileName: string, headers: readonly string[], rows: readonly (readonly CsvCell[])[]): void {
+export function downloadCsv(
+  fileName: string,
+  headers: readonly string[],
+  rows: readonly (readonly CsvCell[])[],
+): void {
   const text = toCsv(headers, rows);
   const blob = new Blob([text.startsWith('﻿') ? text : `﻿${text}`], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);

@@ -30,7 +30,12 @@ import {
  *     organization screen, and a banner that names who can pay when the viewer cannot.
  */
 
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
+const PHONE = {
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+} as const;
 
 /** The element that has focus, by test id or by its first words. */
 async function focused(page: Page): Promise<string> {
@@ -47,8 +52,14 @@ async function textUnderFocusRing(page: Page): Promise<string[]> {
     const element = document.activeElement as HTMLElement;
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    const reach = (Number.parseFloat(style.outlineOffset) || 0) + (Number.parseFloat(style.outlineWidth) || 0);
-    const ring = { top: rect.top - reach, bottom: rect.bottom + reach, left: rect.left - reach, right: rect.right + reach };
+    const reach =
+      (Number.parseFloat(style.outlineOffset) || 0) + (Number.parseFloat(style.outlineWidth) || 0);
+    const ring = {
+      top: rect.top - reach,
+      bottom: rect.bottom + reach,
+      left: rect.left - reach,
+      right: rect.right + reach,
+    };
     const hits: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -57,7 +68,14 @@ async function textUnderFocusRing(page: Page): Promise<string[]> {
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const box of range.getClientRects()) {
-        if (box.width > 0 && box.height > 0 && box.left < ring.right && box.right > ring.left && box.top < ring.bottom && box.bottom > ring.top) {
+        if (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.left < ring.right &&
+          box.right > ring.left &&
+          box.top < ring.bottom &&
+          box.bottom > ring.top
+        ) {
           hits.push(node.textContent.trim().slice(0, 40));
         }
       }
@@ -84,7 +102,9 @@ async function box(locator: Locator): Promise<{ x: number; y: number; width: num
 }
 
 test.describe('review round 4: the signup password area', () => {
-  test('the error sits under the field, the code choice is its own quiet row, and the company name is named', async ({ page }) => {
+  test('the error sits under the field, the code choice is its own quiet row, and the company name is named', async ({
+    page,
+  }) => {
     await resetRateLimits();
     await page.goto('/signup');
     await expect(page.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
@@ -100,9 +120,13 @@ test.describe('review round 4: the signup password area', () => {
     const code = await box(page.getByTestId('signup-email-code'));
     // The order, top to bottom: field, its error, the rules, ..., the button, the code choice.
     expect(line.y, 'the error starts right under the field').toBeGreaterThanOrEqual(field.y + field.height);
-    expect(line.y - (field.y + field.height), 'nothing sits between the field and its error').toBeLessThan(24);
+    expect(line.y - (field.y + field.height), 'nothing sits between the field and its error').toBeLessThan(
+      24,
+    );
     expect(rules.y).toBeGreaterThan(line.y);
-    expect(code.y, 'the code choice is under the button, not inside the password field').toBeGreaterThan(submit.y + submit.height);
+    expect(code.y, 'the code choice is under the button, not inside the password field').toBeGreaterThan(
+      submit.y + submit.height,
+    );
     // The field, its error and its rules belong together: no button or link sits between them.
     const between = await page.evaluate(
       ([top, bottom]) =>
@@ -146,7 +170,9 @@ test.describe('review round 4: the signup password area', () => {
 
     // Pressing the button says the same sentence, in the same place, and focus goes to the field.
     await page.getByTestId('signup-submit').click();
-    await expect(page.getByTestId('password-error')).toHaveText('Do not use your company name in your password.');
+    await expect(page.getByTestId('password-error')).toHaveText(
+      'Do not use your company name in your password.',
+    );
     await expect(page.getByTestId('signup-password')).toBeFocused();
     expect(new URL(page.url()).pathname).toBe('/signup');
     // The two passwords from the review, as typed.
@@ -156,7 +182,9 @@ test.describe('review round 4: the signup password area', () => {
     ] as const) {
       await page.getByTestId('signup-company').fill(company);
       await page.getByTestId('signup-password').fill(password);
-      await expect(page.locator('[data-testid=password-warning], [data-testid=password-error]')).toHaveText('Do not use your company name in your password.');
+      await expect(page.locator('[data-testid=password-warning], [data-testid=password-error]')).toHaveText(
+        'Do not use your company name in your password.',
+      );
     }
     // Change the company: the line goes away, because it is no longer true.
     await page.getByTestId('signup-company').fill('Pine Ridge Outfitters');
@@ -182,12 +210,16 @@ test.describe('review round 4: the signup password area', () => {
     expect(line.y - (field.y + field.height)).toBeLessThan(40);
     await page.getByRole('button', { name: 'Save new password' }).click();
     // With a missing email and code the password line is still the same sentence in the same place.
-    await expect(page.locator('[data-testid=password-warning], [data-testid=password-error]')).toHaveText('Do not use the word KitStak in your password.');
+    await expect(page.locator('[data-testid=password-warning], [data-testid=password-error]')).toHaveText(
+      'Do not use the word KitStak in your password.',
+    );
   });
 });
 
 test.describe('review round 4: the plan picker on a paid plan', () => {
-  test('the confirm panel gives focus back, "no apps" points at cancel, the Pulse note is one rule, and invoices keep one line', async ({ page }) => {
+  test('the confirm panel gives focus back, "no apps" points at cancel, the Pulse note is one rule, and invoices keep one line', async ({
+    page,
+  }) => {
     test.setTimeout(420_000);
     await paidAccount(page, 'focusback', CART_CRM_2);
 
@@ -205,7 +237,10 @@ test.describe('review round 4: the plan picker on a paid plan', () => {
     // Focus stays inside the panel while it is open.
     for (let step = 0; step < 8; step += 1) {
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid=change-preview]'))), 'focus is trapped in the panel').toBe(true);
+      expect(
+        await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid=change-preview]'))),
+        'focus is trapped in the panel',
+      ).toBe(true);
     }
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -231,7 +266,8 @@ test.describe('review round 4: the plan picker on a paid plan', () => {
     await expect(panel).toBeHidden();
     await expect(submit, 'after the X focus is back on "Review change"').toBeFocused();
     // Nothing was charged by opening and closing.
-    await expect(page.getByTestId('plan-picker')).toContainText('Now: $58.00 per month');
+    // CRM alone, 2 x $49 = $98.
+    await expect(page.getByTestId('plan-picker')).toContainText('Now: $98.00 per month');
 
     /* ----- every app off on a paid plan: the way to stop paying is to cancel ----- */
     await page.getByTestId('plan-product-crm').click();
@@ -247,7 +283,9 @@ test.describe('review round 4: the plan picker on a paid plan', () => {
     await page.getByTestId('plan-product-pulse').click();
     await setStepper(page, 'plan-seats', 6);
     const note = page.getByTestId('plan-pulse-note');
-    await expect(note).toHaveText('Pulse covers every seat in a plan with CRM or Projects. All 6 people can use it for the same flat price.');
+    await expect(note).toHaveText(
+      'Pulse covers every seat in a plan with CRM or Projects. All 6 people can use it for the same flat price.',
+    );
     await expect(note).not.toContainText('talk to us');
     await expect(note).not.toContainText('made for teams of up to');
 
@@ -260,18 +298,26 @@ test.describe('review round 4: the plan picker on a paid plan', () => {
       expect(await linesOf(row.getByTestId(cell)), `${cell} is one line at 768 px`).toBe(1);
     }
     await expect(row.getByTestId('invoice-number')).toHaveText(/^TEST-\d{4}$/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll at 768 px').toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'no sideways scroll at 768 px',
+    ).toBe(true);
     // The same at the first width that shows the table.
     await page.setViewportSize({ width: 640, height: 900 });
     for (const cell of ['invoice-date', 'invoice-number', 'invoice-amount'] as const) {
       expect(await linesOf(row.getByTestId(cell)), `${cell} is one line at 640 px`).toBe(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll at 640 px').toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'no sideways scroll at 640 px',
+    ).toBe(true);
   });
 });
 
 test.describe('review round 4: the setup guide on a phone', () => {
-  test('the guide is in Organization settings only, the list shows what the header counts, and the quiet links line up with the step titles', async ({ browser }) => {
+  test('the guide is in Organization settings only, the list shows what the header counts, and the quiet links line up with the step titles', async ({
+    browser,
+  }) => {
     test.setTimeout(300_000);
     const context = await browser.newContext(PHONE);
     const page = await context.newPage();
@@ -310,7 +356,9 @@ test.describe('review round 4: the setup guide on a phone', () => {
           const textLeft = (node: Element): number => {
             const range = document.createRange();
             range.selectNodeContents(node);
-            return Math.min(...[...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.left));
+            return Math.min(
+              ...[...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.left),
+            );
           };
           const title = element.querySelector('p > span');
           const link = element.querySelector('a[href]');
@@ -318,30 +366,47 @@ test.describe('review round 4: the setup guide on a phone', () => {
           // The open step has a filled button: its edge lines up with the title. A quiet link has no
           // edge to see, so its words line up with the title.
           const filled = element.getAttribute('aria-current') === 'step';
-          return { title: textLeft(title), link: filled ? link.getBoundingClientRect().left : textLeft(link) };
+          return {
+            title: textLeft(title),
+            link: filled ? link.getBoundingClientRect().left : textLeft(link),
+          };
         });
         if (!lefts) continue;
-        expect(Math.abs(lefts.link - lefts.title), `${where}, row ${index + 1}: the link starts ${Math.round(lefts.link - lefts.title)} px from the title`).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(lefts.link - lefts.title),
+          `${where}, row ${index + 1}: the link starts ${Math.round(lefts.link - lefts.title)} px from the title`,
+        ).toBeLessThanOrEqual(2);
         checked += 1;
       }
       return checked;
     };
-    expect(await expectLinksLineUp(page, 'touch phone'), 'at least two rows with a link were measured').toBeGreaterThanOrEqual(2);
+    expect(
+      await expectLinksLineUp(page, 'touch phone'),
+      'at least two rows with a link were measured',
+    ).toBeGreaterThanOrEqual(2);
 
     // A narrow window with a mouse (no touch): "Skip" is there for hover and keyboard, unseen until
     // then. It must not push the link to the right (this is where the 54 px came from).
-    const narrow = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await context.storageState() });
+    const narrow = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      storageState: await context.storageState(),
+    });
     const narrowPage = await narrow.newPage();
     await narrowPage.goto('/settings/organization#setup');
     await expect(narrowPage.getByTestId('setup-steps')).toBeVisible({ timeout: 90_000 });
-    expect(await expectLinksLineUp(narrowPage, 'Organization, narrow window with a mouse')).toBeGreaterThanOrEqual(2);
+    expect(
+      await expectLinksLineUp(narrowPage, 'Organization, narrow window with a mouse'),
+    ).toBeGreaterThanOrEqual(2);
     await narrow.close();
     await context.close();
   });
 });
 
 test.describe('review round 4: people and roles', () => {
-  test('one select style in the members card, and a removed member sees one screen that says so', async ({ browser, page }) => {
+  test('one select style in the members card, and a removed member sees one screen that says so', async ({
+    browser,
+    page,
+  }) => {
     test.setTimeout(420_000);
     const { person: owner } = await trialAccount(page, 'removed', CART_CRM_2);
     const casey = newPerson('casey', 'Casey Morgan');
@@ -356,7 +421,15 @@ test.describe('review round 4: people and roles', () => {
     const memberRole = page.getByTestId('member-role');
     const inviteRole = page.getByTestId('invite-role');
     await expect(memberRole).toBeVisible({ timeout: 90_000 });
-    for (const property of ['appearance', 'font-size', 'height', 'border-top-left-radius', 'border-top-color', 'background-color', 'padding-left'] as const) {
+    for (const property of [
+      'appearance',
+      'font-size',
+      'height',
+      'border-top-left-radius',
+      'border-top-color',
+      'background-color',
+      'padding-left',
+    ] as const) {
       const [inRow, inForm] = await Promise.all([
         memberRole.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property),
         inviteRole.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property),
@@ -368,12 +441,16 @@ test.describe('review round 4: people and roles', () => {
     await expect(memberRole.locator('option:checked')).toHaveText('Member');
     // It still changes the role.
     await memberRole.selectOption('viewer');
-    await expect(page.getByTestId('member-role').locator('option:checked')).toHaveText('Viewer', { timeout: 30_000 });
+    await expect(page.getByTestId('member-role').locator('option:checked')).toHaveText('Viewer', {
+      timeout: 30_000,
+    });
 
     // The owner removes Casey.
     await page.getByTestId('member-remove').click();
     await page.getByTestId('member-remove-confirm').click();
-    await expect(page.getByTestId('member-removed')).toContainText('Casey Morgan was removed.', { timeout: 30_000 });
+    await expect(page.getByTestId('member-removed')).toContainText('Casey Morgan was removed.', {
+      timeout: 30_000,
+    });
 
     // Casey opens the launcher, Billing and the signup steps. One screen, the same words everywhere,
     // and nothing greets them as if they were new.
@@ -383,7 +460,9 @@ test.describe('review round 4: people and roles', () => {
       await expect(screen, `${path} shows the one screen`).toBeVisible({ timeout: 90_000 });
       await expect(screen.getByRole('heading')).toHaveText('You are no longer in an organization');
       await expect(screen).toContainText('Your account still works, but you are not on a team right now.');
-      await expect(screen).toContainText('Ask a teammate to invite you again. Or start your own organization below.');
+      await expect(screen).toContainText(
+        'Ask a teammate to invite you again. Or start your own organization below.',
+      );
       await expect(caseyPage.getByText('Good to meet you')).toHaveCount(0);
       await expect(caseyPage.getByText('Name your organization')).toHaveCount(0);
       expect(new URL(caseyPage.url()).pathname, `${path} ends on the launcher`).toBe('/');
@@ -395,7 +474,9 @@ test.describe('review round 4: people and roles', () => {
     if (await appIsUp(caseyPage, `${APP_URLS.crm}/login`)) {
       await caseyPage.goto(`${APP_URLS.crm}/welcome`, { timeout: 120_000 });
       const crm = caseyPage.getByTestId('crm-no-organization');
-      await expect(crm.getByRole('heading')).toHaveText('You are no longer in an organization', { timeout: 120_000 });
+      await expect(crm.getByRole('heading')).toHaveText('You are no longer in an organization', {
+        timeout: 120_000,
+      });
       await expect(crm).toContainText('Your account still works, but you are not on a team right now.');
       await expect(crm).not.toContainText('not in an organization yet');
       await expect(crm.getByRole('link', { name: 'Go to the Portal' })).toBeVisible();
@@ -406,7 +487,10 @@ test.describe('review round 4: people and roles', () => {
     await caseyContext.close();
   });
 
-  test('an admin cannot pay: the banner names who can and has no pay button, in the Portal and in Pulse', async ({ browser, page }) => {
+  test('an admin cannot pay: the banner names who can and has no pay button, in the Portal and in Pulse', async ({
+    browser,
+    page,
+  }) => {
     test.setTimeout(600_000);
     await holdDevReloads(page.context());
     // The card pays the first charge and fails every renewal.
@@ -427,14 +511,18 @@ test.describe('review round 4: people and roles', () => {
     await expectPhase(page, 'past_due');
     // The owner still gets the pay button.
     await expect(page.getByTestId('plan-notice-payment_failed')).toContainText('Update your card by');
-    await expect(page.getByTestId('plan-notice-payment_failed').getByTestId('plan-notice-action')).toHaveText(/Update card/);
+    await expect(page.getByTestId('plan-notice-payment_failed').getByTestId('plan-notice-action')).toHaveText(
+      /Update card/,
+    );
 
     await adminPage.goto('/billing');
     const failed = adminPage.getByTestId('plan-notice-payment_failed');
     await expect(failed).toBeVisible({ timeout: 90_000 });
     await expect(failed).toContainText(`Ask ${owner.name} to update the card by`);
     await expect(failed.getByTestId('plan-notice-action')).toHaveCount(0);
-    await expect(adminPage.getByText('Only an owner or a billing manager can pay or change a paid plan.')).toBeVisible();
+    await expect(
+      adminPage.getByText('Only an owner or a billing manager can pay or change a paid plan.'),
+    ).toBeVisible();
 
     // Not fixed in 7 days: view only. The admin is told who to ask, with no dead end button.
     await skipDays(page, 8);
@@ -464,7 +552,10 @@ test.describe('review round 4: people and roles', () => {
       await expect(inPulse).toContainText(`Ask ${owner.name} to update the card.`);
       await expect(inPulse.getByTestId('plan-notice-action')).toHaveCount(0);
     } else {
-      test.info().annotations.push({ type: 'skipped part', description: 'Pulse is not running: the admin banner was checked in the Portal only.' });
+      test.info().annotations.push({
+        type: 'skipped part',
+        description: 'Pulse is not running: the admin banner was checked in the Portal only.',
+      });
     }
     await adminContext.close();
   });

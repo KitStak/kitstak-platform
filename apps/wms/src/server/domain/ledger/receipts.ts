@@ -24,6 +24,11 @@ export interface RecordReceiptInput {
   readonly clientId: string;
   readonly productId: string;
   readonly packType?: string;
+  /**
+   * Pack type of the inventory bucket the units land in, when it differs from the pack received
+   * (a restocked return of eaches joins Case stock: F-26). Units are converted by `packType`.
+   */
+  readonly inventoryPackType?: string | null;
   /** Quantity in `packType` units. */
   readonly quantity: number;
   readonly locationId: string;
@@ -254,7 +259,7 @@ export async function recordReceipt(
     expiryDate: input.expiryDate,
     productionDate: input.productionDate,
     damageReason: input.damageReason,
-    packType,
+    packType: input.inventoryPackType || packType,
     qty: uomQuantity,
     poNumber: poCode,
     type: input.txnType ?? receiptTxnType(input.type),

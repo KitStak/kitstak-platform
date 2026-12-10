@@ -29,8 +29,16 @@ export function platformPermissions(scopes: readonly string[]): ReadonlySet<Perm
  * `POST /api/v1/boards/:boardId/items`: the action name in the event log. Path values become their
  * parameter name, so neither an id nor any text a caller puts in the path reaches the log. No query.
  */
-export function normalizeRoute(method: string, url: string, params: Readonly<Record<string, unknown>>): string {
-  const names = new Map(Object.entries(params).flatMap(([name, value]) => (typeof value === 'string' ? [[value, name] as const] : [])));
+export function normalizeRoute(
+  method: string,
+  url: string,
+  params: Readonly<Record<string, unknown>>,
+): string {
+  const names = new Map(
+    Object.entries(params).flatMap(([name, value]) =>
+      typeof value === 'string' ? [[value, name] as const] : [],
+    ),
+  );
   const path = new URL(url).pathname.split('/').map((segment) => {
     const name = names.get(decoded(segment));
     return name ? `:${name}` : segment;

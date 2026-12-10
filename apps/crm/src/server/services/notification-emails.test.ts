@@ -1,10 +1,14 @@
+import type { MailMessage, SendResult } from '@kitstak/mail';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROFILE_PREFS, type ProfilePrefs } from './admin-contracts';
 
-vi.mock('@/server/db', () => ({ db: {} }));
+const fakeDb = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn() }));
+vi.mock('@/server/db', () => ({ db: fakeDb }));
+vi.mock('./admin-org', () => ({ readOrgMetadata: async () => ({ profiles: {} }) }));
 vi.mock('@/server/env', () => ({ appUrl: () => 'https://crm.kitstak.app' }));
 
-const { deliverNotificationEmails, emailsKind, lineFor, sortRows } = await import('./notification-emails');
+const { automationEmailOf, deliverNotificationEmails, emailsKind, lineFor, renderAutomationEmail, sortRows } =
+  await import('./notification-emails');
 
 const row = (over: Partial<Parameters<typeof lineFor>[0]> = {}): Parameters<typeof lineFor>[0] => ({
   id: crypto.randomUUID(),
@@ -36,7 +40,9 @@ describe('emailsKind', () => {
   });
 
   it('follows the Email switch in Profile, Notifications', () => {
-    const custom = prefs({ notifications: { assigned: { inApp: true, email: false }, status_change: { inApp: true, email: true } } });
+    const custom = prefs({
+      notifications: { assigned: { inApp: true, email: false }, status_change: { inApp: true, email: true } },
+    });
     expect(emailsKind(custom, 'assigned')).toBe(false);
     expect(emailsKind(custom, 'status_change')).toBe(true);
   });
@@ -44,7 +50,11 @@ describe('emailsKind', () => {
 
 describe('sortRows', () => {
   it('sets aside read rows and switched off events', () => {
-    const result = sortRows([row(), row({ read_at: new Date() }), row({ kind: 'reaction' })], person, prefs());
+    const result = sortRows(
+      [row(), row({ read_at: new Date() }), row({ kind: 'reaction' })],
+      person,
+      prefs(),
+    );
     expect(result.send).toHaveLength(1);
     expect(result.settle).toHaveLength(2);
   });
@@ -52,6 +62,66 @@ describe('sortRows', () => {
   it('sets everything aside when email is off or the person never signed in', () => {
     expect(sortRows([row()], person, prefs({ emailDigest: 'off' })).send).toHaveLength(0);
     expect(sortRows([row()], { ...person, active: false }, prefs()).send).toHaveLength(0);
+  });
+
+  it('sends Send email automation rows on their own, even when read or the event email is off', () => {
+    const email = row({
+      kind: 'automation',
+      payload: { message: 'Won', email: { subject: 'Won', body: 'Hi' } },
+    });
+    const read = row({
+      kind: 'automation',
+      read_at: new Date(),
+      payload: { email: { subject: 'A', body: 'B' } },
+    });
+    const plain = row({ kind: 'automation', payload: { message: 'Won' } });
+    const result = sortRows([email, read, plain], person, prefs());
+    expect(result.direct.map((entry) => entry.id)).toEqual([email.id, read.id]);
+    expect(result.send).toHaveLength(0);
+    expect(result.settle.map((entry) => entry.id)).toEqual([plain.id]);
+  });
+
+  it('never sends a Send email row to someone who turned email off or left', () => {
+    const email = row({ kind: 'automation', payload: { email: { subject: 'Won', body: 'Hi' } } });
+    expect(sortRows([email], person, prefs({ emailDigest: 'off' })).direct).toHaveLength(0);
+    expect(sortRows([email], { ...person, member: false }, prefs()).direct).toHaveLength(0);
+  });
+});
+
+describe('automation emails', () => {
+  it('reads the email only from automation rows with a subject and body', () => {
+    expect(
+      automationEmailOf(row({ kind: 'automation', payload: { email: { subject: 'S', body: 'B' } } })),
+    ).toEqual({
+      subject: 'S',
+      body: 'B',
+    });
+    expect(
+      automationEmailOf(row({ kind: 'assigned', payload: { email: { subject: 'S', body: 'B' } } })),
+    ).toBeNull();
+    expect(automationEmailOf(row({ kind: 'automation', payload: { email: { subject: 'S' } } }))).toBeNull();
+  });
+
+  it('renders the subject, the message paragraphs and a link to the item', () => {
+    const email = renderAutomationEmail({
+      email: {
+        subject: 'Frida trend pod trays was won',
+        body: 'Send the contract.\n\nThen book the kickoff.',
+      },
+      orgName: 'Team 1',
+      boardName: 'Sales',
+      itemName: 'Frida trend pod trays',
+      url: 'https://crm.kitstak.app/team-1/boards/b?item=i',
+    });
+    expect(email.subject).toBe('Frida trend pod trays was won');
+    expect(email.text).toContain('Send the contract.');
+    expect(email.text).toContain('Then book the kickoff.');
+    expect(email.text).toContain('https://crm.kitstak.app/team-1/boards/b?item=i');
+    expect(email.html).toContain('href="https://crm.kitstak.app/team-1/boards/b?item=i"');
+    expect(email.html).toContain('Open Frida trend pod trays');
+    expect(email.text).toContain(
+      'An automation on the Sales board in Team 1 KitStak CRM sent you this email.',
+    );
   });
 });
 
@@ -65,7 +135,11 @@ describe('lineFor', () => {
   });
 
   it('carries the update preview for replies', () => {
-    const line = lineFor(row({ kind: 'update_reply', payload: { preview: 'Trays land Monday' } }), 'https://crm.kitstak.app', 'team-1');
+    const line = lineFor(
+      row({ kind: 'update_reply', payload: { preview: 'Trays land Monday' } }),
+      'https://crm.kitstak.app',
+      'team-1',
+    );
     expect(line.detail).toBe('Trays land Monday');
   });
 });
@@ -74,5 +148,56 @@ describe('deliverNotificationEmails', () => {
   it('does nothing when mail is not set up', async () => {
     const result = await deliverNotificationEmails({ ready: false });
     expect(result.stopped).toMatch(/not set up/);
+  });
+
+  it('sends a Send email automation at once with its own subject, even before the digest is due', async () => {
+    const email = row({
+      kind: 'automation',
+      payload: { message: 'Contract time', email: { subject: 'Contract time', body: 'Send the contract.' } },
+    });
+    const updates: string[] = [];
+    const tx = {
+      execute: vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [email] })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              ...person,
+              name: 'Bryan',
+              timezone: 'UTC',
+              org_name: 'Team 1',
+              org_slug: 'team-1',
+              last_sent: new Date('2026-11-27T14:59:00Z'),
+            },
+          ],
+        })
+        .mockImplementation(async () => {
+          updates.push('handled');
+          return { rows: [] };
+        }),
+    };
+    fakeDb.execute.mockResolvedValueOnce({ rows: [{ org_id: 'org-1', user_id: 'user-1' }] });
+    fakeDb.transaction.mockImplementation(async (run: (executor: typeof tx) => unknown) => run(tx));
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>(async () => ({
+      ok: true,
+      messageId: 'msg-1',
+    }));
+    const result = await deliverNotificationEmails({
+      ready: true,
+      now: new Date('2026-11-27T15:00:00Z'),
+      send,
+      sleep: async () => {},
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'bryan@team-01.com',
+        subject: 'Contract time',
+        dedupeKey: `crm-automation-email:${email.id}`,
+      }),
+    );
+    expect(updates).toEqual(['handled']);
+    expect(result).toMatchObject({ sent: 1, handled: 1, failed: 0 });
   });
 });

@@ -47,7 +47,12 @@ export async function restoreProjectAction(input: z.input<typeof idSchema>) {
   return runAction(idSchema, input, (data, ctx) => restoreProject(ctx, data.projectId));
 }
 
-const duplicateSchema = z.object({ projectId: uuid, name: name(120), key: key.optional(), includeTasks: z.boolean().optional() });
+const duplicateSchema = z.object({
+  projectId: uuid,
+  name: name(120),
+  key: key.optional(),
+  includeTasks: z.boolean().optional(),
+});
 export async function duplicateProjectAction(input: z.input<typeof duplicateSchema>) {
   return runAction(duplicateSchema, input, (data, ctx) => duplicateProject(ctx, data.projectId, data));
 }
@@ -59,17 +64,27 @@ export async function starProjectAction(input: z.input<typeof starSchema>) {
 
 const reorderSchema = z.object({ projectId: uuid, position: rank, spaceId: uuid.nullable().optional() });
 export async function reorderProjectAction(input: z.input<typeof reorderSchema>) {
-  return runAction(reorderSchema, input, (data, ctx) => reorderProject(ctx, data.projectId, data.position, data.spaceId));
+  return runAction(reorderSchema, input, (data, ctx) =>
+    reorderProject(ctx, data.projectId, data.position, data.spaceId),
+  );
 }
 
-const membersSchema = z.object({ projectId: uuid, members: z.array(z.object({ userId: uuid, role: projectRole })).min(1).max(200) });
+const membersSchema = z.object({
+  projectId: uuid,
+  members: z
+    .array(z.object({ userId: uuid, role: projectRole }))
+    .min(1)
+    .max(200),
+});
 export async function addProjectMembersAction(input: z.input<typeof membersSchema>) {
   return runAction(membersSchema, input, (data, ctx) => addProjectMembers(ctx, data.projectId, data.members));
 }
 
 const roleSchema = z.object({ projectId: uuid, userId: uuid, role: projectRole });
 export async function updateProjectMemberRoleAction(input: z.input<typeof roleSchema>) {
-  return runAction(roleSchema, input, (data, ctx) => updateProjectMemberRole(ctx, data.projectId, data.userId, data.role));
+  return runAction(roleSchema, input, (data, ctx) =>
+    updateProjectMemberRole(ctx, data.projectId, data.userId, data.role),
+  );
 }
 
 const removeSchema = z.object({ projectId: uuid, userId: uuid });
@@ -91,5 +106,8 @@ export async function saveProjectAsTemplateAction(input: z.input<typeof template
 const suggestSchema = z.object({ name: z.string().max(120) });
 /** Suggested free project key for a name ("Warehouse go-live" → "WGL"). */
 export async function suggestProjectKeyAction(input: z.input<typeof suggestSchema>) {
-  return runAction(suggestSchema, input, (data, ctx) => suggestKey(ctx, data.name), { revalidate: false, read: true });
+  return runAction(suggestSchema, input, (data, ctx) => suggestKey(ctx, data.name), {
+    revalidate: false,
+    read: true,
+  });
 }

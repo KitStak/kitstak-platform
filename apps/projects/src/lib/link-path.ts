@@ -2,11 +2,12 @@
  * Pure helpers for sibling-app link paths (see server/integrations/link-url.ts).
  * `linkPathOf` keeps only path, query and hash of a URL, so a stored link never pins a host.
  */
-export type SiblingApp = 'crm' | 'wms';
+export type SiblingApp = 'crm' | 'wms' | 'ledger';
 
 export function siblingAppOf(targetType: string): SiblingApp | null {
   if (targetType.startsWith('crm_')) return 'crm';
   if (targetType.startsWith('wms_')) return 'wms';
+  if (targetType.startsWith('ledger_')) return 'ledger';
   return null;
 }
 

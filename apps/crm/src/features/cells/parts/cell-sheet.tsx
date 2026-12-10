@@ -64,7 +64,11 @@ export const CellSheet = forwardRef<HTMLDivElement, CellSheetProps>(function Cel
             </DialogPrimitive.Close>
           </div>
           {/* The editor's own max-h-[inherit] layouts (timeline) resolve against this body. */}
-          <div ref={bodyRef} tabIndex={-1} className="flex min-h-0 max-h-[calc(85dvh-48px)] flex-1 outline-none flex-col overflow-y-auto p-3 [&>*]:mx-auto [&>*]:!w-full [&>*]:!max-w-[420px]">
+          <div
+            ref={bodyRef}
+            tabIndex={-1}
+            className="flex min-h-0 max-h-[calc(85dvh-48px)] flex-1 outline-none flex-col overflow-y-auto p-3 [&>*]:mx-auto [&>*]:!w-full [&>*]:!max-w-[420px]"
+          >
             {children}
           </div>
         </DialogPrimitive.Content>

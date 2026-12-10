@@ -58,15 +58,22 @@ export default async function NoWorkspacePage() {
   if (invitations.length > 0) {
     return (
       <Frame title="You have an invitation">
-        <p className="mt-2 text-base text-fg-secondary">Join the organization to open its KitStak apps. An admin there decides what you can see.</p>
+        <p className="mt-2 text-base text-fg-secondary">
+          Join the organization to open its KitStak apps. An admin there decides what you can see.
+        </p>
         <JoinInvitations invitations={invitations} />
       </Frame>
     );
   }
   return (
     <Frame title="You are not in an organization yet">
-      <p className="mt-2 text-base text-fg-secondary">Create one in the Portal, or ask a teammate to invite you.</p>
-      <a href={portal} className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-4 text-base font-medium text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <p className="mt-2 text-base text-fg-secondary">
+        Create one in the Portal, or ask a teammate to invite you.
+      </p>
+      <a
+        href={portal}
+        className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-4 text-base font-medium text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         Go to the Portal
       </a>
     </Frame>

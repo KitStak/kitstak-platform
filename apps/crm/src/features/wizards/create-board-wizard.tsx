@@ -78,7 +78,9 @@ export function CreateBoardWizard({
   const canCreate = useCan('board:create');
   const canWriteWorkspace = useCan('workspace:write');
 
-  const [stage, setStage] = useState<Stage>(start === 'templates' || templateId || !canCreate ? 'gallery' : 'setup');
+  const [stage, setStage] = useState<Stage>(
+    start === 'templates' || templateId || !canCreate ? 'gallery' : 'setup',
+  );
   const [direction, setDirection] = useState<1 | -1>(1);
   const [selectedId, setSelectedId] = useState<string | null>(templateId ?? null);
   const [chosen, setChosen] = useState<TemplateGalleryEntry | null>(null);
@@ -247,119 +249,124 @@ export function CreateBoardWizard({
       locked={createBoard.isPending || installing}
     >
       {(requestClose) => (
-      <DialogContent
-        size={full ? 'xl' : 'lg'}
-        data-testid="create-board-wizard"
-        aria-describedby={undefined}
-        className={cn(
-          'overflow-hidden',
-          full
-            ? 'top-6 right-6 bottom-6 left-6 h-auto max-h-none w-auto translate-x-0 translate-y-0 max-sm:inset-0 max-sm:rounded-none'
-            : // Anchored to a fixed top offset: content that loads later grows the dialog downward only.
-              'top-[max(24px,7vh)] max-h-[calc(100dvh-max(48px,14vh))] translate-y-0 max-sm:top-4 max-sm:max-h-[calc(100dvh-32px)]',
-        )}
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        onEscapeKeyDown={preventEscape}
-      >
-        <StepTransition stepKey={stage} direction={direction} className="flex min-h-0 flex-1 flex-col">
-          {stage === 'gallery' ? (
-            <TemplateCenter
-              entries={entries}
-              loading={gallery.isLoading}
-              error={gallery.isError}
-              onRetry={() => void gallery.refetch()}
-              blockedReason={blockedReason}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onUse={useTemplate}
-              nav={nav}
-              onNavChange={setNav}
-              query={query}
-              onQueryChange={setQuery}
-            />
-          ) : stage === 'solution' && chosen ? (
-            <SolutionInstall
-              entry={chosen}
-              onBack={() => go('gallery', -1)}
-              onBusyChange={setInstalling}
-              onInstalled={(result) => {
-                setActiveWorkspace(org.id, result.workspaceId);
-                onClose();
-                router.push(routes.workspace(org.slug, result.workspaceId));
-              }}
-            />
-          ) : (
-            <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col" data-testid="board-setup">
-              <div className="flex items-start gap-3 px-6 pt-6 pr-14 pb-4">
-                {chosen || start === 'templates' || templateId ? (
-                  <IconButton
-                    label="Back to templates"
-                    icon={<ArrowLeft aria-hidden />}
-                    onClick={() => go('gallery', -1)}
-                    className="-ml-2 shrink-0"
-                  />
-                ) : null}
-                <div className="min-w-0">
-                  <DialogPrimitive.Title className="text-xl font-semibold text-fg">
-                    {chosen ? `Create from “${chosen.name}”` : 'Create board'}
-                  </DialogPrimitive.Title>
-                  <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">
-                    {chosen
-                      ? 'You can change everything later.'
-                      : 'Start blank or from a template.'}
-                  </DialogPrimitive.Description>
-                </div>
-              </div>
-              <DialogBody className="pb-4">
-                <BoardSetupForm
-                  orgId={org.id}
-                  state={state}
-                  errors={errors}
-                  onChange={patch}
-                  workspaces={workspaces.data}
-                  workspacesLoading={workspaces.isLoading}
-                  template={chosen}
-                  previewEntry={previewEntry}
-                  previewLoading={gallery.isLoading}
-                  disabled={createBoard.isPending}
-                />
-                {submitError ? (
-                  <div className="mt-4">
-                    <InlineError onRetry={submitError.retryable ? () => submit() : undefined}>{submitError.message}</InlineError>
-                  </div>
-                ) : null}
-              </DialogBody>
-              <DialogFooter className="flex-wrap justify-between gap-y-2 max-sm:px-4">
-                {chosen ? (
-                  <span />
-                ) : (
-                  <Button
-                    variant="tertiary"
-                    leadingIcon={<LayoutTemplate aria-hidden />}
-                    onClick={() => go('gallery', 1)}
-                    data-testid="browse-templates"
-                  >
-                    Browse templates
-                  </Button>
-                )}
-                <div className="ml-auto flex items-center gap-2">
-                  <Button variant="ghost" onClick={requestClose} disabled={createBoard.isPending}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    loading={createBoard.isPending || queued}
-                    disabled={!canCreate}
-                    data-testid="create-board-submit"
-                  >
-                    Create board
-                  </Button>
-                </div>
-              </DialogFooter>
-            </form>
+        <DialogContent
+          size={full ? 'xl' : 'lg'}
+          data-testid="create-board-wizard"
+          aria-describedby={undefined}
+          className={cn(
+            'overflow-hidden',
+            full
+              ? 'top-6 right-6 bottom-6 left-6 h-auto max-h-none w-auto translate-x-0 translate-y-0 max-sm:inset-0 max-sm:rounded-none'
+              : // Anchored to a fixed top offset: content that loads later grows the dialog downward only.
+                'top-[max(24px,7vh)] max-h-[calc(100dvh-max(48px,14vh))] translate-y-0 max-sm:top-4 max-sm:max-h-[calc(100dvh-32px)]',
           )}
-        </StepTransition>
-      </DialogContent>
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onEscapeKeyDown={preventEscape}
+        >
+          <StepTransition stepKey={stage} direction={direction} className="flex min-h-0 flex-1 flex-col">
+            {stage === 'gallery' ? (
+              <TemplateCenter
+                entries={entries}
+                loading={gallery.isLoading}
+                error={gallery.isError}
+                onRetry={() => void gallery.refetch()}
+                blockedReason={blockedReason}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onUse={useTemplate}
+                nav={nav}
+                onNavChange={setNav}
+                query={query}
+                onQueryChange={setQuery}
+              />
+            ) : stage === 'solution' && chosen ? (
+              <SolutionInstall
+                entry={chosen}
+                onBack={() => go('gallery', -1)}
+                onBusyChange={setInstalling}
+                onInstalled={(result) => {
+                  setActiveWorkspace(org.id, result.workspaceId);
+                  onClose();
+                  router.push(routes.workspace(org.slug, result.workspaceId));
+                }}
+              />
+            ) : (
+              <form
+                noValidate
+                onSubmit={submit}
+                className="flex min-h-0 flex-1 flex-col"
+                data-testid="board-setup"
+              >
+                <div className="flex items-start gap-3 px-6 pt-6 pr-14 pb-4">
+                  {chosen || start === 'templates' || templateId ? (
+                    <IconButton
+                      label="Back to templates"
+                      icon={<ArrowLeft aria-hidden />}
+                      onClick={() => go('gallery', -1)}
+                      className="-ml-2 shrink-0"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <DialogPrimitive.Title className="text-xl font-semibold text-fg">
+                      {chosen ? `Create from “${chosen.name}”` : 'Create board'}
+                    </DialogPrimitive.Title>
+                    <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">
+                      {chosen ? 'You can change everything later.' : 'Start blank or from a template.'}
+                    </DialogPrimitive.Description>
+                  </div>
+                </div>
+                <DialogBody className="pb-4">
+                  <BoardSetupForm
+                    orgId={org.id}
+                    state={state}
+                    errors={errors}
+                    onChange={patch}
+                    workspaces={workspaces.data}
+                    workspacesLoading={workspaces.isLoading}
+                    template={chosen}
+                    previewEntry={previewEntry}
+                    previewLoading={gallery.isLoading}
+                    disabled={createBoard.isPending}
+                  />
+                  {submitError ? (
+                    <div className="mt-4">
+                      <InlineError onRetry={submitError.retryable ? () => submit() : undefined}>
+                        {submitError.message}
+                      </InlineError>
+                    </div>
+                  ) : null}
+                </DialogBody>
+                <DialogFooter className="flex-wrap justify-between gap-y-2 max-sm:px-4">
+                  {chosen ? (
+                    <span />
+                  ) : (
+                    <Button
+                      variant="tertiary"
+                      leadingIcon={<LayoutTemplate aria-hidden />}
+                      onClick={() => go('gallery', 1)}
+                      data-testid="browse-templates"
+                    >
+                      Browse templates
+                    </Button>
+                  )}
+                  <div className="ml-auto flex items-center gap-2">
+                    <Button variant="ghost" onClick={requestClose} disabled={createBoard.isPending}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      loading={createBoard.isPending || queued}
+                      disabled={!canCreate}
+                      data-testid="create-board-submit"
+                    >
+                      Create board
+                    </Button>
+                  </div>
+                </DialogFooter>
+              </form>
+            )}
+          </StepTransition>
+        </DialogContent>
       )}
     </GuardedDialog>
   );

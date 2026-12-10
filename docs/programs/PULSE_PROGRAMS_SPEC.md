@@ -6,11 +6,11 @@ Status: built. Builds on `docs/programs/SPEC.md` (Programs v2). Where the two di
 
 A program is recurring work under one price card. Pulse today only knows jobs, and a job is judged against a quote or a budget. So every program in production was linked to a Pulse job made by hand with a typed quote, and Pulse judges the program against that quote:
 
-| Program | Pulse job | What Pulse says today | What is true |
-|---|---|---|---|
-| GLOVE | J-26131 | "Past its planned units: 21,837 of 2,000. Update the plan or finish the job." | 2,000 kits and $89,260.20 are a typed quote. The program has its own schedule and card. |
-| BULLET | J-26132 | "Has a price but no cost plan." and "96,874 of 8,600 planned units." | The job shows $3.00 a unit. The card averages $4.1957. |
-| All 8 | J-26131 to J-26138 | Margin and labor judged against a quote | The program knows this month's planned builds and card revenue. |
+| Program | Pulse job          | What Pulse says today                                                         | What is true                                                                            |
+| ------- | ------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| GLOVE   | J-26131            | "Past its planned units: 21,837 of 2,000. Update the plan or finish the job." | 2,000 kits and $89,260.20 are a typed quote. The program has its own schedule and card. |
+| BULLET  | J-26132            | "Has a price but no cost plan." and "96,874 of 8,600 planned units."          | The job shows $3.00 a unit. The card averages $4.1957.                                  |
+| All 8   | J-26131 to J-26138 | Margin and labor judged against a quote                                       | The program knows this month's planned builds and card revenue.                         |
 
 Revenue itself is right: every build line comes from Projects with its card price (SPEC 6.1). What is wrong is the plan Pulse compares against, the price it shows, and the alerts it raises.
 
@@ -33,22 +33,21 @@ Decision: Pulse gets a **Programs** section, the same way Projects has Programs 
 
 Everything the tracker shows already exists:
 
-| Need | Source |
-|---|---|
-| Units, revenue per build line, variant | `pulse.production_entries` with `source_ref LIKE 'pmb:%'`, `pm_program_id`, `pm_variant_id` |
-| Fees, minimum top up, adjustments | `pulse.revenue_entries` with `source_ref LIKE 'pmf:%'` and `pm_program_id` |
-| Labor, crew, hours | `pulse.production_entries` on the program job (typed, CSV, `pmt:` prep rows) and on `pmb:` rows anywhere |
-| Material, other cost, shared cost | the program job's existing cost rows and stamps |
-| Program facts, calendar, settings, target, minimum | `pm.projects`, `pm.program_settings`, `pm.org_calendar` through `loadProgramFacts` |
-| Card versions, planned builds | `loadPublishedVersions`, `loadProgramMonthInputs` |
-| Ledger and output (for parity) | `readProgramMonth` |
+| Need                                               | Source                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Units, revenue per build line, variant             | `pulse.production_entries` with `source_ref LIKE 'pmb:%'`, `pm_program_id`, `pm_variant_id`              |
+| Fees, minimum top up, adjustments                  | `pulse.revenue_entries` with `source_ref LIKE 'pmf:%'` and `pm_program_id`                               |
+| Labor, crew, hours                                 | `pulse.production_entries` on the program job (typed, CSV, `pmt:` prep rows) and on `pmb:` rows anywhere |
+| Material, other cost, shared cost                  | the program job's existing cost rows and stamps                                                          |
+| Program facts, calendar, settings, target, minimum | `pm.projects`, `pm.program_settings`, `pm.org_calendar` through `loadProgramFacts`                       |
+| Card versions, planned builds                      | `loadPublishedVersions`, `loadProgramMonthInputs`                                                        |
+| Ledger and output (for parity)                     | `readProgramMonth`                                                                                       |
 
 ### 2.2 One migration: `apps/pulse/drizzle/0016_program_tracker.sql`
 
 Small and additive. One column, no new tables:
 
 - `pulse.jobs.program_job boolean NOT NULL DEFAULT false`: true for a job that a `pm_program` link points at. Kept by the sync (set on mirror, cleared when the mirror goes). It drives list filters and redirects without a join. Backfill: `UPDATE pulse.jobs SET program_job = true WHERE id IN (SELECT job_id FROM pulse.job_links WHERE target_type = 'pm_program')`.
-
 
 Preview builds skip it (the `db:migrate` guard). Production applies it on deploy.
 
@@ -109,15 +108,15 @@ Per customer. The first of these that is set: the client's `target_margin_bp` (t
 
 Reads use `requirePulse`. Money is hidden through `moneyOut` exactly as on jobs: people without money rights see units, hours, units per hour and plan units, never cents or margins.
 
-| Function | Returns |
-|---|---|
-| `listTrackedPrograms(ctx, { month })` | One row per program with a `pm_program` link in this org: key, name, customer, status, unit label, program job number, this month's units, revenue, cost, profit, margin, target margin, forecast revenue, forecast margin, planned units, units per hour, health, last activity. Plus "Not tracked yet": programs in Projects with no Pulse link. |
-| `getProgramMonth(ctx, key, month)` | Header, month figures (3.1), plan (3.3), cost forecast (3.4), parity status (SPEC 6.1), alerts. |
-| `getProgramVariants(ctx, key, month)` | `byVariant` with planned units per variant and the `notTiedToVariant` row. |
-| `getProgramMonths(ctx, key, { from, to })` | One row per month: units, revenue, cost, profit, margin, target, minimum met or missed, closed or open. |
-| `getProgramDays(ctx, key, month)` | One row per work day: planned units, units, scrap, hours, units per hour, revenue, cost, profit. |
-| `trackProgram(ctx, programId)` | Makes the program job when the program has none: `kind='ongoing'`, `pricing_model='per_unit'`, unit label from the program, client matched by core customer or CRM account (else asks), no quote, no budget, no typed price, `program_job = true`. Writes the `bills_to` edge through `@kitstak/db/record-links` and the mirror in one transaction, runs `canLinkJob` first, and queues a program sync. Needs `job:manage`. |
-| `convertToProgramJob(ctx, jobId)` | For a job already linked (all 8 in production): sets `program_job = true` and writes one activity line "J-26131 is now tracked as the GLOVE program." Plans and typed price are left in place but unused. Idempotent. The sync also does this on its own for every linked job, so no one has to click anything. |
+| Function                                   | Returns                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listTrackedPrograms(ctx, { month })`      | One row per program with a `pm_program` link in this org: key, name, customer, status, unit label, program job number, this month's units, revenue, cost, profit, margin, target margin, forecast revenue, forecast margin, planned units, units per hour, health, last activity. Plus "Not tracked yet": programs in Projects with no Pulse link.                                                                          |
+| `getProgramMonth(ctx, key, month)`         | Header, month figures (3.1), plan (3.3), cost forecast (3.4), parity status (SPEC 6.1), alerts.                                                                                                                                                                                                                                                                                                                             |
+| `getProgramVariants(ctx, key, month)`      | `byVariant` with planned units per variant and the `notTiedToVariant` row.                                                                                                                                                                                                                                                                                                                                                  |
+| `getProgramMonths(ctx, key, { from, to })` | One row per month: units, revenue, cost, profit, margin, target, minimum met or missed, closed or open.                                                                                                                                                                                                                                                                                                                     |
+| `getProgramDays(ctx, key, month)`          | One row per work day: planned units, units, scrap, hours, units per hour, revenue, cost, profit.                                                                                                                                                                                                                                                                                                                            |
+| `trackProgram(ctx, programId)`             | Makes the program job when the program has none: `kind='ongoing'`, `pricing_model='per_unit'`, unit label from the program, client matched by core customer or CRM account (else asks), no quote, no budget, no typed price, `program_job = true`. Writes the `bills_to` edge through `@kitstak/db/record-links` and the mirror in one transaction, runs `canLinkJob` first, and queues a program sync. Needs `job:manage`. |
+| `convertToProgramJob(ctx, jobId)`          | For a job already linked (all 8 in production): sets `program_job = true` and writes one activity line "J-26131 is now tracked as the GLOVE program." Plans and typed price are left in place but unused. Idempotent. The sync also does this on its own for every linked job, so no one has to click anything.                                                                                                             |
 
 Recalc: `job-stats.ts` keeps computing job stats. For a `program_job` it changes only what 5.2 lists.
 
@@ -157,15 +156,15 @@ When `program_job` is true:
 
 Shown on the program page, in the program list health dot, and in Alerts. Each has one action.
 
-| Rule | Fires when | Sentence | Action |
-|---|---|---|---|
-| P1 | Forecast margin below the target by more than the at risk gap | "GLOVE is heading for a 18% margin this month. The target is 30%." | See by variant |
-| P2 | Forecast margin below the floor | "GLOVE is heading below the 10% floor this month." | See by variant |
-| P3 | Cost per unit this month is more than 10% above the last 3 closed months | "Each kit costs $2.41 this month, up from $2.09." | See days |
-| P4 | A variant's margin is below the floor with at least 100 units this month | "XL Yellow loses $0.31 a kit." | Open variant |
-| P5 | Projected gap to the monthly minimum is above zero | "May miss the $2,900 minimum by $1,240.00." | Open program in Projects |
-| P6 | Work days in the month with units and no hours | "3 days have kits but no hours." | Add hours |
-| P7 | Units per hour this week is 15% under the month | "The crew is 18% slower this week." | See days |
+| Rule | Fires when                                                               | Sentence                                                           | Action                   |
+| ---- | ------------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------ |
+| P1   | Forecast margin below the target by more than the at risk gap            | "GLOVE is heading for a 18% margin this month. The target is 30%." | See by variant           |
+| P2   | Forecast margin below the floor                                          | "GLOVE is heading below the 10% floor this month."                 | See by variant           |
+| P3   | Cost per unit this month is more than 10% above the last 3 closed months | "Each kit costs $2.41 this month, up from $2.09."                  | See days                 |
+| P4   | A variant's margin is below the floor with at least 100 units this month | "XL Yellow loses $0.31 a kit."                                     | Open variant             |
+| P5   | Projected gap to the monthly minimum is above zero                       | "May miss the $2,900 minimum by $1,240.00."                        | Open program in Projects |
+| P6   | Work days in the month with units and no hours                           | "3 days have kits but no hours."                                   | Add hours                |
+| P7   | Units per hour this week is 15% under the month                          | "The crew is 18% slower this week."                                | See days                 |
 
 Thresholds use the org's existing risk settings (`atRiskGapBp`, `marginFloorBp`). P1 and P2 need at least 3 work days with units in the month. P5 reads the forecast from 3.3. P6 replaces the job's missing hours check for program jobs.
 
@@ -243,14 +242,14 @@ The 8 programs in production (GLOVE, BULLET, EXPLOR, BIGFAC, FOAM, DUDE, MAHCO, 
 
 Disjoint file ownership, each layer ends with typecheck, tests and a commit.
 
-| Layer | Owns | Done when |
-|---|---|---|
-| T1 Data | `apps/pulse/drizzle/0016_program_tracker.sql`, journal, schema files, `sync-programs.ts` step 1 | Migration applies twice cleanly; backfill sets the 8 production jobs; sync keeps the flag |
-| T2 Math | `lib/profit/program.ts`, `lib/profit/program-risk.ts` and tests | All unit tests in 9 pass |
-| T3 Server | `server/domain/programs.ts`, `server/actions/programs.ts`, API routes, `job-stats.ts` and `risk.ts` changes in 5.2 | DB and risk tests pass; reads hide money |
-| T4 Screens | `app/(app)/programs/**`, `features/programs/**` (including the report), nav, palette, home card | Seed acceptance and screenshots pass the critic |
-| T5 Job page and lists | `features/jobs/**` changes in 5.3 and 5.4, search | J-26131 redirects; no quote prompts on program jobs |
-| T6 Check | Before and after money check script, docs | Money unchanged, parity holds for all seeded programs |
+| Layer                 | Owns                                                                                                               | Done when                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| T1 Data               | `apps/pulse/drizzle/0016_program_tracker.sql`, journal, schema files, `sync-programs.ts` step 1                    | Migration applies twice cleanly; backfill sets the 8 production jobs; sync keeps the flag |
+| T2 Math               | `lib/profit/program.ts`, `lib/profit/program-risk.ts` and tests                                                    | All unit tests in 9 pass                                                                  |
+| T3 Server             | `server/domain/programs.ts`, `server/actions/programs.ts`, API routes, `job-stats.ts` and `risk.ts` changes in 5.2 | DB and risk tests pass; reads hide money                                                  |
+| T4 Screens            | `app/(app)/programs/**`, `features/programs/**` (including the report), nav, palette, home card                    | Seed acceptance and screenshots pass the critic                                           |
+| T5 Job page and lists | `features/jobs/**` changes in 5.3 and 5.4, search                                                                  | J-26131 redirects; no quote prompts on program jobs                                       |
+| T6 Check              | Before and after money check script, docs                                                                          | Money unchanged, parity holds for all seeded programs                                     |
 
 ## 11. Decided
 

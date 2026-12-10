@@ -9,10 +9,13 @@ import * as shared from '@kitstak/billing';
 import { describe, expect, test } from 'vitest';
 import {
   BUNDLE_OFF,
+  BUNDLE_RULE,
   CATALOG,
   PRICING_IS_PLACEHOLDER,
   TRIAL_DAYS,
+  TRIAL_LENGTH,
   TRIAL_LINE,
+  WMS_TRIAL_DAYS,
   YEARLY_OFF,
   formatMoney,
   includedSeatsLabel,
@@ -20,6 +23,7 @@ import {
   isPerSeat,
   listPrice,
   midMonthSeatExample,
+  minimumLabel,
   monthlyTerms,
   moreSeatsPrompt,
   priceInWords,
@@ -57,36 +61,68 @@ describe('one catalog', () => {
     expect(BUNDLE_OFF).toBe(`${CATALOG.bundlePercentOff}%`);
     expect(YEARLY_OFF).toBe(`${CATALOG.yearlyPercentOff}%`);
     expect(TRIAL_DAYS).toBe(CATALOG.trialDays);
-    expect(TRIAL_LINE).toBe('14 days free. No card needed.');
+    expect(WMS_TRIAL_DAYS).toBe(CATALOG.wmsTrialDays);
+    expect(TRIAL_DAYS).toBe(14);
+    expect(WMS_TRIAL_DAYS).toBe(30);
+    expect(TRIAL_LENGTH).toBe('14 days free, 30 with the WMS');
+    expect(TRIAL_LINE).toBe('14 days free, 30 with the WMS. No card needed.');
+    expect(BUNDLE_RULE).toBe('With two or more apps you save 20% on every app but your largest.');
   });
 });
 
 describe('reference carts (CONTRACTS 4.3), through the site', () => {
   const CARTS: readonly (readonly [string, PlanSelection, number, string])[] = [
-    ['Pulse, monthly', cart({ products: ['pulse'] }), 2900, '$29.00'],
-    ['CRM 5 seats, monthly', cart({ products: ['crm'], seats: 5 }), 14500, '$145.00'],
-    ['CRM 5 and WMS 1, monthly', cart({ products: ['crm', 'wms'], seats: 5 }), 39520, '$395.20'],
+    // $169 flat.
+    ['Pulse, monthly', cart({ products: ['pulse'] }), 16900, '$169.00'],
+    // 5 x $49 = $245, one app so no bundle.
+    ['CRM 5 seats, monthly', cart({ products: ['crm'], seats: 5 }), 24500, '$245.00'],
+    // WMS $1,329 is the largest line, full price; CRM 5 x $39.20 = $196. $1,329 + $196 = $1,525.
+    ['CRM 5 and WMS 1, monthly', cart({ products: ['crm', 'wms'], seats: 5 }), 152500, '$1,525.00'],
     [
+      // WMS yearly $13,555.80 (1,329 x 12 x 0.85) + CRM 5 x $399.84 = $1,999.20. Total $15,555.00.
       'CRM 5 and WMS 1, yearly',
       cart({ products: ['crm', 'wms'], seats: 5, interval: 'yearly' }),
-      403104,
-      '$4,031.04',
+      1555500,
+      '$15,555.00',
     ],
-    ['Pulse and CRM 1, yearly', cart({ products: ['crm', 'pulse'], interval: 'yearly' }), 47328, '$473.28'],
+    // Pulse $169 is larger than CRM 1 x $49, so Pulse keeps full yearly $1,723.80 and CRM gets $399.84. $2,123.64.
     [
+      'Pulse and CRM 1, yearly',
+      cart({ products: ['crm', 'pulse'], interval: 'yearly' }),
+      212364,
+      '$2,123.64',
+    ],
+    [
+      // WMS 2 x $1,329 = $2,658 full (largest), CRM 10 x $39.20 = $392, Projects 10 x $17.60 = $176,
+      // Pulse $135.20. $2,658 + $392 + $176 + $135.20 = $3,361.20.
       'all four, 10 seats, 2 warehouses, monthly',
       cart({ products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2 }),
-      90960,
-      '$909.60',
+      336120,
+      '$3,361.20',
     ],
     [
+      // WMS 2 x $13,555.80 = $27,111.60 full, CRM 10 x $399.84 = $3,998.40, Projects 10 x $179.52 = $1,795.20,
+      // Pulse $1,379.04. Sum $34,284.24.
       'all four, 10 seats, 2 warehouses, yearly',
-      cart({ products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }),
-      927792,
-      '$9,277.92',
+      cart({
+        products: ['crm', 'wms', 'projects', 'pulse'],
+        seats: 10,
+        warehouses: 2,
+        people: 1,
+        interval: 'yearly',
+      }),
+      3428424,
+      '$34,284.24',
     ],
-    ['Projects 3 seats, yearly', cart({ products: ['projects'], seats: 3, interval: 'yearly' }), 36720, '$367.20'],
-    ['WMS 3 warehouses, monthly', cart({ products: ['wms'], warehouses: 3 }), 104700, '$1,047.00'],
+    // 3 x $224.40 (22 x 12 x 0.85) = $673.20.
+    [
+      'Projects 3 seats, yearly',
+      cart({ products: ['projects'], seats: 3, interval: 'yearly' }),
+      67320,
+      '$673.20',
+    ],
+    // 3 x $1,329 = $3,987.
+    ['WMS 3 warehouses, monthly', cart({ products: ['wms'], warehouses: 3 }), 398700, '$3,987.00'],
   ];
 
   test.each(CARTS)('%s', (_name, selection, totalCents, shown) => {
@@ -97,39 +133,47 @@ describe('reference carts (CONTRACTS 4.3), through the site', () => {
     expect(q.listPeriodCents - q.yearlySavingsCents - q.bundleSavingsCents).toBe(q.totalCents);
   });
 
-  test('the cart the calculator and the sign-up page both lead with reads $395.20 per month', () => {
+  test('the cart the calculator and the sign-up page both lead with reads $1,525.00 per month', () => {
     const q = quote(cart({ products: ['crm', 'wms'], seats: 5 }));
 
-    expect(q.lines.map((line) => line.math)).toEqual([
-      'CRM: 5 users x $29 = $145 per month',
-      'WMS: 1 warehouse x $349 = $349 per month',
+    expect(q.bundleAnchor).toBe('wms');
+    expect(q.lines.map((line) => [line.product, line.bundled])).toEqual([
+      ['crm', true],
+      ['wms', false],
     ]);
+    expect(q.lines.map((line) => line.math)).toEqual([
+      'CRM: 5 users x $49 = $245 per month',
+      'WMS: 1 warehouse x $1,329 = $1,329 per month',
+    ]);
+    // List $245 + $1,329 = $1,574. Only CRM is discounted: 20% of $245 = $49.
     expect(quoteSummaryLines(q).map((row) => [row.label, formatMoney(row.amountCents)])).toEqual([
-      ['List price', '$494.00'],
-      ['Bundle discount (20%)', '-$98.80'],
-      ['Total per month', '$395.20'],
+      ['List price', '$1,574.00'],
+      ['Bundle discount (20% off every app but WMS)', '-$49.00'],
+      ['Total per month', '$1,525.00'],
     ]);
   });
 
   test('yearly shows both discounts as their own dollar lines and the per month view', () => {
     const q = quote(cart({ products: ['crm', 'wms'], seats: 5, interval: 'yearly' }));
 
+    // List $1,574 x 12 = $18,888. 15% of that = $2,833.20. Bundle: CRM 5 x ($499.80 - $399.84) = $499.80.
+    // $18,888 - $2,833.20 - $499.80 = $15,555. Per month $15,555 / 12 = $1,296.25.
     expect(quoteSummaryLines(q).map((row) => [row.label, formatMoney(row.amountCents)])).toEqual([
-      ['List price for 12 months', '$5,928.00'],
-      ['Yearly discount (15%)', '-$889.20'],
-      ['Bundle discount (20%)', '-$1,007.76'],
-      ['Total per year', '$4,031.04'],
+      ['List price for 12 months', '$18,888.00'],
+      ['Yearly discount (15%)', '-$2,833.20'],
+      ['Bundle discount (20% off every app but WMS)', '-$499.80'],
+      ['Total per year', '$15,555.00'],
     ]);
-    expect(formatMoney(q.monthlyEquivalentCents)).toBe('$335.92');
+    expect(formatMoney(q.monthlyEquivalentCents)).toBe('$1,296.25');
   });
 });
 
 describe('phrases the site builds from the catalog', () => {
   test('says each price in words', () => {
-    expect(priceInWords('crm')).toBe('$29 per user each month');
-    expect(priceInWords('projects')).toBe('$12 per user each month');
-    expect(priceInWords('wms')).toBe('$349 per warehouse each month');
-    expect(priceInWords('pulse')).toBe('$29 each month for your whole team');
+    expect(priceInWords('crm')).toBe('$49 per user each month');
+    expect(priceInWords('projects')).toBe('$22 per user each month');
+    expect(priceInWords('wms')).toBe('$1,329 per warehouse each month');
+    expect(priceInWords('pulse')).toBe('$169 each month for your whole team');
   });
 
   test('builds every phrase from the catalog entry, so a price change shows everywhere', () => {
@@ -150,9 +194,10 @@ describe('phrases the site builds from the catalog', () => {
       expect(yearly % 12).toBe(0);
       expect(unitPerMonth(id, 'yearly')).toBe(formatMoney(yearly / 12, { trimZeroCents: true }));
     }
-    expect(unitPerMonth('crm', 'yearly')).toBe('$24.65');
-    expect(unitPerYear('crm')).toBe('$295.80');
-    expect(unitPerMonth('wms', 'yearly')).toBe('$296.65');
+    // CRM: $49 x 12 x 0.85 = $499.80 a year, $41.65 a month. WMS: $1,329 x 12 x 0.85 = $13,555.80, $1,129.65 a month.
+    expect(unitPerMonth('crm', 'yearly')).toBe('$41.65');
+    expect(unitPerYear('crm')).toBe('$499.80');
+    expect(unitPerMonth('wms', 'yearly')).toBe('$1,129.65');
   });
 
   test('charges the CRM and Projects per seat, the WMS per warehouse and Pulse flat', () => {
@@ -170,6 +215,13 @@ describe('phrases the site builds from the catalog', () => {
     }
   });
 
+  test('names a minimum only for Crew, which pays for at least 5 people', () => {
+    expect(minimumLabel('crew')).toBe('5 people minimum');
+    for (const id of ['crm', 'wms', 'projects', 'pulse', 'ledger'] as const) {
+      expect(minimumLabel(id)).toBeNull();
+    }
+  });
+
   test('warns when the team is bigger than the Pulse price covers, and only then', () => {
     expect(quote(cart({ products: ['pulse'], seats: 5 })).pulseSeatNote).toBeNull();
     expect(quote(cart({ products: ['pulse'], seats: 6 })).pulseSeatNote).toBe(
@@ -183,14 +235,15 @@ describe('phrases the site builds from the catalog', () => {
       quote(cart({ products: ['pulse'], seats, warehouses })).lines[0];
 
     expect(pulseLine(1, 1)).toEqual(pulseLine(500, 50));
-    expect(pulseLine(1, 1)?.math).toBe('Pulse: $29 per month for your whole team, up to 5 seats');
+    expect(pulseLine(1, 1)?.math).toBe('Pulse: $169 per month for your whole team, up to 5 seats');
   });
 
   test('the worked example for a change in the middle of a month is half a seat, to the cent', () => {
     const seat = CATALOG.products.crm.cents.monthly;
 
     expect(seat % 2).toBe(0);
-    expect(midMonthSeatExample()).toEqual({ today: '$14.50', eachMonth: '$29' });
+    // Half of $49 is $24.50.
+    expect(midMonthSeatExample()).toEqual({ today: '$24.50', eachMonth: '$49' });
   });
 
   test('cleans a cart the way sign-up does', () => {
@@ -216,14 +269,15 @@ function sourceFiles(dir: string): readonly string[] {
 
 /**
  * Files where a bare number equal to a price in cents is a size, a limit or sample data, not a price.
- * Crew's 400 cents matches a font weight and pieces of sample amounts ("$12,400", "$1,320").
+ * Crew's 700 cents matches a font weight, and its 560 bundle cents match a screenshot height in crm-shots.
  */
 const LAYOUT_NUMBERS: ReadonlySet<string> = new Set([
   'app/layout.tsx',
-  'components/crm/board-model.ts',
   'components/pulse/pulse-visual-data.ts',
   'components/logo.tsx',
   'components/pulse/pulse-shots.ts',
+  'components/nav/app-shots.ts',
+  'components/crm/crm-shots.ts',
   'components/contact/contact-form.tsx',
   'lib/og-image.tsx',
 ]);

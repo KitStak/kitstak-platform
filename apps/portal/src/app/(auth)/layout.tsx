@@ -17,7 +17,13 @@ import { AuthShell } from './_components/auth-shell';
  */
 export const dynamic = 'force-dynamic';
 
-export default function AuthLayout({ children, hero }: { readonly children: React.ReactNode; readonly hero: React.ReactNode }) {
+export default function AuthLayout({
+  children,
+  hero,
+}: {
+  readonly children: React.ReactNode;
+  readonly hero: React.ReactNode;
+}) {
   return (
     <AuthShell legal={legalUrls()} year={new Date().getFullYear()} hero={hero}>
       {children}

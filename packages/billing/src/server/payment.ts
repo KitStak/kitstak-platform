@@ -40,12 +40,16 @@ export async function retryPayment(
 ): Promise<BillingResult<PlanState>> {
   if (!rt.gateway) return billingError('billing_unavailable');
   const gateway = rt.gateway;
-  const [row] = await rt.db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, input.orgId));
+  const [row] = await rt.db
+    .select()
+    .from(billingSubscriptions)
+    .where(eq(billingSubscriptions.orgId, input.orgId));
   if (!row || !isLiveSubscriptionStatus(row.status) || row.gateway !== gateway.kind) {
     return billingError('no_subscription');
   }
   // Nothing is late: there is nothing to pay.
-  if (row.status !== 'past_due' && row.status !== 'unpaid') return billingOk(await getPlanState(rt, input.orgId));
+  if (row.status !== 'past_due' && row.status !== 'unpaid')
+    return billingOk(await getPlanState(rt, input.orgId));
 
   let declined = false;
   let approveUrl: string | null = null;
@@ -71,7 +75,11 @@ export async function retryPayment(
 
   try {
     await rt.db.transaction(async (tx) =>
-      fetchAndApplySubscription(rt, tx, { orgId: input.orgId, subscriptionId: row.gatewaySubscriptionId, actor: input.actor }),
+      fetchAndApplySubscription(rt, tx, {
+        orgId: input.orgId,
+        subscriptionId: row.gatewaySubscriptionId,
+        actor: input.actor,
+      }),
     );
   } catch (error) {
     logBilling('error', 'refresh after payment failed', { orgId: input.orgId, error: errorText(error) });
@@ -85,7 +93,8 @@ export async function retryPayment(
       ok: false,
       error: {
         code: 'payment_needs_approval',
-        message: 'Your bank wants you to approve this payment. We are taking you to a secure Stripe page to do that. Nothing was charged yet.',
+        message:
+          'Your bank wants you to approve this payment. We are taking you to a secure Stripe page to do that. Nothing was charged yet.',
         actionUrl: approveUrl,
       },
     };
@@ -100,7 +109,9 @@ export function stripeHostedUrl(value: string | null | undefined): string | null
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
-    return url.protocol === 'https:' && (host === 'stripe.com' || host.endsWith('.stripe.com')) ? url.toString() : null;
+    return url.protocol === 'https:' && (host === 'stripe.com' || host.endsWith('.stripe.com'))
+      ? url.toString()
+      : null;
   } catch {
     return null;
   }

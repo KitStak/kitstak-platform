@@ -13,7 +13,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * People who count for the $4 price on `onDate` (SPEC 8.1 billing count): status active, not
  * removed, started on or before the date (or with no start date) and not ended before it. Temps count.
  */
-export async function countBillablePeople(db: BridgeExecutor, input: { readonly orgId: string; readonly onDate: string }): Promise<number> {
+export async function countBillablePeople(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly onDate: string },
+): Promise<number> {
   if (!isUuid(input.orgId) || !ISO_DATE.test(input.onDate)) return 0;
   try {
     if (!(await crewAvailability(db)).installed) return 0;
@@ -44,8 +47,17 @@ interface PersonRow {
 }
 
 /** Crew names and sites for WMS users (Labor Analytics, SPEC 8.4). Up to 500 ids. */
-export async function getPeopleForWmsUsers(db: BridgeExecutor, input: { readonly orgId: string; readonly wmsUserIds: readonly string[] }): Promise<CrewPersonRef[]> {
-  const ids = [...new Set(input.wmsUserIds.filter((value) => typeof value === 'string' && value.length > 0 && value.length <= 120))].slice(0, 500);
+export async function getPeopleForWmsUsers(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly wmsUserIds: readonly string[] },
+): Promise<CrewPersonRef[]> {
+  const ids = [
+    ...new Set(
+      input.wmsUserIds.filter(
+        (value) => typeof value === 'string' && value.length > 0 && value.length <= 120,
+      ),
+    ),
+  ].slice(0, 500);
   if (!isUuid(input.orgId) || ids.length === 0) return [];
   try {
     if (!(await crewAvailability(db)).installed) return [];

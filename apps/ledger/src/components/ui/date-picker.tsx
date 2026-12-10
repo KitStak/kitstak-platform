@@ -38,7 +38,11 @@ const dayPickerClassNames = {
 
 const components = {
   Chevron: ({ orientation }: { orientation?: 'left' | 'right' | 'up' | 'down' }) =>
-    orientation === 'left' ? <ChevronLeft aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />,
+    orientation === 'left' ? (
+      <ChevronLeft aria-hidden className="size-4" />
+    ) : (
+      <ChevronRight aria-hidden className="size-4" />
+    ),
 };
 
 export interface CalendarProps {
@@ -56,7 +60,15 @@ export interface CalendarProps {
 
 /** Inline single-date calendar. */
 /** Weeks start on Monday, like the project Calendar and Workload views. */
-export function Calendar({ selected, onSelect, weekStartsOn = 1, modifiers, modifiersClassNames, footer, disabled }: CalendarProps) {
+export function Calendar({
+  selected,
+  onSelect,
+  weekStartsOn = 1,
+  modifiers,
+  modifiersClassNames,
+  footer,
+  disabled,
+}: CalendarProps) {
   return (
     <DayPicker
       mode="single"
@@ -213,18 +225,33 @@ export function DatePicker({
       <PopoverContent flush className="flex flex-col sm:flex-row">
         <div className="flex flex-row flex-wrap gap-0.5 border-b border-border-subtle p-2 sm:w-32 sm:flex-col sm:flex-nowrap sm:border-r sm:border-b-0">
           {quickPicks.map((pick) => (
-            <Button key={pick.label} variant="ghost" size="sm" className="justify-start pointer-coarse:h-11 pointer-coarse:px-3" onClick={() => choose(pick.date())}>
+            <Button
+              key={pick.label}
+              variant="ghost"
+              size="sm"
+              className="justify-start pointer-coarse:h-11 pointer-coarse:px-3"
+              onClick={() => choose(pick.date())}
+            >
               {pick.label}
             </Button>
           ))}
           {valid && clearable ? (
-            <Button variant="danger-ghost" size="sm" className="justify-start sm:mt-auto pointer-coarse:h-11 pointer-coarse:px-3" onClick={() => choose(null)}>
+            <Button
+              variant="danger-ghost"
+              size="sm"
+              className="justify-start sm:mt-auto pointer-coarse:h-11 pointer-coarse:px-3"
+              onClick={() => choose(null)}
+            >
               Clear
             </Button>
           ) : null}
         </div>
         <div className="p-3">
-          <Calendar selected={valid ?? undefined} onSelect={(date) => choose(date ?? null)} disabled={[...(maxDate ? [{ after: maxDate }] : []), ...(minDate ? [{ before: minDate }] : [])]} />
+          <Calendar
+            selected={valid ?? undefined}
+            onSelect={(date) => choose(date ?? null)}
+            disabled={[...(maxDate ? [{ after: maxDate }] : []), ...(minDate ? [{ before: minDate }] : [])]}
+          />
         </div>
       </PopoverContent>
     </Popover>

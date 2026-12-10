@@ -54,7 +54,10 @@ import { useShellStore } from '../store';
 export function useWorkspaceMutations(orgId: string) {
   const queryClient = useQueryClient();
   const key = shellKeys.workspaces(orgId);
-  const update = async (workspace: WorkspaceDto, patch: Partial<Pick<WorkspaceDto, 'name' | 'color' | 'description' | 'icon'>>) => {
+  const update = async (
+    workspace: WorkspaceDto,
+    patch: Partial<Pick<WorkspaceDto, 'name' | 'color' | 'description' | 'icon'>>,
+  ) => {
     await queryClient.cancelQueries({ queryKey: key });
     const previous = queryClient.getQueryData<WorkspaceDto[]>(key);
     queryClient.setQueryData<WorkspaceDto[]>(key, (list) =>
@@ -63,7 +66,10 @@ export function useWorkspaceMutations(orgId: string) {
     const treeKey = shellKeys.workspaceTree(orgId, workspace.id);
     const previousTree = queryClient.getQueryData<{ workspace: WorkspaceDto }>(treeKey);
     if (previousTree) {
-      queryClient.setQueryData(treeKey, { ...previousTree, workspace: { ...previousTree.workspace, ...patch } });
+      queryClient.setQueryData(treeKey, {
+        ...previousTree,
+        workspace: { ...previousTree.workspace, ...patch },
+      });
     }
     try {
       await apiRequest(`/workspaces/${workspace.id}`, { method: 'PATCH', orgId, body: patch });
@@ -109,7 +115,12 @@ function DeleteWorkspaceDialog({
         <DialogBody>
           <label className="flex flex-col gap-1.5 text-sm text-fg-secondary">
             Type the workspace name to confirm
-            <Input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={workspace.name} aria-label="Workspace name" />
+            <Input
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder={workspace.name}
+              aria-label="Workspace name"
+            />
           </label>
         </DialogBody>
         <DialogFooter>
@@ -129,7 +140,10 @@ function DeleteWorkspaceDialog({
                 startRouteProgress();
                 router.push(routes.home(org.slug));
               } catch (error) {
-                toast.error("Couldn't delete the workspace", error instanceof Error ? error.message : undefined);
+                toast.error(
+                  "Couldn't delete the workspace",
+                  error instanceof Error ? error.message : undefined,
+                );
               } finally {
                 setBusy(false);
               }
@@ -145,7 +159,22 @@ function DeleteWorkspaceDialog({
 
 /** Emoji icons offered for workspaces (WorkspaceTile renders emoji; null = the initial). */
 export const WORKSPACE_ICONS: readonly string[] = [
-  '🚀', '💼', '📈', '🎯', '🤝', '💡', '🛠️', '📣', '🧭', '🏢', '🌍', '⚡', '🧪', '📦', '🎨', '❤️',
+  '🚀',
+  '💼',
+  '📈',
+  '🎯',
+  '🤝',
+  '💡',
+  '🛠️',
+  '📣',
+  '🧭',
+  '🏢',
+  '🌍',
+  '⚡',
+  '🧪',
+  '📦',
+  '🎨',
+  '❤️',
 ];
 
 export interface WorkspaceMenuProps {
@@ -167,7 +196,9 @@ export function WorkspaceMenu({ workspace, onRename, size = 'sm' }: WorkspaceMen
   const toggleFavorite = useToggleFavorite(org.id);
   const { update } = useWorkspaceMutations(org.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const favorite = favorites.data?.find((entry) => entry.entityType === 'workspace' && entry.entityId === workspace.id);
+  const favorite = favorites.data?.find(
+    (entry) => entry.entityType === 'workspace' && entry.entityId === workspace.id,
+  );
   const overview = routes.workspace(org.slug, workspace.id);
   const open = (href: string) => {
     startRouteProgress();
@@ -215,13 +246,30 @@ export function WorkspaceMenu({ workspace, onRename, size = 'sm' }: WorkspaceMen
                 columns={6}
                 size="sm"
                 label={`Color for ${workspace.name}`}
-                colors={['blue', 'dark-blue', 'indigo', 'purple', 'pink', 'berry', 'red', 'peach', 'orange', 'brown', 'green', 'teal']}
+                colors={[
+                  'blue',
+                  'dark-blue',
+                  'indigo',
+                  'purple',
+                  'pink',
+                  'berry',
+                  'red',
+                  'peach',
+                  'orange',
+                  'brown',
+                  'green',
+                  'teal',
+                ]}
                 onChange={(color) => void update(workspace, { color })}
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger icon={<Smile aria-hidden />} disabled={!canWrite} data-testid="workspace-menu-icon">
+            <DropdownMenuSubTrigger
+              icon={<Smile aria-hidden />}
+              disabled={!canWrite}
+              data-testid="workspace-menu-icon"
+            >
               Change icon
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-auto p-2">
@@ -239,7 +287,10 @@ export function WorkspaceMenu({ workspace, onRename, size = 'sm' }: WorkspaceMen
                 ))}
               </div>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!workspace.icon} onSelect={() => void update(workspace, { icon: null })}>
+              <DropdownMenuItem
+                disabled={!workspace.icon}
+                onSelect={() => void update(workspace, { icon: null })}
+              >
                 Use initial letter
               </DropdownMenuItem>
             </DropdownMenuSubContent>
@@ -266,7 +317,12 @@ export function WorkspaceMenu({ workspace, onRename, size = 'sm' }: WorkspaceMen
             icon={favorite ? <StarOff aria-hidden /> : <Star aria-hidden />}
             onSelect={() =>
               toggleFavorite.mutate(
-                { entityType: 'workspace', entityId: workspace.id, favoriteId: favorite?.id, name: workspace.name },
+                {
+                  entityType: 'workspace',
+                  entityId: workspace.id,
+                  favoriteId: favorite?.id,
+                  name: workspace.name,
+                },
                 { onError: () => toast.error("Couldn't update favorites") },
               )
             }

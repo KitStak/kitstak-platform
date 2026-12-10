@@ -228,7 +228,10 @@ export function UnitsProgress({
           aria-valuenow={Math.round(pct)}
           className="block h-1.5 w-full overflow-hidden rounded-full bg-muted"
         >
-          <span className="block h-full rounded-full bg-[var(--dash-data,var(--pulse-series-1))]" style={{ width: `${pct}%` }} />
+          <span
+            className="block h-full rounded-full bg-[var(--dash-data,var(--pulse-series-1))]"
+            style={{ width: `${pct}%` }}
+          />
         </span>
       ) : null}
     </div>

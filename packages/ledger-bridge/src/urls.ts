@@ -8,7 +8,11 @@ export interface LedgerUrls {
   home(): string;
   /** `ref` is an invoice number (INV-1042) or id. */
   invoice(ref: string): string;
-  newInvoiceFrom(from: { readonly source: InvoiceSource; readonly id: string; readonly period?: string }): string;
+  newInvoiceFrom(from: {
+    readonly source: InvoiceSource;
+    readonly id: string;
+    readonly period?: string;
+  }): string;
   customer(coreCustomerId: string): string;
   bill(ref: string): string;
   /** `month` is YYYY-MM. */
@@ -23,7 +27,11 @@ function withQuery(path: string, params: Readonly<Record<string, string | undefi
   return text ? `${path}?${text}` : path;
 }
 
-const SOURCE_PARAM: Readonly<Record<InvoiceSource, string>> = { wms: 'bill', pulse: 'customer', program: 'program' };
+const SOURCE_PARAM: Readonly<Record<InvoiceSource, string>> = {
+  wms: 'bill',
+  pulse: 'customer',
+  program: 'program',
+};
 
 export function ledgerUrls(base = ''): LedgerUrls {
   const root = base.replace(/\/+$/, '');
@@ -31,7 +39,8 @@ export function ledgerUrls(base = ''): LedgerUrls {
   return {
     home: () => at('/'),
     invoice: (ref) => at(`/invoices/${encodeURIComponent(ref)}`),
-    newInvoiceFrom: ({ source, id, period }) => at(withQuery('/invoices/new', { from: source, [SOURCE_PARAM[source]]: id, period })),
+    newInvoiceFrom: ({ source, id, period }) =>
+      at(withQuery('/invoices/new', { from: source, [SOURCE_PARAM[source]]: id, period })),
     customer: (coreCustomerId) => at(withQuery('/customers/by-link', { coreCustomerId })),
     bill: (ref) => at(`/bills/${encodeURIComponent(ref)}`),
     close: (month) => at(`/close/${encodeURIComponent(month)}`),

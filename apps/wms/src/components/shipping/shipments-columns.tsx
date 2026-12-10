@@ -2,9 +2,11 @@
 
 /** Carrier Shipment Details columns: the 41 Logiwa columns, one row per package / label. */
 import { Pill } from '@kitstak/ui/dashboard';
-import { LinkCell } from '@/components/grid/cells';
+import { LinkCell, TRACKING_COLUMN_WIDTH } from '@/components/grid/cells';
 import { StatusPill } from '@/components/ui/status-pill';
+import { TestLabelTag } from './test-label-tag';
 import type { ShipmentListRow } from '@/server/repositories/shipping';
+import { shipmentMailText } from '@/lib/grid-defs/shipping/shipments';
 import {
   LabelStatusPill,
   LabelTypePill,
@@ -35,6 +37,8 @@ export type ShipmentRow = ShipmentListRow & {
   readonly lastCarrierError: string | null;
   readonly trackingStatus: string | null;
   readonly shipmentMailSentAt: string | null;
+  readonly shipmentMailStatus: string | null;
+  readonly shipmentMailNote: string | null;
   readonly deliveryMailSentAt: string | null;
 };
 
@@ -45,6 +49,19 @@ function mailCell(at: string | null): React.ReactNode {
     </span>
   ) : (
     <span className="text-faint">No</span>
+  );
+}
+
+/** Shipment mail: sent with its time, held or not sent with the reason (F-22). */
+function shipmentMailCell(row: ShipmentRow): React.ReactNode {
+  const { text, tone } = shipmentMailText(row, shipDateTime);
+  return (
+    <span
+      className={tone === 'sent' ? 'whitespace-nowrap' : tone === 'held' ? 'text-warning' : 'text-faint'}
+      title={text}
+    >
+      {text}
+    </span>
   );
 }
 
@@ -101,7 +118,7 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
       </span>
     ),
   },
-  { id: 'trackingNumber', label: 'Tracking number', width: 220, cell: trackingCell },
+  { id: 'trackingNumber', label: 'Tracking number', width: TRACKING_COLUMN_WIDTH, cell: trackingCell },
   {
     id: 'labelStatus',
     label: 'Label status',
@@ -140,7 +157,17 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
         dash
       ),
   },
-  { id: 'carrier', label: 'Carrier', width: 150 },
+  {
+    id: 'carrier',
+    label: 'Carrier',
+    width: 190,
+    cell: (r) => (
+      <span className="flex min-w-0 items-center gap-1.5" title={r.carrier}>
+        <span className="truncate">{r.carrier}</span>
+        {r.isSandbox ? <TestLabelTag /> : null}
+      </span>
+    ),
+  },
   { id: 'serviceName', label: 'Shipment method', width: 150 },
   { id: 'rate', label: 'Rate', kind: 'money' },
   {
@@ -179,7 +206,7 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
     label: 'Shipment mail sent',
     width: 190,
     exportKey: 'shipmentMailSentAt',
-    cell: (r) => mailCell(r.shipmentMailSentAt),
+    cell: shipmentMailCell,
   },
   {
     id: 'deliveryMailSentAt',

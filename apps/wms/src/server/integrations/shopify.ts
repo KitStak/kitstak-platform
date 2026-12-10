@@ -14,6 +14,7 @@ import {
   type ChannelAdapter,
   type ChannelLocation,
   type ChannelOrder,
+  type ChannelRefund,
 } from './channel-adapter';
 import type { Credentials } from './crypto';
 
@@ -28,23 +29,36 @@ export function shopDomain(storeName: string): string {
   return s.includes('.') ? s : `${s}.myshopify.com`;
 }
 
+export const SHOPIFY_CREDENTIALS_REFUSED =
+  'Shopify refused the app credentials. Check the Client ID and Secret and that the app is installed on the store.';
+
 async function accessToken(domain: string, creds: Credentials | null): Promise<string> {
   if (creds?.accessToken) return creds.accessToken;
   if (creds?.clientId && creds.clientSecret) {
-    const body = rec(
-      await fetchJson(`https://${domain}/admin/oauth/access_token`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          client_id: creds.clientId,
-          client_secret: creds.clientSecret,
-          grant_type: 'client_credentials',
+    let body: Record<string, unknown>;
+    try {
+      body = rec(
+        await fetchJson(`https://${domain}/admin/oauth/access_token`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            client_id: creds.clientId,
+            client_secret: creds.clientSecret,
+            grant_type: 'client_credentials',
+          }),
         }),
-      }),
-    );
+      );
+    } catch (error) {
+      // Shopify answers a bad Client ID / Secret (or an app that is not installed) with a 4xx
+      // HTML page. Operators get one plain sentence; the raw reply stays in the server log (F-55).
+      if (error instanceof ChannelApiError && error.status >= 400 && error.status < 500) {
+        console.warn(`[shopify] token request for ${domain} failed: ${error.message}`);
+        throw new ChannelApiError(SHOPIFY_CREDENTIALS_REFUSED, 401, { plain: true });
+      }
+      throw error;
+    }
     const token = strOrNull(body.access_token);
-    if (!token)
-      throw new ChannelApiError('Shopify did not return an access token for these client credentials', 401);
+    if (!token) throw new ChannelApiError(SHOPIFY_CREDENTIALS_REFUSED, 401, { plain: true });
     return token;
   }
   throw new ChannelApiError(
@@ -89,19 +103,93 @@ async function resolveOrderId(domain: string, token: string, ref: string): Promi
   return match ? String(match.id) : null;
 }
 
+/**
+ * A price-only edit: no line quantity changed since checkout, yet the item subtotal did (a discount
+ * added or removed in an order edit). Once any quantity changed, subtotal moves with it and a price
+ * change can no longer be told apart, so quantity edits are left to the line comparison.
+ */
+function priceEdit(o: Record<string, unknown>): { from: number; to: number } | null {
+  if (o.subtotal_price == null || o.current_subtotal_price == null) return null;
+  const sameQty = arr(o.line_items)
+    .map(rec)
+    .every((l) => num(l.current_quantity, num(l.quantity)) === num(l.quantity));
+  if (!sameQty) return null;
+  const from = Math.round(num(o.subtotal_price) * 100) / 100;
+  const to = Math.round(num(o.current_subtotal_price) * 100) / 100;
+  return from === to ? null : { from, to };
+}
+
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Shipping, discount and tax of the order as it stands now (F-50). Shopify's total is item
+ * subtotal - discounts + shipping + tax; discounts include any shipping discount, so shipping is
+ * the shipping lines' full price. With tax-inclusive prices the tax is already in the item
+ * prices, so it is not added again.
+ */
+function orderMoney(o: Record<string, unknown>) {
+  const shippingLines = arr(o.shipping_lines)
+    .map(rec)
+    .filter((l) => l.is_removed !== true);
+  return {
+    shippingAmount: cents(shippingLines.reduce((sum, l) => sum + num(l.price), 0)),
+    discountAmount: cents(num(o.current_total_discounts, num(o.total_discounts))),
+    taxAmount: o.taxes_included === true ? 0 : cents(num(o.current_total_tax, num(o.total_tax))),
+    shippingMethod:
+      shippingLines
+        .map((l) => strOrNull(l.title) ?? strOrNull(l.code))
+        .filter(Boolean)
+        .join(' + ') || null,
+  };
+}
+
+/**
+ * Refund lines on units that already left the store's stock (F-49). Shopify's restock_type says
+ * what happened to the units: `return` / `legacy_restock` put them back in stock (the customer
+ * sends them back), `no_restock` refunds money only, `cancel` cancels unfulfilled units (an order
+ * edit, handled with the order lines, so left out here).
+ */
+function refunds(o: Record<string, unknown>): ChannelRefund[] {
+  return arr(o.refunds)
+    .map(rec)
+    .map((r) => ({
+      id: String(r.id ?? ''),
+      createdAt: String(r.created_at ?? ''),
+      note: strOrNull(r.note),
+      lines: arr(r.refund_line_items)
+        .map(rec)
+        .filter((l) => l.restock_type !== 'cancel' && num(l.quantity) > 0)
+        .map((l) => {
+          const item = rec(l.line_item);
+          return {
+            sku: strOrNull(item.sku),
+            title: String(item.title ?? item.name ?? 'Item'),
+            quantity: num(l.quantity),
+            restock: l.restock_type === 'return' || l.restock_type === 'legacy_restock',
+          };
+        }),
+    }))
+    .filter((r) => r.id && r.lines.length > 0);
+}
+
 function toOrder(o: Record<string, unknown>): ChannelOrder {
   const ship = rec(o.shipping_address);
   const lines = arr(o.line_items)
     .map(rec)
-    .map((l) => ({
-      sku: strOrNull(l.sku),
-      title: String(l.title ?? l.name ?? 'Item'),
-      quantity: num(l.quantity),
-      price: num(l.price),
-      requiresShipping: l.requires_shipping !== false,
-      isCustom: !l.product_id,
-      fulfilledQuantity: num(l.quantity) - num(l.fulfillable_quantity, num(l.quantity)),
-    }));
+    .map((l) => {
+      // `quantity` never changes after checkout; order edits and refunds that remove items only
+      // lower `current_quantity` (and `fulfillable_quantity`), so the current figure is the truth.
+      const quantity = num(l.current_quantity, num(l.quantity));
+      return {
+        sku: strOrNull(l.sku),
+        title: String(l.title ?? l.name ?? 'Item'),
+        quantity,
+        price: num(l.price),
+        requiresShipping: l.requires_shipping !== false,
+        isCustom: !l.product_id,
+        fulfilledQuantity: Math.max(0, quantity - num(l.fulfillable_quantity, quantity)),
+      };
+    });
   const hasShip = Object.keys(ship).length > 0;
   return {
     id: String(o.id),
@@ -133,15 +221,21 @@ function toOrder(o: Record<string, unknown>): ChannelOrder {
         }
       : null,
     lines,
-    totalPrice: num(o.total_price),
+    totalPrice: num(o.current_total_price, num(o.total_price)),
     note: strOrNull(o.note),
     isGift: false,
+    cancelledAt: strOrNull(o.cancelled_at),
+    cancelReason: strOrNull(o.cancel_reason),
+    priceEdit: priceEdit(o),
+    ...orderMoney(o),
+    refunds: refunds(o),
     raw: o,
   };
 }
 
 export const shopifyAdapter: ChannelAdapter = {
   key: 'shopify',
+  reconcilesExistingOrders: true,
   async validate(ctx) {
     const domain = shopDomain(ctx.connection.storeName);
     const token = await accessToken(domain, ctx.credentials);
@@ -168,10 +262,19 @@ export const shopifyAdapter: ChannelAdapter = {
   async fetchOrders(ctx: AdapterContext, since) {
     const domain = shopDomain(ctx.connection.storeName);
     const token = await accessToken(domain, ctx.credentials);
-    const q = new URLSearchParams({ status: 'open', fulfillment_status: 'unfulfilled', limit: '250' });
+    // status=any: an order cancelled since the last run must come back so its WMS order is
+    // cancelled too (status=open silently dropped it, F-47). Unfulfilled covers null and partial.
+    // Once there is a last run, fulfilled orders changed since then come back too, but only those
+    // with a refund on shipped units are kept: a post-ship refund must reach the shipped WMS
+    // order (F-49). The first run only needs orders that still have something to ship.
+    const q = new URLSearchParams({ status: 'any', limit: '250' });
     if (since) q.set('updated_at_min', since);
+    else q.set('fulfillment_status', 'unfulfilled');
     return arr((await api(domain, token, `orders.json?${q.toString()}`)).orders)
       .map(rec)
+      .filter(
+        (o) => o.fulfillment_status == null || o.fulfillment_status === 'partial' || refunds(o).length > 0,
+      )
       .map(toOrder);
   },
   async fetchOrdersById(ctx, ids) {
@@ -242,7 +345,9 @@ export const shopifyAdapter: ChannelAdapter = {
     const token = await accessToken(domain, ctx.credentials);
     const orderId = await resolveOrderId(domain, token, s.channelOrderId);
     if (!orderId) return { ok: false, error: `Order ${s.channelOrderId} was not found on the store` };
-    const fos = arr((await api(domain, token, `orders/${orderId}/fulfillment_orders.json`)).fulfillment_orders)
+    const fos = arr(
+      (await api(domain, token, `orders/${orderId}/fulfillment_orders.json`)).fulfillment_orders,
+    )
       .map(rec)
       .filter((f) => f.status === 'open' || f.status === 'in_progress');
     if (fos.length === 0) return { ok: false, error: 'Order lines are already fulfilled on the store' };

@@ -21,7 +21,13 @@ import { parseUserAgent } from '@/server/services/admin-policy';
 import { formatDateTime, formatIp, passwordStrength, relativeTime } from '../format';
 import { DemoBadge, ErrorPanel, SettingRow, SettingsCard, TableSkeleton } from '../ui';
 
-const DEVICE_ICON = { desktop: Monitor, mobile: Smartphone, tablet: Tablet, bot: Bot, unknown: Monitor } as const;
+const DEVICE_ICON = {
+  desktop: Monitor,
+  mobile: Smartphone,
+  tablet: Tablet,
+  bot: Bot,
+  unknown: Monitor,
+} as const;
 const STRENGTH_TONE = { 0: 'danger', 1: 'danger', 2: 'warning', 3: 'data', 4: 'success' } as const;
 const MY_SESSIONS_KEY = ['me', 'sessions'] as const;
 
@@ -114,7 +120,8 @@ function ChangePasswordCard() {
   const submit = async () => {
     const found: typeof errors = {};
     if (!current) found.current = 'Enter your current password';
-    if (next.length < PASSWORD_POLICY.minLength) found.next = `Use at least ${PASSWORD_POLICY.minLength} characters`;
+    if (next.length < PASSWORD_POLICY.minLength)
+      found.next = `Use at least ${PASSWORD_POLICY.minLength} characters`;
     else if (next === current) found.next = 'Choose a password you haven’t used here';
     if (confirm !== next) found.confirm = 'Passwords don’t match';
     setErrors(found);
@@ -128,7 +135,8 @@ function ChangePasswordCard() {
       });
       if (result.error) {
         const message = result.error.message ?? 'Could not change your password';
-        if (/password/i.test(message) && /invalid|incorrect/i.test(message)) setErrors({ current: 'That password isn’t correct' });
+        if (/password/i.test(message) && /invalid|incorrect/i.test(message))
+          setErrors({ current: 'That password isn’t correct' });
         else toast.error('Password not changed', message);
         return;
       }
@@ -165,13 +173,29 @@ function ChangePasswordCard() {
         <input type="text" autoComplete="username" className="hidden" aria-hidden tabIndex={-1} readOnly />
         <Field label="Current password" error={errors.current}>
           {({ inputId, describedBy, invalid }) => (
-            <PasswordInput id={inputId} value={current} onChange={setCurrent} invalid={invalid} describedBy={describedBy} autoComplete="current-password" testId="password-current" />
+            <PasswordInput
+              id={inputId}
+              value={current}
+              onChange={setCurrent}
+              invalid={invalid}
+              describedBy={describedBy}
+              autoComplete="current-password"
+              testId="password-current"
+            />
           )}
         </Field>
         <Field label="New password" error={errors.next}>
           {({ inputId, describedBy, invalid }) => (
             <div className="flex flex-col gap-1.5">
-              <PasswordInput id={inputId} value={next} onChange={setNext} invalid={invalid} describedBy={describedBy} autoComplete="new-password" testId="password-new" />
+              <PasswordInput
+                id={inputId}
+                value={next}
+                onChange={setNext}
+                invalid={invalid}
+                describedBy={describedBy}
+                autoComplete="new-password"
+                testId="password-new"
+              />
               {next ? (
                 <div className="flex items-center gap-2" aria-live="polite">
                   <ProgressBar
@@ -181,7 +205,9 @@ function ChangePasswordCard() {
                     value={(strength.score / 4) * 100}
                     tone={STRENGTH_TONE[strength.score]}
                   />
-                  <span className="w-16 text-right text-xs font-medium text-fg-secondary">{strength.label}</span>
+                  <span className="w-16 text-right text-xs font-medium text-fg-secondary">
+                    {strength.label}
+                  </span>
                 </div>
               ) : null}
             </div>
@@ -189,7 +215,15 @@ function ChangePasswordCard() {
         </Field>
         <Field label="Confirm new password" error={errors.confirm}>
           {({ inputId, describedBy, invalid }) => (
-            <PasswordInput id={inputId} value={confirm} onChange={setConfirm} invalid={invalid} describedBy={describedBy} autoComplete="new-password" testId="password-confirm" />
+            <PasswordInput
+              id={inputId}
+              value={confirm}
+              onChange={setConfirm}
+              invalid={invalid}
+              describedBy={describedBy}
+              autoComplete="new-password"
+              testId="password-confirm"
+            />
           )}
         </Field>
         <Checkbox
@@ -224,8 +258,12 @@ function MySessionsCard() {
   const revoke = async (entry: SessionRow) => {
     setBusy(entry.id);
     const saved = sessions.data;
-    queryClient.setQueryData<SessionRow[]>(MY_SESSIONS_KEY, (rows) => rows?.filter((row) => row.id !== entry.id));
-    const result = await authClient.revokeSession({ token: entry.token }).catch(() => ({ error: { message: 'Network error' } }));
+    queryClient.setQueryData<SessionRow[]>(MY_SESSIONS_KEY, (rows) =>
+      rows?.filter((row) => row.id !== entry.id),
+    );
+    const result = await authClient
+      .revokeSession({ token: entry.token })
+      .catch(() => ({ error: { message: 'Network error' } }));
     setBusy(null);
     if (result.error) {
       queryClient.setQueryData(MY_SESSIONS_KEY, saved);
@@ -236,7 +274,9 @@ function MySessionsCard() {
   const revokeAll = async () => {
     setConfirmAll(false);
     setBusy('all');
-    const result = await authClient.revokeOtherSessions().catch(() => ({ error: { message: 'Network error' } }));
+    const result = await authClient
+      .revokeOtherSessions()
+      .catch(() => ({ error: { message: 'Network error' } }));
     setBusy(null);
     if (result.error) toast.error('Could not sign out other sessions', result.error.message ?? undefined);
     else toast.success('Signed out of all other sessions');
@@ -273,7 +313,11 @@ function MySessionsCard() {
             const Icon = DEVICE_ICON[device.kind];
             const isCurrent = entry.id === currentId;
             return (
-              <li key={entry.id} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-hover" data-testid="my-session-row">
+              <li
+                key={entry.id}
+                className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-hover"
+                data-testid="my-session-row"
+              >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sunken text-icon">
                   <Icon aria-hidden className="size-4" />
                 </span>
@@ -284,12 +328,21 @@ function MySessionsCard() {
                     </span>
                     {isCurrent ? <Badge tone="success">This device</Badge> : null}
                   </span>
-                  <span className="block truncate text-sm text-fg-muted" title={`Signed in ${formatDateTime(iso(entry.createdAt))}`}>
-                    {entry.ipAddress ? formatIp(entry.ipAddress) : 'Unknown IP'} · Active {relativeTime(iso(entry.updatedAt))}
+                  <span
+                    className="block truncate text-sm text-fg-muted"
+                    title={`Signed in ${formatDateTime(iso(entry.createdAt))}`}
+                  >
+                    {entry.ipAddress ? formatIp(entry.ipAddress) : 'Unknown IP'} · Active{' '}
+                    {relativeTime(iso(entry.updatedAt))}
                   </span>
                 </span>
                 {isCurrent ? null : (
-                  <Button size="sm" variant="ghost" loading={busy === entry.id} onClick={() => void revoke(entry)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={busy === entry.id}
+                    onClick={() => void revoke(entry)}
+                  >
                     Sign out
                   </Button>
                 )}

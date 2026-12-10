@@ -24,7 +24,10 @@ describe('one writer of journal rows', () => {
       .filter((file) => file !== WRITER)
       .filter((file) => {
         const text = readFileSync(file, 'utf8');
-        return /insert\s+into\s+"?ledger"?\."?journal_(entries|lines)/i.test(text) || /\.insert\(\s*journal(Entries|Lines)\b/.test(text);
+        return (
+          /insert\s+into\s+"?ledger"?\."?journal_(entries|lines)/i.test(text) ||
+          /\.insert\(\s*journal(Entries|Lines)\b/.test(text)
+        );
       })
       .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);

@@ -17,7 +17,15 @@ import { PAGE_ICONS } from './page-icons';
  * (docs/crew/SPEC.md 6.1 and 12). The role check runs on the server; a page the role does not
  * include says so instead of teaching it.
  */
-export async function PhasePage({ id, path, subtitle }: { readonly id: string; readonly path: string; readonly subtitle?: string }) {
+export async function PhasePage({
+  id,
+  path,
+  subtitle,
+}: {
+  readonly id: string;
+  readonly path: string;
+  readonly subtitle?: string;
+}) {
   const page = crewPage(id);
   const { access, can, locked } = await pageFor(path);
   if (locked) return null;
@@ -30,7 +38,13 @@ export async function PhasePage({ id, path, subtitle }: { readonly id: string; r
     return (
       <Page title={page.title} width="narrow">
         <Panel>
-          <Teach testId="page-blocked" icon={ShieldQuestion} title="This page is not part of your role" why={why} actions={<ButtonLink href={landingPath(access.role)}>Go to Crew home</ButtonLink>} />
+          <Teach
+            testId="page-blocked"
+            icon={ShieldQuestion}
+            title="This page is not part of your role"
+            why={why}
+            actions={<ButtonLink href={landingPath(access.role)}>Go to Crew home</ButtonLink>}
+          />
         </Panel>
       </Page>
     );

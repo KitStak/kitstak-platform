@@ -15,20 +15,20 @@ A work order tells the kitting team which kit to build and how many. It names th
 
 ## Work order types
 
-| Type | How components reach the kitting area |
-| --- | --- |
-| **Work Order with Picking** | Components are allocated and picked to the kitting area by a job. |
+| Type                           | How components reach the kitting area                                     |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| **Work Order with Picking**    | Components are allocated and picked to the kitting area by a job.         |
 | **Work Order without Picking** | Components are consumed straight from the source you choose for each one. |
 
 ## Work order statuses
 
-| Status | Meaning | What moves it |
-| --- | --- | --- |
-| **Open** | Created. Nothing is allocated. | **Picking/job operations** allocates components, or kits are built without picking. |
-| **Shortage** | Components are short. | Allocating again when stock is free. |
-| **In Process** | Components are allocated or kitting has started. | Building every requested kit completes it. |
-| **Completed** | Every requested kit is built. | Nothing. |
-| **Cancelled** | Cancelled before any kit was built. | Nothing. Read only. |
+| Status         | Meaning                                          | What moves it                                                                       |
+| -------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| **Open**       | Created. Nothing is allocated.                   | **Picking/job operations** allocates components, or kits are built without picking. |
+| **Shortage**   | Components are short.                            | Allocating again when stock is free.                                                |
+| **In Process** | Components are allocated or kitting has started. | Building every requested kit completes it.                                          |
+| **Completed**  | Every requested kit is built.                    | Nothing.                                                                            |
+| **Cancelled**  | Cancelled before any kit was built.              | Nothing. Read only.                                                                 |
 
 **Cancel picking** takes an **In Process** work order back to **Open** as long as no kit has been built.
 
@@ -41,15 +41,15 @@ A work order tells the kitting team which kit to build and how many. It names th
 
 ### General
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Warehouse** | Where the kits are built. | Yes |
-| **Client** | The client that owns the kit. | Yes |
-| **Work order code** | Generated from the code sequence. Letters, numbers, dot, dash, slash or underscore, up to 40 characters. | Yes |
-| **Work order type** | With or without picking. | Yes |
-| **Extra note** | Up to 1000 characters. | No |
-| **Build for** | **Stock** to build ahead of demand, or **SO** to build for one shipment order. Defaults to **Stock**. | Yes |
-| **Shipment order** | The order the kits are for. | Yes, when Build for is SO |
+| Field               | What it does                                                                                             | Required                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **Warehouse**       | Where the kits are built.                                                                                | Yes                       |
+| **Client**          | The client that owns the kit.                                                                            | Yes                       |
+| **Work order code** | Generated from the code sequence. Letters, numbers, dot, dash, slash or underscore, up to 40 characters. | Yes                       |
+| **Work order type** | With or without picking.                                                                                 | Yes                       |
+| **Extra note**      | Up to 1000 characters.                                                                                   | No                        |
+| **Build for**       | **Stock** to build ahead of demand, or **SO** to build for one shipment order. Defaults to **Stock**.    | Yes                       |
+| **Shipment order**  | The order the kits are for.                                                                              | Yes, when Build for is SO |
 
 ### Kit
 
@@ -79,13 +79,13 @@ Only **Open** or **Shortage** work orders with picking can be allocated.
 
 ## Other actions
 
-| Action | Rule |
-| --- | --- |
-| **Cancel picking** | Releases allocations and cancels the picking job. Only In Process or Shortage work orders with picking, before any kit is built. |
-| **Cancel work order** | Not for Completed or Cancelled work orders, or once kits were built. |
-| **Delete** | Only Open work orders with no kits built. |
-| **Edit** | Core fields lock once the work order leaves Open. Notes, instructions, dates and custom fields can still change. Cancelled work orders can't be edited. |
-| **Print picking list** and **Batch picking list** | Work orders with picking only. |
+| Action                                            | Rule                                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cancel picking**                                | Releases allocations and cancels the picking job. Only In Process or Shortage work orders with picking, before any kit is built.                        |
+| **Cancel work order**                             | Not for Completed or Cancelled work orders, or once kits were built.                                                                                    |
+| **Delete**                                        | Only Open work orders with no kits built.                                                                                                               |
+| **Edit**                                          | Core fields lock once the work order leaves Open. Notes, instructions, dates and custom fields can still change. Cancelled work orders can't be edited. |
+| **Print picking list** and **Batch picking list** | Work orders with picking only.                                                                                                                          |
 
 ## Read a work order
 

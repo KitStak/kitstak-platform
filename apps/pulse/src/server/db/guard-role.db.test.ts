@@ -23,14 +23,20 @@ import { checkGuardRole, createGuardedDb, dbGuardInForce } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { databaseReady, TEST_DATABASE_URL } from '@/test/db';
 
-const MIGRATION_0012 = fs.readFileSync(path.resolve(__dirname, '../../../drizzle/0012_db_guard_set_grant.sql'), 'utf8');
+const MIGRATION_0012 = fs.readFileSync(
+  path.resolve(__dirname, '../../../drizzle/0012_db_guard_set_grant.sql'),
+  'utf8',
+);
 
 async function isSuperuser(): Promise<boolean> {
   if (!(await databaseReady())) return false;
   const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
-    return Boolean((await client.query<{ s: boolean }>('select rolsuper as s from pg_roles where rolname = current_user')).rows[0]?.s);
+    return Boolean(
+      (await client.query<{ s: boolean }>('select rolsuper as s from pg_roles where rolname = current_user'))
+        .rows[0]?.s,
+    );
   } finally {
     await client.end();
   }
@@ -57,7 +63,9 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
   };
   /** A plain role like pulse_app: no login, cannot skip RLS, reads and writes pulse.jobs, reads core.member. */
   const grantLikePulseApp = async (role: string): Promise<void> => {
-    await admin.query(`grant usage on schema pulse to ${role}; grant select, insert, update, delete on pulse.jobs to ${role}; grant usage on schema core to ${role}; grant select on core.member to ${role}`);
+    await admin.query(
+      `grant usage on schema pulse to ${role}; grant select, insert, update, delete on pulse.jobs to ${role}; grant usage on schema core to ${role}; grant select on core.member to ${role}`,
+    );
   };
   /** Migration 0012 as written, for a probe role in place of pulse_app, run as `migrator`. Returns its NOTICE lines. */
   const run0012As = async (migrator: string, role: string): Promise<string[]> => {
@@ -84,7 +92,10 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     ).rows;
 
   beforeAll(async () => {
-    const pg16 = Number((await admin.query<{ v: string }>("select current_setting('server_version_num') as v")).rows[0]?.v) >= 160000;
+    const pg16 =
+      Number(
+        (await admin.query<{ v: string }>("select current_setting('server_version_num') as v")).rows[0]?.v,
+      ) >= 160000;
     expect(pg16, 'these probes are written for PostgreSQL 16').toBe(true);
   });
 
@@ -119,13 +130,23 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     await grantLikePulseApp(app);
 
     // The round four repro: an ADMIN only membership, so MEMBER is true and SET is false.
-    expect(await membership(app, migrator)).toEqual([{ admin_option: true, inherit_option: false, set_option: false }]);
-    const rights = (await asMigrator.query<{ member: boolean; usage: boolean; set: boolean }>(`select pg_has_role(current_user, $1, 'MEMBER') as member, pg_has_role(current_user, $1, 'USAGE') as usage, pg_has_role(current_user, $1, 'SET') as set`, [app])).rows[0];
+    expect(await membership(app, migrator)).toEqual([
+      { admin_option: true, inherit_option: false, set_option: false },
+    ]);
+    const rights = (
+      await asMigrator.query<{ member: boolean; usage: boolean; set: boolean }>(
+        `select pg_has_role(current_user, $1, 'MEMBER') as member, pg_has_role(current_user, $1, 'USAGE') as usage, pg_has_role(current_user, $1, 'SET') as set`,
+        [app],
+      )
+    ).rows[0];
     expect(rights).toEqual({ member: true, usage: false, set: false });
     const client = await asMigrator.connect();
     try {
       await client.query('begin');
-      await expect(client.query(`set local role ${app}`)).rejects.toMatchObject({ code: '42501', message: expect.stringContaining('permission denied to set role') });
+      await expect(client.query(`set local role ${app}`)).rejects.toMatchObject({
+        code: '42501',
+        message: expect.stringContaining('permission denied to set role'),
+      });
     } finally {
       await client.query('rollback');
       client.release();
@@ -145,7 +166,11 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
       { admin_option: true, inherit_option: false, set_option: false },
       { admin_option: false, inherit_option: false, set_option: true },
     ]);
-    expect(await checkGuardRole(asMigrator, app)).toMatchObject({ ready: true, reason: null, login: migrator });
+    expect(await checkGuardRole(asMigrator, app)).toMatchObject({
+      ready: true,
+      reason: null,
+      login: migrator,
+    });
 
     // Safe to run again: nothing more is granted.
     expect(await run0012As(migrator, app)).toEqual([]);
@@ -180,7 +205,10 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     expect((await checkGuardRole(admin, bypass)).reason).toContain('can skip row level security');
     await admin.query(`create role ${bare} nologin noinherit`);
     expect((await checkGuardRole(admin, bare)).reason).toContain('has no read grant');
-    expect(await checkGuardRole(admin, 'Robert"; drop')).toMatchObject({ ready: false, reason: 'The role name is not valid.' });
+    expect(await checkGuardRole(admin, 'Robert"; drop')).toMatchObject({
+      ready: false,
+      reason: 'The role name is not valid.',
+    });
   });
 
   it('the two login setup: a login that owns nothing and may only become the plain role cannot step out with RESET ROLE', async () => {
@@ -190,7 +218,9 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     await admin.query(`create role ${app} nologin noinherit nobypassrls`);
     await grantLikePulseApp(app);
     // The SQL of CONTRACTS section 12, rule 13 (two logins), with probe names.
-    await admin.query(`create role ${login} login password '${password}' nosuperuser nocreatedb nocreaterole noinherit nobypassrls`);
+    await admin.query(
+      `create role ${login} login password '${password}' nosuperuser nocreatedb nocreaterole noinherit nobypassrls`,
+    );
     await admin.query(`grant ${app} to ${login} with inherit false, set true`);
     const asLogin = poolAs(login);
     expect(await checkGuardRole(asLogin, app)).toMatchObject({ ready: true, loginCanStepOut: false, login });
@@ -222,12 +252,27 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const orgId = '00000000-0000-4000-8000-000000000001';
-      const who = () => withOrg(orgId, () => guarded.execute<{ u: string }>(sql`select current_user::text as u`)).then((result) => result.rows[0]?.u);
+      const who = () =>
+        withOrg(orgId, () => guarded.execute<{ u: string }>(sql`select current_user::text as u`)).then(
+          (result) => result.rows[0]?.u,
+        );
       // Not broken: the statement runs, as the owner login.
-      expect(await who()).toBe((await admin.query<{ u: string }>('select current_user::text as u')).rows[0]?.u);
-      expect(await withOrg(orgId, () => guarded.transaction(async (tx) => (await tx.execute<{ u: string }>(sql`select current_user::text as u`)).rows[0]?.u))).not.toBe('pulse_app');
-      expect(logged.mock.calls.map((call) => String(call[0])).join('\n')).toContain('THE DATABASE GUARD IS NOT IN FORCE');
-      expect(logged.mock.calls.map((call) => String(call[0])).join('\n')).toContain(`The login ${login} may not switch to pulse_app`);
+      expect(await who()).toBe(
+        (await admin.query<{ u: string }>('select current_user::text as u')).rows[0]?.u,
+      );
+      expect(
+        await withOrg(orgId, () =>
+          guarded.transaction(
+            async (tx) => (await tx.execute<{ u: string }>(sql`select current_user::text as u`)).rows[0]?.u,
+          ),
+        ),
+      ).not.toBe('pulse_app');
+      expect(logged.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+        'THE DATABASE GUARD IS NOT IN FORCE',
+      );
+      expect(logged.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+        `The login ${login} may not switch to pulse_app`,
+      );
       expect(dbGuardInForce(appPool)).toMatchObject({ requested: true, active: false });
       // Checked once, then trusted for 30 seconds: no new check, no new log line, on each statement.
       const lines = logged.mock.calls.length;

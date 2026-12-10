@@ -68,7 +68,9 @@ describe('stylesheet contract (docs/design/UI-CLEANUP.md)', () => {
 
 describe('StatTile', () => {
   it('is a link to the list it counts', () => {
-    const html = renderToStaticMarkup(<StatTile label="Revenue" value="$518,830" href="/profit?metric=revenue" />);
+    const html = renderToStaticMarkup(
+      <StatTile label="Revenue" value="$518,830" href="/profit?metric=revenue" />,
+    );
     expect(html).toContain('<a href="/profit?metric=revenue" class="ks-dash-stat-link"');
     expect(html).toContain('data-linked=""');
     expect(html).toContain('$518,830');
@@ -81,13 +83,17 @@ describe('StatTile', () => {
   });
 
   it('puts a short explanation in the tooltip, not an icon', () => {
-    const html = renderToStaticMarkup(<StatTile label="Cost" value="$1" href="/c" help="Labor, material and other costs" />);
+    const html = renderToStaticMarkup(
+      <StatTile label="Cost" value="$1" href="/c" help="Labor, material and other costs" />,
+    );
     expect(html).toContain('title="Labor, material and other costs"');
     expect(html).not.toContain('<svg');
   });
 
   it('keeps the explain control outside the link', () => {
-    const html = renderToStaticMarkup(<StatTile label="Cost" value="$1" href="/c" explain={<button type="button">How we got this</button>} />);
+    const html = renderToStaticMarkup(
+      <StatTile label="Cost" value="$1" href="/c" explain={<button type="button">How we got this</button>} />,
+    );
     expect(html).toMatch(/<\/a><span class="ks-dash-stat-explain"><button/);
   });
 
@@ -108,7 +114,12 @@ describe('StatTile', () => {
 
   it('shows a change as text with an arrow, with words for screen readers', () => {
     const html = renderToStaticMarkup(
-      <StatTile label="Profit" value="$139,290" href="/p" delta={{ text: '+$18,799', direction: 'up', tone: 'good' }} />,
+      <StatTile
+        label="Profit"
+        value="$139,290"
+        href="/p"
+        delta={{ text: '+$18,799', direction: 'up', tone: 'good' }}
+      />,
     );
     expect(html).toContain('data-tone="good"');
     expect(html).toContain('Up, better:');
@@ -125,7 +136,13 @@ describe('Delta', () => {
 describe('Pill, Tag, Count, Legend', () => {
   it('renders one marker: an icon wins over nothing, a dot when asked', () => {
     expect(renderToStaticMarkup(<Pill tone="critical">Losing money</Pill>)).not.toContain('ks-dash-pill-dot');
-    expect(renderToStaticMarkup(<Pill tone="positive" dot>Running</Pill>)).toContain('ks-dash-pill-dot');
+    expect(
+      renderToStaticMarkup(
+        <Pill tone="positive" dot>
+          Running
+        </Pill>,
+      ),
+    ).toContain('ks-dash-pill-dot');
     const withIcon = renderToStaticMarkup(
       <Pill tone="caution" icon={<svg />}>
         At risk
@@ -186,7 +203,14 @@ describe('DashSection, ActionRow and EmptyNote', () => {
 
   it('makes the whole row a link with fixed value and pill columns', () => {
     const html = renderToStaticMarkup(
-      <ActionRow href="/jobs/J-1026" tag="J-1026" title="Orchard Pet Supply chew toy" value="-$4,662" valueTone="critical" pill={<Pill tone="critical">Losing money</Pill>} />,
+      <ActionRow
+        href="/jobs/J-1026"
+        tag="J-1026"
+        title="Orchard Pet Supply chew toy"
+        value="-$4,662"
+        valueTone="critical"
+        pill={<Pill tone="critical">Losing money</Pill>}
+      />,
     );
     expect(html).toContain('href="/jobs/J-1026"');
     expect(html).toContain('class="ks-dash-row-value" data-tone="critical"');
@@ -194,12 +218,17 @@ describe('DashSection, ActionRow and EmptyNote', () => {
   });
 
   it('names the next step in an empty state', () => {
-    const html = renderToStaticMarkup(<EmptyNote action={{ label: 'Open my work', href: '/my-work' }}>You are all caught up.</EmptyNote>);
+    const html = renderToStaticMarkup(
+      <EmptyNote action={{ label: 'Open my work', href: '/my-work' }}>You are all caught up.</EmptyNote>,
+    );
     expect(html).toContain('href="/my-work"');
   });
 
   it('can make the next step a button when it opens on this page', () => {
-    const element = EmptyNote({ action: { label: 'Add a step', onClick: () => undefined }, children: 'No steps yet.' });
+    const element = EmptyNote({
+      action: { label: 'Add a step', onClick: () => undefined },
+      children: 'No steps yet.',
+    });
     const html = renderToStaticMarkup(element);
     expect(html).toContain('<button type="button" class="ks-dash-section-action ks-dash-button">Add a step');
     expect(html).not.toContain('<a');
@@ -208,7 +237,10 @@ describe('DashSection, ActionRow and EmptyNote', () => {
     const onClick = () => {
       clicked += 1;
     };
-    const wired = findElement(EmptyNote({ action: { label: 'Add a step', onClick }, children: 'x' }), (node) => node.type === 'button');
+    const wired = findElement(
+      EmptyNote({ action: { label: 'Add a step', onClick }, children: 'x' }),
+      (node) => node.type === 'button',
+    );
     expect(button).toBeTruthy();
     (wired?.props as { onClick: () => void }).onClick();
     expect(clicked).toBe(1);
@@ -220,7 +252,9 @@ describe('DashSection, ActionRow and EmptyNote', () => {
         <p>body</p>
       </DashSection>,
     );
-    expect(counted).toMatch(/<h2[^>]*>Overdue<span class="ks-dash-count" data-tone="critical">3<\/span><\/h2>/);
+    expect(counted).toMatch(
+      /<h2[^>]*>Overdue<span class="ks-dash-count" data-tone="critical">3<\/span><\/h2>/,
+    );
     const empty = renderToStaticMarkup(
       <DashSection title="Overdue" count={0}>
         <p>body</p>
@@ -272,7 +306,9 @@ describe('Legend toggles', () => {
 describe('Meter size', () => {
   it('is thin by default and thick when asked, in the same data color', () => {
     expect(renderToStaticMarkup(<Meter value={0.5} label="Picked" />)).toContain('data-size="thin"');
-    expect(renderToStaticMarkup(<Meter value={0.5} label="Picked" size="thick" />)).toContain('data-size="thick"');
+    expect(renderToStaticMarkup(<Meter value={0.5} label="Picked" size="thick" />)).toContain(
+      'data-size="thick"',
+    );
     expect(rule(".ks-dash-meter[data-size='thick']")).toMatch(/height: 8px;/);
   });
 });
@@ -285,7 +321,10 @@ function findAll(node: React.ReactNode, match: (element: AnyElement) => boolean)
   }
   const element = node as AnyElement;
   const own = match(element) ? [element] : [];
-  return [...own, ...React.Children.toArray(element.props.children).flatMap((child) => findAll(child, match))];
+  return [
+    ...own,
+    ...React.Children.toArray(element.props.children).flatMap((child) => findAll(child, match)),
+  ];
 }
 
 function findElement(node: React.ReactNode, match: (element: AnyElement) => boolean): AnyElement | undefined {

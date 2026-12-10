@@ -118,7 +118,9 @@ const MAX_MONTHS = 36;
 /* ------------------------------------------------------------ availability */
 
 /** Whether the program tracker can be shown here (nav item, pages). Never throws. */
-export const getProgramsAvailability = scoped(async function getProgramsAvailability(ctx: DomainContext): Promise<ProgramsAvailabilityDTO> {
+export const getProgramsAvailability = scoped(async function getProgramsAvailability(
+  ctx: DomainContext,
+): Promise<ProgramsAvailabilityDTO> {
   await requirePulse(ctx, 'pulse:read');
   return availabilityOf(ctx);
 });
@@ -148,24 +150,51 @@ interface TrackedProgram {
   readonly job: ProgramJob | null;
 }
 
-const statusOf = (status: string): ProgramStatus => (status in PROGRAM_STATUS_LABELS ? (status as ProgramStatus) : 'active');
+const statusOf = (status: string): ProgramStatus =>
+  status in PROGRAM_STATUS_LABELS ? (status as ProgramStatus) : 'active';
 
-async function jobsById(executor: Executor, ctx: DomainContext, ids: readonly string[]): Promise<Map<string, ProgramJob>> {
+async function jobsById(
+  executor: Executor,
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, ProgramJob>> {
   const out = new Map<string, ProgramJob>();
   const clean = [...new Set(ids.filter(isUuid))];
   if (clean.length === 0) return out;
-  const found = await rows<{ id: string; number: string; name: string; client_id: string; client_name: string; target: number | null }>(
+  const found = await rows<{
+    id: string;
+    number: string;
+    name: string;
+    client_id: string;
+    client_name: string;
+    target: number | null;
+  }>(
     executor,
     sql`SELECT j.id::text AS id, j.number, j.name, j.client_id::text AS client_id, c.name AS client_name, c.target_margin_bp AS target
           FROM pulse.jobs j JOIN pulse.clients c ON c.id = j.client_id
-         WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.id IN (${sql.join(clean.map((id) => sql`${id}::uuid`), sql`, `)})`,
+         WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.id IN (${sql.join(
+           clean.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )})`,
   );
-  for (const row of found) out.set(row.id, { id: row.id, number: row.number, name: row.name, clientId: row.client_id, clientName: row.client_name, clientTargetMarginBp: row.target === null ? null : Number(row.target) });
+  for (const row of found)
+    out.set(row.id, {
+      id: row.id,
+      number: row.number,
+      name: row.name,
+      clientId: row.client_id,
+      clientName: row.client_name,
+      clientTargetMarginBp: row.target === null ? null : Number(row.target),
+    });
   return out;
 }
 
 /** Program id to the job its `pm_program` mirror points at (live jobs only). */
-async function programMirrors(executor: Executor, ctx: DomainContext, programIds?: readonly string[]): Promise<Map<string, string>> {
+async function programMirrors(
+  executor: Executor,
+  ctx: DomainContext,
+  programIds?: readonly string[],
+): Promise<Map<string, string>> {
   const ids = programIds ? programIds.filter(isUuid) : null;
   if (ids && ids.length === 0) return new Map();
   const found = await rows<{ program_id: string; job_id: string }>(
@@ -173,7 +202,14 @@ async function programMirrors(executor: Executor, ctx: DomainContext, programIds
     sql`SELECT l.target_id AS program_id, l.job_id::text AS job_id
           FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
          WHERE l.org_id = ${ctx.orgId} AND l.target_type = 'pm_program'
-           ${ids ? sql`AND l.target_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})` : sql``}
+           ${
+             ids
+               ? sql`AND l.target_id IN (${sql.join(
+                   ids.map((id) => sql`${id}`),
+                   sql`, `,
+                 )})`
+               : sql``
+           }
          ORDER BY l.created_at`,
   );
   const out = new Map<string, string>();
@@ -185,11 +221,17 @@ async function programMirrors(executor: Executor, ctx: DomainContext, programIds
  * For programs with no live link (deleted in Projects): the job that holds their Pulse rows, the
  * fee rows' job first, else the job of the latest build line. Programs with no rows are left out.
  */
-async function jobsHoldingRows(ctx: DomainContext, programIds: readonly string[]): Promise<Map<string, string>> {
+async function jobsHoldingRows(
+  ctx: DomainContext,
+  programIds: readonly string[],
+): Promise<Map<string, string>> {
   const ids = programIds.filter(isUuid);
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
-  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const found = await rows<{ program_id: string; job_id: string }>(
     db,
     sql`SELECT DISTINCT ON (x.program_id) x.program_id::text AS program_id, x.job_id::text AS job_id FROM (
@@ -215,7 +257,11 @@ async function resolveProgram(ctx: DomainContext, key: string): Promise<TrackedP
   if (!KEY_RE.test(clean) || !(await programsReady(ctx))) throw notFound('That program');
   const candidates = await programDirectory(ctx, { key: clean, throwOnError: true });
   if (candidates.length === 0) throw notFound('That program');
-  const mirrors = await programMirrors(db, ctx, candidates.map((program) => program.id));
+  const mirrors = await programMirrors(
+    db,
+    ctx,
+    candidates.map((program) => program.id),
+  );
   let picked: { program: ProgramDirectoryRow; jobId: string } | null = null;
   for (const program of candidates) {
     const jobId = mirrors.get(program.id);
@@ -226,7 +272,10 @@ async function resolveProgram(ctx: DomainContext, key: string): Promise<TrackedP
   }
   if (!picked) {
     const deleted = candidates.filter((program) => program.deleted);
-    const holders = await jobsHoldingRows(ctx, deleted.map((program) => program.id));
+    const holders = await jobsHoldingRows(
+      ctx,
+      deleted.map((program) => program.id),
+    );
     const program = deleted.find((row) => holders.has(row.id));
     if (program) picked = { program, jobId: holders.get(program.id) as string };
   }
@@ -238,7 +287,8 @@ async function resolveProgram(ctx: DomainContext, key: string): Promise<TrackedP
 function parseMonth(month: string | null | undefined, fallback: string): string {
   if (month === null || month === undefined || month === '') return fallback;
   const clean = month.trim().slice(0, 7);
-  if (!MONTH_RE.test(clean) || !isRealMonth(clean)) throw invalid('Pick a month like 2026-11.', { month: 'Pick a month like 2026-11.' });
+  if (!MONTH_RE.test(clean) || !isRealMonth(clean))
+    throw invalid('Pick a month like 2026-11.', { month: 'Pick a month like 2026-11.' });
   return clean;
 }
 
@@ -255,9 +305,25 @@ interface ProgramRows {
  * lines): build lines and fee rows by `pm_program_id` on any live job, and every other cost on the
  * program job. Material follows each job's material method, as in job stats.
  */
-async function loadProgramRows(ctx: DomainContext, programId: string, jobId: string | null, from: string, to: string): Promise<ProgramRows> {
+async function loadProgramRows(
+  ctx: DomainContext,
+  programId: string,
+  jobId: string | null,
+  from: string,
+  to: string,
+): Promise<ProgramRows> {
   const [lines, fees, costs] = await Promise.all([
-    rows<{ d: string; v: string | null; units: string; scrap: string; revenue: string; labor: string; hours: string; material: string; shared: string }>(
+    rows<{
+      d: string;
+      v: string | null;
+      units: string;
+      scrap: string;
+      revenue: string;
+      labor: string;
+      hours: string;
+      material: string;
+      shared: string;
+    }>(
       db,
       sql`SELECT to_char(e.work_date, 'YYYY-MM-DD') AS d, e.pm_variant_id::text AS v,
                  COALESCE(sum(e.units_good), 0)::text AS units, COALESCE(sum(e.units_scrap), 0)::text AS scrap,
@@ -307,15 +373,37 @@ async function loadProgramRows(ctx: DomainContext, programId: string, jobId: str
       : Promise.resolve([]),
   ]);
   return {
-    lines: lines.map((row) => ({ date: row.d, variantId: row.v, units: row.units, scrap: row.scrap, revenueCents: row.revenue, laborCents: row.labor, hours: row.hours, materialCents: row.material, sharedCents: row.shared })),
+    lines: lines.map((row) => ({
+      date: row.d,
+      variantId: row.v,
+      units: row.units,
+      scrap: row.scrap,
+      revenueCents: row.revenue,
+      laborCents: row.labor,
+      hours: row.hours,
+      materialCents: row.material,
+      sharedCents: row.shared,
+    })),
     fees: fees.map((row) => ({ date: row.d, kind: row.kind, amountCents: row.cents })),
-    jobCosts: costs.map((row) => ({ date: row.d, hours: row.hours, laborCents: row.labor, materialCents: row.material, otherCents: row.other, sharedCents: row.shared })),
+    jobCosts: costs.map((row) => ({
+      date: row.d,
+      hours: row.hours,
+      laborCents: row.labor,
+      materialCents: row.material,
+      otherCents: row.other,
+      sharedCents: row.shared,
+    })),
   };
 }
 
 function figuresFor(data: ProgramRows, month: string): ProgramMonth {
   const inMonth = (date: string): boolean => date.startsWith(`${month}-`);
-  return programMonthFigures({ month, lines: data.lines.filter((row) => inMonth(row.date)), fees: data.fees.filter((row) => inMonth(row.date)), jobCosts: data.jobCosts.filter((row) => inMonth(row.date)) });
+  return programMonthFigures({
+    month,
+    lines: data.lines.filter((row) => inMonth(row.date)),
+    fees: data.fees.filter((row) => inMonth(row.date)),
+    jobCosts: data.jobCosts.filter((row) => inMonth(row.date)),
+  });
 }
 
 /* -------------------------------------------------------------- the month */
@@ -339,24 +427,48 @@ interface BuiltMonth {
   readonly health: ProgramHealth;
 }
 
-async function monthContext(ctx: DomainContext, access: PulseAccess, programIds: readonly string[]): Promise<MonthContext> {
-  const [settings, closed, variants] = await Promise.all([loadSettings(ctx.orgId), closedMonths(db, ctx.orgId), programVariants(ctx, programIds)]);
+async function monthContext(
+  ctx: DomainContext,
+  access: PulseAccess,
+  programIds: readonly string[],
+): Promise<MonthContext> {
+  const [settings, closed, variants] = await Promise.all([
+    loadSettings(ctx.orgId),
+    closedMonths(db, ctx.orgId),
+    programVariants(ctx, programIds),
+  ]);
   return { access, settings, closed, variants };
 }
 
 function monthMeta(month: string, today: string, closed: ReadonlySet<string>): ProgramMonthMetaDTO {
   const from = firstDayOfMonth(month);
   const to = lastDayOfMonth(month);
-  return { month, asOf: today < from ? from : today > to ? to : today, closed: closed.has(from), when: today < from ? 'future' : today > to ? 'past' : 'current' };
+  return {
+    month,
+    asOf: today < from ? from : today > to ? to : today,
+    closed: closed.has(from),
+    when: today < from ? 'future' : today > to ? 'past' : 'current',
+  };
 }
 
 /** Everything one program month needs: figures, plan, cost forecast, target, alerts and health. */
-async function buildMonth(ctx: DomainContext, tracked: TrackedProgram, month: string, mc: MonthContext): Promise<BuiltMonth> {
+async function buildMonth(
+  ctx: DomainContext,
+  tracked: TrackedProgram,
+  month: string,
+  mc: MonthContext,
+): Promise<BuiltMonth> {
   const { program, job } = tracked;
   const today = todayInZone(program.timezone);
   const meta = monthMeta(month, today, mc.closed);
   const prior = shiftMonth(month, -PRIOR_MONTHS);
-  const data = await loadProgramRows(ctx, program.id, job?.id ?? null, firstDayOfMonth(prior), lastDayOfMonth(month));
+  const data = await loadProgramRows(
+    ctx,
+    program.id,
+    job?.id ?? null,
+    firstDayOfMonth(prior),
+    lastDayOfMonth(month),
+  );
   const figures = figuresFor(data, month);
   const priorFigures = monthsBetween(prior, shiftMonth(month, -1)).map((m) => figuresFor(data, m));
   let loaded: LoadedProgramPlan | null = null;
@@ -369,30 +481,66 @@ async function buildMonth(ctx: DomainContext, tracked: TrackedProgram, month: st
   }
   const plan = loaded?.plan ?? null;
   const costForecast = plan
-    ? programCostForecast({ figures, plannedUnits: plan.plannedUnits, forecastRevenueCents: plan.forecastCents, priorDays: priorFigures.flatMap((row) => row.days) })
+    ? programCostForecast({
+        figures,
+        plannedUnits: plan.plannedUnits,
+        forecastRevenueCents: plan.forecastCents,
+        priorDays: priorFigures.flatMap((row) => row.days),
+      })
     : null;
-  const target = programTargetMargin({ clientTargetMarginBp: job?.clientTargetMarginBp ?? null, orgDefaultBp: mc.settings.defaultTargetMarginBp });
+  const target = programTargetMargin({
+    clientTargetMarginBp: job?.clientTargetMarginBp ?? null,
+    orgDefaultBp: mc.settings.defaultTargetMarginBp,
+  });
   const variantNames: Record<string, string> = {};
-  for (const variant of mc.variants.values()) if (variant.programId === program.id && !variant.deleted) variantNames[variant.id] = variant.name;
+  for (const variant of mc.variants.values())
+    if (variant.programId === program.id && !variant.deleted) variantNames[variant.id] = variant.name;
   const alerts = programAlerts(
     {
       programLabel: program.key,
       asOf: meta.asOf,
       figures,
-      plan: plan ? { projectedGapCents: plan.projectedGapCents, minimumCents: plan.minimumCents } : { projectedGapCents: ZERO, minimumCents: null },
+      plan: plan
+        ? { projectedGapCents: plan.projectedGapCents, minimumCents: plan.minimumCents }
+        : { projectedGapCents: ZERO, minimumCents: null },
       forecastMarginBp: costForecast?.forecastMarginBp ?? null,
       targetMarginBp: target.targetMarginBp,
       thresholds: { atRiskGapBp: mc.settings.atRiskGapBp, marginFloorBp: mc.settings.marginFloorBp },
-      closedMonths: priorFigures.filter((row) => mc.closed.has(firstDayOfMonth(row.month))).map((row) => ({ month: row.month, units: row.totals.units, costCents: row.totals.costCents })),
+      closedMonths: priorFigures
+        .filter((row) => mc.closed.has(firstDayOfMonth(row.month)))
+        .map((row) => ({ month: row.month, units: row.totals.units, costCents: row.totals.costCents })),
       variantNames,
     },
     { seesMoney: mc.access.seesMoney, unitLabel: program.unitSingular, currency: mc.settings.currency },
   );
-  return { month, meta, today, figures, loaded, costForecast, target, alerts, health: healthOf(alerts, figures, plan, costForecast, mc.access.seesMoney) };
+  return {
+    month,
+    meta,
+    today,
+    figures,
+    loaded,
+    costForecast,
+    target,
+    alerts,
+    health: healthOf(alerts, figures, plan, costForecast, mc.access.seesMoney),
+  };
 }
 
-function healthOf(alerts: readonly ProgramAlert[], figures: ProgramMonth, plan: ProgramMonthPlan | null, forecast: ProgramCostForecast | null, seesMoney: boolean): ProgramHealth {
-  if (seesMoney && forecast?.forecastMarginBp !== null && forecast?.forecastMarginBp !== undefined && forecast.forecastMarginBp < 0 && figures.totals.daysWithUnits >= 3) return 'losing';
+function healthOf(
+  alerts: readonly ProgramAlert[],
+  figures: ProgramMonth,
+  plan: ProgramMonthPlan | null,
+  forecast: ProgramCostForecast | null,
+  seesMoney: boolean,
+): ProgramHealth {
+  if (
+    seesMoney &&
+    forecast?.forecastMarginBp !== null &&
+    forecast?.forecastMarginBp !== undefined &&
+    forecast.forecastMarginBp < 0 &&
+    figures.totals.daysWithUnits >= 3
+  )
+    return 'losing';
   if (alerts.some((alert) => AT_RISK_RULES.has(alert.rule))) return 'at_risk';
   if (alerts.length > 0) return 'heads_up';
   const noUnits = quantityToScaled(figures.totals.units) <= ZERO;
@@ -456,9 +604,20 @@ function costForecastDTO(forecast: ProgramCostForecast, money: boolean): Program
   };
 }
 
-const alertDTO = (alert: ProgramAlert): ProgramAlertDTO => ({ rule: alert.rule, sentence: alert.sentence, action: alert.action, actionLabel: alert.actionLabel, variantId: alert.variantId });
+const alertDTO = (alert: ProgramAlert): ProgramAlertDTO => ({
+  rule: alert.rule,
+  sentence: alert.sentence,
+  action: alert.action,
+  actionLabel: alert.actionLabel,
+  variantId: alert.variantId,
+});
 
-async function headerDTO(ctx: DomainContext, tracked: TrackedProgram, access: PulseAccess, today: string): Promise<ProgramHeaderDTO> {
+async function headerDTO(
+  ctx: DomainContext,
+  tracked: TrackedProgram,
+  access: PulseAccess,
+  today: string,
+): Promise<ProgramHeaderDTO> {
   const { program, job } = tracked;
   const status = statusOf(program.status);
   return {
@@ -480,22 +639,35 @@ async function headerDTO(ctx: DomainContext, tracked: TrackedProgram, access: Pu
   };
 }
 
-const canManage = (access: PulseAccess): boolean => access.role === 'owner' || access.role === 'admin' || access.role === 'manager';
+const canManage = (access: PulseAccess): boolean =>
+  access.role === 'owner' || access.role === 'admin' || access.role === 'manager';
 const isAdmin = (access: PulseAccess): boolean => access.role === 'owner' || access.role === 'admin';
 
 function targetDTO(built: BuiltMonth, job: ProgramJob | null, money: boolean): ProgramTargetDTO {
-  return { targetMarginBp: money ? built.target.targetMarginBp : null, source: built.target.source, clientId: job?.clientId ?? null, clientPath: job ? routes.client(job.clientId) : null };
+  return {
+    targetMarginBp: money ? built.target.targetMarginBp : null,
+    source: built.target.source,
+    clientId: job?.clientId ?? null,
+    clientPath: job ? routes.client(job.clientId) : null,
+  };
 }
 
 /** Pulse against Projects for the month (SPEC 6.1), with the audience rule. */
-async function parityOf(ctx: DomainContext, tracked: TrackedProgram, built: BuiltMonth, access: PulseAccess): Promise<ProgramParityDTO> {
+async function parityOf(
+  ctx: DomainContext,
+  tracked: TrackedProgram,
+  built: BuiltMonth,
+  access: PulseAccess,
+): Promise<ProgramParityDTO> {
   const money = access.seesMoney;
   const pulseCents = built.figures.totals.revenueCents;
   let projectsCents: bigint | null = null;
   if (!tracked.program.deleted) {
     try {
       const read = await programMonth(ctx, tracked.program.id, built.month);
-      projectsCents = read.output.reduce((sum, row) => sum + B(row.revenueCents), ZERO) + read.ledger.reduce((sum, row) => sum + row.cents, ZERO);
+      projectsCents =
+        read.output.reduce((sum, row) => sum + B(row.revenueCents), ZERO) +
+        read.ledger.reduce((sum, row) => sum + row.cents, ZERO);
     } catch (error) {
       logSoftFail(ctx.orgId, 'programs.parity', error);
     }
@@ -508,9 +680,17 @@ async function parityOf(ctx: DomainContext, tracked: TrackedProgram, built: Buil
     ),
   ]);
   const pending = events.pending > 0;
-  const status: ProgramParityDTO['status'] = projectsCents === null ? 'unknown' : projectsCents === pulseCents ? 'matches' : pending ? 'catching_up' : 'off';
+  const status: ProgramParityDTO['status'] =
+    projectsCents === null
+      ? 'unknown'
+      : projectsCents === pulseCents
+        ? 'matches'
+        : pending
+          ? 'catching_up'
+          : 'off';
   const waitedMinutes = events.since ? (Date.now() - Date.parse(events.since)) / 60_000 : 0;
-  const visible = isAdmin(access) || (status === 'catching_up' && money && waitedMinutes >= CATCHING_UP_MINUTES);
+  const visible =
+    isAdmin(access) || (status === 'catching_up' && money && waitedMinutes >= CATCHING_UP_MINUTES);
   return {
     status,
     visible,
@@ -538,7 +718,12 @@ function chartOf(built: BuiltMonth, money: boolean): ProgramChartDayDTO[] {
       cost += day.costCents;
       units += quantityToScaled(day.units);
     }
-    out.push({ date, revenueCents: moneyOut(money, revenue), costCents: moneyOut(money, cost), units: fromScaled(units, 3) });
+    out.push({
+      date,
+      revenueCents: moneyOut(money, revenue),
+      costCents: moneyOut(money, cost),
+      units: fromScaled(units, 3),
+    });
   }
   return out;
 }
@@ -550,7 +735,11 @@ function chartOf(built: BuiltMonth, money: boolean): ProgramChartDayDTO[] {
  * forecast, the customer's target margin, parity with Projects and the alerts. `month` is
  * `YYYY-MM`, this month in the program zone when left out.
  */
-export const getProgramMonth = scoped(async function getProgramMonth(ctx: DomainContext, key: string, monthArg?: string | null): Promise<ProgramMonthDTO> {
+export const getProgramMonth = scoped(async function getProgramMonth(
+  ctx: DomainContext,
+  key: string,
+  monthArg?: string | null,
+): Promise<ProgramMonthDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const tracked = await resolveProgram(ctx, key);
   const month = parseMonth(monthArg, todayInZone(tracked.program.timezone).slice(0, 7));
@@ -558,7 +747,10 @@ export const getProgramMonth = scoped(async function getProgramMonth(ctx: Domain
   const built = await buildMonth(ctx, tracked, month, mc);
   const money = access.seesMoney;
   const plan = built.loaded?.plan ?? null;
-  const [header, parity] = await Promise.all([headerDTO(ctx, tracked, access, built.today), parityOf(ctx, tracked, built, access)]);
+  const [header, parity] = await Promise.all([
+    headerDTO(ctx, tracked, access, built.today),
+    parityOf(ctx, tracked, built, access),
+  ]);
   return {
     header,
     month: built.meta,
@@ -574,10 +766,20 @@ export const getProgramMonth = scoped(async function getProgramMonth(ctx: Domain
   };
 });
 
-function variantRowDTO(row: ProgramVariantFigures, variant: ProgramVariant | undefined, planned: string | null, money: boolean): ProgramVariantRowDTO {
+function variantRowDTO(
+  row: ProgramVariantFigures,
+  variant: ProgramVariant | undefined,
+  planned: string | null,
+  money: boolean,
+): ProgramVariantRowDTO {
   return {
     variantId: row.variantId,
-    name: row.variantId === null ? 'Not tied to a variant' : variant && !variant.deleted ? variant.name : 'Removed variant',
+    name:
+      row.variantId === null
+        ? 'Not tied to a variant'
+        : variant && !variant.deleted
+          ? variant.name
+          : 'Removed variant',
     key: variant?.key ?? null,
     sku: variant?.sku ?? null,
     color: variant?.color ?? null,
@@ -617,14 +819,20 @@ const EMPTY_VARIANT = (variantId: string): ProgramVariantFigures => ({
 });
 
 /** The By variant tab (spec 4, 7.3): one row per variant with planned units, then fees and "Not tied to a variant"; with the total they equal the Overview. */
-export const getProgramVariants = scoped(async function getProgramVariants(ctx: DomainContext, key: string, monthArg?: string | null): Promise<ProgramVariantsDTO> {
+export const getProgramVariants = scoped(async function getProgramVariants(
+  ctx: DomainContext,
+  key: string,
+  monthArg?: string | null,
+): Promise<ProgramVariantsDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const tracked = await resolveProgram(ctx, key);
   const month = parseMonth(monthArg, todayInZone(tracked.program.timezone).slice(0, 7));
   const mc = await monthContext(ctx, access, [tracked.program.id]);
   const built = await buildMonth(ctx, tracked, month, mc);
   const money = access.seesMoney;
-  const planned = new Map((built.loaded?.plan.plannedByVariant ?? []).map((row) => [row.variantId, row.units]));
+  const planned = new Map(
+    (built.loaded?.plan.plannedByVariant ?? []).map((row) => [row.variantId, row.units]),
+  );
   const seen = new Set(built.figures.byVariant.map((row) => row.variantId));
   const plannedOnly = [...planned.keys()]
     .filter((id): id is string => id !== null && !seen.has(id))
@@ -633,21 +841,40 @@ export const getProgramVariants = scoped(async function getProgramVariants(ctx: 
       const right = mc.variants.get(b)?.position ?? 'zzzz';
       return left === right ? (a < b ? -1 : 1) : left < right ? -1 : 1;
     });
-  const variants = [...built.figures.byVariant, ...plannedOnly.map(EMPTY_VARIANT)].map((row) => variantRowDTO(row, row.variantId ? mc.variants.get(row.variantId) : undefined, built.loaded ? (planned.get(row.variantId) ?? '0.000') : null, money));
+  const variants = [...built.figures.byVariant, ...plannedOnly.map(EMPTY_VARIANT)].map((row) =>
+    variantRowDTO(
+      row,
+      row.variantId ? mc.variants.get(row.variantId) : undefined,
+      built.loaded ? (planned.get(row.variantId) ?? '0.000') : null,
+      money,
+    ),
+  );
   const header = await headerDTO(ctx, tracked, access, built.today);
   return {
     header,
     month: built.meta,
     variants,
-    fees: { totalCents: moneyOut(money, built.figures.fees.totalCents), byKind: built.figures.fees.byKind.map((row) => ({ kind: row.kind, cents: moneyOut(money, row.cents) })) },
-    notTiedToVariant: variantRowDTO(built.figures.notTiedToVariant, undefined, planned.has(null) ? (planned.get(null) as string) : null, money),
+    fees: {
+      totalCents: moneyOut(money, built.figures.fees.totalCents),
+      byKind: built.figures.fees.byKind.map((row) => ({ kind: row.kind, cents: moneyOut(money, row.cents) })),
+    },
+    notTiedToVariant: variantRowDTO(
+      built.figures.notTiedToVariant,
+      undefined,
+      planned.has(null) ? (planned.get(null) as string) : null,
+      money,
+    ),
     total: figuresDTO(built.figures.totals, money),
     moneyHidden: !money,
   };
 });
 
 /** The Days tab (spec 4, 7.3): every work day of the month with its planned units, plus days off that had activity. */
-export const getProgramDays = scoped(async function getProgramDays(ctx: DomainContext, key: string, monthArg?: string | null): Promise<ProgramDaysDTO> {
+export const getProgramDays = scoped(async function getProgramDays(
+  ctx: DomainContext,
+  key: string,
+  monthArg?: string | null,
+): Promise<ProgramDaysDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const tracked = await resolveProgram(ctx, key);
   const month = parseMonth(monthArg, todayInZone(tracked.program.timezone).slice(0, 7));
@@ -683,16 +910,24 @@ export const getProgramDays = scoped(async function getProgramDays(ctx: DomainCo
 });
 
 /** The By month tab (spec 4, 7.3): one row per month from `from` to `to` (default the last 12 months), newest first. */
-export const getProgramMonths = scoped(async function getProgramMonths(ctx: DomainContext, key: string, range: { from?: string | null; to?: string | null } = {}): Promise<ProgramMonthsDTO> {
+export const getProgramMonths = scoped(async function getProgramMonths(
+  ctx: DomainContext,
+  key: string,
+  range: { from?: string | null; to?: string | null } = {},
+): Promise<ProgramMonthsDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const tracked = await resolveProgram(ctx, key);
   const { program, job } = tracked;
   const today = todayInZone(program.timezone);
   const to = parseMonth(range.to, today.slice(0, 7));
   const from = parseMonth(range.from, shiftMonth(to, -11));
-  if (from > to) throw invalid('The first month is after the last month.', { from: 'Pick a month before the last month.' });
+  if (from > to)
+    throw invalid('The first month is after the last month.', {
+      from: 'Pick a month before the last month.',
+    });
   const months = monthsBetween(from, to);
-  if (months.length > MAX_MONTHS) throw invalid(`Pick at most ${MAX_MONTHS} months.`, { from: `Pick at most ${MAX_MONTHS} months.` });
+  if (months.length > MAX_MONTHS)
+    throw invalid(`Pick at most ${MAX_MONTHS} months.`, { from: `Pick at most ${MAX_MONTHS} months.` });
   const money = access.seesMoney;
   const [settings, closed, data, card, feed, topUps] = await Promise.all([
     loadSettings(ctx.orgId),
@@ -711,7 +946,10 @@ export const getProgramMonths = scoped(async function getProgramMonths(ctx: Doma
            GROUP BY 1`,
     ),
   ]);
-  const target = programTargetMargin({ clientTargetMarginBp: job?.clientTargetMarginBp ?? null, orgDefaultBp: settings.defaultTargetMarginBp });
+  const target = programTargetMargin({
+    clientTargetMarginBp: job?.clientTargetMarginBp ?? null,
+    orgDefaultBp: settings.defaultTargetMarginBp,
+  });
   const settledThrough = feed.get(program.id)?.settledThrough ?? null;
   const topUp = new Map(topUps.map((row) => [row.m, B(row.cents)]));
   const out: ProgramMonthRowDTO[] = months
@@ -722,7 +960,12 @@ export const getProgramMonths = scoped(async function getProgramMonths(ctx: Doma
       let minimum: ProgramMonthRowDTO['minimum'] = null;
       let minimumCents: bigint | null = null;
       if (money && card) {
-        const line = fixedLineForMonth({ month, calendar: card.facts.calendar, versions: card.versions, kind: 'monthly_minimum' });
+        const line = fixedLineForMonth({
+          month,
+          calendar: card.facts.calendar,
+          versions: card.versions,
+          kind: 'monthly_minimum',
+        });
         if (!line.inForce || line.cents <= ZERO) minimum = 'none';
         else {
           minimumCents = line.cents;
@@ -757,7 +1000,11 @@ const hoursText = (hundredths: bigint): string => fromScaled(hundredths, 2);
  * (`pmt:` rows) as its own row "Prep work in Projects", and hours by person (time logged in
  * Projects on the program, and time punches on the program job).
  */
-export const getProgramLabor = scoped(async function getProgramLabor(ctx: DomainContext, key: string, monthArg?: string | null): Promise<ProgramLaborDTO> {
+export const getProgramLabor = scoped(async function getProgramLabor(
+  ctx: DomainContext,
+  key: string,
+  monthArg?: string | null,
+): Promise<ProgramLaborDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const tracked = await resolveProgram(ctx, key);
   const { program, job } = tracked;
@@ -768,7 +1015,13 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
   const money = access.seesMoney;
   const jobFilter = job ? sql`${job.id}::uuid` : sql`NULL::uuid`;
   const [classes, unitsRow, people, punches, closed] = await Promise.all([
-    rows<{ bucket: 'class' | 'prep'; class_id: string | null; name: string | null; hours: string; labor: string }>(
+    rows<{
+      bucket: 'class' | 'prep';
+      class_id: string | null;
+      name: string | null;
+      hours: string;
+      labor: string;
+    }>(
       db,
       sql`SELECT x.bucket, x.class_id::text AS class_id, lc.name, COALESCE(sum(x.hours), 0)::text AS hours, COALESCE(sum(x.labor), 0)::text AS labor
             FROM (
@@ -795,7 +1048,9 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
            WHERE e.org_id = ${ctx.orgId} AND e.deleted_at IS NULL AND e.source = 'projects' AND e.source_ref LIKE 'pmb:%'
              AND e.pm_program_id = ${program.id}::uuid AND e.work_date BETWEEN ${from}::date AND ${to}::date`,
     ),
-    program.deleted ? Promise.resolve([]) : programTimeByPerson(ctx, { programId: program.id, timezone: program.timezone, from, to }),
+    program.deleted
+      ? Promise.resolve([])
+      : programTimeByPerson(ctx, { programId: program.id, timezone: program.timezone, from, to }),
     job
       ? rows<{ code: string; name: string | null; hours: string; pay: string | null }>(
           db,
@@ -831,7 +1086,14 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
   if (prep.length > 0) {
     const hours = prep.reduce((sum, row) => sum + hoursToScaled(row.hours), ZERO);
     const labor = prep.reduce((sum, row) => sum + B(row.labor), ZERO);
-    classRows.push({ laborClassId: null, kind: 'prep', name: 'Prep work in Projects', hours: hoursText(hours), laborCents: moneyOut(money, labor), hoursShareBp: ratioBp(hours, totalHours) });
+    classRows.push({
+      laborClassId: null,
+      kind: 'prep',
+      name: 'Prep work in Projects',
+      hours: hoursText(hours),
+      laborCents: moneyOut(money, labor),
+      hoursShareBp: ratioBp(hours, totalHours),
+    });
   }
   const byPersonId = new Map<string, { name: string; build: number; prep: number }>();
   for (const row of people) {
@@ -843,15 +1105,33 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
   const minutesToHundredths = (minutes: number): bigint => BigInt(Math.round((minutes * 100) / 60));
   let named = ZERO;
   const byPerson: ProgramPersonRowDTO[] = [];
-  for (const [personId, person] of [...byPersonId.entries()].sort((a, b) => b[1].build + b[1].prep - (a[1].build + a[1].prep) || a[1].name.localeCompare(b[1].name))) {
+  for (const [personId, person] of [...byPersonId.entries()].sort(
+    (a, b) => b[1].build + b[1].prep - (a[1].build + a[1].prep) || a[1].name.localeCompare(b[1].name),
+  )) {
     const hours = minutesToHundredths(person.build + person.prep);
     named += hours;
-    byPerson.push({ source: 'projects', personId, name: person.name, hours: hoursText(hours), buildHours: hoursText(minutesToHundredths(person.build)), prepHours: hoursText(minutesToHundredths(person.prep)), payCents: null });
+    byPerson.push({
+      source: 'projects',
+      personId,
+      name: person.name,
+      hours: hoursText(hours),
+      buildHours: hoursText(minutesToHundredths(person.build)),
+      prepHours: hoursText(minutesToHundredths(person.prep)),
+      payCents: null,
+    });
   }
   for (const punch of punches) {
     const hours = hoursToScaled(punch.hours);
     named += hours;
-    byPerson.push({ source: 'punch', personId: punch.code, name: punch.name ?? punch.code, hours: hoursText(hours), buildHours: '0.00', prepHours: '0.00', payCents: punch.pay === null ? null : moneyOut(money && access.seesWages, B(punch.pay)) });
+    byPerson.push({
+      source: 'punch',
+      personId: punch.code,
+      name: punch.name ?? punch.code,
+      hours: hoursText(hours),
+      buildHours: '0.00',
+      prepHours: '0.00',
+      payCents: punch.pay === null ? null : moneyOut(money && access.seesWages, B(punch.pay)),
+    });
   }
   const unnamed = totalHours > named ? totalHours - named : ZERO;
   const header = await headerDTO(ctx, tracked, access, today);
@@ -861,7 +1141,11 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
     byClass: classRows,
     byPerson,
     hoursWithoutName: hoursText(unnamed),
-    totals: { hours: hoursText(totalHours), laborCents: moneyOut(money, totalLabor), unitsPerHour: unitsPerHourText(quantityToScaled(unitsRow[0]?.units ?? '0'), totalHours) },
+    totals: {
+      hours: hoursText(totalHours),
+      laborCents: moneyOut(money, totalLabor),
+      unitsPerHour: unitsPerHourText(quantityToScaled(unitsRow[0]?.units ?? '0'), totalHours),
+    },
     moneyHidden: !money,
   };
 });
@@ -869,19 +1153,40 @@ export const getProgramLabor = scoped(async function getProgramLabor(ctx: Domain
 /* ------------------------------------------------------------------- list */
 
 /** Pulse clients matched to programs by core customer or CRM account (spec 4 `trackProgram`). */
-async function matchedClients(executor: Executor, ctx: DomainContext, programs: readonly ProgramDirectoryRow[]): Promise<Map<string, { id: string; name: string }>> {
+async function matchedClients(
+  executor: Executor,
+  ctx: DomainContext,
+  programs: readonly ProgramDirectoryRow[],
+): Promise<Map<string, { id: string; name: string }>> {
   const out = new Map<string, { id: string; name: string }>();
-  const customers = [...new Set(programs.map((program) => program.coreCustomerId).filter((id): id is string => isUuid(id)))];
-  const items = [...new Set(programs.map((program) => program.crmItemId).filter((id): id is string => isUuid(id)))];
+  const customers = [
+    ...new Set(programs.map((program) => program.coreCustomerId).filter((id): id is string => isUuid(id))),
+  ];
+  const items = [
+    ...new Set(programs.map((program) => program.crmItemId).filter((id): id is string => isUuid(id))),
+  ];
   if (customers.length === 0 && items.length === 0) return out;
-  const list = (ids: readonly string[]) => (ids.length ? sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `) : sql`NULL::uuid`);
-  const found = await rows<{ id: string; name: string; core_customer_id: string | null; crm_account_item_id: string | null }>(
+  const list = (ids: readonly string[]) =>
+    ids.length
+      ? sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )
+      : sql`NULL::uuid`;
+  const found = await rows<{
+    id: string;
+    name: string;
+    core_customer_id: string | null;
+    crm_account_item_id: string | null;
+  }>(
     executor,
     sql`SELECT id::text AS id, name, core_customer_id::text AS core_customer_id, crm_account_item_id::text AS crm_account_item_id FROM pulse.clients
          WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND (core_customer_id IN (${list(customers)}) OR crm_account_item_id IN (${list(items)}))`,
   );
   for (const program of programs) {
-    const hit = found.find((row) => program.coreCustomerId && row.core_customer_id === program.coreCustomerId) ?? found.find((row) => program.crmItemId && row.crm_account_item_id === program.crmItemId);
+    const hit =
+      found.find((row) => program.coreCustomerId && row.core_customer_id === program.coreCustomerId) ??
+      found.find((row) => program.crmItemId && row.crm_account_item_id === program.crmItemId);
     if (hit) out.set(program.id, { id: hit.id, name: hit.name });
   }
   return out;
@@ -892,29 +1197,62 @@ async function matchedClients(executor: Executor, ctx: DomainContext, programs: 
  * that still have rows), with this month's numbers, plan, forecast and health; plus "Not tracked
  * yet": programs running in Projects with no Pulse job. `month` defaults to this month.
  */
-export const listTrackedPrograms = scoped(async function listTrackedPrograms(ctx: DomainContext, options: { month?: string | null } = {}): Promise<ProgramListDTO> {
+export const listTrackedPrograms = scoped(async function listTrackedPrograms(
+  ctx: DomainContext,
+  options: { month?: string | null } = {},
+): Promise<ProgramListDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const money = access.seesMoney;
   const availability = await availabilityOf(ctx);
   const fallbackMonth = todayInZone('America/Chicago').slice(0, 7);
-  const emptyTotals = { revenueCents: moneyOut(money, ZERO), costCents: moneyOut(money, ZERO), profitCents: moneyOut(money, ZERO), marginBp: null, unitsByLabel: [] };
+  const emptyTotals = {
+    revenueCents: moneyOut(money, ZERO),
+    costCents: moneyOut(money, ZERO),
+    profitCents: moneyOut(money, ZERO),
+    marginBp: null,
+    unitsByLabel: [],
+  };
   if (!availability.available) {
-    return { available: false, reason: availability.reason, month: parseMonth(options.month, fallbackMonth), programs: [], notTracked: [], totals: emptyTotals, canTrack: false, moneyHidden: !money };
+    return {
+      available: false,
+      reason: availability.reason,
+      month: parseMonth(options.month, fallbackMonth),
+      programs: [],
+      notTracked: [],
+      totals: emptyTotals,
+      canTrack: false,
+      moneyHidden: !money,
+    };
   }
   const directory = await programDirectory(ctx, { throwOnError: true });
-  const mirrors = await programMirrors(db, ctx, directory.map((program) => program.id));
-  const deletedHolders = await jobsHoldingRows(ctx, directory.filter((program) => program.deleted && !mirrors.has(program.id)).map((program) => program.id));
+  const mirrors = await programMirrors(
+    db,
+    ctx,
+    directory.map((program) => program.id),
+  );
+  const deletedHolders = await jobsHoldingRows(
+    ctx,
+    directory.filter((program) => program.deleted && !mirrors.has(program.id)).map((program) => program.id),
+  );
   const trackedIds = new Map<string, string>([...mirrors, ...deletedHolders]);
   const tracked = directory.filter((program) => trackedIds.has(program.id));
-  const zone = tracked.find((program) => !program.deleted)?.timezone ?? directory[0]?.timezone ?? 'America/Chicago';
+  const zone =
+    tracked.find((program) => !program.deleted)?.timezone ?? directory[0]?.timezone ?? 'America/Chicago';
   const month = parseMonth(options.month, todayInZone(zone).slice(0, 7));
   const jobs = await jobsById(db, ctx, [...trackedIds.values()]);
-  const mc = await monthContext(ctx, access, tracked.map((program) => program.id));
+  const mc = await monthContext(
+    ctx,
+    access,
+    tracked.map((program) => program.id),
+  );
   const lastActivity = tracked.length
     ? await rows<{ program_id: string; last: string }>(
         db,
         sql`SELECT pm_program_id::text AS program_id, to_char(max(work_date), 'YYYY-MM-DD') AS last FROM pulse.production_entries
-             WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND source = 'projects' AND pm_program_id IN (${sql.join(tracked.map((program) => sql`${program.id}::uuid`), sql`, `)})
+             WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND source = 'projects' AND pm_program_id IN (${sql.join(
+               tracked.map((program) => sql`${program.id}::uuid`),
+               sql`, `,
+             )})
              GROUP BY 1`,
       )
     : [];
@@ -930,7 +1268,10 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(ctx
     const totals = built.figures.totals;
     revenue += totals.revenueCents;
     cost += totals.costCents;
-    unitsByLabel.set(program.unitPlural, (unitsByLabel.get(program.unitPlural) ?? ZERO) + quantityToScaled(totals.units));
+    unitsByLabel.set(
+      program.unitPlural,
+      (unitsByLabel.get(program.unitPlural) ?? ZERO) + quantityToScaled(totals.units),
+    );
     const status = statusOf(program.status);
     const plan = built.loaded?.plan ?? null;
     programs.push({
@@ -963,7 +1304,14 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(ctx
     });
   }
   // Live, not archived or ended, and no Pulse job behind a link or a mirror.
-  const untracked = directory.filter((program) => !program.deleted && !trackedIds.has(program.id) && !program.billsToJobId && program.status !== 'archived' && program.status !== 'completed');
+  const untracked = directory.filter(
+    (program) =>
+      !program.deleted &&
+      !trackedIds.has(program.id) &&
+      !program.billsToJobId &&
+      program.status !== 'archived' &&
+      program.status !== 'completed',
+  );
   const clients = await matchedClients(db, ctx, untracked);
   const notTracked: ProgramNotTrackedDTO[] = untracked.map((program) => {
     const status = statusOf(program.status);
@@ -990,7 +1338,9 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(ctx
       costCents: moneyOut(money, cost),
       profitCents: moneyOut(money, revenue - cost),
       marginBp: money ? marginBp(revenue - cost, revenue) : null,
-      unitsByLabel: [...unitsByLabel.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([unitPlural, units]) => ({ unitPlural, units: fromScaled(units, 3) })),
+      unitsByLabel: [...unitsByLabel.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([unitPlural, units]) => ({ unitPlural, units: fromScaled(units, 3) })),
     },
     canTrack: canManage(access),
     moneyHidden: !money,
@@ -998,7 +1348,9 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(ctx
 });
 
 /** How many programs are tracked in Pulse (the Jobs list footer: "8 programs are tracked under Programs."). 0 when programs are not available. */
-export const countTrackedPrograms = scoped(async function countTrackedPrograms(ctx: DomainContext): Promise<number> {
+export const countTrackedPrograms = scoped(async function countTrackedPrograms(
+  ctx: DomainContext,
+): Promise<number> {
   await requirePulse(ctx, 'pulse:read');
   if (!(await programsReady(ctx))) return 0;
   const [row] = await rows<{ n: number }>(
@@ -1013,7 +1365,10 @@ export const countTrackedPrograms = scoped(async function countTrackedPrograms(c
  * The program a job holds, for the job page redirect and banner (`/jobs/J-1040` goes to
  * `/programs/GLOVE`). Null when no program link points at the job or programs are not available.
  */
-export const programForJob = scoped(async function programForJob(ctx: DomainContext, jobRef: string): Promise<JobProgramRefDTO | null> {
+export const programForJob = scoped(async function programForJob(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<JobProgramRefDTO | null> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, jobRef, access);
   if (!(await programsReady(ctx))) return null;
@@ -1028,7 +1383,9 @@ export const programForJob = scoped(async function programForJob(ctx: DomainCont
     programId: program.id,
     key: program.key,
     name: program.name,
-    cardVersion: program.deleted ? null : await cardVersionInForce(ctx, program.id, todayInZone(program.timezone)),
+    cardVersion: program.deleted
+      ? null
+      : await cardVersionInForce(ctx, program.id, todayInZone(program.timezone)),
     deleted: program.deleted,
     path: routes.program(program.key),
     projectsPath: program.path,
@@ -1038,14 +1395,20 @@ export const programForJob = scoped(async function programForJob(ctx: DomainCont
 /* ----------------------------------------------------------------- writes */
 
 /** Leaves a change note so the next background sync copies the program's rows in (spec 4 `trackProgram`). */
-async function queueProgramSync(tx: Executor, ctx: DomainContext, programId: string, via: string): Promise<void> {
+async function queueProgramSync(
+  tx: Executor,
+  ctx: DomainContext,
+  programId: string,
+  via: string,
+): Promise<void> {
   await tx.execute(
     sql`INSERT INTO pulse.bridge_events (org_id, kind, target_id, payload) VALUES (${ctx.orgId}, 'pm_program_changed', ${programId}, ${JSON.stringify({ via })}::jsonb)
         ON CONFLICT (org_id, kind, target_id) WHERE processed_at IS NULL DO NOTHING`,
   );
 }
 
-const trackedLine = (jobNumber: string, key: string): string => `${jobNumber} is now tracked as the ${key} program.`;
+const trackedLine = (jobNumber: string, key: string): string =>
+  `${jobNumber} is now tracked as the ${key} program.`;
 
 function jobStatusFor(status: string): 'active' | 'on_hold' | 'planned' {
   if (status === 'on_hold') return 'on_hold';
@@ -1062,15 +1425,25 @@ function jobStatusFor(status: string): 'active' | 'on_hold' | 'planned' {
  * `program_job` are written in one transaction, and a program sync is queued. Needs `job:manage`.
  * A program that already has a Pulse job is refused.
  */
-export const trackProgram = scoped(async function trackProgram(ctx: DomainContext, programId: string, options: { clientId?: string | null; jobRef?: string | null } = {}): Promise<TrackedProgramDTO> {
+export const trackProgram = scoped(async function trackProgram(
+  ctx: DomainContext,
+  programId: string,
+  options: { clientId?: string | null; jobRef?: string | null } = {},
+): Promise<TrackedProgramDTO> {
   await requirePulse(ctx, 'job:manage');
   if (!isUuid(programId)) throw invalid('Pick a program.', { programId: 'Pick a program.' });
-  if (!(await programsReady(ctx))) throw conflict('Programs are not ready in this workspace yet. Ask an admin to update Projects.');
+  if (!(await programsReady(ctx)))
+    throw conflict('Programs are not ready in this workspace yet. Ask an admin to update Projects.');
   const [program] = await programDirectory(ctx, { ids: [programId], throwOnError: true });
-  if (!program || program.deleted) throw invalid('That program is no longer in Projects.', { programId: 'Pick another program.' });
+  if (!program || program.deleted)
+    throw invalid('That program is no longer in Projects.', { programId: 'Pick another program.' });
   const refuseTaken = async (jobId: string): Promise<never> => {
     const holder = (await jobsById(db, ctx, [jobId])).get(jobId);
-    throw conflict(holder ? `${program.key} is already tracked in Pulse on ${holder.number}.` : `${program.key} already bills to a job. Remove that link in Projects first.`);
+    throw conflict(
+      holder
+        ? `${program.key} is already tracked in Pulse on ${holder.number}.`
+        : `${program.key} already bills to a job. Remove that link in Projects first.`,
+    );
   };
   const mirrored = (await programMirrors(db, ctx, [programId])).get(programId);
   if (mirrored) await refuseTaken(mirrored);
@@ -1078,7 +1451,9 @@ export const trackProgram = scoped(async function trackProgram(ctx: DomainContex
   try {
     return await inTx(async (tx) => {
       // One track at a time per program, so two clicks make one job.
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pulse-track-program:${ctx.orgId}:${programId}`}))`);
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`pulse-track-program:${ctx.orgId}:${programId}`}))`,
+      );
       const again = (await programMirrors(tx, ctx, [programId])).get(programId);
       if (again) await refuseTaken(again);
       let jobId: string;
@@ -1093,7 +1468,10 @@ export const trackProgram = scoped(async function trackProgram(ctx: DomainContex
         let chosen = options.clientId ?? null;
         if (chosen && !isUuid(chosen)) throw invalid('Pick a client.', { clientId: 'Pick a client.' });
         if (!chosen) chosen = (await matchedClients(tx, ctx, [program])).get(program.id)?.id ?? null;
-        if (!chosen) throw invalid(`Pick the Pulse client for ${program.key}.`, { clientId: `Pick the client ${program.key} works for.` });
+        if (!chosen)
+          throw invalid(`Pick the Pulse client for ${program.key}.`, {
+            clientId: `Pick the client ${program.key} works for.`,
+          });
         const job = await insertJob(tx, ctx, {
           name: program.name,
           clientId: chosen,
@@ -1109,14 +1487,35 @@ export const trackProgram = scoped(async function trackProgram(ctx: DomainContex
       }
       await attachProgramInTx(tx, ctx, jobId, programId);
       await queueProgramSync(tx, ctx, programId, 'track_program');
-      await logActivity(tx, ctx, { verb: 'job.updated', entityType: 'job', entityId: jobId, jobId, clientId, field: 'program_job', before: { programJob: false }, after: { programJob: true }, body: trackedLine(jobNumber, program.key), meta: { via: 'track_program', programKey: program.key, programId } });
+      await logActivity(tx, ctx, {
+        verb: 'job.updated',
+        entityType: 'job',
+        entityId: jobId,
+        jobId,
+        clientId,
+        field: 'program_job',
+        before: { programJob: false },
+        after: { programJob: true },
+        body: trackedLine(jobNumber, program.key),
+        meta: { via: 'track_program', programKey: program.key, programId },
+      });
       await recomputeJobs(tx, ctx, [jobId]);
-      return { programId, key: program.key, jobId, jobNumber, changed: true, path: routes.program(program.key) };
+      return {
+        programId,
+        key: program.key,
+        jobId,
+        jobNumber,
+        changed: true,
+        path: routes.program(program.key),
+      };
     });
   } catch (error) {
     if (isDomainError(error)) throw error;
-    const code = (error as { code?: string; cause?: { code?: string } } | null)?.code ?? (error as { cause?: { code?: string } } | null)?.cause?.code;
-    if (code === '23505') throw conflict(`${program.key} already bills to a job, or this job already takes another program.`);
+    const code =
+      (error as { code?: string; cause?: { code?: string } } | null)?.code ??
+      (error as { cause?: { code?: string } } | null)?.cause?.code;
+    if (code === '23505')
+      throw conflict(`${program.key} already bills to a job, or this job already takes another program.`);
     throw error;
   }
 });
@@ -1127,7 +1526,10 @@ export const trackProgram = scoped(async function trackProgram(ctx: DomainContex
  * program."). Its plans and typed price stay but are not used. Idempotent: a second call changes
  * nothing and writes no line. Needs `job:manage`.
  */
-export const convertToProgramJob = scoped(async function convertToProgramJob(ctx: DomainContext, jobRef: string): Promise<TrackedProgramDTO> {
+export const convertToProgramJob = scoped(async function convertToProgramJob(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<TrackedProgramDTO> {
   await requirePulse(ctx, 'job:manage');
   const job = await getJobRow(ctx, jobRef);
   const [link] = await rows<{ program_id: string; key: string | null }>(
@@ -1137,11 +1539,32 @@ export const convertToProgramJob = scoped(async function convertToProgramJob(ctx
   if (!link) throw conflict(`${job.number} is not linked to a program. Link one from the job page first.`);
   const key = link.key ?? (await programDirectory(ctx, { ids: [link.program_id] }))[0]?.key ?? 'program';
   return inTx(async (tx) => {
-    const changed = await rows<{ id: string }>(tx, sql`UPDATE pulse.jobs SET program_job = true, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ${job.id} AND NOT program_job RETURNING id::text AS id`);
+    const changed = await rows<{ id: string }>(
+      tx,
+      sql`UPDATE pulse.jobs SET program_job = true, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ${job.id} AND NOT program_job RETURNING id::text AS id`,
+    );
     if (changed.length > 0) {
-      await logActivity(tx, ctx, { verb: 'job.updated', entityType: 'job', entityId: job.id, jobId: job.id, clientId: job.clientId, field: 'program_job', before: { programJob: false }, after: { programJob: true }, body: trackedLine(job.number, key), meta: { via: 'convert_program_job', programKey: key, programId: link.program_id } });
+      await logActivity(tx, ctx, {
+        verb: 'job.updated',
+        entityType: 'job',
+        entityId: job.id,
+        jobId: job.id,
+        clientId: job.clientId,
+        field: 'program_job',
+        before: { programJob: false },
+        after: { programJob: true },
+        body: trackedLine(job.number, key),
+        meta: { via: 'convert_program_job', programKey: key, programId: link.program_id },
+      });
       await recomputeJobs(tx, ctx, [job.id]);
     }
-    return { programId: link.program_id, key, jobId: job.id, jobNumber: job.number, changed: changed.length > 0, path: routes.program(key) };
+    return {
+      programId: link.program_id,
+      key,
+      jobId: job.id,
+      jobNumber: job.number,
+      changed: changed.length > 0,
+      path: routes.program(key),
+    };
   });
 });

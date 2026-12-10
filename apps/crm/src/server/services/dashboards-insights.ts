@@ -39,7 +39,11 @@ const MAX_DATASET_ITEMS = 10_000;
 const COMPUTED_TYPES = new Set(['formula', 'mirror', 'progress']);
 
 /** Columns a widget reads numerically or by date; computed ones need hydration. */
-function needsHydration(kind: WidgetKind, settings: WidgetSettings, columnRows: readonly { key: string; type: string }[]): boolean {
+function needsHydration(
+  kind: WidgetKind,
+  settings: WidgetSettings,
+  columnRows: readonly { key: string; type: string }[],
+): boolean {
   if (kind === 'table' || kind === 'calendar' || kind === 'timeline') return true;
   const used = [settings.valueColumnKey, settings.probabilityColumnKey].filter(Boolean);
   return columnRows.some((column) => used.includes(column.key) && COMPUTED_TYPES.has(column.type));
@@ -112,11 +116,18 @@ async function loadDataset(
   const liveGroups = new Set(groupRows.map((group) => group.id));
   const liveRows = itemRows.filter((row) => liveGroups.has(row.groupId));
   const hydrated = hydrate(columnRows) ? await hydrateMixedItems(ctx, liveRows) : liveRows.map(toPlainItem);
-  const order = new Map(ids.map((id, index) => [id, boardIds.indexOf(id) >= 0 ? boardIds.indexOf(id) : index]));
+  const order = new Map(
+    ids.map((id, index) => [id, boardIds.indexOf(id) >= 0 ? boardIds.indexOf(id) : index]),
+  );
   return {
     boards: [...visible].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
     columns: columnRows.filter((column) => column.scope === 'item').map(toColumnDto),
-    groups: groupRows.map((group) => ({ id: group.id, boardId: group.boardId, title: group.title, color: group.color })),
+    groups: groupRows.map((group) => ({
+      id: group.id,
+      boardId: group.boardId,
+      title: group.title,
+      color: group.color,
+    })),
     items: hydrated,
     users,
   };
@@ -149,7 +160,9 @@ const boardSetKey = (boardIds: readonly string[]) => [...boardIds].sort().join('
 /** Resolve the `me` person token to the caller. */
 function resolveFilters(ctx: ServiceContext, filters: InsightFilters): InsightFilters {
   if (!filters.personIds.includes('me')) return filters;
-  const personIds = filters.personIds.flatMap((id) => (id === 'me' ? (ctx.userId ? [ctx.userId] : []) : [id]));
+  const personIds = filters.personIds.flatMap((id) =>
+    id === 'me' ? (ctx.userId ? [ctx.userId] : []) : [id],
+  );
   return { ...filters, personIds: [...new Set(personIds)] };
 }
 
@@ -170,9 +183,12 @@ function cachedDataset(
 
 /** Whether any widget reads computed columns (column types only, a cheap query). */
 async function wantsHydration(ctx: ServiceContext, plans: readonly PlannedWidget[]): Promise<boolean> {
-  if (plans.some((plan) => plan.kind === 'table' || plan.kind === 'calendar' || plan.kind === 'timeline')) return true;
+  if (plans.some((plan) => plan.kind === 'table' || plan.kind === 'calendar' || plan.kind === 'timeline'))
+    return true;
   const used = new Set(
-    plans.flatMap((plan) => [plan.settings.valueColumnKey, plan.settings.probabilityColumnKey]).filter(Boolean),
+    plans
+      .flatMap((plan) => [plan.settings.valueColumnKey, plan.settings.probabilityColumnKey])
+      .filter(Boolean),
   );
   if (used.size === 0) return false;
   const boardIds = [...new Set(plans.flatMap((plan) => plan.boardIds))];
@@ -233,10 +249,18 @@ export async function queryWidgetInsights(
   const results: Record<string, InsightBatchResult> = {};
   for (const { key, plan } of plans) {
     try {
-      const dataset = isStatic(plan.kind) ? EMPTY_DATASET : (datasets.get(boardSetKey(plan.boardIds)) ?? EMPTY_DATASET);
-      results[key] = { ok: true, data: computeInsight({ kind: plan.kind, settings: plan.settings, filters, dataset, now }) };
+      const dataset = isStatic(plan.kind)
+        ? EMPTY_DATASET
+        : (datasets.get(boardSetKey(plan.boardIds)) ?? EMPTY_DATASET);
+      results[key] = {
+        ok: true,
+        data: computeInsight({ kind: plan.kind, settings: plan.settings, filters, dataset, now }),
+      };
     } catch (error) {
-      results[key] = { ok: false, error: error instanceof Error ? error.message : 'Could not compute this widget' };
+      results[key] = {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Could not compute this widget',
+      };
     }
   }
   return { results };
@@ -306,7 +330,11 @@ export async function saveDashboardLayout(
     }
     // Every widget must belong to this dashboard; otherwise the whole batch rolls back.
     if (updated !== input.widgets.length) throw new NotFoundError('Widget');
-    await publishDashboardChanged(tx, dashboardId, input.widgets.map((widget) => widget.id));
+    await publishDashboardChanged(
+      tx,
+      dashboardId,
+      input.widgets.map((widget) => widget.id),
+    );
     return getDashboard(tx, dashboardId);
   });
 }
@@ -326,7 +354,10 @@ export async function updateDashboardSettings(
   return getDashboard(ctx, dashboardId);
 }
 
-export async function createDashboardFlow(ctx: ServiceContext, raw: CreateDashboardFlowInput): Promise<DashboardDto> {
+export async function createDashboardFlow(
+  ctx: ServiceContext,
+  raw: CreateDashboardFlowInput,
+): Promise<DashboardDto> {
   const input = createDashboardFlowSchema.parse(raw);
   return inTransaction(ctx, async (tx) => {
     const created = await createDashboard(tx, {
@@ -343,9 +374,9 @@ export async function createDashboardFlow(ctx: ServiceContext, raw: CreateDashbo
       const sources = await listDashboardSources(tx);
       const widgets = starterWidgets(sources.boards.filter((board) => input.boardIds.includes(board.id)));
       if (widgets.length > 0) {
-        await tx.db.insert(dashboardWidgets).values(
-          widgets.map((widget) => ({ ...widget, orgId: tx.orgId, dashboardId: created.id })),
-        );
+        await tx.db
+          .insert(dashboardWidgets)
+          .values(widgets.map((widget) => ({ ...widget, orgId: tx.orgId, dashboardId: created.id })));
       }
     }
     return getDashboard(tx, created.id);
@@ -363,11 +394,15 @@ export async function duplicateDashboard(
       name: name ?? `${source.name} (copy)`,
       description: source.description,
       workspaceId: source.workspaceId,
-      boardIds: ((source.config as { boardIds?: string[] }).boardIds ?? []).filter((id) => typeof id === 'string'),
+      boardIds: ((source.config as { boardIds?: string[] }).boardIds ?? []).filter(
+        (id) => typeof id === 'string',
+      ),
     });
     await tx.db
       .update(dashboards)
-      .set({ config: { ...source.config, boardIds: (created.config as { boardIds?: string[] }).boardIds ?? [] } })
+      .set({
+        config: { ...source.config, boardIds: (created.config as { boardIds?: string[] }).boardIds ?? [] },
+      })
       .where(eq(dashboards.id, created.id));
     if (source.widgets.length > 0) {
       await tx.db.insert(dashboardWidgets).values(
@@ -391,9 +426,15 @@ export async function duplicateDashboard(
 /** Undo for a soft-deleted dashboard (same privacy + workspace rule as reads). */
 export async function restoreDashboard(ctx: ServiceContext, dashboardId: string): Promise<DashboardDto> {
   const [existing] = await ctx.db
-    .select({ config: dashboards.config, createdBy: dashboards.createdBy, workspaceId: dashboards.workspaceId })
+    .select({
+      config: dashboards.config,
+      createdBy: dashboards.createdBy,
+      workspaceId: dashboards.workspaceId,
+    })
     .from(dashboards)
-    .where(and(eq(dashboards.id, dashboardId), eq(dashboards.orgId, ctx.orgId), isNotNull(dashboards.deletedAt)))
+    .where(
+      and(eq(dashboards.id, dashboardId), eq(dashboards.orgId, ctx.orgId), isNotNull(dashboards.deletedAt)),
+    )
     .limit(1);
   if (!existing) throw new NotFoundError('Dashboard');
   const privacy = (existing.config as { privacy?: unknown } | null)?.privacy;
@@ -410,7 +451,9 @@ export async function restoreDashboard(ctx: ServiceContext, dashboardId: string)
   const [row] = await ctx.db
     .update(dashboards)
     .set({ deletedAt: null, updatedAt: new Date() })
-    .where(and(eq(dashboards.id, dashboardId), eq(dashboards.orgId, ctx.orgId), isNotNull(dashboards.deletedAt)))
+    .where(
+      and(eq(dashboards.id, dashboardId), eq(dashboards.orgId, ctx.orgId), isNotNull(dashboards.deletedAt)),
+    )
     .returning({ id: dashboards.id });
   if (!row) throw new NotFoundError('Dashboard');
   return getDashboard(ctx, dashboardId);

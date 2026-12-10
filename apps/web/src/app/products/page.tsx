@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
-import { AccountLink } from '@/components/mock/account-link';
+import { AppShot } from '@/components/product/app-shot';
+import { PROJECTS_SHOTS } from '@/components/projects/projects-shots';
 import { PageEffects } from '@/components/page-effects';
 import { Faq, FounderBand } from '@/components/product/cta';
 import type { FaqItem } from '@/components/product/cta';
@@ -14,8 +15,15 @@ import type { SubNavSection } from '@/components/product/sub-nav';
 import { ComingSoon } from '@/components/products/coming-soon';
 import { Compare, Lineup, StackHero, StartSteps } from '@/components/products/products-sections';
 import { BundleCalculator } from '@/components/stak/bundle-calculator';
-import { COMING_SOON_APPS, ROUTES, announcedName, comingSoonNames, comingSoonSentence, isAppLive } from '@/components/site-links';
-import { BUNDLE_OFF, TRIAL_DAYS, YEARLY_OFF, includedSeatsLabel, priceInWords } from '@/lib/pricing';
+import {
+  COMING_SOON_APPS,
+  ROUTES,
+  announcedName,
+  comingSoonNames,
+  comingSoonSentence,
+  isAppLive,
+} from '@/components/site-links';
+import { BUNDLE_RULE, TRIAL_LENGTH, YEARLY_OFF, includedSeatsLabel, priceInWords } from '@/lib/pricing';
 
 /** Crew and Ledger before launch have planned prices. Said once, the same way, in every answer that prices them. */
 const PLANNED_PRICES =
@@ -66,13 +74,13 @@ const FAQ: readonly FaqItem[] = [
     answer: `Yes. Each product is licensed on its own. When you add a second one, your organization, your team and your customer list are already there, and the bundle price applies to every product from then on.${PULSE_SOON}`,
   },
   {
-    question: 'What do the products actually share?',
+    question: 'What do the products share?',
     answer:
       'One sign-in, one launcher, one organization with its members, and one customer list. A CRM account can be linked to the customer your warehouse ships for, which puts on-hand stock and open shipment orders on the account page. A Projects task can be linked to a CRM deal or account, a customer, or a WMS order, work order, receipt or count, and shows where that record stands now. Pulse uses the same sign-in. It pulls in won deals from the CRM, work orders and finished kits from the WMS, and logged time from Projects. Each one keeps a link back to its source. Crew and Ledger use the same sign-in. Crew sends approved hours to Pulse. Ledger turns WMS bill lines into invoices for the same customers.',
   },
   {
     question: 'How is each product priced?',
-    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. ${includedSeatsLabel('ledger')}. With two or more apps you save ${BUNDLE_OFF} on every app. Pay yearly and you save ${YEARLY_OFF} more. Every plan starts with ${TRIAL_DAYS} days free, and no card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
+    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. ${includedSeatsLabel('ledger')}. ${BUNDLE_RULE} Pay yearly and you save ${YEARLY_OFF} more. Every plan starts free: ${TRIAL_LENGTH}. No card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
   },
   {
     question: 'Do I have to talk to someone to get started?',
@@ -96,11 +104,7 @@ export default function ProductsPage() {
         <SubNav current="products" sections={SECTIONS} />
         <Lineup />
         <ComingSoon />
-        <Compare
-          visual={
-            <AccountLink caption="One customer record, shown here in the CRM and the WMS. Projects and Pulse link to it too. Sample data." />
-          }
-        />
+        <Compare visual={<AppShot app="projects" product="KitStak Projects" slot={PROJECTS_SHOTS.stack} />} />
 
         <section id="pricing" className="section" aria-labelledby="pricing-heading">
           <span id="bundle" className={styles.anchor} />

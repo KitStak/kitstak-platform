@@ -86,7 +86,10 @@ function RenameField({
     onDone(trimmed && trimmed !== initial ? trimmed : null);
   };
   return (
-    <div className="flex h-8 items-center gap-2 rounded-sm pr-1" style={{ paddingLeft: 8 + depth * ROW_INDENT_PX }}>
+    <div
+      className="flex h-8 items-center gap-2 rounded-sm pr-1"
+      style={{ paddingLeft: 8 + depth * ROW_INDENT_PX }}
+    >
       <span aria-hidden className="-ml-1 w-3.5 shrink-0" />
       <span className="flex size-5 shrink-0 items-center justify-center text-icon">{icon}</span>
       <input
@@ -134,8 +137,10 @@ function DnDRow({ node, children }: { readonly node: DragNode; readonly children
         'relative rounded-sm',
         drag.isDragging && 'opacity-40',
         position === 'inside' && 'bg-highlight ring-1 ring-primary ring-inset',
-        position === 'before' && 'before:absolute before:inset-x-1 before:-top-px before:z-[1] before:h-0.5 before:rounded-full before:bg-primary',
-        position === 'after' && 'after:absolute after:inset-x-1 after:-bottom-px after:z-[1] after:h-0.5 after:rounded-full after:bg-primary',
+        position === 'before' &&
+          'before:absolute before:inset-x-1 before:-top-px before:z-[1] before:h-0.5 before:rounded-full before:bg-primary',
+        position === 'after' &&
+          'after:absolute after:inset-x-1 after:-bottom-px after:z-[1] after:h-0.5 after:rounded-full after:bg-primary',
       )}
     >
       {children}
@@ -143,7 +148,13 @@ function DnDRow({ node, children }: { readonly node: DragNode; readonly children
   );
 }
 
-function FolderRow({ node, depth }: { readonly node: Extract<TreeNode, { type: 'folder' }>; readonly depth: number }) {
+function FolderRow({
+  node,
+  depth,
+}: {
+  readonly node: Extract<TreeNode, { type: 'folder' }>;
+  readonly depth: number;
+}) {
   const { tree, query, expanded, actions, renamingId, setRenamingId } = useTree();
   const toggleFolder = useShellStore((state) => state.toggleFolder);
   const isOpen = query ? true : expanded.has(node.id);
@@ -182,7 +193,14 @@ function FolderRow({ node, depth }: { readonly node: Extract<TreeNode, { type: '
                 )}
               />
             }
-            actions={<FolderMenu folder={folder} folders={tree.folders} actions={actions} onRename={() => setRenamingId(folder.id)} />}
+            actions={
+              <FolderMenu
+                folder={folder}
+                folders={tree.folders}
+                actions={actions}
+                onRename={() => setRenamingId(folder.id)}
+              />
+            }
           />
         </DnDRow>
       )}
@@ -192,7 +210,10 @@ function FolderRow({ node, depth }: { readonly node: Extract<TreeNode, { type: '
         </div>
       ) : null}
       {isOpen && node.children.length === 0 ? (
-        <p className="py-1 text-sm text-fg-muted" style={{ paddingLeft: 8 + (depth + 1) * ROW_INDENT_PX + 28 }}>
+        <p
+          className="py-1 text-sm text-fg-muted"
+          style={{ paddingLeft: 8 + (depth + 1) * ROW_INDENT_PX + 28 }}
+        >
           Drag boards here
         </p>
       ) : null}
@@ -264,7 +285,15 @@ function BoardRow({ board, depth }: { readonly board: BoardSummaryDto; readonly 
   );
 }
 
-function DashboardRow({ id, name, depth }: { readonly id: string; readonly name: string; readonly depth: number }) {
+function DashboardRow({
+  id,
+  name,
+  depth,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly depth: number;
+}) {
   const { org } = useOrg();
   const { query, pathname, actions, renamingId, setRenamingId } = useTree();
   const href = routes.dashboard(org.slug, id);
@@ -298,7 +327,15 @@ function DashboardRow({ id, name, depth }: { readonly id: string; readonly name:
           icon={icon}
           label={<Highlight text={name} query={query} />}
           leading={<span aria-hidden className="-ml-1 w-3.5 shrink-0" />}
-          actions={<DashboardMenu id={id} name={name} href={href} actions={actions} onRename={() => setRenamingId(id)} />}
+          actions={
+            <DashboardMenu
+              id={id}
+              name={name}
+              href={href}
+              actions={actions}
+              onRename={() => setRenamingId(id)}
+            />
+          }
         />
       </DnDRow>
     </li>
@@ -318,11 +355,16 @@ function NodeList({ nodes, depth }: { readonly nodes: readonly TreeNode[]; reado
 }
 
 function DragPreview({ node, tree }: { readonly node: DragNode; readonly tree: WorkspaceTreeDto }) {
-  const folder: FolderDto | undefined = node.type === 'folder' ? tree.folders.find((f) => f.id === node.id) : undefined;
+  const folder: FolderDto | undefined =
+    node.type === 'folder' ? tree.folders.find((f) => f.id === node.id) : undefined;
   const board = node.type === 'board' ? tree.boards.find((b) => b.id === node.id) : undefined;
   return (
     <div className="flex h-8 w-56 items-center gap-2 rounded-sm border border-border-subtle bg-raised px-2 text-base text-fg shadow-md">
-      {folder ? <FolderGlyph folderId={folder.id} color={folder.color} /> : <EntityIcon type="board" boardKind={board?.kind} />}
+      {folder ? (
+        <FolderGlyph folderId={folder.id} color={folder.color} />
+      ) : (
+        <EntityIcon type="board" boardKind={board?.kind} />
+      )}
       <span className="truncate">{folder?.name ?? board?.name}</span>
     </div>
   );
@@ -351,7 +393,9 @@ export function WorkspaceTree({ workspaceId, query }: WorkspaceTreeProps) {
   const suppressClick = useRef(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const sortMode = useShellStore((state) => (workspaceId ? state.treeSortByWorkspace[workspaceId] : undefined) ?? 'manual');
+  const sortMode = useShellStore(
+    (state) => (workspaceId ? state.treeSortByWorkspace[workspaceId] : undefined) ?? 'manual',
+  );
   const nodes = useMemo(() => {
     if (!tree.data) return [];
     const built = buildTree(tree.data);
@@ -385,7 +429,9 @@ export function WorkspaceTree({ workspaceId, query }: WorkspaceTreeProps) {
     }
     const overNode = over.data.current as DragNode;
     const position = dropPositionFor(overNode.type, pointer.clientY + event.delta.y, over.rect);
-    setDrop((current) => (current?.id === over.id && current.position === position ? current : { id: String(over.id), position }));
+    setDrop((current) =>
+      current?.id === over.id && current.position === position ? current : { id: String(over.id), position },
+    );
     if (overNode.type === 'folder' && position === 'inside' && !expanded.has(overNode.id)) {
       if (expandTimer.current?.id !== overNode.id) {
         clearExpandTimer();
@@ -443,7 +489,11 @@ export function WorkspaceTree({ workspaceId, query }: WorkspaceTreeProps) {
         title="No boards yet"
         actions={
           canCreateBoard ? (
-            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => requestCreate({ kind: 'board', workspaceId })}>
+            <Button
+              size="sm"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => requestCreate({ kind: 'board', workspaceId })}
+            >
               New board
             </Button>
           ) : null
@@ -496,7 +546,9 @@ export function WorkspaceTree({ workspaceId, query }: WorkspaceTreeProps) {
         >
           <NodeList nodes={filtered.nodes} depth={0} />
         </nav>
-        <DragOverlay dropAnimation={null}>{dragging ? <DragPreview node={dragging} tree={tree.data} /> : null}</DragOverlay>
+        <DragOverlay dropAnimation={null}>
+          {dragging ? <DragPreview node={dragging} tree={tree.data} /> : null}
+        </DragOverlay>
       </DndContext>
     </TreeContext.Provider>
   );

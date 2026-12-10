@@ -223,7 +223,10 @@ describe('finished past-dates section', () => {
   it('is titled Completed in the neutral tone when every row is done', () => {
     const data: MyWorkDto = {
       boards: [board],
-      items: [item('a', '2026-11-01', { statusLabelId: 'won' }), item('b', '2026-11-02', { statusLabelId: 'lost' })],
+      items: [
+        item('a', '2026-11-01', { statusLabelId: 'won' }),
+        item('b', '2026-11-02', { statusLabelId: 'lost' }),
+      ],
       truncated: false,
     };
     const view = buildMyWorkView(data, { boardId: null, search: '', showDone: true }, now);

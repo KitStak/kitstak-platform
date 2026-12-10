@@ -129,14 +129,12 @@ describe('global search: users, roles and zero-insensitive codes', () => {
   });
   afterEach(() => w.close());
   it('finds users by email and roles by name, with deep links', async () => {
-    await w.db
-      .insert(schema.users)
-      .values({
-        email: 'jordan.reyes@kitstak.io',
-        name: 'Jordan Reyes',
-        passwordHash: 'x',
-        role: 'operator',
-      });
+    await w.db.insert(schema.users).values({
+      email: 'jordan.reyes@kitstak.io',
+      name: 'Jordan Reyes',
+      passwordHash: 'x',
+      role: 'operator',
+    });
     const roleId = (
       await w.db
         .insert(schema.roles)

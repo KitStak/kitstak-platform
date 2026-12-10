@@ -420,10 +420,30 @@
  */
 @layer base {
   @media (pointer: coarse) {
-    :where(button, [role='button'], [role='tab'], [role='checkbox'], [role='switch'], [role='radio'], summary, a[class*='inline-flex'], a[class*='size-']):where(:not([role='menuitem'], [role='option'], [data-touch='off'])) {
+    :where(
+      button,
+      [role='button'],
+      [role='tab'],
+      [role='checkbox'],
+      [role='switch'],
+      [role='radio'],
+      summary,
+      a[class*='inline-flex'],
+      a[class*='size-']
+    ):where(:not([role='menuitem'], [role='option'], [data-touch='off'])) {
       position: relative;
     }
-    :where(button, [role='button'], [role='tab'], [role='checkbox'], [role='switch'], [role='radio'], summary, a[class*='inline-flex'], a[class*='size-']):where(:not([role='menuitem'], [role='option'], [data-touch='off']))::before {
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='checkbox'],
+        [role='switch'],
+        [role='radio'],
+        summary,
+        a[class*='inline-flex'],
+        a[class*='size-']
+      ):where(:not([role='menuitem'], [role='option'], [data-touch='off']))::before {
       content: '';
       position: absolute;
       top: 50%;

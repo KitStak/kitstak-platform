@@ -3,7 +3,8 @@
   position: relative;
   background: var(--surface-brand);
   color: var(--brand-cream);
-  padding: calc(72px + clamp(64px, 9vw, 136px)) 0 clamp(88px, 10vw, 152px);
+  /* Top space follows the screen height too, so a short laptop screen still shows the buttons. */
+  padding: calc(var(--header-h) + clamp(40px, min(9vw, 9vh), 120px)) 0 clamp(88px, 10vw, 152px);
   overflow: hidden;
   isolation: isolate;
 }
@@ -22,12 +23,13 @@
 }
 .inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: clamp(40px, 6vw, 96px);
-  align-items: center;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+  gap: clamp(32px, 4vw, 64px);
+  /* The headline and the recording share a top edge. */
+  align-items: start;
 }
 .title {
-  font-size: clamp(40px, 5.2vw, 80px);
+  font-size: clamp(40px, min(4.6vw, 8.5vh), 76px);
   letter-spacing: -0.04em;
   line-height: 1;
   font-weight: 800;

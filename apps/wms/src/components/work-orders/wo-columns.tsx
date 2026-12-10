@@ -1,6 +1,9 @@
 'use client';
 
-/** Work Orders grid: the 20 Logiwa columns. Requested Kit Quantity carries a build-progress bar. */
+/**
+ * Work Orders grid: the 20 Logiwa columns. Requested Kit Quantity carries a build-progress bar.
+ * The columns read every day show by default; the rest stay in the column chooser.
+ */
 import type { ColumnDef } from '@tanstack/react-table';
 import { DATE_TIME_COLUMN_WIDTH, LinkCell, TagsCell } from '@/components/grid/cells';
 import { DEFAULT_WAREHOUSE_ZONE, formatInZone } from '@/lib/grid-defs/work-orders/wo-time';
@@ -25,12 +28,19 @@ const longText = (v: unknown) => {
     <span className="truncate">{s}</span>
   );
 };
-const date = (id: keyof WorkOrderRow & string, header: string): ColumnDef<WorkOrderRow, unknown> => ({
+/** Hidden until the user turns it on in the column chooser. */
+const rare = { defaultVisible: false } as const;
+const date = (
+  id: keyof WorkOrderRow & string,
+  header: string,
+  hidden = false,
+): ColumnDef<WorkOrderRow, unknown> => ({
   id,
   accessorKey: id,
   header,
   size: DATE_TIME_COLUMN_WIDTH + 28,
   minSize: DATE_TIME_COLUMN_WIDTH + 28,
+  ...(hidden ? { meta: rare } : {}),
   // Warehouse time zone with a zone suffix, the same as the detail page, activity and exports.
   cell: ({ getValue, row }) => {
     const v = getValue() as string | null;
@@ -112,6 +122,7 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       accessorKey: 'warehouseCode',
       header: 'Warehouse',
       size: 110,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -185,6 +196,7 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       accessorKey: 'operationType',
       header: 'Work order operation type',
       size: 190,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -210,7 +222,7 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       header: 'Tags',
       size: 120,
       enableSorting: false,
-      meta: { clip: false },
+      meta: { clip: false, ...rare },
       cell: ({ row }) => <TagsCell tags={row.original.tags} />,
     },
     {
@@ -239,7 +251,7 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       accessorKey: 'processedQty',
       header: 'Processed quantity',
       size: 130,
-      meta: { align: 'right' },
+      meta: { align: 'right', ...rare },
       cell: ({ row }) =>
         row.original.processedQty > 0 ? (
           <span className="tabular-nums">{row.original.processedQty.toLocaleString()}</span>
@@ -252,6 +264,7 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       accessorKey: 'extraNote',
       header: 'Extra notes',
       size: 200,
+      meta: rare,
       cell: ({ getValue }) => longText(getValue()),
     },
     {
@@ -259,13 +272,14 @@ export function buildWoColumns(): ColumnDef<WorkOrderRow, unknown>[] {
       accessorKey: 'kittingInstructions',
       header: 'Kitting instructions',
       size: 200,
+      meta: rare,
       cell: ({ getValue }) => longText(getValue()),
     },
     date('createdAt', 'Created date'),
-    date('plannedStartAt', 'Planned start date'),
+    date('plannedStartAt', 'Planned start date', true),
     date('plannedFinishAt', 'Planned finish date'),
-    date('actualStartAt', 'Actual start date'),
-    date('actualFinishAt', 'Actual finish date'),
-    date('cancelledAt', 'Cancellation date'),
+    date('actualStartAt', 'Actual start date', true),
+    date('actualFinishAt', 'Actual finish date', true),
+    date('cancelledAt', 'Cancellation date', true),
   ];
 }

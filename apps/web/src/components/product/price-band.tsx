@@ -6,6 +6,7 @@ import {
   TRIAL_LINE,
   YEARLY_OFF,
   includedSeatsLabel,
+  minimumLabel,
   listPrice,
   monthlyTerms,
   moreSeatsPrompt,
@@ -44,6 +45,7 @@ export function PriceBand({ product, included }: PriceBandProps) {
   const availability = availabilityLabel(product);
   const seats = includedSeatsLabel(product);
   const moreSeats = moreSeatsPrompt(product);
+  const minimum = minimumLabel(product);
   return (
     <section id="pricing" className={`section ${styles.band}`} aria-labelledby="pricing-heading">
       <div className={`container ${styles.grid}`}>
@@ -81,15 +83,19 @@ export function PriceBand({ product, included }: PriceBandProps) {
               {seats}. {moreSeats} <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
             </p>
           ) : null}
+          {minimum ? <p className={styles.seats}>{minimum}.</p> : null}
           <p className={styles.bundleLine}>
-            <strong>Save {BUNDLE_OFF}</strong> on every app when you have two or more. Save {YEARLY_OFF} more
-            when you pay yearly.
+            <strong>Save {BUNDLE_OFF}</strong> on every app but your largest when you have two or more. Save{' '}
+            {YEARLY_OFF} more when you pay yearly.
           </p>
           {/* A product whose app is not open yet gets a walkthrough, not a start button. */}
           {isPlanned ? <p className={styles.seats}>{PLANNED_PRICE_NOTE}</p> : null}
           {isOpen && isProductId(product) ? (
             <a
-              href={trialUrl({ products: [product], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, 'product')}
+              href={trialUrl(
+                { products: [product], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+                'product',
+              )}
               className="btn btn-primary btn-lg btn-block"
             >
               {START_LABEL}{' '}
@@ -106,7 +112,10 @@ export function PriceBand({ product, included }: PriceBandProps) {
             </Link>
           )}
           {isOpen ? <p className={styles.trust}>{TRIAL_LINE}</p> : null}
-          <Link href={isProductId(product) && !isPlanned ? pricingHref(product) : ROUTES.pricingPlanned} className={`text-link ${styles.calc}`}>
+          <Link
+            href={isProductId(product) && !isPlanned ? pricingHref(product) : ROUTES.pricingPlanned}
+            className={`text-link ${styles.calc}`}
+          >
             {isPlanned ? 'See all prices' : 'Price your stack'}{' '}
             <span className="btn-arrow" aria-hidden>
               →

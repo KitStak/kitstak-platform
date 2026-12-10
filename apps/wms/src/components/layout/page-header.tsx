@@ -83,6 +83,11 @@ export interface PageHeaderProps {
    * while the empty state shows it, the header hides its copy (globals.css, `data-slot="page-primary"`).
    */
   readonly primary?: React.ReactNode;
+  /**
+   * Keep `primary` on screen whatever the empty state shows. For pages that leave `primary` out
+   * themselves while their empty state carries the action (Locations, F-30).
+   */
+  readonly pinPrimary?: boolean;
   /** Route tab strip: a `page-tabs.ts` group or explicit tabs. */
   readonly tabs?: PageTabGroupKey | readonly PageTabItem[];
   readonly className?: string;
@@ -105,7 +110,11 @@ function HelpLink({ href, title }: { readonly href: string; readonly title: stri
   );
 }
 
-function HeaderActions({ actions, primary }: Pick<PageHeaderProps, 'actions' | 'primary'>) {
+function HeaderActions({
+  actions,
+  primary,
+  pinPrimary,
+}: Pick<PageHeaderProps, 'actions' | 'primary' | 'pinPrimary'>) {
   // A passed but empty slot still renders: permissions resolve on the client, and a slot that comes and
   // goes would make the server markup differ.
   if (actions === undefined && primary === undefined) return null;
@@ -113,7 +122,7 @@ function HeaderActions({ actions, primary }: Pick<PageHeaderProps, 'actions' | '
     <div data-slot="page-actions" className="flex flex-wrap items-center gap-2 empty:hidden">
       {actions}
       {primary === undefined ? null : (
-        <span data-slot="page-primary" className="contents">
+        <span data-slot="page-primary" data-pinned={pinPrimary ? '' : undefined} className="contents">
           {primary}
         </span>
       )}
@@ -155,6 +164,7 @@ export function PageHeader({
   helperLink,
   actions,
   primary,
+  pinPrimary,
   tabs,
   className,
   helpHref,
@@ -183,7 +193,7 @@ export function PageHeader({
           />
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3 px-6 py-1.5 empty:hidden md:px-0 md:py-1">
             {helpHref ? <HelpLink href={helpHref} title={title} /> : null}
-            <HeaderActions actions={actions} primary={primary} />
+            <HeaderActions actions={actions} primary={primary} pinPrimary={pinPrimary} />
           </div>
         </div>
         {helper || helperLink ? (
@@ -223,7 +233,7 @@ export function PageHeader({
             </div>
             <HeaderHelper helper={helper} helperLink={helperLink} />
           </div>
-          <HeaderActions actions={actions} primary={primary} />
+          <HeaderActions actions={actions} primary={primary} pinPrimary={pinPrimary} />
         </div>
       </div>
       {hasStrip ? <PageTabs tabs={items} className="mt-2" ariaLabel={stripLabel} /> : null}

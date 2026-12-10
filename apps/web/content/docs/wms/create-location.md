@@ -24,39 +24,39 @@ To start from an existing location, use **Duplicate** in its row menu.
 
 ## Identity and placement
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Location code** | The code shown on labels and scans, such as `A-01-02-1`. Up to 60 characters: letters, numbers, dot, dash, slash or underscore. Unique in the warehouse. | Yes |
-| **Warehouse** | The warehouse. A location can't move between warehouses later. | Yes |
-| **Location group** | A group from your location group list. | No |
-| **Location zone** | A zone from your location zone list. | No |
-| **Location type** | **Racks**, **Shelves**, **Bins**, **Virtual**, **BusinessStation** or **Ramps**. | Yes |
-| **Area type** | **Picking**, **Storage**, **Receiving**, **Returns**, **Packing**, **Shipment**, **Kitting** or **Loading**. Drives which workflows can use the location: putaway, pick, pack, ship. | Yes |
-| **Replenishment location type** | **Source** or **Target** for replenishment. | No |
-| **Walking path priority** | Pick-path sequence. Lower numbers are visited first. | No |
-| **Location capacity type** | **None**, **Maximum Unit Quantity** or **Maximum Pack Quantity**. | Yes |
-| **Maximum capacity quantity** | The limit for the capacity type. Must be above 0 when a capacity type is set. | When a capacity type is set |
-| **Maximum SKU quantity** | How many different SKUs the location may hold, up to 10,000. | No |
+| Field                           | What it does                                                                                                                                                                         | Required                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| **Location code**               | The code shown on labels and scans, such as `A-01-02-1`. Up to 60 characters: letters, numbers, dot, dash, slash or underscore. Unique in the warehouse.                             | Yes                         |
+| **Warehouse**                   | The warehouse. A location can't move between warehouses later.                                                                                                                       | Yes                         |
+| **Location group**              | A group from your location group list.                                                                                                                                               | No                          |
+| **Location zone**               | A zone from your location zone list.                                                                                                                                                 | No                          |
+| **Location type**               | **Racks**, **Shelves**, **Bins**, **Virtual**, **BusinessStation** or **Ramps**.                                                                                                     | Yes                         |
+| **Area type**                   | **Picking**, **Storage**, **Receiving**, **Returns**, **Packing**, **Shipment**, **Kitting** or **Loading**. Drives which workflows can use the location: putaway, pick, pack, ship. | Yes                         |
+| **Replenishment location type** | **Source** or **Target** for replenishment.                                                                                                                                          | No                          |
+| **Walking path priority**       | Pick-path sequence. Lower numbers are visited first.                                                                                                                                 | No                          |
+| **Location capacity type**      | **None**, **Maximum Unit Quantity** or **Maximum Pack Quantity**.                                                                                                                    | Yes                         |
+| **Maximum capacity quantity**   | The limit for the capacity type. Must be above 0 when a capacity type is set.                                                                                                        | When a capacity type is set |
+| **Maximum SKU quantity**        | How many different SKUs the location may hold, up to 10,000.                                                                                                                         | No                          |
 
 ## Dimensions
 
-| Field | What it does |
-| --- | --- |
-| **Mezzanine**, **Aisle**, **Rack**, **Column**, **Level**, **Position** | Where the location sits in the rack. |
-| **Dimension unit**, **Height**, **Width**, **Length** | Inside size of the location. |
-| **Volume unit**, **Volume** | Usable volume. Putaway can compare it with the LP volume. |
+| Field                                                                   | What it does                                              |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Mezzanine**, **Aisle**, **Rack**, **Column**, **Level**, **Position** | Where the location sits in the rack.                      |
+| **Dimension unit**, **Height**, **Width**, **Length**                   | Inside size of the location.                              |
+| **Volume unit**, **Volume**                                             | Usable volume. Putaway can compare it with the LP volume. |
 
 ## Other information
 
-| Field | What it does |
-| --- | --- |
-| **Cell display member** | A display name for the location. |
-| **Location barcode** | A barcode other than the code, if your labels use one. |
-| **ABC code** | **None**, **A**, **B** or **C**. |
-| **Color code** | A color for the location. |
-| **Single client** | Dedicates the location to one client. Pick the **Client**. |
-| **Lock location** | Locked locations are skipped by putaway and allocation. |
-| **Print & apply on packing** | Marks the location for print and apply at packing. |
+| Field                        | What it does                                               |
+| ---------------------------- | ---------------------------------------------------------- |
+| **Cell display member**      | A display name for the location.                           |
+| **Location barcode**         | A barcode other than the code, if your labels use one.     |
+| **ABC code**                 | **None**, **A**, **B** or **C**.                           |
+| **Color code**               | A color for the location.                                  |
+| **Single client**            | Dedicates the location to one client. Pick the **Client**. |
+| **Lock location**            | Locked locations are skipped by putaway and allocation.    |
+| **Print & apply on packing** | Marks the location for print and apply at packing.         |
 
 Your company's custom fields for locations also show here.
 
@@ -64,18 +64,18 @@ Your company's custom fields for locations also show here.
 
 Tick the rules the location must follow:
 
-| Rule | Effect |
-| --- | --- |
-| **Prevent allocation** | Stock here is never allocated to orders. |
-| **Prevent inventory sync to stores** | Excluded from channel inventory feeds. |
-| **Only 1 lot number** | Blocks mixing lots in this location. |
-| **Only damaged items** | Only damaged stock may be put here. |
-| **Only 1 expiration date** | Blocks mixing expiry dates. |
-| **Only 1 SKU** | A second SKU is rejected on putaway and transfer. |
-| **Only 1 LP** | One license plate at a time. |
-| **Only 1 production date** | Blocks mixing production dates. |
-| **Auto remove LP after replenishment** | The LP is released when replenishment lands. |
-| **Auto remove LP after transfer** | The LP is released when stock is transferred in. |
+| Rule                                   | Effect                                            |
+| -------------------------------------- | ------------------------------------------------- |
+| **Prevent allocation**                 | Stock here is never allocated to orders.          |
+| **Prevent inventory sync to stores**   | Excluded from channel inventory feeds.            |
+| **Only 1 lot number**                  | Blocks mixing lots in this location.              |
+| **Only damaged items**                 | Only damaged stock may be put here.               |
+| **Only 1 expiration date**             | Blocks mixing expiry dates.                       |
+| **Only 1 SKU**                         | A second SKU is rejected on putaway and transfer. |
+| **Only 1 LP**                          | One license plate at a time.                      |
+| **Only 1 production date**             | Blocks mixing production dates.                   |
+| **Auto remove LP after replenishment** | The LP is released when replenishment lands.      |
+| **Auto remove LP after transfer**      | The LP is released when stock is transferred in.  |
 
 ## Product capacity
 
@@ -99,15 +99,15 @@ You must pick a warehouse on the **Information** step before you add capacity. T
 
 ## Validation messages
 
-| Message | What to do |
-| --- | --- |
-| **Use letters, numbers, dot, dash, slash or underscore** | Remove other characters from the code. |
-| **Location type is required** | Pick a location type. |
-| **Area type is required** | Pick an area type. |
+| Message                                                   | What to do                                             |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| **Use letters, numbers, dot, dash, slash or underscore**  | Remove other characters from the code.                 |
+| **Location type is required**                             | Pick a location type.                                  |
+| **Area type is required**                                 | Pick an area type.                                     |
 | **Set a maximum capacity above 0 for this capacity type** | Enter a maximum, or set the capacity type to **None**. |
-| **Pick the client this location is dedicated to** | Pick a client, or turn off **Single client**. |
-| **Max qty must be at least the min qty** | Raise the max or lower the min. |
-| **This location changed since you opened it** | Someone else saved it. Reload and try again. |
+| **Pick the client this location is dedicated to**         | Pick a client, or turn off **Single client**.          |
+| **Max qty must be at least the min qty**                  | Raise the max or lower the min.                        |
+| **This location changed since you opened it**             | Someone else saved it. Reload and try again.           |
 
 ## Edit a location
 

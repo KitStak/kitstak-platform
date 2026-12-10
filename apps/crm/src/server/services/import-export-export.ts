@@ -7,8 +7,18 @@ import 'server-only';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { items } from '@/server/db/schema';
 import { toCsv, UTF8_BOM, type CsvCell } from '@/features/import-export/lib/csv';
-import { cellText, exportFileName, projectItems, projectSubitems, type ExportTable } from '@/features/import-export/lib/export-format';
-import { applyViewToItems, visibleColumns, type ExportViewConfig } from '@/features/import-export/lib/view-filter';
+import {
+  cellText,
+  exportFileName,
+  projectItems,
+  projectSubitems,
+  type ExportTable,
+} from '@/features/import-export/lib/export-format';
+import {
+  applyViewToItems,
+  visibleColumns,
+  type ExportViewConfig,
+} from '@/features/import-export/lib/view-filter';
 import { buildXlsx, XLSX_MIME } from '@/features/import-export/lib/xlsx-writer';
 import { BadRequestError } from '@/server/http/errors';
 import { requireBoard } from './access';
@@ -38,7 +48,9 @@ async function loadAllItems(ctx: ServiceContext, boardId: string, groupId?: stri
     all.push(...page.items);
     cursor = page.nextCursor ?? undefined;
     if (all.length > EXPORT_MAX_ITEMS) {
-      throw new BadRequestError(`Boards larger than ${EXPORT_MAX_ITEMS.toLocaleString('en-US')} items can't be exported at once. Filter the view first.`);
+      throw new BadRequestError(
+        `Boards larger than ${EXPORT_MAX_ITEMS.toLocaleString('en-US')} items can't be exported at once. Filter the view first.`,
+      );
     }
   } while (cursor);
   return all;
@@ -103,10 +115,18 @@ export async function exportBoard(ctx: ServiceContext, input: ExportInput): Prom
           ),
         )
         .orderBy(items.position);
-      subitems.push(...(await hydrateItems(ctx, rows, columnRows.filter((column) => column.scope === 'subitem'))));
+      subitems.push(
+        ...(await hydrateItems(
+          ctx,
+          rows,
+          columnRows.filter((column) => column.scope === 'subitem'),
+        )),
+      );
     }
     const order = new Map(parentIds.map((id, index) => [id, index]));
-    subitems = subitems.sort((a, b) => (order.get(a.parentItemId ?? '') ?? 0) - (order.get(b.parentItemId ?? '') ?? 0));
+    subitems = subitems.sort(
+      (a, b) => (order.get(a.parentItemId ?? '') ?? 0) - (order.get(b.parentItemId ?? '') ?? 0),
+    );
   }
 
   const linkedNames = await loadLinkedNames(ctx, [...filtered, ...subitems]);

@@ -24,12 +24,26 @@ export const PRODUCT_COLUMNS: readonly ImportColumn[] = [
   bool('trackExpiry', 'Track Expiry'),
   bool('trackSerial', 'Track Serial'),
   oneOf('status', 'Status', ACTIVE),
+  // F-24: a kit and its components in one file. Ignored for Simple products.
+  oneOf('kitType', 'Kit Type', ['Kit to Stock', 'Kit to Order'], {
+    description: 'Kits only. Blank means Kit to Stock.',
+  }),
+  text('kitComponents', 'Kit Components', 'WIDGET-RED x2; WIDGET-BLUE x1', {
+    maxLength: 4000,
+    description:
+      'Kits only. Component SKUs with quantities, separated by semicolons. A component must already exist or be on an earlier row.',
+  }),
 ];
+
+/** Kit columns only apply when a product is created (the Kit-components import changes a kit). */
+const CREATE_ONLY = new Set(['kitType', 'kitComponents']);
 
 export const PRODUCT_UPDATE_COLUMNS: readonly ImportColumn[] = [
   req('clientCode', 'Client Code', 'ACME'),
   req('sku', 'SKU', 'WIDGET-RED'),
-  ...PRODUCT_COLUMNS.slice(2).map((column) => ({ ...column, required: false })),
+  ...PRODUCT_COLUMNS.slice(2)
+    .filter((column) => !CREATE_ONLY.has(column.key))
+    .map((column) => ({ ...column, required: false })),
 ];
 
 export const PACK_TYPE_COLUMNS: readonly ImportColumn[] = [
@@ -86,7 +100,14 @@ export const LOCATION_COLUMNS: readonly ImportColumn[] = [
   text('level', 'Level', '01'),
   text('position', 'Position', '01'),
   text('locationType', 'Location Type', 'Shelf'),
-  text('areaType', 'Area Type', 'Pick'),
+  text('areaType', 'Area Type', 'Picking', {
+    description:
+      'Picking, Storage, Receiving, Returns, Packing, Shipment, Kitting or Loading. Pick is saved as Picking and Reserve or Bulk as Storage; the import result says so.',
+  }),
+  text('replenishmentType', 'Replenishment Type', 'Target', {
+    description:
+      'Target: a pick face that gets refilled. Source: reserve stock it is refilled from. None clears it.',
+  }),
   text('locationGroup', 'Location Group', 'Fast movers'),
   int('walkingPathPriority', 'Walking Path Priority', '100'),
   text('clientCode', 'Client Code', '', { description: 'Dedicate the location to one client' }),

@@ -9,7 +9,8 @@ import { sharedTestOptions } from '@kitstak/config/vitest/base';
  * skip when it does not answer; each suite makes its own throwaway organization (B.3).
  */
 const root = path.dirname(fileURLToPath(import.meta.url));
-for (const file of ['.env.local', '.env', '../../apps/projects/.env.local']) loadEnv({ path: path.resolve(root, file), quiet: true });
+for (const file of ['.env.local', '.env', '../../apps/projects/.env.local'])
+  loadEnv({ path: path.resolve(root, file), quiet: true });
 
 export default defineConfig({
   test: {

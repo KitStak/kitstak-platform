@@ -22,5 +22,10 @@ export const GET = apiRoute(async ({ ctx, searchParams }) => {
     limit: intParam(searchParams, 'limit', FACTS_PAGE_DEFAULT, FACTS_PAGE_MAX),
     offset: intParam(searchParams, 'offset', 0, 10_000_000),
   });
-  return withMeta(page.rows, { truncated: page.truncated, limit: page.limit, offset: page.offset, nextOffset: page.nextOffset });
+  return withMeta(page.rows, {
+    truncated: page.truncated,
+    limit: page.limit,
+    offset: page.offset,
+    nextOffset: page.nextOffset,
+  });
 });

@@ -36,6 +36,8 @@ import {
 import { listPoReceiving, listUserPerformance } from './reports-receiving';
 import { ORDER_LINES_DEF } from '@/lib/grid-defs/reports/order-lines';
 import { listOrderLines } from './reports-order-lines';
+import { BILLING_LINES_DEF } from '@/lib/grid-defs/reports/billing';
+import { listBillingLines } from './reports-billing';
 
 export const channelSalesExport = reportExportProvider(CHANNEL_SALES_DEF, listChannelSales);
 export const orderInventoryExport = reportExportProvider(ORDER_INVENTORY_DEF, listOrderInventory);
@@ -54,3 +56,4 @@ export const userPerformanceExport = reportExportProvider(USER_PERFORMANCE_DEF, 
 export const inventoryAgingExport = reportExportProvider(AGING_DEF, listAging);
 export const locationUtilizationExport = reportExportProvider(UTILIZATION_DEF, listUtilization);
 export const orderLinesExport = reportExportProvider(ORDER_LINES_DEF, listOrderLines);
+export const billingLinesExport = reportExportProvider(BILLING_LINES_DEF, listBillingLines);

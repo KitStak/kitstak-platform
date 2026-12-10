@@ -313,7 +313,9 @@ export function buildBucketColumns(handlers: BucketActionHandlers): Col[] {
       header: 'Inventory Status',
       size: headerWidth('Inventory Status', 130),
       meta: { label: 'Inventory Status', clip: false },
-      cell: ({ row }) => <InventoryStatusPill status={row.original.status} />,
+      cell: ({ row }) => (
+        <InventoryStatusPill status={row.original.status} damageReason={row.original.damageReason} />
+      ),
     },
     {
       id: 'damageReason',

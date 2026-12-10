@@ -9,7 +9,13 @@ import type { ReportCell, ReportCellKind } from '@/lib/types';
 import { escapeHtml, reportCellCsv, reportCellText } from '@/features/reports/report-format';
 import type { ProgramReportDTO, ProgramReportTable } from './program-report';
 
-const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>(['money', 'percent', 'number', 'hours', 'pace']);
+const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>([
+  'money',
+  'percent',
+  'number',
+  'hours',
+  'pace',
+]);
 
 /**
  * One cell as it reads in print and in the PDF: the report library's words, with percents and
@@ -35,7 +41,11 @@ export function summaryText(item: ProgramReportDTO['summary'][number]): string {
 }
 
 /** One cell of a report table as it reads on the page, in print and in the PDF. */
-export function tableCellText(table: ProgramReportTable, key: string, value: Parameters<typeof reportCellText>[0]): string {
+export function tableCellText(
+  table: ProgramReportTable,
+  key: string,
+  value: Parameters<typeof reportCellText>[0],
+): string {
   const column = table.columns.find((item) => item.key === key);
   return column ? cellText(value, column.kind) : '';
 }
@@ -50,7 +60,11 @@ export function builtWords(iso: string): string {
 
 /** Header lines every copy starts with. */
 export function reportHeaderLines(report: ProgramReportDTO, orgName: string): string[] {
-  return [report.subtitle, [report.versionLabel, report.cardLabel, orgName].filter(Boolean).join(', '), report.statusNote];
+  return [
+    report.subtitle,
+    [report.versionLabel, report.cardLabel, orgName].filter(Boolean).join(', '),
+    report.statusNote,
+  ];
 }
 
 /** The report as CSV text: the header, the totals, each table with its total row, then the notes. */
@@ -59,13 +73,23 @@ export function programReportToCsv(report: ProgramReportDTO, options: { readonly
   for (const line of reportHeaderLines(report, options.orgName)) lines.push([line]);
   lines.push([]);
   lines.push(['Totals']);
-  for (const item of report.summary) lines.push([item.kind === 'percent' ? `${item.label} (%)` : item.label, reportCellCsv(item.value, item.kind)]);
+  for (const item of report.summary)
+    lines.push([
+      item.kind === 'percent' ? `${item.label} (%)` : item.label,
+      reportCellCsv(item.value, item.kind),
+    ]);
   for (const table of report.tables) {
     lines.push([]);
     lines.push([table.title]);
-    lines.push(table.columns.map((column) => (column.kind === 'percent' ? `${column.label} (%)` : column.label)));
-    for (const row of table.rows) lines.push(table.columns.map((column) => reportCellCsv(row.cells[column.key] ?? null, column.kind)));
-    if (table.total) lines.push(table.columns.map((column) => reportCellCsv(table.total?.[column.key] ?? null, column.kind)));
+    lines.push(
+      table.columns.map((column) => (column.kind === 'percent' ? `${column.label} (%)` : column.label)),
+    );
+    for (const row of table.rows)
+      lines.push(table.columns.map((column) => reportCellCsv(row.cells[column.key] ?? null, column.kind)));
+    if (table.total)
+      lines.push(
+        table.columns.map((column) => reportCellCsv(table.total?.[column.key] ?? null, column.kind)),
+      );
   }
   if (report.notes.length > 0) {
     lines.push([]);
@@ -76,11 +100,18 @@ export function programReportToCsv(report: ProgramReportDTO, options: { readonly
 }
 
 function tableHtml(table: ProgramReportTable): string {
-  const head = table.columns.map((column) => `<th class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(column.label)}</th>`).join('');
+  const head = table.columns
+    .map((column) => `<th class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(column.label)}</th>`)
+    .join('');
   const body = table.rows
-    .map((row) => `<tr>${table.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(cellText(row.cells[column.key] ?? null, column.kind))}</td>`).join('')}</tr>`)
+    .map(
+      (row) =>
+        `<tr>${table.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(cellText(row.cells[column.key] ?? null, column.kind))}</td>`).join('')}</tr>`,
+    )
     .join('\n');
-  const total = table.total ? `<tfoot><tr>${table.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(cellText(table.total?.[column.key] ?? null, column.kind))}</td>`).join('')}</tr></tfoot>` : '';
+  const total = table.total
+    ? `<tfoot><tr>${table.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(cellText(table.total?.[column.key] ?? null, column.kind))}</td>`).join('')}</tr></tfoot>`
+    : '';
   return `<section><h2>${escapeHtml(table.title)}</h2>${table.rows.length === 0 ? '<p class="empty">Nothing this month.</p>' : `<table><thead><tr>${head}</tr></thead><tbody>\n${body}\n</tbody>${total}</table>`}</section>`;
 }
 
@@ -88,11 +119,19 @@ function tableHtml(table: ProgramReportTable): string {
  * The report as one self contained page: header, totals, tables and notes. No outside files, so
  * it prints cleanly and the browser can save it as a PDF. `autoPrint` opens the print box.
  */
-export function programReportToHtml(report: ProgramReportDTO, options: { readonly orgName: string; readonly autoPrint?: boolean; readonly nonce?: string }): string {
+export function programReportToHtml(
+  report: ProgramReportDTO,
+  options: { readonly orgName: string; readonly autoPrint?: boolean; readonly nonce?: string },
+): string {
   const summary = `<dl class="summary" style="grid-template-columns: repeat(${summaryColumns(report.summary.length)}, minmax(0, 1fr))">${report.summary
-    .map((item) => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(summaryText(item))}</dd>${item.note ? `<p class="note">${escapeHtml(item.note)}</p>` : ''}</div>`)
+    .map(
+      (item) =>
+        `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(summaryText(item))}</dd>${item.note ? `<p class="note">${escapeHtml(item.note)}</p>` : ''}</div>`,
+    )
     .join('')}</dl>`;
-  const notes = report.notes.length ? `<section><h2>Notes</h2><ul class="notes">${report.notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul></section>` : '';
+  const notes = report.notes.length
+    ? `<section><h2>Notes</h2><ul class="notes">${report.notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul></section>`
+    : '';
   const meta = [report.versionLabel, report.cardLabel].filter(Boolean).join(' · ');
   return `<!doctype html>
 <html lang="en">

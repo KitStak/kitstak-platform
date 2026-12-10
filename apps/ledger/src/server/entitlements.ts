@@ -10,7 +10,15 @@
  * Also exposes sibling module flags for the app switcher.
  */
 import 'server-only';
-import { getEntitlements, getModuleAccess, isDevAllowAll, isEntitled, type EntitlementsDb, type Module, type ModuleAccess } from '@kitstak/entitlements';
+import {
+  getEntitlements,
+  getModuleAccess,
+  isDevAllowAll,
+  isEntitled,
+  type EntitlementsDb,
+  type Module,
+  type ModuleAccess,
+} from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
@@ -28,23 +36,37 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  * An org with no id is locked.
  */
-export async function orgLedgerAccess(org: { readonly id: string | null | undefined }, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
+export async function orgLedgerAccess(
+  org: { readonly id: string | null | undefined },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModuleAccess> {
   if (entitlementsAllowAll(env)) return 'full';
   if (!org.id) return 'locked';
   const orgId = org.id;
-  return asSystem('entitlement check (core.entitlements)', () => getModuleAccess(entitlementsDb(), orgId, 'ledger'));
+  return asSystem('entitlement check (core.entitlements)', () =>
+    getModuleAccess(entitlementsDb(), orgId, 'ledger'),
+  );
 }
 
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 const ALL_OPEN: ModuleFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-const ALL_LOCKED: ModuleFlags = { crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false };
+const ALL_LOCKED: ModuleFlags = {
+  crm: false,
+  wms: false,
+  projects: false,
+  pulse: false,
+  crew: false,
+  ledger: false,
+};
 
 /** Every module's entitlement for the org (app switcher). Fails soft to locked rows. */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
   if (entitlementsAllowAll()) return ALL_OPEN;
   try {
-    const snapshot = await asSystem('entitlement check (core.entitlements)', () => getEntitlements(entitlementsDb(), orgId));
+    const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+      getEntitlements(entitlementsDb(), orgId),
+    );
     return {
       crm: isEntitled(snapshot.crm),
       wms: isEntitled(snapshot.wms),

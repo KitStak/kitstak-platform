@@ -12,7 +12,7 @@
 .inner {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   height: var(--subnav-h);
 }
 
@@ -24,7 +24,7 @@
   background: var(--surface-selected);
 }
 .switch a {
-  padding: 5px 12px;
+  padding: 5px 9px;
   border-radius: var(--radius-sm);
   font-size: var(--type-sm);
   font-weight: var(--weight-semibold);
@@ -39,7 +39,9 @@
 .switch a[aria-current='page'] {
   background: var(--surface-panel);
   color: var(--text-primary);
-  box-shadow: var(--elevation-xs), 0 0 0 1px var(--segment-ring);
+  box-shadow:
+    var(--elevation-xs),
+    0 0 0 1px var(--segment-ring);
 }
 
 .sections {
@@ -66,9 +68,9 @@
 .sections a {
   position: relative;
   display: block;
-  padding: 0 12px;
+  padding: 0 8px;
   line-height: var(--subnav-h);
-  font-size: var(--type-base);
+  font-size: var(--type-sm);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
   white-space: nowrap;
@@ -77,8 +79,8 @@
 .sections a::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 8px;
+  right: 8px;
   bottom: 0;
   height: 2px;
   background: var(--primary);
@@ -102,7 +104,7 @@
   display: inline-flex;
   gap: 8px;
   padding: 6px 0;
-  font-size: var(--type-base);
+  font-size: var(--type-sm);
   font-weight: var(--weight-semibold);
   opacity: 0;
   transform: translateY(6px);

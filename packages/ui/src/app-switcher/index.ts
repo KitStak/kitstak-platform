@@ -1,12 +1,14 @@
 export {
   APP_SWITCHER_BILLING_ONLY,
   AppSwitcher,
-  appSwitcherRow,
+  canOpenApp,
+  switcherApps,
   type AppSwitcherAppId,
   type AppSwitcherBilledAppId,
   type AppSwitcherEntitled,
+  type AppSwitcherPlanBadge,
   type AppSwitcherProps,
-  type AppSwitcherRowState,
   type AppSwitcherUrls,
+  type SwitcherApp,
 } from './app-switcher';
-export { APP_SWITCHER_BADGE_LABELS, type AppSwitcherPlanBadge } from './labels';
+export { APP_SWITCHER_BADGE_LABELS } from './labels';

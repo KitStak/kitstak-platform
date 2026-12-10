@@ -77,7 +77,9 @@ describe('toggleProduct and getStartedHref', () => {
 
   test('links into the wizard with Pulse only once the Pulse app is open', () => {
     // While Pulse is coming soon it never rides into the wizard, and alone it goes to the walkthrough.
-    expect(getStartedHref('pulse')).toBe(PULSE_IS_LIVE ? '/get-started?stack=pulse' : walkthroughHref('pulse'));
+    expect(getStartedHref('pulse')).toBe(
+      PULSE_IS_LIVE ? '/get-started?stack=pulse' : walkthroughHref('pulse'),
+    );
     expect(getStartedHref(['pulse', 'wms'])).toBe(
       PULSE_IS_LIVE ? '/get-started?stack=wms,pulse' : '/get-started?stack=wms',
     );
@@ -207,7 +209,8 @@ describe('handoffUrl', () => {
     });
     // The portal prices the cart it read. It is the price the wizard showed.
     expect(read.selection).toEqual(selectionOf(wizard));
-    expect(quote(read.selection!).totalCents).toBe(39520);
+    // WMS $1,329 full price + CRM 5 x $39.20 = $196: $1,525.
+    expect(quote(read.selection!).totalCents).toBe(152500);
   });
 
   test('round trips every stack, size and period the wizard can build', () => {
@@ -260,7 +263,12 @@ describe('handoffUrl', () => {
 
 describe('trialUrl', () => {
   test('goes straight to sign-up with the cart and says where the click came from', () => {
-    const url = new URL(trialUrl({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'));
+    const url = new URL(
+      trialUrl(
+        { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
+        'pricing',
+      ),
+    );
 
     expect(url.pathname).toBe('/signup');
     expect(parseHandoff(url.searchParams)).toEqual({
@@ -272,7 +280,9 @@ describe('trialUrl', () => {
   });
 
   test('cleans a cart that is out of range', () => {
-    const url = new URL(trialUrl({ products: ['wms'], seats: 0, warehouses: 9999, people: 1, interval: 'yearly' }, 'product'));
+    const url = new URL(
+      trialUrl({ products: ['wms'], seats: 0, warehouses: 9999, people: 1, interval: 'yearly' }, 'product'),
+    );
 
     expect(parseHandoff(url.searchParams).selection).toEqual({
       products: ['wms'],
@@ -284,7 +294,9 @@ describe('trialUrl', () => {
   });
 
   test('an empty cart opens plain sign-up', () => {
-    const url = new URL(trialUrl({ products: [], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'));
+    const url = new URL(
+      trialUrl({ products: [], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'),
+    );
 
     expect(parseHandoff(url.searchParams).selection).toBeNull();
     expect(url.searchParams.get('products')).toBeNull();
@@ -418,7 +430,13 @@ describe('wizardHref and applyPrefill', () => {
   });
 
   test('ignores malformed values', () => {
-    const params = new URLSearchParams({ stack: 'erp', seats: 'lots', warehouses: '-4', people: 'many', billing: 'weekly' });
+    const params = new URLSearchParams({
+      stack: 'erp',
+      seats: 'lots',
+      warehouses: '-4',
+      people: 'many',
+      billing: 'weekly',
+    });
 
     const result = applyPrefill(DEFAULT_ANSWERS, params);
 

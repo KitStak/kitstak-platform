@@ -1,10 +1,11 @@
 /**
- * Plan badge ids and their words on screen (docs/billing/CONTRACTS.md section 17). Kept out of the
- * client component file so server components can read the words too.
+ * Plan badge ids and their words on screen (docs/billing/CONTRACTS.md section 17), for the plan
+ * summary on each app's settings page. The app switcher shows no badges. Kept out of the client
+ * component file so server components can read the words too.
  */
+import type { AppSwitcherPlanBadge } from './model';
 
-/** The same strings as `PlanBadge` in `@kitstak/billing` (this package does not import it). */
-export type AppSwitcherPlanBadge = 'trial' | 'active' | 'past_due' | 'view_only' | 'not_in_plan' | 'included';
+export type { AppSwitcherPlanBadge };
 
 /** Badge words on screen. Text, never color alone. */
 export const APP_SWITCHER_BADGE_LABELS: Readonly<Record<AppSwitcherPlanBadge, string>> = {

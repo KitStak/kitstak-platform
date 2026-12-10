@@ -52,19 +52,33 @@ export interface CellSummaryProps {
 }
 
 /** Group-footer summary for one column (battery, sum/avg/…, date range, people, counts). */
-export function CellSummary({ column, items, board, users = [], onFilterLabel, className, compact }: CellSummaryProps) {
+export function CellSummary({
+  column,
+  items,
+  board,
+  users = [],
+  onFilterLabel,
+  className,
+  compact,
+}: CellSummaryProps) {
   const kind = COLUMN_TYPE_REGISTRY[column.type].summary;
   let body: React.ReactNode = null;
   if (!hasColumnSummary(column, items, board?.columns)) body = null;
   else if (column.type === 'checkbox') body = <CheckboxSummary column={column} items={items} />;
-  else if (kind === 'battery') body = <Battery column={column} items={items} onFilterLabel={onFilterLabel} compact={compact} />;
-  else if (column.type === 'mirror' && !mirrorIsNumeric(column, items)) body = <CountSummary column={column} items={items} />;
+  else if (kind === 'battery')
+    body = <Battery column={column} items={items} onFilterLabel={onFilterLabel} compact={compact} />;
+  else if (column.type === 'mirror' && !mirrorIsNumeric(column, items))
+    body = <CountSummary column={column} items={items} />;
   else if (kind === 'numeric') body = <NumericSummary column={column} items={items} board={board} />;
   else if (kind === 'date_range') body = <DateRange column={column} items={items} />;
   else if (kind === 'people') body = <PeopleStack column={column} items={items} users={users} />;
-  else if (kind === 'count' && !['text', 'long_text', 'link'].includes(column.type)) body = <CountSummary column={column} items={items} />;
+  else if (kind === 'count' && !['text', 'long_text', 'link'].includes(column.type))
+    body = <CountSummary column={column} items={items} />;
   // Totals line up under right-aligned numbers: same right inset (10px) as the number cells.
-  const alignEnd = kind === 'numeric' && RIGHT_ALIGNED.has(column.type) && !(column.type === 'mirror' && !mirrorIsNumeric(column, items));
+  const alignEnd =
+    kind === 'numeric' &&
+    RIGHT_ALIGNED.has(column.type) &&
+    !(column.type === 'mirror' && !mirrorIsNumeric(column, items));
   return (
     <div
       data-testid="cell-summary"
@@ -126,12 +140,21 @@ function Battery({
   );
 }
 
-function CheckboxSummary({ column, items }: { readonly column: ColumnDto; readonly items: readonly ItemDto[] }) {
+function CheckboxSummary({
+  column,
+  items,
+}: {
+  readonly column: ColumnDto;
+  readonly items: readonly ItemDto[];
+}) {
   const { checked, total } = checkboxSummary(column.key, items);
   const pct = total ? Math.round((checked / total) * 100) : 0;
   return (
     <Tooltip content={`${checked} of ${total} checked (${pct}%)`} side="top">
-      <span className="inline-flex items-center gap-1.5 text-sm text-fg-secondary tabular-nums" aria-label={`${checked} of ${total} checked`}>
+      <span
+        className="inline-flex items-center gap-1.5 text-sm text-fg-secondary tabular-nums"
+        aria-label={`${checked} of ${total} checked`}
+      >
         <Check aria-hidden className="size-3.5 text-success-text" strokeWidth={3} />
         {checked}/{total}
       </span>
@@ -143,12 +166,20 @@ function formatAggregate(column: ColumnDto, value: number, fn: NumericFn, compac
   if (fn === 'count') return value.toLocaleString();
   if (column.type === 'currency') {
     const settings = column.settings as { currency?: string; decimals?: number };
-    return formatCurrencyValue(value, settings.currency ?? 'USD', fn === 'average' ? Math.max(settings.decimals ?? 0, 0) : (settings.decimals ?? 0), { compact });
+    return formatCurrencyValue(
+      value,
+      settings.currency ?? 'USD',
+      fn === 'average' ? Math.max(settings.decimals ?? 0, 0) : (settings.decimals ?? 0),
+      { compact },
+    );
   }
   if (column.type === 'progress') return `${Math.round(value)}%`;
   if (column.type === 'rating') return value.toFixed(1);
   const settings = column.settings as NumberFormatSettings;
-  const decimals = fn === 'average' || fn === 'median' ? Math.max(settings.decimals ?? 0, Number.isInteger(value) ? 0 : 1) : settings.decimals;
+  const decimals =
+    fn === 'average' || fn === 'median'
+      ? Math.max(settings.decimals ?? 0, Number.isInteger(value) ? 0 : 1)
+      : settings.decimals;
   return formatNumberValue(value, { ...settings, decimals }, { compact });
 }
 
@@ -160,11 +191,22 @@ function defaultFn(column: ColumnDto): NumericFn {
 /** Column types whose cells right-align their numbers (their footers follow). */
 const RIGHT_ALIGNED: ReadonlySet<string> = new Set(['number', 'currency', 'formula', 'mirror']);
 
-function NumericSummary({ column, items, board }: { readonly column: ColumnDto; readonly items: readonly ItemDto[]; readonly board?: CellBoard }) {
+function NumericSummary({
+  column,
+  items,
+  board,
+}: {
+  readonly column: ColumnDto;
+  readonly items: readonly ItemDto[];
+  readonly board?: CellBoard;
+}) {
   const services = useCellServices();
   const [override, setOverride] = useState<NumericFn | null>(null);
   const fn = override ?? defaultFn(column);
-  const values = useMemo(() => numericValues(column, items, board?.columns ?? []), [board?.columns, column, items]);
+  const values = useMemo(
+    () => numericValues(column, items, board?.columns ?? []),
+    [board?.columns, column, items],
+  );
   const result = numericSummary(values, fn);
   const full = result === null ? '' : formatAggregate(column, result, fn, false);
   const text = full.length > 11 && result !== null ? formatAggregate(column, result, fn, true) : full;
@@ -184,14 +226,23 @@ function NumericSummary({ column, items, board }: { readonly column: ColumnDto; 
   const content = (
     <span className="flex min-w-0 flex-col items-center leading-none group-data-[align=end]/summary:items-end">
       <span className="flex items-center gap-1 text-base font-semibold text-fg tabular-nums">
-        {column.type === 'rating' && result !== null ? <Star aria-hidden className="size-3.5 fill-[var(--warning-accent)] text-[var(--warning-accent)]" /> : null}
+        {column.type === 'rating' && result !== null ? (
+          <Star aria-hidden className="size-3.5 fill-[var(--warning-accent)] text-[var(--warning-accent)]" />
+        ) : null}
         <span className="truncate">{fn === 'none' ? 'None' : text || 'None'}</span>
       </span>
-      <span className="mt-0.5 text-2xs font-medium tracking-wide text-fg-muted lowercase">{NUMERIC_FN_LABELS[fn]}</span>
+      <span className="mt-0.5 text-2xs font-medium tracking-wide text-fg-muted lowercase">
+        {NUMERIC_FN_LABELS[fn]}
+      </span>
     </span>
   );
 
-  if (!canChoose) return <Tooltip content={full} side="top" disabled={full === text}>{content}</Tooltip>;
+  if (!canChoose)
+    return (
+      <Tooltip content={full} side="top" disabled={full === text}>
+        {content}
+      </Tooltip>
+    );
   return (
     <DropdownMenu>
       <Tooltip content={full !== text ? full : `Change summary (${NUMERIC_FN_LABELS[fn]})`} side="top">
@@ -202,7 +253,10 @@ function NumericSummary({ column, items, board }: { readonly column: ColumnDto; 
             className="group/sum relative flex h-[calc(100%-6px)] min-w-0 max-w-full items-center justify-center rounded-sm px-2 transition-colors group-data-[align=end]/summary:justify-end group-data-[align=end]/summary:pr-1.5 group-data-[align=end]/summary:pl-4 duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-hover"
           >
             {content}
-            <ChevronDown aria-hidden className="absolute right-0.5 size-3 group-data-[align=end]/summary:right-auto group-data-[align=end]/summary:left-0.5 text-icon opacity-0 group-hover/sum:opacity-100 group-data-[state=open]/sum:opacity-100" />
+            <ChevronDown
+              aria-hidden
+              className="absolute right-0.5 size-3 group-data-[align=end]/summary:right-auto group-data-[align=end]/summary:left-0.5 text-icon opacity-0 group-hover/sum:opacity-100 group-data-[state=open]/sum:opacity-100"
+            />
           </button>
         </DropdownMenuTrigger>
       </Tooltip>
@@ -227,8 +281,15 @@ function DateRange({ column, items }: { readonly column: ColumnDto; readonly ite
   if (column.type === 'timeline') {
     const progress = timelineProgress(range.from, range.to, now);
     return (
-      <span className="relative flex h-[22px] w-full items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--label-dark-blue)_40%,black)] text-xs font-semibold text-white" aria-label={`Span ${text}`}>
-        <span aria-hidden className="ks-bar-fill absolute inset-0 bg-[var(--label-dark-blue)]" style={{ transform: `scaleX(${progress})` }} />
+      <span
+        className="relative flex h-[22px] w-full items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--label-dark-blue)_40%,black)] text-xs font-semibold text-white"
+        aria-label={`Span ${text}`}
+      >
+        <span
+          aria-hidden
+          className="ks-bar-fill absolute inset-0 bg-[var(--label-dark-blue)]"
+          style={{ transform: `scaleX(${progress})` }}
+        />
         <span className="relative truncate px-2">{text}</span>
       </span>
     );
@@ -242,7 +303,15 @@ function DateRange({ column, items }: { readonly column: ColumnDto; readonly ite
   );
 }
 
-function PeopleStack({ column, items, users }: { readonly column: ColumnDto; readonly items: readonly ItemDto[]; readonly users: readonly UserSummaryDto[] }) {
+function PeopleStack({
+  column,
+  items,
+  users,
+}: {
+  readonly column: ColumnDto;
+  readonly items: readonly ItemDto[];
+  readonly users: readonly UserSummaryDto[];
+}) {
   const people = useMemo(() => {
     const byId = new Map(users.map((user) => [user.id, user]));
     return peopleSummary(column.key, items)
@@ -272,7 +341,10 @@ function CountSummary({ column, items }: { readonly column: ColumnDto; readonly 
   const { filled, total } = countSummary(column, items);
   if (total === 0) return null;
   return (
-    <span className="text-xs font-medium text-fg-muted tabular-nums" aria-label={`${filled} of ${total} filled`}>
+    <span
+      className="text-xs font-medium text-fg-muted tabular-nums"
+      aria-label={`${filled} of ${total} filled`}
+    >
       {filled}/{total}
     </span>
   );

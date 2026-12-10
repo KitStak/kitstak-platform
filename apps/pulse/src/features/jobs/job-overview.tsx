@@ -53,7 +53,14 @@ import {
   formatUnits,
 } from '@/lib/format';
 import { absBig, centsToNumber, perHourCents, perUnitCents, subCents, toCents } from '@/lib/money';
-import { CONFIDENCE_LABELS, paceDays, runningTotal, shouldCostPerUnit, targetMarginBp, unitsPerHour } from '@/lib/profit';
+import {
+  CONFIDENCE_LABELS,
+  paceDays,
+  runningTotal,
+  shouldCostPerUnit,
+  targetMarginBp,
+  unitsPerHour,
+} from '@/lib/profit';
 import { shortDate } from '@/lib/profit/calendar';
 import { hasTrend, worthACard } from '@/lib/noise';
 import { planHasCosts } from '@/lib/profit/plan';
@@ -189,7 +196,10 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
       : null;
   const health = stats.riskStatus
     ? null
-    : marginHealth(stats.marginBp, targetMarginBp({ job: stats.targetMarginBp, orgDefault: settings.defaultTargetMarginBp }));
+    : marginHealth(
+        stats.marginBp,
+        targetMarginBp({ job: stats.targetMarginBp, orgDefault: settings.defaultTargetMarginBp }),
+      );
 
   const money = useMemo(() => {
     const rows = [...(daily.data?.rows ?? [])].sort((a, b) => a.key.localeCompare(b.key));
@@ -221,11 +231,13 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
       labels: counted.map((day) => shortDate(day.workDate)),
       values: counted.map((day) => unitsPerHour(day.unitsGood, day.paceHours)),
       unitDays: unitDays.length,
-      unitsPerDay: unitDays.length > 0 ? unitDays.reduce((sum, day) => sum + day.unitsGood, 0) / unitDays.length : null,
+      unitsPerDay:
+        unitDays.length > 0 ? unitDays.reduce((sum, day) => sum + day.unitsGood, 0) / unitDays.length : null,
     };
   }, [production.data]);
 
-  const showMoney = seesMoney && (daily.isPending || daily.isError || hasTrend(money.labels.map((_, index) => index)));
+  const showMoney =
+    seesMoney && (daily.isPending || daily.isError || hasTrend(money.labels.map((_, index) => index)));
   const showPace = production.isPending || production.isError || hasTrend(pace.values);
   // A job with no plan and no work yet has no facts to list.
   const showUnits = worthACard(stats.unitsGood) || worthACard(plannedUnits);
@@ -241,7 +253,9 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
     const raw = stats.needs[item.key];
     const count = typeof raw === 'number' ? raw : raw === true ? 1 : 0;
     return { ...item, count };
-  }).filter((item) => item.count > 0 && job.status !== 'cancelled' && !(program && PROGRAM_JOB_SKIPS.has(item.key)));
+  }).filter(
+    (item) => item.count > 0 && job.status !== 'cancelled' && !(program && PROGRAM_JOB_SKIPS.has(item.key)),
+  );
   const steps = stats.riskReasons
     .filter(
       (reason, index, all) =>
@@ -290,9 +304,7 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
                         : 'No status yet'}
                 </span>
               )}
-              {stats.laborMissing ? (
-                <Pill tone="caution">Profit not complete yet</Pill>
-              ) : null}
+              {stats.laborMissing ? <Pill tone="caution">Profit not complete yet</Pill> : null}
             </div>
             <p className="text-md font-semibold text-fg" data-testid="job-headline">
               {stats.headline ||
@@ -411,207 +423,272 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
       {/* The four headline numbers, once there is money to show. */}
       {seesMoney && (worthACard(stats.revenueCents) || worthACard(stats.costCents)) ? (
         <StatRow label="Job numbers" data-testid="job-tiles">
-            <StatTile
-              key="revenue"
-              label="Revenue"
-              href={routes.jobTab(job.number, 'money-in')}
-              value={statValue(formatMoney(stats.revenueCents, { cents: false }))}
-              explain={
-                <Explain
-                  title="Revenue earned"
-                  rule="Revenue is earned when the work is done, not when the invoice goes out. It is the units made times the price, plus extra services, plus fees, less credits."
-                  rows={[
-                    {
-                      label:
-                        job.pricingModel === 'per_unit'
-                          ? `${formatUnits(stats.unitsGood, unit)} at the price`
-                          : job.pricingModel === 'hourly'
-                            ? 'Hours at the billing rate'
-                            : 'Share of the fixed price earned',
-                      value: formatMoney(stats.baseRevenueCents),
-                    },
-                    { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
-                    { label: 'Fees, corrections and credits', value: formatMoney(stats.otherRevenueCents) },
-                    { label: 'Revenue earned', value: formatMoney(stats.revenueCents), kind: 'total' },
-                  ]}
-                />
-              }
-            />
-            <StatTile
-              key="cost"
-              label="Cost"
-              href={routes.jobTab(job.number, 'work')}
-              value={statValue(formatMoney(stats.costCents, { cents: false }))}
-              explain={
-                <Explain
-                  title="Cost so far"
-                  rule="Every cost this job has run up: labor at the real cost of an hour, material, other costs, and its share of time not on a job."
-                  rows={[
-                    {
-                      label: `Labor, ${formatHours(stats.hours, { style: 'unit', maxDigits: 0 })}`,
-                      value: formatMoney(stats.laborCents),
-                    },
-                    ...(laborPerHour !== null
-                      ? [
-                          {
-                            label: 'Average real cost of an hour',
-                            value: formatMoneyPerHour(laborPerHour),
-                            kind: 'note' as const,
-                          },
-                        ]
-                      : []),
-                    { label: 'Material', value: formatMoney(stats.materialCents) },
-                    { label: 'of that, scrap', value: formatMoney(stats.scrapCents), kind: 'note' },
-                    { label: 'Other costs', value: formatMoney(stats.otherCents) },
-                    { label: 'Time not on a job', value: formatMoney(stats.sharedCents) },
-                    { label: 'Cost so far', value: formatMoney(stats.costCents), kind: 'total' },
-                  ]}
-                />
-              }
-            />
-            <StatTile
-              key="profit"
-              label="Profit"
-              href={routes.jobTab(job.number, 'plan')}
-              value={statValue(formatMoney(stats.profitCents, { cents: false }))}
-              explain={
-                <Explain
-                  title="Profit so far"
-                  rule="Profit is revenue earned less every cost."
-                  rows={[
-                    { label: 'Revenue earned', value: formatMoney(stats.revenueCents) },
-                    { label: 'Cost so far', value: formatMoney(stats.costCents), kind: 'minus' },
-                    { label: 'Profit so far', value: formatMoney(stats.profitCents), kind: 'total' },
-                  ]}
-                  footnote={
-                    stats.laborMissing
-                      ? 'Some days have units with no hours or hours with no rate, so this profit is not complete yet.'
-                      : undefined
-                  }
-                />
-              }
-            />
-            <StatTile
-              key="margin"
-              label="Job margin"
-              href={routes.jobTab(job.number, 'plan')}
-              value={statValue(stats.marginBp === null ? null : formatPercentBp(stats.marginBp), 'No revenue yet')}
-              caption={
-                <>
-                  {health ? <MarginPill health={health} size="sm" /> : null}
-                  {stats.targetMarginBp !== null ? (
-                    <span className="text-xs text-fg-muted">Target {formatPercentBp(stats.targetMarginBp, { digits: 0 })}</span>
-                  ) : null}
-                </>
-              }
-              explain={
-                <Explain
-                  title="Job margin"
-                  rule="Job margin is profit as a share of revenue, after labor, material, other costs and this job's share of time not on a job. The last line leaves out time not on a job, to show what the job earns on its own."
-                  rows={[
-                    { label: 'Profit so far', value: formatMoney(stats.profitCents) },
-                    { label: 'Revenue earned', value: formatMoney(stats.revenueCents) },
-                    {
-                      label: 'Job margin',
-                      value: formatPercentBp(stats.marginBp, { empty: 'No revenue yet' }),
-                      kind: 'total',
-                    },
-                    {
-                      label: 'Before time not on a job',
-                      value: formatPercentBp(stats.marginBeforeSharedBp, { empty: 'No revenue yet' }),
-                      kind: 'note',
-                    },
-                  ]}
-                />
-              }
-            />
+          <StatTile
+            key="revenue"
+            label="Revenue"
+            href={routes.jobTab(job.number, 'money-in')}
+            value={statValue(formatMoney(stats.revenueCents, { cents: false }))}
+            explain={
+              <Explain
+                title="Revenue earned"
+                rule={
+                  job.revenueSource === 'wms_bill'
+                    ? `Revenue comes from ${job.clientName}'s warehouse bill: each bill line is revenue on this job, approved or not approved yet. The job's own price earns nothing, so nothing is counted twice.`
+                    : 'Revenue is earned when the work is done, not when the invoice goes out. It is the units made times the price, plus extra services, plus fees, less credits.'
+                }
+                rows={
+                  job.revenueSource === 'wms_bill'
+                    ? [
+                        {
+                          label: 'Warehouse bill lines, fees and credits',
+                          value: formatMoney(stats.otherRevenueCents),
+                        },
+                        { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
+                        // Closed months keep what the job's price earned before it took the bill.
+                        ...((stats.baseRevenueCents ?? 0) !== 0
+                          ? [
+                              {
+                                label: 'From the price, in closed months',
+                                value: formatMoney(stats.baseRevenueCents),
+                              },
+                            ]
+                          : []),
+                        {
+                          label: 'Revenue earned',
+                          value: formatMoney(stats.revenueCents),
+                          kind: 'total' as const,
+                        },
+                      ]
+                    : [
+                        {
+                          label:
+                            job.pricingModel === 'per_unit'
+                              ? `${formatUnits(stats.unitsGood, unit)} at the price`
+                              : job.pricingModel === 'hourly'
+                                ? 'Hours at the billing rate'
+                                : 'Share of the fixed price earned',
+                          value: formatMoney(stats.baseRevenueCents),
+                        },
+                        { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
+                        {
+                          label: 'Fees, corrections and credits',
+                          value: formatMoney(stats.otherRevenueCents),
+                        },
+                        {
+                          label: 'Revenue earned',
+                          value: formatMoney(stats.revenueCents),
+                          kind: 'total' as const,
+                        },
+                      ]
+                }
+              />
+            }
+          />
+          <StatTile
+            key="cost"
+            label="Cost"
+            href={routes.jobTab(job.number, 'work')}
+            value={statValue(formatMoney(stats.costCents, { cents: false }))}
+            explain={
+              <Explain
+                title="Cost so far"
+                rule="Every cost this job has run up: labor at the real cost of an hour, material, other costs, and its share of time not on a job."
+                rows={[
+                  {
+                    label: `Labor, ${formatHours(stats.hours, { style: 'unit', maxDigits: 0 })}`,
+                    value: formatMoney(stats.laborCents),
+                  },
+                  ...(laborPerHour !== null
+                    ? [
+                        {
+                          label: 'Average real cost of an hour',
+                          value: formatMoneyPerHour(laborPerHour),
+                          kind: 'note' as const,
+                        },
+                      ]
+                    : []),
+                  { label: 'Material', value: formatMoney(stats.materialCents) },
+                  { label: 'of that, scrap', value: formatMoney(stats.scrapCents), kind: 'note' },
+                  { label: 'Other costs', value: formatMoney(stats.otherCents) },
+                  { label: 'Time not on a job', value: formatMoney(stats.sharedCents) },
+                  { label: 'Cost so far', value: formatMoney(stats.costCents), kind: 'total' },
+                ]}
+              />
+            }
+          />
+          <StatTile
+            key="profit"
+            label="Profit"
+            href={routes.jobTab(job.number, 'plan')}
+            value={statValue(formatMoney(stats.profitCents, { cents: false }))}
+            explain={
+              <Explain
+                title="Profit so far"
+                rule="Profit is revenue earned less every cost."
+                rows={[
+                  { label: 'Revenue earned', value: formatMoney(stats.revenueCents) },
+                  { label: 'Cost so far', value: formatMoney(stats.costCents), kind: 'minus' },
+                  { label: 'Profit so far', value: formatMoney(stats.profitCents), kind: 'total' },
+                ]}
+                footnote={
+                  stats.laborMissing
+                    ? 'Some days have units with no hours or hours with no rate, so this profit is not complete yet.'
+                    : undefined
+                }
+              />
+            }
+          />
+          <StatTile
+            key="margin"
+            label="Job margin"
+            href={routes.jobTab(job.number, 'plan')}
+            value={statValue(
+              stats.marginBp === null ? null : formatPercentBp(stats.marginBp),
+              'No revenue yet',
+            )}
+            caption={
+              <>
+                {health ? <MarginPill health={health} size="sm" /> : null}
+                {stats.targetMarginBp !== null ? (
+                  <span className="text-xs text-fg-muted">
+                    Target {formatPercentBp(stats.targetMarginBp, { digits: 0 })}
+                  </span>
+                ) : null}
+              </>
+            }
+            explain={
+              <Explain
+                title="Job margin"
+                rule="Job margin is profit as a share of revenue, after labor, material, other costs and this job's share of time not on a job. The last line leaves out time not on a job, to show what the job earns on its own."
+                rows={[
+                  { label: 'Profit so far', value: formatMoney(stats.profitCents) },
+                  { label: 'Revenue earned', value: formatMoney(stats.revenueCents) },
+                  {
+                    label: 'Job margin',
+                    value: formatPercentBp(stats.marginBp, { empty: 'No revenue yet' }),
+                    kind: 'total',
+                  },
+                  {
+                    label: 'Before time not on a job',
+                    value: formatPercentBp(stats.marginBeforeSharedBp, { empty: 'No revenue yet' }),
+                    kind: 'note',
+                  },
+                ]}
+              />
+            }
+          />
         </StatRow>
       ) : null}
 
       {/* The numbers behind the work, one quiet line each, with how we got them. */}
       {showUnits || showPaceFact || worthACard(stats.notBilledYetCents) ? (
-      <dl className="grid gap-x-6 gap-y-4 rounded-xl border border-border-subtle bg-panel px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Units, pace and billing" data-testid="job-facts">
-        {showUnits ? (
-        <JobFact
-          label={`${job.unitLabel.charAt(0).toUpperCase()}${job.unitLabel.slice(1)} done`}
-          href={routes.jobTab(job.number, 'work')}
-          value={statValue(plannedUnits !== null && Number(plannedUnits) > 0 ? `${formatNumber(stats.unitsGood, { maxDigits: 0 })} of ${formatNumber(plannedUnits, { maxDigits: 0 })}` : formatNumber(stats.unitsGood, { maxDigits: 0 }))}
-          caption={plannedUnits !== null && Number(plannedUnits) > 0 ? (
-              <Meter value={(stats.pctCompleteBp ?? 0) / 10000} label={`${formatNumber(stats.unitsGood, { maxDigits: 0 })} of ${formatNumber(plannedUnits, { maxDigits: 0 })} ${job.unitLabel} done`} />
-            ) : pace.unitsPerDay !== null ? (
-              <span className="text-xs text-fg-muted tabular-nums" data-testid="units-per-day">
-                {formatNumber(pace.unitsPerDay, { maxDigits: 0 })} {job.unitLabel} a work day on average, over{' '}
-                {pace.unitDays === 1 ? '1 day' : `${formatNumber(pace.unitDays)} days`}
-              </span>
-            ) : (
-              <span className="text-xs text-fg-muted">No planned total set</span>
-            )}
-          explain={<Explain
-              title="Units done"
-              rule="Good units from every work entry on this job. Scrap and rework are counted apart and never earn revenue."
-              rows={[
-                { label: 'Good units', value: formatNumber(stats.unitsGood) },
-                { label: 'Scrapped', value: formatNumber(stats.unitsScrap), kind: 'note' },
-                { label: 'Reworked', value: formatNumber(stats.unitsRework), kind: 'note' },
-                {
-                  label: 'Planned',
-                  value: program ? `From ${program.program.key}` : Number(job.plannedUnits) > 0 ? formatNumber(job.plannedUnits) : 'Not set',
-                  kind: 'note',
-                },
-              ]}
-            />}
-          data-testid="job-fact-units"
-        />
-        ) : null}
-        {showPaceFact ? (
-        <JobFact
-          label="Pace on days with hours"
-          href={routes.jobTab(job.number, 'work')}
-          value={statValue(stats.uph === null ? null : formatPace(stats.uph), 'No counted day yet')}
-          caption={stats.standardUph !== null ? (
-              <span className="inline-flex flex-wrap items-center gap-x-1.5">
-                {stats.productivityBp !== null ? (
-                  <DeltaBadge
-                    delta={stats.productivityBp - 10000}
-                    text={formatPercentDelta(stats.productivityBp - 10000, { digits: 0 })}
-                    size="sm"
+        <dl
+          className="grid gap-x-6 gap-y-4 rounded-xl border border-border-subtle bg-panel px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-4"
+          aria-label="Units, pace and billing"
+          data-testid="job-facts"
+        >
+          {showUnits ? (
+            <JobFact
+              label={`${job.unitLabel.charAt(0).toUpperCase()}${job.unitLabel.slice(1)} done`}
+              href={routes.jobTab(job.number, 'work')}
+              value={statValue(
+                plannedUnits !== null && Number(plannedUnits) > 0
+                  ? `${formatNumber(stats.unitsGood, { maxDigits: 0 })} of ${formatNumber(plannedUnits, { maxDigits: 0 })}`
+                  : formatNumber(stats.unitsGood, { maxDigits: 0 }),
+              )}
+              caption={
+                plannedUnits !== null && Number(plannedUnits) > 0 ? (
+                  <Meter
+                    value={(stats.pctCompleteBp ?? 0) / 10000}
+                    label={`${formatNumber(stats.unitsGood, { maxDigits: 0 })} of ${formatNumber(plannedUnits, { maxDigits: 0 })} ${job.unitLabel} done`}
                   />
-                ) : null}
-                <span className="text-xs text-fg-muted" data-testid="pace-yardstick">
-                  {yardsticks.againstTarget}
-                </span>
-                {figures.paceRecent ? (
-                  <span className="text-xs text-fg-muted" data-testid="pace-recent">
-                    {recentDays(figures.paceRecent.days) ?? 'Lately'}: {figures.paceRecent.text}
+                ) : pace.unitsPerDay !== null ? (
+                  <span className="text-xs text-fg-muted tabular-nums" data-testid="units-per-day">
+                    {formatNumber(pace.unitsPerDay, { maxDigits: 0 })} {job.unitLabel} a work day on average,
+                    over {pace.unitDays === 1 ? '1 day' : `${formatNumber(pace.unitDays)} days`}
                   </span>
-                ) : null}
-              </span>
-            ) : (
-              <span className="text-xs text-fg-muted">No target pace set</span>
-            )}
-          explain={<Explain
-              title="Pace"
-              rule={`Pace is ${job.unitLabel} per person per hour: good units over labor hours on the days that count. Setup hours and days with missing hours are left out so the pace is fair. Units per hour in Profit divides all good units by all hours, so it can read a little different.`}
-              rows={[
-                { label: 'Good units', value: formatNumber(stats.unitsGood) },
-                { label: 'Hours that count', value: formatHours(stats.paceHours) },
-                { label: 'Setup hours left out', value: formatHours(stats.setupHours), kind: 'note' },
-                { label: 'Pace', value: formatPace(stats.uph, { empty: 'None yet' }), kind: 'total' },
-                {
-                  label: 'Target pace',
-                  value: formatPace(stats.standardUph, { empty: 'Not set' }),
-                  kind: 'note',
-                },
-              ]}
-            />}
-          data-testid="job-fact-pace"
-        />
-        ) : null}
-        {seesMoney && costPerUnit !== null ? <JobFact
-          label={`Total cost for one ${unit} so far`}
-          href={routes.jobTab(job.number, 'plan')}
-          value={statValue(costPerUnit === null ? null : formatMoney(costPerUnit), 'No units yet')}
-          caption={shouldCost !== null && costPerUnit !== null ? (
+                ) : (
+                  <span className="text-xs text-fg-muted">No planned total set</span>
+                )
+              }
+              explain={
+                <Explain
+                  title="Units done"
+                  rule="Good units from every work entry on this job. Scrap and rework are counted apart and never earn revenue."
+                  rows={[
+                    { label: 'Good units', value: formatNumber(stats.unitsGood) },
+                    { label: 'Scrapped', value: formatNumber(stats.unitsScrap), kind: 'note' },
+                    { label: 'Reworked', value: formatNumber(stats.unitsRework), kind: 'note' },
+                    {
+                      label: 'Planned',
+                      value: program
+                        ? `From ${program.program.key}`
+                        : Number(job.plannedUnits) > 0
+                          ? formatNumber(job.plannedUnits)
+                          : 'Not set',
+                      kind: 'note',
+                    },
+                  ]}
+                />
+              }
+              data-testid="job-fact-units"
+            />
+          ) : null}
+          {showPaceFact ? (
+            <JobFact
+              label="Pace on days with hours"
+              href={routes.jobTab(job.number, 'work')}
+              value={statValue(stats.uph === null ? null : formatPace(stats.uph), 'No counted day yet')}
+              caption={
+                stats.standardUph !== null ? (
+                  <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                    {stats.productivityBp !== null ? (
+                      <DeltaBadge
+                        delta={stats.productivityBp - 10000}
+                        text={formatPercentDelta(stats.productivityBp - 10000, { digits: 0 })}
+                        size="sm"
+                      />
+                    ) : null}
+                    <span className="text-xs text-fg-muted" data-testid="pace-yardstick">
+                      {yardsticks.againstTarget}
+                    </span>
+                    {figures.paceRecent ? (
+                      <span className="text-xs text-fg-muted" data-testid="pace-recent">
+                        {recentDays(figures.paceRecent.days) ?? 'Lately'}: {figures.paceRecent.text}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <span className="text-xs text-fg-muted">No target pace set</span>
+                )
+              }
+              explain={
+                <Explain
+                  title="Pace"
+                  rule={`Pace is ${job.unitLabel} per person per hour: good units over labor hours on the days that count. Setup hours and days with missing hours are left out so the pace is fair. Units per hour in Profit divides all good units by all hours, so it can read a little different.`}
+                  rows={[
+                    { label: 'Good units', value: formatNumber(stats.unitsGood) },
+                    { label: 'Hours that count', value: formatHours(stats.paceHours) },
+                    { label: 'Setup hours left out', value: formatHours(stats.setupHours), kind: 'note' },
+                    { label: 'Pace', value: formatPace(stats.uph, { empty: 'None yet' }), kind: 'total' },
+                    {
+                      label: 'Target pace',
+                      value: formatPace(stats.standardUph, { empty: 'Not set' }),
+                      kind: 'note',
+                    },
+                  ]}
+                />
+              }
+              data-testid="job-fact-pace"
+            />
+          ) : null}
+          {seesMoney && costPerUnit !== null ? (
+            <JobFact
+              label={`Total cost for one ${unit} so far`}
+              href={routes.jobTab(job.number, 'plan')}
+              value={statValue(costPerUnit === null ? null : formatMoney(costPerUnit), 'No units yet')}
+              caption={
+                shouldCost !== null && costPerUnit !== null ? (
                   <span className="inline-flex flex-wrap items-center gap-x-1.5">
                     <DeltaBadge
                       delta={subCents(costPerUnit, shouldCost)}
@@ -619,16 +696,26 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
                       goodWhen="down"
                       size="sm"
                     />
-                    <span className="text-xs text-fg-muted">should cost {formatMoney(shouldCost)} in all, by the plan</span>
+                    <span className="text-xs text-fg-muted">
+                      should cost {formatMoney(shouldCost)} in all, by the plan
+                    </span>
                   </span>
                 ) : planCostPerUnit !== null ? (
-                  <span className="text-xs text-fg-muted">the plan says {formatMoney(planCostPerUnit)} in all</span>
+                  <span className="text-xs text-fg-muted">
+                    the plan says {formatMoney(planCostPerUnit)} in all
+                  </span>
                 ) : (
                   <span className="text-xs text-fg-muted">
-                    {plan ? 'Shows up after the first units' : program ? `Plans come from ${program.program.key}` : 'Add a plan to see what it should cost'}
+                    {plan
+                      ? 'Shows up after the first units'
+                      : program
+                        ? `Plans come from ${program.program.key}`
+                        : 'Add a plan to see what it should cost'}
                   </span>
-                )}
-          explain={<Explain
+                )
+              }
+              explain={
+                <Explain
                   title={`Total cost for one ${unit}`}
                   rule="All cost so far (labor, material, other costs and time not on a job) over the good units made. Should cost is the plan's cost of all four for the same number of units."
                   rows={[
@@ -654,15 +741,19 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
                         ]
                       : []),
                   ]}
-                />}
-          data-testid="job-fact-cost-per-unit"
-        /> : null}
-        {seesMoney && worthACard(stats.notBilledYetCents) ? <JobFact
-          label="Not billed yet"
-          href={routes.jobTab(job.number, 'money-in')}
-          value={statValue(formatMoney(stats.notBilledYetCents, { cents: false }))}
-          caption={<span className="text-xs text-fg-muted">Earned, with no invoice to cover it</span>}
-          explain={<Explain
+                />
+              }
+              data-testid="job-fact-cost-per-unit"
+            />
+          ) : null}
+          {seesMoney && worthACard(stats.notBilledYetCents) ? (
+            <JobFact
+              label="Not billed yet"
+              href={routes.jobTab(job.number, 'money-in')}
+              value={statValue(formatMoney(stats.notBilledYetCents, { cents: false }))}
+              caption={<span className="text-xs text-fg-muted">Earned, with no invoice to cover it</span>}
+              explain={
+                <Explain
                   title="Not billed yet"
                   rule="Revenue the work has earned that no approved invoice covers yet."
                   rows={[
@@ -670,41 +761,59 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
                     { label: 'Billed on invoices', value: formatMoney(stats.billedCents), kind: 'minus' },
                     { label: 'Not billed yet', value: formatMoney(stats.notBilledYetCents), kind: 'total' },
                   ]}
-                />}
-          data-testid="job-fact-not-billed"
-        /> : null}
-        {!seesMoney && (worthACard(stats.hours) || worthACard(stats.unitsGood)) ? <JobFact
-          label="Labor hours"
-          href={routes.jobTab(job.number, 'work')}
-          value={statValue(formatHours(stats.hours, { maxDigits: 0 }))}
-          caption={job.planLaborHours && !program ? (
+                />
+              }
+              data-testid="job-fact-not-billed"
+            />
+          ) : null}
+          {!seesMoney && (worthACard(stats.hours) || worthACard(stats.unitsGood)) ? (
+            <JobFact
+              label="Labor hours"
+              href={routes.jobTab(job.number, 'work')}
+              value={statValue(formatHours(stats.hours, { maxDigits: 0 }))}
+              caption={
+                job.planLaborHours && !program ? (
                   <span className="text-xs text-fg-muted">
                     plan {formatHours(job.planLaborHours, { maxDigits: 0 })}
                   </span>
-                ) : undefined}
-          explain={<Explain
+                ) : undefined
+              }
+              explain={
+                <Explain
                   title="Labor hours"
                   rule="People times hours each, added up over every row on the work log. Overtime hours are part of the total."
                   rows={[
                     { label: 'Hours logged', value: formatHours(stats.hours), kind: 'total' },
                     { label: 'of that, overtime', value: formatHours(stats.overtimeHours), kind: 'note' },
                   ]}
-                />}
-          data-testid="job-fact-hours"
-        /> : null}
-        {!seesMoney && stats.lastEntryDate ? <JobFact
-          label="Last entry"
-          href={routes.jobTab(job.number, 'work')}
-          value={statValue(stats.lastEntryDate ? shortDate(stats.lastEntryDate) : null, 'None yet')}
-          caption={<span className="text-xs text-fg-muted">{stats.entryCount} {stats.entryCount === 1 ? 'entry' : 'entries'}</span>}
-          explain={<Explain
+                />
+              }
+              data-testid="job-fact-hours"
+            />
+          ) : null}
+          {!seesMoney && stats.lastEntryDate ? (
+            <JobFact
+              label="Last entry"
+              href={routes.jobTab(job.number, 'work')}
+              value={statValue(stats.lastEntryDate ? shortDate(stats.lastEntryDate) : null, 'None yet')}
+              caption={
+                <span className="text-xs text-fg-muted">
+                  {stats.entryCount} {stats.entryCount === 1 ? 'entry' : 'entries'}
+                </span>
+              }
+              explain={
+                <Explain
                   title="Last entry"
                   rule="The latest day with a row on the work log for this job. A job with no entry for a few work days gets a heads up."
-                  rows={[{ label: 'Rows on the work log', value: formatNumber(stats.entryCount), kind: 'total' }]}
-                />}
-          data-testid="job-fact-last-entry"
-        /> : null}
-      </dl>
+                  rows={[
+                    { label: 'Rows on the work log', value: formatNumber(stats.entryCount), kind: 'total' },
+                  ]}
+                />
+              }
+              data-testid="job-fact-last-entry"
+            />
+          ) : null}
+        </dl>
       ) : null}
 
       {yardsticks.conflict ? (
@@ -725,64 +834,67 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
 
       {/* Charts. One point is not a trend, so a chart waits for its second day. */}
       {showMoney || showPace ? (
-      <div className={cn('grid gap-5', showMoney && showPace && 'lg:grid-cols-2')}>
-        {showMoney ? (
-          <Panel title="Money over time" bodyClassName="p-4 min-w-0">
-            <AreaChart
-              title="Revenue earned and cost, added up day by day"
-              description="When the cost line sits above the revenue line, the job is in the red."
-              labels={money.labels}
-              series={[
-                { id: 'revenue', label: 'Revenue earned so far', values: money.revenue },
-                { id: 'cost', label: 'Cost so far', values: money.cost },
-              ]}
-              format="money"
-              height={240}
-              loading={daily.isPending}
-              error={daily.isError ? 'This chart could not load.' : null}
-              onRetry={() => void daily.refetch()}
-              emptyTitle="No money logged yet"
-              emptyHint="Log a day of work and the lines start here."
-              tableToggle
-            />
-          </Panel>
-        ) : null}
-        {showPace ? (
-        <Panel title={stats.standardUph !== null ? 'Pace against the target' : 'Pace by day'} bodyClassName="p-4 min-w-0">
-          <LineChart
-            title={`${job.unitLabel} per person per hour, day by day`}
-            description={
-              stats.standardUph !== null
-                ? 'Each point is one day that counts. The dashed line is the target pace.'
-                : 'Each point is one day that counts. Set a target pace on the job to compare against it.'
-            }
-            labels={pace.labels}
-            series={[{ id: 'pace', label: 'Pace', values: pace.values }]}
-            target={
-              stats.standardUph !== null
-                ? { value: Number(stats.standardUph), label: 'Target pace' }
-                : undefined
-            }
-            format="number"
-            height={240}
-            zeroBased
-            loading={production.isPending}
-            error={production.isError ? 'This chart could not load.' : null}
-            onRetry={() => void production.refetch()}
-            emptyTitle="No counted day yet"
-            emptyHint="A day counts when it has units and labor hours."
-            emptyAction={
-              shell.can('production:log') ? (
-                <ButtonLink href={routes.jobTab(job.number, 'work')} size="sm" variant="secondary">
-                  Log a day
-                </ButtonLink>
-              ) : undefined
-            }
-            tableToggle
-          />
-        </Panel>
-        ) : null}
-      </div>
+        <div className={cn('grid gap-5', showMoney && showPace && 'lg:grid-cols-2')}>
+          {showMoney ? (
+            <Panel title="Money over time" bodyClassName="p-4 min-w-0">
+              <AreaChart
+                title="Revenue earned and cost, added up day by day"
+                description="When the cost line sits above the revenue line, the job is in the red."
+                labels={money.labels}
+                series={[
+                  { id: 'revenue', label: 'Revenue earned so far', values: money.revenue },
+                  { id: 'cost', label: 'Cost so far', values: money.cost },
+                ]}
+                format="money"
+                height={240}
+                loading={daily.isPending}
+                error={daily.isError ? 'This chart could not load.' : null}
+                onRetry={() => void daily.refetch()}
+                emptyTitle="No money logged yet"
+                emptyHint="Log a day of work and the lines start here."
+                tableToggle
+              />
+            </Panel>
+          ) : null}
+          {showPace ? (
+            <Panel
+              title={stats.standardUph !== null ? 'Pace against the target' : 'Pace by day'}
+              bodyClassName="p-4 min-w-0"
+            >
+              <LineChart
+                title={`${job.unitLabel} per person per hour, day by day`}
+                description={
+                  stats.standardUph !== null
+                    ? 'Each point is one day that counts. The dashed line is the target pace.'
+                    : 'Each point is one day that counts. Set a target pace on the job to compare against it.'
+                }
+                labels={pace.labels}
+                series={[{ id: 'pace', label: 'Pace', values: pace.values }]}
+                target={
+                  stats.standardUph !== null
+                    ? { value: Number(stats.standardUph), label: 'Target pace' }
+                    : undefined
+                }
+                format="number"
+                height={240}
+                zeroBased
+                loading={production.isPending}
+                error={production.isError ? 'This chart could not load.' : null}
+                onRetry={() => void production.refetch()}
+                emptyTitle="No counted day yet"
+                emptyHint="A day counts when it has units and labor hours."
+                emptyAction={
+                  shell.can('production:log') ? (
+                    <ButtonLink href={routes.jobTab(job.number, 'work')} size="sm" variant="secondary">
+                      Log a day
+                    </ButtonLink>
+                  ) : undefined
+                }
+                tableToggle
+              />
+            </Panel>
+          ) : null}
+        </div>
       ) : null}
 
       {seesMoney && costSlices.length > 1 ? (
@@ -927,13 +1039,26 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
           <LinkedRecords job={job} canManage={shell.can('job:manage')} onChanged={refresh} />
         </div>
       </div>
-
     </div>
   );
 }
 
 /** One quiet number with its caption and its "How we got this", next to the four headline tiles. */
-function JobFact({ label, href, value, caption, explain, ...rest }: { readonly label: string; readonly href: string; readonly value: ReactNode; readonly caption?: ReactNode; readonly explain?: ReactNode; readonly 'data-testid'?: string }) {
+function JobFact({
+  label,
+  href,
+  value,
+  caption,
+  explain,
+  ...rest
+}: {
+  readonly label: string;
+  readonly href: string;
+  readonly value: ReactNode;
+  readonly caption?: ReactNode;
+  readonly explain?: ReactNode;
+  readonly 'data-testid'?: string;
+}) {
   return (
     <div className="min-w-0" data-testid={rest['data-testid']}>
       <dt className="flex items-center gap-1 text-xs text-fg-muted">
@@ -941,7 +1066,10 @@ function JobFact({ label, href, value, caption, explain, ...rest }: { readonly l
         {explain}
       </dt>
       <dd className="flex flex-col gap-0.5">
-        <Link href={href} className="self-start rounded-sm text-md font-semibold text-fg tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <Link
+          href={href}
+          className="self-start rounded-sm text-md font-semibold text-fg tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           {value}
         </Link>
         {caption}
@@ -993,7 +1121,13 @@ function LinkedRecords({
       title="Linked records"
       action={
         canLinkProgram ? (
-          <Button size="sm" variant="ghost" leadingIcon={<Repeat aria-hidden />} onClick={() => setLinking(true)} data-testid="link-program">
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<Repeat aria-hidden />}
+            onClick={() => setLinking(true)}
+            data-testid="link-program"
+          >
             Link a program
           </Button>
         ) : undefined
@@ -1021,7 +1155,8 @@ function LinkedRecords({
                 </p>
                 {link.priceFromContract ? (
                   <p className="mt-0.5 text-xs text-fg-secondary" data-testid="job-link-contract-price">
-                    The price of this job came from the warehouse contract {link.priceFromContract.contractName}
+                    The price of this job came from the warehouse contract{' '}
+                    {link.priceFromContract.contractName}
                     {link.priceFromContract.at ? (
                       <>
                         {' on '}
@@ -1032,14 +1167,15 @@ function LinkedRecords({
                   </p>
                 ) : link.contract?.billedBy ? (
                   <p className="mt-0.5 text-xs text-fg-secondary" data-testid="job-link-contract-bill">
-                    The warehouse contract {link.contract.contractName} prices this job on its own bill, because its rate{' '}
-                    {link.contract.billedBy === 'tiers' ? 'changes with volume' : 'is for some products only'}. Pulse keeps the
-                    job&apos;s own price.
+                    The warehouse contract {link.contract.contractName} prices this job on its own bill,
+                    because its rate{' '}
+                    {link.contract.billedBy === 'tiers' ? 'changes with volume' : 'is for some products only'}
+                    . Pulse keeps the job&apos;s own price.
                   </p>
                 ) : link.contract && !link.contract.inEffect ? (
                   <p className="mt-0.5 text-xs text-fg-secondary" data-testid="job-link-contract-typed">
-                    A price typed in Pulse is used instead of the warehouse contract {link.contract.contractName} until the
-                    contract&apos;s rates change.
+                    A price typed in Pulse is used instead of the warehouse contract{' '}
+                    {link.contract.contractName} until the contract&apos;s rates change.
                   </p>
                 ) : null}
               </div>
@@ -1056,7 +1192,11 @@ function LinkedRecords({
               ) : null}
               {canManage && (link.targetType === 'pm_program' || link.targetType === 'pm_build') ? (
                 <Tooltip content="This link is kept in Projects. Remove it there.">
-                  <span tabIndex={0} className="inline-flex size-7 items-center justify-center rounded-md text-fg-muted focus-visible:outline-2 focus-visible:outline-focus" aria-label="This link is kept in Projects. Remove it there.">
+                  <span
+                    tabIndex={0}
+                    className="inline-flex size-7 items-center justify-center rounded-md text-fg-muted focus-visible:outline-2 focus-visible:outline-focus"
+                    aria-label="This link is kept in Projects. Remove it there."
+                  >
                     <Lock aria-hidden className="size-3.5" />
                   </span>
                 </Tooltip>

@@ -8,8 +8,23 @@
  * input → what a token may not do → run. From the moment the token is known, every write outcome is
  * one `core.api_token_events` row; a real write and its row are one transaction.
  */
-import { isPlatformBearer, recordTokenWrite, TokenRateLimiter, wantsDryRun, type TokenWriteEvent } from '../api-token-write';
-import { ApiTokenError, resolveApiToken, scopeAllows, scopeRefusal, type ApiTokenApp, type ApiTokenLevel, type Executor, type ResolvedApiToken } from '../api-tokens';
+import {
+  isPlatformBearer,
+  recordTokenWrite,
+  TokenRateLimiter,
+  wantsDryRun,
+  type TokenWriteEvent,
+} from '../api-token-write';
+import {
+  ApiTokenError,
+  resolveApiToken,
+  scopeAllows,
+  scopeRefusal,
+  type ApiTokenApp,
+  type ApiTokenLevel,
+  type Executor,
+  type ResolvedApiToken,
+} from '../api-tokens';
 import { isPasswordChangeRequired, type PasswordChangeDb } from '../password-change';
 import { unknownFields } from './unknown-fields';
 
@@ -33,7 +48,10 @@ export interface AgentWriteOptions<D> {
 
 export function agentAction<Ctx, D>(
   level: ApiTokenLevel,
-  operation: { readonly schema: { parse(input: unknown): D }; readonly run: (data: D, ctx: Ctx) => Promise<unknown> },
+  operation: {
+    readonly schema: { parse(input: unknown): D };
+    readonly run: (data: D, ctx: Ctx) => Promise<unknown>;
+  },
   options: AgentWriteOptions<D> = {},
 ): AgentAction<Ctx> {
   // The endpoint parses with `schema` before it calls the others, so the casts are what it checked.
@@ -80,7 +98,11 @@ export interface AgentApp<Ctx> {
   readonly assertPlan: (orgId: string, kind: { readonly write: boolean }) => Promise<void>;
   readonly read: (caller: AgentCaller<Ctx>, work: () => Promise<unknown>) => Promise<unknown>;
   /** Runs `work` in one transaction that a dry run rolls back. */
-  readonly write: (caller: AgentCaller<Ctx>, work: () => Promise<unknown>, options: AgentWrite) => Promise<unknown>;
+  readonly write: (
+    caller: AgentCaller<Ctx>,
+    work: () => Promise<unknown>,
+    options: AgentWrite,
+  ) => Promise<unknown>;
   /** The app's own errors as an answer. Logs what it does not know. */
   readonly describeError: (error: unknown) => AgentFailure;
   /** After a real write: refresh what the screens keep. */
@@ -119,7 +141,8 @@ class RateLimited extends AgentRefusal {
 
 const unauthenticated = (message: string) => new AgentRefusal(401, 'UNAUTHENTICATED', message);
 const forbidden = (message: string) => new AgentRefusal(403, 'FORBIDDEN', message);
-const invalid = (message: string, fields?: Record<string, string>) => new AgentRefusal(422, 'VALIDATION', message, fields);
+const invalid = (message: string, fields?: Record<string, string>) =>
+  new AgentRefusal(422, 'VALIDATION', message, fields);
 
 /** The address the nearest proxy saw. Entries to the left of it are the caller's own words. */
 function clientIp(headers: Headers): string {
@@ -127,7 +150,8 @@ function clientIp(headers: Headers): string {
 }
 
 async function readInput(request: Request): Promise<unknown> {
-  if (Number(request.headers.get('content-length') ?? '0') > MAX_BODY_BYTES) throw invalid('The request is too large.');
+  if (Number(request.headers.get('content-length') ?? '0') > MAX_BODY_BYTES)
+    throw invalid('The request is too large.');
   const text = await request.text();
   if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) throw invalid('The request is too large.');
   if (text === '') return {};
@@ -143,7 +167,10 @@ function parseInput(action: Pick<AgentAction<never>, 'schema' | 'refuse'>, input
   // A misspelled field would be dropped without a word, and the write would look complete.
   const unknown = unknownFields(input, data);
   if (unknown.length > 0) {
-    throw invalid('Some fields are not known here.', Object.fromEntries(unknown.slice(0, 20).map((path) => [path, 'This field is not known.'])));
+    throw invalid(
+      'Some fields are not known here.',
+      Object.fromEntries(unknown.slice(0, 20).map((path) => [path, 'This field is not known.'])),
+    );
   }
   const refusal = action.refuse(data);
   if (refusal) throw forbidden(refusal);
@@ -170,7 +197,10 @@ export interface AgentEndpoint {
 }
 
 /** Own keys only, so `constructor` and friends are not actions. */
-export function findAgentAction<Ctx>(actions: Readonly<Record<string, AgentAction<Ctx>>>, name: string): AgentAction<Ctx> | null {
+export function findAgentAction<Ctx>(
+  actions: Readonly<Record<string, AgentAction<Ctx>>>,
+  name: string,
+): AgentAction<Ctx> | null {
   return Object.hasOwn(actions, name) ? (actions[name] ?? null) : null;
 }
 
@@ -179,7 +209,11 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
   const running = new Map<string, number>();
 
   async function oneOfFew<T>(tokenId: string, slow: boolean, work: () => Promise<T>): Promise<T> {
-    const limits: [string, number][] = [[`token:${tokenId}`, MAX_RUNNING.token], ['all', MAX_RUNNING.all], ...(slow ? [['slow', MAX_RUNNING.slow] as [string, number]] : [])];
+    const limits: [string, number][] = [
+      [`token:${tokenId}`, MAX_RUNNING.token],
+      ['all', MAX_RUNNING.all],
+      ...(slow ? [['slow', MAX_RUNNING.slow] as [string, number]] : []),
+    ];
     if (limits.some(([key, most]) => (running.get(key) ?? 0) >= most)) throw new RateLimited(slow ? 10 : 1);
     for (const [key] of limits) running.set(key, (running.get(key) ?? 0) + 1);
     try {
@@ -222,12 +256,18 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
   }
 
   const describeError = (error: unknown): AgentFailure =>
-    error instanceof AgentRefusal ? { status: error.status, code: error.code, message: error.message, fields: error.fields } : app.describeError(error);
+    error instanceof AgentRefusal
+      ? { status: error.status, code: error.code, message: error.message, fields: error.fields }
+      : app.describeError(error);
 
   function failure(error: unknown, described: AgentFailure): Response {
     const { status, code, message, fields } = described;
-    const retry: Record<string, string> = error instanceof RateLimited ? { 'Retry-After': String(error.seconds) } : {};
-    return Response.json({ error: { code, message, ...(fields && { fields }) } }, { status, headers: { ...NO_STORE, ...retry } });
+    const retry: Record<string, string> =
+      error instanceof RateLimited ? { 'Retry-After': String(error.seconds) } : {};
+    return Response.json(
+      { error: { code, message, ...(fields && { fields }) } },
+      { status, headers: { ...NO_STORE, ...retry } },
+    );
   }
 
   const eventOf = (log: WriteLog, outcome: Outcome): TokenWriteEvent => ({
@@ -258,7 +298,12 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
     }
   }
 
-  async function runWrite(action: AgentAction<Ctx>, data: unknown, caller: AgentCaller<Ctx>, log: WriteLog): Promise<unknown> {
+  async function runWrite(
+    action: AgentAction<Ctx>,
+    data: unknown,
+    caller: AgentCaller<Ctx>,
+    log: WriteLog,
+  ): Promise<unknown> {
     const output = await app.write(caller, () => action.run(data, caller.ctx), {
       dryRun: log.dryRun,
       timeoutSeconds: action.timeoutSeconds,
@@ -285,7 +330,12 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
         take('read', token.tokenId);
       }
       const caller = await authorize(token, level);
-      if (!action) throw new AgentRefusal(404, 'NOT_FOUND', "That action doesn't exist or you no longer have access to it.");
+      if (!action)
+        throw new AgentRefusal(
+          404,
+          'NOT_FOUND',
+          "That action doesn't exist or you no longer have access to it.",
+        );
       const data = parseInput(action, await readInput(request));
       if (!log) {
         const found = await app.read(caller, () => action.run(data, caller.ctx));
@@ -295,9 +345,14 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
       const more = action.records(data) - 1;
       if (more > 0) take('write', token.tokenId, more);
       const write = log;
-      const output = await oneOfFew(token.tokenId, action.timeoutSeconds !== undefined, () => runWrite(action, data, caller, write));
+      const output = await oneOfFew(token.tokenId, action.timeoutSeconds !== undefined, () =>
+        runWrite(action, data, caller, write),
+      );
       log = null;
-      return Response.json({ data: output ?? null, ...(dryRun && { meta: { dryRun: true } }) }, { headers: NO_STORE });
+      return Response.json(
+        { data: output ?? null, ...(dryRun && { meta: { dryRun: true } }) },
+        { headers: NO_STORE },
+      );
     } catch (error: unknown) {
       const described = describeError(error);
       if (log && !(error instanceof RateLimited)) await logOutcome(log, { errorCode: described.code });
@@ -321,7 +376,9 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
             org: { id: org.id, slug: org.slug, name: org.name },
             user: { id: user.id, name: user.name },
             role,
-            actions: Object.entries(app.actions).flatMap(([key, action]) => (action.level === 'read' || canWrite ? [key] : [])),
+            actions: Object.entries(app.actions).flatMap(([key, action]) =>
+              action.level === 'read' || canWrite ? [key] : [],
+            ),
           },
         },
         { headers: NO_STORE },

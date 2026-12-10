@@ -26,7 +26,8 @@ export function useLiveLinks(
     const run = () => {
       const current = state.current;
       if (current.running || document.visibilityState === 'hidden') return;
-      if (current.links.length === 0 || !current.links.some((link) => isStale(link.cachedAt, maxAgeMs))) return;
+      if (current.links.length === 0 || !current.links.some((link) => isStale(link.cachedAt, maxAgeMs)))
+        return;
       current.running = true;
       void current.recheck().finally(() => {
         current.running = false;

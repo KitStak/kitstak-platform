@@ -124,7 +124,13 @@ describe('computePipeline', () => {
         { labelId: 'lost', at: '2026-10-10T00:00:00Z' },
       ],
     }),
-    deal({ id: 'e', stageId: 'discovery', value: 2000, closeDate: '2026-10-30', lastActivityAt: '2026-09-01T00:00:00Z' }),
+    deal({
+      id: 'e',
+      stageId: 'discovery',
+      value: 2000,
+      closeDate: '2026-10-30',
+      lastActivityAt: '2026-09-01T00:00:00Z',
+    }),
     deal({ id: 'f', stageId: 'lead', value: 9999, closeDate: '2027-05-01' }),
   ];
   const base = {
@@ -272,9 +278,21 @@ describe('duplicates', () => {
   });
 
   it('flags conflicting evidence', () => {
-    expect(hasConflictingEvidence([candidate({ id: '1', domain: 'a.com' }), candidate({ id: '2', domain: 'b.com' })])).toBe(true);
-    expect(hasConflictingEvidence([candidate({ id: '1', domain: 'a.com' }), candidate({ id: '2' })])).toBe(false);
-    expect(hasConflictingEvidence([candidate({ id: '1', accountId: 'x' }), candidate({ id: '2', accountId: 'y' })])).toBe(true);
+    expect(
+      hasConflictingEvidence([
+        candidate({ id: '1', domain: 'a.com' }),
+        candidate({ id: '2', domain: 'b.com' }),
+      ]),
+    ).toBe(true);
+    expect(hasConflictingEvidence([candidate({ id: '1', domain: 'a.com' }), candidate({ id: '2' })])).toBe(
+      false,
+    );
+    expect(
+      hasConflictingEvidence([
+        candidate({ id: '1', accountId: 'x' }),
+        candidate({ id: '2', accountId: 'y' }),
+      ]),
+    ).toBe(true);
   });
 
   it('suggests the most complete record as primary', () => {

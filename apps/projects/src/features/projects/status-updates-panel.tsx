@@ -11,7 +11,14 @@ import { useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { Badge, Button, Select, Skeleton, Textarea, cn } from '@/components/ui';
 import { Panel } from '@/components/layout/page';
-import { PROJECT_HEALTHS, PROJECT_HEALTH_LABELS, PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectHealth, type ProjectStatus } from '@/lib/constants';
+import {
+  PROJECT_HEALTHS,
+  PROJECT_HEALTH_LABELS,
+  PROJECT_STATUSES,
+  PROJECT_STATUS_LABELS,
+  type ProjectHealth,
+  type ProjectStatus,
+} from '@/lib/constants';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useProjectUpdates } from '@/lib/hooks/use-data';
 import { usePeopleMap } from '@/lib/hooks/use-people';
@@ -22,9 +29,21 @@ import { LocalTime } from '@/features/task/local-time';
 import { HEALTH_HELP, HealthIcon } from './health';
 import { UPDATES_SHOWN, noteToShow } from './status-note';
 
-export const HEALTH_COLOR: Readonly<Record<ProjectHealth, string>> = { on_track: 'var(--success)', at_risk: 'var(--warning)', off_track: 'var(--danger)' };
+export const HEALTH_COLOR: Readonly<Record<ProjectHealth, string>> = {
+  on_track: 'var(--success)',
+  at_risk: 'var(--warning)',
+  off_track: 'var(--danger)',
+};
 
-export function HealthChoice({ value, onChange, disabled }: { readonly value: ProjectHealth; readonly onChange: (health: ProjectHealth) => void; readonly disabled?: boolean }) {
+export function HealthChoice({
+  value,
+  onChange,
+  disabled,
+}: {
+  readonly value: ProjectHealth;
+  readonly onChange: (health: ProjectHealth) => void;
+  readonly disabled?: boolean;
+}) {
   return (
     <div role="radiogroup" aria-label="How is it going?" className="grid grid-cols-3 gap-2">
       {PROJECT_HEALTHS.map((health) => {
@@ -43,9 +62,19 @@ export function HealthChoice({ value, onChange, disabled }: { readonly value: Pr
               'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50',
               checked ? 'shadow-xs' : 'border-border-subtle bg-panel hover:border-border-default',
             )}
-            style={checked ? { borderColor: HEALTH_COLOR[health], background: `color-mix(in srgb, ${HEALTH_COLOR[health]} 9%, var(--surface-panel))` } : undefined}
+            style={
+              checked
+                ? {
+                    borderColor: HEALTH_COLOR[health],
+                    background: `color-mix(in srgb, ${HEALTH_COLOR[health]} 9%, var(--surface-panel))`,
+                  }
+                : undefined
+            }
           >
-            <span className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap max-sm:gap-1" style={{ color: checked ? HEALTH_COLOR[health] : undefined }}>
+            <span
+              className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap max-sm:gap-1"
+              style={{ color: checked ? HEALTH_COLOR[health] : undefined }}
+            >
               <HealthIcon health={health} className="size-4 shrink-0" />
               {PROJECT_HEALTH_LABELS[health]}
             </span>
@@ -57,19 +86,40 @@ export function HealthChoice({ value, onChange, disabled }: { readonly value: Pr
   );
 }
 
-export function UpdateItem({ update, latest }: { readonly update: ProjectUpdateDTO; readonly latest?: boolean }) {
+export function UpdateItem({
+  update,
+  latest,
+}: {
+  readonly update: ProjectUpdateDTO;
+  readonly latest?: boolean;
+}) {
   const people = usePeopleMap();
   const author = update.authorId ? (people.get(update.authorId)?.name ?? 'Former member') : 'Automation';
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0" data-testid="project-update">
-      <span aria-hidden className="absolute top-7 bottom-0 left-[11px] w-px bg-border-subtle group-last/updates:hidden" />
-      <span className="relative z-[1] mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-white" style={{ background: HEALTH_COLOR[update.health] }}>
+      <span
+        aria-hidden
+        className="absolute top-7 bottom-0 left-[11px] w-px bg-border-subtle group-last/updates:hidden"
+      />
+      <span
+        className="relative z-[1] mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-white"
+        style={{ background: HEALTH_COLOR[update.health] }}
+      >
         <HealthIcon health={update.health} className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-fg-secondary">
-          <span className="font-semibold text-fg">{author}</span> marked it <span className="font-medium" style={{ color: HEALTH_COLOR[update.health] }}>{PROJECT_HEALTH_LABELS[update.health].toLowerCase()}</span>
-          {update.status ? <> and moved it to <span className="font-medium text-fg">{PROJECT_STATUS_LABELS[update.status]}</span></> : null}
+          <span className="font-semibold text-fg">{author}</span> marked it{' '}
+          <span className="font-medium" style={{ color: HEALTH_COLOR[update.health] }}>
+            {PROJECT_HEALTH_LABELS[update.health].toLowerCase()}
+          </span>
+          {update.status ? (
+            <>
+              {' '}
+              and moved it to{' '}
+              <span className="font-medium text-fg">{PROJECT_STATUS_LABELS[update.status]}</span>
+            </>
+          ) : null}
           <span className="text-fg-muted"> · {update.progress}% done at the time · </span>
           <LocalTime iso={update.createdAt} className="text-fg-muted" />
           {latest ? <Badge className="ml-1.5">Latest</Badge> : null}
@@ -90,30 +140,57 @@ export interface StatusUpdateComposerProps {
   readonly helper?: string;
   readonly notePlaceholder?: string;
   /** Resolve true to clear the note after a successful post. */
-  readonly onSubmit: (input: { readonly health: ProjectHealth; readonly note: string; readonly status: ProjectStatus | null }) => Promise<boolean> | boolean;
+  readonly onSubmit: (input: {
+    readonly health: ProjectHealth;
+    readonly note: string;
+    readonly status: ProjectStatus | null;
+  }) => Promise<boolean> | boolean;
   readonly onCancel?: () => void;
   readonly autoFocus?: boolean;
 }
 
 /** Health, note and an optional stage. The submit button turns on once something changed. */
-export function StatusUpdateComposer({ initialHealth, stage, initialNote = '', pending, submitLabel = 'Post update', helper = 'Members get a note in their inbox.', notePlaceholder = 'What happened since the last update? Anything blocking you? What’s next?', onSubmit, onCancel, autoFocus }: StatusUpdateComposerProps) {
+export function StatusUpdateComposer({
+  initialHealth,
+  stage,
+  initialNote = '',
+  pending,
+  submitLabel = 'Post update',
+  helper = 'Members get a note in their inbox.',
+  notePlaceholder = 'What happened since the last update? Anything blocking you? What’s next?',
+  onSubmit,
+  onCancel,
+  autoFocus,
+}: StatusUpdateComposerProps) {
   const [health, setHealth] = useState<ProjectHealth>(initialHealth);
   const [status, setStatus] = useState<ProjectStatus | null>(stage?.value ?? null);
   const [note, setNote] = useState(initialNote);
-  const changed = health !== initialHealth || (stage ? status !== stage.value : false) || note.trim().length > 0;
+  const changed =
+    health !== initialHealth || (stage ? status !== stage.value : false) || note.trim().length > 0;
   return (
     <form
       className="flex flex-col gap-3"
       data-testid="status-update-form"
       onSubmit={(event) => {
         event.preventDefault();
-        void Promise.resolve(onSubmit({ health, note: note.trim(), status: stage && status !== stage.value ? status : null })).then((ok) => {
+        void Promise.resolve(
+          onSubmit({ health, note: note.trim(), status: stage && status !== stage.value ? status : null }),
+        ).then((ok) => {
           if (ok) setNote('');
         });
       }}
     >
       <HealthChoice value={health} onChange={setHealth} />
-      <Textarea autoFocus={autoFocus} value={note} onChange={(event) => setNote(event.target.value)} rows={3} maxLength={2000} placeholder={notePlaceholder} aria-label="Update note" data-testid="status-update-note" />
+      <Textarea
+        autoFocus={autoFocus}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        rows={3}
+        maxLength={2000}
+        placeholder={notePlaceholder}
+        aria-label="Update note"
+        data-testid="status-update-note"
+      />
       <div className="flex flex-wrap items-center gap-2">
         {stage ? (
           <Select
@@ -121,7 +198,10 @@ export function StatusUpdateComposer({ initialHealth, stage, initialNote = '', p
             size="md"
             value={status ?? stage.value}
             onValueChange={(value) => setStatus(value as ProjectStatus)}
-            options={(stage.options ?? PROJECT_STATUSES.filter((s) => s !== 'archived')).map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] }))}
+            options={(stage.options ?? PROJECT_STATUSES.filter((s) => s !== 'archived')).map((s) => ({
+              value: s,
+              label: PROJECT_STATUS_LABELS[s],
+            }))}
             className="w-40"
           />
         ) : null}
@@ -142,7 +222,15 @@ export function StatusUpdateComposer({ initialHealth, stage, initialNote = '', p
 }
 
 /** The update history list with "Show all". */
-export function UpdateHistory({ updates, loading, emptyText }: { readonly updates: readonly ProjectUpdateDTO[]; readonly loading?: boolean; readonly emptyText: string }) {
+export function UpdateHistory({
+  updates,
+  loading,
+  emptyText,
+}: {
+  readonly updates: readonly ProjectUpdateDTO[];
+  readonly loading?: boolean;
+  readonly emptyText: string;
+}) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? updates : updates.slice(0, UPDATES_SHOWN);
   if (loading) return <Skeleton height={56} rounded="md" />;
@@ -167,7 +255,13 @@ export function UpdateHistory({ updates, loading, emptyText }: { readonly update
  * Project status updates. The header chip says the current health, so the form (health, note, stage)
  * opens only when you post: the choice never sits on the page repeating the chip.
  */
-export function StatusUpdatesPanel({ project, canEdit }: { readonly project: ProjectDetail; readonly canEdit: boolean }) {
+export function StatusUpdatesPanel({
+  project,
+  canEdit,
+}: {
+  readonly project: ProjectDetail;
+  readonly canEdit: boolean;
+}) {
   const [posting, setPosting] = useState(false);
   const updates = useProjectUpdates(project.key);
   const post = useServerAction(postProjectUpdateAction, {
@@ -199,15 +293,33 @@ export function StatusUpdatesPanel({ project, canEdit }: { readonly project: Pro
           autoFocus
           onCancel={() => setPosting(false)}
           onSubmit={async ({ health, note, status }) => {
-            const posted = Boolean(await post.run({ projectId: project.id, health, note: note || null, status: status ?? undefined }));
+            const posted = Boolean(
+              await post.run({
+                projectId: project.id,
+                health,
+                note: note || null,
+                status: status ?? undefined,
+              }),
+            );
             if (posted) setPosting(false);
             return posted;
           }}
         />
       ) : null}
       <div className={cn(canEdit && posting && 'mt-4 border-t border-border-subtle pt-4')}>
-        {noteToShow(project.healthNote, updates.data) ? <p className="mb-3 text-sm whitespace-pre-wrap text-fg" data-testid="status-note">{noteToShow(project.healthNote, updates.data)}</p> : null}
-        <UpdateHistory updates={updates.data ?? []} loading={updates.isPending} emptyText={project.healthNote ?? 'No updates yet. A short weekly update keeps everyone in the loop without a meeting.'} />
+        {noteToShow(project.healthNote, updates.data) ? (
+          <p className="mb-3 text-sm whitespace-pre-wrap text-fg" data-testid="status-note">
+            {noteToShow(project.healthNote, updates.data)}
+          </p>
+        ) : null}
+        <UpdateHistory
+          updates={updates.data ?? []}
+          loading={updates.isPending}
+          emptyText={
+            project.healthNote ??
+            'No updates yet. A short weekly update keeps everyone in the loop without a meeting.'
+          }
+        />
       </div>
     </Panel>
   );

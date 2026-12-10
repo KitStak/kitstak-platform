@@ -4,8 +4,13 @@
  */
 
 /** Sorted, de-duplicated query with the ignored keys removed, so two addresses compare equal when they show the same thing. */
-export function normalizeQuery(query: string | URLSearchParams | null | undefined, ignore: readonly string[] = []): string {
-  const params = new URLSearchParams(typeof query === 'string' ? query.replace(/^\?/, '') : (query?.toString() ?? ''));
+export function normalizeQuery(
+  query: string | URLSearchParams | null | undefined,
+  ignore: readonly string[] = [],
+): string {
+  const params = new URLSearchParams(
+    typeof query === 'string' ? query.replace(/^\?/, '') : (query?.toString() ?? ''),
+  );
   const skip = new Set(ignore);
   const pairs: [string, string][] = [];
   for (const [key, value] of params) {
@@ -23,13 +28,20 @@ export interface ViewConfig {
   readonly query: string;
 }
 
-export function toViewConfig(query: string | URLSearchParams | null | undefined, ignore: readonly string[] = []): ViewConfig {
+export function toViewConfig(
+  query: string | URLSearchParams | null | undefined,
+  ignore: readonly string[] = [],
+): ViewConfig {
   return { query: normalizeQuery(query, ignore) };
 }
 
 /** Reads a stored config. Older or foreign shapes give an empty query instead of throwing. */
 export function readViewConfig(config: unknown): ViewConfig {
-  if (config !== null && typeof config === 'object' && typeof (config as { query?: unknown }).query === 'string') {
+  if (
+    config !== null &&
+    typeof config === 'object' &&
+    typeof (config as { query?: unknown }).query === 'string'
+  ) {
     return { query: normalizeQuery((config as { query: string }).query) };
   }
   return { query: '' };

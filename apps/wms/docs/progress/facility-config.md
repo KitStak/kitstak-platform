@@ -1,11 +1,13 @@
 # M10 facility-config — progress
 
 ## Done (round 1, run 1 — files present before this log existed)
+
 - grid-defs: `src/lib/grid-defs/facility/{common,locations,location-generator,warehouses,mobile-carts,lp-types,lp-numbers,shipment-packages}.ts`
 - Locations: repo (`locations.ts`, `locations-shared.ts`, `locations-generator.ts`), APIs (list/create, [id] get/patch/delete, contents, bulk-delete, bulk-lock, labels, zones, generator + preview), page, 3-step wizard + capacity modals, generator drawer, detail page, zone strip. Old fork `locations-data-grid.tsx` deleted.
 - Shared client pieces: `src/components/facility/{facility-shared,form-controls,pickers}.tsx`.
 
 ## Run 2 (resume)
+
 - [x] Warehouses repo/API/page/drawer (found present)
 - [x] LP Types repo/API/page/wizard (found present)
 - [x] LP Numbers repo/API/page/create+edit drawers/print barcode (found present; fixed Import button TS error)
@@ -16,11 +18,13 @@
 - [ ] Browser verification of every route
 
 ## Decisions
+
 - Change log for entities the platform `/api/change-log` does not know yet (warehouse, lp_type, mobile_cart, shipment_package) is served by module endpoints `/api/<entity>/[id]/change-log` (REQ-1 asks foundation to register them).
 - LP Types / Shipment Packages have no `change_log` permission key in the catalog; their change log is gated by `view`.
 - Mobile cart cell labels use the `mobile-cart-label` print type (code = cell barcode).
 
 ## Run 4 (resume) — HTTP verification against live dev server (browser tab cap reached by other agents)
+
 - All 6 pages return 200; all 6 list APIs succeed (335 locations, 2 warehouses, 4 carts, 6+ LP types, 120+ LPs, 11 packages).
 - Export As Excel queued for all 6 grids via `/api/exports`; all completed with row counts equal to list totals (module providers, not generic).
 - All 7 import keys: definition `configured: true`, templates download (xlsx).
@@ -28,6 +32,7 @@
 - Remaining: interactive browser click-through of wizards/menus/kebabs (needs a free browser tab), viewer-role 403 check, cross-module acceptance (M06 putaway block, M05 default receiving, M04 package consumption).
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - Compared against `references/logiwa-live/settings-shell.md` (Warehouse, Mobile Carts, LP Types, LP Numbers, Shipment Packages) and `masterdata-reports.md` §7 (Locations). Existing build already covers: Warehouse Information/Settings tabs incl. day shift AM/PM + inactivity timeout; LP type volume unit/max volume + 9 parameters; LP number sequence/custom/SSCC18 + Yes/No pill (fixes Logiwa raw `false`); package currency + purchase price; read-only Show details (fixes Logiwa defect); per-entity kebabs (superset of Logiwa).
 - New: Mobile cart cell list now shows Suggestion sequence and Cell color (Logiwa cycle Orange, Green, Red, Blue, Pink, Light Blue, Purple) — `cellSequence`/`cellColor`/`CELL_COLORS` in `src/lib/grid-defs/facility/mobile-carts.ts`, rendered in `mobile-cart-wizard.tsx`. Display-only (no schema change). Test: `tests/unit/facility-config/cart-cells.test.ts`.
 - Headless Playwright (admin, system Chrome): all 6 routes render with zero console/page errors; every row kebab item (Show details, Edit, Change log, Label, Print barcode) opens the right drawer/modal; create wizards open on all 6 pages. Locations Show details is a link to `/locations/[id]`; navigation could not be re-timed this run because the shared dev server was saturated (60s+ responses).
@@ -35,11 +40,13 @@
 - Remaining: viewer-role 403 click-through, cross-module acceptance (M06 putaway block, M05 default receiving, M04 package consumption), re-run detail navigation when the dev server is less loaded.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Walked every page headlessly (admin + viewer storage states, `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\facility-config\*.mjs`) against `references/logiwa-live/{settings-shell,masterdata-reports,inbound-inventory}.md`, then fixed what fell short.
 
 **Verified end to end (UI, real DB):** LP type 3-step wizard → create → Change log → Delete; mobile cart 2-step wizard (cell list with seq/colour) → Duplicate dialog → Label modal → detail drawer → Delete; location 3-step wizard (incl. Add product capacity modal) → 201 → detail page → Change log → Delete; location edit (all 3 steps), Label print modal, Generator drawer; every row kebab on all 6 grids; viewer: all Create CTAs disabled, `POST /api/lp-types` → 403. Zero console/page errors from module code (only transient compile errors from other modules' mid-edit files).
 
 **Fixed / added this round**
+
 - Code / number cells on Warehouses, Mobile Carts, LP Types, LP Numbers, Shipment Packages are now blue link buttons (`CodeCell` in `facility-shared.tsx`) — Logiwa `.link-to-detail` parity, keyboard reachable (Enter opens the read-only detail drawer).
 - Shipment Packages grid: "Inventory reduction location" header no longer overlaps Length; code column wide enough for `ENV-POLY-1013`.
 - Wizards: removed the doubled headings (step title "General" + section "General", "Mobile cart"/"Mobile cart", "Parameters"/"Parameters", "Other info"/"Other information"); first sections are now Identity / Identity and numbering / Mixing rules / Description.
@@ -51,6 +58,7 @@ Walked every page headlessly (admin + viewer storage states, `C:\Users\Mike\AppD
 - Tests: `tests/unit/facility-config/round1-parity.test.ts` (starter locations on/off, code building, label de-dup, saved-option seeding, contents shape). vitest facility-config **48/48**; `tsc --noEmit` clean for module paths.
 
 **Remaining / notes**
+
 - `npx playwright test tests/e2e/facility-config` cannot launch: the runner wants chromium 1187, only 1254 is installed (REQ-R2-2). The same flows were exercised with a standalone Playwright script pointed at the installed headless shell.
 - The default warehouse in the live DB is now KS2 (changed outside this module this session); the M05 "MLT1 default receiving" acceptance assumes MLT1.
 - Cross-module acceptance still owned elsewhere: M06 Only-1-SKU putaway block (enforced in `src/server/domain/ledger/rules.ts`), M04 package consumption.
@@ -58,6 +66,7 @@ Walked every page headlessly (admin + viewer storage states, `C:\Users\Mike\AppD
 ## Round 2 (parity loop), 2026-11-09
 
 Fixes for the round-1 critic verdict (6.8):
+
 - **Roles / 403:** all 7 facility routes (`/locations`, `/locations/[id]` and `/settings/{warehouses,lp-types,lp-numbers,mobile-carts,shipment-packages}`) are now gated server-side with `requirePagePermission`. Viewer and operator now land on `/forbidden?from=…` (verified headless: viewer → `/forbidden?from=%2Flocations`) and never see a skeleton that spins forever.
   - Header Create / Import / Generate buttons are hidden, not just faded, when the permission is missing.
   - Read access for limited roles is a Foundation change: filed as REQ-R2-4.
@@ -89,6 +98,7 @@ Tests: `tests/unit/facility-config/parity-loop-round2.test.ts` covers the PATCH 
 ## Round 3 (parity loop), 2026-11-09
 
 Fixes for the round-2 critic verdict (6.4):
+
 - **CTAs on first paint:** each gated page passes the server-resolved grant to `ServerPermsProvider` (`facility-shared.tsx`). `usePagePerms` reads it while `/api/me` is still loading. Create warehouse / Create LP type / Create mobile cart now render in the first paint (verified headless at 768px: the CTA is visible on warehouses and mobile carts).
 - **Mobile cart wizard dead end:** an inline **Add cart type** panel sits under the Mobile cart type select (name, levels, columns). It POSTs `/api/lookups/mobile_cart_type`, scoped to the picked warehouse, then selects the new type and applies its layout. When the warehouse has no types, a hint is shown. It needs `settings.data_setup.view`, the same permission as the API.
 - **Warehouse address:**
@@ -101,6 +111,7 @@ Fixes for the round-2 critic verdict (6.4):
 - **Zone strip:** cards are grouped under a "Warehouse KS2 / MLT1" divider when more than one warehouse is in scope, and use scroll-snap so no card is cut off at the edge. The strip already follows a single-warehouse filter.
 
 **Not fixed in this module**
+
 - **Latency:** measured on the shared dev server, `/api/me` took 36s, and locations, warehouses and mobile carts took 6-10s. The cause is server load and other modules' compile errors seen during the run: `analytics-operational.ts` "busiest defined multiple times" and a missing `PackPreview` export. Facility queries are not the bottleneck. Server-rendering the first grid page needs the shared grid hook: REQ-R3-3.
 - **768px toolbar overlap (Views / Label):** this is in the shared `GridToolbar`, so it is filed as REQ-R3-2.
 
@@ -109,6 +120,7 @@ Tests: `tests/unit/facility-config/parity-loop-round3.test.ts` covers country an
 ## Round 2 (parity loop): critic 6.4 fixes, 2026-11-09
 
 **Wizards (all 5 drawer wizards: location, warehouse, LP type, mobile cart, shipment package)**
+
 - **Server field errors land on the right step.** `src/components/facility/wizard-guard.tsx` handles this:
   - Each step schema is wrapped so a value the server rejected (duplicate code, taken LP prefix, bad lookup) stays invalid until it changes.
   - Save then re-runs on the next frame. The wizard jumps to the owning step, marks its pill (attention tone) and focuses the field.
@@ -121,12 +133,14 @@ Tests: `tests/unit/facility-config/parity-loop-round3.test.ts` covers country an
 - **Neutral Yes/No.** A selected "No" is a neutral fill, not danger red, and the control is sized to its content.
 
 **Warehouse address**
+
 - Country is an ISO combobox (US and CA pinned) with a dependent State/Province picker.
 - Server and client reject an unknown country, a non-US/CA state, a postal code that doesn't match the country pattern (US ZIP / ZIP+4, CA A1A 1A1, generic 2-10 chars elsewhere) and an invalid phone (E.164 or national, 7-15 digits, optional extension).
 - Saved values are normalised: ISO country name, 2-letter US/CA state, canonical postal code (`normalizeWarehouseAddress`).
 - Verified: `POST /api/warehouses` with Narnia / "not a phone" → 400, with fieldErrors on country and contactPhone.
 
 **Locations**
+
 - **Detail tabs** switch from local state plus `history.pushState`, with no server round trip. Measured 60-105 ms per click across Contents → Capacity → Open tasks → Ledger → Contents. The URL stays in sync (`?tab=` is removed for Contents) and Back/Forward restore the tab (verified).
 - **Edit → Save** writes the saved values into the detail query cache at once (`savedPatch`), then invalidates the detail, contents and grid queries. Verified: the walking path shows the new value right after the PATCH.
 - **Delete** switches off the record's queries and cancels in-flight fetches before redirecting. There are no 404s in the console (verified).
@@ -136,12 +150,14 @@ Tests: `tests/unit/facility-config/parity-loop-round3.test.ts` covers country an
 - **Pending feedback:** bulk Label / Lock / Unlock show a spinner label ("Preparing labels…") and disable themselves while running. A row-menu Label that takes more than 400 ms shows a "Preparing labels…" toast. Create LP numbers shows a spinner and aria-busy.
 
 **Custom fields (Logiwa parity)**
+
 - The shared `CustomFieldsSection` is added to Location → Information (Other information) and LP Type → Other info.
 - Values persist to `customFields`, are validated (`customFieldValuesSchema`: known slots only, empties dropped), are merged on PATCH and appear in the change-log diff (`customField.<slot>`).
 - All 10 slots are grid filters (Custom field text box 1-3, drop down 1-2, date 1-3, toggle 1-2) and sort keys (`json_extract`).
 - Active definitions appear as column-chooser columns named after the field (`useCustomFieldColumns`), and as a read-only Custom fields block on the location detail page.
 
 **Grids**
+
 - **Available / Occupied pill:** one tone everywhere (`AVAILABILITY_TONE`: green Available, warning-orange Occupied). LP number status uses the same tones.
 - **LP Types:** dimension/weight units, empty/max weight and all 9 "Is prevent multi …" / SSCC / AI flags are visible by default. Every flag, unit, weight and volume is a filter.
 - **LP Numbers:** Length / Width / Height / Weight / Actual volume / Parent LP type (new) / Parent LP number are visible by default and filterable.
@@ -157,6 +173,7 @@ Tests: `tests/unit/facility-config/parity-loop-round3.test.ts` covers country an
 Tests: `tests/unit/facility-config/parity-loop-round2b.test.ts` covers address/phone/postal validation and normalisation, box volume, custom field schema/merge/fields, takenIssues routing, range messages, tab parsing, the optimistic patch and cart cell names. vitest facility-config passes **71/71**, and `tsc` is clean for M10 paths (checked with a module-scoped tsconfig, because the full project tsc stops at a syntax error in `src/server/repositories/shipment-plans.ts`, another module's file).
 
 ## Round 4 (parity loop), 2026-11-09
+
 - **Location detail Delete:** on success the dialog closes at once, a toast shows, and the page goes to `/locations` with `router.replace`. Query cancels are no longer awaited, so there is no lingering spinner.
 - **Wizard warehouse default:** `pickDefaultWarehouse` takes the header context first, then the user's `preferences.defaultWarehouseId` (MLT1 for admin), then the only in-scope warehouse. It never picks the first option (KS-CRIT-WH). This applies to every M10 wizard through `useWarehouseOptions`.
 - **Bulk Delete style:** the bulk-toolbar Delete in locations, LP types, mobile carts and shipment packages is no longer `destructive`. When disabled it matches Label/Lock. Danger styling stays in the confirm dialogs and on the row-kebab Delete.
@@ -182,6 +199,7 @@ Tests: `tests/unit/facility-config/parity-loop-round2b.test.ts` covers address/p
 ## Round 6 (parity loop) — 2026-11-10
 
 Fixes for the round 5 critic verdict (6.8):
+
 - **LP Numbers 500 (blocker)**: could not be reproduced. `GET /api/lp-numbers` returns 200 for the default query, sort (`-createdAt`, `locationCode`, `isSscc18`), `q` and status filters, and the page lists every LP. The HTML 500s the critic saw match the dev server recompiling while other modules' files were mid-edit: the same 500 shows on `/api/locations`, `/api/warehouses` and `/api/lp-types` for a few seconds after any save, then goes away. The grid already shows an error state with Retry: `useGrid` → `DataGrid error/onRetry`, after 2 query retries. See REQ-R4-3 (release gate).
 - **Operator/viewer read access**: every M10 read route and page now accepts either the `settings.*.view` key or `inventory.inventory_by_location.view`, which operator and viewer already hold. This covers locations (list, detail, contents, zones), warehouses, LP types, LP numbers, mobile carts (including change-log) and shipment packages. Writes still need the `settings.*` create/edit/delete keys, and CTAs, kebab edits and bulk actions stay hidden through `usePagePerms`. Verified with the viewer and operator logins: the APIs return 200, the pages render, and Create and Import are hidden.
 - **Warehouse default in every wizard**: Generate locations and Create mobile cart now fill the context or preferred warehouse once `/api/me` resolves, without dirtying the form, and show the "Defaulted from…" hint (Generate also offers "Defaulted from the zone you were viewing"). Both verified headless.
@@ -198,7 +216,9 @@ Fixes for the round 5 critic verdict (6.8):
 - Tests: `tests/unit/facility-config/parity-loop-round6.test.ts` (address issues, cell naming, generator 0, default warehouse). 12 files, 90 tests pass. `tsc` is clean for M10 paths.
 
 ## Blind-judge repair round 1 — 2026-11-10
+
 Audit of the judge's gap list against the code (most items already existed and were not found by the judge):
+
 - **Bulk Excel flows**: already present. The Locations Import menu has Bulk import / Bulk update locations, and Assign capacity has the product/LP capacity import and update flows. Handlers are in `src/server/imports/handlers/{locations,locations-update,product-capacity,product-capacity-update,lp-capacity,lp-capacity-update}.ts`, with templates at `/api/imports/[key]/template` and row-level batch errors.
 - **21-column location set**: already present in `location-columns.tsx`. This includes cell display member, barcode, replenishment type, assigned mobile cart, mezzanine, column, height and prevent allocation, all hidden by default and available in the column chooser.
 - **Search mode Equal / Starts With**: the shared GridToolbar `SearchMode` is on every facility grid. Verified through the API: `q=KSR5&qm=sw` returns 2 and `qm=eq` returns 0; `q=KSR5-A-01&qm=eq` returns 1. It also works on lp-types, lp-numbers, mobile-carts, shipment-packages and warehouses (200).
@@ -247,6 +267,7 @@ These fixes respond to the round 2 critic verdict (7.1). The headings follow thi
 - **Tests:** `parity-loop-round7.test.ts` and `route-smoke.test.ts`. vitest facility-config passes 14 files and 103 tests, and project-wide `tsc --noEmit` reports 0 errors.
 
 ## Blind-judge repair round 2 — 2026-11-10
+
 - **REQ-J1-1 zone ↔ product group match (done end to end):** the admin Data Setup already stores `meta.productGroupIds` on each `location_zone` (zone-groups dialog and PUT `/api/company/lookups/location_zone/product-groups`). Put-away now reads it. `putaway.ts` `locationStats` loads each zone's groups (`zoneGroupIds`) into `LocationStats.zoneProductGroupIds`. The pure `zoneMatchesProductGroup()` in `putaway-actions.ts` backs `checkProductGroupLocationZoneMatch`: a zone with matched groups accepts only those groups, and a zone with no matched groups keeps the legacy rule (zone name equals group name). The help page describes this.
 - **REQ-R7-5 help/doc deep links (done):** `PageHeader` has a new, backward-compatible optional `helpHref` prop that renders a "Help" link next to the H1 (`data-slot="page-help"`). The new static help page is `/locations/help` (`src/app/(app)/locations/help/page.tsx`), with anchors for locations, warehouses, lp-types, lp-numbers, mobile-carts and shipment-packages. Every M10 list page and the location detail page link to their anchor.
 - **Tests:** `tests/unit/facility-config/judge-round2.test.ts`. vitest facility-config passes 15 files and 105 tests, and project-wide `tsc --noEmit` is clean.
@@ -259,6 +280,7 @@ These fixes respond to the round 2 critic verdict (7.1). The headings follow thi
 - Playwright note: the installed browser is `chromium_headless_shell-1254`. Scripts outside the repo must import `@playwright/test` by absolute path and pass `executablePath` to that shell.
 
 ## Blind-judge repair round 3 — 2026-11-10
+
 - **Root cause of the stall:** the shared `next dev` process (PID 47592, the :3000 listener) had grown to about 8.4 GB working set with around 8,900 s of CPU time, holding 50+ open client sockets. `/login` timed out at 30 s and 90 s twice. This is dev-server memory and compile pressure from many concurrent agents, not M10 code. M10 did not kill or restart the shared server (per the task rules).
 - **No endless skeleton (done):** new `StallNotice` and `STALL_MS` (12 s) in `facility-shared.tsx`. `GridFetchShell` takes optional `pending` and `onRetry` props, which is backward compatible. When a load is still pending after 12 s, it shows a warning banner ("Loading … is taking longer than usual. The server may be busy.") with a Retry button that re-issues the query. Wired into the locations list (`g.isLoading` / `g.refetch`) and the location detail skeleton (`q.refetch`). The detail page's error state with Retry already existed.
 - **Shipment package client access enforced in packing (done, shared `packing.ts`, minimal):** `packageAllowsClient()` limits the pack-context package list to packages with `allClients`, or with a `shipment_package_clients` row for the order's client. `completePacking` rejects a package the client is not allowed to use (VALIDATION). The inventory reduction rule (Packing Station / Specific Location / any) was already enforced in `consumePackaging`.
@@ -267,6 +289,7 @@ These fixes respond to the round 2 critic verdict (7.1). The headings follow thi
 - **Checks:** project `tsc --noEmit` is clean. vitest facility-config + stations-returns pass 29 files and 214 tests.
 
 ## Round 4 (parity loop), 2026-11-10: critic round 3 fixes (score 5.5)
+
 - **Dynamic routes on a production build (blockers 1-2):** the location API matrix now runs against the production servers already up on :3111 (`next start`; `r4api.mjs` in the critic folder, with a double-submit CSRF token). Results:
   - Lists for locations, warehouses, LP types, LP numbers, mobile carts, shipment packages and `/api/me` all return 200 in 4-44 ms.
   - The location write path returns, in order: POST 201, then GET, PATCH `{info:{walkingPathPriority:9}}`, change-log (an Update row for walkingPathPriority) and contents, each 200.
@@ -294,7 +317,9 @@ These fixes respond to the round 2 critic verdict (7.1). The headings follow thi
 - **Tests:** `parity-loop-round8.test.ts` covers the single blank-code error across 5 schemas, format-only errors and selectable warehouses. vitest facility-config passes 16 files and 111 tests. Project-wide `tsc --noEmit` is clean.
 
 ## Round 5 (parity loop), 2026-11-10: critic round 4 fixes (score 7.8)
+
 Verified on a private production build of the current tree (`next build` snapshot in `kitstak-critic/facility-config/b5`, served on :3175; the shared :3000 dev server took about 40 s per request). Headless scripts and screenshots are in `kitstak-critic/facility-config/r5b`.
+
 - **LP type Max weight below Empty weight (major):** `useCrossFieldError` now watches the field's error state (`useFormState`) and puts the message back whenever RHF's blur or change re-validation removes it. Verified: with Empty 10 and Max 5, Next shows "Max weight must be at least the empty weight" under Max weight and stays on step 1. Changing Max to 50 clears the message, and Next opens Parameters. The wizard-level cause is filed as REQ-R9-4.
 - **Generator over the 5,000 cap (major):**
   - New `generatorLimitMessage()`, shared by the schema and the drawer. For A–Z × 01–99 × 1–9 the Aisles range and the preview card both say "23,166 locations exceeds the 5,000 limit; narrow a range", and the preview adds a short explanation.
@@ -338,7 +363,9 @@ Verified on a private production build of the current tree (`next build` snapsho
 - **Tests:** new `parity-loop-round9.test.ts` (13 tests: limit, collision copy, prefix is not a zone, change-log copy and capacity rows on real create/edit, LP effective dimensions, detail helpers, default confirm copy, kit detection). vitest facility-config passes 17 files and 124 tests. Project-wide `tsc --noEmit` is clean.
 
 ## Round 6 (parity loop), 2026-11-10: critic round 5 fixes (score 8.2)
+
 Verified on a private production build of the current tree (`kitstak-critic/facility-config/b6`, `next build` then `next start -p 3186`; the shared :3000 dev server did not answer `/api/health` within 60 s). The headless walkthrough is `r6/flow.mjs`, with screenshots in `kitstak-critic/facility-config/r6`. The run logged zero console errors and zero failed requests.
+
 - **LP numbers can be deleted or voided (major).**
   - New `POST /api/lp-numbers/bulk-delete` and a read-only `POST /api/lp-numbers/removal-preview`. The rule is pure: `lpRemovalPlan` in `lp-numbers.ts`.
     - Blocked when the LP holds stock, sits on a parent LP, has child LPs, or has shipped. The reason is shown.
@@ -352,7 +379,7 @@ Verified on a private production build of the current tree (`kitstak-critic/faci
 - **Ledger direction (major).**
   - `ledgerEffect` (new `location-ledger.ts`) takes direction from the signed quantity, so a −2 adjustment into A-01-01-1 now reads **Out 2**. Each row carries `delta` (the signed on-hand change).
   - The tab now uses a paged `GET /api/locations/[id]/ledger` (25 per page, `kind=movements|reservations|all`), so the 100-row cap is gone. Allocation and Allocation Cancel are "Reservations", not movements, so the tab badge counts only movements (12 on A-01-01-1; the old badge said 22).
-  - Links to Transaction History pre-filtered *Into* and *Out of* the location. Rows gained a Lot column.
+  - Links to Transaction History pre-filtered _Into_ and _Out of_ the location. Rows gained a Lot column.
 - **Change-log drawer is never stale (major).**
   - Each open re-keys the query (open counter), so a reopen never paints the cached rows.
   - `staleTime` is 0, and every `useAction` mutation invalidates `ENTITY_CHANGE_LOG_KEY`.
@@ -387,7 +414,9 @@ Verified on a private production build of the current tree (`kitstak-critic/faci
   - vitest facility-config passes 18 files and 139 tests. Project-wide `tsc --noEmit` is clean. ESLint on the changed files shows 0 errors (4 warnings, all pre-existing).
 
 ## Blind-judge repair round 1 (second pass) — 2026-11-10
+
 Every gap from the judge list, verified with headless Playwright against :3000 (scripts and screenshots in `kitstak-critic/facility-config/j1/`) plus API calls.
+
 - **Match With Product Groups is live.** Put-away already read the zone's matched groups (`zoneMatchesProductGroup`). It now also reads the zone **priority** (the Zone Priority sort uses the number, falling back to the name) and **Max locations per SKU** (`zoneSpreadAllows`: a location new to the SKU is refused once the zone already holds it in that many; topping up is always allowed). `ZONE_PUTAWAY_SETTINGS_ENFORCED` is now `true`, so the zone page button is enabled (verified), and the priority / max fields are editable. The help text describes exactly what put-away does. Shared files touched (minimal): `src/server/domain/putaway.ts`, `putaway-actions.ts`, `src/lib/grid-defs/admin/lookups.ts` (flag + comment), `lookup-type-fields.tsx` (one info string).
 - **Seed and data.**
   - Zones get a code, a priority and a max locations per SKU: A–F 1–6 with 2/3, Bulk BLK 7/6, Dock DCK 9/10 (`LOCATION_ZONE_SETTINGS` in `seed/lookups.ts`).

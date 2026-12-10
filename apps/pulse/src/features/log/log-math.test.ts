@@ -135,15 +135,21 @@ describe('the people times hours each helper', () => {
   });
 
   it('asks for a task before it takes task units', () => {
-    expect(lineProblem({ ...EMPTY_VALUES, taskUnits: '40' })).toBe('Task units need a task. Pick the task, or clear Task units.');
+    expect(lineProblem({ ...EMPTY_VALUES, taskUnits: '40' })).toBe(
+      'Task units need a task. Pick the task, or clear Task units.',
+    );
     expect(lineProblem({ ...EMPTY_VALUES, taskUnits: '40', pmTaskId: 't-1' })).toBeNull();
-    expect(lineProblem({ ...EMPTY_VALUES, taskUnits: 'many', pmTaskId: 't-1' })).toBe('Task units must be a number of 0 or more.');
+    expect(lineProblem({ ...EMPTY_VALUES, taskUnits: 'many', pmTaskId: 't-1' })).toBe(
+      'Task units must be a number of 0 or more.',
+    );
   });
 
   it('counts a task change and task units as a change, and task units as not blank', () => {
     const base = { ...EMPTY_VALUES, hours: '8' };
     expect(sameValues(base, { ...base, pmTaskId: 't-1' })).toBe(false);
-    expect(sameValues({ ...base, pmTaskId: 't-1' }, { ...base, pmTaskId: 't-1', taskUnits: '5' })).toBe(false);
+    expect(sameValues({ ...base, pmTaskId: 't-1' }, { ...base, pmTaskId: 't-1', taskUnits: '5' })).toBe(
+      false,
+    );
     expect(isBlank({ ...EMPTY_VALUES, taskUnits: '5' })).toBe(false);
   });
 
@@ -172,7 +178,9 @@ describe('line checks', () => {
       'Units is too big. Type a number under 100,000,000.',
     );
     expect(lineProblem({ ...EMPTY_VALUES, unitsGood: '99999999' })).toBeNull();
-    expect(lineProblem({ ...EMPTY_VALUES, people: '10000' })).toBe('People is too big. Type a number under 10,000.');
+    expect(lineProblem({ ...EMPTY_VALUES, people: '10000' })).toBe(
+      'People is too big. Type a number under 10,000.',
+    );
     expect(lineProblem({ ...EMPTY_VALUES, hoursEach: '-2', hours: '8' })).toBe(
       'Hours each must be a number of 0 or more.',
     );
@@ -205,18 +213,27 @@ describe('line checks', () => {
     values = applyField(values, 'hours', '3.2');
     expect(values.hoursEach).toBe('0.8');
     const question = crewQuestion(values, '8.00');
-    expect(question).toBe('3.2 labor hours for 4 people is 0.8 hours each. A full shift of 8 hours each would be 32 labor hours. Is that right?');
+    expect(question).toBe(
+      '3.2 labor hours for 4 people is 0.8 hours each. A full shift of 8 hours each would be 32 labor hours. Is that right?',
+    );
     // Every number of the row is in the question, and the hours each that was replaced is not called typed.
     expect(question).toContain(`${values.hoursEach} hours each`);
     expect(question).not.toContain('You typed');
-    expect(crewQuestion({ ...EMPTY_VALUES, people: '1', hours: '20' }, '8.00')).toBe('20 labor hours for 1 person is 20 hours each. A full shift of 8 hours each would be 8 labor hours. Is that right?');
+    expect(crewQuestion({ ...EMPTY_VALUES, people: '1', hours: '20' }, '8.00')).toBe(
+      '20 labor hours for 1 person is 20 hours each. A full shift of 8 hours each would be 8 labor hours. Is that right?',
+    );
   });
 
   it('names the empty field on a job with units and no labor hours', () => {
     expect(missingLaborWords([{ people: '4', hoursEach: '' }])).toBe('Add the hours each');
     expect(missingLaborWords([{ people: '', hoursEach: '8' }])).toBe('Add people');
     expect(missingLaborWords([{ people: '', hoursEach: '' }])).toBe('Add people and the hours each');
-    expect(missingLaborWords([{ people: '0', hoursEach: '' }, { people: '', hoursEach: '' }])).toBe('Add people and the hours each');
+    expect(
+      missingLaborWords([
+        { people: '0', hoursEach: '' },
+        { people: '', hoursEach: '' },
+      ]),
+    ).toBe('Add people and the hours each');
     expect(missingLaborWords([])).toBe('Add people and the hours each');
   });
 });
@@ -337,14 +354,41 @@ describe('the live readout', () => {
 
   it('shows no margin for a job with units and no labor hours, and leaves it out of the day', () => {
     // 100 units at $1.25 with people typed and no hours: $125.00 earned, no labor cost yet.
-    const noHours = entry({ id: 'e2', jobId: 'j2', unitsGood: '100.000', headcount: '4.00', hours: '0.00', overtimeHours: '0.00', laborCostCents: 0, sharedCents: 0, baseRevenueCents: 12500, stdMaterialCents: 0 });
+    const noHours = entry({
+      id: 'e2',
+      jobId: 'j2',
+      unitsGood: '100.000',
+      headcount: '4.00',
+      hours: '0.00',
+      overtimeHours: '0.00',
+      laborCostCents: 0,
+      sharedCents: 0,
+      baseRevenueCents: 12500,
+      stdMaterialCents: 0,
+    });
     const alone = moneyReadout([noHours]);
     expect(alone).toMatchObject({ revenueCents: 12500, laborCents: 0, marginBp: null, jobsNoHours: 1 });
     // The day: earned goes up by $125.00, and the margin stays the margin of the job that has hours.
     const day = moneyReadout([entry(), noHours]);
-    expect(day).toMatchObject({ revenueCents: 516500, marginBp: 4596, jobsNoHours: 1, marginProfitCents: 231616 });
+    expect(day).toMatchObject({
+      revenueCents: 516500,
+      marginBp: 4596,
+      jobsNoHours: 1,
+      marginProfitCents: 231616,
+    });
     // A second crew line with no hours on a job that has hours is still one whole job.
-    const twoLines = moneyReadout([entry(), entry({ id: 'e3', unitsGood: '0.000', hours: '0.00', laborCostCents: 0, sharedCents: 0, baseRevenueCents: 0, stdMaterialCents: 0 })]);
+    const twoLines = moneyReadout([
+      entry(),
+      entry({
+        id: 'e3',
+        unitsGood: '0.000',
+        hours: '0.00',
+        laborCostCents: 0,
+        sharedCents: 0,
+        baseRevenueCents: 0,
+        stdMaterialCents: 0,
+      }),
+    ]);
     expect(twoLines).toMatchObject({ jobsNoHours: 0, marginBp: 4596 });
   });
 
@@ -374,19 +418,66 @@ describe('lineSlot and freeSlot', () => {
     // Arrange: the only class is on two build lines, each on its own task.
     const taken = new Set([lineSlot('day', 'c1', 'build-a', null), lineSlot('day', 'c1', 'build-b', null)]);
     // Act
-    const slot = freeSlot({ taken, shift: 'day', defaultClassId: 'c1', classIds: ['c1'], taskIds: [null, null, 't1'] });
+    const slot = freeSlot({
+      taken,
+      shift: 'day',
+      defaultClassId: 'c1',
+      classIds: ['c1'],
+      taskIds: [null, null, 't1'],
+    });
     // Assert
     expect(slot).toEqual({ laborClassId: 'c1', pmTaskId: null });
   });
 
   it('tries every class on a task before the next task', () => {
     const taken = new Set([lineSlot('day', 'c1', 't1', null)]);
-    const slot = freeSlot({ taken, shift: 'day', defaultClassId: null, classIds: ['c1', 'c2'], taskIds: ['t1', null] });
+    const slot = freeSlot({
+      taken,
+      shift: 'day',
+      defaultClassId: null,
+      classIds: ['c1', 'c2'],
+      taskIds: ['t1', null],
+    });
     expect(slot).toEqual({ laborClassId: 'c2', pmTaskId: 't1' });
   });
 
   it('returns null when every class and task is taken', () => {
     const taken = new Set([lineSlot('day', 'c1', null, null)]);
-    expect(freeSlot({ taken, shift: 'day', defaultClassId: null, classIds: ['c1'], taskIds: [null] })).toBeNull();
+    expect(
+      freeSlot({ taken, shift: 'day', defaultClassId: null, classIds: ['c1'], taskIds: [null] }),
+    ).toBeNull();
+  });
+});
+
+describe('Scrap, Rework and Overtime on a fed job (F-27)', () => {
+  it('shows all three on a job whose units are typed', async () => {
+    const { extraCells } = await import('./log-math');
+    expect(extraCells(false, { unitsScrap: '', unitsRework: '', overtime: '' })).toEqual({
+      scrap: true,
+      rework: true,
+      overtime: true,
+    });
+  });
+  it('hides them on a fed job unless a value is already there', async () => {
+    const { extraCells } = await import('./log-math');
+    expect(extraCells(true, { unitsScrap: '', unitsRework: '0', overtime: '' })).toEqual({
+      scrap: false,
+      rework: false,
+      overtime: false,
+    });
+    expect(extraCells(true, { unitsScrap: '3', unitsRework: '', overtime: '1.5' })).toEqual({
+      scrap: true,
+      rework: false,
+      overtime: true,
+    });
+  });
+  it('keeps a saved cell on a fed job while it is cleared to retype (F-27)', async () => {
+    const { extraCells } = await import('./log-math');
+    const blank = { unitsScrap: '', unitsRework: '', overtime: '' };
+    expect(extraCells(true, blank, { ...blank, unitsScrap: '3' })).toEqual({
+      scrap: true,
+      rework: false,
+      overtime: false,
+    });
   });
 });

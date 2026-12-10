@@ -9,6 +9,7 @@ const THING: Readonly<Record<string, string>> = {
   alert_rule: 'alert rule',
   client: 'client',
   cost: 'cost',
+  repeating_cost: 'repeating cost',
   day: 'day',
   device: 'device link',
   device_link: 'device link',
@@ -106,7 +107,16 @@ const SPECIAL: Readonly<Record<string, string>> = {
   'job.status_changed': 'Changed a job status',
 };
 
-const article = (word: string): string => (/^[aeiou]/i.test(word) ? `an ${word}` : word.endsWith('s') || word === 'time not on a job' || word === 'sample data' || word === 'money access' || word === 'shared cost' ? word : `a ${word}`);
+const article = (word: string): string =>
+  /^[aeiou]/i.test(word)
+    ? `an ${word}`
+    : word.endsWith('s') ||
+        word === 'time not on a job' ||
+        word === 'sample data' ||
+        word === 'money access' ||
+        word === 'shared cost'
+      ? word
+      : `a ${word}`;
 
 /** What a kind of record is called, for example `job_type` reads "job type". */
 export function thingLabel(entityType: string): string {
@@ -138,10 +148,12 @@ export function valueText(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'empty';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   if (typeof value === 'number' && /cents$/i.test(key)) return (value / 100).toFixed(2);
-  if (typeof value === 'number' && /bp$/i.test(key)) return `${(value / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+  if (typeof value === 'number' && /bp$/i.test(key))
+    return `${(value / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
   if (typeof value === 'object') return JSON.stringify(value);
   // Stored decimals come with padding zeros ("31.5000"): show them the way a person types them.
-  if (typeof value === 'string' && /^-?\d+\.\d+$/.test(value)) return value.replace(/0+$/, '').replace(/\.$/, '');
+  if (typeof value === 'string' && /^-?\d+\.\d+$/.test(value))
+    return value.replace(/0+$/, '').replace(/\.$/, '');
   return String(value);
 }
 
@@ -153,7 +165,9 @@ export interface AuditChange {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 /** The before and after of an audit row, field by field. */
@@ -175,12 +189,23 @@ export function auditSummary(row: Pick<ActivityDTO, 'before' | 'after' | 'body' 
   const changes = auditChanges(row);
   if (changes.length === 0) {
     const meta = asRecord(row.meta);
-    if (row.verb === 'export.run' && meta) return [meta.stream ? `File: ${String(meta.stream)}` : null, typeof meta.rows === 'number' ? `${meta.rows} rows` : null, meta.withMoney === false ? 'no money columns' : null].filter(Boolean).join(', ');
+    if (row.verb === 'export.run' && meta)
+      return [
+        meta.stream ? `File: ${String(meta.stream)}` : null,
+        typeof meta.rows === 'number' ? `${meta.rows} rows` : null,
+        meta.withMoney === false ? 'no money columns' : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
     return '';
   }
   return changes
     .slice(0, 4)
-    .map((change) => (change.before !== null && change.after !== null ? `${change.label}: ${change.before} to ${change.after}` : `${change.label}: ${change.after ?? change.before ?? ''}`))
+    .map((change) =>
+      change.before !== null && change.after !== null
+        ? `${change.label}: ${change.before} to ${change.after}`
+        : `${change.label}: ${change.after ?? change.before ?? ''}`,
+    )
     .join('. ')
     .concat(changes.length > 4 ? `. And ${changes.length - 4} more.` : '');
 }
@@ -195,7 +220,17 @@ export function actorLabel(row: Pick<ActivityDTO, 'actor' | 'actorKind'>): strin
   return 'Someone who has left';
 }
 
-export const AUDIT_CSV_HEADERS = ['when', 'who', 'what', 'record_type', 'record_id', 'field', 'before', 'after', 'note'] as const;
+export const AUDIT_CSV_HEADERS = [
+  'when',
+  'who',
+  'what',
+  'record_type',
+  'record_id',
+  'field',
+  'before',
+  'after',
+  'note',
+] as const;
 
 /** One audit row as CSV cells, in the order of `AUDIT_CSV_HEADERS`. */
 export function auditCsvRow(row: ActivityDTO): string[] {
@@ -207,5 +242,15 @@ export function auditCsvRow(row: ActivityDTO): string[] {
           .map(([key, inner]) => `${fieldLabel(key)}: ${valueText(key, inner)}`)
           .join('; ')
       : '';
-  return [row.createdAt, actorLabel(row), verbLabel(row.verb), thingLabel(row.entityType), row.entityId ?? '', row.field ?? '', side(before), side(after), row.body ?? ''];
+  return [
+    row.createdAt,
+    actorLabel(row),
+    verbLabel(row.verb),
+    thingLabel(row.entityType),
+    row.entityId ?? '',
+    row.field ?? '',
+    side(before),
+    side(after),
+    row.body ?? '',
+  ];
 }

@@ -19,7 +19,8 @@ export type IsoMonth = string;
 export type SharedSpread = 'day' | 'week' | 'month';
 
 export type PriceLineKind = 'per_unit' | 'per_order' | 'per_hour' | 'flat_monthly' | 'monthly_minimum';
-export type LedgerKind = 'per_order' | 'per_hour' | 'flat_monthly' | 'setup' | 'adjustment' | 'minimum_top_up';
+export type LedgerKind =
+  'per_order' | 'per_hour' | 'flat_monthly' | 'setup' | 'adjustment' | 'minimum_top_up';
 export type ChargeKind = 'per_unit' | LedgerKind;
 export type PriceSource = 'build' | 'variant' | 'card' | 'job' | 'none';
 export type Posting = 'program' | 'program_job' | 'build_job' | 'unbilled';

@@ -39,7 +39,10 @@ export function writeSignupDraft(draft: SignupDraft): void {
       window.sessionStorage.removeItem(KEY);
       return;
     }
-    window.sessionStorage.setItem(KEY, JSON.stringify({ name: clean(draft.name), email: clean(draft.email), company: clean(draft.company) }));
+    window.sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ name: clean(draft.name), email: clean(draft.email), company: clean(draft.company) }),
+    );
   } catch {
     // A convenience only. The form works the same without it.
   }

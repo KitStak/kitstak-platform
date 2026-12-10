@@ -27,8 +27,23 @@ import {
 
 export type { Executor } from './programs/executor';
 
-export const RECORD_TYPES = ['core_customer','core_item','crm_deal','crm_account','pm_project','pm_program','pm_task','pm_build','pm_variant','pulse_job','wms_work_order','wms_shipment_order','wms_client','wms_product'] as const;
-export const RECORD_RELATIONS = ['related','belongs_to','bills_to','uses_kit','created_from'] as const;
+export const RECORD_TYPES = [
+  'core_customer',
+  'core_item',
+  'crm_deal',
+  'crm_account',
+  'pm_project',
+  'pm_program',
+  'pm_task',
+  'pm_build',
+  'pm_variant',
+  'pulse_job',
+  'wms_work_order',
+  'wms_shipment_order',
+  'wms_client',
+  'wms_product',
+] as const;
+export const RECORD_RELATIONS = ['related', 'belongs_to', 'bills_to', 'uses_kit', 'created_from'] as const;
 
 export type RecordType = (typeof RECORD_TYPES)[number];
 export type RecordRelation = (typeof RECORD_RELATIONS)[number];
@@ -70,17 +85,21 @@ export const RECORD_LINK_TAKEN_MESSAGES: Readonly<Record<string, string>> = {
   record_links_one_job_per_program: 'This program already bills to a Pulse job. Remove that link first.',
   record_links_one_job_per_build: 'This build already bills to a Pulse job.',
   record_links_one_program_per_job: 'This Pulse job already takes revenue from another program.',
-  record_links_one_kit_per_variant: 'This variant already has a kit of that kind linked. Remove that link first.',
+  record_links_one_kit_per_variant:
+    'This variant already has a kit of that kind linked. Remove that link first.',
 };
 
-export const RECORD_LINKS_UNAVAILABLE_MESSAGE = 'Linking is not ready yet. Ask an admin to update the database.';
+export const RECORD_LINKS_UNAVAILABLE_MESSAGE =
+  'Linking is not ready yet. Ask an admin to update the database.';
 
 const TYPE_SET: ReadonlySet<string> = new Set(RECORD_TYPES);
 const RELATION_SET: ReadonlySet<string> = new Set(RECORD_RELATIONS);
 const MAX_ID_LENGTH = 200;
 
-export const isRecordType = (value: unknown): value is RecordType => typeof value === 'string' && TYPE_SET.has(value);
-export const isRecordRelation = (value: unknown): value is RecordRelation => typeof value === 'string' && RELATION_SET.has(value);
+export const isRecordType = (value: unknown): value is RecordType =>
+  typeof value === 'string' && TYPE_SET.has(value);
+export const isRecordRelation = (value: unknown): value is RecordRelation =>
+  typeof value === 'string' && RELATION_SET.has(value);
 
 const available = ttlCache<boolean>();
 
@@ -90,7 +109,10 @@ export async function recordLinksAvailable(db: Executor): Promise<boolean> {
   if (cached !== undefined) return cached;
   let value = false;
   try {
-    const row = await queryFirst<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`);
+    const row = await queryFirst<{ ok: boolean }>(
+      db,
+      sql`select to_regclass('core.record_links') is not null as ok`,
+    );
     value = row?.ok === true;
   } catch {
     value = false;
@@ -131,7 +153,11 @@ function comparePair(a: RecordRef, b: RecordRef): number {
 }
 
 /** The stored direction of an edge (see the module header). Pure. */
-export function normalizeEdge(from: RecordRef, to: RecordRef, relation: RecordRelation): { from: RecordRef; to: RecordRef } {
+export function normalizeEdge(
+  from: RecordRef,
+  to: RecordRef,
+  relation: RecordRelation,
+): { from: RecordRef; to: RecordRef } {
   if (relation === 'bills_to') {
     return to.type === 'pm_program' || to.type === 'pm_build' ? { from: to, to: from } : { from, to };
   }
@@ -147,7 +173,8 @@ export function normalizeEdge(from: RecordRef, to: RecordRef, relation: RecordRe
 }
 
 function assertRef(ref: RecordRef, side: string): void {
-  if (!ref || !isRecordType(ref.type)) throw new RecordLinkError('INVALID', `That ${side} record type is not supported.`);
+  if (!ref || !isRecordType(ref.type))
+    throw new RecordLinkError('INVALID', `That ${side} record type is not supported.`);
   if (typeof ref.id !== 'string' || ref.id.trim() === '' || ref.id.length > MAX_ID_LENGTH) {
     throw new RecordLinkError('INVALID', `That ${side} record is missing its id.`);
   }
@@ -158,12 +185,22 @@ export function validateEdge(from: RecordRef, to: RecordRef, relation: RecordRel
   assertRef(from, 'first');
   assertRef(to, 'second');
   if (!isRecordRelation(relation)) throw new RecordLinkError('INVALID', 'That link type is not supported.');
-  if (from.type === to.type && from.id === to.id) throw new RecordLinkError('INVALID', 'A record cannot link to itself.');
-  if (relation === 'bills_to' && !((from.type === 'pm_program' || from.type === 'pm_build') && to.type === 'pulse_job')) {
+  if (from.type === to.type && from.id === to.id)
+    throw new RecordLinkError('INVALID', 'A record cannot link to itself.');
+  if (
+    relation === 'bills_to' &&
+    !((from.type === 'pm_program' || from.type === 'pm_build') && to.type === 'pulse_job')
+  ) {
     throw new RecordLinkError('INVALID', 'Only a program or a build can bill to a Pulse job.');
   }
-  if (relation === 'uses_kit' && !(from.type === 'pm_variant' && (to.type === 'core_item' || to.type === 'wms_product'))) {
-    throw new RecordLinkError('INVALID', 'Only a variant can use a kit, and the kit must be an item or a WMS product.');
+  if (
+    relation === 'uses_kit' &&
+    !(from.type === 'pm_variant' && (to.type === 'core_item' || to.type === 'wms_product'))
+  ) {
+    throw new RecordLinkError(
+      'INVALID',
+      'Only a variant can use a kit, and the kit must be an item or a WMS product.',
+    );
   }
 }
 
@@ -190,11 +227,13 @@ const COLUMNS = sql.raw(
 
 function toRow(raw: RawLink): RecordLinkRow {
   let meta: Record<string, unknown> = {};
-  if (raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta)) meta = raw.meta as Record<string, unknown>;
+  if (raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta))
+    meta = raw.meta as Record<string, unknown>;
   else if (typeof raw.meta === 'string') {
     try {
       const parsed: unknown = JSON.parse(raw.meta);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) meta = parsed as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+        meta = parsed as Record<string, unknown>;
     } catch {
       meta = {};
     }
@@ -228,10 +267,12 @@ export async function listRecordLinks(
 ): Promise<RecordLinkRow[]> {
   if (!isUuid(orgId) || !isRecordType(ref?.type) || typeof ref.id !== 'string') return [];
   if (!(await recordLinksAvailable(db))) return [];
-  const relation = opts.relation && isRecordRelation(opts.relation) ? sql` and relation = ${opts.relation}` : sql``;
-  const other = opts.otherType && isRecordType(opts.otherType)
-    ? sql` and ((from_type = ${ref.type} and from_id = ${ref.id} and to_type = ${opts.otherType}) or (to_type = ${ref.type} and to_id = ${ref.id} and from_type = ${opts.otherType}))`
-    : sql``;
+  const relation =
+    opts.relation && isRecordRelation(opts.relation) ? sql` and relation = ${opts.relation}` : sql``;
+  const other =
+    opts.otherType && isRecordType(opts.otherType)
+      ? sql` and ((from_type = ${ref.type} and from_id = ${ref.id} and to_type = ${opts.otherType}) or (to_type = ${ref.type} and to_id = ${ref.id} and from_type = ${opts.otherType}))`
+      : sql``;
   const rows = await queryRows<RawLink>(
     db,
     sql`select ${COLUMNS} from core.record_links
@@ -248,10 +289,13 @@ export async function listRecordLinksMany(
   refs: readonly RecordRef[],
   opts: { relation?: RecordRelation } = {},
 ): Promise<RecordLinkRow[]> {
-  const valid = refs.filter((ref) => ref && isRecordType(ref.type) && typeof ref.id === 'string' && ref.id !== '');
+  const valid = refs.filter(
+    (ref) => ref && isRecordType(ref.type) && typeof ref.id === 'string' && ref.id !== '',
+  );
   if (!isUuid(orgId) || valid.length === 0) return [];
   if (!(await recordLinksAvailable(db))) return [];
-  const relation = opts.relation && isRecordRelation(opts.relation) ? sql` and relation = ${opts.relation}` : sql``;
+  const relation =
+    opts.relation && isRecordRelation(opts.relation) ? sql` and relation = ${opts.relation}` : sql``;
   const any = sql.join(valid.map(touches), sql` or `);
   const rows = await queryRows<RawLink>(
     db,
@@ -285,7 +329,8 @@ export async function linkRecords(db: Executor, input: LinkRecordsInput): Promis
   if (!isRecordRelation(relation)) throw new RecordLinkError('INVALID', 'That link type is not supported.');
   const { from, to } = normalizeEdge(input.from, input.to, relation);
   validateEdge(from, to, relation);
-  if (!(await recordLinksAvailable(db))) throw new RecordLinkError('UNAVAILABLE', RECORD_LINKS_UNAVAILABLE_MESSAGE);
+  if (!(await recordLinksAvailable(db)))
+    throw new RecordLinkError('UNAVAILABLE', RECORD_LINKS_UNAVAILABLE_MESSAGE);
   const title = input.cache?.title?.trim() ? input.cache.title.trim().slice(0, 500) : null;
   const status = input.cache?.status?.trim() ? input.cache.status.trim().slice(0, 120) : null;
   const url = storedLinkPath(input.cache?.url ?? null);
@@ -316,10 +361,12 @@ export async function linkRecords(db: Executor, input: LinkRecordsInput): Promis
     if (error instanceof RecordLinkError) throw error;
     const pg = pgErrorOf(error);
     if (pg?.code === '23505') {
-      const message = (pg.constraint && RECORD_LINK_TAKEN_MESSAGES[pg.constraint]) ?? 'That link already exists.';
+      const message =
+        (pg.constraint && RECORD_LINK_TAKEN_MESSAGES[pg.constraint]) ?? 'That link already exists.';
       throw new RecordLinkError('TAKEN', message);
     }
-    if (pg?.code === '23514' || pg?.code === '22P02') throw new RecordLinkError('INVALID', 'That link is not allowed.');
+    if (pg?.code === '23514' || pg?.code === '22P02')
+      throw new RecordLinkError('INVALID', 'That link is not allowed.');
     throw error;
   }
 }

@@ -1,7 +1,19 @@
 /** 5.4 Money you owe and 5.5 expenses: bills, vendor credits, bill payments, expenses. */
-import { boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
+import { numeric, boolean, date, integer, jsonb, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import type { BillStatus, ExpenseStatus } from '@/lib/ledger-enums';
-import { base, cents, deletedAt, hrs, ledgerSchema, posting, price, qty, src, tstz, version } from './_shared';
+import {
+  base,
+  cents,
+  deletedAt,
+  hrs,
+  ledgerSchema,
+  posting,
+  price,
+  qty,
+  src,
+  tstz,
+  version,
+} from './_shared';
 
 export const bills = ledgerSchema.table('bills', {
   ...base(),
@@ -23,6 +35,9 @@ export const bills = ledgerSchema.table('bills', {
   approvedAt: tstz('approved_at'),
   approvedBy: uuid('approved_by'),
   sentBackNote: text('sent_back_note'),
+  sentBackAt: tstz('sent_back_at'),
+  sentBackBy: uuid('sent_back_by'),
+  autoApproved: boolean('auto_approved').notNull().default(false),
   payOn: date('pay_on'),
   memo: text('memo'),
   agencyWeekStart: date('agency_week_start'),
@@ -52,6 +67,36 @@ export const billLines = ledgerSchema.table('bill_lines', {
   wmsPoLineId: uuid('wms_po_line_id'),
 });
 
+/** 0016: a bill that repeats (rent, software, insurance). Each run makes a draft bill for a person to approve. */
+export const recurringBills = ledgerSchema.table('recurring_bills', {
+  ...base(),
+  vendorId: uuid('vendor_id').notNull(),
+  name: text('name').notNull(),
+  cadence: text('cadence').$type<'weekly' | 'monthly' | 'quarterly'>().notNull(),
+  weekday: smallint('weekday'),
+  dayOfMonth: smallint('day_of_month'),
+  lastDay: boolean('last_day').notNull().default(false),
+  monthOfQuarter: smallint('month_of_quarter'),
+  nextRunDate: date('next_run_date').notNull(),
+  endDate: date('end_date'),
+  termsId: uuid('terms_id'),
+  memo: text('memo'),
+  active: boolean('active').notNull().default(true),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+  isSample: boolean('is_sample').notNull().default(false),
+  ...version(),
+});
+
+export const recurringBillLines = ledgerSchema.table('recurring_bill_lines', {
+  ...base(),
+  recurringBillId: uuid('recurring_bill_id').notNull(),
+  position: integer('position').notNull().default(0),
+  description: text('description').notNull().default(''),
+  accountId: uuid('account_id').notNull(),
+  amountCents: cents('amount_cents').notNull(),
+});
+
 export const billPayments = ledgerSchema.table('bill_payments', {
   ...base(),
   number: text('number'),
@@ -62,6 +107,9 @@ export const billPayments = ledgerSchema.table('bill_payments', {
   reference: text('reference'),
   amountCents: cents('amount_cents').notNull(),
   memo: text('memo'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   ...version(),
   ...src(),
@@ -88,6 +136,9 @@ export const reimbursementPayments = ledgerSchema.table('reimbursement_payments'
   reference: text('reference'),
   amountCents: cents('amount_cents').notNull(),
   memo: text('memo'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   isSample: boolean('is_sample').notNull().default(false),
   createdBy: uuid('created_by'),
@@ -108,8 +159,18 @@ export const expenses = ledgerSchema.table('expenses', {
   approvedAt: tstz('approved_at'),
   approvedBy: uuid('approved_by'),
   rejectedNote: text('rejected_note'),
+  rejectedAt: tstz('rejected_at'),
+  rejectedBy: uuid('rejected_by'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   memo: text('memo'),
   reimbursementPaymentId: uuid('reimbursement_payment_id'),
+  /** Mileage (0015): miles driven, the rate per mile paid, and where the trip went. All or none. */
+  miles: numeric('miles', { precision: 10, scale: 1 }),
+  mileRate: numeric('mile_rate', { precision: 8, scale: 4 }),
+  tripFrom: text('trip_from'),
+  tripTo: text('trip_to'),
   ...posting(),
   ...deletedAt(),
   ...version(),

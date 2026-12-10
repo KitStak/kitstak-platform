@@ -13,11 +13,11 @@ Revenue in Pulse is what the work earned: units done times the price, plus extra
 
 ## The three ways to charge
 
-| Pricing | How revenue is earned |
-| --- | --- |
-| **Price per unit** | Good units times the price in force on the work day. |
-| **One fixed price** | Earned as the units get done: the share of planned units finished so far, times the fixed price. It never earns more than the fixed price. |
-| **Price per labor hour** | Labor hours times the rate you bill for one hour. |
+| Pricing                  | How revenue is earned                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Price per unit**       | Good units times the price in force on the work day.                                                                                       |
+| **One fixed price**      | Earned as the units get done: the share of planned units finished so far, times the fixed price. It never earns more than the fixed price. |
+| **Price per labor hour** | Labor hours times the rate you bill for one hour.                                                                                          |
 
 When a fixed price job is completed, Pulse writes one row, **Fixed price true up**, so the job earns exactly its fixed price. The row changes when the price or the work changes, and is removed if the job is reopened.
 
@@ -33,14 +33,14 @@ Entries from that day on are worked out again. Earlier days keep the old price. 
 
 ## Read Money in
 
-| Part | What it shows |
-| --- | --- |
-| **Revenue earned** | Split into **From the work itself**, **Extra services**, and **Fees, corrections and credits**. |
-| **Approved invoices** | Every approved invoice on the job, added up. A record only. |
-| **Not billed yet** | What the work has earned, less what approved invoices cover. |
-| **Earned by day** | Revenue earned each day. |
-| **Invoices, fees and credits** | The rows below. |
-| **Extra services** | Services done on this job. See [Set up and track extra services](/docs/pulse/extra-services). |
+| Part                           | What it shows                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| **Revenue earned**             | Split into **From the work itself**, **Extra services**, and **Fees, corrections and credits**. |
+| **Approved invoices**          | Every approved invoice on the job, added up. A record only.                                     |
+| **Not billed yet**             | What the work has earned, less what approved invoices cover.                                    |
+| **Earned by day**              | Revenue earned each day.                                                                        |
+| **Invoices, fees and credits** | The rows below.                                                                                 |
+| **Extra services**             | Services done on this job. See [Set up and track extra services](/docs/pulse/extra-services).   |
 
 ## Add invoices, fees and credits
 
@@ -48,12 +48,12 @@ Entries from that day on are worked out again. Earlier days keep the old price. 
 2. Type one row each, or paste rows from a spreadsheet.
 3. Save.
 
-| Kind | What it is |
-| --- | --- |
-| **Invoice** | What you billed. A record only. |
-| **Fee** | Extra money earned, like a rush fee. Adds to revenue. |
-| **Adjustment** | A correction to revenue. |
-| **Credit** | Money given back. It lowers revenue. |
+| Kind           | What it is                                            |
+| -------------- | ----------------------------------------------------- |
+| **Invoice**    | What you billed. A record only.                       |
+| **Fee**        | Extra money earned, like a rush fee. Adds to revenue. |
+| **Adjustment** | A correction to revenue.                              |
+| **Credit**     | Money given back. It lowers revenue.                  |
 
 Each row has a **Date**, **Kind**, **What for**, **Invoice number** and **Amount**. A credit is saved as money given back.
 

@@ -47,7 +47,6 @@ export default function ArticlesPage() {
         />
         <section className={styles.hero} aria-labelledby="articles-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Articles</p>
             <h1 id="articles-heading" className={styles.heroTitle}>
               Run a tighter floor.
             </h1>

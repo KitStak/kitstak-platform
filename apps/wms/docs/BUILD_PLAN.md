@@ -9,9 +9,10 @@ STATIC data paths, and no presentation shims. Every mutation is validated, autho
 audited and reflected in the inventory ledger where it touches stock.
 
 **Execution model.**
+
 1. **FOUNDATION (F0–F8)** lands first, serially, on one branch. It owns every shared file.
 2. **14 MODULE packages (M01–M14)** are then built in parallel with strictly disjoint file
-   ownership. A module may *import* foundation code and may *link* (URL) or *fetch* (HTTP) to
+   ownership. A module may _import_ foundation code and may _link_ (URL) or _fetch_ (HTTP) to
    another module's routes. It may never edit a file it does not own.
 3. Each module loops: build, self-test, then hand off to a harsh critic agent. The critic
    compares against Logiwa side by side per `docs/CRITIC_RUBRIC.md` and the acceptance list
@@ -27,6 +28,7 @@ audited and reflected in the inventory ledger where it touches stock.
 ## 0. Global conventions (binding for foundation and every module)
 
 ### 0.1 Naming and layout
+
 - Route groups: authenticated pages live under `src/app/(app)/`, and every API under `src/app/api/`.
 - Each module owns these four kinds of path:
   - `src/app/(app)/<route>/**`
@@ -36,7 +38,7 @@ audited and reflected in the inventory ledger where it touches stock.
 - Each module also owns:
   - `src/lib/grid-defs/<module-dir>/**`: column and filter field definitions. These are pure TS, imported by both client and server.
   - `tests/unit/<module-id>/**` and `tests/e2e/<module-id>/**`.
-  - Specific *stub files* created by foundation and handed over by name (see 0.6).
+  - Specific _stub files_ created by foundation and handed over by name (see 0.6).
 - IDs: `text` UUID (`crypto.randomUUID()`). Timestamps: ISO-8601 UTC `text`. Money: `real`, rounded to 2 dp at the service boundary. Quantities: `integer` in the **UOM (primary) unit**. Pack quantities are derived through `product_pack_types.uom_qty`.
 - Display formats come from user preferences:
   - Date-time default `M/D/YYYY h:mm:ss A` (Logiwa parity).
@@ -44,6 +46,7 @@ audited and reflected in the inventory ledger where it touches stock.
   - Money is `66.03 USD` in grids and `$66.03` in summary rails.
 
 ### 0.2 API contract
+
 - Every handler is built with `defineRoute()` (foundation, `src/server/api/define-route.ts`). It does all of the following:
   1. Verifies the session against `user_sessions`, so revocation works.
   2. Enforces CSRF on non-GET requests.
@@ -63,6 +66,7 @@ audited and reflected in the inventory ledger where it touches stock.
 - Error codes: `VALIDATION`, `NOT_FOUND`, `FORBIDDEN`, `CONFLICT`, `INVALID_STATE` (status-machine guard), `INSUFFICIENT_STOCK`, `RULE_VIOLATION` (location/LP mixing rules), `DUPLICATE`, `RATE_LIMITED`.
 
 ### 0.3 UX contract (every page, every module)
+
 - **Page structure.**
   - Page header: breadcrumb (derived from nav-config), H1, centered helper text, then primary and secondary CTAs top-right.
   - Route-based tab strip from `src/config/page-tabs.ts`. Each tab is a real route, so deep links work.
@@ -88,6 +92,7 @@ audited and reflected in the inventory ledger where it touches stock.
 - Every status renders with the shared `StatusPill` color maps (0.5).
 
 ### 0.4 Domain invariants (enforced in foundation `src/server/domain/**`; modules must go through these)
+
 1. **Inventory only changes through `ledger.*`.** Every quantity or attribute change writes one or more `inventory_transactions` rows (18 types) and updates `inventory` buckets atomically. On-hand must never go below 0. `allocated` must never exceed on-hand minus damaged.
 2. **Status changes only through `stateMachines.<entity>.transition()`.** Invalid transitions throw `INVALID_STATE` with a human message.
 3. **Writes are logged.** Every create/update/delete on a business entity writes `change_log` rows at field level, as `old --> new` with human-readable labels (beats Logiwa's raw `Logiwa.NameKey.*`).
@@ -102,7 +107,9 @@ audited and reflected in the inventory ledger where it touches stock.
    Every module's e2e suite ends by running it.
 
 ### 0.5 Status pill color maps (`src/lib/status-colors.ts`, foundation)
+
 Use Logiwa's semantics, rendered in the KitStaks palette from DESIGN_SPEC:
+
 - **Shipment order:**
   - Open: green #D3F0E3/#17874D.
   - Ready to Pick and the in-process statuses: blue #D5E5F2/#0D36A3.
@@ -123,38 +130,40 @@ Use Logiwa's semantics, rendered in the KitStaks palette from DESIGN_SPEC:
 - **Integration status:** Successful green, No Data / Error red, Partially Successful amber. Yes/No pills are green/grey; Test env is purple; Active green; Passive/Inactive grey.
 
 ### 0.6 Stub-handoff pattern
+
 Some files must exist for foundation to compile, for example registries that import per-module
 handlers. Foundation creates them as **stubs** that throw `NotImplementedError` or return empty
 results. The UI shows them as "Not configured", never as fake data. Ownership then transfers to
 the named module, which must replace the stub. The stubs are:
 
-| Stub file (created by foundation) | Owner |
-|---|---|
-| `src/server/imports/handlers/{shipment-orders,shipment-orders-update,so-serials}.ts` | M01 |
-| `src/server/imports/handlers/{purchase-orders,po-serials}.ts` | M05 |
-| `src/server/imports/handlers/inventory.ts` | M06 |
-| `src/server/imports/handlers/{count-location,count-sku}.ts` | M07 |
-| `src/server/imports/handlers/work-orders.ts` | M08 |
-| `src/server/imports/handlers/{products,products-update,pack-types,replenishment-levels,sku-allocation,kit-components,listings}.ts` | M09 |
-| `src/server/imports/handlers/{locations,locations-update,product-capacity,product-capacity-update,lp-capacity,lp-capacity-update,lp-numbers}.ts` | M10 |
-| `src/server/imports/handlers/{clients,vas-operations}.ts` | M11 |
-| `src/server/imports/handlers/{users,user-roles,user-warehouses,user-clients}.ts` | M14 |
-| `src/server/domain/task-handlers/count.ts` | M07 |
-| `src/server/domain/task-handlers/replenishment.ts` | M03 |
-| `src/server/domain/task-handlers/kitting.ts` | M08 |
-| `src/server/scheduler/tasks/wave-rules.ts` | M03 |
-| `src/server/scheduler/tasks/channel-methods.ts` | M12 |
-| `src/server/scheduler/tasks/billing-periods.ts` | M11 |
-| `src/server/scheduler/tasks/kit-inventory-recalc.ts` | M08 |
-| `src/server/search/providers/{orders,pos,products,locations,lps,jobs,clients}.ts` | M01, M05, M09, M10, M10, M03, M11 |
-| `src/server/workflows/actions/*.ts` (action executors) | M12 |
-| `src/server/exports/providers/<gridKey>.ts` (per grid; generic fallback until replaced) | owner of that grid |
-| `src/components/products/product-create-drawer.tsx`: Product Category chooser plus the create wizard drawer. The stub links to `/products/new`. Consumed by M01 and M05. | M09 |
-| `src/components/vendors/vendor-drawer.tsx`: create/edit vendor drawer, used by the PO wizard Vendor step | M05 |
-| `src/server/repositories/counts-commands.ts`, exporting `createCountPlanFromWave(tx, ctx, input)`. Consumed by M03 for Cycle Count waves. | M07 |
-| `src/server/repositories/work-orders-commands.ts`, exporting `allocateWorkOrder(tx, ctx, woId)`. Consumed by `/api/ops/jobs` when `operation=work-order`. | M08 |
+| Stub file (created by foundation)                                                                                                                                        | Owner                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `src/server/imports/handlers/{shipment-orders,shipment-orders-update,so-serials}.ts`                                                                                     | M01                               |
+| `src/server/imports/handlers/{purchase-orders,po-serials}.ts`                                                                                                            | M05                               |
+| `src/server/imports/handlers/inventory.ts`                                                                                                                               | M06                               |
+| `src/server/imports/handlers/{count-location,count-sku}.ts`                                                                                                              | M07                               |
+| `src/server/imports/handlers/work-orders.ts`                                                                                                                             | M08                               |
+| `src/server/imports/handlers/{products,products-update,pack-types,replenishment-levels,sku-allocation,kit-components,listings}.ts`                                       | M09                               |
+| `src/server/imports/handlers/{locations,locations-update,product-capacity,product-capacity-update,lp-capacity,lp-capacity-update,lp-numbers}.ts`                         | M10                               |
+| `src/server/imports/handlers/{clients,vas-operations}.ts`                                                                                                                | M11                               |
+| `src/server/imports/handlers/{users,user-roles,user-warehouses,user-clients}.ts`                                                                                         | M14                               |
+| `src/server/domain/task-handlers/count.ts`                                                                                                                               | M07                               |
+| `src/server/domain/task-handlers/replenishment.ts`                                                                                                                       | M03                               |
+| `src/server/domain/task-handlers/kitting.ts`                                                                                                                             | M08                               |
+| `src/server/scheduler/tasks/wave-rules.ts`                                                                                                                               | M03                               |
+| `src/server/scheduler/tasks/channel-methods.ts`                                                                                                                          | M12                               |
+| `src/server/scheduler/tasks/billing-periods.ts`                                                                                                                          | M11                               |
+| `src/server/scheduler/tasks/kit-inventory-recalc.ts`                                                                                                                     | M08                               |
+| `src/server/search/providers/{orders,pos,products,locations,lps,jobs,clients}.ts`                                                                                        | M01, M05, M09, M10, M10, M03, M11 |
+| `src/server/workflows/actions/*.ts` (action executors)                                                                                                                   | M12                               |
+| `src/server/exports/providers/<gridKey>.ts` (per grid; generic fallback until replaced)                                                                                  | owner of that grid                |
+| `src/components/products/product-create-drawer.tsx`: Product Category chooser plus the create wizard drawer. The stub links to `/products/new`. Consumed by M01 and M05. | M09                               |
+| `src/components/vendors/vendor-drawer.tsx`: create/edit vendor drawer, used by the PO wizard Vendor step                                                                 | M05                               |
+| `src/server/repositories/counts-commands.ts`, exporting `createCountPlanFromWave(tx, ctx, input)`. Consumed by M03 for Cycle Count waves.                                | M07                               |
+| `src/server/repositories/work-orders-commands.ts`, exporting `allocateWorkOrder(tx, ctx, woId)`. Consumed by `/api/ops/jobs` when `operation=work-order`.                | M08                               |
 
 **Cross-module rules.**
+
 - A module may **read** any table in its own repositories, but must apply `scopedWhere`.
 - A module may **write** only these:
   1. The tables its domain owns (see the table-ownership matrix in Part C).
@@ -207,6 +216,7 @@ Owned files: `package.json`, `package-lock.json`, `tsconfig.json`, `eslint.confi
 ## F1 — Database schema (exact Drizzle definitions)
 
 Owned files:
+
 - `src/server/db/schema.ts` (re-exports all tables)
 - `src/server/db/columns.ts`
 - `src/server/db/schema/*.ts`: identity, org, catalog, facility, inventory, outbound, shipping, inbound, returns, work, counts, kitting, automation, integrations, billing, platform
@@ -215,76 +225,254 @@ Owned files:
 - `src/server/db/migrate.ts`
 
 ### F1.1 Column helpers — `src/server/db/columns.ts`
+
 ```ts
-import { sql } from "drizzle-orm";
-import { integer, text } from "drizzle-orm/sqlite-core";
-import type { CustomFieldValues } from "@/lib/enums";
+import { sql } from 'drizzle-orm';
+import { integer, text } from 'drizzle-orm/sqlite-core';
+import type { CustomFieldValues } from '@/lib/enums';
 
 export const nowIso = () => new Date().toISOString();
-export const pk = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
-export const bool = (n: string) => integer(n, { mode: "boolean" });
-export const json = <T>(n: string) => text(n, { mode: "json" }).$type<T>();
+export const pk = () =>
+  text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+export const bool = (n: string) => integer(n, { mode: 'boolean' });
+export const json = <T>(n: string) => text(n, { mode: 'json' }).$type<T>();
 /** created/updated stamps + optimistic-concurrency version. Replaces any existing createdAt. */
 export const stamps = () => ({
-  createdAt: text("created_at").notNull().$defaultFn(nowIso),
-  createdBy: text("created_by"),
-  updatedAt: text("updated_at").notNull().$defaultFn(nowIso).$onUpdateFn(nowIso),
-  updatedBy: text("updated_by"),
-  version: integer("version").notNull().default(1),
+  createdAt: text('created_at').notNull().$defaultFn(nowIso),
+  createdBy: text('created_by'),
+  updatedAt: text('updated_at').notNull().$defaultFn(nowIso).$onUpdateFn(nowIso),
+  updatedBy: text('updated_by'),
+  version: integer('version').notNull().default(1),
 });
 export const customFields = () => ({
-  customFields: json<CustomFieldValues>("custom_fields").notNull().default(sql`'{}'`),
+  customFields: json<CustomFieldValues>('custom_fields')
+    .notNull()
+    .default(sql`'{}'`),
 });
 ```
 
 ### F1.2 Shared enums — `src/lib/enums.ts` (safe to import from client and server)
+
 ```ts
-export const SO_STATUSES = ["Open","Ready to Pick","Picking Started","Ready to Pack","Packing Started",
-  "Ready to Sort","Sorting Started","Ready to Load","Loading Started","Ready to Ship","Shipped",
-  "Partially Shipped","Delivered","Cancelled","Shortage","On Hold"] as const;
-export const PRIORITIES = ["None","Low","Medium","High","Urgent"] as const;
-export const SHORT_STATUSES = ["None","Open","Resolved"] as const;
-export const ADDRESS_TYPES = ["Residential","Commercial","Military"] as const;
-export const TAX_TYPES = ["OTHER","VAT","TIN","IOSS","CNPJ/CPF","EORI","GST"] as const;
-export const BILLING_PARTY_TYPES = ["Sender","Recipient","Third Party","Collect","Prepaid"] as const;
-export const EXPORT_REASONS = ["Sale","Gift","Personal Effects","Documents","Sample","Return","Repair","InterCompany","Other"] as const;
-export const INVENTORY_STATUSES = ["Stock","Allocated","Picked","Sorted","Packed","Loaded"] as const;
-export const TXN_TYPES = ["Allocation","Allocation Cancel","Attributes Change","Cancel Receiving","Count",
-  "Disassemble Kit","Inventory Adjustment","Inventory Movement","Kitting","Loading","Packing","Picking",
-  "Receiving","Replenishment","Return Receiving","Shipment","Sorting","Unloading"] as const;
-export const RECEIVING_TYPES = ["Add Inventory","DisassembleKit","Kitting","Product Receive","Purchase Order","Return"] as const;
-export const PO_STATUSES = ["Pending","Started","Receiving","Completed","Cancelled"] as const;
-export const PO_TYPES = ["Purchase Order","Purchase Order- Non Crossdock","Transfer Order","Return Order","Open Order"] as const;
-export const OPERATION_TYPES = ["Picking","Count","Replenishment","Work Order"] as const;
-export const JOB_STATUSES = ["Pending","Started","In Progress","Completed","Cancelled"] as const; // "In Progress" = legacy alias of Started
-export const TASK_TYPES = ["Picking","Packing","Sorting","Loading","Count","Replenishment","Kitting"] as const;
-export const TASK_STATUSES = ["Pending","Started","Completed","Cancelled"] as const;
-export const WAVE_OP_TYPES = ["Picking","AI Job","Cycle Count","Replenishment","Order Merge"] as const;
-export const WAVE_STATUSES = ["Pending","Preparing For Optimization","Optimizing","Optimization Completed","Started","In Progress","Completed","Failed"] as const;
-export const COUNT_PLAN_STATUSES = ["Pending","Ready To Count","Count Started","Count Completed","Inventory Updated","Cancelled"] as const;
-export const COUNT_LINE_STATUSES = [...COUNT_PLAN_STATUSES, "Recount Created"] as const;
-export const WORK_ORDER_STATUSES = ["Open","In Process","Completed","Shortage","Cancelled"] as const;
-export const RETURN_STATUSES = ["Pending","Started","In Transit","Completed","Cancelled"] as const;
-export const SHIPMENT_PLAN_STATUSES = ["Open","In Progress","Loading Started","Loading Completed","Shipped","Cancelled"] as const;
-export const LOCATION_TYPES = ["Racks","Shelves","Bins","Virtual","BusinessStation","Ramps"] as const;
-export const AREA_TYPES = ["Picking","Storage","Receiving","Returns","Packing","Shipment","Kitting","Loading"] as const;
-export const DIMENSION_UNITS = ["Inch","Foot","Centimeter","Meter"] as const;
-export const WEIGHT_UNITS = ["Pound","Ounce","Kilogram","Gram"] as const;
-export const VOLUME_UNITS = ["Cubic Inch","Cubic Meter","Cubic Foot","Liter","Gallon","Cubic Centimeter"] as const;
-export const CURRENCIES = ["AUD","CAD","EUR","INR","IDR","MYR","MXN","MAD","NZD","NGN","PKR","PHP","GBP","SGD","THB","TRY","USD","XOF"] as const;
-export const SCAN_METHODS = ["During Picking","During Packing"] as const;
-export const DATE_FORMATS = ["yyyyMMdd","ddMMyyyy","MMddyyyy","yyyy-MM-dd","yyyy-dd-MM","yyyy/MM/dd","yyyy/dd/MM","yyyy.MM.dd","yyyy.dd.MM"] as const;
-export const LOOKUP_TYPES = ["po_type","so_type","order_merge_rule","work_order_type","damage_reason","pack_type",
-  "product_type","product_group","location_group","location_zone","vas_type","mobile_cart_type",
-  "packing_warning_type","custom_carrier","return_process","adjustment_reason","so_cancel_reason","return_reason"] as const;
-export const CUSTOM_FIELD_SLOTS = ["textBox1","textBox2","textBox3","dropDown1","dropDown2","date1","date2","date3","toggle1","toggle2"] as const;
+export const SO_STATUSES = [
+  'Open',
+  'Ready to Pick',
+  'Picking Started',
+  'Ready to Pack',
+  'Packing Started',
+  'Ready to Sort',
+  'Sorting Started',
+  'Ready to Load',
+  'Loading Started',
+  'Ready to Ship',
+  'Shipped',
+  'Partially Shipped',
+  'Delivered',
+  'Cancelled',
+  'Shortage',
+  'On Hold',
+] as const;
+export const PRIORITIES = ['None', 'Low', 'Medium', 'High', 'Urgent'] as const;
+export const SHORT_STATUSES = ['None', 'Open', 'Resolved'] as const;
+export const ADDRESS_TYPES = ['Residential', 'Commercial', 'Military'] as const;
+export const TAX_TYPES = ['OTHER', 'VAT', 'TIN', 'IOSS', 'CNPJ/CPF', 'EORI', 'GST'] as const;
+export const BILLING_PARTY_TYPES = ['Sender', 'Recipient', 'Third Party', 'Collect', 'Prepaid'] as const;
+export const EXPORT_REASONS = [
+  'Sale',
+  'Gift',
+  'Personal Effects',
+  'Documents',
+  'Sample',
+  'Return',
+  'Repair',
+  'InterCompany',
+  'Other',
+] as const;
+export const INVENTORY_STATUSES = ['Stock', 'Allocated', 'Picked', 'Sorted', 'Packed', 'Loaded'] as const;
+export const TXN_TYPES = [
+  'Allocation',
+  'Allocation Cancel',
+  'Attributes Change',
+  'Cancel Receiving',
+  'Count',
+  'Disassemble Kit',
+  'Inventory Adjustment',
+  'Inventory Movement',
+  'Kitting',
+  'Loading',
+  'Packing',
+  'Picking',
+  'Receiving',
+  'Replenishment',
+  'Return Receiving',
+  'Shipment',
+  'Sorting',
+  'Unloading',
+] as const;
+export const RECEIVING_TYPES = [
+  'Add Inventory',
+  'DisassembleKit',
+  'Kitting',
+  'Product Receive',
+  'Purchase Order',
+  'Return',
+] as const;
+export const PO_STATUSES = ['Pending', 'Started', 'Receiving', 'Completed', 'Cancelled'] as const;
+export const PO_TYPES = [
+  'Purchase Order',
+  'Purchase Order- Non Crossdock',
+  'Transfer Order',
+  'Return Order',
+  'Open Order',
+] as const;
+export const OPERATION_TYPES = ['Picking', 'Count', 'Replenishment', 'Work Order'] as const;
+export const JOB_STATUSES = ['Pending', 'Started', 'In Progress', 'Completed', 'Cancelled'] as const; // "In Progress" = legacy alias of Started
+export const TASK_TYPES = [
+  'Picking',
+  'Packing',
+  'Sorting',
+  'Loading',
+  'Count',
+  'Replenishment',
+  'Kitting',
+] as const;
+export const TASK_STATUSES = ['Pending', 'Started', 'Completed', 'Cancelled'] as const;
+export const WAVE_OP_TYPES = ['Picking', 'AI Job', 'Cycle Count', 'Replenishment', 'Order Merge'] as const;
+export const WAVE_STATUSES = [
+  'Pending',
+  'Preparing For Optimization',
+  'Optimizing',
+  'Optimization Completed',
+  'Started',
+  'In Progress',
+  'Completed',
+  'Failed',
+] as const;
+export const COUNT_PLAN_STATUSES = [
+  'Pending',
+  'Ready To Count',
+  'Count Started',
+  'Count Completed',
+  'Inventory Updated',
+  'Cancelled',
+] as const;
+export const COUNT_LINE_STATUSES = [...COUNT_PLAN_STATUSES, 'Recount Created'] as const;
+export const WORK_ORDER_STATUSES = ['Open', 'In Process', 'Completed', 'Shortage', 'Cancelled'] as const;
+export const RETURN_STATUSES = ['Pending', 'Started', 'In Transit', 'Completed', 'Cancelled'] as const;
+export const SHIPMENT_PLAN_STATUSES = [
+  'Open',
+  'In Progress',
+  'Loading Started',
+  'Loading Completed',
+  'Shipped',
+  'Cancelled',
+] as const;
+export const LOCATION_TYPES = ['Racks', 'Shelves', 'Bins', 'Virtual', 'BusinessStation', 'Ramps'] as const;
+export const AREA_TYPES = [
+  'Picking',
+  'Storage',
+  'Receiving',
+  'Returns',
+  'Packing',
+  'Shipment',
+  'Kitting',
+  'Loading',
+] as const;
+export const DIMENSION_UNITS = ['Inch', 'Foot', 'Centimeter', 'Meter'] as const;
+export const WEIGHT_UNITS = ['Pound', 'Ounce', 'Kilogram', 'Gram'] as const;
+export const VOLUME_UNITS = [
+  'Cubic Inch',
+  'Cubic Meter',
+  'Cubic Foot',
+  'Liter',
+  'Gallon',
+  'Cubic Centimeter',
+] as const;
+export const CURRENCIES = [
+  'AUD',
+  'CAD',
+  'EUR',
+  'INR',
+  'IDR',
+  'MYR',
+  'MXN',
+  'MAD',
+  'NZD',
+  'NGN',
+  'PKR',
+  'PHP',
+  'GBP',
+  'SGD',
+  'THB',
+  'TRY',
+  'USD',
+  'XOF',
+] as const;
+export const SCAN_METHODS = ['During Picking', 'During Packing'] as const;
+export const DATE_FORMATS = [
+  'yyyyMMdd',
+  'ddMMyyyy',
+  'MMddyyyy',
+  'yyyy-MM-dd',
+  'yyyy-dd-MM',
+  'yyyy/MM/dd',
+  'yyyy/dd/MM',
+  'yyyy.MM.dd',
+  'yyyy.dd.MM',
+] as const;
+export const LOOKUP_TYPES = [
+  'po_type',
+  'so_type',
+  'order_merge_rule',
+  'work_order_type',
+  'damage_reason',
+  'pack_type',
+  'product_type',
+  'product_group',
+  'location_group',
+  'location_zone',
+  'vas_type',
+  'mobile_cart_type',
+  'packing_warning_type',
+  'custom_carrier',
+  'return_process',
+  'adjustment_reason',
+  'so_cancel_reason',
+  'return_reason',
+] as const;
+export const CUSTOM_FIELD_SLOTS = [
+  'textBox1',
+  'textBox2',
+  'textBox3',
+  'dropDown1',
+  'dropDown2',
+  'date1',
+  'date2',
+  'date3',
+  'toggle1',
+  'toggle2',
+] as const;
 export type CustomFieldSlot = (typeof CUSTOM_FIELD_SLOTS)[number];
 export type CustomFieldValues = Partial<Record<CustomFieldSlot, string | boolean | null>>;
-export const CUSTOM_FIELD_ENTITIES = ["shipment_order","purchase_order","product","location","work_order",
-  "lp_type","shipment_package","retailer","shipment_plan","client"] as const;
+export const CUSTOM_FIELD_ENTITIES = [
+  'shipment_order',
+  'purchase_order',
+  'product',
+  'location',
+  'work_order',
+  'lp_type',
+  'shipment_package',
+  'retailer',
+  'shipment_plan',
+  'client',
+] as const;
 // Also: BILLING_* enums, CHANNEL_PROVIDERS, CARRIER_PROVIDERS, IMPORT_STATUSES, BG_TASK_STATUSES (mirroring the tables below)
 ```
+
 `src/lib/domain-types.ts` holds the JSON column types:
+
 - `FilterCondition { field; op; value; label }`, using the same op set as the grid grammar.
 - `RuleCondition { field; comparator; value }`.
 - `JobTypeSettings`.
@@ -294,6 +482,7 @@ export const CUSTOM_FIELD_ENTITIES = ["shipment_order","purchase_order","product
 - `AddressValue`.
 
 ### F1.3 Changes to existing tables (additive only)
+
 ```ts
 // users — add
 firstName: text("first_name"), lastName: text("last_name"),
@@ -493,789 +682,2069 @@ outcome: text("outcome", { enum: ["success","failure"] }).notNull().default("suc
 ```
 
 ### F1.4 New tables
+
 ```ts
 /* ---------- identity & access — schema/identity.ts ---------- */
-export const roles = sqliteTable("roles", {
-  id: pk(), key: text("key").notNull(), name: text("name").notNull(), description: text("description"),
-  category: text("category", { enum: ["Operation","Client"] }).notNull().default("Operation"),
-  isSystem: bool("is_system").notNull().default(false),
-  restrictions: json<("carrier_cost"|"carrier_account_data"|"rate_shopping_data")[]>("restrictions").notNull().default(sql`'[]'`),
+export const roles = sqliteTable(
+  'roles',
+  {
+    id: pk(),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    category: text('category', { enum: ['Operation', 'Client'] })
+      .notNull()
+      .default('Operation'),
+    isSystem: bool('is_system').notNull().default(false),
+    restrictions: json<('carrier_cost' | 'carrier_account_data' | 'rate_shopping_data')[]>('restrictions')
+      .notNull()
+      .default(sql`'[]'`),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('roles_key_idx').on(t.key)],
+);
+export const rolePermissions = sqliteTable(
+  'role_permissions',
+  {
+    roleId: text('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+    permission: text('permission').notNull(), // key from PERMISSIONS catalog
+  },
+  (t) => [primaryKey({ columns: [t.roleId, t.permission] })],
+);
+export const userRoles = sqliteTable(
+  'user_roles',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    roleId: text('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.roleId] })],
+);
+export const userWarehouses = sqliteTable(
+  'user_warehouses',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.warehouseId] })],
+);
+export const userClients = sqliteTable(
+  'user_clients',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+);
+export const userSessions = sqliteTable(
+  'user_sessions',
+  {
+    id: pk(), // == JWT jti
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sessionVersion: integer('session_version').notNull(),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+    lastSeenAt: text('last_seen_at'),
+    expiresAt: text('expires_at').notNull(),
+    revokedAt: text('revoked_at'),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+  },
+  (t) => [index('user_sessions_user_idx').on(t.userId)],
+);
+export const passwordResetTokens = sqliteTable('password_reset_tokens', {
+  id: pk(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  usedAt: text('used_at'),
+});
+export const rateLimits = sqliteTable('rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  windowStart: text('window_start').notNull(),
+});
+export const userPrinters = sqliteTable(
+  'user_printers',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    barcodePrinter: text('barcode_printer'),
+    laserPrinter: text('laser_printer'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.warehouseId] })],
+);
+export const userGridPrefs = sqliteTable(
+  'user_grid_prefs',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gridKey: text('grid_key').notNull(),
+    prefs: json<{
+      visible: string[];
+      order: string[];
+      widths: Record<string, number>;
+      density: 'Large' | 'Small';
+      pageSize: number;
+    }>('prefs').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gridKey] })],
+);
+export const savedViews = sqliteTable(
+  'saved_views',
+  {
+    id: pk(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gridKey: text('grid_key').notNull(),
+    name: text('name').notNull(),
+    query: text('query').notNull(), // grid-query string
+    isShared: bool('is_shared').notNull().default(false),
+    isDefault: bool('is_default').notNull().default(false),
+    pinnedFields: json<string[]>('pinned_fields'),
+    ...stamps(),
+  },
+  (t) => [index('saved_views_grid_idx').on(t.gridKey, t.userId)],
+);
+export const companySettings = sqliteTable('company_settings', {
+  id: text('id').primaryKey().default('company'),
+  displayName: text('display_name').notNull(),
+  fullName: text('full_name').notNull(),
+  logoFileId: text('logo_file_id'),
+  defaults: json<{ currency: string; dateFormat: string; weightUnit: string; dimensionUnit: string }>(
+    'defaults',
+  ),
+  passwordPolicy: json<{
+    minLength: number;
+    requireUpper: boolean;
+    requireNumber: boolean;
+    requireSymbol: boolean;
+    maxAgeDays?: number;
+    lockoutThreshold: number;
+    lockoutMinutes: number;
+  }>('password_policy'),
   ...stamps(),
-}, (t) => [uniqueIndex("roles_key_idx").on(t.key)]);
-export const rolePermissions = sqliteTable("role_permissions", {
-  roleId: text("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
-  permission: text("permission").notNull(), // key from PERMISSIONS catalog
-}, (t) => [primaryKey({ columns: [t.roleId, t.permission] })]);
-export const userRoles = sqliteTable("user_roles", {
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  roleId: text("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
-}, (t) => [primaryKey({ columns: [t.userId, t.roleId] })]);
-export const userWarehouses = sqliteTable("user_warehouses", {
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id, { onDelete: "cascade" }),
-}, (t) => [primaryKey({ columns: [t.userId, t.warehouseId] })]);
-export const userClients = sqliteTable("user_clients", {
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
-}, (t) => [primaryKey({ columns: [t.userId, t.clientId] })]);
-export const userSessions = sqliteTable("user_sessions", {
-  id: pk(), // == JWT jti
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  sessionVersion: integer("session_version").notNull(),
-  createdAt: text("created_at").notNull().$defaultFn(nowIso), lastSeenAt: text("last_seen_at"),
-  expiresAt: text("expires_at").notNull(), revokedAt: text("revoked_at"), ip: text("ip"), userAgent: text("user_agent"),
-}, (t) => [index("user_sessions_user_idx").on(t.userId)]);
-export const passwordResetTokens = sqliteTable("password_reset_tokens", {
-  id: pk(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull(), expiresAt: text("expires_at").notNull(), usedAt: text("used_at"),
 });
-export const rateLimits = sqliteTable("rate_limits", {
-  key: text("key").primaryKey(), count: integer("count").notNull(), windowStart: text("window_start").notNull(),
+export const apps = sqliteTable('apps', {
+  key: text('key').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  category: text('category').notNull(),
+  isActive: bool('is_active').notNull().default(false),
+  settings: json<Record<string, unknown>>('settings'),
+  activatedAt: text('activated_at'),
+  activatedBy: text('activated_by'),
 });
-export const userPrinters = sqliteTable("user_printers", {
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  barcodePrinter: text("barcode_printer"), laserPrinter: text("laser_printer"),
-}, (t) => [primaryKey({ columns: [t.userId, t.warehouseId] })]);
-export const userGridPrefs = sqliteTable("user_grid_prefs", {
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  gridKey: text("grid_key").notNull(),
-  prefs: json<{ visible: string[]; order: string[]; widths: Record<string, number>; density: "Large"|"Small"; pageSize: number }>("prefs").notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.gridKey] })]);
-export const savedViews = sqliteTable("saved_views", {
-  id: pk(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  gridKey: text("grid_key").notNull(), name: text("name").notNull(), query: text("query").notNull(), // grid-query string
-  isShared: bool("is_shared").notNull().default(false), isDefault: bool("is_default").notNull().default(false),
-  pinnedFields: json<string[]>("pinned_fields"), ...stamps(),
-}, (t) => [index("saved_views_grid_idx").on(t.gridKey, t.userId)]);
-export const companySettings = sqliteTable("company_settings", {
-  id: text("id").primaryKey().default("company"), displayName: text("display_name").notNull(),
-  fullName: text("full_name").notNull(), logoFileId: text("logo_file_id"),
-  defaults: json<{ currency: string; dateFormat: string; weightUnit: string; dimensionUnit: string }>("defaults"),
-  passwordPolicy: json<{ minLength: number; requireUpper: boolean; requireNumber: boolean; requireSymbol: boolean; maxAgeDays?: number; lockoutThreshold: number; lockoutMinutes: number }>("password_policy"),
-  ...stamps(),
-});
-export const apps = sqliteTable("apps", {
-  key: text("key").primaryKey(), name: text("name").notNull(), description: text("description").notNull(),
-  category: text("category").notNull(), isActive: bool("is_active").notNull().default(false),
-  settings: json<Record<string, unknown>>("settings"), activatedAt: text("activated_at"), activatedBy: text("activated_by"),
-});
-export const notifications = sqliteTable("notifications", {
-  id: pk(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(), // "wave.completed" | "import.failed" | "shortage.created" | ...
-  title: text("title").notNull(), body: text("body"), href: text("href"),
-  severity: text("severity", { enum: ["info","success","warning","error"] }).notNull().default("info"),
-  readAt: text("read_at"), createdAt: text("created_at").notNull().$defaultFn(nowIso),
-}, (t) => [index("notifications_user_idx").on(t.userId, t.readAt)]);
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: pk(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(), // "wave.completed" | "import.failed" | "shortage.created" | ...
+    title: text('title').notNull(),
+    body: text('body'),
+    href: text('href'),
+    severity: text('severity', { enum: ['info', 'success', 'warning', 'error'] })
+      .notNull()
+      .default('info'),
+    readAt: text('read_at'),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.readAt)],
+);
 
 /* ---------- organization — schema/org.ts ---------- */
-export const addresses = sqliteTable("addresses", {
-  id: pk(), ownerType: text("owner_type", { enum: ["client","customer","vendor","retailer","warehouse"] }).notNull(),
-  ownerId: text("owner_id").notNull(), name: text("name"),
-  usageType: text("usage_type", { enum: ["Shipping","Billing","Return"] }).notNull().default("Shipping"),
-  firstName: text("first_name"), lastName: text("last_name"), companyName: text("company_name"),
-  line1: text("line1").notNull(), line2: text("line2"), city: text("city").notNull(), state: text("state"),
-  postalCode: text("postal_code").notNull(), country: text("country").notNull(), phone: text("phone"), email: text("email"),
-  addressType: text("address_type", { enum: ADDRESS_TYPES }),
-  isDefault: bool("is_default").notNull().default(false), isActive: bool("is_active").notNull().default(true), ...stamps(),
-}, (t) => [index("addresses_owner_idx").on(t.ownerType, t.ownerId)]);
-export const customers = sqliteTable("customers", {
-  id: pk(), clientId: text("client_id").notNull().references(() => clients.id),
-  firstName: text("first_name").notNull(), lastName: text("last_name").notNull(),
-  email: text("email").notNull(), phone: text("phone").notNull(), isActive: bool("is_active").notNull().default(true), ...stamps(),
-}, (t) => [index("customers_client_idx").on(t.clientId)]);
-export const vendors = sqliteTable("vendors", {
-  id: pk(), clientId: text("client_id").notNull().references(() => clients.id),
-  displayName: text("display_name").notNull(), vendorName: text("vendor_name").notNull(),
-  useShipAsBilling: bool("use_ship_as_billing").notNull().default(true), isActive: bool("is_active").notNull().default(true), ...stamps(),
-}, (t) => [uniqueIndex("vendors_client_name_idx").on(t.clientId, t.displayName)]);
-export const retailers = sqliteTable("retailers", {
-  id: pk(), name: text("name").notNull(), description: text("description"), businessName: text("business_name"),
-  logoFileId: text("logo_file_id"), isActive: bool("is_active").notNull().default(true),
-  createCaseLabels: bool("create_case_labels").notNull().default(false),
-  caseLabelPrintQty: integer("case_label_print_qty").notNull().default(1), lpLabelPrintQty: integer("lp_label_print_qty").notNull().default(1),
-  ...customFields(), ...stamps(),
-}, (t) => [uniqueIndex("retailers_name_idx").on(t.name)]);
+export const addresses = sqliteTable(
+  'addresses',
+  {
+    id: pk(),
+    ownerType: text('owner_type', {
+      enum: ['client', 'customer', 'vendor', 'retailer', 'warehouse'],
+    }).notNull(),
+    ownerId: text('owner_id').notNull(),
+    name: text('name'),
+    usageType: text('usage_type', { enum: ['Shipping', 'Billing', 'Return'] })
+      .notNull()
+      .default('Shipping'),
+    firstName: text('first_name'),
+    lastName: text('last_name'),
+    companyName: text('company_name'),
+    line1: text('line1').notNull(),
+    line2: text('line2'),
+    city: text('city').notNull(),
+    state: text('state'),
+    postalCode: text('postal_code').notNull(),
+    country: text('country').notNull(),
+    phone: text('phone'),
+    email: text('email'),
+    addressType: text('address_type', { enum: ADDRESS_TYPES }),
+    isDefault: bool('is_default').notNull().default(false),
+    isActive: bool('is_active').notNull().default(true),
+    ...stamps(),
+  },
+  (t) => [index('addresses_owner_idx').on(t.ownerType, t.ownerId)],
+);
+export const customers = sqliteTable(
+  'customers',
+  {
+    id: pk(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone').notNull(),
+    isActive: bool('is_active').notNull().default(true),
+    ...stamps(),
+  },
+  (t) => [index('customers_client_idx').on(t.clientId)],
+);
+export const vendors = sqliteTable(
+  'vendors',
+  {
+    id: pk(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    displayName: text('display_name').notNull(),
+    vendorName: text('vendor_name').notNull(),
+    useShipAsBilling: bool('use_ship_as_billing').notNull().default(true),
+    isActive: bool('is_active').notNull().default(true),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('vendors_client_name_idx').on(t.clientId, t.displayName)],
+);
+export const retailers = sqliteTable(
+  'retailers',
+  {
+    id: pk(),
+    name: text('name').notNull(),
+    description: text('description'),
+    businessName: text('business_name'),
+    logoFileId: text('logo_file_id'),
+    isActive: bool('is_active').notNull().default(true),
+    createCaseLabels: bool('create_case_labels').notNull().default(false),
+    caseLabelPrintQty: integer('case_label_print_qty').notNull().default(1),
+    lpLabelPrintQty: integer('lp_label_print_qty').notNull().default(1),
+    ...customFields(),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('retailers_name_idx').on(t.name)],
+);
 
 /* ---------- platform — schema/platform.ts ---------- */
-export const lookupValues = sqliteTable("lookup_values", {
-  id: pk(), type: text("type", { enum: LOOKUP_TYPES }).notNull(), name: text("name").notNull(), code: text("code"),
-  clientId: text("client_id").references(() => clients.id), warehouseId: text("warehouse_id").references(() => warehouses.id),
-  isActive: bool("is_active").notNull().default(true), sortOrder: integer("sort_order").notNull().default(0),
-  meta: json<Record<string, unknown>>("meta"), // vas_type {calculationType}; mobile_cart_type {levels,columns}; merge rule {criteria}
-  ...stamps(),
-}, (t) => [index("lookup_type_idx").on(t.type), uniqueIndex("lookup_unique_idx").on(t.type, t.name, t.clientId, t.warehouseId)]);
-export const codeSequences = sqliteTable("code_sequences", {
-  key: text("key").notNull(), warehouseId: text("warehouse_id").notNull().default("*"),
-  prefix: text("prefix").notNull(), nextValue: integer("next_value").notNull().default(1), padding: integer("padding").notNull().default(6),
-  autoGenerate: bool("auto_generate").notNull().default(true),
-}, (t) => [primaryKey({ columns: [t.key, t.warehouseId] })]);
-export const changeLog = sqliteTable("change_log", {
-  id: pk(), entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(), entityCode: text("entity_code"),
-  parentEntityType: text("parent_entity_type"), parentEntityId: text("parent_entity_id"), // line-level entries
-  type: text("type", { enum: ["Create","Update","Delete"] }).notNull(),
-  field: text("field"), fieldLabel: text("field_label"), fromValue: text("from_value"), toValue: text("to_value"),
-  message: text("message").notNull(), userId: text("user_id"), source: text("source").notNull(), // email | "Integration" | "Scheduler"
-  at: text("at").notNull().$defaultFn(nowIso),
-}, (t) => [index("change_log_entity_idx").on(t.entityType, t.entityId), index("change_log_at_idx").on(t.at),
-          index("change_log_parent_idx").on(t.parentEntityType, t.parentEntityId)]);
-export const tags = sqliteTable("tags", {
-  id: pk(), name: text("name").notNull(), color: text("color").notNull(),
-  scope: text("scope", { enum: ["shipment_order","purchase_order","return_order","work_order","listing","any"] }).notNull().default("any"),
-  ...stamps(),
-}, (t) => [uniqueIndex("tags_name_scope_idx").on(t.name, t.scope)]);
-export const entityTags = sqliteTable("entity_tags", {
-  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
-  entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(),
-}, (t) => [primaryKey({ columns: [t.tagId, t.entityType, t.entityId] }), index("entity_tags_entity_idx").on(t.entityType, t.entityId)]);
-export const customFieldDefs = sqliteTable("custom_field_defs", {
-  id: pk(), entityType: text("entity_type", { enum: CUSTOM_FIELD_ENTITIES }).notNull(),
-  slot: text("slot", { enum: CUSTOM_FIELD_SLOTS }).notNull(), name: text("name").notNull(),
-  options: json<string[]>("options"), isActive: bool("is_active").notNull().default(true), ...stamps(),
-}, (t) => [uniqueIndex("cfd_slot_idx").on(t.entityType, t.slot)]);
-export const files = sqliteTable("files", {
-  id: pk(), name: text("name").notNull(), mime: text("mime").notNull(), size: integer("size").notNull(),
-  sha256: text("sha256").notNull(), storagePath: text("storage_path").notNull(), // .data/files/<id>
-  ownerEntityType: text("owner_entity_type"), ownerEntityId: text("owner_entity_id"),
-  uploadedBy: text("uploaded_by"), createdAt: text("created_at").notNull().$defaultFn(nowIso), expiresAt: text("expires_at"),
+export const lookupValues = sqliteTable(
+  'lookup_values',
+  {
+    id: pk(),
+    type: text('type', { enum: LOOKUP_TYPES }).notNull(),
+    name: text('name').notNull(),
+    code: text('code'),
+    clientId: text('client_id').references(() => clients.id),
+    warehouseId: text('warehouse_id').references(() => warehouses.id),
+    isActive: bool('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    meta: json<Record<string, unknown>>('meta'), // vas_type {calculationType}; mobile_cart_type {levels,columns}; merge rule {criteria}
+    ...stamps(),
+  },
+  (t) => [
+    index('lookup_type_idx').on(t.type),
+    uniqueIndex('lookup_unique_idx').on(t.type, t.name, t.clientId, t.warehouseId),
+  ],
+);
+export const codeSequences = sqliteTable(
+  'code_sequences',
+  {
+    key: text('key').notNull(),
+    warehouseId: text('warehouse_id').notNull().default('*'),
+    prefix: text('prefix').notNull(),
+    nextValue: integer('next_value').notNull().default(1),
+    padding: integer('padding').notNull().default(6),
+    autoGenerate: bool('auto_generate').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.warehouseId] })],
+);
+export const changeLog = sqliteTable(
+  'change_log',
+  {
+    id: pk(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    entityCode: text('entity_code'),
+    parentEntityType: text('parent_entity_type'),
+    parentEntityId: text('parent_entity_id'), // line-level entries
+    type: text('type', { enum: ['Create', 'Update', 'Delete'] }).notNull(),
+    field: text('field'),
+    fieldLabel: text('field_label'),
+    fromValue: text('from_value'),
+    toValue: text('to_value'),
+    message: text('message').notNull(),
+    userId: text('user_id'),
+    source: text('source').notNull(), // email | "Integration" | "Scheduler"
+    at: text('at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [
+    index('change_log_entity_idx').on(t.entityType, t.entityId),
+    index('change_log_at_idx').on(t.at),
+    index('change_log_parent_idx').on(t.parentEntityType, t.parentEntityId),
+  ],
+);
+export const tags = sqliteTable(
+  'tags',
+  {
+    id: pk(),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    scope: text('scope', {
+      enum: ['shipment_order', 'purchase_order', 'return_order', 'work_order', 'listing', 'any'],
+    })
+      .notNull()
+      .default('any'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('tags_name_scope_idx').on(t.name, t.scope)],
+);
+export const entityTags = sqliteTable(
+  'entity_tags',
+  {
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tagId, t.entityType, t.entityId] }),
+    index('entity_tags_entity_idx').on(t.entityType, t.entityId),
+  ],
+);
+export const customFieldDefs = sqliteTable(
+  'custom_field_defs',
+  {
+    id: pk(),
+    entityType: text('entity_type', { enum: CUSTOM_FIELD_ENTITIES }).notNull(),
+    slot: text('slot', { enum: CUSTOM_FIELD_SLOTS }).notNull(),
+    name: text('name').notNull(),
+    options: json<string[]>('options'),
+    isActive: bool('is_active').notNull().default(true),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('cfd_slot_idx').on(t.entityType, t.slot)],
+);
+export const files = sqliteTable('files', {
+  id: pk(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  sha256: text('sha256').notNull(),
+  storagePath: text('storage_path').notNull(), // .data/files/<id>
+  ownerEntityType: text('owner_entity_type'),
+  ownerEntityId: text('owner_entity_id'),
+  uploadedBy: text('uploaded_by'),
+  createdAt: text('created_at').notNull().$defaultFn(nowIso),
+  expiresAt: text('expires_at'),
 });
-export const attachments = sqliteTable("attachments", {
-  id: pk(), entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(),
-  documentType: text("document_type", { enum: ["GiftNote","PackingInstruction","PackingDocument","Bill of Lading","External","Invoice","Shipment Label","Kitting Document","Other"] }).notNull(),
-  fileId: text("file_id").notNull().references(() => files.id), uploadedBy: text("uploaded_by"),
-  createdAt: text("created_at").notNull().$defaultFn(nowIso),
-}, (t) => [index("attachments_entity_idx").on(t.entityType, t.entityId)]);
-export const entityNotes = sqliteTable("entity_notes", {
-  id: pk(), entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(), body: text("body").notNull(),
-  userId: text("user_id").references(() => users.id), createdAt: text("created_at").notNull().$defaultFn(nowIso),
-}, (t) => [index("entity_notes_entity_idx").on(t.entityType, t.entityId)]);
-export const backgroundTasks = sqliteTable("background_tasks", {
-  id: pk(), kind: text("kind", { enum: ["export","import","bulk","wave","report","print"] }).notNull(),
-  title: text("title").notNull(), gridKey: text("grid_key"), query: text("query"),
-  status: text("status", { enum: ["queued","started","completed","error"] }).notNull().default("queued"),
-  progress: integer("progress").notNull().default(0), rowCount: integer("row_count"), errorMessage: text("error_message"),
-  fileId: text("file_id").references(() => files.id), userId: text("user_id").notNull().references(() => users.id),
-  createdAt: text("created_at").notNull().$defaultFn(nowIso), finishedAt: text("finished_at"),
-}, (t) => [index("bg_tasks_user_idx").on(t.userId, t.createdAt)]);
-export const importBatches = sqliteTable("import_batches", {
-  id: pk(), importKey: text("import_key").notNull(),
-  status: text("status", { enum: ["Processing","Successful","Partially Successful","Failed"] }).notNull(),
-  masterRowCount: integer("master_row_count").notNull().default(0), successCount: integer("success_count").notNull().default(0),
-  errorCount: integer("error_count").notNull().default(0), fileId: text("file_id").notNull().references(() => files.id),
-  errorFileId: text("error_file_id"), uploadedBy: text("uploaded_by").notNull().references(() => users.id),
-  createdAt: text("created_at").notNull().$defaultFn(nowIso), finishedAt: text("finished_at"),
-}, (t) => [index("import_batches_key_idx").on(t.importKey, t.createdAt)]);
-export const importRows = sqliteTable("import_rows", {
-  id: pk(), batchId: text("batch_id").notNull().references(() => importBatches.id, { onDelete: "cascade" }),
-  rowNumber: integer("row_number").notNull(), success: bool("success").notNull(),
-  data: text("data").notNull(), message: text("message"), entityId: text("entity_id"),
-}, (t) => [index("import_rows_batch_idx").on(t.batchId)]);
-export const printoutTemplates = sqliteTable("printout_templates", {
-  id: pk(), typeKey: text("type_key").notNull(), // see F6 print type catalog (25 types)
-  name: text("name").notNull(), description: text("description").notNull(),
-  recordsPerPage: text("records_per_page", { enum: ["Single Record","Multiple Records"] }).notNull(),
-  printMode: text("print_mode", { enum: ["Direct Print","PDF Preview","Report Preview"] }).notNull(),
-  printerType: text("printer_type", { enum: ["Label Printer","Laser Printer"] }).notNull(),
-  baseTemplate: text("base_template").notNull(), // renderer key in src/server/print/templates
-  layout: json<Record<string, unknown>>("layout"), options: json<Record<string, unknown>>("options"),
-  allClients: bool("all_clients").notNull().default(true), isActive: bool("is_active").notNull().default(true),
-  isDefault: bool("is_default").notNull().default(false), ...stamps(),
-}, (t) => [index("printout_type_idx").on(t.typeKey)]);
-export const printoutTemplateClients = sqliteTable("printout_template_clients", {
-  templateId: text("template_id").notNull().references(() => printoutTemplates.id, { onDelete: "cascade" }),
-  clientId: text("client_id").notNull().references(() => clients.id), hasAccess: bool("has_access").notNull().default(true),
-}, (t) => [primaryKey({ columns: [t.templateId, t.clientId] })]);
-export const screenConfigs = sqliteTable("screen_configs", {
-  id: pk(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id), name: text("name").notNull(),
-  operationType: text("operation_type", { enum: ["Receiving"] }).notNull().default("Receiving"), screenName: text("screen_name").notNull(),
-  isActive: bool("is_active").notNull().default(true),
-  conditions: json<{ when: "Operation Starting"; join: "And"|"Or"; clientIds?: string[]; poTypes?: string[]; vendorIds?: string[] }>("conditions"),
-  config: json<{ steps: { key: string; enabled: boolean; required: boolean }[] }>("config"), ...stamps(),
+export const attachments = sqliteTable(
+  'attachments',
+  {
+    id: pk(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    documentType: text('document_type', {
+      enum: [
+        'GiftNote',
+        'PackingInstruction',
+        'PackingDocument',
+        'Bill of Lading',
+        'External',
+        'Invoice',
+        'Shipment Label',
+        'Kitting Document',
+        'Other',
+      ],
+    }).notNull(),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => files.id),
+    uploadedBy: text('uploaded_by'),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('attachments_entity_idx').on(t.entityType, t.entityId)],
+);
+export const entityNotes = sqliteTable(
+  'entity_notes',
+  {
+    id: pk(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    body: text('body').notNull(),
+    userId: text('user_id').references(() => users.id),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('entity_notes_entity_idx').on(t.entityType, t.entityId)],
+);
+export const backgroundTasks = sqliteTable(
+  'background_tasks',
+  {
+    id: pk(),
+    kind: text('kind', { enum: ['export', 'import', 'bulk', 'wave', 'report', 'print'] }).notNull(),
+    title: text('title').notNull(),
+    gridKey: text('grid_key'),
+    query: text('query'),
+    status: text('status', { enum: ['queued', 'started', 'completed', 'error'] })
+      .notNull()
+      .default('queued'),
+    progress: integer('progress').notNull().default(0),
+    rowCount: integer('row_count'),
+    errorMessage: text('error_message'),
+    fileId: text('file_id').references(() => files.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+    finishedAt: text('finished_at'),
+  },
+  (t) => [index('bg_tasks_user_idx').on(t.userId, t.createdAt)],
+);
+export const importBatches = sqliteTable(
+  'import_batches',
+  {
+    id: pk(),
+    importKey: text('import_key').notNull(),
+    status: text('status', {
+      enum: ['Processing', 'Successful', 'Partially Successful', 'Failed'],
+    }).notNull(),
+    masterRowCount: integer('master_row_count').notNull().default(0),
+    successCount: integer('success_count').notNull().default(0),
+    errorCount: integer('error_count').notNull().default(0),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => files.id),
+    errorFileId: text('error_file_id'),
+    uploadedBy: text('uploaded_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: text('created_at').notNull().$defaultFn(nowIso),
+    finishedAt: text('finished_at'),
+  },
+  (t) => [index('import_batches_key_idx').on(t.importKey, t.createdAt)],
+);
+export const importRows = sqliteTable(
+  'import_rows',
+  {
+    id: pk(),
+    batchId: text('batch_id')
+      .notNull()
+      .references(() => importBatches.id, { onDelete: 'cascade' }),
+    rowNumber: integer('row_number').notNull(),
+    success: bool('success').notNull(),
+    data: text('data').notNull(),
+    message: text('message'),
+    entityId: text('entity_id'),
+  },
+  (t) => [index('import_rows_batch_idx').on(t.batchId)],
+);
+export const printoutTemplates = sqliteTable(
+  'printout_templates',
+  {
+    id: pk(),
+    typeKey: text('type_key').notNull(), // see F6 print type catalog (25 types)
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    recordsPerPage: text('records_per_page', { enum: ['Single Record', 'Multiple Records'] }).notNull(),
+    printMode: text('print_mode', { enum: ['Direct Print', 'PDF Preview', 'Report Preview'] }).notNull(),
+    printerType: text('printer_type', { enum: ['Label Printer', 'Laser Printer'] }).notNull(),
+    baseTemplate: text('base_template').notNull(), // renderer key in src/server/print/templates
+    layout: json<Record<string, unknown>>('layout'),
+    options: json<Record<string, unknown>>('options'),
+    allClients: bool('all_clients').notNull().default(true),
+    isActive: bool('is_active').notNull().default(true),
+    isDefault: bool('is_default').notNull().default(false),
+    ...stamps(),
+  },
+  (t) => [index('printout_type_idx').on(t.typeKey)],
+);
+export const printoutTemplateClients = sqliteTable(
+  'printout_template_clients',
+  {
+    templateId: text('template_id')
+      .notNull()
+      .references(() => printoutTemplates.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    hasAccess: bool('has_access').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.templateId, t.clientId] })],
+);
+export const screenConfigs = sqliteTable('screen_configs', {
+  id: pk(),
+  warehouseId: text('warehouse_id')
+    .notNull()
+    .references(() => warehouses.id),
+  name: text('name').notNull(),
+  operationType: text('operation_type', { enum: ['Receiving'] })
+    .notNull()
+    .default('Receiving'),
+  screenName: text('screen_name').notNull(),
+  isActive: bool('is_active').notNull().default(true),
+  conditions: json<{
+    when: 'Operation Starting';
+    join: 'And' | 'Or';
+    clientIds?: string[];
+    poTypes?: string[];
+    vendorIds?: string[];
+  }>('conditions'),
+  config: json<{ steps: { key: string; enabled: boolean; required: boolean }[] }>('config'),
+  ...stamps(),
 });
 
 /* ---------- catalog — schema/catalog.ts ---------- */
-export const productPackTypes = sqliteTable("product_pack_types", {
-  id: pk(), productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  packType: text("pack_type").notNull(), // lookup pack_type name
-  kind: text("kind", { enum: ["Primary","Hierarchical","Irregular"] }).notNull(),
-  parentPackTypeId: text("parent_pack_type_id"), childQty: integer("child_qty"), uomQty: integer("uom_qty").notNull().default(1),
-  dimensionUnit: text("dimension_unit").notNull().default("Inch"),
-  length: real("length").notNull().default(0), width: real("width").notNull().default(0), height: real("height").notNull().default(0),
-  volumeUnit: text("volume_unit").notNull().default("Cubic Inch"), volume: real("volume").notNull().default(0),
-  weightUnit: text("weight_unit").notNull().default("Pound"), weight: real("weight").notNull().default(0),
-  useShipPackageId: text("use_ship_package_id"), useOwnBox: bool("use_own_box").notNull().default(false),
-  usePrimaryBarcodes: bool("use_primary_barcodes").notNull().default(false), ...stamps(),
-}, (t) => [uniqueIndex("ppt_product_pack_idx").on(t.productId, t.packType)]);
-export const productBarcodes = sqliteTable("product_barcodes", {
-  id: pk(), productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  packTypeId: text("pack_type_id").notNull().references(() => productPackTypes.id, { onDelete: "cascade" }),
-  barcode: text("barcode").notNull(),
-}, (t) => [index("product_barcodes_code_idx").on(t.barcode)]);
-export const kitComponents = sqliteTable("kit_components", {
-  id: pk(), kitProductId: text("kit_product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  componentProductId: text("component_product_id").notNull().references(() => products.id),
-  quantity: integer("quantity").notNull(), packType: text("pack_type").notNull().default("Each"),
-}, (t) => [uniqueIndex("kit_component_idx").on(t.kitProductId, t.componentProductId)]);
-export const productReplenishmentLevels = sqliteTable("product_replenishment_levels", {
-  productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  minLevel: integer("min_level").notNull(), maxLevel: integer("max_level").notNull(),
-}, (t) => [primaryKey({ columns: [t.productId, t.warehouseId] })]);
-export const productChannelAllocations = sqliteTable("product_channel_allocations", {
-  id: pk(), productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  channelConnectionId: text("channel_connection_id").notNull().references(() => channelConnections.id),
-  warehouseId: text("warehouse_id").references(() => warehouses.id),
-  staticQty: integer("static_qty"), reserveQty: integer("reserve_qty"), allocationPct: real("allocation_pct"),
-  syncedQty: integer("synced_qty").notNull().default(0),
+export const productPackTypes = sqliteTable(
+  'product_pack_types',
+  {
+    id: pk(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    packType: text('pack_type').notNull(), // lookup pack_type name
+    kind: text('kind', { enum: ['Primary', 'Hierarchical', 'Irregular'] }).notNull(),
+    parentPackTypeId: text('parent_pack_type_id'),
+    childQty: integer('child_qty'),
+    uomQty: integer('uom_qty').notNull().default(1),
+    dimensionUnit: text('dimension_unit').notNull().default('Inch'),
+    length: real('length').notNull().default(0),
+    width: real('width').notNull().default(0),
+    height: real('height').notNull().default(0),
+    volumeUnit: text('volume_unit').notNull().default('Cubic Inch'),
+    volume: real('volume').notNull().default(0),
+    weightUnit: text('weight_unit').notNull().default('Pound'),
+    weight: real('weight').notNull().default(0),
+    useShipPackageId: text('use_ship_package_id'),
+    useOwnBox: bool('use_own_box').notNull().default(false),
+    usePrimaryBarcodes: bool('use_primary_barcodes').notNull().default(false),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('ppt_product_pack_idx').on(t.productId, t.packType)],
+);
+export const productBarcodes = sqliteTable(
+  'product_barcodes',
+  {
+    id: pk(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    packTypeId: text('pack_type_id')
+      .notNull()
+      .references(() => productPackTypes.id, { onDelete: 'cascade' }),
+    barcode: text('barcode').notNull(),
+  },
+  (t) => [index('product_barcodes_code_idx').on(t.barcode)],
+);
+export const kitComponents = sqliteTable(
+  'kit_components',
+  {
+    id: pk(),
+    kitProductId: text('kit_product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    componentProductId: text('component_product_id')
+      .notNull()
+      .references(() => products.id),
+    quantity: integer('quantity').notNull(),
+    packType: text('pack_type').notNull().default('Each'),
+  },
+  (t) => [uniqueIndex('kit_component_idx').on(t.kitProductId, t.componentProductId)],
+);
+export const productReplenishmentLevels = sqliteTable(
+  'product_replenishment_levels',
+  {
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    minLevel: integer('min_level').notNull(),
+    maxLevel: integer('max_level').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.warehouseId] })],
+);
+export const productChannelAllocations = sqliteTable('product_channel_allocations', {
+  id: pk(),
+  productId: text('product_id')
+    .notNull()
+    .references(() => products.id, { onDelete: 'cascade' }),
+  channelConnectionId: text('channel_connection_id')
+    .notNull()
+    .references(() => channelConnections.id),
+  warehouseId: text('warehouse_id').references(() => warehouses.id),
+  staticQty: integer('static_qty'),
+  reserveQty: integer('reserve_qty'),
+  allocationPct: real('allocation_pct'),
+  syncedQty: integer('synced_qty').notNull().default(0),
 });
-export const productListings = sqliteTable("product_listings", {
-  id: pk(), channelConnectionId: text("channel_connection_id").notNull().references(() => channelConnections.id),
-  clientId: text("client_id").notNull().references(() => clients.id), productId: text("product_id").references(() => products.id),
-  sellerSku: text("seller_sku").notNull(), channelProductId: text("channel_product_id").notNull(),
-  name: text("name").notNull(), description: text("description"), storePrice: real("store_price"), imageUrl: text("image_url"),
-  neverSync: bool("never_sync").notNull().default(false), linkedAt: text("linked_at"), lastSyncedQty: integer("last_synced_qty"),
-  ...stamps(),
-}, (t) => [uniqueIndex("listing_unique_idx").on(t.channelConnectionId, t.channelProductId), index("listing_product_idx").on(t.productId)]);
-export const serialNumbers = sqliteTable("serial_numbers", {
-  id: pk(), productId: text("product_id").notNull().references(() => products.id),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  primarySerial: text("primary_serial").notNull(), secondarySerial: text("secondary_serial"),
-  status: text("status", { enum: ["Received","Picked","Shipped","Receipt Cancelled","Shipment Order Cancelled","Updated"] }).notNull(),
-  inventoryId: text("inventory_id"), receiptId: text("receipt_id"), orderLineId: text("order_line_id"), shipmentId: text("shipment_id"),
-  entryAt: text("entry_at").notNull().$defaultFn(nowIso), ...stamps(),
-}, (t) => [uniqueIndex("serial_unique_idx").on(t.productId, t.primarySerial)]);
-export const serialTransactions = sqliteTable("serial_transactions", {
-  id: pk(), serialId: text("serial_id").notNull().references(() => serialNumbers.id),
-  inventoryTransactionId: text("inventory_transaction_id").notNull(), type: text("type", { enum: TXN_TYPES }).notNull(),
-  status: text("status").notNull(), at: text("at").notNull().$defaultFn(nowIso),
+export const productListings = sqliteTable(
+  'product_listings',
+  {
+    id: pk(),
+    channelConnectionId: text('channel_connection_id')
+      .notNull()
+      .references(() => channelConnections.id),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    productId: text('product_id').references(() => products.id),
+    sellerSku: text('seller_sku').notNull(),
+    channelProductId: text('channel_product_id').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    storePrice: real('store_price'),
+    imageUrl: text('image_url'),
+    neverSync: bool('never_sync').notNull().default(false),
+    linkedAt: text('linked_at'),
+    lastSyncedQty: integer('last_synced_qty'),
+    ...stamps(),
+  },
+  (t) => [
+    uniqueIndex('listing_unique_idx').on(t.channelConnectionId, t.channelProductId),
+    index('listing_product_idx').on(t.productId),
+  ],
+);
+export const serialNumbers = sqliteTable(
+  'serial_numbers',
+  {
+    id: pk(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    primarySerial: text('primary_serial').notNull(),
+    secondarySerial: text('secondary_serial'),
+    status: text('status', {
+      enum: ['Received', 'Picked', 'Shipped', 'Receipt Cancelled', 'Shipment Order Cancelled', 'Updated'],
+    }).notNull(),
+    inventoryId: text('inventory_id'),
+    receiptId: text('receipt_id'),
+    orderLineId: text('order_line_id'),
+    shipmentId: text('shipment_id'),
+    entryAt: text('entry_at').notNull().$defaultFn(nowIso),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('serial_unique_idx').on(t.productId, t.primarySerial)],
+);
+export const serialTransactions = sqliteTable('serial_transactions', {
+  id: pk(),
+  serialId: text('serial_id')
+    .notNull()
+    .references(() => serialNumbers.id),
+  inventoryTransactionId: text('inventory_transaction_id').notNull(),
+  type: text('type', { enum: TXN_TYPES }).notNull(),
+  status: text('status').notNull(),
+  at: text('at').notNull().$defaultFn(nowIso),
 });
 
 /* ---------- facility — schema/facility.ts ---------- */
-export const locationProductCapacity = sqliteTable("location_product_capacity", {
-  id: pk(), locationId: text("location_id").notNull().references(() => locations.id, { onDelete: "cascade" }),
-  clientId: text("client_id").notNull().references(() => clients.id), productId: text("product_id").notNull().references(() => products.id),
-  packType: text("pack_type").notNull(), minQty: integer("min_qty").notNull().default(0), maxQty: integer("max_qty").notNull().default(0),
-}, (t) => [uniqueIndex("lpc_idx").on(t.locationId, t.productId, t.packType)]);
-export const locationLpCapacity = sqliteTable("location_lp_capacity", {
-  id: pk(), locationId: text("location_id").notNull().references(() => locations.id, { onDelete: "cascade" }),
-  lpTypeId: text("lp_type_id").notNull().references(() => lpTypes.id), minQty: integer("min_qty").notNull().default(0),
-  maxQty: integer("max_qty").notNull().default(0), clientId: text("client_id"), productId: text("product_id"),
+export const locationProductCapacity = sqliteTable(
+  'location_product_capacity',
+  {
+    id: pk(),
+    locationId: text('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    packType: text('pack_type').notNull(),
+    minQty: integer('min_qty').notNull().default(0),
+    maxQty: integer('max_qty').notNull().default(0),
+  },
+  (t) => [uniqueIndex('lpc_idx').on(t.locationId, t.productId, t.packType)],
+);
+export const locationLpCapacity = sqliteTable('location_lp_capacity', {
+  id: pk(),
+  locationId: text('location_id')
+    .notNull()
+    .references(() => locations.id, { onDelete: 'cascade' }),
+  lpTypeId: text('lp_type_id')
+    .notNull()
+    .references(() => lpTypes.id),
+  minQty: integer('min_qty').notNull().default(0),
+  maxQty: integer('max_qty').notNull().default(0),
+  clientId: text('client_id'),
+  productId: text('product_id'),
 });
-export const lpTypes = sqliteTable("lp_types", {
-  id: pk(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id), code: text("code").notNull(),
-  description: text("description"), numberPrefix: text("number_prefix").notNull(), numberLength: integer("number_length").notNull(),
-  length: real("length").notNull().default(0), width: real("width").notNull().default(0), height: real("height").notNull().default(0),
-  dimensionUnit: text("dimension_unit").notNull().default("Inch"), weightUnit: text("weight_unit").notNull().default("Ounce"),
-  volumeUnit: text("volume_unit").notNull().default("Cubic Inch"), emptyWeight: real("empty_weight").notNull().default(0),
-  maxWeight: real("max_weight").notNull().default(0), maxVolume: real("max_volume").notNull().default(0),
-  onlyOneExpiry: bool("only_one_expiry").notNull().default(false), onlyOneProductionDate: bool("only_one_production_date").notNull().default(false),
-  onlyOneLot: bool("only_one_lot").notNull().default(false), onlyOneSku: bool("only_one_sku").notNull().default(false),
-  onlyOneClient: bool("only_one_client").notNull().default(false), onlyOneOrder: bool("only_one_order").notNull().default(false),
-  onlyOneJob: bool("only_one_job").notNull().default(false), suitableForParentLp: bool("suitable_for_parent_lp").notNull().default(false),
-  useForAiJob: bool("use_for_ai_job").notNull().default(false), nextSequence: integer("next_sequence").notNull().default(1),
-  ...customFields(), ...stamps(),
-}, (t) => [uniqueIndex("lp_types_code_idx").on(t.warehouseId, t.code)]);
-export const licensePlates = sqliteTable("license_plates", {
-  id: pk(), number: text("number").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  lpTypeId: text("lp_type_id").notNull().references(() => lpTypes.id), locationId: text("location_id").references(() => locations.id),
-  parentLpId: text("parent_lp_id"), originalNumber: text("original_number"), alternateBarcode: text("alternate_barcode"),
-  isSscc18: bool("is_sscc18").notNull().default(false), clientId: text("client_id").references(() => clients.id),
-  length: real("length").notNull().default(0), width: real("width").notNull().default(0), height: real("height").notNull().default(0),
-  weight: real("weight").notNull().default(0), actualVolume: real("actual_volume").notNull().default(0),
-  status: text("status", { enum: ["Empty","Occupied","Shipped","Removed"] }).notNull().default("Empty"),
-  labelPrintedAt: text("label_printed_at"), ...stamps(),
-}, (t) => [uniqueIndex("lp_number_idx").on(t.warehouseId, t.number)]);
-export const mobileCarts = sqliteTable("mobile_carts", {
-  id: pk(), code: text("code").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  description: text("description"), cartTypeId: text("cart_type_id").notNull(), // lookup mobile_cart_type
-  levels: integer("levels").notNull(), columns: integer("columns").notNull(),
-  operationType: text("operation_type", { enum: ["Picking","Replenishment"] }).notNull().default("Picking"),
-  allowMultipleJob: bool("allow_multiple_job").notNull().default(false), isDynamic: bool("is_dynamic").notNull().default(false),
-  status: text("status", { enum: ["Available","Occupied"] }).notNull().default("Available"),
-  currentJobId: text("current_job_id"), ...stamps(),
-}, (t) => [uniqueIndex("mobile_cart_code_idx").on(t.warehouseId, t.code)]);
-export const mobileCartCells = sqliteTable("mobile_cart_cells", {
-  id: pk(), cartId: text("cart_id").notNull().references(() => mobileCarts.id, { onDelete: "cascade" }),
-  level: integer("level").notNull(), column: integer("column").notNull(), barcode: text("barcode").notNull(),
-  orderId: text("order_id"),
-}, (t) => [uniqueIndex("cart_cell_idx").on(t.cartId, t.level, t.column)]);
-export const shipmentPackages = sqliteTable("shipment_packages", {
-  id: pk(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id), code: text("code").notNull(),
-  description: text("description"), weightUnit: text("weight_unit").notNull().default("Pound"),
-  emptyWeight: real("empty_weight").notNull().default(0), maxWeight: real("max_weight"),
-  dimensionUnit: text("dimension_unit").notNull().default("Inch"), length: real("length").notNull(), width: real("width").notNull(),
-  height: real("height").notNull(), volumeUnit: text("volume_unit").notNull().default("Cubic Inch"), maxVolume: real("max_volume"),
-  currency: text("currency").notNull().default("USD"), purchasePrice: real("purchase_price").notNull().default(0),
-  isActive: bool("is_active").notNull().default(true), allClients: bool("all_clients").notNull().default(true),
-  trackInventory: bool("track_inventory").notNull().default(false), inventoryClientId: text("inventory_client_id"),
-  inventoryProductId: text("inventory_product_id"),
-  reductionRule: text("reduction_rule", { enum: ["Packing Station","Specific Location","Any Location"] }),
-  reductionLocationId: text("reduction_location_id"), ...customFields(), ...stamps(),
-}, (t) => [uniqueIndex("ship_pkg_code_idx").on(t.warehouseId, t.code)]);
-export const shipmentPackageClients = sqliteTable("shipment_package_clients", {
-  packageId: text("package_id").notNull().references(() => shipmentPackages.id, { onDelete: "cascade" }),
-  clientId: text("client_id").notNull().references(() => clients.id), hasAccess: bool("has_access").notNull().default(true),
-}, (t) => [primaryKey({ columns: [t.packageId, t.clientId] })]);
+export const lpTypes = sqliteTable(
+  'lp_types',
+  {
+    id: pk(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    code: text('code').notNull(),
+    description: text('description'),
+    numberPrefix: text('number_prefix').notNull(),
+    numberLength: integer('number_length').notNull(),
+    length: real('length').notNull().default(0),
+    width: real('width').notNull().default(0),
+    height: real('height').notNull().default(0),
+    dimensionUnit: text('dimension_unit').notNull().default('Inch'),
+    weightUnit: text('weight_unit').notNull().default('Ounce'),
+    volumeUnit: text('volume_unit').notNull().default('Cubic Inch'),
+    emptyWeight: real('empty_weight').notNull().default(0),
+    maxWeight: real('max_weight').notNull().default(0),
+    maxVolume: real('max_volume').notNull().default(0),
+    onlyOneExpiry: bool('only_one_expiry').notNull().default(false),
+    onlyOneProductionDate: bool('only_one_production_date').notNull().default(false),
+    onlyOneLot: bool('only_one_lot').notNull().default(false),
+    onlyOneSku: bool('only_one_sku').notNull().default(false),
+    onlyOneClient: bool('only_one_client').notNull().default(false),
+    onlyOneOrder: bool('only_one_order').notNull().default(false),
+    onlyOneJob: bool('only_one_job').notNull().default(false),
+    suitableForParentLp: bool('suitable_for_parent_lp').notNull().default(false),
+    useForAiJob: bool('use_for_ai_job').notNull().default(false),
+    nextSequence: integer('next_sequence').notNull().default(1),
+    ...customFields(),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('lp_types_code_idx').on(t.warehouseId, t.code)],
+);
+export const licensePlates = sqliteTable(
+  'license_plates',
+  {
+    id: pk(),
+    number: text('number').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    lpTypeId: text('lp_type_id')
+      .notNull()
+      .references(() => lpTypes.id),
+    locationId: text('location_id').references(() => locations.id),
+    parentLpId: text('parent_lp_id'),
+    originalNumber: text('original_number'),
+    alternateBarcode: text('alternate_barcode'),
+    isSscc18: bool('is_sscc18').notNull().default(false),
+    clientId: text('client_id').references(() => clients.id),
+    length: real('length').notNull().default(0),
+    width: real('width').notNull().default(0),
+    height: real('height').notNull().default(0),
+    weight: real('weight').notNull().default(0),
+    actualVolume: real('actual_volume').notNull().default(0),
+    status: text('status', { enum: ['Empty', 'Occupied', 'Shipped', 'Removed'] })
+      .notNull()
+      .default('Empty'),
+    labelPrintedAt: text('label_printed_at'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('lp_number_idx').on(t.warehouseId, t.number)],
+);
+export const mobileCarts = sqliteTable(
+  'mobile_carts',
+  {
+    id: pk(),
+    code: text('code').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    description: text('description'),
+    cartTypeId: text('cart_type_id').notNull(), // lookup mobile_cart_type
+    levels: integer('levels').notNull(),
+    columns: integer('columns').notNull(),
+    operationType: text('operation_type', { enum: ['Picking', 'Replenishment'] })
+      .notNull()
+      .default('Picking'),
+    allowMultipleJob: bool('allow_multiple_job').notNull().default(false),
+    isDynamic: bool('is_dynamic').notNull().default(false),
+    status: text('status', { enum: ['Available', 'Occupied'] })
+      .notNull()
+      .default('Available'),
+    currentJobId: text('current_job_id'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('mobile_cart_code_idx').on(t.warehouseId, t.code)],
+);
+export const mobileCartCells = sqliteTable(
+  'mobile_cart_cells',
+  {
+    id: pk(),
+    cartId: text('cart_id')
+      .notNull()
+      .references(() => mobileCarts.id, { onDelete: 'cascade' }),
+    level: integer('level').notNull(),
+    column: integer('column').notNull(),
+    barcode: text('barcode').notNull(),
+    orderId: text('order_id'),
+  },
+  (t) => [uniqueIndex('cart_cell_idx').on(t.cartId, t.level, t.column)],
+);
+export const shipmentPackages = sqliteTable(
+  'shipment_packages',
+  {
+    id: pk(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    code: text('code').notNull(),
+    description: text('description'),
+    weightUnit: text('weight_unit').notNull().default('Pound'),
+    emptyWeight: real('empty_weight').notNull().default(0),
+    maxWeight: real('max_weight'),
+    dimensionUnit: text('dimension_unit').notNull().default('Inch'),
+    length: real('length').notNull(),
+    width: real('width').notNull(),
+    height: real('height').notNull(),
+    volumeUnit: text('volume_unit').notNull().default('Cubic Inch'),
+    maxVolume: real('max_volume'),
+    currency: text('currency').notNull().default('USD'),
+    purchasePrice: real('purchase_price').notNull().default(0),
+    isActive: bool('is_active').notNull().default(true),
+    allClients: bool('all_clients').notNull().default(true),
+    trackInventory: bool('track_inventory').notNull().default(false),
+    inventoryClientId: text('inventory_client_id'),
+    inventoryProductId: text('inventory_product_id'),
+    reductionRule: text('reduction_rule', { enum: ['Packing Station', 'Specific Location', 'Any Location'] }),
+    reductionLocationId: text('reduction_location_id'),
+    ...customFields(),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('ship_pkg_code_idx').on(t.warehouseId, t.code)],
+);
+export const shipmentPackageClients = sqliteTable(
+  'shipment_package_clients',
+  {
+    packageId: text('package_id')
+      .notNull()
+      .references(() => shipmentPackages.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    hasAccess: bool('has_access').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.packageId, t.clientId] })],
+);
 
 /* ---------- inventory ledger — schema/inventory.ts ---------- */
-export const inventoryTransactions = sqliteTable("inventory_transactions", {
-  id: pk(), seq: integer("seq").notNull(), // monotonic, stable ordering
-  type: text("type", { enum: TXN_TYPES }).notNull(),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(), productId: text("product_id").notNull(),
-  fromInventoryId: text("from_inventory_id"), toInventoryId: text("to_inventory_id"),
-  fromLocationId: text("from_location_id"), toLocationId: text("to_location_id"),
-  fromLpId: text("from_lp_id"), toLpId: text("to_lp_id"), fromParentLpId: text("from_parent_lp_id"), toParentLpId: text("to_parent_lp_id"),
-  fromStatus: text("from_status"), toStatus: text("to_status"), fromPackType: text("from_pack_type"), toPackType: text("to_pack_type"),
-  fromLot: text("from_lot"), toLot: text("to_lot"), fromExpiry: text("from_expiry"), toExpiry: text("to_expiry"),
-  fromProductionDate: text("from_production_date"), toProductionDate: text("to_production_date"),
-  fromDamageReason: text("from_damage_reason"), toDamageReason: text("to_damage_reason"),
-  uomQty: integer("uom_qty").notNull(), packQty: integer("pack_qty").notNull(), // signed for adjust/count deltas
-  adjustmentReasonId: text("adjustment_reason_id"),
-  orderId: text("order_id"), orderLineId: text("order_line_id"), purchaseOrderId: text("purchase_order_id"),
-  receiptId: text("receipt_id"), workOrderId: text("work_order_id"), countPlanId: text("count_plan_id"),
-  returnOrderId: text("return_order_id"), jobId: text("job_id"), taskId: text("task_id"), shipmentId: text("shipment_id"),
-  algorithmName: text("algorithm_name"), algorithmRuleName: text("algorithm_rule_name"),
-  note: text("note"), userId: text("user_id"), source: text("source").notNull(), at: text("at").notNull().$defaultFn(nowIso),
-}, (t) => [index("itx_product_idx").on(t.productId, t.at), index("itx_type_idx").on(t.type, t.at),
-          index("itx_order_idx").on(t.orderId), index("itx_wh_idx").on(t.warehouseId, t.at), uniqueIndex("itx_seq_idx").on(t.seq)]);
-export const inventoryAllocations = sqliteTable("inventory_allocations", {
-  id: pk(), inventoryId: text("inventory_id").notNull().references(() => inventory.id),
-  orderId: text("order_id"), orderLineId: text("order_line_id"), workOrderId: text("work_order_id"),
-  workOrderComponentId: text("work_order_component_id"), jobId: text("job_id"), taskId: text("task_id"),
-  qty: integer("qty").notNull(),
-  status: text("status", { enum: ["Allocated","Picked","Sorted","Packed","Loaded","Shipped","Cancelled"] }).notNull().default("Allocated"),
-  algorithmId: text("algorithm_id"), ruleName: text("rule_name"), waveId: text("wave_id"), ...stamps(),
-}, (t) => [index("alloc_order_idx").on(t.orderId), index("alloc_inv_idx").on(t.inventoryId), index("alloc_job_idx").on(t.jobId)]);
-export const inventorySnapshots = sqliteTable("inventory_snapshots", {
-  id: pk(), snapshotAt: text("snapshot_at").notNull(), warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  productId: text("product_id").notNull(), locationId: text("location_id").notNull(), lpId: text("lp_id"), parentLpId: text("parent_lp_id"),
-  lotNumber: text("lot_number"), expiryDate: text("expiry_date"), productionDate: text("production_date"), damageReason: text("damage_reason"),
-  status: text("status").notNull(), packType: text("pack_type").notNull(), uomQty: integer("uom_qty").notNull(), packQty: integer("pack_qty").notNull(),
-}, (t) => [index("snap_at_idx").on(t.snapshotAt, t.warehouseId)]);
-export const receipts = sqliteTable("receipts", { // Receiving History rows
-  id: pk(), masterId: integer("master_id").notNull(),
-  type: text("type", { enum: RECEIVING_TYPES }).notNull(), warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  purchaseOrderId: text("purchase_order_id"), purchaseOrderLineId: text("purchase_order_line_id"), workOrderId: text("work_order_id"),
-  shipmentOrderId: text("shipment_order_id"), returnOrderId: text("return_order_id"), returnOrderLineId: text("return_order_line_id"),
-  productId: text("product_id").notNull(), packType: text("pack_type").notNull(), quantity: integer("quantity").notNull(),
-  uomQuantity: integer("uom_quantity").notNull(), lotNumber: text("lot_number"), expiryDate: text("expiry_date"),
-  productionDate: text("production_date"), locationId: text("location_id").notNull(), lpId: text("lp_id"), parentLpId: text("parent_lp_id"),
-  damageReason: text("damage_reason"), damageImageFileId: text("damage_image_file_id"),
-  customerReturnReason: text("customer_return_reason"), actualReturnReason: text("actual_return_reason"),
-  skuDetailsUpdated: bool("sku_details_updated").notNull().default(false), note: text("note"), lineNote: text("line_note"),
-  inventoryTransactionId: text("inventory_transaction_id"), receivedBy: text("received_by").notNull(),
-  receivedAt: text("received_at").notNull().$defaultFn(nowIso), cancelledAt: text("cancelled_at"), cancelledBy: text("cancelled_by"),
-}, (t) => [index("receipts_po_idx").on(t.purchaseOrderId), index("receipts_at_idx").on(t.receivedAt), uniqueIndex("receipts_master_idx").on(t.masterId)]);
-export const missingLog = sqliteTable("missing_log", {
-  id: pk(), waveNo: text("wave_no"), jobId: text("job_id"), taskId: text("task_id"), orderId: text("order_id"),
-  productId: text("product_id").notNull(), locationId: text("location_id").notNull(), lpId: text("lp_id"),
-  packType: text("pack_type").notNull(), missingQty: integer("missing_qty").notNull(), inventoryQty: integer("inventory_qty").notNull(),
-  isRetain: bool("is_retain").notNull().default(false), notes: text("notes"), warehouseId: text("warehouse_id").notNull(),
-  clientId: text("client_id").notNull(), enteredBy: text("entered_by").notNull(), enteredAt: text("entered_at").notNull().$defaultFn(nowIso),
+export const inventoryTransactions = sqliteTable(
+  'inventory_transactions',
+  {
+    id: pk(),
+    seq: integer('seq').notNull(), // monotonic, stable ordering
+    type: text('type', { enum: TXN_TYPES }).notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    productId: text('product_id').notNull(),
+    fromInventoryId: text('from_inventory_id'),
+    toInventoryId: text('to_inventory_id'),
+    fromLocationId: text('from_location_id'),
+    toLocationId: text('to_location_id'),
+    fromLpId: text('from_lp_id'),
+    toLpId: text('to_lp_id'),
+    fromParentLpId: text('from_parent_lp_id'),
+    toParentLpId: text('to_parent_lp_id'),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    fromPackType: text('from_pack_type'),
+    toPackType: text('to_pack_type'),
+    fromLot: text('from_lot'),
+    toLot: text('to_lot'),
+    fromExpiry: text('from_expiry'),
+    toExpiry: text('to_expiry'),
+    fromProductionDate: text('from_production_date'),
+    toProductionDate: text('to_production_date'),
+    fromDamageReason: text('from_damage_reason'),
+    toDamageReason: text('to_damage_reason'),
+    uomQty: integer('uom_qty').notNull(),
+    packQty: integer('pack_qty').notNull(), // signed for adjust/count deltas
+    adjustmentReasonId: text('adjustment_reason_id'),
+    orderId: text('order_id'),
+    orderLineId: text('order_line_id'),
+    purchaseOrderId: text('purchase_order_id'),
+    receiptId: text('receipt_id'),
+    workOrderId: text('work_order_id'),
+    countPlanId: text('count_plan_id'),
+    returnOrderId: text('return_order_id'),
+    jobId: text('job_id'),
+    taskId: text('task_id'),
+    shipmentId: text('shipment_id'),
+    algorithmName: text('algorithm_name'),
+    algorithmRuleName: text('algorithm_rule_name'),
+    note: text('note'),
+    userId: text('user_id'),
+    source: text('source').notNull(),
+    at: text('at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [
+    index('itx_product_idx').on(t.productId, t.at),
+    index('itx_type_idx').on(t.type, t.at),
+    index('itx_order_idx').on(t.orderId),
+    index('itx_wh_idx').on(t.warehouseId, t.at),
+    uniqueIndex('itx_seq_idx').on(t.seq),
+  ],
+);
+export const inventoryAllocations = sqliteTable(
+  'inventory_allocations',
+  {
+    id: pk(),
+    inventoryId: text('inventory_id')
+      .notNull()
+      .references(() => inventory.id),
+    orderId: text('order_id'),
+    orderLineId: text('order_line_id'),
+    workOrderId: text('work_order_id'),
+    workOrderComponentId: text('work_order_component_id'),
+    jobId: text('job_id'),
+    taskId: text('task_id'),
+    qty: integer('qty').notNull(),
+    status: text('status', {
+      enum: ['Allocated', 'Picked', 'Sorted', 'Packed', 'Loaded', 'Shipped', 'Cancelled'],
+    })
+      .notNull()
+      .default('Allocated'),
+    algorithmId: text('algorithm_id'),
+    ruleName: text('rule_name'),
+    waveId: text('wave_id'),
+    ...stamps(),
+  },
+  (t) => [
+    index('alloc_order_idx').on(t.orderId),
+    index('alloc_inv_idx').on(t.inventoryId),
+    index('alloc_job_idx').on(t.jobId),
+  ],
+);
+export const inventorySnapshots = sqliteTable(
+  'inventory_snapshots',
+  {
+    id: pk(),
+    snapshotAt: text('snapshot_at').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    productId: text('product_id').notNull(),
+    locationId: text('location_id').notNull(),
+    lpId: text('lp_id'),
+    parentLpId: text('parent_lp_id'),
+    lotNumber: text('lot_number'),
+    expiryDate: text('expiry_date'),
+    productionDate: text('production_date'),
+    damageReason: text('damage_reason'),
+    status: text('status').notNull(),
+    packType: text('pack_type').notNull(),
+    uomQty: integer('uom_qty').notNull(),
+    packQty: integer('pack_qty').notNull(),
+  },
+  (t) => [index('snap_at_idx').on(t.snapshotAt, t.warehouseId)],
+);
+export const receipts = sqliteTable(
+  'receipts',
+  {
+    // Receiving History rows
+    id: pk(),
+    masterId: integer('master_id').notNull(),
+    type: text('type', { enum: RECEIVING_TYPES }).notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    purchaseOrderId: text('purchase_order_id'),
+    purchaseOrderLineId: text('purchase_order_line_id'),
+    workOrderId: text('work_order_id'),
+    shipmentOrderId: text('shipment_order_id'),
+    returnOrderId: text('return_order_id'),
+    returnOrderLineId: text('return_order_line_id'),
+    productId: text('product_id').notNull(),
+    packType: text('pack_type').notNull(),
+    quantity: integer('quantity').notNull(),
+    uomQuantity: integer('uom_quantity').notNull(),
+    lotNumber: text('lot_number'),
+    expiryDate: text('expiry_date'),
+    productionDate: text('production_date'),
+    locationId: text('location_id').notNull(),
+    lpId: text('lp_id'),
+    parentLpId: text('parent_lp_id'),
+    damageReason: text('damage_reason'),
+    damageImageFileId: text('damage_image_file_id'),
+    customerReturnReason: text('customer_return_reason'),
+    actualReturnReason: text('actual_return_reason'),
+    skuDetailsUpdated: bool('sku_details_updated').notNull().default(false),
+    note: text('note'),
+    lineNote: text('line_note'),
+    inventoryTransactionId: text('inventory_transaction_id'),
+    receivedBy: text('received_by').notNull(),
+    receivedAt: text('received_at').notNull().$defaultFn(nowIso),
+    cancelledAt: text('cancelled_at'),
+    cancelledBy: text('cancelled_by'),
+  },
+  (t) => [
+    index('receipts_po_idx').on(t.purchaseOrderId),
+    index('receipts_at_idx').on(t.receivedAt),
+    uniqueIndex('receipts_master_idx').on(t.masterId),
+  ],
+);
+export const missingLog = sqliteTable('missing_log', {
+  id: pk(),
+  waveNo: text('wave_no'),
+  jobId: text('job_id'),
+  taskId: text('task_id'),
+  orderId: text('order_id'),
+  productId: text('product_id').notNull(),
+  locationId: text('location_id').notNull(),
+  lpId: text('lp_id'),
+  packType: text('pack_type').notNull(),
+  missingQty: integer('missing_qty').notNull(),
+  inventoryQty: integer('inventory_qty').notNull(),
+  isRetain: bool('is_retain').notNull().default(false),
+  notes: text('notes'),
+  warehouseId: text('warehouse_id').notNull(),
+  clientId: text('client_id').notNull(),
+  enteredBy: text('entered_by').notNull(),
+  enteredAt: text('entered_at').notNull().$defaultFn(nowIso),
 });
 ```
 
 ```ts
 /* ---------- outbound & shipping — schema/outbound.ts, schema/shipping.ts ---------- */
-export const orderLineShortages = sqliteTable("order_line_shortages", {
-  id: pk(), orderId: text("order_id").notNull(), orderLineId: text("order_line_id").notNull(),
-  reason: text("reason", { enum: ["Insufficient Inventory","No Eligible Stock Found","Reserved For Replenishment"] }).notNull(),
-  missingTriggered: bool("missing_triggered").notNull().default(false), shortageQty: integer("shortage_qty").notNull(),
-  freeQty: integer("free_qty").notNull(), damagedQty: integer("damaged_qty").notNull(), onHandQty: integer("on_hand_qty").notNull(),
-  lastTrialAt: text("last_trial_at").notNull(), resolvedAt: text("resolved_at"),
-}, (t) => [uniqueIndex("ols_line_idx").on(t.orderLineId)]);
-export const shipments = sqliteTable("shipments", { // one row per package/label = Carrier Shipment Details
-  id: pk(), orderId: text("order_id").notNull().references(() => shipmentOrders.id),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  carrierConnectionId: text("carrier_connection_id"), carrierCode: text("carrier_code").notNull(), carrierServiceId: text("carrier_service_id"),
-  serviceName: text("service_name").notNull(), rateShoppingPresetId: text("rate_shopping_preset_id"),
-  isRateShopped: bool("is_rate_shopped").notNull().default(false),
-  labelType: text("label_type", { enum: ["Shipping Label","Return Label"] }).notNull().default("Shipping Label"),
-  labelStatus: text("label_status", { enum: ["Active","Voided"] }).notNull().default("Active"),
-  labelFormat: text("label_format", { enum: ["PDF","ZPL","EPL"] }).notNull().default("PDF"), labelFileId: text("label_file_id"),
-  masterTrackingNumber: text("master_tracking_number"), trackingNumber: text("tracking_number").notNull(),
-  shipmentPackageId: text("shipment_package_id"), packageSeq: integer("package_seq").notNull().default(1),
-  weight: real("weight").notNull(), weightUnit: text("weight_unit").notNull().default("Ounce"),
-  length: real("length").notNull(), width: real("width").notNull(), height: real("height").notNull(),
-  dimensionUnit: text("dimension_unit").notNull().default("Inch"),
-  rate: real("rate").notNull().default(0), shippingCost: real("shipping_cost").notNull().default(0), otherCost: real("other_cost").notNull().default(0),
-  currency: text("currency").notNull().default("USD"), zone: text("zone"),
-  insuranceType: text("insurance_type"), insuranceValue: real("insurance_value"), confirmationType: text("confirmation_type"),
-  allowSaturdayDelivery: bool("allow_saturday_delivery").notNull().default(false),
-  carrierExpectedDeliveryAt: text("carrier_expected_delivery_at"), labelCreatedAt: text("label_created_at").notNull().$defaultFn(nowIso),
-  actualShipmentAt: text("actual_shipment_at"), deliveredAt: text("delivered_at"), voidedAt: text("voided_at"),
-  scheduledPickupAt: text("scheduled_pickup_at"), actualPickupAt: text("actual_pickup_at"),
-  endOfDayManifestId: text("end_of_day_manifest_id"), packedFromLocationId: text("packed_from_location_id"),
-  parentLpId: text("parent_lp_id"), externalReference: text("external_reference"), createdBy: text("created_by"),
-}, (t) => [index("shipments_order_idx").on(t.orderId), index("shipments_label_at_idx").on(t.labelCreatedAt), index("shipments_tracking_idx").on(t.trackingNumber)]);
-export const shipmentItems = sqliteTable("shipment_items", {
-  id: pk(), shipmentId: text("shipment_id").notNull().references(() => shipments.id, { onDelete: "cascade" }),
-  orderLineId: text("order_line_id").notNull(), productId: text("product_id").notNull(), packType: text("pack_type").notNull(),
-  quantity: integer("quantity").notNull(), lotNumber: text("lot_number"), expiryDate: text("expiry_date"), serialNumberId: text("serial_number_id"),
+export const orderLineShortages = sqliteTable(
+  'order_line_shortages',
+  {
+    id: pk(),
+    orderId: text('order_id').notNull(),
+    orderLineId: text('order_line_id').notNull(),
+    reason: text('reason', {
+      enum: ['Insufficient Inventory', 'No Eligible Stock Found', 'Reserved For Replenishment'],
+    }).notNull(),
+    missingTriggered: bool('missing_triggered').notNull().default(false),
+    shortageQty: integer('shortage_qty').notNull(),
+    freeQty: integer('free_qty').notNull(),
+    damagedQty: integer('damaged_qty').notNull(),
+    onHandQty: integer('on_hand_qty').notNull(),
+    lastTrialAt: text('last_trial_at').notNull(),
+    resolvedAt: text('resolved_at'),
+  },
+  (t) => [uniqueIndex('ols_line_idx').on(t.orderLineId)],
+);
+export const shipments = sqliteTable(
+  'shipments',
+  {
+    // one row per package/label = Carrier Shipment Details
+    id: pk(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => shipmentOrders.id),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    carrierConnectionId: text('carrier_connection_id'),
+    carrierCode: text('carrier_code').notNull(),
+    carrierServiceId: text('carrier_service_id'),
+    serviceName: text('service_name').notNull(),
+    rateShoppingPresetId: text('rate_shopping_preset_id'),
+    isRateShopped: bool('is_rate_shopped').notNull().default(false),
+    labelType: text('label_type', { enum: ['Shipping Label', 'Return Label'] })
+      .notNull()
+      .default('Shipping Label'),
+    labelStatus: text('label_status', { enum: ['Active', 'Voided'] })
+      .notNull()
+      .default('Active'),
+    labelFormat: text('label_format', { enum: ['PDF', 'ZPL', 'EPL'] })
+      .notNull()
+      .default('PDF'),
+    labelFileId: text('label_file_id'),
+    masterTrackingNumber: text('master_tracking_number'),
+    trackingNumber: text('tracking_number').notNull(),
+    shipmentPackageId: text('shipment_package_id'),
+    packageSeq: integer('package_seq').notNull().default(1),
+    weight: real('weight').notNull(),
+    weightUnit: text('weight_unit').notNull().default('Ounce'),
+    length: real('length').notNull(),
+    width: real('width').notNull(),
+    height: real('height').notNull(),
+    dimensionUnit: text('dimension_unit').notNull().default('Inch'),
+    rate: real('rate').notNull().default(0),
+    shippingCost: real('shipping_cost').notNull().default(0),
+    otherCost: real('other_cost').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    zone: text('zone'),
+    insuranceType: text('insurance_type'),
+    insuranceValue: real('insurance_value'),
+    confirmationType: text('confirmation_type'),
+    allowSaturdayDelivery: bool('allow_saturday_delivery').notNull().default(false),
+    carrierExpectedDeliveryAt: text('carrier_expected_delivery_at'),
+    labelCreatedAt: text('label_created_at').notNull().$defaultFn(nowIso),
+    actualShipmentAt: text('actual_shipment_at'),
+    deliveredAt: text('delivered_at'),
+    voidedAt: text('voided_at'),
+    scheduledPickupAt: text('scheduled_pickup_at'),
+    actualPickupAt: text('actual_pickup_at'),
+    endOfDayManifestId: text('end_of_day_manifest_id'),
+    packedFromLocationId: text('packed_from_location_id'),
+    parentLpId: text('parent_lp_id'),
+    externalReference: text('external_reference'),
+    createdBy: text('created_by'),
+  },
+  (t) => [
+    index('shipments_order_idx').on(t.orderId),
+    index('shipments_label_at_idx').on(t.labelCreatedAt),
+    index('shipments_tracking_idx').on(t.trackingNumber),
+  ],
+);
+export const shipmentItems = sqliteTable('shipment_items', {
+  id: pk(),
+  shipmentId: text('shipment_id')
+    .notNull()
+    .references(() => shipments.id, { onDelete: 'cascade' }),
+  orderLineId: text('order_line_id').notNull(),
+  productId: text('product_id').notNull(),
+  packType: text('pack_type').notNull(),
+  quantity: integer('quantity').notNull(),
+  lotNumber: text('lot_number'),
+  expiryDate: text('expiry_date'),
+  serialNumberId: text('serial_number_id'),
 });
-export const endOfDayManifests = sqliteTable("end_of_day_manifests", {
-  id: pk(), warehouseId: text("warehouse_id").notNull(), carrierConnectionId: text("carrier_connection_id").notNull(),
-  carrierPrefix: text("carrier_prefix").notNull(), carrierCode: text("carrier_code").notNull(), shipDate: text("ship_date").notNull(), // YYYY-MM-DD
-  closeDate: text("close_date"), isPrinted: bool("is_printed").notNull().default(false), totalPackages: integer("total_packages").notNull().default(0),
-  status: text("status", { enum: ["Open","Closed"] }).notNull().default("Open"), reportFileId: text("report_file_id"), ...stamps(),
-}, (t) => [uniqueIndex("eod_unique_idx").on(t.warehouseId, t.carrierConnectionId, t.shipDate)]);
-export const shipmentPlans = sqliteTable("shipment_plans", {
-  id: pk(), code: text("code").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  clientId: text("client_id"), carrierConnectionId: text("carrier_connection_id"), truckPlateNumber: text("truck_plate_number"),
-  loadingGateLocationId: text("loading_gate_location_id"),
-  status: text("status", { enum: SHIPMENT_PLAN_STATUSES }).notNull().default("Open"),
-  plannedShipmentAt: text("planned_shipment_at"), actualShipmentAt: text("actual_shipment_at"),
-  loadingStartedAt: text("loading_started_at"), loadingCompletedAt: text("loading_completed_at"), truckDepartedAt: text("truck_departed_at"),
-  expectedTotalVolume: real("expected_total_volume").notNull().default(0), expectedTotalWeight: real("expected_total_weight").notNull().default(0),
-  preventLpnEditDuringLoading: bool("prevent_lpn_edit_during_loading").notNull().default(false), note: text("note"),
-  customerId: text("customer_id"), customerAddressId: text("customer_address_id"), retailerId: text("retailer_id"),
-  ...customFields(), ...stamps(),
-}, (t) => [uniqueIndex("shipment_plan_code_idx").on(t.code)]);
-export const shipmentPlanOrders = sqliteTable("shipment_plan_orders", {
-  planId: text("plan_id").notNull().references(() => shipmentPlans.id, { onDelete: "cascade" }),
-  orderId: text("order_id").notNull().references(() => shipmentOrders.id),
-  status: text("status", { enum: SHIPMENT_PLAN_STATUSES }).notNull().default("Open"), addedAt: text("added_at").notNull().$defaultFn(nowIso),
-}, (t) => [primaryKey({ columns: [t.planId, t.orderId] })]);
+export const endOfDayManifests = sqliteTable(
+  'end_of_day_manifests',
+  {
+    id: pk(),
+    warehouseId: text('warehouse_id').notNull(),
+    carrierConnectionId: text('carrier_connection_id').notNull(),
+    carrierPrefix: text('carrier_prefix').notNull(),
+    carrierCode: text('carrier_code').notNull(),
+    shipDate: text('ship_date').notNull(), // YYYY-MM-DD
+    closeDate: text('close_date'),
+    isPrinted: bool('is_printed').notNull().default(false),
+    totalPackages: integer('total_packages').notNull().default(0),
+    status: text('status', { enum: ['Open', 'Closed'] })
+      .notNull()
+      .default('Open'),
+    reportFileId: text('report_file_id'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('eod_unique_idx').on(t.warehouseId, t.carrierConnectionId, t.shipDate)],
+);
+export const shipmentPlans = sqliteTable(
+  'shipment_plans',
+  {
+    id: pk(),
+    code: text('code').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    clientId: text('client_id'),
+    carrierConnectionId: text('carrier_connection_id'),
+    truckPlateNumber: text('truck_plate_number'),
+    loadingGateLocationId: text('loading_gate_location_id'),
+    status: text('status', { enum: SHIPMENT_PLAN_STATUSES }).notNull().default('Open'),
+    plannedShipmentAt: text('planned_shipment_at'),
+    actualShipmentAt: text('actual_shipment_at'),
+    loadingStartedAt: text('loading_started_at'),
+    loadingCompletedAt: text('loading_completed_at'),
+    truckDepartedAt: text('truck_departed_at'),
+    expectedTotalVolume: real('expected_total_volume').notNull().default(0),
+    expectedTotalWeight: real('expected_total_weight').notNull().default(0),
+    preventLpnEditDuringLoading: bool('prevent_lpn_edit_during_loading').notNull().default(false),
+    note: text('note'),
+    customerId: text('customer_id'),
+    customerAddressId: text('customer_address_id'),
+    retailerId: text('retailer_id'),
+    ...customFields(),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('shipment_plan_code_idx').on(t.code)],
+);
+export const shipmentPlanOrders = sqliteTable(
+  'shipment_plan_orders',
+  {
+    planId: text('plan_id')
+      .notNull()
+      .references(() => shipmentPlans.id, { onDelete: 'cascade' }),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => shipmentOrders.id),
+    status: text('status', { enum: SHIPMENT_PLAN_STATUSES }).notNull().default('Open'),
+    addedAt: text('added_at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.orderId] })],
+);
 
 /* ---------- returns — schema/returns.ts ---------- */
-export const returnOrders = sqliteTable("return_orders", {
-  id: pk(), rmaCode: text("rma_code").notNull(), shipmentOrderId: text("shipment_order_id").references(() => shipmentOrders.id),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  source: text("source", { enum: ["RMA","Manual","Loop Returns"] }).notNull().default("RMA"),
-  status: text("status", { enum: RETURN_STATUSES }).notNull().default("Pending"),
-  returnAddressId: text("return_address_id"), fromCountry: text("from_country"), customerName: text("customer_name"),
-  carrierCode: text("carrier_code"), carrierServiceName: text("carrier_service_name"), trackingNumber: text("tracking_number"),
-  returnLabelShipmentId: text("return_label_shipment_id"), expectedReturnDate: text("expected_return_date"),
-  actualReturnDate: text("actual_return_date"), note: text("note"), ...stamps(),
-}, (t) => [uniqueIndex("rma_code_idx").on(t.rmaCode)]);
-export const returnOrderLines = sqliteTable("return_order_lines", {
-  id: pk(), returnOrderId: text("return_order_id").notNull().references(() => returnOrders.id, { onDelete: "cascade" }),
-  orderLineId: text("order_line_id"), productId: text("product_id").notNull(), packType: text("pack_type").notNull(),
-  requestedQty: integer("requested_qty").notNull(), returnedQty: integer("returned_qty").notNull().default(0),
-  customerReturnReasonId: text("customer_return_reason_id"), actualReturnReasonId: text("actual_return_reason_id"),
-  disposition: text("disposition", { enum: ["Restock","Damaged","Quarantine","Dispose"] }),
-  lineStatus: text("line_status", { enum: RETURN_STATUSES }).notNull().default("Pending"), ...stamps(),
+export const returnOrders = sqliteTable(
+  'return_orders',
+  {
+    id: pk(),
+    rmaCode: text('rma_code').notNull(),
+    shipmentOrderId: text('shipment_order_id').references(() => shipmentOrders.id),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+    source: text('source', { enum: ['RMA', 'Manual', 'Loop Returns'] })
+      .notNull()
+      .default('RMA'),
+    status: text('status', { enum: RETURN_STATUSES }).notNull().default('Pending'),
+    returnAddressId: text('return_address_id'),
+    fromCountry: text('from_country'),
+    customerName: text('customer_name'),
+    carrierCode: text('carrier_code'),
+    carrierServiceName: text('carrier_service_name'),
+    trackingNumber: text('tracking_number'),
+    returnLabelShipmentId: text('return_label_shipment_id'),
+    expectedReturnDate: text('expected_return_date'),
+    actualReturnDate: text('actual_return_date'),
+    note: text('note'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('rma_code_idx').on(t.rmaCode)],
+);
+export const returnOrderLines = sqliteTable('return_order_lines', {
+  id: pk(),
+  returnOrderId: text('return_order_id')
+    .notNull()
+    .references(() => returnOrders.id, { onDelete: 'cascade' }),
+  orderLineId: text('order_line_id'),
+  productId: text('product_id').notNull(),
+  packType: text('pack_type').notNull(),
+  requestedQty: integer('requested_qty').notNull(),
+  returnedQty: integer('returned_qty').notNull().default(0),
+  customerReturnReasonId: text('customer_return_reason_id'),
+  actualReturnReasonId: text('actual_return_reason_id'),
+  disposition: text('disposition', { enum: ['Restock', 'Damaged', 'Quarantine', 'Dispose'] }),
+  lineStatus: text('line_status', { enum: RETURN_STATUSES }).notNull().default('Pending'),
+  ...stamps(),
 });
 
 /* ---------- work — schema/work.ts ---------- */
-export const jobTypes = sqliteTable("job_types", {
-  id: pk(), code: text("code").notNull(), description: text("description").notNull(),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  operationType: text("operation_type", { enum: OPERATION_TYPES }).notNull(),
-  allocationAlgorithmId: text("allocation_algorithm_id"), template: text("template"),
-  settings: json<JobTypeSettings>("settings").notNull(), // order scope, flags, batch {method,min,max}, mobile screens, count/replen/WO flags
-  conditions: json<FilterCondition[]>("conditions").notNull().default(sql`'[]'`),
-  locationConditions: json<FilterCondition[]>("location_conditions"), skuConditions: json<FilterCondition[]>("sku_conditions"),
-  sourceLocationConditions: json<FilterCondition[]>("source_location_conditions"),
-  destinationLocationConditions: json<FilterCondition[]>("destination_location_conditions"),
-  lpConditions: json<FilterCondition[]>("lp_conditions"), productConditions: json<FilterCondition[]>("product_conditions"),
-  orderBy: json<{ field: string; dir: "asc"|"desc" }[]>("order_by").notNull().default(sql`'[{"field":"walkingPathPriority","dir":"asc"}]'`),
-  groupBy: json<string[]>("group_by"), isActive: bool("is_active").notNull().default(true), ...stamps(),
-}, (t) => [uniqueIndex("job_types_code_idx").on(t.warehouseId, t.code)]);
-export const jobOrders = sqliteTable("job_orders", {
-  jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-  orderId: text("order_id").notNull().references(() => shipmentOrders.id), toteOrCell: text("tote_or_cell"),
-}, (t) => [primaryKey({ columns: [t.jobId, t.orderId] }), index("job_orders_order_idx").on(t.orderId)]);
-export const tasks = sqliteTable("tasks", {
-  id: pk(), taskNo: integer("task_no").notNull(), jobId: text("job_id").notNull().references(() => jobs.id),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id"),
-  taskType: text("task_type", { enum: TASK_TYPES }).notNull(), status: text("status", { enum: TASK_STATUSES }).notNull().default("Pending"),
-  priority: text("priority", { enum: PRIORITIES }).notNull().default("None"), sequence: integer("sequence").notNull().default(0),
-  orderId: text("order_id"), orderLineId: text("order_line_id"), allocationId: text("allocation_id"),
-  workOrderId: text("work_order_id"), countPlanId: text("count_plan_id"), countLineId: text("count_line_id"),
-  productId: text("product_id"), packType: text("pack_type"), toPackType: text("to_pack_type"),
-  plannedQty: integer("planned_qty").notNull().default(0), actualQty: integer("actual_qty").notNull().default(0),
-  sourceLocationId: text("source_location_id"), sourceLpId: text("source_lp_id"),
-  targetLocationId: text("target_location_id"), targetLpId: text("target_lp_id"), targetCartId: text("target_cart_id"),
-  lotNumber: text("lot_number"), expiryDate: text("expiry_date"), productionDate: text("production_date"), damageReason: text("damage_reason"),
-  replenishmentPhase: text("replenishment_phase", { enum: ["Replenishment Pick Phase","Replenishment Put Phase","Direct Put"] }),
-  lpSwap: bool("lp_swap").notNull().default(false), lpAutoRemoved: bool("lp_auto_removed").notNull().default(false),
-  packTypeConversionApplied: bool("pack_type_conversion_applied").notNull().default(false),
-  pickShortStatus: text("pick_short_status", { enum: SHORT_STATUSES }).notNull().default("None"),
-  packShortStatus: text("pack_short_status", { enum: SHORT_STATUSES }).notNull().default("None"),
-  assigneeUserId: text("assignee_user_id"), executedByUserId: text("executed_by_user_id"),
-  plannedStartAt: text("planned_start_at"), plannedFinishAt: text("planned_finish_at"), startedAt: text("started_at"), finishedAt: text("finished_at"),
-  ...stamps(),
-}, (t) => [index("tasks_job_idx").on(t.jobId), index("tasks_order_idx").on(t.orderId), index("tasks_status_idx").on(t.taskType, t.status), uniqueIndex("tasks_no_idx").on(t.taskNo)]);
-export const waveRules = sqliteTable("wave_rules", {
-  id: pk(), ruleSeq: integer("rule_seq").notNull(), name: text("name").notNull(),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  operationType: text("operation_type", { enum: WAVE_OP_TYPES }).notNull(),
-  priority: text("priority", { enum: PRIORITIES }).notNull().default("None"),
-  deleteIfNotStarted: bool("delete_if_not_started").notNull().default(false),
-  deleteMethod: text("delete_method", { enum: ["None","At Specific Time","After Hours"] }).notNull().default("None"), deleteTime: text("delete_time"),
-  jobTypeIds: json<string[]>("job_type_ids").notNull().default(sql`'[]'`), // ordered precedence
-  filters: json<FilterCondition[]>("filters").notNull().default(sql`'[]'`),
-  orderBy: json<{ field: string; dir: "asc"|"desc" }[]>("order_by").notNull().default(sql`'[]'`),
-  scheduleDays: json<("Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat"|"Sun")[]>("schedule_days").notNull().default(sql`'[]'`),
-  scheduleTimes: json<string[]>("schedule_times").notNull().default(sql`'[]'`), // "HH:mm" in warehouse tz
-  assignMode: text("assign_mode", { enum: ["Pool","Roles","Users"] }).notNull().default("Pool"),
-  assigneeRoleIds: json<string[]>("assignee_role_ids"), assigneeUserIds: json<string[]>("assignee_user_ids"),
-  countType: text("count_type", { enum: ["Location","SKU"] }), lockLocations: bool("lock_locations").notNull().default(false),
-  softAllocation: bool("soft_allocation").notNull().default(false), mergeRuleIds: json<string[]>("merge_rule_ids"),
-  isActive: bool("is_active").notNull().default(true), runCount: integer("run_count").notNull().default(0),
-  lastRunAt: text("last_run_at"), lastRunBy: text("last_run_by"), lastWaveNo: text("last_wave_no"), nextRunAt: text("next_run_at"),
+export const jobTypes = sqliteTable(
+  'job_types',
+  {
+    id: pk(),
+    code: text('code').notNull(),
+    description: text('description').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    operationType: text('operation_type', { enum: OPERATION_TYPES }).notNull(),
+    allocationAlgorithmId: text('allocation_algorithm_id'),
+    template: text('template'),
+    settings: json<JobTypeSettings>('settings').notNull(), // order scope, flags, batch {method,min,max}, mobile screens, count/replen/WO flags
+    conditions: json<FilterCondition[]>('conditions')
+      .notNull()
+      .default(sql`'[]'`),
+    locationConditions: json<FilterCondition[]>('location_conditions'),
+    skuConditions: json<FilterCondition[]>('sku_conditions'),
+    sourceLocationConditions: json<FilterCondition[]>('source_location_conditions'),
+    destinationLocationConditions: json<FilterCondition[]>('destination_location_conditions'),
+    lpConditions: json<FilterCondition[]>('lp_conditions'),
+    productConditions: json<FilterCondition[]>('product_conditions'),
+    orderBy: json<{ field: string; dir: 'asc' | 'desc' }[]>('order_by')
+      .notNull()
+      .default(sql`'[{"field":"walkingPathPriority","dir":"asc"}]'`),
+    groupBy: json<string[]>('group_by'),
+    isActive: bool('is_active').notNull().default(true),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('job_types_code_idx').on(t.warehouseId, t.code)],
+);
+export const jobOrders = sqliteTable(
+  'job_orders',
+  {
+    jobId: text('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => shipmentOrders.id),
+    toteOrCell: text('tote_or_cell'),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.orderId] }), index('job_orders_order_idx').on(t.orderId)],
+);
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: pk(),
+    taskNo: integer('task_no').notNull(),
+    jobId: text('job_id')
+      .notNull()
+      .references(() => jobs.id),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id'),
+    taskType: text('task_type', { enum: TASK_TYPES }).notNull(),
+    status: text('status', { enum: TASK_STATUSES }).notNull().default('Pending'),
+    priority: text('priority', { enum: PRIORITIES }).notNull().default('None'),
+    sequence: integer('sequence').notNull().default(0),
+    orderId: text('order_id'),
+    orderLineId: text('order_line_id'),
+    allocationId: text('allocation_id'),
+    workOrderId: text('work_order_id'),
+    countPlanId: text('count_plan_id'),
+    countLineId: text('count_line_id'),
+    productId: text('product_id'),
+    packType: text('pack_type'),
+    toPackType: text('to_pack_type'),
+    plannedQty: integer('planned_qty').notNull().default(0),
+    actualQty: integer('actual_qty').notNull().default(0),
+    sourceLocationId: text('source_location_id'),
+    sourceLpId: text('source_lp_id'),
+    targetLocationId: text('target_location_id'),
+    targetLpId: text('target_lp_id'),
+    targetCartId: text('target_cart_id'),
+    lotNumber: text('lot_number'),
+    expiryDate: text('expiry_date'),
+    productionDate: text('production_date'),
+    damageReason: text('damage_reason'),
+    replenishmentPhase: text('replenishment_phase', {
+      enum: ['Replenishment Pick Phase', 'Replenishment Put Phase', 'Direct Put'],
+    }),
+    lpSwap: bool('lp_swap').notNull().default(false),
+    lpAutoRemoved: bool('lp_auto_removed').notNull().default(false),
+    packTypeConversionApplied: bool('pack_type_conversion_applied').notNull().default(false),
+    pickShortStatus: text('pick_short_status', { enum: SHORT_STATUSES }).notNull().default('None'),
+    packShortStatus: text('pack_short_status', { enum: SHORT_STATUSES }).notNull().default('None'),
+    assigneeUserId: text('assignee_user_id'),
+    executedByUserId: text('executed_by_user_id'),
+    plannedStartAt: text('planned_start_at'),
+    plannedFinishAt: text('planned_finish_at'),
+    startedAt: text('started_at'),
+    finishedAt: text('finished_at'),
+    ...stamps(),
+  },
+  (t) => [
+    index('tasks_job_idx').on(t.jobId),
+    index('tasks_order_idx').on(t.orderId),
+    index('tasks_status_idx').on(t.taskType, t.status),
+    uniqueIndex('tasks_no_idx').on(t.taskNo),
+  ],
+);
+export const waveRules = sqliteTable('wave_rules', {
+  id: pk(),
+  ruleSeq: integer('rule_seq').notNull(),
+  name: text('name').notNull(),
+  warehouseId: text('warehouse_id')
+    .notNull()
+    .references(() => warehouses.id),
+  operationType: text('operation_type', { enum: WAVE_OP_TYPES }).notNull(),
+  priority: text('priority', { enum: PRIORITIES }).notNull().default('None'),
+  deleteIfNotStarted: bool('delete_if_not_started').notNull().default(false),
+  deleteMethod: text('delete_method', { enum: ['None', 'At Specific Time', 'After Hours'] })
+    .notNull()
+    .default('None'),
+  deleteTime: text('delete_time'),
+  jobTypeIds: json<string[]>('job_type_ids')
+    .notNull()
+    .default(sql`'[]'`), // ordered precedence
+  filters: json<FilterCondition[]>('filters')
+    .notNull()
+    .default(sql`'[]'`),
+  orderBy: json<{ field: string; dir: 'asc' | 'desc' }[]>('order_by')
+    .notNull()
+    .default(sql`'[]'`),
+  scheduleDays: json<('Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun')[]>('schedule_days')
+    .notNull()
+    .default(sql`'[]'`),
+  scheduleTimes: json<string[]>('schedule_times')
+    .notNull()
+    .default(sql`'[]'`), // "HH:mm" in warehouse tz
+  assignMode: text('assign_mode', { enum: ['Pool', 'Roles', 'Users'] })
+    .notNull()
+    .default('Pool'),
+  assigneeRoleIds: json<string[]>('assignee_role_ids'),
+  assigneeUserIds: json<string[]>('assignee_user_ids'),
+  countType: text('count_type', { enum: ['Location', 'SKU'] }),
+  lockLocations: bool('lock_locations').notNull().default(false),
+  softAllocation: bool('soft_allocation').notNull().default(false),
+  mergeRuleIds: json<string[]>('merge_rule_ids'),
+  isActive: bool('is_active').notNull().default(true),
+  runCount: integer('run_count').notNull().default(0),
+  lastRunAt: text('last_run_at'),
+  lastRunBy: text('last_run_by'),
+  lastWaveNo: text('last_wave_no'),
+  nextRunAt: text('next_run_at'),
   ...stamps(),
 });
-export const waves = sqliteTable("waves", {
-  id: pk(), waveNo: text("wave_no").notNull(), waveRuleId: text("wave_rule_id").references(() => waveRules.id),
-  warehouseId: text("warehouse_id").notNull(), status: text("status", { enum: WAVE_STATUSES }).notNull().default("Pending"),
-  ordersMet: integer("orders_met").notNull().default(0), shortageOrders: integer("shortage_orders").notNull().default(0),
-  jobsCreated: integer("jobs_created").notNull().default(0), allocatedOrders: integer("allocated_orders").notNull().default(0),
-  mergedOrders: integer("merged_orders").notNull().default(0), message: text("message"),
-  runBy: text("run_by").notNull(), // user name | "Integration" (scheduler)
-  runAt: text("run_at").notNull().$defaultFn(nowIso), finishedAt: text("finished_at"),
-}, (t) => [uniqueIndex("waves_no_idx").on(t.waveNo)]);
-export const allocationExceptions = sqliteTable("allocation_exceptions", {
-  id: pk(), orderId: text("order_id").notNull(), waveId: text("wave_id"),
-  waveNo: text("wave_no").notNull(), // wave no | "Manual Allocation" | "Manual Allocation - Work Order"
-  waveRuleName: text("wave_rule_name"), algorithmName: text("algorithm_name"), algorithmRuleName: text("algorithm_rule_name"),
-  shortageProductId: text("shortage_product_id"), inventoryUomQty: integer("inventory_uom_qty"), orderLineQty: integer("order_line_qty"),
-  explanation: text("explanation").notNull(), isRolledBack: bool("is_rolled_back").notNull().default(false),
-  runBy: text("run_by").notNull(), runAt: text("run_at").notNull().$defaultFn(nowIso),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-}, (t) => [index("alloc_exc_wave_idx").on(t.waveNo), index("alloc_exc_order_idx").on(t.orderId)]);
+export const waves = sqliteTable(
+  'waves',
+  {
+    id: pk(),
+    waveNo: text('wave_no').notNull(),
+    waveRuleId: text('wave_rule_id').references(() => waveRules.id),
+    warehouseId: text('warehouse_id').notNull(),
+    status: text('status', { enum: WAVE_STATUSES }).notNull().default('Pending'),
+    ordersMet: integer('orders_met').notNull().default(0),
+    shortageOrders: integer('shortage_orders').notNull().default(0),
+    jobsCreated: integer('jobs_created').notNull().default(0),
+    allocatedOrders: integer('allocated_orders').notNull().default(0),
+    mergedOrders: integer('merged_orders').notNull().default(0),
+    message: text('message'),
+    runBy: text('run_by').notNull(), // user name | "Integration" (scheduler)
+    runAt: text('run_at').notNull().$defaultFn(nowIso),
+    finishedAt: text('finished_at'),
+  },
+  (t) => [uniqueIndex('waves_no_idx').on(t.waveNo)],
+);
+export const allocationExceptions = sqliteTable(
+  'allocation_exceptions',
+  {
+    id: pk(),
+    orderId: text('order_id').notNull(),
+    waveId: text('wave_id'),
+    waveNo: text('wave_no').notNull(), // wave no | "Manual Allocation" | "Manual Allocation - Work Order"
+    waveRuleName: text('wave_rule_name'),
+    algorithmName: text('algorithm_name'),
+    algorithmRuleName: text('algorithm_rule_name'),
+    shortageProductId: text('shortage_product_id'),
+    inventoryUomQty: integer('inventory_uom_qty'),
+    orderLineQty: integer('order_line_qty'),
+    explanation: text('explanation').notNull(),
+    isRolledBack: bool('is_rolled_back').notNull().default(false),
+    runBy: text('run_by').notNull(),
+    runAt: text('run_at').notNull().$defaultFn(nowIso),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id').notNull(),
+  },
+  (t) => [index('alloc_exc_wave_idx').on(t.waveNo), index('alloc_exc_order_idx').on(t.orderId)],
+);
 
 /* ---------- counts — schema/counts.ts ---------- */
-export const countPlans = sqliteTable("count_plans", {
-  id: pk(), code: text("code").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  description: text("description"), scheduledAt: text("scheduled_at").notNull(), lockLocations: bool("lock_locations").notNull().default(false),
-  countType: text("count_type", { enum: ["Location","LP","SKU"] }).notNull(),
-  operationType: text("operation_type", { enum: ["Cycle Count","Instant Count"] }).notNull().default("Cycle Count"),
-  status: text("status", { enum: COUNT_PLAN_STATUSES }).notNull().default("Pending"), isAi: bool("is_ai").notNull().default(false),
-  waveRuleId: text("wave_rule_id"), startedAt: text("started_at"), completedAt: text("completed_at"),
-  inventoryUpdatedAt: text("inventory_updated_at"), inventoryUpdatedBy: text("inventory_updated_by"), ...stamps(),
-}, (t) => [uniqueIndex("count_plan_code_idx").on(t.warehouseId, t.code)]);
-export const countPlanLines = sqliteTable("count_plan_lines", {
-  id: pk(), planId: text("plan_id").notNull().references(() => countPlans.id, { onDelete: "cascade" }),
-  locationId: text("location_id"), productId: text("product_id"), lpId: text("lp_id"), jobId: text("job_id"),
-  status: text("status", { enum: COUNT_LINE_STATUSES }).notNull().default("Pending"),
-  initialStockQty: integer("initial_stock_qty").notNull().default(0), countedQty: integer("counted_qty"),
-  approvedStockQty: integer("approved_stock_qty"), approvedCountQty: integer("approved_count_qty"),
-  isRecountLine: bool("is_recount_line").notNull().default(false), recountOfLineId: text("recount_of_line_id"),
-  recounted: bool("recounted").notNull().default(false), countUserId: text("count_user_id"), note: text("note"),
-  startedAt: text("started_at"), completedAt: text("completed_at"), inventoryUpdatedAt: text("inventory_updated_at"),
-  inventoryUpdatedBy: text("inventory_updated_by"), ...stamps(),
-}, (t) => [index("count_lines_plan_idx").on(t.planId)]);
-export const countLineEntries = sqliteTable("count_line_entries", { // one row per bucket counted in a line
-  id: pk(), lineId: text("line_id").notNull().references(() => countPlanLines.id, { onDelete: "cascade" }),
-  productId: text("product_id").notNull(), locationId: text("location_id").notNull(), lpId: text("lp_id"),
-  lotNumber: text("lot_number"), expiryDate: text("expiry_date"), damageReason: text("damage_reason"), packType: text("pack_type").notNull(),
-  systemQty: integer("system_qty").notNull(), countedQty: integer("counted_qty").notNull(), countedBy: text("counted_by"),
-  countedAt: text("counted_at").notNull().$defaultFn(nowIso),
+export const countPlans = sqliteTable(
+  'count_plans',
+  {
+    id: pk(),
+    code: text('code').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    description: text('description'),
+    scheduledAt: text('scheduled_at').notNull(),
+    lockLocations: bool('lock_locations').notNull().default(false),
+    countType: text('count_type', { enum: ['Location', 'LP', 'SKU'] }).notNull(),
+    operationType: text('operation_type', { enum: ['Cycle Count', 'Instant Count'] })
+      .notNull()
+      .default('Cycle Count'),
+    status: text('status', { enum: COUNT_PLAN_STATUSES }).notNull().default('Pending'),
+    isAi: bool('is_ai').notNull().default(false),
+    waveRuleId: text('wave_rule_id'),
+    startedAt: text('started_at'),
+    completedAt: text('completed_at'),
+    inventoryUpdatedAt: text('inventory_updated_at'),
+    inventoryUpdatedBy: text('inventory_updated_by'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('count_plan_code_idx').on(t.warehouseId, t.code)],
+);
+export const countPlanLines = sqliteTable(
+  'count_plan_lines',
+  {
+    id: pk(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => countPlans.id, { onDelete: 'cascade' }),
+    locationId: text('location_id'),
+    productId: text('product_id'),
+    lpId: text('lp_id'),
+    jobId: text('job_id'),
+    status: text('status', { enum: COUNT_LINE_STATUSES }).notNull().default('Pending'),
+    initialStockQty: integer('initial_stock_qty').notNull().default(0),
+    countedQty: integer('counted_qty'),
+    approvedStockQty: integer('approved_stock_qty'),
+    approvedCountQty: integer('approved_count_qty'),
+    isRecountLine: bool('is_recount_line').notNull().default(false),
+    recountOfLineId: text('recount_of_line_id'),
+    recounted: bool('recounted').notNull().default(false),
+    countUserId: text('count_user_id'),
+    note: text('note'),
+    startedAt: text('started_at'),
+    completedAt: text('completed_at'),
+    inventoryUpdatedAt: text('inventory_updated_at'),
+    inventoryUpdatedBy: text('inventory_updated_by'),
+    ...stamps(),
+  },
+  (t) => [index('count_lines_plan_idx').on(t.planId)],
+);
+export const countLineEntries = sqliteTable('count_line_entries', {
+  // one row per bucket counted in a line
+  id: pk(),
+  lineId: text('line_id')
+    .notNull()
+    .references(() => countPlanLines.id, { onDelete: 'cascade' }),
+  productId: text('product_id').notNull(),
+  locationId: text('location_id').notNull(),
+  lpId: text('lp_id'),
+  lotNumber: text('lot_number'),
+  expiryDate: text('expiry_date'),
+  damageReason: text('damage_reason'),
+  packType: text('pack_type').notNull(),
+  systemQty: integer('system_qty').notNull(),
+  countedQty: integer('counted_qty').notNull(),
+  countedBy: text('counted_by'),
+  countedAt: text('counted_at').notNull().$defaultFn(nowIso),
 });
 
 /* ---------- kitting — schema/kitting.ts ---------- */
-export const workOrders = sqliteTable("work_orders", {
-  id: pk(), code: text("code").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  clientId: text("client_id").notNull().references(() => clients.id),
-  type: text("type", { enum: ["Work Order with Picking","Work Order without Picking"] }).notNull(),
-  operationType: text("operation_type", { enum: ["Kitting"] }).notNull().default("Kitting"),
-  buildFor: text("build_for", { enum: ["Stock","SO"] }).notNull().default("Stock"), shipmentOrderId: text("shipment_order_id"),
-  kitProductId: text("kit_product_id").notNull().references(() => products.id), requestedQty: integer("requested_qty").notNull(),
-  processedQty: integer("processed_qty").notNull().default(0),
-  status: text("status", { enum: WORK_ORDER_STATUSES }).notNull().default("Open"),
-  extraNote: text("extra_note"), kittingInstructions: text("kitting_instructions"),
-  plannedStartAt: text("planned_start_at"), plannedFinishAt: text("planned_finish_at"), actualStartAt: text("actual_start_at"),
-  actualFinishAt: text("actual_finish_at"), cancelledAt: text("cancelled_at"), jobId: text("job_id"),
-  outputLocationId: text("output_location_id"), outputLot: text("output_lot"), outputExpiry: text("output_expiry"),
-  ...customFields(), ...stamps(),
-}, (t) => [uniqueIndex("work_order_code_idx").on(t.code)]);
-export const workOrderComponents = sqliteTable("work_order_components", {
-  id: pk(), workOrderId: text("work_order_id").notNull().references(() => workOrders.id, { onDelete: "cascade" }),
-  componentProductId: text("component_product_id").notNull(), componentQty: integer("component_qty").notNull(),
-  totalQty: integer("total_qty").notNull(), packType: text("pack_type").notNull().default("Each"),
-  locationId: text("location_id"), lpId: text("lp_id"), lotNumber: text("lot_number"), expiryDate: text("expiry_date"),
-  productionDate: text("production_date"), allocatedQty: integer("allocated_qty").notNull().default(0),
-  pickedQty: integer("picked_qty").notNull().default(0), consumedQty: integer("consumed_qty").notNull().default(0),
+export const workOrders = sqliteTable(
+  'work_orders',
+  {
+    id: pk(),
+    code: text('code').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    type: text('type', { enum: ['Work Order with Picking', 'Work Order without Picking'] }).notNull(),
+    operationType: text('operation_type', { enum: ['Kitting'] })
+      .notNull()
+      .default('Kitting'),
+    buildFor: text('build_for', { enum: ['Stock', 'SO'] })
+      .notNull()
+      .default('Stock'),
+    shipmentOrderId: text('shipment_order_id'),
+    kitProductId: text('kit_product_id')
+      .notNull()
+      .references(() => products.id),
+    requestedQty: integer('requested_qty').notNull(),
+    processedQty: integer('processed_qty').notNull().default(0),
+    status: text('status', { enum: WORK_ORDER_STATUSES }).notNull().default('Open'),
+    extraNote: text('extra_note'),
+    kittingInstructions: text('kitting_instructions'),
+    plannedStartAt: text('planned_start_at'),
+    plannedFinishAt: text('planned_finish_at'),
+    actualStartAt: text('actual_start_at'),
+    actualFinishAt: text('actual_finish_at'),
+    cancelledAt: text('cancelled_at'),
+    jobId: text('job_id'),
+    outputLocationId: text('output_location_id'),
+    outputLot: text('output_lot'),
+    outputExpiry: text('output_expiry'),
+    ...customFields(),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('work_order_code_idx').on(t.code)],
+);
+export const workOrderComponents = sqliteTable('work_order_components', {
+  id: pk(),
+  workOrderId: text('work_order_id')
+    .notNull()
+    .references(() => workOrders.id, { onDelete: 'cascade' }),
+  componentProductId: text('component_product_id').notNull(),
+  componentQty: integer('component_qty').notNull(),
+  totalQty: integer('total_qty').notNull(),
+  packType: text('pack_type').notNull().default('Each'),
+  locationId: text('location_id'),
+  lpId: text('lp_id'),
+  lotNumber: text('lot_number'),
+  expiryDate: text('expiry_date'),
+  productionDate: text('production_date'),
+  allocatedQty: integer('allocated_qty').notNull().default(0),
+  pickedQty: integer('picked_qty').notNull().default(0),
+  consumedQty: integer('consumed_qty').notNull().default(0),
 });
-export const kitInventoryStats = sqliteTable("kit_inventory_stats", { // recalculated by scheduler
-  kitProductId: text("kit_product_id").notNull(), warehouseId: text("warehouse_id").notNull(),
-  pendingOrderQty: integer("pending_order_qty").notNull(), netKittingCapacity: integer("net_kitting_capacity").notNull(),
-  totalInventoryCapacity: integer("total_inventory_capacity").notNull(), currentInventoryQty: integer("current_inventory_qty").notNull(),
-  requiredKittingQty: integer("required_kitting_qty").notNull(), updatedAt: text("updated_at").notNull(),
-}, (t) => [primaryKey({ columns: [t.kitProductId, t.warehouseId] })]);
+export const kitInventoryStats = sqliteTable(
+  'kit_inventory_stats',
+  {
+    // recalculated by scheduler
+    kitProductId: text('kit_product_id').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    pendingOrderQty: integer('pending_order_qty').notNull(),
+    netKittingCapacity: integer('net_kitting_capacity').notNull(),
+    totalInventoryCapacity: integer('total_inventory_capacity').notNull(),
+    currentInventoryQty: integer('current_inventory_qty').notNull(),
+    requiredKittingQty: integer('required_kitting_qty').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kitProductId, t.warehouseId] })],
+);
 
 /* ---------- automation — schema/automation.ts ---------- */
-export const algorithms = sqliteTable("algorithms", {
-  id: pk(), name: text("name").notNull(), warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  kind: text("kind", { enum: ["Putaway","Allocation"] }).notNull(),
-  status: text("status", { enum: ["Active","Passive"] }).notNull().default("Active"),
-  isDynamicReplenishment: bool("is_dynamic_replenishment").notNull().default(false),
-  enforceSuggestedLocations: bool("enforce_suggested_locations").notNull().default(false), isSystem: bool("is_system").notNull().default(false),
+export const algorithms = sqliteTable(
+  'algorithms',
+  {
+    id: pk(),
+    name: text('name').notNull(),
+    warehouseId: text('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    kind: text('kind', { enum: ['Putaway', 'Allocation'] }).notNull(),
+    status: text('status', { enum: ['Active', 'Passive'] })
+      .notNull()
+      .default('Active'),
+    isDynamicReplenishment: bool('is_dynamic_replenishment').notNull().default(false),
+    enforceSuggestedLocations: bool('enforce_suggested_locations').notNull().default(false),
+    isSystem: bool('is_system').notNull().default(false),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('algorithms_name_idx').on(t.warehouseId, t.kind, t.name)],
+);
+export const algorithmRules = sqliteTable('algorithm_rules', {
+  id: pk(),
+  algorithmId: text('algorithm_id')
+    .notNull()
+    .references(() => algorithms.id, { onDelete: 'cascade' }),
+  sequence: integer('sequence').notNull(),
+  name: text('name').notNull(),
+  isActive: bool('is_active').notNull().default(true),
+  conditions: json<RuleCondition[]>('conditions').notNull(), // putaway conditions | allocation order conditions ([] = Apply To All)
+  inventoryConditions: json<RuleCondition[]>('inventory_conditions'), // allocation only
+  actions: json<{ action: string; value?: unknown }[]>('actions'), // putaway only (38 action keys)
+  orderBy: json<{ field: string; dir: 'asc' | 'desc' }[]>('order_by').notNull(),
+});
+export const workflows = sqliteTable('workflows', {
+  id: pk(),
+  name: text('name').notNull(),
+  description: text('description'),
+  trigger: text('trigger', {
+    enum: [
+      'Shipment Order Created',
+      'Shipment Order Imported',
+      'Shipment Order Updated',
+      'Purchase Order Created',
+      'Order Shipped',
+    ],
+  }).notNull(),
+  warehouseId: text('warehouse_id'),
+  clientId: text('client_id'),
+  match: text('match', { enum: ['All', 'Any'] })
+    .notNull()
+    .default('All'),
+  conditions: json<RuleCondition[]>('conditions')
+    .notNull()
+    .default(sql`'[]'`),
+  actions: json<
+    {
+      action:
+        | 'Block Order'
+        | 'Partially Block Order'
+        | 'Set Carrier Service'
+        | 'Set Rate Shopping Preset'
+        | 'Set Priority'
+        | 'Add Tag'
+        | 'Set Warehouse'
+        | 'Set Shipment Package'
+        | 'Set Order Type'
+        | 'Add Note'
+        | 'Notify Users';
+      params: Record<string, unknown>;
+    }[]
+  >('actions').notNull(),
+  sequence: integer('sequence').notNull().default(0),
+  isActive: bool('is_active').notNull().default(true),
+  stopProcessing: bool('stop_processing').notNull().default(false),
+  runCount: integer('run_count').notNull().default(0),
+  lastRunAt: text('last_run_at'),
   ...stamps(),
-}, (t) => [uniqueIndex("algorithms_name_idx").on(t.warehouseId, t.kind, t.name)]);
-export const algorithmRules = sqliteTable("algorithm_rules", {
-  id: pk(), algorithmId: text("algorithm_id").notNull().references(() => algorithms.id, { onDelete: "cascade" }),
-  sequence: integer("sequence").notNull(), name: text("name").notNull(), isActive: bool("is_active").notNull().default(true),
-  conditions: json<RuleCondition[]>("conditions").notNull(),          // putaway conditions | allocation order conditions ([] = Apply To All)
-  inventoryConditions: json<RuleCondition[]>("inventory_conditions"), // allocation only
-  actions: json<{ action: string; value?: unknown }[]>("actions"),    // putaway only (38 action keys)
-  orderBy: json<{ field: string; dir: "asc"|"desc" }[]>("order_by").notNull(),
 });
-export const workflows = sqliteTable("workflows", {
-  id: pk(), name: text("name").notNull(), description: text("description"),
-  trigger: text("trigger", { enum: ["Shipment Order Created","Shipment Order Imported","Shipment Order Updated","Purchase Order Created","Order Shipped"] }).notNull(),
-  warehouseId: text("warehouse_id"), clientId: text("client_id"), match: text("match", { enum: ["All","Any"] }).notNull().default("All"),
-  conditions: json<RuleCondition[]>("conditions").notNull().default(sql`'[]'`),
-  actions: json<{ action: "Block Order"|"Partially Block Order"|"Set Carrier Service"|"Set Rate Shopping Preset"|"Set Priority"|"Add Tag"|"Set Warehouse"|"Set Shipment Package"|"Set Order Type"|"Add Note"|"Notify Users"; params: Record<string, unknown> }[]>("actions").notNull(),
-  sequence: integer("sequence").notNull().default(0), isActive: bool("is_active").notNull().default(true),
-  stopProcessing: bool("stop_processing").notNull().default(false),
-  runCount: integer("run_count").notNull().default(0), lastRunAt: text("last_run_at"), ...stamps(),
+export const workflowRuns = sqliteTable(
+  'workflow_runs',
+  {
+    id: pk(),
+    workflowId: text('workflow_id')
+      .notNull()
+      .references(() => workflows.id, { onDelete: 'cascade' }),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    matched: bool('matched').notNull(),
+    actionsApplied: json<string[]>('actions_applied'),
+    blockType: text('block_type', { enum: ['Fully', 'Partially'] }),
+    error: text('error'),
+    at: text('at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('wf_runs_entity_idx').on(t.entityType, t.entityId)],
+);
+export const rateShoppingPresets = sqliteTable('rate_shopping_presets', {
+  id: pk(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  warehouseId: text('warehouse_id').notNull(),
+  clientId: text('client_id').notNull(),
+  method: text('method', { enum: ['Cheapest', 'Fastest', 'Cheapest In Time'] }).notNull(),
+  transitDays: integer('transit_days'),
+  showErrors: bool('show_errors').notNull().default(false),
+  useAllServices: bool('use_all_services').notNull().default(false),
+  isActive: bool('is_active').notNull().default(true),
+  ...stamps(),
 });
-export const workflowRuns = sqliteTable("workflow_runs", {
-  id: pk(), workflowId: text("workflow_id").notNull().references(() => workflows.id, { onDelete: "cascade" }),
-  entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(), matched: bool("matched").notNull(),
-  actionsApplied: json<string[]>("actions_applied"), blockType: text("block_type", { enum: ["Fully","Partially"] }),
-  error: text("error"), at: text("at").notNull().$defaultFn(nowIso),
-}, (t) => [index("wf_runs_entity_idx").on(t.entityType, t.entityId)]);
-export const rateShoppingPresets = sqliteTable("rate_shopping_presets", {
-  id: pk(), name: text("name").notNull(), description: text("description").notNull(),
-  warehouseId: text("warehouse_id").notNull(), clientId: text("client_id").notNull(),
-  method: text("method", { enum: ["Cheapest","Fastest","Cheapest In Time"] }).notNull(), transitDays: integer("transit_days"),
-  showErrors: bool("show_errors").notNull().default(false), useAllServices: bool("use_all_services").notNull().default(false),
-  isActive: bool("is_active").notNull().default(true), ...stamps(),
-});
-export const rateShoppingPresetServices = sqliteTable("rate_shopping_preset_services", {
-  presetId: text("preset_id").notNull().references(() => rateShoppingPresets.id, { onDelete: "cascade" }),
-  carrierServiceId: text("carrier_service_id").notNull().references(() => carrierServices.id),
-  isSelected: bool("is_selected").notNull().default(true),
-}, (t) => [primaryKey({ columns: [t.presetId, t.carrierServiceId] })]);
+export const rateShoppingPresetServices = sqliteTable(
+  'rate_shopping_preset_services',
+  {
+    presetId: text('preset_id')
+      .notNull()
+      .references(() => rateShoppingPresets.id, { onDelete: 'cascade' }),
+    carrierServiceId: text('carrier_service_id')
+      .notNull()
+      .references(() => carrierServices.id),
+    isSelected: bool('is_selected').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.presetId, t.carrierServiceId] })],
+);
 
 /* ---------- integrations — schema/integrations.ts ---------- */
-export const channelConnections = sqliteTable("channel_connections", {
-  id: pk(), provider: text("provider").notNull(), // shopify|shipstation|amazon|woocommerce|tiktok|magento|walmart|loop|quickbooks|cartrover|squarespace|amazonfba|ebay|bigcommerce|etsy|kitstaks-sandbox
-  storeName: text("store_name").notNull(), clientId: text("client_id").notNull().references(() => clients.id),
-  distribution: text("distribution", { enum: ["Public App","Custom App","API"] }).notNull().default("Custom App"),
-  authMethod: text("auth_method", { enum: ["Access Token","Client ID & Secret","OAuth"] }).notNull().default("Access Token"),
-  credentialsEnc: text("credentials_enc"), // AES-256-GCM with INTEGRATION_KEY; never serialized to the client
-  apiVersion: text("api_version", { enum: ["Rest API","GraphQL"] }).notNull().default("GraphQL"),
-  status: text("status", { enum: ["Pending","Completed","Error"] }).notNull().default("Pending"),
-  isActive: bool("is_active").notNull().default(true),
-  settings: json<ChannelSettings>("settings").notNull(), // payment statuses, tax id mapping, tag filter, products/orders/inventory/shipments config
+export const channelConnections = sqliteTable('channel_connections', {
+  id: pk(),
+  provider: text('provider').notNull(), // shopify|shipstation|amazon|woocommerce|tiktok|magento|walmart|loop|quickbooks|cartrover|squarespace|amazonfba|ebay|bigcommerce|etsy|kitstaks-sandbox
+  storeName: text('store_name').notNull(),
+  clientId: text('client_id')
+    .notNull()
+    .references(() => clients.id),
+  distribution: text('distribution', { enum: ['Public App', 'Custom App', 'API'] })
+    .notNull()
+    .default('Custom App'),
+  authMethod: text('auth_method', { enum: ['Access Token', 'Client ID & Secret', 'OAuth'] })
+    .notNull()
+    .default('Access Token'),
+  credentialsEnc: text('credentials_enc'), // AES-256-GCM with INTEGRATION_KEY; never serialized to the client
+  apiVersion: text('api_version', { enum: ['Rest API', 'GraphQL'] })
+    .notNull()
+    .default('GraphQL'),
+  status: text('status', { enum: ['Pending', 'Completed', 'Error'] })
+    .notNull()
+    .default('Pending'),
+  isActive: bool('is_active').notNull().default(true),
+  settings: json<ChannelSettings>('settings').notNull(), // payment statuses, tax id mapping, tag filter, products/orders/inventory/shipments config
   ...stamps(),
 });
-export const channelLocationMappings = sqliteTable("channel_location_mappings", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => channelConnections.id, { onDelete: "cascade" }),
-  channelLocationId: text("channel_location_id").notNull(), channelLocationName: text("channel_location_name").notNull(),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
+export const channelLocationMappings = sqliteTable('channel_location_mappings', {
+  id: pk(),
+  connectionId: text('connection_id')
+    .notNull()
+    .references(() => channelConnections.id, { onDelete: 'cascade' }),
+  channelLocationId: text('channel_location_id').notNull(),
+  channelLocationName: text('channel_location_name').notNull(),
+  warehouseId: text('warehouse_id')
+    .notNull()
+    .references(() => warehouses.id),
 });
-export const channelMethods = sqliteTable("channel_methods", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => channelConnections.id, { onDelete: "cascade" }),
-  method: text("method", { enum: ["Download Orders","Download Products","Sync Inventory","Send Shipment Info"] }).notNull(),
-  status: text("status", { enum: ["Active","Passive"] }).notNull(), intervalMinutes: integer("interval_minutes").notNull(),
-  jobStatus: text("job_status", { enum: ["Paused","Processing","Started","Waiting For Next"] }).notNull().default("Waiting For Next"),
-  nextRunAt: text("next_run_at"), lastRunAt: text("last_run_at"), lastSuccessAt: text("last_success_at"),
-}, (t) => [uniqueIndex("channel_method_idx").on(t.connectionId, t.method)]);
-export const channelRuns = sqliteTable("channel_runs", {
-  id: pk(), methodId: text("method_id").notNull().references(() => channelMethods.id, { onDelete: "cascade" }),
-  connectionId: text("connection_id").notNull(), method: text("method").notNull(),
-  status: text("status", { enum: ["Processing","Successful","Partially Successful","No Data","Failed","Unauthorized","Already Processing"] }).notNull(),
-  successCount: integer("success_count").notNull().default(0), errorCount: integer("error_count").notNull().default(0),
-  totalCount: integer("total_count").notNull().default(0), startedAt: text("started_at").notNull(), endedAt: text("ended_at"),
-}, (t) => [index("channel_runs_conn_idx").on(t.connectionId, t.startedAt)]);
-export const channelRunItems = sqliteTable("channel_run_items", {
-  id: pk(), runId: text("run_id").notNull().references(() => channelRuns.id, { onDelete: "cascade" }),
-  success: bool("success").notNull(), properties: text("properties").notNull(), errorMessage: text("error_message"),
-  storeOrderNumber: text("store_order_number"), sellerSku: text("seller_sku"), qty: integer("qty"), at: text("at").notNull().$defaultFn(nowIso),
-}, (t) => [index("channel_run_items_run_idx").on(t.runId)]);
-export const channelMissingOrders = sqliteTable("channel_missing_orders", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => channelConnections.id),
-  orderCode: text("order_code").notNull(), channelOrderNumber: text("channel_order_number").notNull(), orderDate: text("order_date").notNull(),
-  lastUpdated: text("last_updated").notNull(), lastErrorCode: text("last_error_code").notNull(), // 14-code catalog, src/lib/integration-errors.ts
-  payload: text("payload").notNull(), status: text("status", { enum: ["Error","Retrying","Resolved"] }).notNull().default("Error"),
+export const channelMethods = sqliteTable(
+  'channel_methods',
+  {
+    id: pk(),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => channelConnections.id, { onDelete: 'cascade' }),
+    method: text('method', {
+      enum: ['Download Orders', 'Download Products', 'Sync Inventory', 'Send Shipment Info'],
+    }).notNull(),
+    status: text('status', { enum: ['Active', 'Passive'] }).notNull(),
+    intervalMinutes: integer('interval_minutes').notNull(),
+    jobStatus: text('job_status', { enum: ['Paused', 'Processing', 'Started', 'Waiting For Next'] })
+      .notNull()
+      .default('Waiting For Next'),
+    nextRunAt: text('next_run_at'),
+    lastRunAt: text('last_run_at'),
+    lastSuccessAt: text('last_success_at'),
+  },
+  (t) => [uniqueIndex('channel_method_idx').on(t.connectionId, t.method)],
+);
+export const channelRuns = sqliteTable(
+  'channel_runs',
+  {
+    id: pk(),
+    methodId: text('method_id')
+      .notNull()
+      .references(() => channelMethods.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id').notNull(),
+    method: text('method').notNull(),
+    status: text('status', {
+      enum: [
+        'Processing',
+        'Successful',
+        'Partially Successful',
+        'No Data',
+        'Failed',
+        'Unauthorized',
+        'Already Processing',
+      ],
+    }).notNull(),
+    successCount: integer('success_count').notNull().default(0),
+    errorCount: integer('error_count').notNull().default(0),
+    totalCount: integer('total_count').notNull().default(0),
+    startedAt: text('started_at').notNull(),
+    endedAt: text('ended_at'),
+  },
+  (t) => [index('channel_runs_conn_idx').on(t.connectionId, t.startedAt)],
+);
+export const channelRunItems = sqliteTable(
+  'channel_run_items',
+  {
+    id: pk(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => channelRuns.id, { onDelete: 'cascade' }),
+    success: bool('success').notNull(),
+    properties: text('properties').notNull(),
+    errorMessage: text('error_message'),
+    storeOrderNumber: text('store_order_number'),
+    sellerSku: text('seller_sku'),
+    qty: integer('qty'),
+    at: text('at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('channel_run_items_run_idx').on(t.runId)],
+);
+export const channelMissingOrders = sqliteTable('channel_missing_orders', {
+  id: pk(),
+  connectionId: text('connection_id')
+    .notNull()
+    .references(() => channelConnections.id),
+  orderCode: text('order_code').notNull(),
+  channelOrderNumber: text('channel_order_number').notNull(),
+  orderDate: text('order_date').notNull(),
+  lastUpdated: text('last_updated').notNull(),
+  lastErrorCode: text('last_error_code').notNull(), // 14-code catalog, src/lib/integration-errors.ts
+  payload: text('payload').notNull(),
+  status: text('status', { enum: ['Error', 'Retrying', 'Resolved'] })
+    .notNull()
+    .default('Error'),
 });
-export const carrierConnections = sqliteTable("carrier_connections", {
-  id: pk(), provider: text("provider").notNull(), // ups|fedex|usps-stamps|dhl|easypost|shippo|shipstation|custom|kitstaks-sandbox
-  setupName: text("setup_name").notNull(), accountPrefix: text("account_prefix").notNull(),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id),
-  environment: text("environment", { enum: ["Test","Production"] }).notNull().default("Test"),
-  credentialsEnc: text("credentials_enc"), payorAccountNumber: text("payor_account_number"),
-  isActive: bool("is_active").notNull().default(true), allClients: bool("all_clients").notNull().default(true),
-  allServices: bool("all_services").notNull().default(true), allPackages: bool("all_packages").notNull().default(true),
-  settings: json<CarrierSettings>("settings").notNull(), // shipFrom, useRetailerAddress, generalMarkup, labelFormat/size/messages, intl, returnLabel
+export const carrierConnections = sqliteTable('carrier_connections', {
+  id: pk(),
+  provider: text('provider').notNull(), // ups|fedex|usps-stamps|dhl|easypost|shippo|shipstation|custom|kitstaks-sandbox
+  setupName: text('setup_name').notNull(),
+  accountPrefix: text('account_prefix').notNull(),
+  warehouseId: text('warehouse_id')
+    .notNull()
+    .references(() => warehouses.id),
+  environment: text('environment', { enum: ['Test', 'Production'] })
+    .notNull()
+    .default('Test'),
+  credentialsEnc: text('credentials_enc'),
+  payorAccountNumber: text('payor_account_number'),
+  isActive: bool('is_active').notNull().default(true),
+  allClients: bool('all_clients').notNull().default(true),
+  allServices: bool('all_services').notNull().default(true),
+  allPackages: bool('all_packages').notNull().default(true),
+  settings: json<CarrierSettings>('settings').notNull(), // shipFrom, useRetailerAddress, generalMarkup, labelFormat/size/messages, intl, returnLabel
   ...stamps(),
 });
-export const carrierConnectionClients = sqliteTable("carrier_connection_clients", {
-  connectionId: text("connection_id").notNull().references(() => carrierConnections.id, { onDelete: "cascade" }),
-  clientId: text("client_id").notNull().references(() => clients.id),
-  markupType: text("markup_type", { enum: ["Percentage","Fixed Price"] }), markupAmount: real("markup_amount"),
-  hasAccess: bool("has_access").notNull().default(true),
-}, (t) => [primaryKey({ columns: [t.connectionId, t.clientId] })]);
-export const carrierServices = sqliteTable("carrier_services", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => carrierConnections.id, { onDelete: "cascade" }),
-  carrierCode: text("carrier_code").notNull(), serviceCode: text("service_code").notNull(), name: text("name").notNull(),
-  isActive: bool("is_active").notNull().default(true), transitDays: integer("transit_days").notNull(),
-  isInternational: bool("is_international").notNull().default(false),
-}, (t) => [uniqueIndex("carrier_service_idx").on(t.connectionId, t.serviceCode)]);
-export const carrierPackages = sqliteTable("carrier_packages", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => carrierConnections.id, { onDelete: "cascade" }),
-  name: text("name").notNull(), code: text("code").notNull(), isActive: bool("is_active").notNull().default(true),
+export const carrierConnectionClients = sqliteTable(
+  'carrier_connection_clients',
+  {
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => carrierConnections.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => clients.id),
+    markupType: text('markup_type', { enum: ['Percentage', 'Fixed Price'] }),
+    markupAmount: real('markup_amount'),
+    hasAccess: bool('has_access').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.connectionId, t.clientId] })],
+);
+export const carrierServices = sqliteTable(
+  'carrier_services',
+  {
+    id: pk(),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => carrierConnections.id, { onDelete: 'cascade' }),
+    carrierCode: text('carrier_code').notNull(),
+    serviceCode: text('service_code').notNull(),
+    name: text('name').notNull(),
+    isActive: bool('is_active').notNull().default(true),
+    transitDays: integer('transit_days').notNull(),
+    isInternational: bool('is_international').notNull().default(false),
+  },
+  (t) => [uniqueIndex('carrier_service_idx').on(t.connectionId, t.serviceCode)],
+);
+export const carrierPackages = sqliteTable('carrier_packages', {
+  id: pk(),
+  connectionId: text('connection_id')
+    .notNull()
+    .references(() => carrierConnections.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  code: text('code').notNull(),
+  isActive: bool('is_active').notNull().default(true),
 });
-export const carrierThirdPartyAccounts = sqliteTable("carrier_third_party_accounts", {
-  id: pk(), connectionId: text("connection_id").notNull().references(() => carrierConnections.id, { onDelete: "cascade" }),
-  accountNumber: text("account_number").notNull(), billingCountry: text("billing_country").notNull(), billingZip: text("billing_zip").notNull(),
+export const carrierThirdPartyAccounts = sqliteTable('carrier_third_party_accounts', {
+  id: pk(),
+  connectionId: text('connection_id')
+    .notNull()
+    .references(() => carrierConnections.id, { onDelete: 'cascade' }),
+  accountNumber: text('account_number').notNull(),
+  billingCountry: text('billing_country').notNull(),
+  billingZip: text('billing_zip').notNull(),
 });
-export const carrierCallLogs = sqliteTable("carrier_call_logs", {
-  id: pk(), step: text("step", { enum: ["LabelGeneration","RateCall","VoidLabel"] }).notNull(),
-  connectionId: text("connection_id").notNull(), orderId: text("order_id"), shipmentId: text("shipment_id"), trackingNumber: text("tracking_number"),
-  destinationType: text("destination_type", { enum: ["Domestic","International"] }),
-  status: text("status", { enum: ["Success","Error"] }).notNull(),
-  httpCode: integer("http_code").notNull(), error: text("error"), responseMs: integer("response_ms").notNull(),
-  serviceName: text("service_name"), warehouseId: text("warehouse_id").notNull(), clientId: text("client_id"), userId: text("user_id"),
-  source: text("source"), // BatchPacking | PackingStation | OrderGrid | ShipmentPlan
-  labelType: text("label_type"), rateShoppingName: text("rate_shopping_name"),
-  requestJson: text("request_json").notNull(), responseJson: text("response_json").notNull(), at: text("at").notNull().$defaultFn(nowIso),
-}, (t) => [index("carrier_logs_step_idx").on(t.step, t.at)]);
+export const carrierCallLogs = sqliteTable(
+  'carrier_call_logs',
+  {
+    id: pk(),
+    step: text('step', { enum: ['LabelGeneration', 'RateCall', 'VoidLabel'] }).notNull(),
+    connectionId: text('connection_id').notNull(),
+    orderId: text('order_id'),
+    shipmentId: text('shipment_id'),
+    trackingNumber: text('tracking_number'),
+    destinationType: text('destination_type', { enum: ['Domestic', 'International'] }),
+    status: text('status', { enum: ['Success', 'Error'] }).notNull(),
+    httpCode: integer('http_code').notNull(),
+    error: text('error'),
+    responseMs: integer('response_ms').notNull(),
+    serviceName: text('service_name'),
+    warehouseId: text('warehouse_id').notNull(),
+    clientId: text('client_id'),
+    userId: text('user_id'),
+    source: text('source'), // BatchPacking | PackingStation | OrderGrid | ShipmentPlan
+    labelType: text('label_type'),
+    rateShoppingName: text('rate_shopping_name'),
+    requestJson: text('request_json').notNull(),
+    responseJson: text('response_json').notNull(),
+    at: text('at').notNull().$defaultFn(nowIso),
+  },
+  (t) => [index('carrier_logs_step_idx').on(t.step, t.at)],
+);
 
 /* ---------- billing — schema/billing.ts ---------- */
-export const billingContracts = sqliteTable("billing_contracts", {
-  id: pk(), name: text("name").notNull(), clientId: text("client_id").notNull().references(() => clients.id),
-  warehouseId: text("warehouse_id").notNull().references(() => warehouses.id), calcStartDate: text("calc_start_date").notNull(),
-  frequency: text("frequency", { enum: ["Monthly","Weekly","Daily","BiMonthly","SemiMonthly","BiWeekly"] }).notNull(),
-  approvalStatus: text("approval_status", { enum: ["Draft","Approved"] }).notNull().default("Draft"),
-  lastCalculatedAt: text("last_calculated_at"), nextPeriodStart: text("next_period_start"), ...stamps(),
+export const billingContracts = sqliteTable('billing_contracts', {
+  id: pk(),
+  name: text('name').notNull(),
+  clientId: text('client_id')
+    .notNull()
+    .references(() => clients.id),
+  warehouseId: text('warehouse_id')
+    .notNull()
+    .references(() => warehouses.id),
+  calcStartDate: text('calc_start_date').notNull(),
+  frequency: text('frequency', {
+    enum: ['Monthly', 'Weekly', 'Daily', 'BiMonthly', 'SemiMonthly', 'BiWeekly'],
+  }).notNull(),
+  approvalStatus: text('approval_status', { enum: ['Draft', 'Approved'] })
+    .notNull()
+    .default('Draft'),
+  lastCalculatedAt: text('last_calculated_at'),
+  nextPeriodStart: text('next_period_start'),
+  ...stamps(),
 });
-export const billingFees = sqliteTable("billing_fees", {
-  id: pk(), contractId: text("contract_id").notNull().references(() => billingContracts.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  operationType: text("operation_type", { enum: ["Shipment","Recurring","VAS","Pick & Pack","Receiving","Storage","Return","Work Order"] }).notNull(),
-  calculationType: text("calculation_type", { enum: ["Daily Accumulation","At Peak Inventory","At Period End","Distinct Period Count","Average Calculation","Split Month Storage"] }),
-  feeBy: text("fee_by").notNull(), chargeBy: text("charge_by").notNull(), vasTypeId: text("vas_type_id"),
-  useMinPrice: bool("use_min_price").notNull().default(false), minPrice: real("min_price"),
-  useMaxPrice: bool("use_max_price").notNull().default(false), maxPrice: real("max_price"),
-  splitDay: integer("split_day"), standardRate: real("standard_rate"), alternateRate: real("alternate_rate"),
-  conditions: json<RuleCondition[]>("conditions").notNull().default(sql`'[]'`), ...stamps(),
+export const billingFees = sqliteTable('billing_fees', {
+  id: pk(),
+  contractId: text('contract_id')
+    .notNull()
+    .references(() => billingContracts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  operationType: text('operation_type', {
+    enum: ['Shipment', 'Recurring', 'VAS', 'Pick & Pack', 'Receiving', 'Storage', 'Return', 'Work Order'],
+  }).notNull(),
+  calculationType: text('calculation_type', {
+    enum: [
+      'Daily Accumulation',
+      'At Peak Inventory',
+      'At Period End',
+      'Distinct Period Count',
+      'Average Calculation',
+      'Split Month Storage',
+    ],
+  }),
+  feeBy: text('fee_by').notNull(),
+  chargeBy: text('charge_by').notNull(),
+  vasTypeId: text('vas_type_id'),
+  useMinPrice: bool('use_min_price').notNull().default(false),
+  minPrice: real('min_price'),
+  useMaxPrice: bool('use_max_price').notNull().default(false),
+  maxPrice: real('max_price'),
+  splitDay: integer('split_day'),
+  standardRate: real('standard_rate'),
+  alternateRate: real('alternate_rate'),
+  conditions: json<RuleCondition[]>('conditions')
+    .notNull()
+    .default(sql`'[]'`),
+  ...stamps(),
 });
-export const billingFeeTiers = sqliteTable("billing_fee_tiers", {
-  id: pk(), feeId: text("fee_id").notNull().references(() => billingFees.id, { onDelete: "cascade" }),
-  fromQty: real("from_qty"), toQty: real("to_qty"), rate: real("rate").notNull(), percentage: real("percentage"),
+export const billingFeeTiers = sqliteTable('billing_fee_tiers', {
+  id: pk(),
+  feeId: text('fee_id')
+    .notNull()
+    .references(() => billingFees.id, { onDelete: 'cascade' }),
+  fromQty: real('from_qty'),
+  toQty: real('to_qty'),
+  rate: real('rate').notNull(),
+  percentage: real('percentage'),
 });
-export const billingReports = sqliteTable("billing_reports", {
-  id: pk(), contractId: text("contract_id").notNull().references(() => billingContracts.id), billNumber: text("bill_number").notNull(),
-  calcStatus: text("calc_status", { enum: ["Successful","Failed"] }).notNull(), clientId: text("client_id").notNull(),
-  warehouseId: text("warehouse_id").notNull(), calculatedAt: text("calculated_at").notNull(), createdBy: text("created_by"),
-  periodStart: text("period_start").notNull(), periodEnd: text("period_end").notNull(),
-  billStatus: text("bill_status", { enum: ["Draft","Approved","Canceled"] }).notNull().default("Draft"),
-  totalPrice: real("total_price").notNull(), currency: text("currency").notNull().default("USD"),
-  exportedToIntegration: bool("exported_to_integration").notNull().default(false), errorMessage: text("error_message"), ...stamps(),
-}, (t) => [uniqueIndex("bill_number_idx").on(t.billNumber)]);
-export const billingReportLines = sqliteTable("billing_report_lines", {
-  id: pk(), reportId: text("report_id").notNull().references(() => billingReports.id, { onDelete: "cascade" }),
-  feeId: text("fee_id"), feeName: text("fee_name").notNull(), operationType: text("operation_type").notNull(),
-  feeBy: text("fee_by").notNull(), chargeBy: text("charge_by").notNull(), sku: text("sku"), fromQty: real("from_qty"), toQty: real("to_qty"),
-  unitPrice: real("unit_price").notNull(), quantity: real("quantity").notNull(), totalPrice: real("total_price").notNull(),
-  minMaxAdjustment: real("min_max_adjustment").notNull().default(0), adjustedPrice: real("adjusted_price").notNull(),
-  activityDate: text("activity_date"), referenceNumber: text("reference_number"), lpNumber: text("lp_number"),
-  integrationStatus: text("integration_status", { enum: ["Not Sent","Sent","Failed"] }).notNull().default("Not Sent"), note: text("note"),
-  isDetail: bool("is_detail").notNull(), // false = consolidated row
+export const billingReports = sqliteTable(
+  'billing_reports',
+  {
+    id: pk(),
+    contractId: text('contract_id')
+      .notNull()
+      .references(() => billingContracts.id),
+    billNumber: text('bill_number').notNull(),
+    calcStatus: text('calc_status', { enum: ['Successful', 'Failed'] }).notNull(),
+    clientId: text('client_id').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    calculatedAt: text('calculated_at').notNull(),
+    createdBy: text('created_by'),
+    periodStart: text('period_start').notNull(),
+    periodEnd: text('period_end').notNull(),
+    billStatus: text('bill_status', { enum: ['Draft', 'Approved', 'Canceled'] })
+      .notNull()
+      .default('Draft'),
+    totalPrice: real('total_price').notNull(),
+    currency: text('currency').notNull().default('USD'),
+    exportedToIntegration: bool('exported_to_integration').notNull().default(false),
+    errorMessage: text('error_message'),
+    ...stamps(),
+  },
+  (t) => [uniqueIndex('bill_number_idx').on(t.billNumber)],
+);
+export const billingReportLines = sqliteTable('billing_report_lines', {
+  id: pk(),
+  reportId: text('report_id')
+    .notNull()
+    .references(() => billingReports.id, { onDelete: 'cascade' }),
+  feeId: text('fee_id'),
+  feeName: text('fee_name').notNull(),
+  operationType: text('operation_type').notNull(),
+  feeBy: text('fee_by').notNull(),
+  chargeBy: text('charge_by').notNull(),
+  sku: text('sku'),
+  fromQty: real('from_qty'),
+  toQty: real('to_qty'),
+  unitPrice: real('unit_price').notNull(),
+  quantity: real('quantity').notNull(),
+  totalPrice: real('total_price').notNull(),
+  minMaxAdjustment: real('min_max_adjustment').notNull().default(0),
+  adjustedPrice: real('adjusted_price').notNull(),
+  activityDate: text('activity_date'),
+  referenceNumber: text('reference_number'),
+  lpNumber: text('lp_number'),
+  integrationStatus: text('integration_status', { enum: ['Not Sent', 'Sent', 'Failed'] })
+    .notNull()
+    .default('Not Sent'),
+  note: text('note'),
+  isDetail: bool('is_detail').notNull(), // false = consolidated row
 });
-export const vasOperations = sqliteTable("vas_operations", {
-  id: pk(), clientId: text("client_id").notNull(), warehouseId: text("warehouse_id").notNull(),
-  vasTypeId: text("vas_type_id").notNull(), operationAt: text("operation_at").notNull(),
-  calculationType: text("calculation_type", { enum: ["Total Price","Vas Quantity"] }).notNull(), value: real("value").notNull(),
-  note: text("note"), referenceOrderType: text("reference_order_type", { enum: ["Shipment Order","Purchase Order","Work Order"] }),
-  referenceNumber: text("reference_number"), ...stamps(),
+export const vasOperations = sqliteTable('vas_operations', {
+  id: pk(),
+  clientId: text('client_id').notNull(),
+  warehouseId: text('warehouse_id').notNull(),
+  vasTypeId: text('vas_type_id').notNull(),
+  operationAt: text('operation_at').notNull(),
+  calculationType: text('calculation_type', { enum: ['Total Price', 'Vas Quantity'] }).notNull(),
+  value: real('value').notNull(),
+  note: text('note'),
+  referenceOrderType: text('reference_order_type', {
+    enum: ['Shipment Order', 'Purchase Order', 'Work Order'],
+  }),
+  referenceNumber: text('reference_number'),
+  ...stamps(),
 });
 ```
 
@@ -1285,6 +2754,7 @@ Owned files: `src/server/db/seed.ts`, `seed-data.ts`, `seed-builders.ts`, `seed-
 `src/server/db/seed/**` (new: one file per domain), `scripts/verify-ledger.ts`.
 
 **Rules**
+
 - The RNG is deterministic, so screenshots are stable. `db:reset` takes 60 s or less.
 - History is generated by **replaying domain operations (F5)**, so the ledger reconciles. Every stage below is backdated across 30 days.
   1. Create POs, receive them (receipts plus ledger Receiving), then put away (Inventory Movement).
@@ -1294,6 +2764,7 @@ Owned files: `src/server/db/seed.ts`, `seed-data.ts`, `seed-builders.ts`, `seed-
   5. Return a few (Return Receiving), count a few (Count), adjust a few (Inventory Adjustment), and build kits (Kitting).
 
 **Additions** (on top of the existing 8 clients, 70 products, 249 locations, 420 orders and 30 POs)
+
 - **Access**
   - The 4 system roles, each with its default permission set: Admin, Supervisor (≈ manager), Warehouse Clerk (≈ operator) and Viewer.
   - One custom "Client" role, with restrictions.
@@ -1373,6 +2844,7 @@ Owned files: `src/server/db/seed.ts`, `seed-data.ts`, `seed-builders.ts`, `seed-
 ## F3 — Server platform (auth, RBAC, scope, API, query, logging)
 
 Owned files:
+
 - `src/server/api-utils.ts` (kept as a re-export shim)
 - `src/server/api/{define-route.ts,errors.ts,envelope.ts}`
 - `src/server/auth/{session.ts,csrf.ts,permissions.ts,permission-catalog.ts,scope.ts,rate-limit.ts,password.ts,password-policy.ts}`
@@ -1381,6 +2853,7 @@ Owned files:
 - `src/app/api/health/route.ts`, `src/app/api/auth/**`, `src/app/api/me/route.ts`
 
 **Sessions**
+
 - The JWT carries `jti` and `sv` (the session version).
 - `getSessionUser()` passes only when:
   - the `user_sessions` row is not revoked;
@@ -1391,26 +2864,29 @@ Owned files:
 - Logout revokes the session row. Users can also "Sign out other sessions".
 
 **CSRF**
+
 - Double-submit token: the `ks_csrf` cookie (SameSite=Strict, not httpOnly) must equal the `x-csrf-token` header on every non-GET request.
 - `apiFetch` adds the header.
 - A mismatch returns 403 and writes an `audit_log` row.
 
 **Rate limits** (durable, stored in SQLite)
 
-| Scope | Limit |
-|---|---|
-| Login | 5/min per IP and 10/15 min per account, with lockout at the policy threshold |
-| Mutations | 120/min per user |
-| Exports and imports | 10/min per user |
+| Scope               | Limit                                                                        |
+| ------------------- | ---------------------------------------------------------------------------- |
+| Login               | 5/min per IP and 10/15 min per account, with lockout at the policy threshold |
+| Mutations           | 120/min per user                                                             |
+| Exports and imports | 10/min per user                                                              |
 
 `x-forwarded-for` is trusted only when `TRUST_PROXY=1`.
 
 **Passwords**
+
 - The password policy comes from company settings.
 - Forgot/reset uses a hashed token flow (`password_reset_tokens`).
 - In dev, the reset link is logged to the server console. There is a mail adapter interface for production.
 
 **Permission catalog** (`permission-catalog.ts`)
+
 - It covers the **complete tree from 08 §Roles**: the Fulfillment, Inventory, Automation, Integrations, Reports, Settings, Analytics and Mobile groups.
 - Keys look like `fulfillment.shipment_orders.create`. Each key has a label and a group, and the catalog drives the role-matrix UI.
 - Default sets:
@@ -1420,21 +2896,25 @@ Owned files:
   - viewer: every `*.view`.
 
 **Permission helpers**
+
 - Server: `can(user, key)`, `requirePermission(key)`, and `requirePagePermission(key)` for server components (renders the 403 page).
 - Client: `useCan(key)` and `<Can perm>`, fed from `/api/me`.
 - Role restrictions (carrier cost, carrier account data, rate-shopping data) are applied in serializers through `redactFor(user, row)`.
 
 **Scope**
+
 - `getScope(user)` returns `{ warehouseIds, clientIds | "all" }`.
 - **Every repository must use `scopedWhere(table, scope)`.** Cross-scope reads return 404.
 - The header context switcher sets the `ks_ctx_wh` and `ks_ctx_client` cookies. They narrow the default filters but never widen scope.
 
 **`defineRoute`**
+
 - Implements the contract in 0.2.
 - Emits structured JSON logs (`{ts, level, route, userId, ms, status, err}`) through `log.ts`.
 - Never leaks stack traces to the client.
 
 **Grid queries**
+
 - `grid-query.ts` parses and serializes the grammar from 0.2.
 - `filters.ts` compiles `FilterFieldDef[]` plus the parsed filters into a Drizzle `SQL` where-clause.
   - Def shape: `{ key, label, type: "enum"|"text"|"number"|"date"|"boolean", column | sql, options?, nullable? }`.
@@ -1443,12 +2923,14 @@ Owned files:
 - `paginate.ts` returns `{rows,total}` with page size capped at 1000.
 
 **Health and profile endpoints**
+
 - `/api/health` reports the DB, migration version and scheduler heartbeat.
 - `/api/me` returns the profile, permission keys, scope, restrictions and preferences.
 
 ## F4 — Client platform, shared UI primitives, shell, navigation
 
 Owned files:
+
 - `src/components/ui/**`, `src/components/grid/**`, `src/components/shared/**`, `src/components/layout/**`
 - `src/config/**`
 - `src/lib/**`, except `src/lib/grid-defs/<module>/**`
@@ -1459,6 +2941,7 @@ Owned files:
 - `public/logos/**`
 
 ### F4.1 `src/lib`
+
 - **`api-client.ts`:** `apiFetch<T>()`.
   - Adds the CSRF header and unwraps the envelope.
   - Throws `ApiError {code, message, fieldErrors, status}`.
@@ -1481,6 +2964,7 @@ Owned files:
   - `scan.ts`: keyboard-wedge barcode detection (fast keystrokes that end in Enter).
 
 ### F4.2 `src/components/ui` (Radix-based; every control has designed hover, focus, active and disabled states)
+
 - **Overlays**
   - `dialog.tsx`: modal in sizes sm, md, lg, xl and full.
   - `confirm-dialog.tsx`:
@@ -1542,6 +3026,7 @@ Owned files:
   - The draft persists in `sessionStorage`, keyed by route.
 
 ### F4.3 `src/components/grid`
+
 - **`data-grid.tsx`** (rewritten; the props stay backward-compatible):
   - Server multi-sort.
   - Columns: resize, drag-reorder, pin-left (sticky-right is kept).
@@ -1574,6 +3059,7 @@ Owned files:
 - **Forks:** `locations/locations-data-grid.tsx` and `receiving/po-grid.tsx` are deleted by their owning modules once they adopt this grid.
 
 ### F4.4 `src/components/shared`
+
 - **Record utilities**
   - `change-log-drawer.tsx`: TYPE icon, MESSAGE, OPERATION DATE, SOURCE. Shows human field labels, prefixes line entries with the SKU, and is paged.
   - `tag-popover.tsx`: search, paged checklist ("1-10 of 21 · Selected: N"), Apply, manage, and an empty state with Create Tag.
@@ -1616,6 +3102,7 @@ Owned files:
   - `activity-timeline.tsx`: built from `change_log` plus the ledger. Never synthesized.
 
 ### F4.5 Shell (`src/components/layout/**`)
+
 - **`app-shell.tsx`:** indigo top bar with **7 mega-menus**: Fulfillment, Inventory, Automation, Integrations, Reports, Analytics, Settings.
   - Opening: hover with a 150 ms intent delay, or click or keyboard.
   - Each menu shows columns with an icon and heading, permission-filtered items, BETA badges, and an underline on the active trigger.
@@ -1640,126 +3127,127 @@ Owned files:
 
 ### F4.6 Page tab groups (`src/config/page-tabs.ts`)
 
-| Group | Tabs (label → route) |
-|---|---|
-| orders | Order Backlog `/orders` · Shipped & Canceled Orders `/orders/shipped` · Return Orders `/orders/returns` |
-| shipments | Carrier Shipment Details `/shipments` · End Of The Day `/shipments/end-of-day` |
-| shipment-plans | Shipment Plan `/shipment-plans` · Shipment Plan Orders `/shipment-plans/orders` · Shipment Plan LPs `/shipment-plans/lps` |
-| jobs | Wave Rules `/jobs/wave-rules` · Job Management `/jobs` · Allocation Exceptions `/jobs/allocation-exceptions` · Wave Log Report `/jobs/wave-log` · Shortage Report `/jobs/shortage` |
-| tasks | Order Operations `/tasks/order-operations` · Count `/tasks/count` · Replenishment `/tasks/replenishment` |
-| receiving | Purchase Order `/receiving` · Vendors `/receiving/vendors` · Receiving History `/receiving/history` |
-| inventory | Total Inventory `/inventory` · Inventory by Location `/inventory/by-location` · Available To Promise `/inventory/atp` · Kit Inventory `/inventory/kits` · Kit Component Inventory Availability `/inventory/kit-components` |
-| counts | Count Plan `/counts` · Location Details `/counts/locations` · SKU Details `/counts/skus` |
-| products | Products `/products` · Product Listings `/products/listings` |
-| organization | Client `/clients` · Customer `/organization/customers` · Vendors `/organization/vendors` · Retailers (BETA) `/organization/retailers` |
-| lp | LP Types `/settings/lp-types` · LP Numbers `/settings/lp-numbers` |
-| billing | 3PL Billing `/billing` · Billing Report `/billing/reports` · VAS Operations `/billing/vas` |
-| users | Users `/settings/users` · Roles `/settings/roles` |
-| algorithms | Putaway Algorithm `/automation/algorithms/putaway` · Allocation Algorithm `/automation/algorithms/allocation` |
-| integrations | Plugin Integrations `/integrations/channels` · Channel Logs `/integrations/logs/methods` |
-| monitoring | Channel Health Overview `/integrations/monitoring` · Channel Setup Details `/integrations/monitoring/setup` · Items For Review `/integrations/monitoring/missing-orders` |
-| carrier-errors | Label Generation `/integrations/carrier-errors/label-generation` · Rate Call `…/rate-call` · Void/Cancel Label `…/void-label` |
-| serial | Tracking `/reports/serial-numbers` · Serial Number Shipment History `/reports/serial-numbers/shipment-history` · Serial Number Receiving History `/reports/serial-numbers/receiving-history` |
-| transactions | Transaction History `/reports/transaction-history` · Serial Number Transaction History `/reports/transaction-history/serial` |
-| account | My Profile `/account/profile` · Change Password `/account/password` · Preferences `/account/preferences` |
+| Group          | Tabs (label → route)                                                                                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| orders         | Order Backlog `/orders` · Shipped & Canceled Orders `/orders/shipped` · Return Orders `/orders/returns`                                                                                                                    |
+| shipments      | Carrier Shipment Details `/shipments` · End Of The Day `/shipments/end-of-day`                                                                                                                                             |
+| shipment-plans | Shipment Plan `/shipment-plans` · Shipment Plan Orders `/shipment-plans/orders` · Shipment Plan LPs `/shipment-plans/lps`                                                                                                  |
+| jobs           | Wave Rules `/jobs/wave-rules` · Job Management `/jobs` · Allocation Exceptions `/jobs/allocation-exceptions` · Wave Log Report `/jobs/wave-log` · Shortage Report `/jobs/shortage`                                         |
+| tasks          | Order Operations `/tasks/order-operations` · Count `/tasks/count` · Replenishment `/tasks/replenishment`                                                                                                                   |
+| receiving      | Purchase Order `/receiving` · Vendors `/receiving/vendors` · Receiving History `/receiving/history`                                                                                                                        |
+| inventory      | Total Inventory `/inventory` · Inventory by Location `/inventory/by-location` · Available To Promise `/inventory/atp` · Kit Inventory `/inventory/kits` · Kit Component Inventory Availability `/inventory/kit-components` |
+| counts         | Count Plan `/counts` · Location Details `/counts/locations` · SKU Details `/counts/skus`                                                                                                                                   |
+| products       | Products `/products` · Product Listings `/products/listings`                                                                                                                                                               |
+| organization   | Client `/clients` · Customer `/organization/customers` · Vendors `/organization/vendors` · Retailers (BETA) `/organization/retailers`                                                                                      |
+| lp             | LP Types `/settings/lp-types` · LP Numbers `/settings/lp-numbers`                                                                                                                                                          |
+| billing        | 3PL Billing `/billing` · Billing Report `/billing/reports` · VAS Operations `/billing/vas`                                                                                                                                 |
+| users          | Users `/settings/users` · Roles `/settings/roles`                                                                                                                                                                          |
+| algorithms     | Putaway Algorithm `/automation/algorithms/putaway` · Allocation Algorithm `/automation/algorithms/allocation`                                                                                                              |
+| integrations   | Plugin Integrations `/integrations/channels` · Channel Logs `/integrations/logs/methods`                                                                                                                                   |
+| monitoring     | Channel Health Overview `/integrations/monitoring` · Channel Setup Details `/integrations/monitoring/setup` · Items For Review `/integrations/monitoring/missing-orders`                                                   |
+| carrier-errors | Label Generation `/integrations/carrier-errors/label-generation` · Rate Call `…/rate-call` · Void/Cancel Label `…/void-label`                                                                                              |
+| serial         | Tracking `/reports/serial-numbers` · Serial Number Shipment History `/reports/serial-numbers/shipment-history` · Serial Number Receiving History `/reports/serial-numbers/receiving-history`                               |
+| transactions   | Transaction History `/reports/transaction-history` · Serial Number Transaction History `/reports/transaction-history/serial`                                                                                               |
+| account        | My Profile `/account/profile` · Change Password `/account/password` · Preferences `/account/preferences`                                                                                                                   |
 
 ### F4.7 Complete nav map (`src/config/nav-config.ts`): Logiwa item → KitStaks route → owner
 
-| Menu / column | Logiwa item | KitStaks route | Owner |
-|---|---|---|---|
-| (top) | Dashboard | `/dashboard` | M13 |
-| Fulfillment / Outbound | Shipment Orders | `/orders` | M01 |
-| | Shipped Orders | `/orders/shipped` | M01 |
-| | Carrier Shipment Details | `/shipments` | M02 |
-| | End Of The Day | `/shipments/end-of-day` | M02 |
-| | Packing Station | `/packing-station` | M04 |
-| Fulfillment / Task Management | Job Management | `/jobs` | M03 |
-| | Order Operations Task Details | `/tasks/order-operations` | M03 |
-| | Count Task Details | `/tasks/count` | M03 |
-| | Replenishment Task Details | `/tasks/replenishment` | M03 |
-| Fulfillment / Shipment | Shipment History | `/shipments/history` | M02 |
-| | Shipment Plan | `/shipment-plans` | M02 |
-| Inventory / Inbound | Purchase Orders | `/receiving` | M05 |
-| | Receiving History | `/receiving/history` | M05 |
-| | Return Station | `/return-station` | M04 |
-| | Return Orders | `/orders/returns` | M04 |
-| | Work Orders | `/work-orders` | M08 |
-| Inventory / Inventory | Total Inventory | `/inventory` | M06 |
-| | Inventory by Location | `/inventory/by-location` | M06 |
-| | Available To Promise (ATP) | `/inventory/atp` | M06 |
-| Inventory / Count Operations | Count Plan | `/counts` | M07 |
-| | Count Location Details | `/counts/locations` | M07 |
-| | Count SKU Details | `/counts/skus` | M07 |
-| Automation / Workflows & Algorithms | Algorithms | `/automation/algorithms` (type picker) | M12 |
-| | Workflows | `/automation/workflows` | M12 |
-| | Rate Shopping | `/automation/rate-shopping` | M12 |
-| | Wave Rules | `/jobs/wave-rules` | M03 |
-| Integrations / Plugin Integrations | Channel Integrations | `/integrations/channels` | M12 |
-| | Carrier Integrations | `/integrations/carriers` | M12 |
-| Integrations / Channel Logs | Channel Methods | `/integrations/logs/methods` | M12 |
-| | Channel History | `/integrations/logs/history` | M12 |
-| | Orders and Shipments | `/integrations/logs/orders` | M12 |
-| | Products and Inventory | `/integrations/logs/products` | M12 |
-| Integrations / Channel Monitoring | Channel Health Overview | `/integrations/monitoring` | M12 |
-| | Channel Setup Details | `/integrations/monitoring/setup` | M12 |
-| | Missing Shipment Orders | `/integrations/monitoring/missing-orders` | M12 |
-| | Recent Errors | `/integrations/monitoring/recent-errors` | M12 |
-| | Workflow Blocked Shipment Orders | `/integrations/monitoring/workflow-blocked` | M12 |
-| | Product Listing Exceptions | `/integrations/monitoring/listing-exceptions` | M12 |
-| Integrations / Carrier Monitoring | Carrier Errors | `/integrations/carrier-errors/label-generation` | M12 |
-| Reports / Orders | Channel Sales Report | `/reports/channel-sales` | M13 |
-| | Shipment History | `/shipments/history` | M02 |
-| | Shortage Report | `/jobs/shortage` | M03 |
-| Reports / Inventory | Available To Promise (ATP) | `/inventory/atp` | M06 |
-| | Kit Inventory Report | `/inventory/kits` | M08 |
-| | Kit Component Inventory Availability Report | `/inventory/kit-components` | M08 |
-| | Serial Number Report | `/reports/serial-numbers` | M13 |
-| | Order Inventory | `/reports/order-inventory` | M13 |
-| | Dynamic Replenishment Report | `/reports/replenishment` | M13 |
-| | Inventory Snapshot Report | `/reports/inventory-snapshot` | M13 |
-| Reports / Logs | Change Log | `/reports/change-log` | M13 |
-| | Transaction History | `/reports/transaction-history` | M13 |
-| | Integration Log | `/integrations/logs/history` | M12 |
-| | Missing Log | `/reports/missing-log` | M13 |
-| | Serial Number Transaction History | `/reports/transaction-history/serial` | M13 |
-| | Allocation Exceptions | `/jobs/allocation-exceptions` | M03 |
-| | Wave Log Report | `/jobs/wave-log` | M03 |
-| | Excel Export History | `/reports/export-history` | M13 |
-| Reports / Receiving | PO Receiving Report | `/reports/po-receiving` | M13 |
-| | Receiving History | `/receiving/history` | M05 |
-| Reports / Warehouse Efficiency | User Performance Report | `/reports/user-performance` | M13 |
-| Reports (extra) | Report Hub | `/reports` | M13 |
-| Analytics / Labor Analytics | Average Task · Associate Task · Performance Quadrant · Associate · Receiving Performance | `/analytics/labor/{average-task,associate-task,performance-quadrant,associate,receiving-performance}` | M13 |
-| Analytics / Operational Analytics | Inbound & Inventory · Fulfillment · Management · Productivity Dashboard | `/analytics/operational/{inbound-inventory,fulfillment,management,productivity}` | M13 |
-| Settings / Master Data | Products | `/products` | M09 |
-| | Product Listings | `/products/listings` | M09 |
-| | Locations | `/locations` | M10 |
-| | Vendors | `/organization/vendors` (same component at `/receiving/vendors`) | M05 |
-| | Customers | `/organization/customers` | M11 |
-| | Retailers (BETA) | `/organization/retailers` | M11 |
-| Settings / Configuration | Warehouse | `/settings/warehouses` | M10 |
-| | Mobile Carts | `/settings/mobile-carts` | M10 |
-| | LP Types | `/settings/lp-types` | M10 |
-| | LP Numbers | `/settings/lp-numbers` | M10 |
-| | Shipment Packages | `/settings/shipment-packages` | M10 |
-| | Printouts & Labels | `/settings/printouts` | M14 |
-| | Data Setup | `/settings/data-setup/code-generation` | M14 |
-| | Job Types | `/settings/job-types` | M03 |
-| | Screen Configuration | `/settings/screen-configuration` | M14 |
-| Settings / Client Setup | Clients | `/clients` | M11 |
-| | 3PL Billing | `/billing` | M11 |
-| | Billing Report | `/billing/reports` | M11 |
-| | VAS Operations | `/billing/vas` | M11 |
-| Settings / Users | Users | `/settings/users` | M14 |
-| | Roles | `/settings/roles` | M14 |
-| Settings (extra) | Audit Log | `/settings/audit` | M14 |
-| User menu | My Profile · Change Password · Preferences | `/account/{profile,password,preferences}` | M14 |
-| | Company Settings | `/settings/company` | M14 |
-| | Apps | `/settings/apps` | M14 |
-| Header | Notifications | `/notifications` | Foundation |
-| All import pages | `import/<entity>/<id>` | `/imports/<key>` | Foundation page + module handler |
+| Menu / column                       | Logiwa item                                                                              | KitStaks route                                                                                        | Owner                            |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------- |
+| (top)                               | Dashboard                                                                                | `/dashboard`                                                                                          | M13                              |
+| Fulfillment / Outbound              | Shipment Orders                                                                          | `/orders`                                                                                             | M01                              |
+|                                     | Shipped Orders                                                                           | `/orders/shipped`                                                                                     | M01                              |
+|                                     | Carrier Shipment Details                                                                 | `/shipments`                                                                                          | M02                              |
+|                                     | End Of The Day                                                                           | `/shipments/end-of-day`                                                                               | M02                              |
+|                                     | Packing Station                                                                          | `/packing-station`                                                                                    | M04                              |
+| Fulfillment / Task Management       | Job Management                                                                           | `/jobs`                                                                                               | M03                              |
+|                                     | Order Operations Task Details                                                            | `/tasks/order-operations`                                                                             | M03                              |
+|                                     | Count Task Details                                                                       | `/tasks/count`                                                                                        | M03                              |
+|                                     | Replenishment Task Details                                                               | `/tasks/replenishment`                                                                                | M03                              |
+| Fulfillment / Shipment              | Shipment History                                                                         | `/shipments/history`                                                                                  | M02                              |
+|                                     | Shipment Plan                                                                            | `/shipment-plans`                                                                                     | M02                              |
+| Inventory / Inbound                 | Purchase Orders                                                                          | `/receiving`                                                                                          | M05                              |
+|                                     | Receiving History                                                                        | `/receiving/history`                                                                                  | M05                              |
+|                                     | Return Station                                                                           | `/return-station`                                                                                     | M04                              |
+|                                     | Return Orders                                                                            | `/orders/returns`                                                                                     | M04                              |
+|                                     | Work Orders                                                                              | `/work-orders`                                                                                        | M08                              |
+| Inventory / Inventory               | Total Inventory                                                                          | `/inventory`                                                                                          | M06                              |
+|                                     | Inventory by Location                                                                    | `/inventory/by-location`                                                                              | M06                              |
+|                                     | Available To Promise (ATP)                                                               | `/inventory/atp`                                                                                      | M06                              |
+| Inventory / Count Operations        | Count Plan                                                                               | `/counts`                                                                                             | M07                              |
+|                                     | Count Location Details                                                                   | `/counts/locations`                                                                                   | M07                              |
+|                                     | Count SKU Details                                                                        | `/counts/skus`                                                                                        | M07                              |
+| Automation / Workflows & Algorithms | Algorithms                                                                               | `/automation/algorithms` (type picker)                                                                | M12                              |
+|                                     | Workflows                                                                                | `/automation/workflows`                                                                               | M12                              |
+|                                     | Rate Shopping                                                                            | `/automation/rate-shopping`                                                                           | M12                              |
+|                                     | Wave Rules                                                                               | `/jobs/wave-rules`                                                                                    | M03                              |
+| Integrations / Plugin Integrations  | Channel Integrations                                                                     | `/integrations/channels`                                                                              | M12                              |
+|                                     | Carrier Integrations                                                                     | `/integrations/carriers`                                                                              | M12                              |
+| Integrations / Channel Logs         | Channel Methods                                                                          | `/integrations/logs/methods`                                                                          | M12                              |
+|                                     | Channel History                                                                          | `/integrations/logs/history`                                                                          | M12                              |
+|                                     | Orders and Shipments                                                                     | `/integrations/logs/orders`                                                                           | M12                              |
+|                                     | Products and Inventory                                                                   | `/integrations/logs/products`                                                                         | M12                              |
+| Integrations / Channel Monitoring   | Channel Health Overview                                                                  | `/integrations/monitoring`                                                                            | M12                              |
+|                                     | Channel Setup Details                                                                    | `/integrations/monitoring/setup`                                                                      | M12                              |
+|                                     | Missing Shipment Orders                                                                  | `/integrations/monitoring/missing-orders`                                                             | M12                              |
+|                                     | Recent Errors                                                                            | `/integrations/monitoring/recent-errors`                                                              | M12                              |
+|                                     | Workflow Blocked Shipment Orders                                                         | `/integrations/monitoring/workflow-blocked`                                                           | M12                              |
+|                                     | Product Listing Exceptions                                                               | `/integrations/monitoring/listing-exceptions`                                                         | M12                              |
+| Integrations / Carrier Monitoring   | Carrier Errors                                                                           | `/integrations/carrier-errors/label-generation`                                                       | M12                              |
+| Reports / Orders                    | Channel Sales Report                                                                     | `/reports/channel-sales`                                                                              | M13                              |
+|                                     | Shipment History                                                                         | `/shipments/history`                                                                                  | M02                              |
+|                                     | Shortage Report                                                                          | `/jobs/shortage`                                                                                      | M03                              |
+| Reports / Inventory                 | Available To Promise (ATP)                                                               | `/inventory/atp`                                                                                      | M06                              |
+|                                     | Kit Inventory Report                                                                     | `/inventory/kits`                                                                                     | M08                              |
+|                                     | Kit Component Inventory Availability Report                                              | `/inventory/kit-components`                                                                           | M08                              |
+|                                     | Serial Number Report                                                                     | `/reports/serial-numbers`                                                                             | M13                              |
+|                                     | Order Inventory                                                                          | `/reports/order-inventory`                                                                            | M13                              |
+|                                     | Dynamic Replenishment Report                                                             | `/reports/replenishment`                                                                              | M13                              |
+|                                     | Inventory Snapshot Report                                                                | `/reports/inventory-snapshot`                                                                         | M13                              |
+| Reports / Logs                      | Change Log                                                                               | `/reports/change-log`                                                                                 | M13                              |
+|                                     | Transaction History                                                                      | `/reports/transaction-history`                                                                        | M13                              |
+|                                     | Integration Log                                                                          | `/integrations/logs/history`                                                                          | M12                              |
+|                                     | Missing Log                                                                              | `/reports/missing-log`                                                                                | M13                              |
+|                                     | Serial Number Transaction History                                                        | `/reports/transaction-history/serial`                                                                 | M13                              |
+|                                     | Allocation Exceptions                                                                    | `/jobs/allocation-exceptions`                                                                         | M03                              |
+|                                     | Wave Log Report                                                                          | `/jobs/wave-log`                                                                                      | M03                              |
+|                                     | Excel Export History                                                                     | `/reports/export-history`                                                                             | M13                              |
+| Reports / Receiving                 | PO Receiving Report                                                                      | `/reports/po-receiving`                                                                               | M13                              |
+|                                     | Receiving History                                                                        | `/receiving/history`                                                                                  | M05                              |
+| Reports / Warehouse Efficiency      | User Performance Report                                                                  | `/reports/user-performance`                                                                           | M13                              |
+| Reports (extra)                     | Report Hub                                                                               | `/reports`                                                                                            | M13                              |
+| Analytics / Labor Analytics         | Average Task · Associate Task · Performance Quadrant · Associate · Receiving Performance | `/analytics/labor/{average-task,associate-task,performance-quadrant,associate,receiving-performance}` | M13                              |
+| Analytics / Operational Analytics   | Inbound & Inventory · Fulfillment · Management · Productivity Dashboard                  | `/analytics/operational/{inbound-inventory,fulfillment,management,productivity}`                      | M13                              |
+| Settings / Master Data              | Products                                                                                 | `/products`                                                                                           | M09                              |
+|                                     | Product Listings                                                                         | `/products/listings`                                                                                  | M09                              |
+|                                     | Locations                                                                                | `/locations`                                                                                          | M10                              |
+|                                     | Vendors                                                                                  | `/organization/vendors` (same component at `/receiving/vendors`)                                      | M05                              |
+|                                     | Customers                                                                                | `/organization/customers`                                                                             | M11                              |
+|                                     | Retailers (BETA)                                                                         | `/organization/retailers`                                                                             | M11                              |
+| Settings / Configuration            | Warehouse                                                                                | `/settings/warehouses`                                                                                | M10                              |
+|                                     | Mobile Carts                                                                             | `/settings/mobile-carts`                                                                              | M10                              |
+|                                     | LP Types                                                                                 | `/settings/lp-types`                                                                                  | M10                              |
+|                                     | LP Numbers                                                                               | `/settings/lp-numbers`                                                                                | M10                              |
+|                                     | Shipment Packages                                                                        | `/settings/shipment-packages`                                                                         | M10                              |
+|                                     | Printouts & Labels                                                                       | `/settings/printouts`                                                                                 | M14                              |
+|                                     | Data Setup                                                                               | `/settings/data-setup/code-generation`                                                                | M14                              |
+|                                     | Job Types                                                                                | `/settings/job-types`                                                                                 | M03                              |
+|                                     | Screen Configuration                                                                     | `/settings/screen-configuration`                                                                      | M14                              |
+| Settings / Client Setup             | Clients                                                                                  | `/clients`                                                                                            | M11                              |
+|                                     | 3PL Billing                                                                              | `/billing`                                                                                            | M11                              |
+|                                     | Billing Report                                                                           | `/billing/reports`                                                                                    | M11                              |
+|                                     | VAS Operations                                                                           | `/billing/vas`                                                                                        | M11                              |
+| Settings / Users                    | Users                                                                                    | `/settings/users`                                                                                     | M14                              |
+|                                     | Roles                                                                                    | `/settings/roles`                                                                                     | M14                              |
+| Settings (extra)                    | Audit Log                                                                                | `/settings/audit`                                                                                     | M14                              |
+| User menu                           | My Profile · Change Password · Preferences                                               | `/account/{profile,password,preferences}`                                                             | M14                              |
+|                                     | Company Settings                                                                         | `/settings/company`                                                                                   | M14                              |
+|                                     | Apps                                                                                     | `/settings/apps`                                                                                      | M14                              |
+| Header                              | Notifications                                                                            | `/notifications`                                                                                      | Foundation                       |
+| All import pages                    | `import/<entity>/<id>`                                                                   | `/imports/<key>`                                                                                      | Foundation page + module handler |
 
 Detail and create routes. Several of these go beyond Logiwa, which has no job, location or client detail pages:
+
 - Orders: `/orders/new`, `/orders/[id]`, `/orders/returns/[id]`, `/orders/returns/new`
 - Receiving: `/receiving/new`, `/receiving/[id]`
 - Catalog and facility: `/products/[id]`, `/locations/[id]`, `/clients/[id]`
@@ -1771,20 +3259,24 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## F5 — Domain engines (`src/server/domain/**`)
 
 **Conventions**
+
 - Every function takes `(tx, ctx {userId, source}, input)`.
 - Failures throw `DomainError(code, message, details)`.
 - Unit-test line coverage must be at least 90%, under `tests/unit/foundation/domain/**`.
 
 **`sequences.ts`**
+
 - `next(tx, key, warehouseId?)`.
 - `peek()`: used by the wizard's "auto generated" link.
 
 **`change-log.ts`**
+
 - `recordCreate`, `recordUpdate` and `recordDelete`.
 - `recordUpdate` diffs the before and after rows and writes one row per changed field, with human-readable labels.
 - `recordLine`: line-level entries such as "MLT-WIDGET-01 -> Received Qty is modified. 0 --> 24".
 
 **`state-machines.ts`**
+
 - Covers transition tables, with guard reasons, for: SO, PO, job, task, count plan and count line, work order, return, shipment plan, EOD, billing report, and wave.
 - `canTransition()` is exported so the UI can enable or disable actions and show the reason as a tooltip.
 - SO transitions:
@@ -1795,6 +3287,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
   - Cancelled is terminal.
 
 **`ledger.ts`**: the **only** writer of `inventory` and `inventory_transactions`.
+
 - Operations:
   - `add`, `remove`, `adjustTo`: an absolute target qty plus a reason, recorded as a signed delta.
   - `move`, `moveLocation`, `moveLp`: the last includes child LPs.
@@ -1810,6 +3303,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - Serials: `registerSerials`, `pickSerial`, `shipSerials`.
 
 **`atp.ts`**
+
 - Formulas from spec 04/07:
   - Current ATP = Undamaged − Open SO
   - Planned ATP = Current ATP + Open PO
@@ -1820,6 +3314,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - Also provides SQL builders used by M06 and M13.
 
 **`allocation.ts`**
+
 - `allocateOrders(tx, ctx, { orderIds, warehouseId, algorithmId?, waveId?, waveNo, runBy, mode })`.
 - Rules are evaluated in If / If-else order:
   1. The order conditions select the rule.
@@ -1833,6 +3328,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - `evaluateConditions`: shared with workflows, job types and wave filters.
 
 **`jobs.ts`**
+
 - `createJobsFromOrders(tx, ctx, { orderIds, jobTypeId, batchSize, assigneeUserId?, waveId?, priority? })` and `mergeIntoJob`.
 - Eligibility checks: order status, warehouse, job-type conditions and order scope (single, multi, identical, all).
 - Batching follows the job type's limitation method (number of orders or number of items, with min/max).
@@ -1844,6 +3340,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - Also: `cancelJob` (releases allocations back to Open), `assign` and `unassign` (same-warehouse guard), `updatePriority`, `removeOrderFromJob`, and `jobProgress`.
 
 **`tasks.ts`**
+
 - `execute(tx, ctx, { taskIds, targetLocationId, targetLpId?, qty? })` dispatches to `task-handlers/<type>.ts`.
 - Foundation implements the Picking, Packing, Sorting and Loading handlers. Each one:
   - moves stock through the ledger and updates line picked/packed quantities;
@@ -1852,6 +3349,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - Also `update` (target location, To LP, move to another job) and `cancel`.
 
 **`shipping.ts`**
+
 - `rateShop`.
 - `createLabel`: writes `shipments` and `shipment_items`, a carrier call log, and the PDF/ZPL label file. Multi-package labels share a master tracking number.
 - `voidLabel` and `createReturnLabel`.
@@ -1862,6 +3360,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - `closeEndOfDay`.
 
 **Carriers** (`carriers/adapter.ts` and `carriers/sandbox.ts`)
+
 - The interface is `CarrierAdapter { rate, createLabel, voidLabel, validateAddress }`.
 - **KitStaks Sandbox** is deterministic and complete:
   - rates come from a zone × weight × service table;
@@ -1870,6 +3369,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - Real adapters (UPS, FedEx, EasyPost, Shippo) are plugged in by M12.
 
 **`address-verification.ts`**
+
 - Normalizes the state (e.g. Arkansas → AR) and merges address line 2 into line 1, as in Logiwa.
 - Flags PO boxes and military addresses.
 - Returns notes plus a status. Pluggable to the carrier's `validateAddress`.
@@ -1877,12 +3377,14 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **`notify.ts`:** `notify(tx, userIds | roleKey, payload)`.
 
 **`workflows.ts`**
+
 - `runWorkflows(tx, ctx, trigger, entity)` evaluates the active workflows in sequence (honoring stop-processing).
 - Dispatches to `src/server/workflows/actions/*.ts` (stubs owned by M12).
 - Writes `workflow_runs`.
 - Called by order create and import.
 
 **`putaway.ts`**
+
 - `suggestLocations(tx, { warehouseId, productId, qty, packType, lpId?, lot?, expiry?, isReceiving })` walks the active putaway algorithm's rule chain (If / If-else):
   1. Conditions select a rule.
   2. Actions filter or "suggest" locations: same SKU, empty location, area type, zone, ABC, capacity checks, and the rest of the 38 actions.
@@ -1891,6 +3393,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - `dynamicReplenishmentTargets(tx, warehouseId)`: To Replenish = Max + Open Order Qty − Target Available − Open Replenish Task Qty (spec 07).
 
 **`orders.ts`**: shipment-order commands, shared by M01 (UI and API), imports, channel downloads (M12) and workflows.
+
 - `createOrder`: validation, then code generation, then address verification, then workflow run, then change log.
 - `updateOrder`: field locks by status; for example, lines become read-only once picking starts.
 - `cancelOrders` (requires a reason; deallocates), `holdOrders`, `releaseOrders`, `changeWarehouse` (only for orders without jobs), `createBackorder` (splits the unallocatable lines into a child order with `masterOrderId`), `deleteOrders` (soft delete, Open orders without jobs only), and `unmergeOrder`.
@@ -1900,17 +3403,20 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## F6 — Platform services (`src/server/{files,exports,imports,print,scheduler,search}/**`)
 
 **`files.ts`**
+
 - Stores files at `.data/files/<id>`, with sha256 and mime sniffing.
 - Upload limits: 10 MB maximum. Attachments must be images or PDF; imports must be xlsx or csv.
 - Export files are cleaned up after 7 days.
 
 **`exports/`**
+
 - `POST /api/exports` creates a `background_tasks` row with `kind=export`.
 - `runner.ts` loads the provider from `src/server/exports/providers.ts`, a gridKey → provider registry. Providers live in each module's own `src/server/repositories/<prefix>-export.ts`.
   - Foundation pre-registers every gridKey, pointing to a module file path. If that module file does not exist yet, it falls back to a generic provider that exports exactly what the list endpoint returns for the same query.
 - Output is xlsx via exceljs: a styled, frozen header, auto widths and typed formats.
 
 **`imports/`**
+
 - `parser.ts` reads xlsx and csv.
 - `registry.ts` maps each import key to `{ title, backHref, templateColumns, permission, handler }`. The handlers are stubs, owned per 0.6.
 - `POST /api/imports/[key]`:
@@ -1921,6 +3427,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - `GET /api/imports/[key]/template` generates an xlsx template with an example row and a notes sheet.
 
 **`print/`**
+
 - `render.ts` turns `{ typeKey, records, options }` into PDF bytes (pdf-lib) or ZPL.
 - `templates/` implements all 25 printout types with real data and barcodes:
   - **Order documents:** packing list/slip, picking list, consolidated picking list, purchase order list, manifest/BOL, job content, resolution job.
@@ -1935,43 +3442,45 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 - `POST /api/print` returns a file id.
 
 **`scheduler/`**
+
 - `runner.ts` ticks every 30 s and takes a single-flight lease row.
 - `/api/cron/tick` is protected by a `CRON_SECRET` bearer token.
 - Implemented tasks: `snapshot.ts` (nightly at 00:02 warehouse time) and `exports-cleanup.ts`.
 - Stub tasks (0.6): wave rules, channel methods, billing periods, kit recalculation.
 
 **`search/`**
+
 - `registry.ts`, with provider stubs (0.6).
 - The Pages provider is implemented and generated from nav-config.
 
 ## F7 — Foundation-owned API routes
 
-| Route | Methods | Purpose |
-|---|---|---|
-| `/api/health` | GET | liveness and readiness |
-| `/api/me` | GET, PATCH | profile, permissions, scope, preferences; PATCH sets preferences and context |
-| `/api/auth/{login,logout,logout-all,csrf,forgot,reset}` | POST | auth flows |
-| `/api/search` | GET | global record and page search |
-| `/api/tags`, `/api/tags/[id]`, `/api/tags/apply` | GET, POST, PATCH, DELETE | tag CRUD; bulk apply/remove `{entityType, ids, tagIds, mode}` |
-| `/api/change-log` | GET | `entityType` + `entityId`, paged |
-| `/api/custom-fields`, `/api/custom-fields/[id]` | GET, POST, PATCH | custom field definitions per entity |
-| `/api/lookups/[type]`, `/api/lookups/[type]/[id]` | GET, POST, PATCH, DELETE | Data Setup lookup tables |
-| `/api/saved-views`, `/api/saved-views/[id]` | GET, POST, PATCH, DELETE | saved filter views |
-| `/api/grid-prefs/[gridKey]` | GET, PUT | per-user column prefs |
-| `/api/background-tasks`, `/api/background-tasks/[id]` | GET | Transactions tray and Export History |
-| `/api/exports` | POST | queue an export |
-| `/api/imports/[key]`, `/api/imports/[key]/template`, `/api/imports/batches/[id]` | GET, POST | upload, history, template, details |
-| `/api/files`, `/api/files/[id]` | POST, GET | upload and download (scope checked through the owning entity) |
-| `/api/attachments`, `/api/notes` | GET, POST, DELETE | entity documents and notes |
-| `/api/print` | POST | render a printout to a file |
-| `/api/printers` | GET, PUT | per-user printer assignment |
-| `/api/notifications`, `/api/notifications/read` | GET, POST | notifications |
-| `/api/pickers/{locations,lps,users,products,customers,vendors,orders,jobs,carrier-services,shipment-packages}` | GET | async picker search (scoped) |
-| `/api/ops/jobs`, `/api/ops/jobs/eligibility` | POST | create or merge jobs from orders; eligibility check |
-| `/api/ops/allocate` | POST | manual allocation |
-| `/api/ops/tasks/{execute,update,cancel}` | POST | task operations |
-| `/api/ops/shipping/{rates,labels,void,ship,return-label,close-eod}` | POST | shipping operations |
-| `/api/cron/tick` | POST | external scheduler trigger |
+| Route                                                                                                          | Methods                  | Purpose                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `/api/health`                                                                                                  | GET                      | liveness and readiness                                                       |
+| `/api/me`                                                                                                      | GET, PATCH               | profile, permissions, scope, preferences; PATCH sets preferences and context |
+| `/api/auth/{login,logout,logout-all,csrf,forgot,reset}`                                                        | POST                     | auth flows                                                                   |
+| `/api/search`                                                                                                  | GET                      | global record and page search                                                |
+| `/api/tags`, `/api/tags/[id]`, `/api/tags/apply`                                                               | GET, POST, PATCH, DELETE | tag CRUD; bulk apply/remove `{entityType, ids, tagIds, mode}`                |
+| `/api/change-log`                                                                                              | GET                      | `entityType` + `entityId`, paged                                             |
+| `/api/custom-fields`, `/api/custom-fields/[id]`                                                                | GET, POST, PATCH         | custom field definitions per entity                                          |
+| `/api/lookups/[type]`, `/api/lookups/[type]/[id]`                                                              | GET, POST, PATCH, DELETE | Data Setup lookup tables                                                     |
+| `/api/saved-views`, `/api/saved-views/[id]`                                                                    | GET, POST, PATCH, DELETE | saved filter views                                                           |
+| `/api/grid-prefs/[gridKey]`                                                                                    | GET, PUT                 | per-user column prefs                                                        |
+| `/api/background-tasks`, `/api/background-tasks/[id]`                                                          | GET                      | Transactions tray and Export History                                         |
+| `/api/exports`                                                                                                 | POST                     | queue an export                                                              |
+| `/api/imports/[key]`, `/api/imports/[key]/template`, `/api/imports/batches/[id]`                               | GET, POST                | upload, history, template, details                                           |
+| `/api/files`, `/api/files/[id]`                                                                                | POST, GET                | upload and download (scope checked through the owning entity)                |
+| `/api/attachments`, `/api/notes`                                                                               | GET, POST, DELETE        | entity documents and notes                                                   |
+| `/api/print`                                                                                                   | POST                     | render a printout to a file                                                  |
+| `/api/printers`                                                                                                | GET, PUT                 | per-user printer assignment                                                  |
+| `/api/notifications`, `/api/notifications/read`                                                                | GET, POST                | notifications                                                                |
+| `/api/pickers/{locations,lps,users,products,customers,vendors,orders,jobs,carrier-services,shipment-packages}` | GET                      | async picker search (scoped)                                                 |
+| `/api/ops/jobs`, `/api/ops/jobs/eligibility`                                                                   | POST                     | create or merge jobs from orders; eligibility check                          |
+| `/api/ops/allocate`                                                                                            | POST                     | manual allocation                                                            |
+| `/api/ops/tasks/{execute,update,cancel}`                                                                       | POST                     | task operations                                                              |
+| `/api/ops/shipping/{rates,labels,void,ship,return-label,close-eod}`                                            | POST                     | shipping operations                                                          |
+| `/api/cron/tick`                                                                                               | POST                     | external scheduler trigger                                                   |
 
 ## F8 — Foundation acceptance gate (all must pass before modules start)
 
@@ -1991,6 +3500,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 # PART B — MODULE PACKAGES (build in parallel after F8)
 
 **Rules that apply to every module**
+
 - A module **must not edit** any of these:
   - `src/server/db/**`, `src/config/**` (nav-config, page-tabs), `src/lib/**` outside its own `src/lib/grid-defs/<dir>/**`;
   - `src/components/{ui,grid,shared,layout}/**`, `src/server/{api,auth,query,domain,print,imports,exports,scheduler,search,files}/**` outside its stub files;
@@ -2028,6 +3538,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M01 — `orders-outbound` · Shipment Orders (Backlog, Shipped & Canceled, Create/Edit wizard)
 
 **Owned paths**
+
 - Routes: `src/app/(app)/orders/**`, **excluding** `src/app/(app)/orders/returns/**`.
 - UI and grid defs: `src/components/orders/**`, `src/lib/grid-defs/orders/**`.
 - Server:
@@ -2039,6 +3550,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 01-orders §0, §1, §2, §3, §4, §10. 08 §Roles → Shipment Orders permissions. 06 §Workflows: blocked-order indicator.
 
 **Checklist**
+
 1. **Backlog `/orders`** (tabs group `orders`)
    - **Columns:** all 58 Logiwa columns are available. The default visible set is: Order Code (link to `/orders/[id]`), Store Order #, Store (channel logo + name, "Created Manually"), Age, Client, Warehouse, Status pill (with a "P" partial pill), Pick/Pack Short, Tags, Total Qty, SKU (slash-joined), Job Code (link to `/jobs/[id]`), Customer "Name / State", Carrier, Service, Tracking, Sales Price "66.03 USD", Order Date, Expected Ship Date, Order Type, Priority.
    - **Filters:** all 67 Logiwa filter fields, including the 10 custom-field slots and the Tag filter.
@@ -2164,6 +3676,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 13. **Cleanup:** remove `order-presenter` SYNTH timeline, the `ReadField` displays and the old local tab state.
 
 **Acceptance (critic verifies in browser)**
+
 - **Create (happy path)**
   - The wizard creates `KS-E2E-SO-1` (MLT1, 2 SKUs, a new customer, an unverified address).
   - The Step 2 attention icon shows until **Verify Address** normalizes the address ("Arkansas → AR", line 2 merged).
@@ -2188,6 +3701,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M02 — `shipping` · Carrier Shipment Details, End Of The Day, Shipment History, Shipment Plans
 
 **Owned paths**
+
 - Routes: `src/app/(app)/shipments/**`, `src/app/(app)/shipment-plans/**`.
 - UI and grid defs: `src/components/shipping/**`, `src/components/shipment-plans/**`, `src/lib/grid-defs/shipping/**`.
 - Server: `src/server/repositories/{shipping,shipment-plans,end-of-day}*.ts`, and `src/app/api/{shipments,shipment-plans,end-of-day}/**`.
@@ -2197,6 +3711,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 01-orders §6, §7, §8, §9. 08 §Roles → Carrier Shipment Details, End Of The Day, Shipment History, Shipment Plan.
 
 **Checklist**
+
 1. **Carrier Shipment Details `/shipments`** (tabs `shipments`)
    - One row per package or label, with all 41 columns.
    - Default chip: Label Create Date, Last 30 days.
@@ -2236,6 +3751,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
    - `/api/shipment-plans` (CRUD), `/api/shipment-plans/[id]/{orders,status,ship}`, `/api/shipment-plans/orders`, `/api/shipment-plans/lps`.
 
 **Acceptance**
+
 - **Label to manifest:** create a label from M04/M01 for an order. It appears in Carrier Shipment Details within one refresh, and the EOD row for that carrier/day shows Total Package +1.
 - **Void:** voiding the label sets Voided status and a void date/time, and the EOD count goes down.
 - **Close EOD:** Print End of the Day Report changes the row to Closed, sets the close date, and opens a PDF that lists those packages with tracking barcodes. A label created afterwards opens a new Open manifest.
@@ -2249,6 +3765,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M03 — `fulfillment-jobs` · Jobs, Wave Rules, Wave Log, Allocation Exceptions, Shortage, Task Details, Job Types
 
 **Owned paths**
+
 - Routes: `src/app/(app)/jobs/**`, `src/app/(app)/tasks/**`, `src/app/(app)/settings/job-types/**`.
 - UI: `src/components/{jobs,tasks,job-types,wave-rules}/**`, `src/lib/grid-defs/jobs/**`.
 - Server:
@@ -2260,6 +3777,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 02-fulfillment-ops §0–§7 and Key business logic. 07 §Shortage, §Wave Log, §Allocation Exceptions. 08 §Job Types, §Roles → Job Management/Task Details/Wave Rules.
 
 **Checklist**
+
 1. **Job Management `/jobs`** (tabs `jobs`)
    - **Grid:** all 32 columns. Default chip: Job Status in Pending, Started. 31 filter fields.
    - **Job Code link** → `/jobs/[id]`. This beats Logiwa, which has no job page.
@@ -2332,6 +3850,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
    - Supports LP swap and pack-type conversion. Writes ledger `Replenishment`.
 
 **Acceptance**
+
 - **Wave run**
   - Seed MLT1 with 10 Open orders (6 single-unit, 4 multi). Create the rule "KS-E2E Picking" with job types [Single Unit Orders, Multi Item Orders] and a filter of Order Quantity 1–10, then Run.
   - The Wave Log row shows met = allocated + shortage, and the jobs are created per type.
@@ -2351,6 +3870,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M04 — `stations-returns` · Packing Station, Return Station, Return Orders & RMA
 
 **Owned paths**
+
 - Routes: `src/app/(app)/packing-station/**`, `src/app/(app)/return-station/**`, `src/app/(app)/orders/returns/**`.
 - UI: `src/components/{packing,returns}/**`, `src/lib/grid-defs/returns/**`.
 - Server: `src/server/repositories/{packing,returns}*.ts`, `src/app/api/{packing,returns}/**`, and the export providers `return-orders`.
@@ -2359,6 +3879,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 02 §9 Packing Station, §10 Return Station. 01 §5 Return Orders. 08 §Roles → Packing Station, Return Station, Return Orders.
 
 **Checklist**
+
 1. **Packing Station dashboard `/packing-station`** (3-column layout)
    - **Left:** Warehouse*, and Packing Station* (locations in the Packing area of that warehouse). The choice is remembered per user.
    - **Center:** "Start Packing", with 4 buttons: Scan a Tote, Scan a Location, Scan a Putwall/Mobile Cart, List and Select Order.
@@ -2420,6 +3941,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 8. **RMA detail `/orders/returns/[id]`:** header, lines with requested/returned quantities, receipts, label/tracking, timeline, and actions (Change Status, Cancel, Reprint Return Label).
 
 **Acceptance**
+
 - **Pack an order (scanner only)**
   - With a Ready to Pack order whose pick is complete, choose station PACK-01 and Scan Location, then the order. Scanning the items: a wrong SKU is rejected with a beep and a red toast.
   - Choosing a package auto-fills its dims. Get Rate shows a sandbox rate.
@@ -2438,6 +3960,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M05 — `inbound-receiving` · Purchase Orders, Receiving, Receiving History, Vendors
 
 **Owned paths**
+
 - Routes: `src/app/(app)/receiving/**`, `src/app/(app)/organization/vendors/**`.
 - UI: `src/components/{receiving,vendors}/**` (including the `vendor-drawer.tsx` stub), `src/lib/grid-defs/receiving/**`.
 - Server: `src/server/repositories/{purchase-orders,receipts,vendors}*.ts`, `src/app/api/{purchase-orders,receipts,vendors}/**`.
@@ -2447,6 +3970,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 03-inbound (all). 05 §6 Vendors. 08 §Roles → Purchase Orders, Receiving History, Vendors. 08 §Screen Configuration: read `screen_configs` for receiving step requirements.
 
 **Checklist**
+
 1. **PO list `/receiving`** (tabs `receiving`)
    - **Grid:** 16 columns and 19 filters.
    - **Header:** Import ▾ (Purchase Orders `/imports/purchase-orders`, Serial Numbers `/imports/po-serials`) and **Create Purchase Order**.
@@ -2514,6 +4038,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 7. **Import handler:** purchase orders with vendors. Creates vendors when they are missing.
 
 **Acceptance**
+
 - **Create:** the wizard creates KS-E2E-PO-1 (2 lines, new vendor via the drawer) and lands on the success screen. The PO is Pending in the list, with Purchase Price equal to Σ qty×price. A duplicate PO number is flagged inline on step 1.
 - **Partial receive**
   - Receive 6 of 10 (line 1) into the suggested location, with lot L123 and expiry +180 d.
@@ -2532,6 +4057,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M06 — `inventory` · Total Inventory, Inventory by Location, ATP, inventory operations
 
 **Owned paths**
+
 - Routes: `src/app/(app)/inventory/**`, **excluding** `inventory/kits/**` and `inventory/kit-components/**`.
 - UI: `src/components/inventory/**`, `src/lib/grid-defs/inventory/**`.
 - Server: `src/server/repositories/inventory*.ts`, `src/app/api/inventory/**`.
@@ -2541,6 +4067,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 04-inventory §0–§3. 07 §ATP. 08 §Roles → Inventory by Location.
 
 **Checklist**
+
 1. **Total Inventory `/inventory`** (tabs `inventory`)
    - One row per SKU × warehouse. The "All Warehouses" aggregate shows when no warehouse filter or context is set.
    - 16 columns and 13 filters.
@@ -2571,6 +4098,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 5. **All operations** go through `ledger.*`. Rule violations surface as inline errors that name the rule, e.g. "MLT1-A-01 allows only 1 SKU (holds MLT-WIDGET-02)".
 
 **Acceptance**
+
 - **Adjust:** Adjust MLT-WIDGET-01 @ MLT1-A-01 from 20 to 18 with reason "Inventory quantity discrepancy".
   - The row shows 18.
   - Transaction History shows Inventory Adjustment −2, with the reason and user.
@@ -2587,6 +4115,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M07 — `counts` · Count Plans, Location Details, SKU Details, count execution
 
 **Owned paths**
+
 - Routes: `src/app/(app)/counts/**`.
 - UI: `src/components/counts/**`, `src/lib/grid-defs/counts/**`.
 - Server:
@@ -2598,6 +4127,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 04 §6–§9. 02 §7b (count task columns, read in M03). 08 §Job Types → Count settings (Auto-Update No-Difference, Lock Location). 08 §Roles → Count Plans/Location/SKU Details.
 
 **Checklist**
+
 1. **Count Plan `/counts`** (tabs `counts`)
    - **Grid:** spec columns, with status pills for the 6 plan statuses.
    - **Header:**
@@ -2642,6 +4172,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 9. **`counts-commands.createCountPlanFromWave`:** used by Cycle Count wave rules (M03).
 
 **Acceptance**
+
 - **Full cycle:** create KS-E2E-COUNT-1 (SKU mode, 1 SKU across 2 locations, Lock Locations Yes). It is Pending.
   - Create Job moves it to Ready To Count.
   - While the count is open, a transfer out of a locked location is blocked with a message.
@@ -2656,6 +4187,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M08 — `work-orders-kitting` · Work Orders, Kit Inventory, Kit Component Availability
 
 **Owned paths**
+
 - Routes: `src/app/(app)/work-orders/**`, `src/app/(app)/inventory/kits/**`, `src/app/(app)/inventory/kit-components/**`
 - Components: `src/components/{work-orders,kits}/**`, `src/lib/grid-defs/work-orders/**`
 - Server: `src/server/repositories/{work-orders,kits}*.ts`, including the stub `work-orders-commands.ts`
@@ -2666,6 +4198,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 02 §8 Work Orders; 04 §4–§5; 07 §Kit Inventory (+ Create Work Order wizard), §Kit Component Availability; 08 §Roles → Work Orders.
 
 **Checklist**
+
 1. **Work Orders list (`/work-orders`)**
    - Grid: 20 columns, 22 filters, 5 status pills.
    - Header: Import (`/imports/work-orders`) and **Create Work Order**.
@@ -2710,6 +4243,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 7. **Kitting task handler:** for "with picking" orders, it completes picking to the kitting area before Create Kit.
 
 **Acceptance**
+
 - **Create and allocate**
   - Create MLT-WO-E2E (Kit to Stock MLT-KIT-2PK × 5, without picking, with component sources set). The WO is Open.
   - Picking/Job Ops on a "with picking" variant allocates the components. When short, the status becomes **Shortage** with an allocation exception of "Manual Allocation - Work Order".
@@ -2722,6 +4256,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M09 — `catalog` · Products (3 wizards, pack types, advanced), Product detail, Product Listings
 
 **Owned paths**
+
 - Routes: `src/app/(app)/products/**`
 - Components: `src/components/products/**`, including the stub `product-create-drawer.tsx`, and `src/lib/grid-defs/products/**`
 - Server: `src/server/repositories/{products,listings}*.ts`
@@ -2735,6 +4270,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 05 §0, §1, §2, §11; 07 (custom-field framework); 08 §Roles → Products / Product Listing.
 
 **Checklist**
+
 1. **Products list (`/products`, tabs `products`)**
    - Grid: 29 columns, 27 filters.
    - Header: **Bulk Import/Update ▾** (with info tip) and **Create New Product**. The menu has two sections:
@@ -2791,6 +4327,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
    - Synthesized listings are removed; the data comes from `product_listings`.
 
 **Acceptance**
+
 - **Create a product:** KS-E2E-PROD-1 with Unit primary (10×8×6 in, 2 lb, 2 barcodes), Case hierarchical (child qty 12 → UOM 12), lot tracking and expiry tracking (yyyy-MM-dd, During Picking). It appears first in the grid. The detail page shows both pack types with their barcodes rendered. The change log shows Create.
 - **Create a kit:** Kit to Stock with 2 components; Save is blocked with 0 components (inline message). The product detail of each component shows "Used in kits".
 - **Validation:** a duplicate SKU for the same client is flagged inline. The same SKU under a different client is allowed.
@@ -2803,6 +4340,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M10 — `facility-config` · Locations, Warehouses, Mobile Carts, LP Types, LP Numbers, Shipment Packages
 
 **Owned paths**
+
 - Routes: `src/app/(app)/locations/**` and `src/app/(app)/settings/{warehouses,mobile-carts,lp-types,lp-numbers,shipment-packages}/**`
 - Components: `src/components/{locations,facility}/**`, `src/lib/grid-defs/facility/**`
 - Server: `src/server/repositories/{locations,warehouses,mobile-carts,lp-types,lp-numbers,shipment-packages}*.ts`
@@ -2816,6 +4354,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 05 §3, §8, §9, §10; 04 §10, §11; 08 §Roles → Locations / Warehouse / Mobile Carts / LP Types / LP Numbers / Shipment Packages.
 
 **Checklist**
+
 1. **Locations (`/locations`)**
    - Grid: 21 columns. The default visible set is Code, Group, Zone, Type, Area, Walking Path and Inventory Status; the rest are in the chooser.
    - The zone summary strip is kept and drives filters.
@@ -2870,6 +4409,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
    - Show Details/Edit/Delete.
 
 **Acceptance**
+
 - **Create a location:** KS-E2E-LOC-01 (Shelves / Picking, Only 1 SKU, product capacity min 5 / max 50). It appears with barcode = code. A putaway of a second SKU into it is blocked (verified through the M06 transfer).
 - **Generator:** A–B × 01–03 × 1–2 creates 12 locations; a second run of the same pattern reports collisions and creates 0.
 - **Warehouse defaults:** setting MLT1's default receiving location to a new Receiving-area location is reflected by the PO bulk Receive (M05).
@@ -2881,6 +4421,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M11 — `organization-billing` · Clients, Customers, Retailers, 3PL Billing, Billing Report, VAS
 
 **Owned paths**
+
 - Routes: `src/app/(app)/clients/**`, `src/app/(app)/organization/{customers,retailers}/**`, `src/app/(app)/billing/**`
 - Components: `src/components/{clients,organization,billing}/**`, `src/lib/grid-defs/organization/**`
 - Server: `src/server/repositories/{clients,customers,retailers,billing,vas}*.ts`, including `billing-engine.ts`
@@ -2891,6 +4432,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 05 §4, §5, §7; 08 §3PL Billing, §Billing Report, §VAS Operations, §Clients; 08 §Roles → Client Setup.
 
 **Checklist**
+
 1. **Clients (`/clients`, tabs `organization`)**
    - Grid: Client, Official Name, Full Name, Tax ID, Status, # Products, # Open Orders.
    - Header: Bulk Import/Update and **Create Client**. Bulk: Delete/Deactivate, with a guard.
@@ -2955,6 +4497,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
     - The drawer's calculation type comes from the VAS type meta automatically, and the note has a 0/200 counter.
 
 **Acceptance**
+
 - **Create a client:** KS-E2E Client with 3 switches on and a default shipping address. It appears in the client select of the order and PO wizards. The detail page shows its KPIs at 0.
 - **Calculate:** a contract with Receiving per unit $0.25, Pick & Pack per order $3, Storage per location at period end $25, and Recurring $50 is run with **Calculate** for the period that contains seeded activity. The resulting report's consolidated lines equal hand-computed totals from the seeded receipts, packs and snapshots, and Detailed lines reference PO and SO codes.
 - **Approve:** Approve sets the bill to Approved and locks it from deletion.
@@ -2966,6 +4509,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M12 — `automation-integrations` · Algorithms, Workflows, Rate Shopping, Channel & Carrier Integrations, Logs, Monitoring, Carrier Errors
 
 **Owned paths**
+
 - Routes: `src/app/(app)/automation/**`, `src/app/(app)/integrations/**`
 - Components: `src/components/{automation,integrations}/**`, `src/lib/grid-defs/integrations/**`
 - Server:
@@ -2978,6 +4522,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 06 (all); 08 §Roles → Automation / Integrations; 02 (allocation algorithm reference in job types).
 
 **Checklist**
+
 1. **Algorithms**
    - `/automation/algorithms`: type picker with Putaway / Allocation, using the full-page illustration.
    - Lists (tabs `algorithms`):
@@ -3072,6 +4617,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
     - Row Show Details opens the Transaction Details drawer with REQUEST / RESPONSE tabs (pretty JSON, Download). Also Download Request and Download Response.
 
 **Acceptance**
+
 - **Putaway algorithm**
   - Create a putaway algorithm for MLT1 with rule 1 "Same SKU" (Condition Area Type in Picking; Action Suggest same SKU; Order By Walking Path Asc) and rule 2 "Empty location".
   - Test Algorithm for MLT-WIDGET-01 returns MLT1-A-01 first, with a trace naming rule 1.
@@ -3093,6 +4639,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M13 — `reports-analytics` · Dashboard, Report Hub, all Reports, Labor & Operational Analytics
 
 **Owned paths**
+
 - Routes: `src/app/(app)/dashboard/**`, `src/app/(app)/reports/**`, `src/app/(app)/analytics/**`
 - Components: `src/components/{dashboard,reports,analytics}/**`, `src/lib/grid-defs/reports/**`
 - Server: `src/server/repositories/{dashboard,reports,analytics}*.ts`
@@ -3102,6 +4649,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 07 (all); 08 §Dashboard; 03 §PO Receiving Report.
 
 **Checklist**
+
 1. **Dashboard (`/dashboard`)**
    - **Filter bar:** Warehouse and Client multi-selects, with search and Add Filter. The selection lives in the URL and defaults to the header context. Every widget reacts to it.
    - **Progress for Today**
@@ -3156,6 +4704,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
    - Charts are recharts styled with KitStaks tokens, with accessible tables behind every chart.
 
 **Acceptance**
+
 - **Dashboard filter:** selecting MLT1 + client MLTest updates every widget. Totals equal the counts from `/orders` with the same filters, and the drilldown from "Ready to Pick" opens exactly those orders.
 - **Shift clock:** shows the real time and MLT1's shift end. With 2 warehouses selected it shows the "Select just one warehouse" message.
 - **Ledger consistency:** every transaction created by the other modules' e2e suites appears in Transaction History, with correct from/to attributes.
@@ -3168,6 +4717,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 ## M14 — `admin-settings` · Users, Roles, Account, Company, Apps, Data Setup, Printouts, Screen Configuration, Audit
 
 **Owned paths**
+
 - Routes: `src/app/(app)/settings/{page.tsx,users,roles,company,apps,data-setup,printouts,screen-configuration,audit}/**`, `src/app/(app)/account/**`
 - Components: `src/components/{settings,admin}/**`, `src/lib/grid-defs/admin/**`
 - Server: `src/server/repositories/{users,roles,audit,company,apps,printouts,screen-configs}*.ts`
@@ -3178,6 +4728,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 **Spec refs:** 08 §Printouts, §Screen Configuration, §Apps, §Users & Roles, §My Profile, §Company Settings, §Data Setup.
 
 **Checklist**
+
 1. **`/settings` index:** redirects to `/settings/users`. The old tab components, the static `carriers-tab.tsx` and the SYNTH "last sign-in" values are removed.
 2. **Users (`/settings/users`, tabs `users`)**
    - Grid per spec.
@@ -3239,6 +4790,7 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
     - Filters and **Export**.
 
 **Acceptance**
+
 - **New operator:** create user `e2e.operator` (Warehouse Clerk, MLT1 only, Select Manually → client MLTest).
   - Logged in as them: the nav hides Settings / Billing; `/orders` shows only MLT1/MLTest orders; `/api/orders?f.warehouse=in:wh-ks2` returns none.
   - Deactivating them in another tab logs them out on the next click.
@@ -3256,38 +4808,38 @@ Detail and create routes. Several of these go beyond Logiwa, which has no job, l
 
 Writes only. Any module may read any table, as long as it stays scoped.
 
-| Tables | Writer |
-|---|---|
-| inventory, inventory_transactions, inventory_allocations, receipts, serial_numbers, serial_transactions, missing_log, order_line_shortages, allocation_exceptions, shipments, shipment_items, end_of_day_manifests, carrier_call_logs, change_log, code_sequences, notifications, workflow_runs | Foundation domain only, called by modules |
-| shipment_orders, order_lines | `domain/orders.ts` (M01 UI/API, M12 channels, imports, workflows); status via `stateMachines` |
-| jobs, job_orders, tasks | `domain/jobs.ts` / `domain/tasks.ts`; M03 owns job metadata edits (priority, assignee) |
-| job_types, wave_rules, waves | M03 |
-| return_orders, return_order_lines | M04 |
-| shipment_plans, shipment_plan_orders | M02 |
-| purchase_orders, purchase_order_lines, vendors | M05 |
-| count_plans, count_plan_lines, count_line_entries | M07 |
-| work_orders, work_order_components, kit_inventory_stats | M08 |
-| products, product_pack_types, product_barcodes, kit_components, product_replenishment_levels, product_channel_allocations, product_listings | M09 (plus `domain/products.ts` for minimal creates) |
-| locations, location_product_capacity, location_lp_capacity, warehouses, lp_types, license_plates, mobile_carts, mobile_cart_cells, shipment_packages, shipment_package_clients | M10 |
-| clients, customers, retailers, addresses (owner client/customer/retailer), billing_*, vas_operations | M11 |
-| algorithms, algorithm_rules, workflows, rate_shopping_*, channel_*, carrier_* (except call logs) | M12 |
-| inventory_snapshots, background_tasks, files, import_* | Foundation services |
-| users, roles, role_permissions, user_roles, user_warehouses, user_clients, user_sessions, company_settings, apps, lookup_values, printout_templates, printout_template_clients, screen_configs, audit_log | M14 (sessions/audit via foundation auth) |
-| tags, entity_tags, custom_field_defs, saved_views, user_grid_prefs, user_printers, attachments, entity_notes | Foundation APIs |
-| addresses (owner vendor) | M05 |
+| Tables                                                                                                                                                                                                                                                                                          | Writer                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| inventory, inventory_transactions, inventory_allocations, receipts, serial_numbers, serial_transactions, missing_log, order_line_shortages, allocation_exceptions, shipments, shipment_items, end_of_day_manifests, carrier_call_logs, change_log, code_sequences, notifications, workflow_runs | Foundation domain only, called by modules                                                     |
+| shipment_orders, order_lines                                                                                                                                                                                                                                                                    | `domain/orders.ts` (M01 UI/API, M12 channels, imports, workflows); status via `stateMachines` |
+| jobs, job_orders, tasks                                                                                                                                                                                                                                                                         | `domain/jobs.ts` / `domain/tasks.ts`; M03 owns job metadata edits (priority, assignee)        |
+| job_types, wave_rules, waves                                                                                                                                                                                                                                                                    | M03                                                                                           |
+| return_orders, return_order_lines                                                                                                                                                                                                                                                               | M04                                                                                           |
+| shipment_plans, shipment_plan_orders                                                                                                                                                                                                                                                            | M02                                                                                           |
+| purchase_orders, purchase_order_lines, vendors                                                                                                                                                                                                                                                  | M05                                                                                           |
+| count_plans, count_plan_lines, count_line_entries                                                                                                                                                                                                                                               | M07                                                                                           |
+| work_orders, work_order_components, kit_inventory_stats                                                                                                                                                                                                                                         | M08                                                                                           |
+| products, product_pack_types, product_barcodes, kit_components, product_replenishment_levels, product_channel_allocations, product_listings                                                                                                                                                     | M09 (plus `domain/products.ts` for minimal creates)                                           |
+| locations, location_product_capacity, location_lp_capacity, warehouses, lp_types, license_plates, mobile_carts, mobile_cart_cells, shipment_packages, shipment_package_clients                                                                                                                  | M10                                                                                           |
+| clients, customers, retailers, addresses (owner client/customer/retailer), billing_*, vas_operations                                                                                                                                                                                            | M11                                                                                           |
+| algorithms, algorithm_rules, workflows, rate_shopping__, channel__, carrier_* (except call logs)                                                                                                                                                                                                | M12                                                                                           |
+| inventory_snapshots, background_tasks, files, import_*                                                                                                                                                                                                                                          | Foundation services                                                                           |
+| users, roles, role_permissions, user_roles, user_warehouses, user_clients, user_sessions, company_settings, apps, lookup_values, printout_templates, printout_template_clients, screen_configs, audit_log                                                                                       | M14 (sessions/audit via foundation auth)                                                      |
+| tags, entity_tags, custom_field_defs, saved_views, user_grid_prefs, user_printers, attachments, entity_notes                                                                                                                                                                                    | Foundation APIs                                                                               |
+| addresses (owner vendor)                                                                                                                                                                                                                                                                        | M05                                                                                           |
 
 ## C2. Cross-module dependency map (navigation and contracts only)
 
-| From | Uses | How |
-|---|---|---|
-| M01 | M09 `product-create-drawer` · M04 `/orders/returns/new` · M03 `/jobs/[id]` | import stub component · link · link |
-| M05 | M09 `product-create-drawer` · M14 `screen_configs` (read) · `putaway.suggestLocations` | import · read · foundation |
-| M03 | M07 `counts-commands.createCountPlanFromWave` · `putaway.dynamicReplenishmentTargets` | stub command · foundation |
-| foundation `/api/ops/jobs` | M08 `work-orders-commands.allocateWorkOrder` | stub command |
-| M04, M01, M02 | `/api/ops/shipping/*`, `/api/ops/tasks/*` | foundation APIs |
-| M12 | `domain/orders.createOrder`, `domain/products.ensureProductForListing` | foundation |
-| M13 | every table (read) | own repositories |
-| all | `create-job-modal`, `change-log-drawer`, `tag-popover`, `print-options-modal`, `import-page` | foundation shared |
+| From                       | Uses                                                                                         | How                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------- |
+| M01                        | M09 `product-create-drawer` · M04 `/orders/returns/new` · M03 `/jobs/[id]`                   | import stub component · link · link |
+| M05                        | M09 `product-create-drawer` · M14 `screen_configs` (read) · `putaway.suggestLocations`       | import · read · foundation          |
+| M03                        | M07 `counts-commands.createCountPlanFromWave` · `putaway.dynamicReplenishmentTargets`        | stub command · foundation           |
+| foundation `/api/ops/jobs` | M08 `work-orders-commands.allocateWorkOrder`                                                 | stub command                        |
+| M04, M01, M02              | `/api/ops/shipping/*`, `/api/ops/tasks/*`                                                    | foundation APIs                     |
+| M12                        | `domain/orders.createOrder`, `domain/products.ensureProductForListing`                       | foundation                          |
+| M13                        | every table (read)                                                                           | own repositories                    |
+| all                        | `create-job-modal`, `change-log-drawer`, `tag-popover`, `print-options-modal`, `import-page` | foundation shared                   |
 
 **Integration order for e2e.** Each module's e2e suite runs on its own using seed data. Cross-module acceptance items, such as "verified through M04", are re-run by the critic in a final **integration pass** once every module has landed.
 

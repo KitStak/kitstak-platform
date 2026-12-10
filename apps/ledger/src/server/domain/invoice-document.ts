@@ -5,6 +5,7 @@
  * Rights are the caller's job: the detail page checks `money:read`, the public page the link.
  */
 import 'server-only';
+import { discountFromRef, discountWords, type DiscountKind } from '@/lib/calc/discount';
 import { sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -32,6 +33,8 @@ export interface DocumentLine {
   readonly serviceDate: string | null;
   /** True when quantity times price is the amount, so quantity and price may be printed. */
   readonly showQuantity: boolean;
+  /** An open dispute on this line (4.6.4): the PDF and the view page mark it "In dispute". */
+  readonly inDispute: boolean;
 }
 
 export interface InvoiceDocument {
@@ -79,8 +82,25 @@ export interface InvoiceDocument {
     readonly footer: boolean;
     readonly logo: { readonly contentType: string; readonly data: Uint8Array } | null;
   };
+  /** The item lines; discount lines are summed into `discount` instead. */
   readonly lines: readonly DocumentLine[];
-  readonly taxByRate: readonly { readonly taxRateId: string; readonly name: string; readonly rateMillionths: number; readonly baseCents: string; readonly taxCents: string }[];
+  /** The discount row under the subtotal, or null. `itemsSubtotalCents` is the subtotal before it. */
+  readonly discount: {
+    readonly label: string;
+    readonly kind: DiscountKind;
+    readonly value: string;
+    readonly amountCents: string;
+    readonly itemsSubtotalCents: string;
+  } | null;
+  readonly taxByRate: readonly {
+    readonly taxRateId: string;
+    readonly name: string;
+    readonly rateMillionths: number;
+    readonly baseCents: string;
+    readonly taxCents: string;
+  }[];
+  /** Set when this paper is an estimate (estimates.ts): printed as an estimate, with no balance and no way to pay. */
+  readonly estimate?: { readonly expiresOn: string | null } | null;
 }
 
 type HeadRow = {
@@ -130,6 +150,7 @@ type HeadRow = {
 
 type LineRow = {
   id: string;
+  in_dispute: boolean;
   position: number;
   item_id: string | null;
   item_code: string | null;
@@ -144,12 +165,17 @@ type LineRow = {
   rate_millionths: number | null;
   tax_cents: string;
   service_date: string | null;
+  source_ref: string | null;
 };
 
 const LOGO_TYPES = new Set(['image/png', 'image/jpeg']);
 
 /** Reads one document by id inside the caller's workspace. `executor` lets a write transaction read its own rows. */
-export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx: DomainContext, id: string, executor: Executor = db): Promise<InvoiceDocument> {
+export const readInvoiceDocument = scoped(async function readInvoiceDocument(
+  ctx: DomainContext,
+  id: string,
+  executor: Executor = db,
+): Promise<InvoiceDocument> {
   if (!isUuid(id)) throw notFound('That invoice');
   const head = await executor.execute<HeadRow>(
     sql`select i.id, i.org_id, i.kind, i.number, i.status, i.issue_date::text, i.due_date::text, i.terms_id, t.name as terms_name, i.po_number, i.memo, i.internal_note,
@@ -173,7 +199,8 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
   if (!row) throw notFound('That invoice');
   const lineResult = await executor.execute<LineRow>(
     sql`select l.id, l.position, l.item_id, it.code as item_code, l.description, l.quantity::text, l.unit_price::text, l.amount_cents::text, l.account_id,
-               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.service_date::text
+               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.service_date::text, l.source_ref,
+               exists (select 1 from ledger.disputes d where d.org_id = l.org_id and d.invoice_line_id = l.id and d.status = 'open') as in_dispute
           from ledger.invoice_lines l
           join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
           left join ledger.items it on it.org_id = l.org_id and it.id = l.item_id
@@ -181,7 +208,19 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
          where l.org_id = ${ctx.orgId}::uuid and l.invoice_id = ${id}::uuid
          order by l.position, l.created_at`,
   );
-  const lines: DocumentLine[] = lineResult.rows.map((line) => ({
+  const discountRows = lineResult.rows.filter((line) => discountFromRef(line.source_ref) !== null);
+  const discountInput = discountRows.length > 0 ? discountFromRef(discountRows[0]!.source_ref) : null;
+  const discountCents = discountRows.reduce((sum, line) => sum + BigInt(line.amount_cents), BigInt(0));
+  const discount = discountInput
+    ? {
+        label: discountWords(discountInput),
+        kind: discountInput.kind,
+        value: discountInput.value,
+        amountCents: discountCents.toString(),
+        itemsSubtotalCents: (BigInt(row.subtotal_cents) - discountCents).toString(),
+      }
+    : null;
+  const allLines: DocumentLine[] = lineResult.rows.map((line) => ({
     id: line.id,
     position: line.position,
     itemId: line.item_id,
@@ -198,8 +237,18 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
     taxCents: line.tax_cents,
     serviceDate: line.service_date,
     showQuantity: quantityTimesPriceMatches(line.quantity, line.unit_price, BigInt(line.amount_cents)),
+    inDispute: line.in_dispute,
   }));
-  const rates = taxByRate(lines.map((line) => ({ amountCents: BigInt(line.amountCents), taxCents: BigInt(line.taxCents), taxRateId: line.taxRateId, taxRateName: line.taxRateName, rateMillionths: line.rateMillionths })));
+  const lines = allLines.filter((_, index) => discountFromRef(lineResult.rows[index]!.source_ref) === null);
+  const rates = taxByRate(
+    allLines.map((line) => ({
+      amountCents: BigInt(line.amountCents),
+      taxCents: BigInt(line.taxCents),
+      taxRateId: line.taxRateId,
+      taxRateName: line.taxRateName,
+      rateMillionths: line.rateMillionths,
+    })),
+  );
   return {
     id: row.id,
     orgId: row.org_id,
@@ -243,10 +292,18 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
       address: row.company_address,
       remitText: row.remit_text,
       footer: row.pdf_footer_enabled,
-      logo: row.logo_data && row.logo_type && LOGO_TYPES.has(row.logo_type) ? { contentType: row.logo_type, data: new Uint8Array(row.logo_data) } : null,
+      logo:
+        row.logo_data && row.logo_type && LOGO_TYPES.has(row.logo_type)
+          ? { contentType: row.logo_type, data: new Uint8Array(row.logo_data) }
+          : null,
     },
     lines,
-    taxByRate: rates.map((rate) => ({ ...rate, baseCents: rate.baseCents.toString(), taxCents: rate.taxCents.toString() })),
+    discount,
+    taxByRate: rates.map((rate) => ({
+      ...rate,
+      baseCents: rate.baseCents.toString(),
+      taxCents: rate.taxCents.toString(),
+    })),
   };
 });
 

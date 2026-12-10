@@ -12,7 +12,13 @@ import type { DomainCtx } from '@/server/domain/types';
 import type { Priority } from '@/lib/enums';
 import { remainingQty } from '@/lib/grid-defs/work-orders/work-order-model';
 import { getWorkOrderRows, loadWorkOrder } from './work-orders';
-import { allocateWorkOrderWith, candidateBuckets, componentNeed } from './work-orders-commands';
+import {
+  allocateWorkOrderWith,
+  candidateBuckets,
+  componentNeed,
+  componentRuleFor,
+  planComponentSources,
+} from './work-orders-commands';
 import { flatMapSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 
 export interface PickingOutcome {
@@ -38,8 +44,14 @@ export interface PickingResult {
 
 class Rollback extends Error {}
 
-async function shortagesOf(db: AppDb, scope: Scope, id: string): Promise<PickingOutcome['shortages']> {
+async function shortagesOf(
+  db: AppDb,
+  scope: Scope,
+  id: string,
+  jobTypeId?: string | null,
+): Promise<PickingOutcome['shortages']> {
   const wo = await loadWorkOrder(db, scope, id);
+  const rule = await componentRuleFor(db, wo, jobTypeId);
   const comps = await db
     .select({ c: schema.workOrderComponents, sku: schema.products.sku })
     .from(schema.workOrderComponents)
@@ -47,7 +59,7 @@ async function shortagesOf(db: AppDb, scope: Scope, id: string): Promise<Picking
     .where(eq(schema.workOrderComponents.workOrderId, wo.id));
   return await flatMapSeq(comps, async ({ c, sku }) => {
     const need = componentNeed(wo, c);
-    const free = (await candidateBuckets(db, wo, c)).reduce((s, b) => s + b.onHand - b.allocated, 0);
+    const free = (await candidateBuckets(db, wo, c, rule)).reduce((s, b) => s + b.onHand - b.allocated, 0);
     return need > free ? [{ sku, need, free }] : [];
   });
 }
@@ -74,7 +86,7 @@ export async function runPicking(
     for (const id of [...new Set(input.ids)]) {
       const code = codes.get(id) ?? id;
       try {
-        const shortages = await shortagesOf(tx, ctx.scope, id);
+        const shortages = await shortagesOf(tx, ctx.scope, id, input.jobTypeId);
         const res = await withWriteTx(
           tx,
           async (inner) =>
@@ -308,7 +320,8 @@ async function linesFor(
         .filter((l) => l.quantity > 0),
     };
   }
-  // No job yet: plan from the chosen sources, else FEFO candidates (what picking would take).
+  // No job yet: plan what picking would take (job type allocation rule, chosen sources, else FEFO).
+  const rule = await componentRuleFor(db, wo);
   const comps = await db
     .select({ c: schema.workOrderComponents, p: schema.products })
     .from(schema.workOrderComponents)
@@ -329,9 +342,7 @@ async function linesFor(
   );
   for (const { c, p } of comps) {
     let left = remainingQty(wo) * c.componentQty;
-    for (const b of await candidateBuckets(db, wo, c)) {
-      if (left <= 0) break;
-      const take = Math.min(left, b.onHand - b.allocated);
+    for (const { bucket: b, qty: take } of (await planComponentSources(db, wo, c, left, rule)).slices) {
       const loc = locCode.get(b.locationId);
       lines.push({
         locationCode: loc?.code ?? '-',

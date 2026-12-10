@@ -46,12 +46,12 @@ Select the dashboard’s name to rename it. Select **About this dashboard** next
 
 The toolbar filters apply to every widget.
 
-| Filter | What it does |
-| --- | --- |
-| **Search items** | Narrows every widget to matching items |
-| Connected boards | Adds or removes boards. **Include new boards in existing widgets** also adds them to widgets you already have |
-| **Filter by person** | Shows one person’s items |
-| **Date range** | **All time**, **This month**, **Last month**, **This quarter**, **Last quarter**, **Next quarter**, **Last 30 days**, **Last 90 days**, **Next 90 days**, **Year to date** or **Custom range** |
+| Filter               | What it does                                                                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Search items**     | Narrows every widget to matching items                                                                                                                                                         |
+| Connected boards     | Adds or removes boards. **Include new boards in existing widgets** also adds them to widgets you already have                                                                                  |
+| **Filter by person** | Shows one person’s items                                                                                                                                                                       |
+| **Date range**       | **All time**, **This month**, **Last month**, **This quarter**, **Last quarter**, **Next quarter**, **Last 30 days**, **Last 90 days**, **Next 90 days**, **Year to date** or **Custom range** |
 
 Select **Clear** to remove them all. Filters are yours. To share them, copy a link that keeps them.
 
@@ -75,16 +75,16 @@ Open **Dashboard options** and select **Present (TV mode)**, or press `P`. In pr
 
 ## The dashboard options menu
 
-| Item | What it does |
-| --- | --- |
-| **Present (TV mode)** | Full-screen presentation |
-| **Copy link with filters** | Copies a link that keeps your filters |
-| **Export as PDF** | Saves the dashboard as a PDF |
-| **Duplicate dashboard** | Makes a copy |
-| **Tidy up layout**, **Lock layout** | Arranges or locks widgets |
-| **Auto refresh** | Sets how often widgets reload |
-| **Privacy** | **Workspace: everyone in the workspace** or **Private: only me and admins** |
-| **Delete dashboard** | Moves the dashboard and its widgets to the trash. Boards are not affected |
+| Item                                | What it does                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| **Present (TV mode)**               | Full-screen presentation                                                    |
+| **Copy link with filters**          | Copies a link that keeps your filters                                       |
+| **Export as PDF**                   | Saves the dashboard as a PDF                                                |
+| **Duplicate dashboard**             | Makes a copy                                                                |
+| **Tidy up layout**, **Lock layout** | Arranges or locks widgets                                                   |
+| **Auto refresh**                    | Sets how often widgets reload                                               |
+| **Privacy**                         | **Workspace: everyone in the workspace** or **Private: only me and admins** |
+| **Delete dashboard**                | Moves the dashboard and its widgets to the trash. Boards are not affected   |
 
 ## Related pages
 

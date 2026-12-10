@@ -17,6 +17,7 @@ import {
   mobileCartLabelTemplate,
   productLabelTemplate,
 } from './templates/barcode-label';
+import { renderTemplatePrint } from '@/server/repositories/printouts';
 import { manifestBolTemplate } from './templates/manifest-bol';
 import { packingSlipTemplate } from './templates/packing-slip';
 import { pickListTemplate } from './templates/pick-list';
@@ -108,10 +109,13 @@ export function printFileName(typeName: string, now: Date, extension: string): s
   return `${typeName} ${now.toISOString().slice(0, 16).replace('T', ' ').replace(':', '')}.${extension}`;
 }
 
-/** Renders and stores a printout (expires after 7 days). */
+/** Renders and stores a printout (expires after 7 days), with the picked template when it applies. */
 export async function printToFile(db: AppDb, input: PrintToFileInput): Promise<FileRecord> {
   const now = input.now ?? new Date();
-  const output = await renderPrint(input.request, now);
+  const templateId = input.request.templateId;
+  const output =
+    (templateId ? await renderTemplatePrint(db, templateId, input.request) : null) ??
+    (await renderPrint(input.request, now));
   const def = getPrintType(input.request.typeKey);
   if (!def) throw notFoundError('Printout type');
   return await (input.store ?? fileStore()).store(db, {

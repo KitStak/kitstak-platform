@@ -15,6 +15,9 @@ import {
   type ProductFormValues,
 } from '@/lib/grid-defs/products/product-form';
 import { kitsUsing } from './products-options';
+import { classifyFree, freeStockRows } from './work-orders-availability';
+import { buildableFrom } from './kit-buildable';
+import type { Tx } from '@/server/domain/types';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
 
 const {
@@ -140,6 +143,8 @@ export interface ProductDetailData {
     currentAtp: number;
     plannedAtp: number;
     pickable: number;
+    /** Kits only: whole kits the usable free component stock builds in this warehouse (F-20). */
+    buildable: number | null;
   }[];
   readonly openOrders: readonly {
     id: string;
@@ -175,7 +180,10 @@ export interface ProductDetailData {
     sku: string;
     name: string;
     quantity: number;
+    /** Usable free stock: the same figure as Kit Inventory and the work order kit card (F-20). */
     available: number;
+    /** Undamaged component stock on hand, allocated or not. */
+    onHand: number;
     imageUrl: string | null;
   }[];
   readonly usedInKits: readonly { id: string; sku: string; name: string; quantity: number }[];
@@ -266,6 +274,33 @@ export async function getProductDetail(
     available: b.onHand - b.allocated - b.damaged,
   }));
 
+  // Kit components: usable free stock per warehouse (Stock, undamaged, unallocated, allocatable
+  // and unlocked locations), the definition Kit Inventory and the work order wizard use (F-20).
+  const comp = await db
+    .select({ id: p.id, sku: p.sku, name: p.name, quantity: kc.quantity, imageUrl: p.imageUrl })
+    .from(kc)
+    .innerJoin(p, eq(p.id, kc.componentProductId))
+    .where(eq(kc.kitProductId, id))
+    .orderBy(asc(p.sku));
+  const usable = new Map<string, number>();
+  const usableKey = (warehouseId: string, productId: string) => `${warehouseId}|${productId}`;
+  if (comp.length > 0) {
+    const rows = await freeStockRows(db as unknown as Tx, {
+      clientId: product.clientId,
+      productIds: comp.map((c) => c.id),
+    });
+    for (const r of rows) {
+      if (!whIds.includes(r.warehouseId) || classifyFree(r) !== 'usable') continue;
+      const k = usableKey(r.warehouseId, r.productId);
+      usable.set(k, (usable.get(k) ?? 0) + r.free);
+    }
+  }
+  const buildableIn = (warehouseId: string): number =>
+    buildableFrom(
+      comp.map((c) => ({ productId: c.id, quantity: c.quantity })),
+      (productId) => usable.get(usableKey(warehouseId, productId)) ?? 0,
+    );
+
   const atp = (await getAtp(db, { productIds: [id], warehouseIds: whIds })).map((a) => ({
     warehouseId: a.warehouseId,
     warehouseCode: whCode(a.warehouseId),
@@ -277,6 +312,7 @@ export async function getProductDetail(
     currentAtp: a.currentAtp,
     plannedAtp: a.plannedAtp,
     pickable: a.pickable,
+    buildable: product.isKit ? buildableIn(a.warehouseId) : null,
   }));
 
   const openOrders = (
@@ -349,19 +385,14 @@ export async function getProductDetail(
     .where(eq(schema.productListings.productId, id))
     .orderBy(asc(schema.channelConnections.storeName));
 
-  const comp = await db
-    .select({ id: p.id, sku: p.sku, name: p.name, quantity: kc.quantity, imageUrl: p.imageUrl })
-    .from(kc)
-    .innerJoin(p, eq(p.id, kc.componentProductId))
-    .where(eq(kc.kitProductId, id))
-    .orderBy(asc(p.sku));
   const components = await mapSeq(comp, async (c) => ({
     ...c,
-    available: Number(
+    available: whIds.reduce((s, w) => s + (usable.get(usableKey(w, c.id)) ?? 0), 0),
+    onHand: Number(
       (
         await dbGet<{ n: number }>(
           db,
-          sql`SELECT COALESCE(SUM(on_hand - allocated - damaged), 0) AS n FROM inventory WHERE product_id = ${c.id} AND warehouse_id IN (${sqlList(whIds)})`,
+          sql`SELECT COALESCE(SUM(on_hand - damaged), 0) AS n FROM inventory WHERE product_id = ${c.id} AND warehouse_id IN (${sqlList(whIds)})`,
         )
       )?.n ?? 0,
     ),

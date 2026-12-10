@@ -11,6 +11,7 @@ import { recordCreate, recordUpdate } from './change-log';
 import { evaluateFilters } from './conditions';
 import { DomainError, describeError } from './errors';
 import { bucketFacts, orderFacts, sortByClauses, type OrderLineRow, type OrderRow } from './facts';
+import { orderedLines, stockLines, syncKitParentOf } from './kit-to-order';
 import { releaseAllocation } from './ledger/allocations';
 import type { AllocationRow } from './ledger/bucket';
 import { jobProgress, rollupJob, type JobProgress } from './progress';
@@ -37,12 +38,13 @@ async function nextTaskNo(tx: Tx): Promise<number> {
   return ((await dbGet<{ n: number | null }>(tx, sql`SELECT MAX(task_no) AS n FROM tasks`))?.n ?? 0) + 1;
 }
 
+/** Units as ordered (a Kit to Order kit counts once, not per component). */
 export function orderUnits(lines: readonly OrderLineRow[]): number {
-  return lines.reduce((s, l) => s + Math.max(0, l.quantity - l.cancelledQuantity), 0);
+  return orderedLines(lines).reduce((s, l) => s + Math.max(0, l.quantity - l.cancelledQuantity), 0);
 }
 
 const signature = (lines: readonly OrderLineRow[]): string =>
-  lines
+  orderedLines(lines)
     .filter((l) => l.quantity - l.cancelledQuantity > 0)
     .map((l) => `${l.productId}:${l.quantity - l.cancelledQuantity}`)
     .sort()
@@ -250,7 +252,8 @@ async function buildTasks(
   }
   if (allocationFilter) return count;
   for (const c of cands) {
-    for (const line of c.lines.filter((l) => l.allocatedQuantity > 0)) {
+    // A Kit to Order line is sorted and packed through its component lines.
+    for (const line of stockLines(c.lines).filter((l) => l.allocatedQuantity > 0)) {
       const lineExtra = {
         orderId: c.order.id,
         orderLineId: line.id,
@@ -268,9 +271,15 @@ async function buildTasks(
       }
     }
     if (settings.picking.createLoadingTask) {
-      await tx
-        .insert(schema.tasks)
-        .values(base('Loading', { orderId: c.order.id, plannedQty: orderUnits(c.lines) }));
+      await tx.insert(schema.tasks).values(
+        base('Loading', {
+          orderId: c.order.id,
+          plannedQty: stockLines(c.lines).reduce(
+            (s, l) => s + Math.max(0, l.quantity - l.cancelledQuantity),
+            0,
+          ),
+        }),
+      );
       count += 1;
     }
   }
@@ -713,6 +722,7 @@ export async function releaseForLine(
         updatedBy: ctx.userId,
       })
       .where(eq(schema.orderLines.id, alloc.orderLineId));
+    await syncKitParentOf(tx, ctx, alloc.orderLineId);
   }
 }
 

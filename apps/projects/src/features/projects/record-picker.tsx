@@ -6,7 +6,18 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
-import { Building2, Check, ChevronsUpDown, Handshake, Package, Search, Users, Warehouse } from 'lucide-react';
+import {
+  Building2,
+  CalendarCheck,
+  Check,
+  ChevronsUpDown,
+  Handshake,
+  Package,
+  ReceiptText,
+  Search,
+  Users,
+  Warehouse,
+} from 'lucide-react';
 import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, cn } from '@/components/ui';
 import { INTEGRATION_TARGET_LABELS, type IntegrationTargetType } from '@/lib/constants';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
@@ -20,6 +31,8 @@ export const TARGET_ICONS: Readonly<Record<IntegrationTargetType, ReactNode>> = 
   wms_work_order: <Warehouse aria-hidden />,
   wms_receipt: <Package aria-hidden />,
   wms_count: <Warehouse aria-hidden />,
+  ledger_invoice: <ReceiptText aria-hidden />,
+  ledger_close_task: <CalendarCheck aria-hidden />,
 };
 
 const NOUN: Readonly<Record<IntegrationTargetType, string>> = {
@@ -30,6 +43,8 @@ const NOUN: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'work orders',
   wms_receipt: 'receipts',
   wms_count: 'cycle counts',
+  ledger_invoice: 'Ledger invoices',
+  ledger_close_task: 'Ledger close tasks',
 };
 
 const SEARCH_HINT: Readonly<Record<IntegrationTargetType, string>> = {
@@ -40,6 +55,8 @@ const SEARCH_HINT: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'Search work orders…',
   wms_receipt: 'Search receipts…',
   wms_count: 'Search cycle counts…',
+  ledger_invoice: 'Ledger invoices are linked from Ledger.',
+  ledger_close_task: 'Close tasks are linked from Ledger.',
 };
 
 export function RecordPicker({
@@ -84,7 +101,9 @@ export function RecordPicker({
         {trigger ?? (
           <button
             type="button"
-            aria-label={value ? `${label}: ${value.title}. Change` : (placeholder ?? `Pick a ${label.toLowerCase()}`)}
+            aria-label={
+              value ? `${label}: ${value.title}. Change` : (placeholder ?? `Pick a ${label.toLowerCase()}`)
+            }
             className={cn(
               'inline-flex h-10 w-full items-center gap-2 rounded-md border border-border-input bg-panel px-3 text-left text-sm text-fg',
               'hover:border-border-input-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-4 [&_svg]:shrink-0',
@@ -98,7 +117,9 @@ export function RecordPicker({
                 {value.status ? <span className="ml-1.5 text-xs text-fg-muted">· {value.status}</span> : null}
               </span>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-fg-placeholder">{placeholder ?? `Pick a ${label.toLowerCase()}`}</span>
+              <span className="min-w-0 flex-1 truncate text-fg-placeholder">
+                {placeholder ?? `Pick a ${label.toLowerCase()}`}
+              </span>
             )}
             <ChevronsUpDown aria-hidden className="text-icon" />
           </button>
@@ -119,11 +140,21 @@ export function RecordPicker({
           </div>
           <Command.List className="min-h-0 flex-1 overflow-y-auto p-1">
             {!results.isFetching && list.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 px-3 py-5 text-center" data-testid="record-picker-empty">
-                <p className="text-sm text-fg-muted">{debounced ? `No ${NOUN[type]} match “${debounced}”` : `No ${NOUN[type]} yet`}</p>
+              <div
+                className="flex flex-col items-center gap-2 px-3 py-5 text-center"
+                data-testid="record-picker-empty"
+              >
+                <p className="text-sm text-fg-muted">
+                  {debounced ? `No ${NOUN[type]} match “${debounced}”` : `No ${NOUN[type]} yet`}
+                </p>
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {debounced ? (
-                    <Button variant="secondary" size="sm" onClick={() => setQuery('')} data-testid="record-picker-clear">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setQuery('')}
+                      data-testid="record-picker-clear"
+                    >
                       Clear search
                     </Button>
                   ) : null}
@@ -132,7 +163,14 @@ export function RecordPicker({
               </div>
             ) : null}
             {value ? (
-              <Command.Item value="__clear__" onSelect={() => { onChange(null); setOpen(false); }} className="ks-menu-item text-fg-secondary">
+              <Command.Item
+                value="__clear__"
+                onSelect={() => {
+                  onChange(null);
+                  setOpen(false);
+                }}
+                className="ks-menu-item text-fg-secondary"
+              >
                 <span className="flex-1">Remove the {label.toLowerCase()}</span>
               </Command.Item>
             ) : null}
@@ -150,7 +188,9 @@ export function RecordPicker({
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{record.title}</span>
                   {record.status || record.meta?.code ? (
-                    <span className="truncate text-2xs text-fg-muted">{[record.meta?.code as string | undefined, record.status].filter(Boolean).join(' · ')}</span>
+                    <span className="truncate text-2xs text-fg-muted">
+                      {[record.meta?.code as string | undefined, record.status].filter(Boolean).join(' · ')}
+                    </span>
                   ) : null}
                 </span>
                 {value?.id === record.id ? <Check aria-hidden className="size-4 text-fg" /> : null}

@@ -73,7 +73,14 @@ export default async function AppLayout({ children }: { readonly children: React
   }
   const people = await peoplePromise;
   return (
-    <AppShell context={shell.shellContext} initialProjects={projects} initialSpaces={shell.spaces} initialUnread={shell.unread} initialPeople={people?.list} peopleLoadedAt={people?.loadedAt}>
+    <AppShell
+      context={shell.shellContext}
+      initialProjects={projects}
+      initialSpaces={shell.spaces}
+      initialUnread={shell.unread}
+      initialPeople={people?.list}
+      peopleLoadedAt={people?.loadedAt}
+    >
       {children}
     </AppShell>
   );

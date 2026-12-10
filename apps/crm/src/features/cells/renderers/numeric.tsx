@@ -1,7 +1,12 @@
 'use client';
 import { toast } from '@/components/ui';
 import type { CellRenderContext, CellRenderer } from '../cell-context';
-import { formatCurrencyValue, formatNumberValue, parseNumberInput, type NumberFormatSettings } from '../lib/format';
+import {
+  formatCurrencyValue,
+  formatNumberValue,
+  parseNumberInput,
+  type NumberFormatSettings,
+} from '../lib/format';
 import { readCurrency, readNumber } from '../lib/values';
 import { InlineInput } from '../parts/inline-input';
 import { TruncText } from '../parts/common';
@@ -16,7 +21,9 @@ function NumberDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   if (value === null) return null;
   const settings = ctx.column.settings as NumberFormatSettings;
   const full = formatNumberValue(value, settings);
-  const shown = fitsWidth(full, ctx.column.width) ? full : formatNumberValue(value, settings, { compact: true });
+  const shown = fitsWidth(full, ctx.column.width)
+    ? full
+    : formatNumberValue(value, settings, { compact: true });
   return (
     <span className="flex min-w-0 flex-1 justify-end px-2.5 tabular-nums">
       <TruncText tooltip={full}>{shown}</TruncText>
@@ -29,7 +36,9 @@ function CurrencyDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   if (!value) return null;
   const decimals = (ctx.column.settings as { decimals?: number }).decimals ?? 0;
   const full = formatCurrencyValue(value.amount, value.currency, decimals);
-  const shown = fitsWidth(full, ctx.column.width) ? full : formatCurrencyValue(value.amount, value.currency, decimals, { compact: true });
+  const shown = fitsWidth(full, ctx.column.width)
+    ? full
+    : formatCurrencyValue(value.amount, value.currency, decimals, { compact: true });
   return (
     <span className="flex min-w-0 flex-1 justify-end px-2.5 tabular-nums">
       <TruncText tooltip={full}>{shown}</TruncText>

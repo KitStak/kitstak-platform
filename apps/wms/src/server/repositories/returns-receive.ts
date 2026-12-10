@@ -4,6 +4,7 @@
  * Quarantine / Dispose) through `ledger.recordReceipt` (type Return → ledger Return
  * Receiving), Manual RMA creation, status roll-up, client notifications and KPIs.
  */
+import { QUARANTINE_DAMAGE_REASON } from '@/lib/quarantine';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { trackingTokenSql } from './returns-grid';
 import { z } from 'zod';
@@ -17,10 +18,11 @@ import { validationError } from '@/server/api/errors';
 import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx } from '@/server/domain/types';
 import { idSchema } from './platform-common';
-import { loadReturn, rmaCodeFor, rmaCodeSchema } from './returns';
+import { loadReturn, resolveRmaCode, rmaCodeSchema } from './returns';
 import {
   checkReturnLine,
   RETURN_RULE_DEFS,
+  type PackUnits,
   type ReturnRuleKey,
   type ShippedLine,
 } from '@/lib/grid-defs/admin/return-rules';
@@ -38,6 +40,14 @@ export interface RuleItem {
   readonly productionDate?: string | null;
   readonly packType?: string | null;
   readonly serials?: readonly string[];
+  /** "Receive anyway" reason: waives the pack type match for this item (see `returnRuleErrors`). */
+  readonly packTypeOverrideReason?: string | null;
+}
+
+/** A pack type mismatch the operator received anyway, with their reason (recorded on the receipt). */
+export interface PackTypeOverride {
+  readonly message: string;
+  readonly reason: string;
 }
 
 const RULE_FIELD: Partial<Record<ReturnRuleKey, string>> = {
@@ -57,7 +67,10 @@ const ruleLabel = (key: ReturnRuleKey) => RETURN_RULE_DEFS.find((d) => d.key ===
  *  - lot / expiry / production date: required for a tracked SKU when its match rule is on and the
  *    order shipped that attribute, and must be one that shipped;
  *  - serials: every scanned serial must have shipped on the order;
- *  - pack type: the pack type received must be one that shipped.
+ *  - pack type: the pack type received must be one that shipped, or a smaller pack of the same SKU
+ *    (eaches of a shipped case). Quantities are compared in units (packs × units per pack).
+ * An item with `packTypeOverrideReason` is received anyway on a pack type mismatch when
+ * `canOverride` is set; each waived mismatch is reported through `onOverride`.
  * Returns per-item field errors keyed `items.<i>.<field>` (empty = accepted).
  */
 export async function returnRuleErrors(
@@ -65,7 +78,11 @@ export async function returnRuleErrors(
   order: { readonly id: string; readonly warehouseId: string } | null | undefined,
   receivingWarehouseId: string,
   items: readonly RuleItem[],
-  opts: { readonly packTypeOf?: (index: number) => string | null | Promise<string | null> } = {},
+  opts: {
+    readonly packTypeOf?: (index: number) => string | null | Promise<string | null>;
+    readonly canOverride?: boolean;
+    readonly onOverride?: (index: number, override: PackTypeOverride) => void;
+  } = {},
 ): Promise<Record<string, string[]>> {
   const out: Record<string, string[]> = {};
   if (!order) return out;
@@ -84,12 +101,26 @@ export async function returnRuleErrors(
               trackExpiry: schema.products.trackExpiry,
               trackProductionDate: schema.products.trackProductionDate,
               trackSerial: schema.products.trackSerial,
+              uom: schema.products.uom,
             })
             .from(schema.products)
             .where(inArray(schema.products.id, productIds))
         ).map((p) => [p.id, p])
       : [],
   );
+  // Units per pack of every pack type of the SKUs (primary unit = 1), to convert packs to units.
+  const packUnits = new Map<string, Map<string, number>>();
+  for (const [id, p] of tracking) packUnits.set(id, new Map([[p.uom.trim().toLowerCase(), 1]]));
+  if (productIds.length)
+    for (const r of await tx
+      .select({
+        productId: schema.productPackTypes.productId,
+        packType: schema.productPackTypes.packType,
+        uomQty: schema.productPackTypes.uomQty,
+      })
+      .from(schema.productPackTypes)
+      .where(inArray(schema.productPackTypes.productId, productIds)))
+      packUnits.get(r.productId)?.set(r.packType.trim().toLowerCase(), r.uomQty > 0 ? r.uomQty : 1);
   const shipped: ShippedLine[] = [];
   for (const l of lines) {
     const a = attrs.get(l.productId);
@@ -119,8 +150,11 @@ export async function returnRuleErrors(
     (
       await dbAll<{ productId: string; n: number }>(
         tx,
-        sql`SELECT rol.product_id AS "productId", coalesce(sum(rol.returned_qty), 0)::int AS n FROM return_order_lines rol
-    JOIN return_orders ro ON ro.id = rol.return_order_id WHERE ro.shipment_order_id = ${order.id} AND ro.status <> 'Cancelled' GROUP BY rol.product_id`,
+        // In units: each line's returned packs × units per pack of its pack type.
+        sql`SELECT rol.product_id AS "productId", coalesce(sum(rol.returned_qty * GREATEST(coalesce(ppt.uom_qty, 1), 1)), 0)::int AS n
+    FROM return_order_lines rol JOIN return_orders ro ON ro.id = rol.return_order_id
+    LEFT JOIN product_pack_types ppt ON ppt.product_id = rol.product_id AND ppt.pack_type = rol.pack_type
+    WHERE ro.shipment_order_id = ${order.id} AND ro.status <> 'Cancelled' GROUP BY rol.product_id`,
       )
     ).map((r) => [r.productId, r.n]),
   );
@@ -131,9 +165,11 @@ export async function returnRuleErrors(
   for (const [i, item] of items.entries()) {
     const forSku = shipped.filter((s) => s.productId === item.productId);
     const p = tracking.get(item.productId);
-    const already = (returned.get(item.productId) ?? 0) + (running.get(item.productId) ?? 0);
-    running.set(item.productId, (running.get(item.productId) ?? 0) + item.quantity);
     const packType = item.packType ?? (await opts.packTypeOf?.(i)) ?? null;
+    const units: PackUnits | undefined = packUnits.get(item.productId);
+    const unitsPerPack = (packType && units?.get(packType.trim().toLowerCase())) || 1;
+    const already = (returned.get(item.productId) ?? 0) + (running.get(item.productId) ?? 0);
+    running.set(item.productId, (running.get(item.productId) ?? 0) + item.quantity * unitsPerPack);
     // Required attributes: a tracked SKU whose match rule is on must say which lot / date came back.
     if (forSku.length > 0) {
       const need = (
@@ -182,6 +218,7 @@ export async function returnRuleErrors(
         productId: item.productId,
         qty: item.quantity,
         alreadyReturned: already,
+        unitsPerPack,
         lot: p?.trackLot || forSku.some((s) => s.lot) ? item.lotNumber?.trim() || null : null,
         expiryDate: p?.trackExpiry || forSku.some((s) => s.expiryDate) ? dateOnly(item.expiryDate) : null,
         productionDate:
@@ -191,13 +228,21 @@ export async function returnRuleErrors(
         packTypeId: forSku.some((s) => s.packTypeId) ? packType : null,
         serials: item.serials?.filter((x) => x.trim()),
       },
-      { warehouseMismatch: order.warehouseId !== receivingWarehouseId },
+      { warehouseMismatch: order.warehouseId !== receivingWarehouseId, packUnits: units },
     );
-    for (const x of v)
-      push(
-        `items.${i}.${RULE_FIELD[x.rule] ?? 'productId'}`,
-        `${x.message} (Return Process: ${ruleLabel(x.rule)})`,
-      );
+    const reason = item.packTypeOverrideReason?.trim();
+    for (const x of v) {
+      const message = `${x.message} (Return Process: ${ruleLabel(x.rule)})`;
+      if (x.rule === 'packTypeMatch' && reason) {
+        if (opts.canOverride) {
+          opts.onOverride?.(i, { message: x.message, reason });
+          continue;
+        }
+        push(`items.${i}.packType`, 'You need permission to receive returns to receive anyway');
+        continue;
+      }
+      push(`items.${i}.${RULE_FIELD[x.rule] ?? 'productId'}`, message);
+    }
   }
   return out;
 }
@@ -455,6 +500,11 @@ const itemSchema = z.object({
   productionDate: z.string().trim().max(40).nullish(),
   /** Pack type received; defaults to the RMA line's (Return Process › Pack type match). */
   packType: z.string().trim().max(60).nullish(),
+  /**
+   * "Receive anyway": the reason this item is received although its pack type did not ship on the
+   * order (Return Process › Pack type match). Recorded on the receipt and the RMA change log.
+   */
+  packTypeOverrideReason: z.string().trim().max(300, 'At most 300 characters').nullish(),
   serials: z.array(z.string().trim().min(1).max(120)).max(1000).optional(),
   note: z.string().trim().max(500).nullish(),
 });
@@ -479,10 +529,11 @@ export const receiveRmaSchema = targetSchema.extend({
 });
 
 export const receiveManualSchema = targetSchema.extend({
-  rmaCode: rmaCodeSchema,
   warehouseId: requiredId('Choose a receiving warehouse'),
   clientId: requiredId('Choose a client'),
   shipmentOrderId: idSchema.nullish(),
+  /** Custom RMA code; blank = next code (required when RMA codes are set to manual). */
+  rmaCode: rmaCodeSchema.nullish(),
   customerName: z.string().trim().max(200).nullish(),
   note: z.string().trim().max(1000).nullish(),
   items: z
@@ -607,6 +658,14 @@ export async function placementLockErrors(
   return out;
 }
 
+/**
+ * Damage reason a Quarantine receive carries. KitStak models holds as damage reasons (like Logiwa's
+ * OnHold / Quarantined): the unit counts as damaged, so every allocator (orders, work orders, ATP,
+ * channel sync) skips it. Releasing it means clearing the damage reason (Inventory, Change attributes).
+ * Defined in `@/lib/quarantine` so the inventory screens can name the hold too.
+ */
+export { QUARANTINE_DAMAGE_REASON };
+
 /** Quarantine and Dispose are received at the station; Restock and Damaged land in the target. */
 const atStation = (disposition: string): boolean => disposition === 'Quarantine' || disposition === 'Dispose';
 
@@ -637,6 +696,15 @@ function placementErrors(
   return out;
 }
 
+/** "Received anyway: Pack type Each was not shipped on the order. Reason: customer opened the case". */
+const overrideNote = (o: PackTypeOverride): string =>
+  `Received anyway: ${o.message}. Reason: ${o.reason}`.slice(0, 500);
+
+/** Who may receive a return anyway on a pack type mismatch (set by the route from the caller's permissions). */
+export interface ReceiveOptions {
+  readonly canOverridePackType?: boolean;
+}
+
 const lookupName = async (tx: AppDb, id: string | null | undefined): Promise<string | null> =>
   id
     ? ((
@@ -647,6 +715,52 @@ const lookupName = async (tx: AppDb, id: string | null | undefined): Promise<str
           .limit(1)
       )[0]?.name ?? null)
     : null;
+
+/**
+ * Pack type restocked return units are stored under (F-26), so they match the product's pick
+ * faces instead of landing as a separate Each bucket. In order: the product's stock already in
+ * the target location; its stock in the warehouse's pick faces (area Picking), the pack holding
+ * the most units; the pack type of its pick face capacities. Null when none is known: the units
+ * keep the pack they were received in. Quantities never change: buckets count units.
+ */
+export async function restockPackType(
+  tx: AppDb,
+  at: {
+    readonly warehouseId: string;
+    readonly clientId: string;
+    readonly productId: string;
+    readonly targetLocationId: string | null;
+  },
+): Promise<string | null> {
+  if (at.targetLocationId) {
+    const here = await dbGet<{ packType: string }>(
+      tx,
+      sql`SELECT pack_type AS "packType" FROM inventory
+        WHERE location_id = ${at.targetLocationId} AND product_id = ${at.productId}
+          AND (client_id = ${at.clientId} OR client_id IS NULL) AND status = 'Stock' AND damage_reason IS NULL AND on_hand > 0
+        GROUP BY pack_type ORDER BY SUM(on_hand) DESC, pack_type LIMIT 1`,
+    );
+    if (here) return here.packType;
+  }
+  const PICK_FACE = sql`(l.area_type = 'Picking' OR (l.area_type IS NULL AND l.type = 'Picking'))`;
+  const stocked = await dbGet<{ packType: string }>(
+    tx,
+    sql`SELECT i.pack_type AS "packType" FROM inventory i JOIN locations l ON l.id = i.location_id
+      WHERE i.warehouse_id = ${at.warehouseId} AND i.product_id = ${at.productId}
+        AND (i.client_id = ${at.clientId} OR i.client_id IS NULL) AND i.status = 'Stock' AND i.damage_reason IS NULL
+        AND i.on_hand > 0 AND ${PICK_FACE}
+      GROUP BY i.pack_type ORDER BY SUM(i.on_hand) DESC, i.pack_type LIMIT 1`,
+  );
+  if (stocked) return stocked.packType;
+  const capacity = await dbGet<{ packType: string }>(
+    tx,
+    sql`SELECT c.pack_type AS "packType" FROM location_product_capacity c JOIN locations l ON l.id = c.location_id
+      WHERE l.warehouse_id = ${at.warehouseId} AND c.product_id = ${at.productId} AND c.client_id = ${at.clientId}
+        AND ${PICK_FACE}
+      GROUP BY c.pack_type ORDER BY COUNT(*) DESC, c.pack_type LIMIT 1`,
+  );
+  return capacity?.packType ?? null;
+}
 
 /**
  * Posts one item: receipt (ledger Return Receiving) then the disposition move/removal.
@@ -662,6 +776,7 @@ async function postItem(
   place: Placement,
   item: ReceiveItem,
   lineId: string,
+  override?: PackTypeOverride,
 ): Promise<string> {
   const product = (
     await tx.select().from(schema.products).where(eq(schema.products.id, item.productId)).limit(1)
@@ -673,15 +788,28 @@ async function postItem(
   const damageReason =
     item.disposition === 'Damaged'
       ? ((await lookupName(tx, item.damageReasonId)) ?? 'Customer Return - Damaged')
-      : null;
+      : item.disposition === 'Quarantine'
+        ? QUARANTINE_DAMAGE_REASON
+        : null;
   const actualReason = await lookupName(tx, item.actualReturnReasonId);
   const toStation = item.disposition === 'Quarantine' || item.disposition === 'Dispose';
+  const receivedPack = item.packType || line?.packType || product.uom;
   const { receipt, txn } = await ledger.recordReceipt(tx, ctx, {
     type: 'Return',
     warehouseId: place.warehouseId,
     clientId: ro.clientId,
     productId: product.id,
-    packType: item.packType || line?.packType || product.uom,
+    packType: receivedPack,
+    // Restocked units join the pack type the product's pick faces hold (F-26), not a stray Each bucket.
+    inventoryPackType:
+      item.disposition === 'Restock'
+        ? await restockPackType(tx, {
+            warehouseId: place.warehouseId,
+            clientId: ro.clientId,
+            productId: product.id,
+            targetLocationId: place.targetLocationId,
+          })
+        : null,
     quantity: item.quantity,
     locationId: toStation ? place.stationLocationId : place.targetLocationId,
     lpId: toStation ? null : place.targetLpId,
@@ -695,8 +823,21 @@ async function postItem(
     customerReturnReason: await lookupName(tx, line?.customerReturnReasonId),
     actualReturnReason: actualReason,
     note: [`${item.disposition} · ${ro.rmaCode}`, item.note].filter(Boolean).join(' · '),
+    lineNote: override ? overrideNote(override) : null,
     serials: item.serials?.map((primary) => ({ primary })),
   });
+  if (override)
+    await changeLog.recordLine(tx, ctx, {
+      entityType: 'return_order',
+      entityId: ro.id,
+      entityCode: ro.rmaCode,
+      lineEntityType: 'return_order_line',
+      lineEntityId: lineId,
+      lineLabel: product.sku,
+      field: 'packTypeMatchOverride',
+      from: null,
+      to: overrideNote(override),
+    });
   if (item.disposition === 'Dispose' && txn.toInventoryId) {
     await ledger.remove(tx, ctx, {
       inventoryId: txn.toInventoryId,
@@ -982,6 +1123,7 @@ export async function receiveRma(
   tx: AppDb,
   ctx: Ctx,
   input: z.output<typeof receiveRmaSchema>,
+  options: ReceiveOptions = {},
 ): Promise<ReceiveResult> {
   const ro = await loadReturn(tx, ctx.scope, input.returnOrderId);
   if (!(RECEIVABLE as readonly string[]).includes(ro.status))
@@ -1021,6 +1163,7 @@ export async function receiveRma(
   const lockErrors = await placementLockErrors(tx, place, input.items);
   if (Object.keys(lockErrors).length > 0)
     throw validationError(Object.values(lockErrors)[0]?.[0] ?? 'Location is count-locked', lockErrors);
+  const overrides = new Map<number, PackTypeOverride>();
   if (ro.shipmentOrderId) {
     const so = (
       await tx
@@ -1030,7 +1173,11 @@ export async function receiveRma(
         .limit(1)
     )[0];
     for (const [k, v] of Object.entries(
-      await returnRuleErrors(tx, so, ro.warehouseId, input.items, { packTypeOf: (i) => lineOf[i] ?? null }),
+      await returnRuleErrors(tx, so, ro.warehouseId, input.items, {
+        packTypeOf: (i) => lineOf[i] ?? null,
+        canOverride: options.canOverridePackType,
+        onOverride: (i, o) => overrides.set(i, o),
+      }),
     ))
       fieldErrors[k] ??= v;
   }
@@ -1046,7 +1193,7 @@ export async function receiveRma(
     }
   }
   const remaining = new Map(lines.map((l) => [l.id, l.requestedQty - l.returnedQty]));
-  const receiptIds = await mapSeq(input.items, async (item) => {
+  const receiptIds = await mapSeq(input.items, async (item, i) => {
     const line =
       lines.find((l) => l.id === item.returnOrderLineId) ??
       lines.find((l) => l.productId === item.productId && (remaining.get(l.id) ?? 0) > 0);
@@ -1060,6 +1207,7 @@ export async function receiveRma(
       place,
       item,
       line.id,
+      overrides.get(i),
     );
   });
   const after = await rollup(tx, ctx, ro.id, input.complete, input.shortCloseReason, ro.status);
@@ -1081,6 +1229,7 @@ export async function receiveManual(
   tx: AppDb,
   ctx: Ctx,
   input: z.output<typeof receiveManualSchema>,
+  options: ReceiveOptions = {},
 ): Promise<ReceiveResult> {
   if (!hasWarehouse(ctx.scope, input.warehouseId)) throw new DomainError('NOT_FOUND', 'Warehouse not found');
   if (!hasClient(ctx.scope, input.clientId)) throw new DomainError('NOT_FOUND', 'Client not found');
@@ -1132,13 +1281,18 @@ export async function receiveManual(
         )[0]?.packType ?? null)
       : null;
   };
+  const overrides = new Map<number, PackTypeOverride>();
   for (const [k, v] of Object.entries(
-    await returnRuleErrors(tx, order, input.warehouseId, input.items, { packTypeOf }),
+    await returnRuleErrors(tx, order, input.warehouseId, input.items, {
+      packTypeOf,
+      canOverride: options.canOverridePackType,
+      onOverride: (i, o) => overrides.set(i, o),
+    }),
   ))
     fieldErrors[k] ??= v;
   if (Object.keys(fieldErrors).length > 0)
     throw validationError(Object.values(fieldErrors)[0]?.[0] ?? 'Invalid items', fieldErrors);
-  const rmaCode = await rmaCodeFor(tx, input.rmaCode);
+  const rmaCode = await resolveRmaCode(tx, input.clientId, input.rmaCode);
   const ro = (
     await tx
       .insert(schema.returnOrders)
@@ -1158,7 +1312,7 @@ export async function receiveManual(
       .returning()
   )[0];
   await changeLog.recordCreate(tx, ctx, { entityType: 'return_order', entityId: ro.id, entityCode: rmaCode });
-  const receiptIds = await mapSeq(input.items, async (item) => {
+  const receiptIds = await mapSeq(input.items, async (item, i) => {
     const product = (
       await tx.select().from(schema.products).where(eq(schema.products.id, item.productId)).limit(1)
     )[0];
@@ -1203,6 +1357,7 @@ export async function receiveManual(
       place,
       { ...item, returnOrderLineId: line.id },
       line.id,
+      overrides.get(i),
     );
   });
   const after = await rollup(tx, ctx, ro.id, true, null, 'Pending');

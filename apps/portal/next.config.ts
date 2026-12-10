@@ -19,11 +19,34 @@ const securityHeaders = [
     : []),
 ];
 
+/**
+ * A dist dir from NEXT_DIST_DIR (the Ledger e2e runs production builds beside the dev server): it lives
+ * INSIDE `.next/` so Turbopack ignores it, and `.next-<name>` maps to `.next/<name>` (same rule as apps/ledger).
+ */
+function distDir(): string {
+  const requested = process.env.NEXT_DIST_DIR?.trim();
+  if (!requested) return '.next';
+  if (requested.startsWith('.next-')) return `.next/${requested.slice('.next-'.length)}`;
+  return requested;
+}
+
 const nextConfig: NextConfig = {
+  distDir: distDir(),
   poweredByHeader: false,
   reactStrictMode: true,
   // Workspace packages are shipped as TypeScript source; Next transpiles them.
-  transpilePackages: ['@kitstak/auth', '@kitstak/billing', '@kitstak/mail', '@kitstak/db', '@kitstak/entitlements', '@kitstak/pulse-bridge', '@kitstak/ledger-bridge', '@kitstak/crew-bridge', '@kitstak/pm-bridge', '@kitstak/ui'],
+  transpilePackages: [
+    '@kitstak/auth',
+    '@kitstak/billing',
+    '@kitstak/mail',
+    '@kitstak/db',
+    '@kitstak/entitlements',
+    '@kitstak/pulse-bridge',
+    '@kitstak/ledger-bridge',
+    '@kitstak/crew-bridge',
+    '@kitstak/pm-bridge',
+    '@kitstak/ui',
+  ],
   serverExternalPackages: ['pg', 'stripe'],
   turbopack: {
     rules: {

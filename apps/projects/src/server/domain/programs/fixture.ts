@@ -21,7 +21,15 @@ export const FIXTURE_COLORS = [
   { id: 'color-ye', label: 'Yellow', code: 'YE' },
 ] as const;
 
-export function fixturePayload(input: { readonly key: string; readonly name: string; readonly ownerId: string; readonly startDate: string; readonly timezone?: string; readonly scheduleQty?: string; readonly withSchedule?: boolean }): ProgramWizardPayload {
+export function fixturePayload(input: {
+  readonly key: string;
+  readonly name: string;
+  readonly ownerId: string;
+  readonly startDate: string;
+  readonly timezone?: string;
+  readonly scheduleQty?: string;
+  readonly withSchedule?: boolean;
+}): ProgramWizardPayload {
   const rows = FIXTURE_SIZES.flatMap((size) =>
     FIXTURE_COLORS.map((color) => ({
       comboKey: `axis-size=${size.id}|axis-color=${color.id}`,
@@ -56,7 +64,11 @@ export function fixturePayload(input: { readonly key: string; readonly name: str
         { id: 'axis-size', name: 'Size', values: FIXTURE_SIZES.map((v) => ({ ...v, color: null })) },
         { id: 'axis-color', name: 'Color', values: FIXTURE_COLORS.map((v) => ({ ...v, color: null })) },
       ],
-      patterns: { name: '{Size} {Color}', key: '{Size.code}-{Color.code}', sku: '{program}-{Size.code}-{Color.code}' },
+      patterns: {
+        name: '{Size} {Color}',
+        key: '{Size.code}-{Color.code}',
+        sku: '{program}-{Size.code}-{Color.code}',
+      },
       rows,
       manual: [],
     },
@@ -86,6 +98,23 @@ export function fixturePayload(input: { readonly key: string; readonly name: str
   };
 }
 
-export async function createFixtureProgram(ctx: DomainContext, input: { readonly key: string; readonly name?: string; readonly startDate: string; readonly withSchedule?: boolean }): Promise<CreateProgramResult> {
-  return createProgram(ctx, fixturePayload({ key: input.key, name: input.name ?? 'Glove kits', ownerId: ctx.userId, startDate: input.startDate, withSchedule: input.withSchedule }));
+export async function createFixtureProgram(
+  ctx: DomainContext,
+  input: {
+    readonly key: string;
+    readonly name?: string;
+    readonly startDate: string;
+    readonly withSchedule?: boolean;
+  },
+): Promise<CreateProgramResult> {
+  return createProgram(
+    ctx,
+    fixturePayload({
+      key: input.key,
+      name: input.name ?? 'Glove kits',
+      ownerId: ctx.userId,
+      startDate: input.startDate,
+      withSchedule: input.withSchedule,
+    }),
+  );
 }

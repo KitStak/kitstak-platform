@@ -30,7 +30,12 @@ export default async function BillingDetailsPage() {
         </Notice>
       ) : null}
       <Card className="p-5 sm:p-6" aria-label="Billing details">
-        <DetailsForm profile={profile} orgName={org.name} countries={countryOptions()} canEdit={access.canManage} />
+        <DetailsForm
+          profile={profile}
+          orgName={org.name}
+          countries={countryOptions()}
+          canEdit={access.canManage}
+        />
       </Card>
     </div>
   );

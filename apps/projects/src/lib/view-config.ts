@@ -65,7 +65,18 @@ export interface SortRule {
   readonly fieldId?: string;
 }
 
-export type GroupField = 'status' | 'statusCategory' | 'assignee' | 'priority' | 'section' | 'milestone' | 'label' | 'dueDate' | 'project' | 'custom' | 'none';
+export type GroupField =
+  | 'status'
+  | 'statusCategory'
+  | 'assignee'
+  | 'priority'
+  | 'section'
+  | 'milestone'
+  | 'label'
+  | 'dueDate'
+  | 'project'
+  | 'custom'
+  | 'none';
 
 export interface ViewColumn {
   /** Built-in key (title, status, assignee, priority, dueDate, startDate, labels, estimate, …) or `custom:<fieldId>`. */
@@ -105,7 +116,13 @@ export const EMPTY_FILTERS: FilterGroup = { match: 'all', conditions: [] };
 export function defaultViewConfig(type: ViewType): ViewConfig {
   switch (type) {
     case 'board':
-      return { filters: EMPTY_FILTERS, swimlane: 'none', showSubtasks: false, showCompleted: true, density: 'comfortable' };
+      return {
+        filters: EMPTY_FILTERS,
+        swimlane: 'none',
+        showSubtasks: false,
+        showCompleted: true,
+        density: 'comfortable',
+      };
     case 'list':
       return { filters: EMPTY_FILTERS, groupBy: 'section', showSubtasks: true, showCompleted: true };
     case 'table':

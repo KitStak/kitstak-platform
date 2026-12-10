@@ -7,7 +7,8 @@ import { fromScaled, pow10, toScaled } from '../money';
 import { isRealDate } from '../dates';
 import { unguardFormula } from './write';
 
-export type Coerced<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+export type Coerced<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
 export type DateOrder = 'MDY' | 'DMY';
 /** Which character marks decimals. `auto` reads both `1,234.50` and `1.234,50`. */
@@ -19,7 +20,10 @@ const NARROW_NBSP = String.fromCharCode(0x202f);
 const UNICODE_MINUS = String.fromCharCode(0x2212);
 const EN_DASH = String.fromCharCode(0x2013);
 /** Zero width characters and a stray byte order mark that spreadsheets sometimes leave in cells. */
-const INVISIBLE = new RegExp(`[${String.fromCharCode(0x200b)}-${String.fromCharCode(0x200d)}${String.fromCharCode(0xfeff)}]`, 'g');
+const INVISIBLE = new RegExp(
+  `[${String.fromCharCode(0x200b)}-${String.fromCharCode(0x200d)}${String.fromCharCode(0xfeff)}]`,
+  'g',
+);
 
 const ok = <T>(value: T): Coerced<T> => ({ ok: true, value });
 const fail = <T>(message: string): Coerced<T> => ({ ok: false, message });
@@ -80,7 +84,8 @@ export function normalizeNumber(text: string, decimal: DecimalMark = 'auto'): st
   if (whole.includes(group)) {
     const groups = whole.split(group);
     const first = groups[0] ?? '';
-    if (first.length < 1 || first.length > 3 || groups.slice(1).some((part) => part.length !== 3)) return null;
+    if (first.length < 1 || first.length > 3 || groups.slice(1).some((part) => part.length !== 3))
+      return null;
   }
   const digits = whole.split(group).join('');
   if (digits === '' && fraction === '') return null;
@@ -127,22 +132,37 @@ export function parseNumber(text: string, options: NumberOptions): Coerced<strin
   const scaled = toScaled(plain, options.scale);
   const min = options.min === undefined ? '0' : options.min;
   if (options.positive && scaled <= ZERO) return fail(`${show(text)} must be more than zero.`);
-  if (min !== null && scaled < toScaled(min, options.scale)) return fail(min === '0' ? `${show(text)} cannot be below zero.` : `${show(text)} is too low. The lowest allowed is ${min}.`);
+  if (min !== null && scaled < toScaled(min, options.scale))
+    return fail(
+      min === '0'
+        ? `${show(text)} cannot be below zero.`
+        : `${show(text)} is too low. The lowest allowed is ${min}.`,
+    );
   const below = options.below === undefined ? '100000000' : options.below;
-  if (below !== null && scaled >= toScaled(below, options.scale)) return fail(`${show(text)} is too big. It must be under ${Number(below).toLocaleString('en-US')}.`);
+  if (below !== null && scaled >= toScaled(below, options.scale))
+    return fail(`${show(text)} is too big. It must be under ${Number(below).toLocaleString('en-US')}.`);
   return ok(fromScaled(scaled, options.scale));
 }
 
 /** Reads a whole number. */
-export function parseInteger(text: string, options: { min?: number; max?: number; decimal?: DecimalMark } = {}): Coerced<number> {
+export function parseInteger(
+  text: string,
+  options: { min?: number; max?: number; decimal?: DecimalMark } = {},
+): Coerced<number> {
   const plain = normalizeNumber(text, options.decimal);
   if (plain === null) return fail(`${show(text)} is not a whole number.`);
   if (/\.\d*[1-9]/.test(plain)) return fail(`${show(text)} is not a whole number.`);
   const value = Number(plain.split('.')[0]);
   if (!Number.isSafeInteger(value)) return fail(`${show(text)} is too big.`);
   const min = options.min ?? 0;
-  if (value < min) return fail(min === 0 ? `${show(text)} cannot be below zero.` : `${show(text)} is too low. The lowest allowed is ${min}.`);
-  if (options.max !== undefined && value > options.max) return fail(`${show(text)} is too big. The most allowed is ${options.max.toLocaleString('en-US')}.`);
+  if (value < min)
+    return fail(
+      min === 0
+        ? `${show(text)} cannot be below zero.`
+        : `${show(text)} is too low. The lowest allowed is ${min}.`,
+    );
+  if (options.max !== undefined && value > options.max)
+    return fail(`${show(text)} is too big. The most allowed is ${options.max.toLocaleString('en-US')}.`);
   return ok(value);
 }
 
@@ -201,14 +221,27 @@ export function parsePrice(text: string, options: { decimal?: DecimalMark } = {}
  * Reads a percent into basis points. `28` and `28%` both mean 28 percent (2800).
  * Default range: 0 to 1,000 percent.
  */
-export function parsePercent(text: string, options: { minBp?: number; maxBp?: number; decimal?: DecimalMark } = {}): Coerced<number> {
-  const s = text.replace(/%/g, '').replace(/\bpercent\b|\bpct\b/gi, '').split(UNICODE_MINUS).join('-').trim();
+export function parsePercent(
+  text: string,
+  options: { minBp?: number; maxBp?: number; decimal?: DecimalMark } = {},
+): Coerced<number> {
+  const s = text
+    .replace(/%/g, '')
+    .replace(/\bpercent\b|\bpct\b/gi, '')
+    .split(UNICODE_MINUS)
+    .join('-')
+    .trim();
   const plain = normalizeNumber(s, options.decimal);
   if (plain === null) return fail(`${show(text)} is not a percent. Use a number like 28 or 28%.`);
   const bp = Number(toScaled(plain, 2));
   const min = options.minBp ?? 0;
   const max = options.maxBp ?? 100000;
-  if (bp < min) return fail(min === 0 ? `${show(text)} cannot be below zero.` : `${show(text)} is too low. The lowest allowed is ${min / 100}%.`);
+  if (bp < min)
+    return fail(
+      min === 0
+        ? `${show(text)} cannot be below zero.`
+        : `${show(text)} is too low. The lowest allowed is ${min / 100}%.`,
+    );
   if (bp > max) return fail(`${show(text)} is too high. The most allowed is ${max / 100}%.`);
   return ok(bp);
 }
@@ -217,7 +250,10 @@ export function parsePercent(text: string, options: { minBp?: number; maxBp?: nu
  * Reads hours into a fixed decimal string with 2 places. Accepts `7.5`, `7,5`, `7:30`, `7h 30m`,
  * `7.5 hrs`, `90 min` and `7:30:00`.
  */
-export function parseHours(text: string, options: { decimal?: DecimalMark; below?: string } = {}): Coerced<string> {
+export function parseHours(
+  text: string,
+  options: { decimal?: DecimalMark; below?: string } = {},
+): Coerced<string> {
   const s = text.toLowerCase().trim();
   const limit = toScaled(options.below ?? '100000000', 2);
   const done = (scaled: bigint): Coerced<string> => {
@@ -236,7 +272,10 @@ export function parseHours(text: string, options: { decimal?: DecimalMark; below
     if (minutes > 59 || seconds > 59) return fail(`${show(text)} is not a time. Minutes go from 00 to 59.`);
     return done(minutesToScaled(BigInt(clock[1] as string), BigInt(minutes), BigInt(seconds)));
   }
-  const words = /^(?:(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes))?$/.exec(s);
+  const words =
+    /^(?:(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes))?$/.exec(
+      s,
+    );
   if (words && (words[1] !== undefined || words[2] !== undefined)) {
     const hours = words[1] === undefined ? ZERO : toScaled(words[1].replace(',', '.'), 4);
     const minutes = words[2] === undefined ? ZERO : toScaled(words[2].replace(',', '.'), 4);
@@ -254,8 +293,30 @@ export function parseHours(text: string, options: { decimal?: DecimalMark; below
 /* ------------------------------------------------------------------------------------------ */
 
 const MONTHS: Readonly<Record<string, number>> = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
-  aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
 };
 
 function pad(value: number, width = 2): string {
@@ -312,7 +373,8 @@ export function parseDate(text: string, options: DateOptions = {}): Coerced<stri
   if (match) return finish(build(Number(match[1]), Number(match[2]), Number(match[3])));
 
   match = /^(\d{4})(\d{2})(\d{2})$/.exec(s);
-  if (match && Number(match[1]) >= 1900 && Number(match[1]) <= 2200) return finish(build(Number(match[1]), Number(match[2]), Number(match[3])));
+  if (match && Number(match[1]) >= 1900 && Number(match[1]) <= 2200)
+    return finish(build(Number(match[1]), Number(match[2]), Number(match[3])));
 
   match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:\s.*)?$/.exec(s);
   if (match) {
@@ -332,11 +394,23 @@ export function parseDate(text: string, options: DateOptions = {}): Coerced<stri
     return finish(iso);
   }
 
-  const named = s.replace(/,/g, ' ').replace(/(\d)(st|nd|rd|th)\b/gi, '$1').replace(/[-/.]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const named = s
+    .replace(/,/g, ' ')
+    .replace(/(\d)(st|nd|rd|th)\b/gi, '$1')
+    .replace(/[-/.]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
   match = /^([a-z]{3,9}) (\d{1,2}) (\d{4}|\d{2})$/.exec(named);
-  if (match && MONTHS[match[1] as string]) return finish(build(fullYear(match[3] as string), MONTHS[match[1] as string] as number, Number(match[2])));
+  if (match && MONTHS[match[1] as string])
+    return finish(
+      build(fullYear(match[3] as string), MONTHS[match[1] as string] as number, Number(match[2])),
+    );
   match = /^(\d{1,2}) ([a-z]{3,9}) (\d{4}|\d{2})$/.exec(named);
-  if (match && MONTHS[match[2] as string]) return finish(build(fullYear(match[3] as string), MONTHS[match[2] as string] as number, Number(match[1])));
+  if (match && MONTHS[match[2] as string])
+    return finish(
+      build(fullYear(match[3] as string), MONTHS[match[2] as string] as number, Number(match[1])),
+    );
 
   if (/^\d{4,6}(\.\d+)?$/.test(s)) {
     const serial = Number(s);
@@ -367,7 +441,8 @@ export function sniffDateOrder(values: Iterable<string>): DateOrder | null {
 export function parseMonth(text: string): Coerced<string> {
   const s = text.trim().toLowerCase();
   const done = (year: number, month: number): Coerced<string> => {
-    if (month < 1 || month > 12 || year < 1990 || year > 2100) return fail(`${show(text)} is not a month. Use a month like 2026-11.`);
+    if (month < 1 || month > 12 || year < 1990 || year > 2100)
+      return fail(`${show(text)} is not a month. Use a month like 2026-11.`);
     return ok(`${pad(year, 4)}-${pad(month)}`);
   };
   let match = /^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/.exec(s);
@@ -375,7 +450,8 @@ export function parseMonth(text: string): Coerced<string> {
   match = /^(\d{1,2})[-/.](\d{4})$/.exec(s);
   if (match) return done(Number(match[2]), Number(match[1]));
   match = /^([a-z]{3,9})[\s,.-]+(\d{4})$/.exec(s);
-  if (match && MONTHS[match[1] as string]) return done(Number(match[2]), MONTHS[match[1] as string] as number);
+  if (match && MONTHS[match[1] as string])
+    return done(Number(match[2]), MONTHS[match[1] as string] as number);
   return fail(`${show(text)} is not a month. Use a month like 2026-11.`);
 }
 
@@ -408,17 +484,23 @@ export function normalizeChoice(text: string): string {
  * Reads one value out of a fixed list, ignoring case, spaces and punctuation. `aliases` maps
  * other words people use to a value of the list.
  */
-export function parseChoice<T extends string>(text: string, values: readonly T[], aliases: Readonly<Record<string, T>> = {}): Coerced<T> {
+export function parseChoice<T extends string>(
+  text: string,
+  values: readonly T[],
+  aliases: Readonly<Record<string, T>> = {},
+): Coerced<T> {
   const wanted = normalizeChoice(text);
   const direct = values.find((value) => normalizeChoice(value) === wanted);
   if (direct !== undefined) return ok(direct);
-  for (const [alias, value] of Object.entries(aliases)) if (normalizeChoice(alias) === wanted) return ok(value);
+  for (const [alias, value] of Object.entries(aliases))
+    if (normalizeChoice(alias) === wanted) return ok(value);
   return fail(`${show(text)} is not one of: ${values.join(', ')}.`);
 }
 
 /** Reads free text. Refuses text over `maxLength` characters (default 2,000). */
 export function parseText(text: string, maxLength = 2000): Coerced<string> {
-  if (text.length > maxLength) return fail(`This text is longer than ${maxLength.toLocaleString('en-US')} characters.`);
+  if (text.length > maxLength)
+    return fail(`This text is longer than ${maxLength.toLocaleString('en-US')} characters.`);
   return ok(text);
 }
 
@@ -432,6 +514,7 @@ export function parseCode(text: string, maxLength = 120): Coerced<string> {
 /** Reads an email address, lower cased. */
 export function parseEmail(text: string): Coerced<string> {
   const s = text.trim().toLowerCase();
-  if (s.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return fail(`${show(text)} is not an email address.`);
+  if (s.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
+    return fail(`${show(text)} is not an email address.`);
   return ok(s);
 }

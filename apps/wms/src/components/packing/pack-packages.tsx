@@ -47,7 +47,8 @@ import {
   type PackPackageType,
   type PackState,
 } from './pack-model';
-import type { PackContext, RateQuote } from './pack-types';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
+import { quoteCarrier, type PackContext, type RateQuote } from './pack-types';
 
 export interface CarrierChoice {
   readonly carrierKey: string | null;
@@ -513,8 +514,9 @@ export function CarrierPanel({
         {rate ? (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-            {rate.carrierCode} {rate.serviceName}: {fmt.money(rate.price, rate.currency, 'summary')} ·{' '}
+            {quoteCarrier(rate, context.carriers).text}: {fmt.money(rate.price, rate.currency, 'summary')} ·{' '}
             {rate.transitDays} day{rate.transitDays === 1 ? '' : 's'}
+            {quoteCarrier(rate, context.carriers).isSandbox ? <TestLabelTag rate /> : null}
           </span>
         ) : rateError ? (
           <span className="text-xs text-danger">{rateError}</span>

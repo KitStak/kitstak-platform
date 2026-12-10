@@ -41,7 +41,7 @@ import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 const IS_LIVE = isAppLive('ledger');
 const PRIMARY = startLink('ledger');
 const SECONDARY = IS_LIVE
-  ? { href: LINKS.ledger, label: 'Sign in' }
+  ? { href: `${LINKS.portal}/login`, label: 'Sign in' }
   : { href: `#${CHAPTERS.invoices.id}`, label: HERO.howLabel };
 
 export const metadata: Metadata = {
@@ -69,7 +69,12 @@ export default function LedgerPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('ledger'), breadcrumbLd([{ name: 'KitStak Ledger', path: ROUTES.ledger }])]} />
+        <JsonLd
+          data={[
+            softwareApplicationLd('ledger'),
+            breadcrumbLd([{ name: 'KitStak Ledger', path: ROUTES.ledger }]),
+          ]}
+        />
         <ProductHero
           product={HERO.product}
           app="ledger"
@@ -77,7 +82,7 @@ export default function LedgerPage() {
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
-          visual={shot(LEDGER_SHOTS.hero)}
+          visual={shot(LEDGER_SHOTS.hero, true)}
           badge={availabilityLabel('ledger') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}
@@ -111,11 +116,7 @@ export default function LedgerPage() {
           isFlipped
         />
 
-        <Chapter
-          {...CHAPTERS.expenses}
-          features={EXPENSE_FEATURES}
-          visual={shot(LEDGER_SHOTS.expenses)}
-        />
+        <Chapter {...CHAPTERS.expenses} features={EXPENSE_FEATURES} visual={shot(LEDGER_SHOTS.expenses)} />
 
         <Chapter
           {...CHAPTERS.bank}
@@ -125,12 +126,7 @@ export default function LedgerPage() {
           isStacked
         />
 
-        <Chapter
-          {...CHAPTERS.close}
-          features={CLOSE_FEATURES}
-          visual={shot(LEDGER_SHOTS.close)}
-          isFlipped
-        />
+        <Chapter {...CHAPTERS.close} features={CLOSE_FEATURES} visual={shot(LEDGER_SHOTS.close)} isFlipped />
 
         <Chapter
           {...CHAPTERS.stack}
@@ -141,7 +137,12 @@ export default function LedgerPage() {
 
         <PriceBand product="ledger" included={PRICE_INCLUDED} />
         <Faq items={FAQ} title={FAQ_TITLE} />
-        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} note={CLOSING.note} />
+        <ClosingSection
+          title={CLOSING.title}
+          startHref={PRIMARY.href}
+          startLabel={PRIMARY.label}
+          note={CLOSING.note}
+        />
       </main>
       <Footer />
     </>

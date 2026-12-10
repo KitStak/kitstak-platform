@@ -46,7 +46,9 @@ function useUploader(ctx: CellRenderContext) {
     if (done.length) {
       setUploaded((current) => [...current, ...done]);
       ctx.commit({ fileIds: [...readIds(ctx.value, 'fileIds'), ...done.map((file) => file.id)] });
-      toast.success(done.length === 1 ? `${done[0]?.name ?? 'File'} uploaded` : `${done.length} files uploaded`);
+      toast.success(
+        done.length === 1 ? `${done[0]?.name ?? 'File'} uploaded` : `${done.length} files uploaded`,
+      );
     }
   };
   return { uploading, uploaded, start, enabled: Boolean(upload) && !ctx.readOnly };
@@ -81,9 +83,15 @@ function FilesDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
 
   return (
     <span className="flex min-w-0 flex-1 items-center justify-center gap-1 self-stretch px-2" {...dropProps}>
-      {entries.length === 0 && uploading.length === 0 && !ctx.readOnly ? <EmptyGhost icon={<Paperclip aria-hidden />} label="Add files" /> : null}
+      {entries.length === 0 && uploading.length === 0 && !ctx.readOnly ? (
+        <EmptyGhost icon={<Paperclip aria-hidden />} label="Add files" />
+      ) : null}
       {entries.slice(0, MAX_VISIBLE).map((entry, index) => (
-        <Tooltip key={entry.id} content={entry.file ? `${entry.file.name} · ${formatBytes(entry.file.size)}` : 'File'} side="top">
+        <Tooltip
+          key={entry.id}
+          content={entry.file ? `${entry.file.name} · ${formatBytes(entry.file.size)}` : 'File'}
+          side="top"
+        >
           <button
             type="button"
             tabIndex={-1}
@@ -97,14 +105,25 @@ function FilesDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
             className="inline-flex rounded-xs transition-transform duration-[var(--duration-instant)] hover:scale-110 focus-visible:outline-2 focus-visible:outline-focus"
             data-index={index}
           >
-            <FileThumb file={entry.file} url={entry.file ? ctx.services.fileUrl?.(entry.file.id) : undefined} />
+            <FileThumb
+              file={entry.file}
+              url={entry.file ? ctx.services.fileUrl?.(entry.file.id) : undefined}
+            />
           </button>
         </Tooltip>
       ))}
       {entries.length > MAX_VISIBLE ? (
-        <span className="inline-flex h-6 items-center rounded-sm bg-muted px-1.5 text-xs font-semibold text-fg-secondary">+{entries.length - MAX_VISIBLE}</span>
+        <span className="inline-flex h-6 items-center rounded-sm bg-muted px-1.5 text-xs font-semibold text-fg-secondary">
+          +{entries.length - MAX_VISIBLE}
+        </span>
       ) : null}
-      {uploading.length ? <Spinner size="xs" label={`Uploading ${uploading.length} file${uploading.length === 1 ? '' : 's'}`} className="text-primary" /> : null}
+      {uploading.length ? (
+        <Spinner
+          size="xs"
+          label={`Uploading ${uploading.length} file${uploading.length === 1 ? '' : 's'}`}
+          className="text-primary"
+        />
+      ) : null}
       {dragging ? (
         <span className="ks-drop-overlay">
           <Upload aria-hidden className="size-3.5" /> Drop to upload
@@ -112,7 +131,12 @@ function FilesDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
       ) : null}
       {/* Portaled dialog: keep its clicks from reaching the cell (which would open the editor). */}
       <span className="contents" onClick={(event) => event.stopPropagation()}>
-        <FileLightbox files={known} index={viewing} onIndexChange={setViewing} fileUrl={ctx.services.fileUrl} />
+        <FileLightbox
+          files={known}
+          index={viewing}
+          onIndexChange={setViewing}
+          fileUrl={ctx.services.fileUrl}
+        />
       </span>
     </span>
   );
@@ -135,23 +159,55 @@ function FilesEditor({ ctx }: { readonly ctx: CellRenderContext }) {
 
   return (
     <div className="flex w-[300px] flex-col gap-2" data-testid="files-editor">
-      {entries.length === 0 && uploading.length === 0 ? <EmptyListMessage>No files yet</EmptyListMessage> : null}
+      {entries.length === 0 && uploading.length === 0 ? (
+        <EmptyListMessage>No files yet</EmptyListMessage>
+      ) : null}
       <ul className="-mx-1 flex max-h-60 flex-col overflow-y-auto" aria-label="Files">
         {entries.map((entry) => (
-          <li key={entry.id} className="group/file mx-1 flex h-10 items-center gap-2.5 rounded-sm px-1.5 hover:bg-hover">
-            <FileThumb file={entry.file} url={entry.file ? ctx.services.fileUrl?.(entry.file.id) : undefined} size="md" />
+          <li
+            key={entry.id}
+            className="group/file mx-1 flex h-10 items-center gap-2.5 rounded-sm px-1.5 hover:bg-hover"
+          >
+            <FileThumb
+              file={entry.file}
+              url={entry.file ? ctx.services.fileUrl?.(entry.file.id) : undefined}
+              size="md"
+            />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm text-fg">{entry.file?.name ?? 'Unavailable file'}</span>
-              <span className="text-xs text-fg-muted">{entry.file ? formatBytes(entry.file.size) : ctx.services.filesLoading ? 'Loading…' : 'Removed or not accessible'}</span>
+              <span className="text-xs text-fg-muted">
+                {entry.file
+                  ? formatBytes(entry.file.size)
+                  : ctx.services.filesLoading
+                    ? 'Loading…'
+                    : 'Removed or not accessible'}
+              </span>
             </span>
             {entry.file ? (
-              <IconButton size="xs" label="Preview" icon={<Eye aria-hidden />} onClick={() => setViewing(known.indexOf(entry.file as FileDto))} />
+              <IconButton
+                size="xs"
+                label="Preview"
+                icon={<Eye aria-hidden />}
+                onClick={() => setViewing(known.indexOf(entry.file as FileDto))}
+              />
             ) : null}
-            {!ctx.readOnly ? <IconButton size="xs" variant="danger" label="Remove from cell" icon={<X aria-hidden />} onClick={() => remove(entry.id)} /> : null}
+            {!ctx.readOnly ? (
+              <IconButton
+                size="xs"
+                variant="danger"
+                label="Remove from cell"
+                icon={<X aria-hidden />}
+                onClick={() => remove(entry.id)}
+              />
+            ) : null}
           </li>
         ))}
         {uploading.map((name, index) => (
-          <li key={`${name}-${index}`} className="mx-1 flex h-10 items-center gap-2.5 px-1.5 text-sm text-fg-secondary" aria-busy="true">
+          <li
+            key={`${name}-${index}`}
+            className="mx-1 flex h-10 items-center gap-2.5 px-1.5 text-sm text-fg-secondary"
+            aria-busy="true"
+          >
             <span className="inline-flex size-8 items-center justify-center rounded-xs bg-muted">
               <Spinner size="xs" label={null} />
             </span>
@@ -179,7 +235,13 @@ function FilesEditor({ ctx }: { readonly ctx: CellRenderContext }) {
         >
           <FilePlus2 aria-hidden className="size-5 text-icon" />
           <p className="text-sm text-fg-secondary">Drag files here or</p>
-          <Button autoFocus size="sm" variant="secondary" leadingIcon={<Upload aria-hidden />} onClick={() => input.current?.click()}>
+          <Button
+            autoFocus
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Upload aria-hidden />}
+            onClick={() => input.current?.click()}
+          >
             Upload from computer
           </Button>
           <input
@@ -194,7 +256,9 @@ function FilesEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           />
         </div>
       ) : (
-        <p className="text-xs text-fg-muted">{ctx.readOnly ? 'Read-only' : 'Uploads are unavailable here.'}</p>
+        <p className="text-xs text-fg-muted">
+          {ctx.readOnly ? 'Read-only' : 'Uploads are unavailable here.'}
+        </p>
       )}
       <FileLightbox files={known} index={viewing} onIndexChange={setViewing} fileUrl={ctx.services.fileUrl} />
     </div>

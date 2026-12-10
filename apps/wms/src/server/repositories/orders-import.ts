@@ -2,11 +2,11 @@
  * Import handlers for shipment orders (BUILD_PLAN M01 §11):
  *   - shipment-orders: rows sharing an Order Code form one order (the first row creates
  *     it, later rows of the same batch add lines);
- *   - shipment-orders-update: keyed by code, only the filled columns change;
+ *   - shipment-orders-update: keyed by code, only the filled columns change (Order Type too);
  *   - so-serials: assigns a registered serial number to an order line.
  * Each row runs in its own savepoint (pipeline), so a bad row fails alone.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { schema } from '@/server/db';
 import { changeLog, orders, type DomainCtx } from '@/server/domain';
@@ -96,12 +96,18 @@ async function resolveProduct(db: AppDb, clientId: string, sku: string) {
   return p;
 }
 
+/**
+ * Ship-to of a new order. A business order often has a company and no person, so a blank Ship To
+ * Name falls back to Ship To Company; one of the two is needed.
+ */
 function shipTo(row: ImportRowValues) {
-  const name = str(row.shipToName);
+  const company = str(row.shipToCompany);
+  const name = str(row.shipToName) ?? company;
   const address = str(row.shipToAddress1);
   const city = str(row.shipToCity);
   const zip = str(row.shipToPostalCode);
-  if (!name) throw new DomainError('VALIDATION', 'Ship To Name is required for a new order');
+  if (!name)
+    throw new DomainError('VALIDATION', 'Ship To Name or Ship To Company is required for a new order');
   if (!address || !city || !zip)
     throw new DomainError(
       'VALIDATION',
@@ -109,7 +115,7 @@ function shipTo(row: ImportRowValues) {
     );
   return {
     customerName: name,
-    companyName: str(row.shipToCompany),
+    companyName: company,
     shipAddress: address,
     shipAddress2: str(row.shipToAddress2),
     shipCity: city,
@@ -122,6 +128,43 @@ function shipTo(row: ImportRowValues) {
 }
 
 const priorityOf = (v: unknown) => PRIORITY[(str(v) ?? '').toLowerCase()];
+
+export interface ImportOrderType {
+  readonly orderType: 'D2C' | 'B2B';
+  readonly orderTypeId: string | null;
+}
+
+/**
+ * The Order Type column: an order type name from Data Setup ("B2B Order"), or just "B2B" / "D2C",
+ * which picks the first active type whose name says so. Blank keeps the D2C default.
+ */
+export async function resolveImportOrderType(
+  db: AppDb,
+  clientId: string,
+  value: unknown,
+): Promise<ImportOrderType | null> {
+  const raw = str(value);
+  if (!raw) return null;
+  const lv = schema.lookupValues;
+  const types = await db
+    .select({ id: lv.id, name: lv.name })
+    .from(lv)
+    .where(
+      and(eq(lv.type, 'so_type'), eq(lv.isActive, true), or(isNull(lv.clientId), eq(lv.clientId, clientId))),
+    )
+    .orderBy(asc(lv.sortOrder), asc(lv.name));
+  const wanted = raw.toLowerCase();
+  const short = wanted === 'b2b' || wanted === 'd2c' ? wanted : null;
+  const match =
+    types.find((t) => t.name.trim().toLowerCase() === wanted) ??
+    (short ? types.find((t) => t.name.toLowerCase().includes(short)) : undefined);
+  if (match) return { orderType: /b2b/i.test(match.name) ? 'B2B' : 'D2C', orderTypeId: match.id };
+  if (short) return { orderType: short === 'b2b' ? 'B2B' : 'D2C', orderTypeId: null };
+  throw new DomainError(
+    'VALIDATION',
+    `Order Type "${raw}" not found. Use B2B, D2C or an order type name from Data Setup`,
+  );
+}
 
 export async function applyShipmentOrderRow(
   c: ImportApplyContext,
@@ -162,8 +205,10 @@ export async function applyShipmentOrderRow(
   ) {
     throw new DomainError('DUPLICATE', `Shipment order code ${code} already exists`);
   }
+  const type = await resolveImportOrderType(c.db, client.id, row.orderType);
   const body = createOrderBodySchema.parse({
     code,
+    ...(type ? { orderType: type.orderType, orderTypeId: type.orderTypeId } : {}),
     warehouseId: warehouse.id,
     clientId: client.id,
     channel: 'Manual',
@@ -222,6 +267,11 @@ export async function applyShipmentOrderUpdateRow(
   const priority = priorityOf(row.priority);
   if (priority) patch.priority = priority;
   if (str(row.shipToCountry)) patch.shipCountry = importCountry(row.shipToCountry);
+  const type = await resolveImportOrderType(c.db, order.clientId, row.orderType);
+  if (type) {
+    patch.orderType = type.orderType;
+    patch.orderTypeId = type.orderTypeId;
+  }
   const count = Object.keys(patch).length;
   if (count === 0) throw new DomainError('VALIDATION', 'The row has no columns to update');
   await updateOrder(c.db, ctx, order.id, updateOrderBodySchema.parse({ version: order.version, patch }));

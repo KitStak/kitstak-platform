@@ -9,14 +9,25 @@ import { canManageMembers, isLastOwner } from './pages/workspace-members-model';
 import { sortTreeAlpha, type TreeNode } from './sidebar/tree-model';
 import { sanitizeTreeSort } from './store';
 
-const empty: PaletteSearchDto = { query: '', items: [], boards: [], dashboards: [], people: [], workspaces: [] };
+const empty: PaletteSearchDto = {
+  query: '',
+  items: [],
+  boards: [],
+  dashboards: [],
+  people: [],
+  workspaces: [],
+};
 
 describe('palette group permissions', () => {
   it('gives owners, members and viewers every group', () => {
     for (const role of ['owner', 'member', 'viewer'] as const) {
-      expect([...allowedPaletteGroups({ roles: [role], userId: 'u1' })].sort()).toEqual(
-        ['boards', 'dashboards', 'items', 'people', 'workspaces'],
-      );
+      expect([...allowedPaletteGroups({ roles: [role], userId: 'u1' })].sort()).toEqual([
+        'boards',
+        'dashboards',
+        'items',
+        'people',
+        'workspaces',
+      ]);
     }
   });
 
@@ -39,9 +50,22 @@ describe('orderPaletteGroups', () => {
       ...empty,
       query: 'deal',
       items: [
-        { id: 'i1', name: 'E2E panel deal 1', snippet: null, boardId: 'b', boardName: 'Deals', boardKind: 'deals', itemTerminology: 'Deal', groupTitle: 'Open', groupColor: 'blue', status: null },
+        {
+          id: 'i1',
+          name: 'E2E panel deal 1',
+          snippet: null,
+          boardId: 'b',
+          boardName: 'Deals',
+          boardKind: 'deals',
+          itemTerminology: 'Deal',
+          groupTitle: 'Open',
+          groupColor: 'blue',
+          status: null,
+        },
       ],
-      boards: [{ id: 'b', name: 'Deals', kind: 'deals', workspaceId: 'w', workspaceName: 'Sales', folderName: null }],
+      boards: [
+        { id: 'b', name: 'Deals', kind: 'deals', workspaceId: 'w', workspaceName: 'Sales', folderName: null },
+      ],
     };
     expect(orderPaletteGroups('deal', data)).toEqual(['boards', 'items']);
   });
@@ -50,9 +74,22 @@ describe('orderPaletteGroups', () => {
     const data: PaletteSearchDto = {
       ...empty,
       items: [
-        { id: 'i1', name: 'Acme renewal', snippet: null, boardId: 'b', boardName: 'Deals', boardKind: 'deals', itemTerminology: 'Deal', groupTitle: 'Open', groupColor: 'blue', status: null },
+        {
+          id: 'i1',
+          name: 'Acme renewal',
+          snippet: null,
+          boardId: 'b',
+          boardName: 'Deals',
+          boardKind: 'deals',
+          itemTerminology: 'Deal',
+          groupTitle: 'Open',
+          groupColor: 'blue',
+          status: null,
+        },
       ],
-      people: [{ id: 'p', name: 'Acme Bot', email: 'bot@acme.test', image: null, title: null, role: 'member' }],
+      people: [
+        { id: 'p', name: 'Acme Bot', email: 'bot@acme.test', image: null, title: null, role: 'member' },
+      ],
     };
     expect(orderPaletteGroups('acme', data)).toEqual(['items', 'people']);
   });
@@ -67,7 +104,17 @@ describe('nav registry', () => {
       canAdmin: false,
     });
     const ids = list.map((command) => command.id);
-    expect(ids).toEqual(expect.arrayContaining(['go-pipeline', 'go-deals', 'go-contacts', 'go-duplicates', 'go-dashboards', 'go-trash', 'go-ws-w1']));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'go-pipeline',
+        'go-deals',
+        'go-contacts',
+        'go-duplicates',
+        'go-dashboards',
+        'go-trash',
+        'go-ws-w1',
+      ]),
+    );
     expect(ids).not.toContain('go-admin');
     expect(list.find((command) => command.id === 'go-deals')?.href).toBe('/acme/boards/d1');
     expect(list.find((command) => command.id === 'go-ws-w1')?.href).toBe('/acme/workspaces/w1');
@@ -76,7 +123,10 @@ describe('nav registry', () => {
   it('hides CRM rows until boards are known and shows Settings to admins', () => {
     const list = buildNavCommands({ orgSlug: 'acme', canAdmin: true });
     const ids = list.map((command) => command.id);
-    expect(list.find((command) => command.id === 'go-admin')).toMatchObject({ label: 'Settings', href: '/acme/admin' });
+    expect(list.find((command) => command.id === 'go-admin')).toMatchObject({
+      label: 'Settings',
+      href: '/acme/admin',
+    });
     expect(ids).not.toContain('go-pipeline');
     expect(ids).toContain('go-admin');
   });
@@ -110,7 +160,12 @@ describe('tree sort', () => {
     const nodes: TreeNode[] = [
       board('2', 'zeta'),
       board('1', 'Alpha'),
-      { type: 'folder', id: 'f', folder: { id: 'f', name: 'Folder' } as never, children: [board('4', 'b'), board('3', 'a')] },
+      {
+        type: 'folder',
+        id: 'f',
+        folder: { id: 'f', name: 'Folder' } as never,
+        children: [board('4', 'b'), board('3', 'a')],
+      },
     ];
     const sorted = sortTreeAlpha(nodes);
     expect(sorted.map((node) => node.id)).toEqual(['f', '1', '2']);

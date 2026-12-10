@@ -3,7 +3,13 @@
  * CRM data layer. Keys live under `['org', orgId, 'crm', …]`; every write invalidates the CRM
  * tree plus the affected boards so tables, kanban and item panels refresh too.
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
 import { toastError } from '@/lib/hooks/cache';
 import { useOrgId } from '@/lib/hooks/org-context';
@@ -23,7 +29,7 @@ import type {
   PipelinePeriod,
   PipelineSettingsInput,
 } from '@/server/services/crm-contracts';
-import type { CoreCustomerDto, WmsLinkDto } from '@/server/services/wms-link-contracts';
+import type { CoreCustomerDto, WmsActivityDto, WmsLinkDto } from '@/server/services/wms-link-contracts';
 import type { z } from 'zod';
 import type { logActivitySchema } from '@/server/services/crm-contracts';
 
@@ -33,14 +39,28 @@ export const crmKeys = {
   root: (orgId: string) => ['org', orgId, 'crm'] as const,
   boards: (orgId: string) => ['org', orgId, 'crm', 'boards'] as const,
   pipeline: (orgId: string, params: PipelineParams) =>
-    ['org', orgId, 'crm', 'pipeline', { boardId: params.boardId ?? null, owner: params.owner ?? null, period: params.period }] as const,
-  record: (orgId: string, kind: 'contacts' | 'accounts', itemId: string) => ['org', orgId, 'crm', kind, itemId] as const,
+    [
+      'org',
+      orgId,
+      'crm',
+      'pipeline',
+      { boardId: params.boardId ?? null, owner: params.owner ?? null, period: params.period },
+    ] as const,
+  record: (orgId: string, kind: 'contacts' | 'accounts', itemId: string) =>
+    ['org', orgId, 'crm', kind, itemId] as const,
   records: (orgId: string, kind: 'contacts' | 'accounts') => ['org', orgId, 'crm', 'records', kind] as const,
-  activityOptions: (orgId: string, itemId: string) => ['org', orgId, 'crm', 'activity-options', itemId] as const,
+  activityOptions: (orgId: string, itemId: string) =>
+    ['org', orgId, 'crm', 'activity-options', itemId] as const,
   conversion: (orgId: string, itemId: string) => ['org', orgId, 'crm', 'conversion', itemId] as const,
-  duplicates: (orgId: string, kind: 'contacts' | 'accounts') => ['org', orgId, 'crm', 'duplicates', kind] as const,
+  duplicates: (orgId: string, kind: 'contacts' | 'accounts') =>
+    ['org', orgId, 'crm', 'duplicates', kind] as const,
   wmsLink: (orgId: string, itemId: string) => ['org', orgId, 'crm', 'wms-link', itemId] as const,
   wmsCustomers: (orgId: string) => ['org', orgId, 'crm', 'wms-customers'] as const,
+  /** Warehouse orders and shipments of a deal or account (no item id: every record's). */
+  wmsActivity: (orgId: string, itemId?: string) =>
+    itemId
+      ? (['org', orgId, 'crm', 'wms-activity', itemId] as const)
+      : (['org', orgId, 'crm', 'wms-activity'] as const),
 };
 
 export interface PipelineParams {
@@ -49,7 +69,11 @@ export interface PipelineParams {
   readonly period: PipelinePeriod;
 }
 
-function invalidateCrm(queryClient: QueryClient, orgId: string, boardIds: readonly (string | null | undefined)[] = []) {
+function invalidateCrm(
+  queryClient: QueryClient,
+  orgId: string,
+  boardIds: readonly (string | null | undefined)[] = [],
+) {
   void queryClient.invalidateQueries({ queryKey: crmKeys.root(orgId) });
   for (const boardId of new Set(boardIds)) {
     if (boardId) void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'board', boardId] });
@@ -97,7 +121,10 @@ export function useSavePipelineSettings(params: PipelineParams) {
           ...previous,
           settings: {
             ...previous.settings,
-            ...(input.stageProbabilities && { stageProbabilities: input.stageProbabilities, customized: true }),
+            ...(input.stageProbabilities && {
+              stageProbabilities: input.stageProbabilities,
+              customized: true,
+            }),
             ...(input.quotas && { quotas: input.quotas }),
             ...(input.staleDays !== undefined && { staleDays: input.staleDays }),
           },
@@ -128,7 +155,10 @@ export function useRecord360<K extends 'contacts' | 'accounts'>(kind: K, itemId:
   return useQuery({
     queryKey: crmKeys.record(orgId, kind, itemId),
     queryFn: ({ signal }) =>
-      apiRequest<K extends 'contacts' ? Contact360Dto : Account360Dto>(`/crm/${kind}/${itemId}`, { orgId, signal }),
+      apiRequest<K extends 'contacts' ? Contact360Dto : Account360Dto>(`/crm/${kind}/${itemId}`, {
+        orgId,
+        signal,
+      }),
     staleTime: 15_000,
     retry: (count, error) => count < 2 && !(error as { status?: number }).status?.toString().startsWith('4'),
   });
@@ -138,7 +168,8 @@ export function useActivityOptions(itemId: string | null) {
   const orgId = useOrgId();
   return useQuery({
     queryKey: crmKeys.activityOptions(orgId, itemId ?? 'none'),
-    queryFn: ({ signal }) => apiRequest<ActivityOptionsDto>(`/crm/activity-options/${itemId}`, { orgId, signal }),
+    queryFn: ({ signal }) =>
+      apiRequest<ActivityOptionsDto>(`/crm/activity-options/${itemId}`, { orgId, signal }),
     enabled: Boolean(itemId),
     staleTime: 30_000,
   });
@@ -189,7 +220,12 @@ export function useConvertLead(itemId: string) {
             }
           : current,
       );
-      invalidateCrm(queryClient, orgId, [result.lead.boardId, result.account.boardId, result.contact.boardId, result.deal?.boardId]);
+      invalidateCrm(queryClient, orgId, [
+        result.lead.boardId,
+        result.account.boardId,
+        result.contact.boardId,
+        result.deal?.boardId,
+      ]);
     },
     // The wizard renders the error inline; skip the global "Couldn't save your change" toast.
     onError: () => undefined,
@@ -223,10 +259,35 @@ export function useSetWmsLink(itemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (coreCustomerId: string | null) =>
-      apiRequest<WmsLinkDto>(`/crm/accounts/${itemId}/wms-link`, { orgId, method: 'PUT', body: { coreCustomerId } }),
+      apiRequest<WmsLinkDto>(`/crm/accounts/${itemId}/wms-link`, {
+        orgId,
+        method: 'PUT',
+        body: { coreCustomerId },
+      }),
     onSuccess: (result) => queryClient.setQueryData(crmKeys.wmsLink(orgId, itemId), result),
     onError: (error) => toastError(error, 'Couldn’t update the WMS link'),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: crmKeys.wmsLink(orgId, itemId) }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: crmKeys.wmsLink(orgId, itemId) });
+      // The account's deals show the same client's orders, so refresh every record's warehouse activity.
+      void queryClient.invalidateQueries({ queryKey: crmKeys.wmsActivity(orgId) });
+    },
+  });
+}
+
+/**
+ * Warehouse orders and shipments for a deal or account (read only, server: services/wms-activity.ts).
+ * Pass `enabled: false` when the org has no WMS entitlement.
+ */
+export function useWmsActivity(itemId: string | null, enabled = true) {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: crmKeys.wmsActivity(orgId, itemId ?? ''),
+    queryFn: ({ signal }) =>
+      apiRequest<WmsActivityDto>(`/crm/items/${itemId}/wms-activity`, { orgId, signal }),
+    enabled: enabled && Boolean(itemId),
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
   });
 }
 
@@ -279,7 +340,12 @@ export function useMergeDuplicates() {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
   const mutation = useClusterMutation<
-    { kind: 'contacts' | 'accounts'; primaryId: string; duplicateIds: string[]; fieldChoices?: Record<string, string> },
+    {
+      kind: 'contacts' | 'accounts';
+      primaryId: string;
+      duplicateIds: string[];
+      fieldChoices?: Record<string, string>;
+    },
     MergeResultDto
   >('/crm/duplicates/merge', (vars) => vars.primaryId, 'Couldn’t merge the duplicates');
   return {
@@ -301,16 +367,17 @@ export function useMergeDuplicates() {
 export function useDismissDuplicates() {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
-  const mutation = useClusterMutation<{ kind: 'contacts' | 'accounts'; itemIds: string[]; undo?: boolean }, { dismissed: number }>(
-    '/crm/duplicates/dismiss',
-    () => '',
-    'Couldn’t update duplicates',
-  );
+  const mutation = useClusterMutation<
+    { kind: 'contacts' | 'accounts'; itemIds: string[]; undo?: boolean },
+    { dismissed: number }
+  >('/crm/duplicates/dismiss', () => '', 'Couldn’t update duplicates');
   return {
     ...mutation,
     undo: (kind: 'contacts' | 'accounts', itemIds: string[]) =>
-      apiRequest('/crm/duplicates/dismiss', { orgId, method: 'POST', body: { kind, itemIds, undo: true } }).then(() =>
-        queryClient.invalidateQueries({ queryKey: crmKeys.duplicates(orgId, kind) }),
-      ),
+      apiRequest('/crm/duplicates/dismiss', {
+        orgId,
+        method: 'POST',
+        body: { kind, itemIds, undo: true },
+      }).then(() => queryClient.invalidateQueries({ queryKey: crmKeys.duplicates(orgId, kind) })),
   };
 }

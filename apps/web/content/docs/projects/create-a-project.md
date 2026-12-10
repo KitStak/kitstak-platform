@@ -44,13 +44,13 @@ A private project with no one added shows a note: only you will see it until you
 
 ## Rules Projects checks
 
-| Field | Rule |
-| --- | --- |
-| **Project name** | Required |
-| **Key** | 2 to 6 letters or numbers, starting with a letter, such as `OPS` or `Q4MKT` |
-| **Key** | Must not be used by another project |
-| **Due date** | Must be on or after the start date |
-| Template dates | A task or due date that falls on a Saturday or Sunday moves to the next Monday |
+| Field            | Rule                                                                           |
+| ---------------- | ------------------------------------------------------------------------------ |
+| **Project name** | Required                                                                       |
+| **Key**          | 2 to 6 letters or numbers, starting with a letter, such as `OPS` or `Q4MKT`    |
+| **Key**          | Must not be used by another project                                            |
+| **Due date**     | Must be on or after the start date                                             |
+| Template dates   | A task or due date that falls on a Saturday or Sunday moves to the next Monday |
 
 If the key was taken while you were filling in the wizard, Projects sends you back to **Details** to change it.
 

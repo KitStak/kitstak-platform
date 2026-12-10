@@ -5,7 +5,7 @@ import { sequences } from '@/server/domain';
 import { nextCountCode } from '@/server/repositories/counts-plans';
 import { createOrder, createOrderBodySchema } from '@/server/repositories/orders-commands';
 import { nextPurchaseOrderCode } from '@/server/repositories/purchase-orders-commands';
-import { nextRmaCode, rmaCodeFor } from '@/server/repositories/returns';
+import { resolveRmaCode } from '@/server/repositories/returns';
 import { nextPlanCode } from '@/server/repositories/shipment-plans';
 import { nextWorkOrderCode } from '@/server/repositories/work-orders';
 import { createWorld, orderInput, type World } from './fixtures';
@@ -31,7 +31,7 @@ describe('manual code sequences', () => {
     expect(await nextWorkOrderCode(w.db)).toBeNull();
     expect(await nextCountCode(w.db)).toBeNull();
     expect(await nextPlanCode(w.db)).toBeNull();
-    expect(await nextRmaCode(w.db)).toBeNull();
+    expect(await sequences.suggest(w.db, 'rma')).toBeNull();
     expect(await sequences.suggest(w.db, 'so')).toBeNull();
   });
 
@@ -70,13 +70,15 @@ describe('manual code sequences', () => {
 describe('RMA codes', () => {
   it('kept manual: a person must type a unique code; imports still get the next one', async () => {
     await keepManual('rma');
-    await expect(rmaCodeFor(w.db, null)).rejects.toMatchObject({ fieldErrors: { rmaCode: ['Enter an RMA code'] } });
-    expect(await rmaCodeFor(w.db, '  RET-1 ')).toBe('RET-1');
-    expect(await rmaCodeFor(w.db, null, { system: true })).toBe('RMA000001');
+    await expect(resolveRmaCode(w.db, w.clientId, null)).rejects.toMatchObject({
+      fieldErrors: { rmaCode: ['Enter an RMA code'] },
+    });
+    expect(await resolveRmaCode(w.db, w.clientId, '  RET-1 ')).toBe('RET-1');
+    expect(await resolveRmaCode(w.db, w.clientId, null, { system: true })).toBe('RMA000001');
   });
 
   it('auto: no code takes the next one; a typed code that is already used is refused', async () => {
-    const first = await rmaCodeFor(w.db, null);
+    const first = await resolveRmaCode(w.db, w.clientId, null);
     expect(first).toMatch(/^RMA\d{6}$/);
     await w.db.insert(schema.returnOrders).values({
       rmaCode: 'RET-9',
@@ -84,8 +86,10 @@ describe('RMA codes', () => {
       clientId: w.clientId,
       status: 'Pending',
     } as typeof schema.returnOrders.$inferInsert);
-    await expect(rmaCodeFor(w.db, 'ret-9')).rejects.toMatchObject({
-      fieldErrors: { rmaCode: ['RMA code ret-9 is already used'] },
+    await expect(resolveRmaCode(w.db, w.clientId, 'ret-9')).rejects.toMatchObject({
+      fieldErrors: {
+        rmaCode: ['ret-9 is already used for this client. Enter another code or leave it blank.'],
+      },
     });
   });
 });

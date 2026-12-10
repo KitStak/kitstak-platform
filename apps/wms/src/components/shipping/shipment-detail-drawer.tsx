@@ -9,6 +9,7 @@ import * as React from 'react';
 import { Download, ExternalLink, Printer, RefreshCw, XCircle } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
 import { formatGridDateTime as formatDateTime } from '@/lib/format';
+import { shipmentMailText } from '@/lib/grid-defs/shipping/shipments';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -18,6 +19,7 @@ import { KvList } from '@/components/shared/kv-list';
 import { StatusPill } from '@/components/ui/status-pill';
 import type { ShipmentDetail } from '@/server/repositories/shipping';
 import { LabelStatusPill, LabelTypePill } from './column-kit';
+import { TestLabelTag } from './test-label-tag';
 import type { ShipmentRow } from './shipments-columns';
 
 export interface ShipmentActions {
@@ -158,7 +160,16 @@ function Body({ d, actions }: { readonly d: Detail; readonly actions: ShipmentAc
                 </Link>
               ),
             },
-            { key: 'carrier', label: 'Carrier', value: d.carrier },
+            {
+              key: 'carrier',
+              label: 'Carrier',
+              value: (
+                <span className="inline-flex items-center gap-1.5">
+                  {d.carrier}
+                  {d.isSandbox ? <TestLabelTag /> : null}
+                </span>
+              ),
+            },
             { key: 'service', label: 'Shipment method', value: d.serviceName as string },
             {
               key: 'tracking',
@@ -250,7 +261,14 @@ function Body({ d, actions }: { readonly d: Detail; readonly actions: ShipmentAc
             {
               key: 'ship-mail',
               label: 'Shipment mail sent',
-              value: d.shipmentMailSentAt ? formatDateTime(String(d.shipmentMailSentAt)) : 'No',
+              value: shipmentMailText(
+                {
+                  shipmentMailSentAt: d.shipmentMailSentAt ? String(d.shipmentMailSentAt) : null,
+                  shipmentMailStatus: d.shipmentMailStatus ? String(d.shipmentMailStatus) : null,
+                  shipmentMailNote: d.shipmentMailNote ? String(d.shipmentMailNote) : null,
+                },
+                formatDateTime,
+              ).text,
             },
             {
               key: 'delivery-mail',

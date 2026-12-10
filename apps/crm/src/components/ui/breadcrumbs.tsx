@@ -28,7 +28,10 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
             </>
           );
           return (
-            <li key={`${item.label}-${index}`} className={cn('flex min-w-0 items-center gap-1', last && 'shrink')}>
+            <li
+              key={`${item.label}-${index}`}
+              className={cn('flex min-w-0 items-center gap-1', last && 'shrink')}
+            >
               {item.href && !last ? (
                 <Link
                   href={item.href}
@@ -39,7 +42,10 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
               ) : (
                 <span
                   aria-current={last ? 'page' : undefined}
-                  className={cn('inline-flex min-w-0 items-center gap-1 px-1 [&_svg]:size-3.5', last && 'font-medium text-fg')}
+                  className={cn(
+                    'inline-flex min-w-0 items-center gap-1 px-1 [&_svg]:size-3.5',
+                    last && 'font-medium text-fg',
+                  )}
                 >
                   {content}
                 </span>

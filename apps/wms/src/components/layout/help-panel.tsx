@@ -4,11 +4,11 @@
  * Help panel (Logiwa "Help center" parity, plus more): a side drawer with a searchable hero,
  * "For this page" articles picked from the current route, 8 article collections, Release notes,
  * Keyboard shortcuts, Feedback & Updates (stored and sent to admins), a screen recorder that
- * keeps the video on this device, Contact support and the Privacy policy.
+ * keeps the video on this device, Contact support, the setup guide and the Privacy policy.
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   BookOpen,
@@ -19,6 +19,7 @@ import {
   FileText,
   Keyboard,
   LifeBuoy,
+  ListChecks,
   MessageSquarePlus,
   Search,
   ShieldCheck,
@@ -27,6 +28,7 @@ import {
   Video,
 } from 'lucide-react';
 import { apiRequest, isApiError } from '@/lib/api-client';
+import { SETUP_GUIDE_HREF } from '@/lib/setup-guide-model';
 import { cn } from '@/lib/utils';
 import {
   FEEDBACK_TYPE_LABELS,
@@ -106,7 +108,15 @@ function SectionTitle({ children }: { readonly children: React.ReactNode }) {
   return <h3 className="mb-2 text-2xs font-bold text-faint">{children}</h3>;
 }
 
-function Home({ go, onShortcuts }: { readonly go: (v: HelpView) => void; readonly onShortcuts: () => void }) {
+function Home({
+  go,
+  onShortcuts,
+  onSetupGuide,
+}: {
+  readonly go: (v: HelpView) => void;
+  readonly onShortcuts: () => void;
+  readonly onSetupGuide: () => void;
+}) {
   const pathname = usePathname() ?? '/';
   const [query, setQuery] = React.useState('');
   const results = searchHelp(query);
@@ -213,6 +223,10 @@ function Home({ go, onShortcuts }: { readonly go: (v: HelpView) => void; readonl
           <Button variant="secondary" className="justify-start" onClick={() => go({ kind: 'support' })}>
             <LifeBuoy className="h-4 w-4" aria-hidden />
             Contact support
+          </Button>
+          <Button variant="secondary" className="justify-start" onClick={onSetupGuide}>
+            <ListChecks className="h-4 w-4" aria-hidden />
+            Setup guide
           </Button>
         </div>
       </section>
@@ -638,6 +652,12 @@ export function HelpPanel({
     onViewChange(prev ?? { kind: 'home' });
   };
   const current = view ?? { kind: 'home' as const };
+  const router = useRouter();
+  // The dashboard shows the guide with ?guide=open, even when it is complete or dismissed.
+  const openSetupGuide = () => {
+    onClose();
+    router.push(SETUP_GUIDE_HREF);
+  };
   return (
     <Drawer
       open={view !== null}
@@ -659,7 +679,9 @@ export function HelpPanel({
         ) : undefined
       }
     >
-      {current.kind === 'home' ? <Home go={go} onShortcuts={onShortcuts} /> : null}
+      {current.kind === 'home' ? (
+        <Home go={go} onShortcuts={onShortcuts} onSetupGuide={openSetupGuide} />
+      ) : null}
       {current.kind === 'category' ? <CategoryView categoryKey={current.key} go={go} /> : null}
       {current.kind === 'article' ? <ArticleView id={current.id} onNavigate={onClose} /> : null}
       {current.kind === 'whats-new' ? <WhatsNewList /> : null}

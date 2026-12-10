@@ -17,7 +17,9 @@ import { useCan, usePermissionSet } from '@/lib/permissions-client';
 import { CHECKING_PERMISSIONS, useOrderPermissions } from '../use-order-permissions';
 import { ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Callout } from '@/components/ui/callout';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { ActivityTimeline, DocumentsViewer, NotesPanel } from '@/components/shared';
@@ -133,6 +135,31 @@ function HoldBanner({ detail }: { readonly detail: OrderDetail }) {
       )}
       {when || hold.by ? `Held${hold.by ? ` by ${hold.by}` : ''}${when ? ` on ${when}` : ''}. ` : ''}
       It can&apos;t be allocated, picked or shipped until the hold is released.
+    </Callout>
+  );
+}
+
+/** Shortage: why allocation failed, on the order itself (F-20: it was only in the job dialog). */
+function ShortageBanner({ detail }: { readonly detail: OrderDetail }) {
+  const shortage = detail.shortage;
+  if (!shortage) return null;
+  const when = shortage.at ? new Date(shortage.at).toLocaleString() : null;
+  return (
+    <Callout variant="attention" title="Not enough stock to allocate this order">
+      {shortage.explanation ? <>{shortage.explanation}. </> : null}
+      {shortage.lines.length ? (
+        <ul className="my-1 list-disc pl-5">
+          {shortage.lines.map((l) => (
+            <li key={`${l.sku}-${l.kitSku ?? ''}`}>
+              <strong className="text-foreground">{l.sku}</strong>
+              {l.kitSku ? ` (component of kit ${l.kitSku})` : ''}: {l.shortQty} short, {l.freeQty} free to
+              allocate. {l.reason}.
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {when ? `Last tried ${when}. ` : ''}
+      Receive or move stock, then allocate again. Details are in Allocation exceptions.
     </Callout>
   );
 }
@@ -281,11 +308,24 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
             <CopyWarehouse label={detail.warehouseLabel} />
           </span>
         }
-        actions={<OrderStatusPill status={detail.order.status} />}
+        actions={
+          <span className="inline-flex items-center gap-2">
+            {isCustomerPickup(detail.order) ? (
+              <Badge
+                tone="info"
+                title="Customer pickup (will call): no carrier label, not on the End of Day manifest"
+              >
+                Pickup
+              </Badge>
+            ) : null}
+            <OrderStatusPill status={detail.order.status} />
+          </span>
+        }
       />
       <div className="flex flex-col gap-4 px-6">
         <WorkflowBanner detail={detail} onChanged={onChanged} />
         <HoldBanner detail={detail} />
+        <ShortageBanner detail={detail} />
         {query.isError ? (
           <Callout
             variant="error"

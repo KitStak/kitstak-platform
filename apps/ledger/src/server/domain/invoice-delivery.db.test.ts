@@ -47,11 +47,23 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     poNumber: null,
     memo: null,
     internalNote: 'SECRET TEAM NOTE',
-    lines: [{ itemId: null, description: 'Storage', quantity: '1', unitPrice: amount, accountId: revenue, taxRateId: taxed ? rateId : null, serviceDate: null }],
+    lines: [
+      {
+        itemId: null,
+        description: 'Storage',
+        quantity: '1',
+        unitPrice: amount,
+        accountId: revenue,
+        taxRateId: taxed ? rateId : null,
+        serviceDate: null,
+      },
+    ],
   });
 
   const call = (handler: typeof publicInvoice, token: string, address: string) =>
-    handler(new Request('http://localhost:3700/x', { headers: { 'x-forwarded-for': address } }), { params: Promise.resolve({ token }) });
+    handler(new Request('http://localhost:3700/x', { headers: { 'x-forwarded-for': address } }), {
+      params: Promise.resolve({ token }),
+    });
 
   beforeAll(async () => {
     vi.stubEnv('LEDGER_DB_GUARD', '1');
@@ -62,10 +74,33 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     await ensureLedgerSetup(org.orgId);
     await ensureLedgerSetup(other.orgId);
     await org.query(`update ledger.settings set timezone = 'UTC' where org_id = $1`, [org.orgId]);
-    [{ id: revenue }] = (await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '4100'`, [org.orgId])) as [{ id: string }];
-    const profile = { phone: null, billingContactName: null, billingAddress: null, termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: true, notes: null };
-    customerId = await createCustomer(owner, { ...profile, code: 'TWO', name: 'Two Inboxes', billingEmails: ['a@two.example', 'b@two.example'] });
-    rateId = await createTaxRate(owner, { name: 'City 7.125%', rateMillionths: 71250, accountId: null, agency: null });
+    [{ id: revenue }] = (await org.query<{ id: string }>(
+      `select id from ledger.accounts where org_id = $1 and number = '4100'`,
+      [org.orgId],
+    )) as [{ id: string }];
+    const profile = {
+      phone: null,
+      billingContactName: null,
+      billingAddress: null,
+      termsId: null,
+      defaultTaxRateId: null,
+      taxExempt: false,
+      exemptionNote: null,
+      remindersEnabled: true,
+      notes: null,
+    };
+    customerId = await createCustomer(owner, {
+      ...profile,
+      code: 'TWO',
+      name: 'Two Inboxes',
+      billingEmails: ['a@two.example', 'b@two.example'],
+    });
+    rateId = await createTaxRate(owner, {
+      name: 'City 7.125%',
+      rateMillionths: 71250,
+      accountId: null,
+      agency: null,
+    });
   });
 
   afterAll(async () => {
@@ -76,9 +111,15 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
 
   it('emails each address with the PDF attached and the link, and retries a part delivery without a second email', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test_only');
+    vi.stubEnv('EMAIL_CUSTOMER_SENDS', 'on');
     vi.stubEnv('EMAIL_FROM', 'Ledger <ledger@example.test>');
     vi.stubEnv('EMAIL_PROVIDER', '');
-    const bodies: { to: string[]; text: string; attachments: { filename: string; content: string; content_type: string }[]; key: string }[] = [];
+    const bodies: {
+      to: string[];
+      text: string;
+      attachments: { filename: string; content: string; content_type: string }[];
+      key: string;
+    }[] = [];
     let mode: 'part' | 'retry' = 'part';
     vi.stubGlobal('fetch', async (_url: string, init: { body: string; headers: Record<string, string> }) => {
       const body = JSON.parse(init.body);
@@ -90,12 +131,21 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     try {
       const id = await createInvoiceDraft(owner, 'invoice', input('125.00'));
       const sent = await sendInvoice(owner, id, { email: true });
-      expect(await deliverInvoiceEmail(owner, sent.emailId!, sent.token)).toMatchObject({ status: 'queued', provider: 'resend' });
+      expect(await deliverInvoiceEmail(owner, sent.emailId!, sent.token)).toMatchObject({
+        status: 'queued',
+        provider: 'resend',
+      });
       expect(bodies).toHaveLength(2);
       expect(bodies[0]!.text).toContain(`/i/${sent.token}`);
-      expect(bodies[0]!.attachments).toEqual([{ filename: `${sent.number}.pdf`, content_type: 'application/pdf', content: expect.any(String) }]);
-      expect(Buffer.from(bodies[0]!.attachments[0]!.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
-      await org.query(`update ledger.emails set created_at = now() - interval '5 minutes' where id = $1`, [sent.emailId]);
+      expect(bodies[0]!.attachments).toEqual([
+        { filename: `${sent.number}.pdf`, content_type: 'application/pdf', content: expect.any(String) },
+      ]);
+      expect(Buffer.from(bodies[0]!.attachments[0]!.content, 'base64').subarray(0, 5).toString()).toBe(
+        '%PDF-',
+      );
+      await org.query(`update ledger.emails set created_at = now() - interval '5 minutes' where id = $1`, [
+        sent.emailId,
+      ]);
       expect(await queuedInvoiceEmails(owner)).toContain(sent.emailId);
       mode = 'retry';
       expect(await deliverInvoiceEmail(owner, sent.emailId!)).toMatchObject({ status: 'sent' });
@@ -108,7 +158,11 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
       const again = await createInvoiceDraft(owner, 'invoice', input('10.00'));
       const waiting = await sendInvoice(owner, again, { email: true });
       expect(await deliverInvoiceEmail(owner, waiting.emailId!, waiting.token)).toBeNull();
-      expect(await org.query(`select status, provider, attempts from ledger.emails where id = $1`, [waiting.emailId])).toEqual([{ status: 'queued', provider: null, attempts: 0 }]);
+      expect(
+        await org.query(`select status, provider, attempts from ledger.emails where id = $1`, [
+          waiting.emailId,
+        ]),
+      ).toEqual([{ status: 'queued', provider: null, attempts: 0 }]);
       expect(bodies).toHaveLength(4);
     } finally {
       vi.unstubAllGlobals();
@@ -130,8 +184,15 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     expect(text).not.toContain(revenue);
     expect(text).not.toContain('a@two.example');
     const pdf = await call(publicPdf, token, '10.0.0.1');
-    expect([pdf.status, pdf.headers.get('content-type'), pdf.headers.get('x-robots-tag')]).toEqual([200, 'application/pdf', 'noindex, nofollow']);
-    await org.query(`update ledger.public_links set expires_at = now() - interval '1 second' where invoice_id = $1`, [id]);
+    expect([pdf.status, pdf.headers.get('content-type'), pdf.headers.get('x-robots-tag')]).toEqual([
+      200,
+      'application/pdf',
+      'noindex, nofollow',
+    ]);
+    await org.query(
+      `update ledger.public_links set expires_at = now() - interval '1 second' where invoice_id = $1`,
+      [id],
+    );
     expect((await call(publicInvoice, token, '10.0.0.1')).status).toBe(404);
     expect((await call(publicPdf, token, '10.0.0.1')).status).toBe(404);
     let last = 0;
@@ -146,16 +207,49 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     const id = await createInvoiceDraft(owner, 'invoice', input('15.00'));
     expect(await getInvoiceDetail(stranger, id)).toBeNull();
     await expect(sendInvoice(stranger, id, { email: false })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(createInvoiceDraft(stranger, 'invoice', input('1.00'))).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(createInvoiceDraft(stranger, 'invoice', input('1.00'))).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
   });
 
   it('a broken recurring template does not stop the others, and a run into a closed month is counted, not made', async () => {
-    const extra = await createAccount(owner, { number: '4910', name: 'Short lived', type: 'revenue', subtype: 'revenue', parentId: null, description: null, pulseCostCategory: null });
+    const extra = await createAccount(owner, {
+      number: '4910',
+      name: 'Short lived',
+      type: 'revenue',
+      subtype: 'revenue',
+      parentId: null,
+      description: null,
+      pulseCostCategory: null,
+    });
     const template = (name: string, accountId: string, startDate: string) =>
       saveRecurring(
         owner,
         null,
-        { customerId, name, cadence: 'weekly', weekday: new Date(`${startDate}T00:00:00Z`).getUTCDay(), dayOfMonth: null, lastDay: false, monthOfQuarter: null, startDate, endDate: startDate, termsId: null, memo: null, lines: [{ itemId: null, description: name, quantity: '1', unitPrice: '20.00', accountId, taxRateId: null, serviceDate: null }] },
+        {
+          customerId,
+          name,
+          cadence: 'weekly',
+          weekday: new Date(`${startDate}T00:00:00Z`).getUTCDay(),
+          dayOfMonth: null,
+          lastDay: false,
+          monthOfQuarter: null,
+          startDate,
+          endDate: startDate,
+          termsId: null,
+          memo: null,
+          lines: [
+            {
+              itemId: null,
+              description: name,
+              quantity: '1',
+              unitPrice: '20.00',
+              accountId,
+              taxRateId: null,
+              serviceDate: null,
+            },
+          ],
+        },
         null,
       );
     const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
@@ -163,7 +257,10 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     const good = await template('Works', revenue, today);
     const closed = await template('Closed', revenue, lastMonth);
     await setAccountArchived(owner, extra, true);
-    await org.query(`insert into ledger.periods (org_id, period_month, status, closed_at) values ($1, date_trunc('month', $2::date)::date, 'closed', now())`, [org.orgId, lastMonth]);
+    await org.query(
+      `insert into ledger.periods (org_id, period_month, status, closed_at) values ($1, date_trunc('month', $2::date)::date, 'closed', now())`,
+      [org.orgId, lastMonth],
+    );
     try {
       const run = await makeDueRecurringDrafts(owner, today);
       // Yesterday may itself sit in the closed month (on the 1st), where it is skipped before it can break.
@@ -173,7 +270,10 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
       expect((await getRecurring(owner, bad))!.drafts).toHaveLength(0);
       expect((await getRecurring(owner, closed))!.drafts).toHaveLength(0);
     } finally {
-      await org.query(`update ledger.periods set status = 'open', reopened_at = now(), reopen_reason = 'test' where org_id = $1`, [org.orgId]);
+      await org.query(
+        `update ledger.periods set status = 'open', reopened_at = now(), reopen_reason = 'test' where org_id = $1`,
+        [org.orgId],
+      );
     }
   });
 
@@ -196,7 +296,12 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
           await sendInvoice(owner, id, { email: false });
           invoices.push(id);
         } else if (action === 3) {
-          await editSentInvoice(owner, target, input(amount, random(2) === 0), (await readInvoiceDocument(owner, target)).version);
+          await editSentInvoice(
+            owner,
+            target,
+            input(amount, random(2) === 0),
+            (await readInvoiceDocument(owner, target)).version,
+          );
         } else if (action === 4) {
           await voidInvoice(owner, target, 'Random void');
         } else if (action === 5) {
@@ -217,7 +322,14 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
     }
     expect(invoices.length).toBeGreaterThan(5);
     expect(refused).toBeLessThan(50);
-    const [facts] = await org.query<{ unbalanced: number; ar: string; open: string; totals_off: number; lines_off: number; entry_off: number }>(
+    const [facts] = await org.query<{
+      unbalanced: number;
+      ar: string;
+      open: string;
+      totals_off: number;
+      lines_off: number;
+      entry_off: number;
+    }>(
       `select
          (select count(*) from (select entry_id from ledger.journal_lines where org_id = $1 group by 1 having sum(debit_cents) <> sum(credit_cents)) x)::int as unbalanced,
          (select sum(l.debit_cents - l.credit_cents) from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id where l.org_id = $1 and a.system_key = 'ar')::text as ar,
@@ -230,9 +342,22 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
               <> (select coalesce(sum(l.debit_cents - l.credit_cents), 0) from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id where l.invoice_id = i.id and a.system_key = 'ar'))::int as entry_off`,
       [org.orgId],
     );
-    expect(facts).toEqual({ unbalanced: 0, ar: facts!.open, open: facts!.open, totals_off: 0, lines_off: 0, entry_off: 0 });
-    for (const [kind, from] of [['invoice', 5], ['credit_note', 4]] as const) {
-      const rows = await org.query<{ n: number }>(`select substring(number from $3::int)::int as n from ledger.invoices where org_id = $1 and kind = $2 and number is not null order by 1`, [org.orgId, kind, from]);
+    expect(facts).toEqual({
+      unbalanced: 0,
+      ar: facts!.open,
+      open: facts!.open,
+      totals_off: 0,
+      lines_off: 0,
+      entry_off: 0,
+    });
+    for (const [kind, from] of [
+      ['invoice', 5],
+      ['credit_note', 4],
+    ] as const) {
+      const rows = await org.query<{ n: number }>(
+        `select substring(number from $3::int)::int as n from ledger.invoices where org_id = $1 and kind = $2 and number is not null order by 1`,
+        [org.orgId, kind, from],
+      );
       expect(rows.map((row) => row.n)).toEqual(rows.map((_, index) => 1001 + index));
     }
   }, 60_000);

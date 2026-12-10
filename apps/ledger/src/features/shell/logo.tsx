@@ -12,7 +12,13 @@ export function Logo({ product = 'Ledger', app = 'ledger', ...props }: LogoProps
  * The Ledger app mark, shape for shape from the brand pack (`public/brand/kitstak-icon-ledger.svg`):
  * a T, the red bar over the pink stem.
  */
-export function LedgerMark({ size = 20, className }: { readonly size?: number; readonly className?: string }) {
+export function LedgerMark({
+  size = 20,
+  className,
+}: {
+  readonly size?: number;
+  readonly className?: string;
+}) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 200 200" className={className}>
       <rect x="46" y="50" width="108" height="26" fill="#C8102E" />

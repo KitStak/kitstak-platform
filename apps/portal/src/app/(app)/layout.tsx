@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Settings } from 'lucide-react';
 import type { Module } from '@kitstak/entitlements';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { Logo } from '@kitstak/ui/logo';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
@@ -12,7 +13,9 @@ import { BillingOrgScope } from '@/features/billing/org-scope';
 import { CommandPalette } from '@/features/shell/command-palette';
 import { OrgSwitcher } from '@/features/shell/org-switcher';
 import { ShellNotices } from '@/features/shell/shell-notices';
+import { TimeZoneSync } from '@/features/shell/time-zone-sync';
 import { UserMenu } from '@/features/shell/user-menu';
+import { validTimeZone } from '@/lib/time-zone';
 
 /**
  * Signed-in portal shell. The bar is deliberately quiet: the KitStak logo on the left; the org
@@ -28,7 +31,8 @@ export default async function AppLayout({ children }: { readonly children: React
 
   // The plan decides which apps the command palette opens (docs/billing/SPEC.md 9.5). No org: all locked.
   const moduleStates = activeOrg ? await getOrgModuleStates(activeOrg.id) : null;
-  const entitledFor = (module: Module): boolean => moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
+  const entitledFor = (module: Module): boolean =>
+    moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
   const entitled = {
     crm: entitledFor('crm'),
     wms: entitledFor('wms'),
@@ -40,11 +44,17 @@ export default async function AppLayout({ children }: { readonly children: React
   // A person who only manages billing has no seat in any app (review round 3). Their Portal has no
   // "Apps" tab and no link into an app: Billing is their home.
   const billingOnly = activeOrg?.role === 'billing';
+  // A person who only works in the warehouse opens the WMS and Crew, and no other app (pricing
+  // 2026-12). The palette leaves the other apps out instead of showing them locked.
+  const warehouseOnly = isWarehouseOnlyRole(activeOrg?.roleString);
+  // An account with no time zone saved reads dates in UTC. The browser sends its own once.
+  const timeZoneMissing = validTimeZone((session.user as { timezone?: unknown }).timezone) === null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-app">
       {/* Which organization this render is for. Billing actions send it back and a stale tab is refused. */}
       <BillingOrgScope orgId={activeOrg?.id ?? null} />
+      {timeZoneMissing ? <TimeZoneSync /> : null}
       <header className="sticky top-0 z-40 border-b border-border-subtle bg-panel/90 backdrop-blur">
         <div className="flex h-16 w-full items-center gap-3 px-4 sm:gap-4 sm:px-8">
           <Link
@@ -71,11 +81,12 @@ export default async function AppLayout({ children }: { readonly children: React
             activeOrgId={activeOrg?.id ?? null}
             crmUrl={env.NEXT_PUBLIC_CRM_URL}
             wmsUrl={env.NEXT_PUBLIC_WMS_URL}
-            projectsUrl={env.NEXT_PUBLIC_PROJECTS_URL}
-            pulseUrl={env.NEXT_PUBLIC_PULSE_URL}
+            projectsUrl={warehouseOnly ? undefined : env.NEXT_PUBLIC_PROJECTS_URL}
+            pulseUrl={warehouseOnly ? undefined : env.NEXT_PUBLIC_PULSE_URL}
             crewUrl={env.NEXT_PUBLIC_CREW_URL}
-            ledgerUrl={env.NEXT_PUBLIC_LEDGER_URL}
+            ledgerUrl={warehouseOnly ? undefined : env.NEXT_PUBLIC_LEDGER_URL}
             entitled={entitled}
+            warehouseOnly={warehouseOnly}
             showTrigger={false}
           />
         </div>

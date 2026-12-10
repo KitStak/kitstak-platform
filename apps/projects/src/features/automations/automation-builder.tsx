@@ -171,7 +171,12 @@ function draftProblems(draft: AutomationDraft, lookups: BuilderLookups): Problem
     else if (condition.field === 'project' && value && !projectIds.has(value))
       problems.set(key, 'Pick a project or program.');
     else if (condition.field === 'variant' && value && !variantIds.has(value))
-      problems.set(key, lookups.program ? 'Pick a variant of this program.' : 'Variants belong to one program. Pick a program at the top first.');
+      problems.set(
+        key,
+        lookups.program
+          ? 'Pick a variant of this program.'
+          : 'Variants belong to one program. Pick a program at the top first.',
+      );
   });
   if (draft.actions.length === 0) problems.set('actions', 'Add at least one thing for the automation to do.');
   draft.actions.forEach((action, index) => {
@@ -249,19 +254,29 @@ function cleanAction(action: AutomationAction): AutomationAction {
  * Rules for every project skip builds unless they say "the work type is a build" (5.17). A rule
  * that names a program already means builds, so that rule is added for the person when they save.
  */
-function withBuildRule<T extends Pick<AutomationDraft, 'projectId' | 'conditions'>>(draft: T, programIds: ReadonlySet<string>): T {
+function withBuildRule<T extends Pick<AutomationDraft, 'projectId' | 'conditions'>>(
+  draft: T,
+  programIds: ReadonlySet<string>,
+): T {
   if (draft.projectId) return draft;
   const namesProgram = draft.conditions.some(
     (c) => c.field === 'project' && c.op === 'is' && typeof c.value === 'string' && programIds.has(c.value),
   );
-  const saysBuild = draft.conditions.some((c) => c.field === 'workKind' && c.op === 'is' && c.value === 'build');
+  const saysBuild = draft.conditions.some(
+    (c) => c.field === 'workKind' && c.op === 'is' && c.value === 'build',
+  );
   if (!namesProgram || saysBuild) return draft;
   return { ...draft, conditions: [...draft.conditions, { field: 'workKind', op: 'is', value: 'build' }] };
 }
 
 function suggestName(draft: AutomationDraft, lookups: BuilderLookups): string {
   const programIds = new Set(lookups.programs.map((program) => program.id));
-  const sentence = sentenceFor(draft, lookups.describe, lookups.programs.map((program) => program.name), actsOnBuilds(draft.trigger, draft.conditions, { programIds, projectId: draft.projectId }))
+  const sentence = sentenceFor(
+    draft,
+    lookups.describe,
+    lookups.programs.map((program) => program.name),
+    actsOnBuilds(draft.trigger, draft.conditions, { programIds, projectId: draft.projectId }),
+  )
     .replace(/^When /, '')
     .replace(/\.$/, '');
   const first = sentence.split(', ')[1] ?? sentence;
@@ -433,7 +448,9 @@ function TriggerSentence({
   readonly problem?: string;
   readonly integrations: { readonly crm: boolean; readonly wms: boolean };
 }) {
-  const options: GroupedOption[] = TRIGGER_OPTIONS.filter((option) => !forBuilds || !NOT_FOR_BUILD_TRIGGERS.includes(option.type) || option.type === trigger.type).map((option) => ({
+  const options: GroupedOption[] = TRIGGER_OPTIONS.filter(
+    (option) => !forBuilds || !NOT_FOR_BUILD_TRIGGERS.includes(option.type) || option.type === trigger.type,
+  ).map((option) => ({
     value: option.type,
     label: forBuilds ? buildWords(option.label) : option.label,
     group: forBuilds && option.group === 'Task changes' ? 'Build changes' : option.group,
@@ -599,11 +616,19 @@ function TriggerSentence({
               { value: 'at_least', label: 'at least' },
             ]}
             placeholder="any amount"
-            onChange={(value) => onChange({ type: 'build_output_logged', minUnits: value === 'any' ? null : (trigger.minUnits ?? OUTPUT_UNITS.start) })}
+            onChange={(value) =>
+              onChange({
+                type: 'build_output_logged',
+                minUnits: value === 'any' ? null : (trigger.minUnits ?? OUTPUT_UNITS.start),
+              })
+            }
           />
           {trigger.minUnits !== null ? (
             <>
-              <UnitsStepper value={trigger.minUnits} onChange={(minUnits) => onChange({ type: 'build_output_logged', minUnits })} />
+              <UnitsStepper
+                value={trigger.minUnits}
+                onChange={(minUnits) => onChange({ type: 'build_output_logged', minUnits })}
+              />
               <span className="text-fg-secondary">units</span>
             </>
           ) : null}
@@ -615,11 +640,27 @@ function TriggerSentence({
 }
 
 /** The smallest batch for "output is logged on a build": type it or step by 10. */
-function UnitsStepper({ value, onChange }: { readonly value: number; readonly onChange: (value: number) => void }) {
+function UnitsStepper({
+  value,
+  onChange,
+}: {
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}) {
   const clamp = (next: number) => Math.min(OUTPUT_UNITS.max, Math.max(OUTPUT_UNITS.min, next));
   return (
-    <span className="inline-flex h-7 items-center rounded-md border border-border-input bg-panel" role="group" aria-label="Units in the batch">
-      <button type="button" aria-label="Fewer units" disabled={value <= OUTPUT_UNITS.min} onClick={() => onChange(clamp(value - OUTPUT_UNITS.step))} className="grid size-7 place-items-center rounded-l-md text-icon hover:bg-hover disabled:opacity-40">
+    <span
+      className="inline-flex h-7 items-center rounded-md border border-border-input bg-panel"
+      role="group"
+      aria-label="Units in the batch"
+    >
+      <button
+        type="button"
+        aria-label="Fewer units"
+        disabled={value <= OUTPUT_UNITS.min}
+        onClick={() => onChange(clamp(value - OUTPUT_UNITS.step))}
+        className="grid size-7 place-items-center rounded-l-md text-icon hover:bg-hover disabled:opacity-40"
+      >
         <Minus aria-hidden className="size-3.5" />
       </button>
       <input
@@ -634,7 +675,13 @@ function UnitsStepper({ value, onChange }: { readonly value: number; readonly on
         className="h-full w-16 bg-transparent text-center text-sm font-medium tabular-nums outline-none"
         data-testid="automation-output-units"
       />
-      <button type="button" aria-label="More units" disabled={value >= OUTPUT_UNITS.max} onClick={() => onChange(clamp(value + OUTPUT_UNITS.step))} className="grid size-7 place-items-center rounded-r-md text-icon hover:bg-hover disabled:opacity-40">
+      <button
+        type="button"
+        aria-label="More units"
+        disabled={value >= OUTPUT_UNITS.max}
+        onClick={() => onChange(clamp(value + OUTPUT_UNITS.step))}
+        className="grid size-7 place-items-center rounded-r-md text-icon hover:bg-hover disabled:opacity-40"
+      >
         <Plus aria-hidden className="size-3.5" />
       </button>
     </span>
@@ -790,7 +837,11 @@ function ConditionSentence({
             'Variant',
             variantOptions(lookups),
             'pick a variant',
-            lookups.program ? (lookups.variants.length ? undefined : 'This program has no variants yet') : 'Pick a program at the top first',
+            lookups.program
+              ? lookups.variants.length
+                ? undefined
+                : 'This program has no variants yet'
+              : 'Pick a program at the top first',
           )}
         </>
       );
@@ -913,7 +964,14 @@ function ConditionSentence({
       rest = (
         <>
           {opToken({ is: 'is', is_not: 'is not' })}
-          {valueToken('Work type', [{ value: 'task', label: 'a task' }, { value: 'build', label: 'a build' }], 'a build')}
+          {valueToken(
+            'Work type',
+            [
+              { value: 'task', label: 'a task' },
+              { value: 'build', label: 'a build' },
+            ],
+            'a build',
+          )}
         </>
       );
       break;
@@ -973,8 +1031,9 @@ function PersonTargetToken({
   readonly forBuilds?: boolean;
 }) {
   const options: OptionItem[] = [
-    ...PERSON_TARGET_OPTIONS.filter((option) => allow.includes(option.value as AutomationPersonTarget)).map((option) =>
-      forBuilds && option.value === 'project_owner' ? { ...option, label: 'the program owner' } : option,
+    ...PERSON_TARGET_OPTIONS.filter((option) => allow.includes(option.value as AutomationPersonTarget)).map(
+      (option) =>
+        forBuilds && option.value === 'project_owner' ? { ...option, label: 'the program owner' } : option,
     ),
     ...personOptions(lookups).map((option) => ({
       ...option,
@@ -1023,7 +1082,9 @@ function ActionSentence({
   /** Insert chips that fit the rule ({task} reads Build on build rules). */
   readonly variables: readonly { readonly token: string; readonly label: string }[];
 }) {
-  const typeOptions: GroupedOption[] = ACTION_OPTIONS.filter((option) => !forBuilds || !NOT_FOR_BUILDS.includes(option.type)).map((option) => ({
+  const typeOptions: GroupedOption[] = ACTION_OPTIONS.filter(
+    (option) => !forBuilds || !NOT_FOR_BUILDS.includes(option.type),
+  ).map((option) => ({
     value: option.type,
     label: option.label,
     group: option.group,
@@ -1167,7 +1228,11 @@ function ActionSentence({
             size="sm"
             value={action.message ?? ''}
             onChange={(event) => onChange({ ...action, message: event.target.value })}
-            placeholder={forBuilds ? 'Message (optional). Leave empty for “Automation name: build”' : 'Message (optional). Leave empty for “Automation name: task”'}
+            placeholder={
+              forBuilds
+                ? 'Message (optional). Leave empty for “Automation name: build”'
+                : 'Message (optional). Leave empty for “Automation name: task”'
+            }
             aria-label="Notification message"
             maxLength={300}
           />
@@ -1190,7 +1255,10 @@ function ActionSentence({
             maxLength={2000}
             aria-invalid={invalid || undefined}
           />
-          <VariableHints variables={variables} onInsert={(token) => onChange({ ...action, body: insertAt(action.body, token) })} />
+          <VariableHints
+            variables={variables}
+            onInsert={(token) => onChange({ ...action, body: insertAt(action.body, token) })}
+          />
         </div>
       );
       break;
@@ -1370,10 +1438,19 @@ export function AutomationBuilder({
   );
   const lookups = useBuilderLookups(draft.projectId, projects);
   const problems = useMemo(() => draftProblems(draft, lookups), [draft, lookups]);
-  const programIds = useMemo(() => new Set(lookups.programs.map((program) => program.id)), [lookups.programs]);
+  const programIds = useMemo(
+    () => new Set(lookups.programs.map((program) => program.id)),
+    [lookups.programs],
+  );
   const forBuilds = actsOnBuilds(draft.trigger, draft.conditions, { programIds, projectId: draft.projectId });
   const sentence = useMemo(
-    () => sentenceFor(withBuildRule(draft, programIds), lookups.describe, lookups.programs.map((program) => program.name), forBuilds),
+    () =>
+      sentenceFor(
+        withBuildRule(draft, programIds),
+        lookups.describe,
+        lookups.programs.map((program) => program.name),
+        forBuilds,
+      ),
     [draft, programIds, lookups.describe, lookups.programs, forBuilds],
   );
   const variables = messageVariables(draft.trigger, forBuilds);
@@ -1392,7 +1469,9 @@ export function AutomationBuilder({
           {
             value: 'all',
             label: hasPrograms ? 'Every project and program' : 'Every project',
-            description: hasPrograms ? 'Tasks everywhere, and builds when the rule says so' : 'Runs on tasks in all projects',
+            description: hasPrograms
+              ? 'Tasks everywhere, and builds when the rule says so'
+              : 'Runs on tasks in all projects',
           },
         ]
       : []),
@@ -1402,12 +1481,17 @@ export function AutomationBuilder({
       description: 'Project',
       icon: <EntityIcon icon={project.icon} color={project.color} size={16} />,
     })),
-    ...lookups.programs.filter((program) => !editableProgramIds || editableProgramIds.includes(program.id) || program.id === draft.projectId).map((program) => ({
-      value: program.id,
-      label: program.name,
-      description: 'Program, runs on its builds',
-      icon: <EntityIcon icon={program.icon} color={program.color} size={16} />,
-    })),
+    ...lookups.programs
+      .filter(
+        (program) =>
+          !editableProgramIds || editableProgramIds.includes(program.id) || program.id === draft.projectId,
+      )
+      .map((program) => ({
+        value: program.id,
+        label: program.name,
+        description: 'Program, runs on its builds',
+        icon: <EntityIcon icon={program.icon} color={program.color} size={16} />,
+      })),
   ];
   const whereWords = scopeProgram
     ? `Only in the ${scopeProgram.name} program.`
@@ -1510,20 +1594,28 @@ export function AutomationBuilder({
                   {isRunTrigger(draft.trigger)
                     ? 'Works on program runs. KitStak checks every few minutes in each program\u2019s time zone, and each run sets this off once a day. Actions run on the run\u2019s first build.'
                     : draft.trigger.type === 'crm_stage_changed' || draft.trigger.type === 'wms_order_shipped'
-                    ? 'Works on tasks linked to a CRM deal or WMS order. KitStak checks every few minutes and right away when someone opens the task.'
-                    : 'KitStak checks every few minutes. Each task triggers this once per due date, and done tasks are skipped.'}
+                      ? 'Works on tasks linked to a CRM deal or WMS order. KitStak checks every few minutes and right away when someone opens the task.'
+                      : 'KitStak checks every few minutes. Each task triggers this once per due date, and done tasks are skipped.'}
                 </p>
               ) : null}
               {draft.projectId === null && !forBuilds && hasPrograms ? (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-fg-muted" data-testid="applies-to-tasks">
+                <p
+                  className="mt-2 flex items-start gap-1.5 text-xs text-fg-muted"
+                  data-testid="applies-to-tasks"
+                >
                   <Info aria-hidden className="mt-px size-3.5 shrink-0" />
-                  Applies to tasks. To run it on program builds, pick a program in Works in or add the rule “the program is”.
+                  Applies to tasks. To run it on program builds, pick a program in Works in or add the rule
+                  “the program is”.
                 </p>
               ) : null}
               {scopeProgram && !isRunTrigger(draft.trigger) ? (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-fg-muted" data-testid="applies-to-builds">
+                <p
+                  className="mt-2 flex items-start gap-1.5 text-xs text-fg-muted"
+                  data-testid="applies-to-builds"
+                >
                   <Factory aria-hidden className="mt-px size-3.5 shrink-0" />
-                  Runs on the builds of {scopeProgram.name}. Steps that would move a build out of its program are hidden.
+                  Runs on the builds of {scopeProgram.name}. Steps that would move a build out of its program
+                  are hidden.
                 </p>
               ) : null}
               {missingApp ? (
@@ -1552,11 +1644,13 @@ export function AutomationBuilder({
                     lookups={lookups}
                     problem={visibleProblem(`condition-${index}`)}
                     pendingKey={pendingKeys[index] ?? null}
-                    onPendingKey={(key) => setPendingKeys((current) => {
-                      const next = [...current];
-                      next[index] = key;
-                      return next;
-                    })}
+                    onPendingKey={(key) =>
+                      setPendingKeys((current) => {
+                        const next = [...current];
+                        next[index] = key;
+                        return next;
+                      })
+                    }
                     onChange={(next) =>
                       update({ conditions: draft.conditions.map((c, i) => (i === index ? next : c)) })
                     }
@@ -1636,8 +1730,7 @@ export function AutomationBuilder({
             </p>
             <p className="mt-1 text-sm text-fg">{sentence}</p>
             <p className="mt-1 text-xs text-fg-muted">
-              {whereWords}{' '}
-              Changes made by automations never set off the same automation again in a loop.
+              {whereWords} Changes made by automations never set off the same automation again in a loop.
             </p>
           </div>
         </DialogBody>

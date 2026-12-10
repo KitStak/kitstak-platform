@@ -16,12 +16,12 @@ The pack screen takes one order at a time. You load orders by scanning what they
 
 Pick the mode tab at the top of the pack screen, then scan or type in the scan field.
 
-| Mode | Scan field | What you scan |
-| --- | --- | --- |
-| **Tote** | **Scan tote** | The tote or LP number, for example `TOTE-0042`. |
-| **Location** | **Scan location** | The location code or barcode where orders are staged. |
-| **Order** | **Scan order** | The order code, store order number or tracking number. |
-| **Putwall** | **Scan putwall / mobile cart** | The putwall or cart code. |
+| Mode         | Scan field                     | What you scan                                          |
+| ------------ | ------------------------------ | ------------------------------------------------------ |
+| **Tote**     | **Scan tote**                  | The tote or LP number, for example `TOTE-0042`.        |
+| **Location** | **Scan location**              | The location code or barcode where orders are staged.  |
+| **Order**    | **Scan order**                 | The order code, store order number or tracking number. |
+| **Putwall**  | **Scan putwall / mobile cart** | The putwall or cart code.                              |
 
 The screen lists the orders found, with how many are already packed. Select the order to pack. In **Order** mode, an order that can't be packed opens with the reason, for example "Release the hold before packing" or "already packed. Open the order to reprint the label."
 
@@ -38,11 +38,11 @@ Callouts above the scan field show **Packing instructions**, a **Gift note** and
 
 Each package card shows **Package** and its number, its state (**Open**, **Packing** or **Closed**) and the units in it.
 
-| Field | What it does | Required |
-| --- | --- | --- |
+| Field            | What it does                                    | Required                 |
+| ---------------- | ----------------------------------------------- | ------------------------ |
 | **Package type** | A shipment package. It fills in the dimensions. | Yes, or enter L, W and H |
-| Dimensions | Length, width and height. | Yes |
-| **Weight** | Pounds and ounces. Max 150 lb per package. | Yes |
+| Dimensions       | Length, width and height.                       | Yes                      |
+| **Weight**       | Pounds and ounces. Max 150 lb per package.      | Yes                      |
 
 - **Close pack** (**F2**) closes the open package. A package needs at least one item, dimensions and a weight.
 - **Add package** opens the next package. Scans go into it. The limit is 50 packages.
@@ -71,15 +71,15 @@ If the order has **Is Auto Ship** set, a packed order that reaches **Ready to Sh
 
 ## Messages you may see
 
-| Message | Meaning |
-| --- | --- |
-| Pack every item first | Some units are not scanned. Use **Report issue** for missing items. |
-| Scan items into a package first | Every package is empty. |
-| Choose a carrier and shipping service | Needed to buy a label. |
-| has an open pack short issue | Resolve the pack short on the order before packing it. |
-| No allocated order found. Please transfer the products to another location. | The tote, cart or location holds no order that can be packed. |
-| Locked by count plan | A count plan locks the station or the staged stock. Finish the count first. |
-| This order changed since you opened it | Reload and try again. |
+| Message                                                                     | Meaning                                                                     |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Pack every item first                                                       | Some units are not scanned. Use **Report issue** for missing items.         |
+| Scan items into a package first                                             | Every package is empty.                                                     |
+| Choose a carrier and shipping service                                       | Needed to buy a label.                                                      |
+| has an open pack short issue                                                | Resolve the pack short on the order before packing it.                      |
+| No allocated order found. Please transfer the products to another location. | The tote, cart or location holds no order that can be packed.               |
+| Locked by count plan                                                        | A count plan locks the station or the staged stock. Finish the count first. |
+| This order changed since you opened it                                      | Reload and try again.                                                       |
 
 ## Related pages
 

@@ -88,7 +88,12 @@ async function main(): Promise<void> {
       password: await hashPassword(password),
       updatedAt: new Date(),
     });
-    lines.push(`# ${email}\n${email.split('@')[0]?.replace(/[^a-z]/gi, '_').toUpperCase()}_PASSWORD=${password}`);
+    lines.push(
+      `# ${email}\n${email
+        .split('@')[0]
+        ?.replace(/[^a-z]/gi, '_')
+        .toUpperCase()}_PASSWORD=${password}`,
+    );
     console.log(`credential created: ${email}`);
   }
 

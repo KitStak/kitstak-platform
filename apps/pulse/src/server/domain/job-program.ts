@@ -14,7 +14,13 @@ import { sql } from 'drizzle-orm';
 import { marginBp, ratioBp } from '@kitstak/programs-engine/money';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { cardVersionInForce, programMonth, programsReady, programVariants, readPrograms } from '@/server/integrations/programs';
+import {
+  cardVersionInForce,
+  programMonth,
+  programsReady,
+  programVariants,
+  readPrograms,
+} from '@/server/integrations/programs';
 import type { JobProgramDTO, JobProgramBlockDTO, JobProgramVariantDTO } from '@/lib/types';
 import { moneyOut, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -51,7 +57,8 @@ function addQty(a: string, b: string): string {
   return `${negative ? '-' : ''}${text.slice(0, -3)}.${text.slice(-3)}`;
 }
 
-const lineKey = (programId: string | null, variantId: string | null): string => `${programId ?? '-'}|${variantId ?? '-'}`;
+const lineKey = (programId: string | null, variantId: string | null): string =>
+  `${programId ?? '-'}|${variantId ?? '-'}`;
 const toScaledInt = (value: string, places: number): bigint => {
   const [whole = '0', part = ''] = value.split('.');
   const negative = whole.startsWith('-');
@@ -89,7 +96,12 @@ function splitExact(total: bigint, weights: readonly bigint[]): bigint[] {
  * of the same day by units. Days without build units keep their labor on the prep row.
  */
 export function spreadByUnits(
-  buildDays: readonly { work_date: string; program_id: string | null; variant_id: string | null; units: string }[],
+  buildDays: readonly {
+    work_date: string;
+    program_id: string | null;
+    variant_id: string | null;
+    units: string;
+  }[],
   hoursOnlyDays: readonly { work_date: string; cents: string | number; hours: string }[],
 ): { byLine: Map<string, { cents: bigint; hundredths: bigint }>; cents: bigint; hundredths: bigint } {
   const byDay = new Map<string, { key: string; units: bigint }[]>();
@@ -113,7 +125,10 @@ export function spreadByUnits(
     const hourParts = splitExact(dayHours, weights);
     lines.forEach((line, index) => {
       const have = byLine.get(line.key) ?? { cents: ZERO, hundredths: ZERO };
-      byLine.set(line.key, { cents: have.cents + centParts[index]!, hundredths: have.hundredths + hourParts[index]! });
+      byLine.set(line.key, {
+        cents: have.cents + centParts[index]!,
+        hundredths: have.hundredths + hourParts[index]!,
+      });
     });
     cents += dayCents;
     hundredths += dayHours;
@@ -122,19 +137,42 @@ export function spreadByUnits(
 }
 
 /** The Program card and By variant table of one job. `available: false` when no program feeds it. */
-export const getJobProgram = scoped(async function getJobProgram(ctx: DomainContext, ref: string): Promise<JobProgramDTO> {
+export const getJobProgram = scoped(async function getJobProgram(
+  ctx: DomainContext,
+  ref: string,
+): Promise<JobProgramDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, ref, access);
   const money = access.seesMoney;
-  const empty: JobProgramDTO = { available: false, jobId: job.id, month: null, blocks: [], totals: null, moneyHidden: !money, pendingSync: false, pendingSince: null, lastSyncAt: null, canSync: access.role === 'owner' || access.role === 'admin' || access.role === 'manager' };
+  const empty: JobProgramDTO = {
+    available: false,
+    jobId: job.id,
+    month: null,
+    blocks: [],
+    totals: null,
+    moneyHidden: !money,
+    pendingSync: false,
+    pendingSince: null,
+    lastSyncAt: null,
+    canSync: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
+  };
   const mirrors = await jobProgramMirrors(db, ctx, job.id);
   if (mirrors.length === 0 || !(await programsReady(ctx))) return empty;
 
-  const programIds = [...new Set(mirrors.map((mirror) => mirror.programId).filter((id): id is string => Boolean(id)))];
-  const [programs, variants] = await Promise.all([readPrograms(ctx, programIds), programVariants(ctx, programIds)]);
+  const programIds = [
+    ...new Set(mirrors.map((mirror) => mirror.programId).filter((id): id is string => Boolean(id))),
+  ];
+  const [programs, variants] = await Promise.all([
+    readPrograms(ctx, programIds),
+    programVariants(ctx, programIds),
+  ]);
   const programMirror = mirrors.find((mirror) => mirror.targetType === 'pm_program') ?? null;
-  const [site] = await rows<{ timezone: string }>(db, sql`SELECT timezone FROM pulse.sites WHERE id = ${job.siteId}`);
-  const zone = (programMirror && programs.get(programMirror.targetId)?.timezone) || site?.timezone || 'America/Chicago';
+  const [site] = await rows<{ timezone: string }>(
+    db,
+    sql`SELECT timezone FROM pulse.sites WHERE id = ${job.siteId}`,
+  );
+  const zone =
+    (programMirror && programs.get(programMirror.targetId)?.timezone) || site?.timezone || 'America/Chicago';
   const today = todayInZone(zone);
   const month = today.slice(0, 7);
   const from = `${month}-01`;
@@ -160,7 +198,12 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
            AND e.work_date >= ${from}::date AND e.work_date < (${from}::date + interval '1 month')
          GROUP BY 1`,
   );
-  const fees = await rows<{ program_id: string | null; month_cents: string; all_cents: string; rows: number }>(
+  const fees = await rows<{
+    program_id: string | null;
+    month_cents: string;
+    all_cents: string;
+    rows: number;
+  }>(
     db,
     sql`SELECT r.pm_program_id::text AS program_id,
                COALESCE(sum(r.amount_cents) FILTER (WHERE r.revenue_date >= ${from}::date AND r.revenue_date < (${from}::date + interval '1 month')), 0)::text AS month_cents,
@@ -172,7 +215,12 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
 
   // Hours typed in Pulse (and program prep time) on a build day are the labor of that day's builds:
   // spread them over the day's build lines by units, so each variant carries real labor.
-  const buildDays = await rows<{ work_date: string; program_id: string | null; variant_id: string | null; units: string }>(
+  const buildDays = await rows<{
+    work_date: string;
+    program_id: string | null;
+    variant_id: string | null;
+    units: string;
+  }>(
     db,
     sql`SELECT to_char(e.work_date, 'YYYY-MM-DD') AS work_date, e.pm_program_id::text AS program_id, e.pm_variant_id::text AS variant_id,
                COALESCE(sum(e.units_good), 0)::text AS units
@@ -199,15 +247,25 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
     const isProgramJob = programMirror?.targetId === programId;
     const read = await programMonth(ctx, programId, month).catch(() => null);
     const projectsCents = read
-      ? read.output.filter((row) => row.pulseJobId === job.id && (row.posting === 'program_job' || row.posting === 'build_job')).reduce((sum, row) => sum + B(row.revenueCents), ZERO) +
+      ? read.output
+          .filter(
+            (row) =>
+              row.pulseJobId === job.id && (row.posting === 'program_job' || row.posting === 'build_job'),
+          )
+          .reduce((sum, row) => sum + B(row.revenueCents), ZERO) +
         (isProgramJob ? read.ledger.reduce((sum, row) => sum + row.cents, ZERO) : ZERO)
       : null;
-    const projectsUnits = read ? read.output.filter((row) => row.pulseJobId === job.id).reduce((sum, row) => addQty(sum, row.qty), '0.000') : null;
+    const projectsUnits = read
+      ? read.output
+          .filter((row) => row.pulseJobId === job.id)
+          .reduce((sum, row) => addQty(sum, row.qty), '0.000')
+      : null;
     const pulseMonth = month0.find((row) => row.program_id === programId);
     const fee = fees.find((row) => row.program_id === programId);
     const pulseCents = B(pulseMonth?.revenue) + B(fee?.month_cents);
     const lines = sums.filter((row) => row.program_id === programId);
-    const positionOf = (variantId: string | null): string => (variantId ? (variants.get(variantId)?.position ?? 'zzzz') : '~');
+    const positionOf = (variantId: string | null): string =>
+      variantId ? (variants.get(variantId)?.position ?? 'zzzz') : '~';
     const variantRows: JobProgramVariantDTO[] = [...lines]
       .sort((a, b) => {
         const left = positionOf(a.variant_id);
@@ -223,7 +281,11 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
         const variant = row.variant_id ? variants.get(row.variant_id) : undefined;
         return {
           variantId: row.variant_id,
-          name: row.variant_id ? (variant && !variant.deleted ? variant.name : 'Removed variant') : 'No variant',
+          name: row.variant_id
+            ? variant && !variant.deleted
+              ? variant.name
+              : 'Removed variant'
+            : 'No variant',
           key: variant?.key ?? null,
           color: variant?.color ?? null,
           units: row.units,
@@ -264,17 +326,34 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
   // Share of the program revenue on this job, per variant row.
   const withShare = blocks.map((block) => ({
     ...block,
-    variants: block.variants.map((row) => ({ ...row, shareBp: money && row.revenueCents !== null ? ratioBp(BigInt(row.revenueCents), totalRevenue) : null })),
+    variants: block.variants.map((row) => ({
+      ...row,
+      shareBp: money && row.revenueCents !== null ? ratioBp(BigInt(row.revenueCents), totalRevenue) : null,
+    })),
   }));
 
   // Footer: everything else on the job, so the table adds up to the job's own numbers.
-  const [stats] = await rows<{ revenue: string; labor: string; material: string; other: string; shared: string; units: string; hours: string }>(
+  const [stats] = await rows<{
+    revenue: string;
+    labor: string;
+    material: string;
+    other: string;
+    shared: string;
+    units: string;
+    hours: string;
+  }>(
     db,
     sql`SELECT COALESCE(revenue_cents, 0)::text AS revenue, COALESCE(labor_cents, 0)::text AS labor, COALESCE(material_cents, 0)::text AS material,
                COALESCE(other_cents, 0)::text AS other, COALESCE(shared_cents, 0)::text AS shared, COALESCE(units_good, 0)::text AS units, COALESCE(hours, 0)::text AS hours
           FROM pulse.job_stats WHERE job_id = ${job.id}`,
   );
-  const [typed] = await rows<{ revenue: string; labor: string; shared: string; material: string; hours: string }>(
+  const [typed] = await rows<{
+    revenue: string;
+    labor: string;
+    shared: string;
+    material: string;
+    hours: string;
+  }>(
     db,
     sql`SELECT COALESCE(sum(base_revenue_cents), 0)::text AS revenue, COALESCE(sum(labor_cost_cents), 0)::text AS labor, COALESCE(sum(shared_cents), 0)::text AS shared,
                COALESCE(sum(std_material_cents), 0)::text AS material, COALESCE(sum(hours), 0)::text AS hours
@@ -285,9 +364,18 @@ export const getJobProgram = scoped(async function getJobProgram(ctx: DomainCont
   const jobCost = B(stats?.labor) + B(stats?.material) + B(stats?.other) + B(stats?.shared);
   const prepLabor = B(typed?.labor) + B(typed?.shared) - spread.cents;
   const prepMaterial = B(typed?.material);
-  const variantsRevenue = blocks.reduce((sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.revenueCents ?? 0), ZERO), ZERO);
-  const variantsLabor = blocks.reduce((sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.laborCents ?? 0), ZERO), ZERO);
-  const variantsMaterial = blocks.reduce((sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.materialCents ?? 0), ZERO), ZERO);
+  const variantsRevenue = blocks.reduce(
+    (sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.revenueCents ?? 0), ZERO),
+    ZERO,
+  );
+  const variantsLabor = blocks.reduce(
+    (sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.laborCents ?? 0), ZERO),
+    ZERO,
+  );
+  const variantsMaterial = blocks.reduce(
+    (sum, block) => sum + block.variants.reduce((inner, row) => inner + B(row.materialCents ?? 0), ZERO),
+    ZERO,
+  );
   const feeTotal = blocks.reduce((sum, block) => sum + B(block.feesCents ?? 0), ZERO);
   const otherRevenue = jobRevenue - variantsRevenue - feeTotal - B(typed?.revenue);
   const otherCost = jobCost - variantsLabor - variantsMaterial - prepLabor - prepMaterial;

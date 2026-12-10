@@ -13,12 +13,12 @@ What the client pays: the price per unit times units finished, plus any extra se
 
 ## Money out: four buckets
 
-| Bucket | How it is worked out |
-| --- | --- |
-| Labor | Labor hours times the real cost of an hour. Overtime hours cost the overtime rate. |
-| Materials | Parts and supplies you pay for, scrap included. Parts the client supplies cost nothing. |
-| Other costs | Freight, packaging, outside help, typed in on a job or a client. |
-| Time not on a job | Meetings, cleanup and waiting, spread across the jobs that ran. |
+| Bucket            | How it is worked out                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| Labor             | Labor hours times the real cost of an hour. Overtime hours cost the overtime rate.      |
+| Materials         | Parts and supplies you pay for, scrap included. Parts the client supplies cost nothing. |
+| Other costs       | Freight, packaging, outside help, typed in on a job or a client.                        |
+| Time not on a job | Meetings, cleanup and waiting, spread across the jobs that ran.                         |
 
 - **Profit** = money in less money out.
 - **Job margin** = profit on jobs as a share of revenue.
@@ -31,12 +31,12 @@ When revenue is zero, Pulse shows **No revenue yet** instead of a margin.
 
 **Settings > Cost rules > Time not on a job** picks the rule:
 
-| Rule | What it does |
-| --- | --- |
-| **Spread by labor hours** | The cost of time not on a job in a period is shared over the jobs of the same site and period, by the labor hours each used. |
-| **Spread everything, with paid time nobody logged** | The same, but paid time on no job and no reason is spread too, so jobs carry all paid time. |
-| **A fixed percent of labor** | Each job carries a set percent of its own labor cost. |
-| **Keep it off the jobs** | Jobs carry none. It shows only in company profit. |
+| Rule                                                | What it does                                                                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Spread by labor hours**                           | The cost of time not on a job in a period is shared over the jobs of the same site and period, by the labor hours each used. |
+| **Spread everything, with paid time nobody logged** | The same, but paid time on no job and no reason is spread too, so jobs carry all paid time.                                  |
+| **A fixed percent of labor**                        | Each job carries a set percent of its own labor cost.                                                                        |
+| **Keep it off the jobs**                            | Jobs carry none. It shows only in company profit.                                                                            |
 
 The period is **Each day**, **Each week** or **Each month** (**Spread it over**). A week that crosses a month end is split at the month boundary, so a closed month never changes. Production and extra service entries with hours take a share. When a period has cost and no job ran, that cost stays with the company.
 
@@ -54,13 +54,13 @@ The left over cent goes to the row with the largest remainder, so the shares alw
 
 These are two numbers. Jobs carry the costs you put on them. The company also pays for rent, salaried staff and paid time nobody logged. Pulse shows the walk from one number to the other, line by line:
 
-| Line | What it is |
-| --- | --- |
-| **Profit** | Profit on jobs and on rows put on a client with no job. |
-| **Time not on a job that no job carried** | Time not on a job that was not spread to a job. |
-| **Paid time not on any job** | Paid hours nobody logged to a job or a reason. Zero under the spread everything rule, because it is already on the jobs. |
+| Line                                        | What it is                                                                                                                                                                                   |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profit**                                  | Profit on jobs and on rows put on a client with no job.                                                                                                                                      |
+| **Time not on a job that no job carried**   | Time not on a job that was not spread to a job.                                                                                                                                              |
+| **Paid time not on any job**                | Paid hours nobody logged to a job or a reason. Zero under the spread everything rule, because it is already on the jobs.                                                                     |
 | **Overhead your hourly rate did not cover** | Company costs less the overhead your hourly rates already covered. When the rates covered more, the line reads **Your hourly rate covered more overhead than you spent** and adds to profit. |
-| **Company profit** | Profit less the lines above. **Company margin** is company profit as a share of revenue. |
+| **Company profit**                          | Profit less the lines above. **Company margin** is company profit as a share of revenue.                                                                                                     |
 
 With no company costs typed for a month, Pulse trusts the overhead inside your hourly rates for that month, and the overhead line is left out.
 

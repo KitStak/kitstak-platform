@@ -7,7 +7,9 @@ const C = 'comp-1';
 
 describe('usageDays', () => {
   it('dates parts by the ledger day, not the sync day', () => {
-    expect(usageDays([{ date: '2026-10-14', qty: q(12) }], q(12), '2026-11-18')).toEqual([{ date: '2026-10-14', qty: q(12) }]);
+    expect(usageDays([{ date: '2026-10-14', qty: q(12) }], q(12), '2026-11-18')).toEqual([
+      { date: '2026-10-14', qty: q(12) },
+    ]);
   });
   it('puts parts the ledger does not explain on the build day', () => {
     expect(usageDays([{ date: '2026-10-14', qty: q(10) }], q(12), '2026-10-15')).toEqual([
@@ -16,13 +18,31 @@ describe('usageDays', () => {
     ]);
   });
   it('cuts the latest days back when the ledger says more than the warehouse count', () => {
-    expect(usageDays([{ date: '2026-10-14', qty: q(10) }, { date: '2026-10-15', qty: q(5) }], q(12), '2026-10-15')).toEqual([
+    expect(
+      usageDays(
+        [
+          { date: '2026-10-14', qty: q(10) },
+          { date: '2026-10-15', qty: q(5) },
+        ],
+        q(12),
+        '2026-10-15',
+      ),
+    ).toEqual([
       { date: '2026-10-14', qty: q(10) },
       { date: '2026-10-15', qty: q(2) },
     ]);
   });
   it('nets a disassembly against the same day', () => {
-    expect(usageDays([{ date: '2026-10-14', qty: q(10) }, { date: '2026-10-14', qty: q(-4) }], q(6), '2026-10-20')).toEqual([{ date: '2026-10-14', qty: q(6) }]);
+    expect(
+      usageDays(
+        [
+          { date: '2026-10-14', qty: q(10) },
+          { date: '2026-10-14', qty: q(-4) },
+        ],
+        q(6),
+        '2026-10-20',
+      ),
+    ).toEqual([{ date: '2026-10-14', qty: q(6) }]);
   });
 });
 
@@ -34,12 +54,24 @@ describe('planUsage', () => {
   });
 
   it('changes nothing on a second run', () => {
-    const plan = planUsage(C, [{ date: '2026-10-14', qty: q(12) }], [{ id: 'a', date: '2026-10-14', qty: q(12), ref: wmsUsageRef(C, '2026-10-14') }], [], open);
+    const plan = planUsage(
+      C,
+      [{ date: '2026-10-14', qty: q(12) }],
+      [{ id: 'a', date: '2026-10-14', qty: q(12), ref: wmsUsageRef(C, '2026-10-14') }],
+      [],
+      open,
+    );
     expect(plan).toEqual({ create: [], update: [], remove: [], skippedClosed: 0 });
   });
 
   it('moves an old row dated on the sync day to the day the parts were used', () => {
-    const plan = planUsage(C, [{ date: '2026-10-14', qty: q(12) }], [{ id: 'a', date: '2026-11-18', qty: q(12), ref: 'woc:comp-1:2026-11-18:12' }], [], open);
+    const plan = planUsage(
+      C,
+      [{ date: '2026-10-14', qty: q(12) }],
+      [{ id: 'a', date: '2026-11-18', qty: q(12), ref: 'woc:comp-1:2026-11-18:12' }],
+      [],
+      open,
+    );
     expect(plan.update).toEqual([{ id: 'a', date: '2026-10-14', qty: q(12), ref: 'woc:comp-1:2026-10-14' }]);
     expect(plan.create).toEqual([]);
     expect(plan.remove).toEqual([]);
@@ -56,14 +88,29 @@ describe('planUsage', () => {
   });
 
   it('counts rows that came another way and never adds them twice', () => {
-    const plan = planUsage(C, [{ date: '2026-10-14', qty: q(12) }], [], [{ date: '2026-10-14', qty: q(12) }], open);
+    const plan = planUsage(
+      C,
+      [{ date: '2026-10-14', qty: q(12) }],
+      [],
+      [{ date: '2026-10-14', qty: q(12) }],
+      open,
+    );
     expect(plan).toEqual({ create: [], update: [], remove: [], skippedClosed: 0 });
   });
 
   it('leaves closed months alone and counts them', () => {
     const closed = (date: string): boolean => date.startsWith('2026-09');
     const own = [{ id: 'a', date: '2026-09-30', qty: q(4), ref: 'woc:comp-1:2026-09-30:4' }];
-    const plan = planUsage(C, [{ date: '2026-09-29', qty: q(4) }, { date: '2026-10-02', qty: q(6) }], own, [], closed);
+    const plan = planUsage(
+      C,
+      [
+        { date: '2026-09-29', qty: q(4) },
+        { date: '2026-10-02', qty: q(6) },
+      ],
+      own,
+      [],
+      closed,
+    );
     expect(plan.update).toEqual([]);
     expect(plan.remove).toEqual([]);
     expect(plan.create).toEqual([{ date: '2026-10-02', qty: q(6) }]);

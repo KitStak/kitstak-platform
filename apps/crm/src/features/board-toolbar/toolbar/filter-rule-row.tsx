@@ -7,7 +7,14 @@ import { Avatar, Combobox, IconButton, Input, Select, cn } from '@/components/ui
 import { ColumnTypeIcon } from '@/features/cells';
 import type { FilterOperator, FilterRule } from '@/features/board-table';
 import type { ColumnDto, UserSummaryDto } from '@/server/services/contracts/dto';
-import { RELATIVE_DATE_OPTIONS, coerceValue, defaultOperator, labelsOf, operatorsFor, valueKind } from '../lib/filter-model';
+import {
+  RELATIVE_DATE_OPTIONS,
+  coerceValue,
+  defaultOperator,
+  labelsOf,
+  operatorsFor,
+  valueKind,
+} from '../lib/filter-model';
 
 export interface FilterRuleRowProps {
   /** "Where" / the And-Or select / "And" (see `ConjunctionLead`). */
@@ -52,10 +59,26 @@ export function ConjunctionLead({
 }
 
 function Swatch({ color }: { readonly color: string }) {
-  return <span aria-hidden className="size-3 shrink-0 rounded-xs" style={{ background: `var(--label-${color})` }} />;
+  return (
+    <span
+      aria-hidden
+      className="size-3 shrink-0 rounded-xs"
+      style={{ background: `var(--label-${color})` }}
+    />
+  );
 }
 
-function ValueEditor({ rule, column, users, onChange }: { readonly rule: FilterRule; readonly column: ColumnDto; readonly users: readonly UserSummaryDto[]; readonly onChange: (value: unknown) => void }) {
+function ValueEditor({
+  rule,
+  column,
+  users,
+  onChange,
+}: {
+  readonly rule: FilterRule;
+  readonly column: ColumnDto;
+  readonly users: readonly UserSummaryDto[];
+  readonly onChange: (value: unknown) => void;
+}) {
   const kind = valueKind(column, rule.operator);
   const list = Array.isArray(rule.value) ? rule.value.map(String) : [];
   const text = typeof rule.value === 'string' || typeof rule.value === 'number' ? String(rule.value) : '';
@@ -110,13 +133,33 @@ function ValueEditor({ rule, column, users, onChange }: { readonly rule: FilterR
         />
       );
     case 'date':
-      return <Input type="date" aria-label={`${column.title} date`} containerClassName={common} value={text} onChange={(event) => onChange(event.target.value)} />;
+      return (
+        <Input
+          type="date"
+          aria-label={`${column.title} date`}
+          containerClassName={common}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
     case 'date-range':
       return (
         <span className={cn(common, 'flex items-center gap-1')}>
-          <Input type="date" aria-label="From date" containerClassName="min-w-0 flex-1" value={list[0] ?? ''} onChange={(event) => onChange([event.target.value, list[1] ?? ''])} />
+          <Input
+            type="date"
+            aria-label="From date"
+            containerClassName="min-w-0 flex-1"
+            value={list[0] ?? ''}
+            onChange={(event) => onChange([event.target.value, list[1] ?? ''])}
+          />
           <span className="text-sm text-fg-muted">to</span>
-          <Input type="date" aria-label="To date" containerClassName="min-w-0 flex-1" value={list[1] ?? ''} onChange={(event) => onChange([list[0] ?? '', event.target.value])} />
+          <Input
+            type="date"
+            aria-label="To date"
+            containerClassName="min-w-0 flex-1"
+            value={list[1] ?? ''}
+            onChange={(event) => onChange([list[0] ?? '', event.target.value])}
+          />
         </span>
       );
     case 'relative-date':
@@ -132,9 +175,25 @@ function ValueEditor({ rule, column, users, onChange }: { readonly rule: FilterR
     case 'number-range':
       return (
         <span className={cn(common, 'flex items-center gap-1')}>
-          <Input type="number" inputMode="decimal" aria-label="From value" placeholder="From" containerClassName="min-w-0 flex-1" value={list[0] ?? ''} onChange={(event) => onChange([event.target.value, list[1] ?? ''])} />
+          <Input
+            type="number"
+            inputMode="decimal"
+            aria-label="From value"
+            placeholder="From"
+            containerClassName="min-w-0 flex-1"
+            value={list[0] ?? ''}
+            onChange={(event) => onChange([event.target.value, list[1] ?? ''])}
+          />
           <span className="text-sm text-fg-muted">and</span>
-          <Input type="number" inputMode="decimal" aria-label="To value" placeholder="To" containerClassName="min-w-0 flex-1" value={list[1] ?? ''} onChange={(event) => onChange([list[0] ?? '', event.target.value])} />
+          <Input
+            type="number"
+            inputMode="decimal"
+            aria-label="To value"
+            placeholder="To"
+            containerClassName="min-w-0 flex-1"
+            value={list[1] ?? ''}
+            onChange={(event) => onChange([list[0] ?? '', event.target.value])}
+          />
         </span>
       );
     case 'number':
@@ -150,7 +209,15 @@ function ValueEditor({ rule, column, users, onChange }: { readonly rule: FilterR
         />
       );
     default:
-      return <Input aria-label={`${column.title} text`} placeholder="Type a value" containerClassName={common} value={text} onChange={(event) => onChange(event.target.value)} />;
+      return (
+        <Input
+          aria-label={`${column.title} text`}
+          placeholder="Type a value"
+          containerClassName={common}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
   }
 }
 
@@ -169,7 +236,11 @@ export function FilterRuleRow({ lead, rule, columns, users, onChange, onRemove }
           const operator = defaultOperator(next);
           onChange({ columnKey: key, operator, value: coerceValue(next, operator, undefined) });
         }}
-        options={columns.map((entry) => ({ value: entry.key, label: entry.title, icon: <ColumnTypeIcon type={entry.type} /> }))}
+        options={columns.map((entry) => ({
+          value: entry.key,
+          label: entry.title,
+          icon: <ColumnTypeIcon type={entry.type} />,
+        }))}
       />
       {column ? (
         <>
@@ -178,11 +249,20 @@ export function FilterRuleRow({ lead, rule, columns, users, onChange, onRemove }
             className="w-36 shrink-0"
             value={rule.operator}
             onValueChange={(operator) =>
-              onChange({ ...rule, operator: operator as FilterOperator, value: coerceValue(column, operator as FilterOperator, rule.value) })
+              onChange({
+                ...rule,
+                operator: operator as FilterOperator,
+                value: coerceValue(column, operator as FilterOperator, rule.value),
+              })
             }
             options={operatorsFor(column)}
           />
-          <ValueEditor rule={rule} column={column} users={users} onChange={(value) => onChange({ ...rule, value })} />
+          <ValueEditor
+            rule={rule}
+            column={column}
+            users={users}
+            onChange={(value) => onChange({ ...rule, value })}
+          />
         </>
       ) : null}
       <IconButton label="Remove rule" size="sm" icon={<X aria-hidden />} onClick={onRemove} />

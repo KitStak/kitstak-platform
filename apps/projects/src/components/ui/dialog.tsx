@@ -61,7 +61,13 @@ export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Conten
           {children}
           {hideClose ? null : (
             <DialogPrimitive.Close asChild>
-              <IconButton label="Close" icon={<X aria-hidden />} size="sm" className="absolute top-4 right-4" hideTooltip />
+              <IconButton
+                label="Close"
+                icon={<X aria-hidden />}
+                size="sm"
+                className="absolute top-4 right-4"
+                hideTooltip
+              />
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>
@@ -87,22 +93,40 @@ export function DialogHeader({
       <div className="min-w-0">
         <DialogPrimitive.Title className="text-xl font-semibold text-fg">{title}</DialogPrimitive.Title>
         {description ? (
-          <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">{description}</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">
+            {description}
+          </DialogPrimitive.Description>
         ) : (
-          <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Dialog'}</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">
+            {typeof title === 'string' ? title : 'Dialog'}
+          </DialogPrimitive.Description>
         )}
       </div>
     </div>
   );
 }
 
-export function DialogBody({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DialogBody({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 pb-2', className)}>{children}</div>;
 }
 
-export function DialogFooter({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DialogFooter({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <div className={cn('flex items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}>
+    <div
+      className={cn('flex items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}
+    >
       {children}
     </div>
   );
@@ -126,7 +150,11 @@ export function WizardSteps({ steps, current, className }: WizardStepsProps) {
       {steps.map((step, index) => {
         const state = index < current ? 'done' : index === current ? 'current' : 'upcoming';
         return (
-          <li key={step.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
+          <li
+            key={step.id}
+            className="flex min-w-0 flex-1 items-center gap-2"
+            aria-current={state === 'current' ? 'step' : undefined}
+          >
             <span
               className={cn(
                 'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-[var(--duration-normal)]',
@@ -138,7 +166,10 @@ export function WizardSteps({ steps, current, className }: WizardStepsProps) {
               {state === 'done' ? <Check aria-hidden className="size-3.5" /> : index + 1}
             </span>
             <span
-              className={cn('truncate text-sm', state === 'upcoming' ? 'text-fg-muted' : 'font-semibold text-fg')}
+              className={cn(
+                'truncate text-sm',
+                state === 'upcoming' ? 'text-fg-muted' : 'font-semibold text-fg',
+              )}
             >
               {step.title}
             </span>
@@ -192,13 +223,21 @@ export function WizardFooter({
   return (
     <DialogFooter className="justify-between">
       <div className="flex items-center gap-3">
-        <span className={cn('flex gap-1.5', hideDots && 'hidden')} aria-label={`Step ${step + 1} of ${totalSteps}`} role="img">
+        <span
+          className={cn('flex gap-1.5', hideDots && 'hidden')}
+          aria-label={`Step ${step + 1} of ${totalSteps}`}
+          role="img"
+        >
           {Array.from({ length: totalSteps }, (_, index) => (
             <span
               key={index}
               className={cn(
                 'h-1.5 rounded-full transition-all duration-[var(--duration-normal)]',
-                index === step ? 'w-5 bg-primary' : index < step ? 'w-1.5 bg-primary/60' : 'w-1.5 bg-border-default',
+                index === step
+                  ? 'w-5 bg-primary'
+                  : index < step
+                    ? 'w-1.5 bg-primary/60'
+                    : 'w-1.5 bg-border-default',
               )}
             />
           ))}

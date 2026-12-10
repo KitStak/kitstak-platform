@@ -8,15 +8,27 @@ import { z } from 'zod';
 import { AppApiError } from './app-api.js';
 import { fail, json } from './util.js';
 
-export const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+export const WRITE = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
 /** Overwrites something or hides a record. Nothing is ever deleted. */
 export const CHANGE = { ...WRITE, destructiveHint: true };
-export const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const READ = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 
 export const dryRunArg = z
   .boolean()
   .optional()
-  .describe('Default true: check the change and save nothing. Pass false to save, after a dry run of exactly this change passed.');
+  .describe(
+    'Default true: check the change and save nothing. Pass false to save, after a dry run of exactly this change passed.',
+  );
 
 export type ToolReply = ReturnType<typeof json>;
 export type ToolArgs = Readonly<Record<string, unknown>> & { readonly dry_run?: boolean };
@@ -26,7 +38,11 @@ export type Saver = <T>(send: (dryRun: boolean) => Promise<T>) => Promise<T>;
 /** A problem to show in plain words. Nothing was sent, or the app refused it. */
 export class Refusal extends Error {}
 
-export type Runner = (tool: string, args: ToolArgs, work: (save: Saver, dryRun: boolean) => Promise<Record<string, unknown>>) => Promise<ToolReply>;
+export type Runner = (
+  tool: string,
+  args: ToolArgs,
+  work: (save: Saver, dryRun: boolean) => Promise<Record<string, unknown>>,
+) => Promise<ToolReply>;
 
 export function createRunner(): Runner {
   const passed = new Set<string>();
@@ -43,14 +59,23 @@ export function createRunner(): Runner {
     };
     try {
       if (!dryRun && !passed.has(key)) {
-        throw new Refusal(`Do a dry run of exactly this change first (${tool} with the same values, dry_run left out), then pass dry_run: false.`);
+        throw new Refusal(
+          `Do a dry run of exactly this change first (${tool} with the same values, dry_run left out), then pass dry_run: false.`,
+        );
       }
       const result = await work(save, dryRun);
       if (dryRun) passed.add(key);
-      return json(dryRun ? { dry_run: true, saved: false, ...result } : { dry_run: false, saved: true, ...result });
+      return json(
+        dryRun ? { dry_run: true, saved: false, ...result } : { dry_run: false, saved: true, ...result },
+      );
     } catch (error: unknown) {
       // The app confirmed the save, so whatever failed after it must not look like a failed save.
-      if (saved) return json({ dry_run: false, saved: true, note: 'Saved, but the answer could not be read. Look the record up; do not save it again.' });
+      if (saved)
+        return json({
+          dry_run: false,
+          saved: true,
+          note: 'Saved, but the answer could not be read. Look the record up; do not save it again.',
+        });
       return refusalReply(error);
     }
   };

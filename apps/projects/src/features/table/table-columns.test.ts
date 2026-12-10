@@ -21,10 +21,23 @@ describe('toCsv', () => {
 
 describe('resolveColumns', () => {
   const defs = buildColumns([
-    { id: 'f1', projectId: 'p', name: 'Budget', type: 'currency', config: { currency: 'USD' }, description: null, required: false, position: 'a0' },
+    {
+      id: 'f1',
+      projectId: 'p',
+      name: 'Budget',
+      type: 'currency',
+      config: { currency: 'USD' },
+      description: null,
+      required: false,
+      position: 'a0',
+    },
   ]);
   it('keeps the task name first and visible, and drops unknown keys', () => {
-    const columns = resolveColumns(defs, [{ key: 'status' }, { key: 'title', hidden: true }, { key: 'custom:gone' }]);
+    const columns = resolveColumns(defs, [
+      { key: 'status' },
+      { key: 'title', hidden: true },
+      { key: 'custom:gone' },
+    ]);
     expect(columns[0]).toMatchObject({ key: 'title', hidden: false });
     expect(columns.some((column) => column.key === 'custom:gone')).toBe(false);
     expect(columns.find((column) => column.key === 'custom:f1')?.hidden).toBe(true);

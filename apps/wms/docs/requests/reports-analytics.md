@@ -3,23 +3,28 @@
 Recorded by foundation pass 1 from `docs/progress/reports-analytics.md` ("request file write was blocked by the harness").
 
 ## REQ-1 — Export grid keys for the serial history tabs
+
 - **File:** `src/server/exports/grid-keys.ts`, `src/server/exports/providers.ts`.
 - **Change:** register `report-serial-shipments` and `report-serial-receipts` (Serial Number Report tabs).
 - **Status:** DONE (pass 1): both keys registered (listPath `/api/reports/serial-numbers/shipment-history` / `receiving-history`, permission `reports.serial_number_tracking_report.view`) with providers `providers/report-serial-{shipments,receipts}.ts` re-exporting M13's `serialShipmentsExport` / `serialReceiptsExport`. Verified: `POST /api/exports { gridKey: "report-serial-shipments" }` → 202 queued.
 
 ## REQ-2 — Hide analytics nav items while their app is inactive
+
 - **Files:** `src/config/nav-config.ts`, `src/config/nav-access.ts`, `src/app/api/me/route.ts`, shell.
 - **Status:** DONE (pass 1): `NavItem.app` (labor items `labor-analytics`, operational items `operational-analytics`); `visibleMenus(menus, granted, activeApps?)` drops items of inactive apps (and the menu when empty). Active app keys come from SSR (`loadShellProps().activeApps`, new `src/server/shell/active-apps.ts`) and are refreshed from `GET /api/me` → `activeApps` (also on `MeResponse`). Direct URLs still reach the pages, which show M13's activation card. Unit tests: `tests/unit/foundation-f4c/nav-apps.test.ts`. The dev DB had an empty `apps` table (so every app looked inactive); `npm run db:fixtures` now inserts missing app catalog rows with the demo-seed activation (analytics apps active), never touching existing rows.
 
 ## REQ-3 — M14 Apps page toggles for the gate e2e
+
 - **Status:** DONE (pass 1) for the shared part: the Apps page (M14) already activates / deactivates through `PATCH /api/apps/[key]`. For the nav to update without a reload, M14 must also invalidate `["me"]` after a toggle — requested in `docs/requests/admin-settings.md` "Round 2 requests".
 
 ## Foundation notes (pass 1) — for M13
+
 - Still failing in M13's own test: `tests/unit/reports-analytics/reports.test.ts:42` expects `fromValue` not to be sortable on `CHANGE_LOG_DEF`, but the def now makes it sortable. Align the def or the test.
 - **Foundation pass 2 (2026-11-09):** REQ-1/2 re-verified DONE. REQ-3 remains with M14 (admin-settings). Note for M13: `tests/unit/reports-analytics/reports.test.ts` ("Action column is never exported") fails: export columns include `fromValue`.
 - **Foundation pass 2 (2026-11-09):** REQ-3 shared part DONE (pass 2): `["me"]` now refreshes automatically whenever an `apps` query is invalidated (see admin-settings REQ-F1). Still for M13: `tests/unit/reports-analytics/reports.test.ts:42` (`fromValue` sortable on `CHANGE_LOG_DEF`) fails; align the def or the test.
 
 ## Round 2 requests
+
 - **RA-R2-1 (for fulfillment-jobs / orders-outbound): write the job-creation change set Logiwa logs on the order.** Logiwa's order Change Log (references/logiwa-live/outbound.md #22) records, newest first, allocated quantity per line, status, **job code and job type** when a job is created. KitStaks writes `shipment_order.status` and `shipment_order.jobId` only. Please also write `change_log` rows for `jobType` (field_label "Job Type") on the order and `allocatedQuantity` (field_label "Allocated Qty", message `"<SKU> -> Allocated Qty is modified. 0 --> N"`) on each `order_line`, in the same transaction as the allocation. M13's Change Log already presents line rows as `Allocated Qty · <SKU>` and humanizes the message; no M13 change is needed.
 - **RA-R2-2 (for fulfillment-jobs, owner of `/tasks/*` grids): one "All task types" Task Details list.** Labor-analytics KPIs that span every task type (Tasks completed, Average task time, Measured hours, per-associate drilldowns) can only link to `/tasks/order-operations`, which by design excludes Count and Replenishment (`TASK_TYPES_BY_KIND`). The tile total therefore can't be reproduced by one grid. Please add `/tasks/all` (or `f.kind=all` on the existing grid) listing every task type with the same `f.status`, `f.finishedAt`, `f.taskType`, `f.executedBy`, `f.warehouse` filters. M13 will then point the all-type tiles at it. Until then, per-type bars route to their own tab (`typeHref`) and all-type tiles show the per-tab split in their hint ("Order ops 1,210 · Count 15 · Replenishment 9").
 - **RA-R2-3 (foundation / ledger owner): store the bucket balance on each `inventory_transactions` row.** The critic asks for Qty Before / Qty After beside Qty Change in Transaction History. The ledger stores only `uom_qty` / `pack_qty`. Please add `from_qty_before`, `from_qty_after`, `to_qty_before`, `to_qty_after` (nullable integers), written by `ledger.*` in the same statement that updates the bucket. Recomputing them with a window over moves (from+to sides, splits, LP nesting) at read time is fragile and slow. M13 will add the four columns to `TRANSACTION_HISTORY_DEF` as soon as they exist.
@@ -41,30 +46,39 @@ Recorded by foundation pass 1 from `docs/progress/reports-analytics.md` ("reques
 - **RA-C2-7 (fulfillment-jobs, jobs grid `src/lib/grid-defs/jobs/jobs.ts`): a cancelled-at (or updated-at) date filter.** The dashboard Jobs card's Status tab counts jobs Cancelled today, but the jobs grid has no date field for cancellation, so the "Cancelled" drilldown opens every cancelled job. Please add `cancelledAt` (or `updatedAt`) as a date filter; M13 will add `&f.cancelledAt=date:today` to that link.
 
 ### R5-1 (foundation, `src/components/grid/data-grid.tsx`): reserve a gutter for the pinned column chooser
+
 When `hideToolbar` is set, the chooser is an `absolute right-1 top-1` overlay on the scroll container, so whichever header cell sits at the right edge of the viewport runs under it. Examples at 1440 px: Transaction History "Action UOM Quantity", User Performance "Packed Order L...". Padding the last `th` does not help, because the overlap follows horizontal scroll. Requested: render the chooser inside a sticky-right 36 px header cell (with an empty matching body cell), or add `padding-right: 40px` to the sticky `thead` row container, so no label is clipped. Owner: foundation.
 
 ### R5-2 (orchestrator): compile gate on the merged tree
+
 In the round-4 crawl, build errors in other modules (pack-screen, count-detail, channel-connections, shipment-plans, locations-page, lp-types-page) replaced report pages with the Next overlay and made `/api/me` return 500. Requested: run `npx tsc --noEmit` and `next build` (or a compile-only check) on the merged tree before each critic crawl.
 
 ### R5-3 (shared `src/components/layout` breadcrumbs): add "Analytics" crumbs
+
 `/analytics`, `/analytics/labor` and `/analytics/operational` now exist (M13 landing pages). The breadcrumb on analytics pages should link "Analytics" to `/analytics` and the group crumb to `/analytics/labor` or `/analytics/operational`.
 
 ### R6-1 (foundation `src/config/nav-config.ts`): menu entries for the new analysis reports
+
 Add these under Reports › Inventory (owner M13):
+
 - `item({ label: "Inventory Aging Report", href: "/reports/inventory-aging", permission: "inventory.total_inventory.view", owner: "M13", aliases: ["aging", "slow movers"] })`
 - `item({ label: "Location Utilization Report", href: "/reports/location-utilization", permission: "settings.locations.view", owner: "M13", aliases: ["capacity", "utilization"] })`
 
 Until then, the Report Hub lists them under an "Inventory Analysis" group (`catalog.ts` `analysisGroup`). That group drops itself once the menu carries the hrefs. The breadcrumb currently falls back to "Report Hub".
 
 ### R6-2 (foundation `src/server/exports/grid-keys.ts` + `providers.ts`): register the export keys
+
 Add these grid keys:
+
 - `["report-inventory-aging", "Inventory Aging Report", "/api/reports/inventory-aging", "inventory.total_inventory.view", "M13", "reports"]`
 - `["report-location-utilization", "Location Utilization Report", "/api/reports/location-utilization", "settings.locations.view", "M13", "reports"]`
 
 Providers: `reportExportProvider(AGING_DEF, listAging)` and `reportExportProvider(UTILIZATION_DEF, listUtilization)`, from `@/server/repositories/reports-analysis` and `@/lib/grid-defs/reports/analysis`. Wire them through `providers/report-inventory-aging.ts` and `providers/report-location-utilization.ts`. Also add both to `EXPORT_SOURCE_PAGES`; M13 can do that part once the keys exist. Until then, Export As Excel on these two grids has no registered provider.
 
 ### R6-3 (foundation schema + scheduler + mailer): scheduled / emailed report subscriptions and shared saved report definitions
+
 Logiwa parity gap. This needs:
+
 - A `report_subscriptions` table: id, user_id, grid_key, query string, cadence (daily/weekly/monthly) plus time and zone, recipients, format, last_run_at, next_run_at, active.
 - A scheduler job that runs the existing export provider for the grid with the subscriber's auth scope and emails or stores the file.
 - Grid saved views that can be marked "shared with role/everyone".
@@ -72,15 +86,19 @@ Logiwa parity gap. This needs:
 When these exist, M13 will build the "Schedule" button on ReportGridPage and a Subscriptions tab in the Report Hub.
 
 ### R6-4 (scheduler owner): configurable inventory snapshot time
+
 Make the 00:02 snapshot time a warehouse setting (for example `warehouses.snapshot_time`) read by the snapshot job. Once it exists, M13 will show the configured time in the Snapshot helper text.
 
 ### R6-5 (foundation DataGrid), repeat of the R5 request: column chooser gutter
+
 The column-settings icon is still an absolute overlay that covers the last visible header (seen on Replenishment and on the new Location Utilization grid). Give it a fixed, non-scrolling gutter column.
 
 ### R6-6 (M03 jobs, `src/components/jobs/list-shell.tsx:65`): legacy octal escape
+
 The critic saw a compile error ("Legacy octal escape is not permitted in strict mode") break `/analytics/labor/associate` on first load. M13 now shows a "taking longer than usual · Retry" notice after 12 s instead of an endless skeleton. The root cause still needs fixing in list-shell.
 
 ### Round 3 (parity loop, 2026-11-10) requests, under "Round 2 requests"
+
 - **RA-R3-3 (foundation, `src/components/grid/use-grid.ts` + `grid-footer.tsx` + `data-grid.tsx`): a busy state for every grid refetch.** The list query keeps the previous page as placeholder data, and `gridProps.loading` is `list.isPending` only, so after a search, filter, view or page change the old rows and the old "Total: N" stay on screen with no mask. M13's `ReportGridPage` now masks its own grids (dimmed body, 2 px progress bar, `aria-busy`, `data-refreshing`), but every other module's grid still shows stale data. Please (1) pass `refreshing` (already in `gridProps`) into the DataGrid body as a dim + progress bar, and (2) render the footer total as `Total: —` while `isPending` (today it prints `Total: 0` under the skeleton). M13 can drop its local mask once that exists.
 - **RA-R3-4 (foundation, repeat of RA-C2-1 / R5-1 / R6-5): `Selected: 0` on non-selectable grids, and the column chooser gutter.** M13 now appends a sticky-right 40 px gutter column (`chooserGutterColumn()` in `report-cells.tsx`) to grids without a row menu, so the floating chooser no longer covers the last visible header or intercepts its sort button. The column shows in the chooser list as a fixed "Column options (fixed)" row. A shared fix (reserve the gutter inside `DataGrid` when `hideToolbar` is set) would remove that row and fix every module's grid. The footer still shows `Selected: 0` when `selectable={false}`.
 - **RA-R3-5 (inbound-receiving, `src/lib/grid-defs/receiving/receiving-history.ts`): a "Received by" filter on Receiving History.** `receivedBy` is a sortable column (`USER_NAME(received_by)`) but not in `RECEIPT_GRID_FIELDS`, so a `f.receivedBy=eq:<name>` URL is rejected as an unknown field. Please add `{ field: "receivedBy", label: "Received by", type: "text" }` (the expression already exists in `receipts.ts` EXPRS). Receiving Performance analytics detects the field at build time (`RECEIVING_HAS_USER_FILTER`) and switches its per-associate drilldowns from the User Performance Report to `/receiving/history?…&f.receivedBy=eq:<name>` with no further M13 change.
@@ -88,6 +106,7 @@ The critic saw a compile error ("Legacy octal escape is not permitted in strict 
 - **RA-R3-6 (inbound-receiving, data note):** `purchase_order_lines.uom_quantity` holds the per-pack ratio (Case = 24, Each = 1), not the line's UOM total. M13's PO Receiving now computes PO UOM = ordered × the ratio from `product_pack_types` (stored ratio only as a fallback), so no backfill is needed. If the column is meant to be the ratio, consider renaming it (`units_per_pack`) or documenting it on the schema, because the name reads as a total.
 
 ### Round 4 (parity loop, 2026-11-10) requests, under "Round 2 requests"
+
 - **RA-R4-1 (foundation, `src/server/exports/grid-keys.ts` + `src/server/exports/providers.ts`): register the two analysis exports. This is R6-2; M13's side is now done.** The provider files exist and are M13-owned: `src/server/exports/providers/report-inventory-aging.ts` and `report-location-utilization.ts`, both exporting `exportProvider` from `reports-export.ts`. `EXPORT_SOURCE_PAGES` already maps both keys. Only these lines are missing:
   - In `grid-keys.ts`, in the `// M13 — reports` block:
     `["report-inventory-aging", "Inventory Aging Report", "/api/reports/inventory-aging", "inventory.total_inventory.view", "M13", "reports"],`
@@ -110,8 +129,8 @@ The critic saw a compile error ("Legacy octal escape is not permitted in strict 
 - **RA-R4-4 (foundation, `src/components/layout/app-shell.tsx` / `FormatProvider`): first paint uses the default 12 h format.** `PreferencesBoundary` renders `FormatProvider` with `undefined` preferences until `/api/me` loads, so SSR and the first client paint show "1:06 AM" and then switch to the user's "01:06" (24 h). M13's `ReportGridPage` now rebuilds its columns when the formatter changes, so every cell repaints once `me` arrives and stays stable across refetches. A shared fix would serve the viewer's preferences in the SSR payload (or hold date cells until `me` has loaded) and remove the single flip on every grid in the app.
 - **RA-R4-5 (foundation `grid-footer.tsx`): hide `Selected: N` when `selectable={false}`.** This is a repeat of RA-R3-4. Pass `selectable` to `GridFooter` and skip the "| Selected" span when it is false. Separately, density is a saved per-user, per-grid preference: the admin's Change Log density "Large" is a stored `user_grid_prefs` row from an earlier critic session, not a different default.
 
-
 ### Round 5 (parity loop, 2026-11-10) requests, under "Round 2 requests"
+
 - **RA-R5-1 (foundation, repeat of RA-R4-1): register `report-order-lines` too.**
   - M13 now exports unregistered report keys through its own `POST /api/reports/exports`, so users are no longer blocked. Registering the keys moves the button back to the footer.
   - Add to `grid-keys.ts`, together with the two RA-R4-1 rows: `["report-order-lines", "Order Line Progress", "/api/reports/order-lines", "fulfillment.shipment_orders.view", "M13", "reports"]`
@@ -134,6 +153,7 @@ The critic saw a compile error ("Legacy octal escape is not permitted in strict 
   - Recommendation: for critic runs, use a quiet `next build && next start` on a separate port with a separate `distDir`. Checks then no longer depend on hot reload while 14 modules are being edited at once.
 
 ### Round 6 (parity loop, 2026-11-10) requests, under "Round 2 requests"
+
 - **RA-R6-1 (scheduler owner, `src/server/scheduler/tasks/snapshot.ts`): call the M13 ledger catch-up on every tick. This replaces RA-R5-2 (a).**
   - M13 now has `backfillMissingSnapshots(db, { now })` in `src/server/repositories/reports-snapshot-backfill.ts`. It rebuilds every missing business day of the last 31 from the inventory ledger: interior gaps, plus trailing days up to today once 00:02 has passed.
   - Each rebuilt run is stamped at 00:02 local time of its night. It never touches a day that already has a run and is idempotent.
@@ -153,10 +173,12 @@ The critic saw a compile error ("Legacy octal escape is not permitted in strict 
   - A user who picks "Today" on `/orders/shipped` after 7 PM Eastern still gets tomorrow's UTC day. Pass `reportZoneOffset(db, auth.viewScope.warehouseIds)` like the M13 report routes do.
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** RA-R2-5 / RA-R4-1 partial (serialized `qm` kept; default flip to Equal not done), RA-R3-1 (viewer offset through the request scope for every `compileFilters` call without an explicit offset), RA-C2-1 / RA-R3-4 / R4-5 / R5-4 / R6-3 (`GridFooter showSelected`; DataGrid passes `selectable`; `exportMode: "async" | "csv" | "none"` as `"auto" | "csv" | "none"`), RA-C2-2 (export toast wording + "Open tasks tray"; `EXPORT_HISTORY_HREF`), RA-C2-3 (chips), RA-C2-4 (callout already done), RA-C2-5 (header label truncate), R5-1 / R6-5 / RA-R3-4 (chooser gutter column inside DataGrid; M13's own gutter column can go), R6-1 / RA-R4-2 (Reports › "Inventory Analysis" column; Order Line Progress in Reports › Orders), R6-2 / RA-R4-1 / RA-R5-1 (`report-inventory-aging`, `report-location-utilization`, `report-order-lines` export keys and providers), RA-R3-3 (busy state for refetches), RA-R5-3 (page-size label), RA-R5-5 (tip inline after the label), RA-R6-1 (scheduler calls `backfillMissingSnapshots` before each snapshot run), RA-R6-2 (`dateBound` converts date-only bounds with the offset), R5-3 (/analytics routes highlight Analytics).
 - **Not done:** RA-R2-1 / RA-R2-2 / RA-R3-2 / RA-C2-6 / RA-C2-7 / RA-R3-5 (module owners), RA-R2-3 stored balances, RA-R4-3 / RA-R5-2 (b)(c) / R6-4 snapshot settings, R6-3 subscriptions, RA-R4-4 SSR preferences, R6-6 (resolved earlier), dev-server items.
 
 ### Blind-judge repair round 1 (2026-11-10): shared edits made, FYI for foundation (under "Round 2 requests")
+
 - **RA-BJ1-1 (foundation, done by M13, additive):**
   - `src/server/files/files.ts`: the `export` purpose now also allows CSV, for scheduled report deliveries.
   - `src/server/scheduler/registry.ts`: registers `reportSchedulesTask` (`src/server/scheduler/tasks/report-schedules.ts`, every 5 min).

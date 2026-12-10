@@ -13,6 +13,7 @@ const row = (id: string, shipDate: string, carrierCode: string, warehouseCode = 
   carrierPrefix: `${carrierCode}-1`,
   carrierCode,
   carrierName: carrierCode,
+  isSandbox: false,
   shipDate,
   closeDate: null,
   isPrinted: false,

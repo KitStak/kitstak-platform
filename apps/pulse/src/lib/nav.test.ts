@@ -9,8 +9,24 @@ const entry = (id: string) => {
 
 describe('navigation', () => {
   it('has eight main items and one More group', () => {
-    expect(NAV.filter((item) => item.group === 'main').map((item) => item.label)).toEqual(['Home', 'Jobs', 'Programs', 'Log work', 'Profit', 'Labor', 'Alerts', 'Reports']);
-    expect(NAV.filter((item) => item.group === 'more').map((item) => item.label)).toEqual(['Target pace', 'Calculator', 'Goals', 'Import and export', 'Settings']);
+    expect(NAV.filter((item) => item.group === 'main').map((item) => item.label)).toEqual([
+      'Home',
+      'Jobs',
+      'Programs',
+      'Log work',
+      'Profit',
+      'Labor',
+      'Alerts',
+      'Reports',
+    ]);
+    expect(NAV.filter((item) => item.group === 'more').map((item) => item.label)).toEqual([
+      'Target pace',
+      'Calculator',
+      'Goals',
+      'Overhead',
+      'Import and export',
+      'Settings',
+    ]);
   });
 
   it('matches paths on a boundary', () => {
@@ -36,8 +52,23 @@ describe('navigation', () => {
   });
 
   it('shows supervisors only the floor pages', () => {
-    expect(navFor('supervisor').map((item) => item.id)).toEqual(['jobs', 'log', 'labor', 'alerts', 'target-pace', 'import']);
-    expect(navFor('supervisor', false, { programs: true }).map((item) => item.id)).toEqual(['jobs', 'programs', 'log', 'labor', 'alerts', 'target-pace', 'import']);
+    expect(navFor('supervisor').map((item) => item.id)).toEqual([
+      'jobs',
+      'log',
+      'labor',
+      'alerts',
+      'target-pace',
+      'import',
+    ]);
+    expect(navFor('supervisor', false, { programs: true }).map((item) => item.id)).toEqual([
+      'jobs',
+      'programs',
+      'log',
+      'labor',
+      'alerts',
+      'target-pace',
+      'import',
+    ]);
     expect(navFor('viewer')).toHaveLength(NAV.length - 1);
     expect(navFor('viewer', true, { programs: true })).toHaveLength(NAV.length);
     expect(navFor('none')).toEqual([]);
@@ -51,12 +82,32 @@ describe('navigation', () => {
   });
 
   it('builds go to shortcuts per role', () => {
-    expect(chordTargets('owner')).toEqual({ h: '/', j: '/jobs', l: '/log', p: '/profit', a: '/alerts', b: '/labor', e: '/reports', t: '/target-pace', c: '/calculator', o: '/goals', i: '/import', s: '/settings' });
+    expect(chordTargets('owner')).toEqual({
+      h: '/',
+      j: '/jobs',
+      l: '/log',
+      p: '/profit',
+      a: '/alerts',
+      b: '/labor',
+      e: '/reports',
+      t: '/target-pace',
+      c: '/calculator',
+      o: '/goals',
+      i: '/import',
+      s: '/settings',
+    });
     expect(chordTargets('owner', true, { programs: true })).toHaveProperty('r', '/programs');
     // Every chord is used once.
     const chords = NAV.map((item) => item.chord).filter(Boolean);
     expect(new Set(chords).size).toBe(chords.length);
-    expect(chordTargets('supervisor')).toEqual({ j: '/jobs', l: '/log', a: '/alerts', b: '/labor', t: '/target-pace', i: '/import' });
+    expect(chordTargets('supervisor')).toEqual({
+      j: '/jobs',
+      l: '/log',
+      a: '/alerts',
+      b: '/labor',
+      t: '/target-pace',
+      i: '/import',
+    });
   });
 
   it('never uses a dash that reads as a pause', () => {

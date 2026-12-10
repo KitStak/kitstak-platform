@@ -15,7 +15,16 @@
  * `formatPercentBp`; never print one kind of number with the other formatter, or the two can
  * be a tenth apart for the same basis points.
  */
-import { type Cents, ZERO, absBig, divRound, fromScaled, priceToScaled, quantityToScaled, toScaled } from './money';
+import {
+  type Cents,
+  ZERO,
+  absBig,
+  divRound,
+  fromScaled,
+  priceToScaled,
+  quantityToScaled,
+  toScaled,
+} from './money';
 
 const HUNDRED = BigInt(100);
 const LOCALE = 'en-US';
@@ -36,10 +45,20 @@ function splitDecimal(text: string): { negative: boolean; whole: string; fractio
 }
 
 function currencySymbol(currency: string): { prefix: string; suffix: string } {
-  const parts = new Intl.NumberFormat(LOCALE, { style: 'currency', currency, maximumFractionDigits: 0 }).formatToParts(1);
+  const parts = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).formatToParts(1);
   const index = parts.findIndex((part) => part.type === 'integer');
-  const prefix = parts.slice(0, index).map((part) => part.value).join('');
-  const suffix = parts.slice(index + 1).map((part) => part.value).join('');
+  const prefix = parts
+    .slice(0, index)
+    .map((part) => part.value)
+    .join('');
+  const suffix = parts
+    .slice(index + 1)
+    .map((part) => part.value)
+    .join('');
   return { prefix, suffix };
 }
 
@@ -120,7 +139,10 @@ function readCents(value: Cents | number | string): bigint | null {
  * Whole cents to money text: 1234567 becomes "$12,346" (or "$12,345.67" with `cents`). Accepts a
  * `bigint`, a safe integer or an integer string. Rounds half away from zero, like `divRound`.
  */
-export function formatCents(cents: Cents | number | string | null | undefined, options: FormatCentsOptions = {}): string {
+export function formatCents(
+  cents: Cents | number | string | null | undefined,
+  options: FormatCentsOptions = {},
+): string {
   const empty = options.empty ?? 'Hidden';
   if (cents === null || cents === undefined) return empty;
   if (typeof cents === 'number' && !Number.isFinite(cents)) return empty;
@@ -131,7 +153,12 @@ export function formatCents(cents: Cents | number | string | null | undefined, o
     const numeric = typeof cents === 'number' ? cents : Number(cents);
     if (!Number.isFinite(numeric)) return empty;
     const digits = options.cents ? 2 : 0;
-    return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(numeric / 100);
+    return new Intl.NumberFormat(LOCALE, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(numeric / 100);
   }
   const negative = exact < ZERO;
   const abs = absBig(exact);
@@ -154,7 +181,10 @@ export function formatCents(cents: Cents | number | string | null | undefined, o
  * Rounds to the tenth with the engine's one rounding rule (`divRound`, half away from zero), so
  * +5 bp is "0.1%" and -5 bp is "-0.1%". A value that rounds to zero prints "0%", never "-0%".
  */
-export function formatMarginBp(bp: number | null | undefined, options: { readonly empty?: string } = {}): string {
+export function formatMarginBp(
+  bp: number | null | undefined,
+  options: { readonly empty?: string } = {},
+): string {
   if (bp === null || bp === undefined || !Number.isFinite(bp)) return options.empty ?? 'No margin yet';
   // A fractional bp rounds half away from zero too, so the sign never changes the result.
   const whole = BigInt(Math.sign(bp) * Math.round(Math.abs(bp)));
@@ -172,7 +202,10 @@ export function formatMarginBp(bp: number | null | undefined, options: { readonl
  * `programHealth` (on track starts at exactly 10000), and 8999 is "89%" next to "Off track".
  * A credit cuts toward zero too: -450 is "-4%".
  */
-export function formatPercentBp(bp: number | bigint | null | undefined, options: { readonly decimals?: 0 | 1; readonly empty?: string } = {}): string {
+export function formatPercentBp(
+  bp: number | bigint | null | undefined,
+  options: { readonly decimals?: 0 | 1; readonly empty?: string } = {},
+): string {
   if (bp === null || bp === undefined) return options.empty ?? 'No number yet';
   if (typeof bp === 'number' && !Number.isFinite(bp)) return options.empty ?? 'No number yet';
   const value = typeof bp === 'bigint' ? bp : BigInt(Math.trunc(bp));
@@ -210,8 +243,12 @@ function trimFraction(fraction: string, keep: number): string {
  * A unit price to text: "1.9500" becomes "$1.95", "1.8525" stays "$1.8525". Shows 2 decimals
  * unless more are needed.
  */
-export function formatUnitPrice(price: string | number | null | undefined, options: { readonly currency?: string; readonly empty?: string } = {}): string {
-  if (price === null || price === undefined || (typeof price === 'string' && price.trim() === '')) return options.empty ?? 'No price';
+export function formatUnitPrice(
+  price: string | number | null | undefined,
+  options: { readonly currency?: string; readonly empty?: string } = {},
+): string {
+  if (price === null || price === undefined || (typeof price === 'string' && price.trim() === ''))
+    return options.empty ?? 'No price';
   if (typeof price === 'number' && !Number.isFinite(price)) return options.empty ?? 'No price';
   const scaled = safeScaled(() => priceToScaled(price));
   if (scaled === null) return options.empty ?? 'No price';
@@ -221,8 +258,12 @@ export function formatUnitPrice(price: string | number | null | undefined, optio
 }
 
 /** A quantity to text: "1200.000" becomes "1,200", "12.500" becomes "12.5". */
-export function formatQty(qty: string | number | bigint | null | undefined, options: { readonly empty?: string } = {}): string {
-  if (qty === null || qty === undefined || (typeof qty === 'string' && qty.trim() === '')) return options.empty ?? '0';
+export function formatQty(
+  qty: string | number | bigint | null | undefined,
+  options: { readonly empty?: string } = {},
+): string {
+  if (qty === null || qty === undefined || (typeof qty === 'string' && qty.trim() === ''))
+    return options.empty ?? '0';
   if (typeof qty === 'number' && !Number.isFinite(qty)) return options.empty ?? '0';
   const scaled = safeScaled(() => quantityToScaled(typeof qty === 'bigint' ? qty.toString() : qty));
   if (scaled === null) return options.empty ?? '0';
@@ -232,15 +273,22 @@ export function formatQty(qty: string | number | bigint | null | undefined, opti
 }
 
 /** A count with its unit word: "1 kit", "1,200 kits", "2.5 kits". Text that is not a number counts as 0. */
-export function unitLabel(n: string | number | bigint, unit: { readonly singular: string; readonly plural: string }): string {
+export function unitLabel(
+  n: string | number | bigint,
+  unit: { readonly singular: string; readonly plural: string },
+): string {
   const scaled = safeScaled(() => quantityToScaled(typeof n === 'bigint' ? n.toString() : n)) ?? ZERO;
   const one = BigInt(1000);
   return `${formatQty(fromScaled(scaled, 3))} ${scaled === one || scaled === -one ? unit.singular : unit.plural}`;
 }
 
 /** Hours to text: "1.58" becomes "1.58 h", "2.00" becomes "2 h". */
-export function formatHours(hours: string | number | null | undefined, options: { readonly empty?: string } = {}): string {
-  if (hours === null || hours === undefined || (typeof hours === 'string' && hours.trim() === '')) return options.empty ?? '0 h';
+export function formatHours(
+  hours: string | number | null | undefined,
+  options: { readonly empty?: string } = {},
+): string {
+  if (hours === null || hours === undefined || (typeof hours === 'string' && hours.trim() === ''))
+    return options.empty ?? '0 h';
   if (typeof hours === 'number' && !Number.isFinite(hours)) return options.empty ?? '0 h';
   const scaled = safeScaled(() => toScaled(hours, 2));
   if (scaled === null) return options.empty ?? '0 h';

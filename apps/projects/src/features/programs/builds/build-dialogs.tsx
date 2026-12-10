@@ -11,7 +11,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { addDays, isWorkDay, quantityToScaled, shortDate } from '@kitstak/programs-engine';
-import { Button, Checkbox, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Textarea, cn } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  IsoDatePicker,
+  Textarea,
+  cn,
+} from '@/components/ui';
 import type { IsoDate, RunDTO } from '@/lib/program-types';
 import type { TaskSummary } from '@/lib/types';
 import { useCurrentProgram } from '../program-context';
@@ -48,14 +62,24 @@ export function openBuildDialog(dialog: BuildDialog): void {
 const RATE_RE = /^\$?\s*(\d{1,6})(\.\d{1,4})?$/;
 
 /** Next `count` days after `from` with their work day flag (for Copy run to). */
-function nextDays(from: IsoDate, count: number, workingDays: readonly number[] | null): { date: IsoDate; work: boolean }[] {
+function nextDays(
+  from: IsoDate,
+  count: number,
+  workingDays: readonly number[] | null,
+): { date: IsoDate; work: boolean }[] {
   return Array.from({ length: count }, (_, index) => {
     const date = addDays(from, index + 1);
     return { date, work: isWorkDay(date, workingDays ?? undefined) };
   });
 }
 
-function PlannedDialog({ builds, onDone }: { readonly builds: readonly TaskSummary[]; readonly onDone: () => void }) {
+function PlannedDialog({
+  builds,
+  onDone,
+}: {
+  readonly builds: readonly TaskSummary[];
+  readonly onDone: () => void;
+}) {
   const { key, unit } = useCurrentProgram();
   const actions = useBuildActions(key);
   const first = buildOf(builds[0]!);
@@ -73,11 +97,28 @@ function PlannedDialog({ builds, onDone }: { readonly builds: readonly TaskSumma
   };
   return (
     <>
-      <DialogHeader title="Set planned qty" description={builds.length === 1 ? `${builds[0]!.key} · ${first?.variantName ?? builds[0]!.title}` : `${builds.length} builds get the same planned qty.`} />
+      <DialogHeader
+        title="Set planned qty"
+        description={
+          builds.length === 1
+            ? `${builds[0]!.key} · ${first?.variantName ?? builds[0]!.title}`
+            : `${builds.length} builds get the same planned qty.`
+        }
+      />
       <DialogBody>
         <Field label={`Planned ${unit.plural}`} error={error}>
           {({ inputId, describedBy, invalid }) => (
-            <Input id={inputId} aria-describedby={describedBy} invalid={invalid} autoFocus inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void save()} data-testid="planned-input" />
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              autoFocus
+              inputMode="decimal"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && void save()}
+              data-testid="planned-input"
+            />
           )}
         </Field>
       </DialogBody>
@@ -97,7 +138,9 @@ function RateDialog({ build: task, onDone }: { readonly build: TaskSummary; read
   const { key, unit } = useCurrentProgram();
   const actions = useBuildActions(key);
   const build = buildOf(task);
-  const [value, setValue] = useState(build?.rateOverride ? build.rateOverride.replace(/0+$/, '').replace(/\.$/, '') : '');
+  const [value, setValue] = useState(
+    build?.rateOverride ? build.rateOverride.replace(/0+$/, '').replace(/\.$/, '') : '',
+  );
   const [reason, setReason] = useState(build?.rateOverrideReason ?? '');
   const [busy, setBusy] = useState(false);
   const clearing = value.trim() === '';
@@ -107,22 +150,54 @@ function RateDialog({ build: task, onDone }: { readonly build: TaskSummary; read
   const save = async () => {
     if (error || (!clearing && !reason.trim())) return;
     setBusy(true);
-    const ok = await actions.update(task, { rateOverride: clearing ? null : amount, rateOverrideReason: clearing ? null : reason.trim() }, clearing ? `${task.key} uses the price card again` : `${task.key} now earns $${amount} a ${unit.singular}`);
+    const ok = await actions.update(
+      task,
+      { rateOverride: clearing ? null : amount, rateOverrideReason: clearing ? null : reason.trim() },
+      clearing
+        ? `${task.key} uses the price card again`
+        : `${task.key} now earns $${amount} a ${unit.singular}`,
+    );
     setBusy(false);
     if (ok) onDone();
   };
   return (
     <>
-      <DialogHeader title="Set build rate" description={`A rate on ${task.key} beats the price card for its open days. Locked days keep their price.`} />
+      <DialogHeader
+        title="Set build rate"
+        description={`A rate on ${task.key} beats the price card for its open days. Locked days keep their price.`}
+      />
       <DialogBody className="flex flex-col gap-4">
-        <Field label={`Rate per ${unit.singular}`} error={error} hint="Leave it empty to use the price card again.">
+        <Field
+          label={`Rate per ${unit.singular}`}
+          error={error}
+          hint="Leave it empty to use the price card again."
+        >
           {({ inputId, describedBy, invalid }) => (
-            <Input id={inputId} aria-describedby={describedBy} invalid={invalid} autoFocus inputMode="decimal" leadingIcon={<span className="text-sm text-fg-muted">$</span>} value={value} onChange={(event) => setValue(event.target.value)} data-testid="rate-input" />
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              autoFocus
+              inputMode="decimal"
+              leadingIcon={<span className="text-sm text-fg-muted">$</span>}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              data-testid="rate-input"
+            />
           )}
         </Field>
         {!clearing ? (
           <Field label="Reason" required hint="Shown in the activity and on the build.">
-            {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} data-testid="rate-reason" />}
+            {({ inputId, describedBy }) => (
+              <Textarea
+                id={inputId}
+                aria-describedby={describedBy}
+                rows={2}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                data-testid="rate-reason"
+              />
+            )}
           </Field>
         ) : null}
       </DialogBody>
@@ -130,7 +205,11 @@ function RateDialog({ build: task, onDone }: { readonly build: TaskSummary; read
         <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button onClick={() => void save()} loading={busy} disabled={Boolean(error) || (!clearing && !reason.trim())}>
+        <Button
+          onClick={() => void save()}
+          loading={busy}
+          disabled={Boolean(error) || (!clearing && !reason.trim())}
+        >
           {clearing ? 'Use card rate' : 'Set rate'}
         </Button>
       </DialogFooter>
@@ -138,7 +217,21 @@ function RateDialog({ build: task, onDone }: { readonly build: TaskSummary; read
   );
 }
 
-function DayDialog({ title, description, initial, onSave, onDone, busyLabel }: { readonly title: string; readonly description: string; readonly initial: IsoDate; readonly onSave: (date: IsoDate) => Promise<boolean>; readonly onDone: () => void; readonly busyLabel: string }) {
+function DayDialog({
+  title,
+  description,
+  initial,
+  onSave,
+  onDone,
+  busyLabel,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly initial: IsoDate;
+  readonly onSave: (date: IsoDate) => Promise<boolean>;
+  readonly onDone: () => void;
+  readonly busyLabel: string;
+}) {
   const { program } = useCurrentProgram();
   const [date, setDate] = useState<IsoDate | null>(initial);
   const [busy, setBusy] = useState(false);
@@ -155,7 +248,10 @@ function DayDialog({ title, description, initial, onSave, onDone, busyLabel }: {
     <>
       <DialogHeader title={title} description={description} />
       <DialogBody>
-        <Field label="Day" error={locked && lockedThrough ? `Days through ${shortDate(lockedThrough)} are closed.` : null}>
+        <Field
+          label="Day"
+          error={locked && lockedThrough ? `Days through ${shortDate(lockedThrough)} are closed.` : null}
+        >
           {({ inputId }) => <IsoDatePicker id={inputId} value={date} onChange={setDate} />}
         </Field>
       </DialogBody>
@@ -175,10 +271,21 @@ function CopyRunDialog({ run, onDone }: { readonly run: RunDTO; readonly onDone:
   const { key, program, today } = useCurrentProgram();
   const actions = useBuildActions(key);
   const start = run.date > today ? run.date : today;
-  const days = useMemo(() => nextDays(start, 14, program.calendar.workingDays), [program.calendar.workingDays, start]);
-  const [picked, setPicked] = useState<IsoDate[]>(() => days.filter((day) => day.work).slice(0, 1).map((day) => day.date));
+  const days = useMemo(
+    () => nextDays(start, 14, program.calendar.workingDays),
+    [program.calendar.workingDays, start],
+  );
+  const [picked, setPicked] = useState<IsoDate[]>(() =>
+    days
+      .filter((day) => day.work)
+      .slice(0, 1)
+      .map((day) => day.date),
+  );
   const [busy, setBusy] = useState(false);
-  const toggle = (date: IsoDate) => setPicked((list) => (list.includes(date) ? list.filter((entry) => entry !== date) : [...list, date].sort()));
+  const toggle = (date: IsoDate) =>
+    setPicked((list) =>
+      list.includes(date) ? list.filter((entry) => entry !== date) : [...list, date].sort(),
+    );
   const save = async () => {
     setBusy(true);
     const ok = await actions.copyRun(run.id, picked);
@@ -187,10 +294,24 @@ function CopyRunDialog({ run, onDone }: { readonly run: RunDTO; readonly onDone:
   };
   return (
     <>
-      <DialogHeader title="Copy run to" description={`Makes the same ${run.builds} builds with the same planned qty on each day you pick.`} />
+      <DialogHeader
+        title="Copy run to"
+        description={`Makes the same ${run.builds} builds with the same planned qty on each day you pick.`}
+      />
       <DialogBody>
         <div className="mb-2 flex gap-2">
-          <Button size="xs" variant="secondary" onClick={() => setPicked(days.filter((day) => day.work).slice(0, 5).map((day) => day.date))}>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() =>
+              setPicked(
+                days
+                  .filter((day) => day.work)
+                  .slice(0, 5)
+                  .map((day) => day.date),
+              )
+            }
+          >
             Next 5 work days
           </Button>
           <Button size="xs" variant="ghost" onClick={() => setPicked([])}>
@@ -200,8 +321,18 @@ function CopyRunDialog({ run, onDone }: { readonly run: RunDTO; readonly onDone:
         <ul className="grid grid-cols-2 gap-1 sm:grid-cols-2" aria-label="Days to copy to">
           {days.map((day) => (
             <li key={day.date}>
-              <label className={cn('flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border-subtle px-2.5 text-sm hover:bg-hover', picked.includes(day.date) && 'border-primary bg-primary-subtle')}>
-                <Checkbox size="sm" checked={picked.includes(day.date)} onCheckedChange={() => toggle(day.date)} aria-label={dayLabel(day.date)} />
+              <label
+                className={cn(
+                  'flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border-subtle px-2.5 text-sm hover:bg-hover',
+                  picked.includes(day.date) && 'border-primary bg-primary-subtle',
+                )}
+              >
+                <Checkbox
+                  size="sm"
+                  checked={picked.includes(day.date)}
+                  onCheckedChange={() => toggle(day.date)}
+                  aria-label={dayLabel(day.date)}
+                />
                 <span className="text-fg">{dayLabel(day.date)}</span>
                 {!day.work ? <span className="ml-auto text-2xs text-fg-muted">Day off</span> : null}
               </label>
@@ -210,7 +341,11 @@ function CopyRunDialog({ run, onDone }: { readonly run: RunDTO; readonly onDone:
         </ul>
       </DialogBody>
       <DialogFooter>
-        <span className="mr-auto text-xs text-fg-muted tabular-nums">{picked.length ? `${picked.length} ${picked.length === 1 ? 'day' : 'days'} · ${picked.length * run.builds} builds` : 'Pick at least one day'}</span>
+        <span className="mr-auto text-xs text-fg-muted tabular-nums">
+          {picked.length
+            ? `${picked.length} ${picked.length === 1 ? 'day' : 'days'} · ${picked.length * run.builds} builds`
+            : 'Pick at least one day'}
+        </span>
         <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
@@ -258,7 +393,11 @@ export function BuildDialogsHost() {
         {dialog?.kind === 'rate' ? <RateDialog build={dialog.build} onDone={close} /> : null}
         {dialog?.kind === 'day' ? (
           <DayDialog
-            title={dialog.builds.length === 1 ? `Move ${dialog.builds[0]!.key} to a day` : `Move ${dialog.builds.length} builds to a day`}
+            title={
+              dialog.builds.length === 1
+                ? `Move ${dialog.builds[0]!.key} to a day`
+                : `Move ${dialog.builds.length} builds to a day`
+            }
             description="Output already logged stays on its own day."
             initial={buildOf(dialog.builds[0]!)?.buildDate ?? dialog.builds[0]!.dueDate ?? ''}
             busyLabel="Move"

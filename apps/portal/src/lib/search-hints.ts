@@ -17,7 +17,14 @@ export interface SearchHintNames {
  * For a team with no names yet, and to round out the list. Each is part of a page title or keyword in
  * lib/search/pages.ts (a test holds that), so typing one finds the page for a person who can open it.
  */
-export const GENERAL_HINTS: readonly string[] = ['Invoices', 'Work orders', 'Inventory', 'Schedule', 'My work', 'Your account'];
+export const GENERAL_HINTS: readonly string[] = [
+  'Invoices',
+  'Work orders',
+  'Inventory',
+  'Schedule',
+  'My work',
+  'Your account',
+];
 
 /** How many hints one visit rotates through. */
 export const HINT_COUNT = 8;
@@ -53,7 +60,10 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
  * The hints for one visit, in the order they show: a few customer names and general examples, mixed.
  * `random` is a number in [0, 1) (Math.random by default), so a test can choose what it gets.
  */
-export function buildSearchHints(names: SearchHintNames, random: () => number = Math.random): readonly string[] {
+export function buildSearchHints(
+  names: SearchHintNames,
+  random: () => number = Math.random,
+): readonly string[] {
   const named = shuffled(usable(names.customers), random).slice(0, MAX_NAMED_HINTS);
   const taken = new Set(named.map((name) => name.toLowerCase()));
   const general = shuffled(GENERAL_HINTS, random)

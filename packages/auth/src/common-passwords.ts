@@ -82,4 +82,6 @@ const LIST =
   'sunday ';
 
 /** The deny list as a set. Built once per process. */
-export const COMMON_PASSWORDS: ReadonlySet<string> = new Set(LIST.split(' ').filter((word) => word.length > 0));
+export const COMMON_PASSWORDS: ReadonlySet<string> = new Set(
+  LIST.split(' ').filter((word) => word.length > 0),
+);

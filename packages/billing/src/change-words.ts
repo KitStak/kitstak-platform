@@ -16,6 +16,7 @@ import {
   CATALOG,
   formatMoney,
   isBundle,
+  isBundledLine,
   type PlanSelection,
   PRODUCT_IDS,
   type ProductId,
@@ -109,13 +110,15 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   const added = PRODUCT_IDS.filter((id) => after.products.includes(id) && !before.products.includes(id));
   const bundleBefore = isBundle(before.products);
   const bundleAfter = isBundle(after.products);
-  const kept = PRODUCT_IDS.filter((id) => before.products.includes(id) && after.products.includes(id)).map((product) => ({
-    product,
-    name: CATALOG.products[product].shortName,
-    oldUnitCents: unitCents(product, before.interval, bundleBefore),
-    newUnitCents: unitCents(product, after.interval, bundleAfter),
-    sameQuantity: quantityFor(product, before) === quantityFor(product, after),
-  }));
+  const kept = PRODUCT_IDS.filter((id) => before.products.includes(id) && after.products.includes(id)).map(
+    (product) => ({
+      product,
+      name: CATALOG.products[product].shortName,
+      oldUnitCents: unitCents(product, before.interval, isBundledLine(product, before)),
+      newUnitCents: unitCents(product, after.interval, isBundledLine(product, after)),
+      sameQuantity: quantityFor(product, before) === quantityFor(product, after),
+    }),
+  );
   const bundleEnds = bundleBefore && !bundleAfter;
   const bundleStarts = !bundleBefore && bundleAfter;
   const changed = kept.filter((app) => app.oldUnitCents !== app.newUnitCents);
@@ -132,7 +135,12 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
 /** '$29 per user', '$279.20 per warehouse', '$4 per person', '$23.20 per month' for a flat price. */
 function unitPriceWords(product: ProductId, interval: BillingInterval, cents: number): string {
   const pricing = CATALOG.products[product];
-  const each = pricing.quantityFrom === 'flat' ? (interval === 'yearly' ? 'per year' : 'per month') : `per ${pricing.unit}`;
+  const each =
+    pricing.quantityFrom === 'flat'
+      ? interval === 'yearly'
+        ? 'per year'
+        : 'per month'
+      : `per ${pricing.unit}`;
   return `${formatMoney(cents, { trimZeroCents: true })} ${each}`;
 }
 
@@ -166,7 +174,8 @@ export function bundleChangeNote(input: {
   if (diff.bundleEnds && diff.removed.length > 0) {
     const names = productListLabel(diff.removed);
     const parts = [`Removing ${names} ends your ${percent}% bundle discount.`];
-    if (diff.repriced) parts.push(`Your ${diff.repriced.name} goes ${repriceWords(diff.repriced, after.interval)}.`);
+    if (diff.repriced)
+      parts.push(`Your ${diff.repriced.name} goes ${repriceWords(diff.repriced, after.interval)}.`);
     parts.push(totals);
     // The part nobody expects: taking an app off can raise the bill.
     if (input.afterRecurringCents > input.beforeRecurringCents) parts.push(`Keeping ${names} costs less.`);
@@ -175,7 +184,8 @@ export function bundleChangeNote(input: {
   if (diff.bundleStarts && diff.added.length > 0) {
     const names = productListLabel(diff.added);
     const parts = [`Adding ${names} starts your ${percent}% bundle discount.`];
-    if (diff.repriced) parts.push(`Your ${diff.repriced.name} goes ${repriceWords(diff.repriced, after.interval)}.`);
+    if (diff.repriced)
+      parts.push(`Your ${diff.repriced.name} goes ${repriceWords(diff.repriced, after.interval)}.`);
     if (input.afterRecurringCents < input.beforeRecurringCents) parts.push(totals);
     return { text: parts.join(' '), tone: 'info' };
   }
@@ -216,7 +226,8 @@ function givenBackWords(input: ChangeWordsInput, diff: PlanDiff): string | null 
   if (!before || !after || input.daysLeft === null) return null;
   if (diff.added.length === 0 || diff.removed.length > 0) return null;
   if (diff.kept.some((app) => app.oldUnitCents !== app.newUnitCents)) return null;
-  const keeps = (source: 'seats' | 'warehouses' | 'people') => diff.kept.some((app) => CATALOG.products[app.product].quantityFrom === source);
+  const keeps = (source: 'seats' | 'warehouses' | 'people') =>
+    diff.kept.some((app) => CATALOG.products[app.product].quantityFrom === source);
   const seats = keeps('seats') ? before.seats - after.seats : 0;
   const warehouses = keeps('warehouses') ? before.warehouses - after.warehouses : 0;
   const people = keeps('people') ? before.people - after.people : 0;
@@ -230,24 +241,39 @@ function givenBackWords(input: ChangeWordsInput, diff: PlanDiff): string | null 
     warehouses > 0 ? plural(warehouses, 'warehouse', 'warehouses') : null,
     people > 0 ? plural(people, 'person', 'people') : null,
   ].filter((part): part is string => part !== null);
-  const what = given.length <= 2 ? given.join(' and ') : `${given.slice(0, -1).join(', ')} and ${given[given.length - 1]}`;
+  const what =
+    given.length <= 2
+      ? given.join(' and ')
+      : `${given.slice(0, -1).join(', ')} and ${given[given.length - 1]}`;
   return `${formatMoney(back)} back for ${what}. ${formatMoney(split.addedPart)} for ${productListLabel(diff.added)}. Both are for the ${plural(input.daysLeft, 'full day', 'full days')} left.`;
 }
 
-function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<ChangeWords, 'dueTodayNote' | 'creditNote'> {
+function plainWords(
+  input: ChangeWordsInput,
+  diff: PlanDiff | null,
+): Pick<ChangeWords, 'dueTodayNote' | 'creditNote'> {
   const money = formatMoney;
   // What the lines say, in three sums. The line "credit you already had" is not a proration line and
   // is not counted here; it is `creditAppliedCents`.
-  const unused = -input.lines.filter((line) => line.proration && line.amountCents < 0).reduce((sum, line) => sum + line.amountCents, 0);
-  const part = input.lines.filter((line) => line.proration && line.amountCents > 0).reduce((sum, line) => sum + line.amountCents, 0);
-  const full = input.lines.filter((line) => !line.proration && line.amountCents > 0).reduce((sum, line) => sum + line.amountCents, 0);
+  const unused = -input.lines
+    .filter((line) => line.proration && line.amountCents < 0)
+    .reduce((sum, line) => sum + line.amountCents, 0);
+  const part = input.lines
+    .filter((line) => line.proration && line.amountCents > 0)
+    .reduce((sum, line) => sum + line.amountCents, 0);
+  const full = input.lines
+    .filter((line) => !line.proration && line.amountCents > 0)
+    .reduce((sum, line) => sum + line.amountCents, 0);
   const tax = Math.max(0, input.taxCents);
   const net = full + part - unused + tax;
   const days = input.daysLeft;
   const intervalChanged = input.fromInterval !== input.toInterval;
   const nextPeriod = input.toInterval === 'yearly' ? 'year' : 'month';
 
-  const chargeDays = days !== null && days > 0 ? `the ${plural(days, 'day', 'days')} left in this period` : 'the time left in this period';
+  const chargeDays =
+    days !== null && days > 0
+      ? `the ${plural(days, 'day', 'days')} left in this period`
+      : 'the time left in this period';
   const fullDays = days !== null ? `the ${plural(days, 'full day', 'full days')} left` : 'the time left';
   const taxPart = tax > 0 ? ` Plus ${money(tax)} sales tax.` : '';
   const fromCredit = (cents: number): string => (cents > 0 ? ` Less ${money(cents)} from your credit.` : '');
@@ -256,7 +282,10 @@ function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<Change
   if (input.dueTodayCents === 0 && input.creditCents === 0 && input.creditAppliedCents === 0) {
     // A decrease with less than one full day left gives no credit. Say why, so 0 is not a surprise.
     if (input.direction === 'credit' && days === 0 && !intervalChanged) {
-      return { dueTodayNote: `${NOTHING} Less than one full day is left in this period, so there is no credit.`, creditNote: null };
+      return {
+        dueTodayNote: `${NOTHING} Less than one full day is left in this period, so there is no credit.`,
+        creditNote: null,
+      };
     }
     return { dueTodayNote: NOTHING, creditNote: null };
   }
@@ -269,7 +298,10 @@ function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<Change
     } else if (!intervalChanged && part > 0 && unused - part === input.creditCents) {
       // "What you add" is only said when an app really was added and nothing else changed price
       // (review round 3). Otherwise the amount is the same days at the new prices.
-      const onlyAdds = diff === null || (diff.added.length > 0 && diff.kept.every((app) => app.oldUnitCents === app.newUnitCents && app.sameQuantity));
+      const onlyAdds =
+        diff === null ||
+        (diff.added.length > 0 &&
+          diff.kept.every((app) => app.oldUnitCents === app.newUnitCents && app.sameQuantity));
       // Seats, warehouses or people given back while an app is added, at prices that stay as they are: each
       // amount is named for what it is (review round 5: "$44.85 back for 2 seats. $22.43 for Pulse.").
       const given = diff !== null ? givenBackWords(input, diff) : null;
@@ -302,8 +334,12 @@ function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<Change
 
   if (intervalChanged) {
     // A new period starts today and is paid in full. The unused part of the old one comes off.
-    const back = unused > 0 ? ` Less ${money(unused)} for ${fullDays} on your ${planName(input.fromInterval)}.` : '';
-    const extra = part > 0 ? ` Plus ${money(part)} for ${diff !== null && diff.added.length === 0 ? 'the change' : 'what you add'}.` : '';
+    const back =
+      unused > 0 ? ` Less ${money(unused)} for ${fullDays} on your ${planName(input.fromInterval)}.` : '';
+    const extra =
+      part > 0
+        ? ` Plus ${money(part)} for ${diff !== null && diff.added.length === 0 ? 'the change' : 'what you add'}.`
+        : '';
     return {
       dueTodayNote: `${money(full)} for the next ${nextPeriod}.${extra}${back}${taxPart}${fromCredit(input.creditAppliedCents)}`,
       creditNote: null,
@@ -324,9 +360,19 @@ function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<Change
 
   // Something was added and something was taken off in one change (an app swapped, a bundle price).
   // "What you take off" is only said when an app really came off and nothing that stays changed price.
-  const onlySwap = diff === null || (diff.removed.length > 0 && diff.kept.every((app) => app.oldUnitCents === app.newUnitCents && app.sameQuantity));
-  const back = unused > 0 ? (onlySwap ? ` Less ${money(unused)} for what you take off.` : ` Less ${money(unused)} for the same days at your old prices.`) : '';
-  const lead = onlySwap ? `${money(part)} for ${chargeDays}.` : `${money(part)} for ${chargeDays} at your new prices.`;
+  const onlySwap =
+    diff === null ||
+    (diff.removed.length > 0 &&
+      diff.kept.every((app) => app.oldUnitCents === app.newUnitCents && app.sameQuantity));
+  const back =
+    unused > 0
+      ? onlySwap
+        ? ` Less ${money(unused)} for what you take off.`
+        : ` Less ${money(unused)} for the same days at your old prices.`
+      : '';
+  const lead = onlySwap
+    ? `${money(part)} for ${chargeDays}.`
+    : `${money(part)} for ${chargeDays} at your new prices.`;
   return {
     dueTodayNote: `${lead}${back}${taxPart}${fromCredit(input.creditAppliedCents)}`,
     creditNote: null,
@@ -344,7 +390,10 @@ export function changeWords(input: ChangeWordsInput): ChangeWords {
   const diff = input.before && input.after ? planDiff(input.before, input.after) : null;
   const plain = plainWords(input, diff);
   const note =
-    input.before && input.after && input.beforeRecurringCents !== undefined && input.afterRecurringCents !== undefined
+    input.before &&
+    input.after &&
+    input.beforeRecurringCents !== undefined &&
+    input.afterRecurringCents !== undefined
       ? bundleChangeNote({
           before: input.before,
           after: input.after,
@@ -362,15 +411,25 @@ export function changeWords(input: ChangeWordsInput): ChangeWords {
   const days = input.daysLeft;
   // The bundle sentences are for the plain case: same billing period, one app that stays with the
   // same count, and prorated lines that each name their app.
-  if (!diff || !app || !app.sameQuantity || !input.after || days === null || input.fromInterval !== input.toInterval) return out(plain);
+  if (
+    !diff ||
+    !app ||
+    !app.sameQuantity ||
+    !input.after ||
+    days === null ||
+    input.fromInterval !== input.toInterval
+  )
+    return out(plain);
   const split = splitByApp(input.lines, diff);
   if (!split) return out(plain);
   if (input.lines.some((line) => !line.proration && line.amountCents > 0)) return out(plain);
 
   const tax = Math.max(0, input.taxCents);
   const taxPart = tax > 0 ? ` Plus ${money(tax)} sales tax.` : '';
-  const fromCredit = input.creditAppliedCents > 0 ? ` Less ${money(input.creditAppliedCents)} from your credit.` : '';
-  const chargeDays = days > 0 ? `the ${plural(days, 'day', 'days')} left in this period` : 'the time left in this period';
+  const fromCredit =
+    input.creditAppliedCents > 0 ? ` Less ${money(input.creditAppliedCents)} from your credit.` : '';
+  const chargeDays =
+    days > 0 ? `the ${plural(days, 'day', 'days')} left in this period` : 'the time left in this period';
   const fullDays = `the ${plural(days, 'full day', 'full days')} left`;
   const need = `the bundle discount needs ${CATALOG.bundleMinProducts} apps`;
   const price = repriceWords(app, input.after.interval);
@@ -386,7 +445,11 @@ export function changeWords(input: ChangeWordsInput): ChangeWords {
         creditNote: `That is ${money(back)} back for ${names}, for ${fullDays}. Your ${app.name} goes ${price}, because ${need}. That takes ${money(more)} off the credit. ${STARTED_DAY_RULE}`,
       });
     }
-    if (input.creditCents === 0 && more - back + tax - input.creditAppliedCents === input.dueTodayCents && more - back + tax > 0) {
+    if (
+      input.creditCents === 0 &&
+      more - back + tax - input.creditAppliedCents === input.dueTodayCents &&
+      more - back + tax > 0
+    ) {
       return out({
         dueTodayNote: `Your ${app.name} goes ${price}, because ${need}. For ${chargeDays} that is ${money(more)} more. Less ${money(back)} back for ${names}.${taxPart}${fromCredit}`,
         creditNote: null,
@@ -406,7 +469,11 @@ export function changeWords(input: ChangeWordsInput): ChangeWords {
         creditNote: `Your ${app.name} goes ${price} with the bundle discount. That is ${money(saved)} back for ${fullDays}, less ${money(cost)} for ${names}. ${STARTED_DAY_RULE}`,
       });
     }
-    if (input.creditCents === 0 && cost - saved + tax - input.creditAppliedCents === input.dueTodayCents && cost - saved + tax > 0) {
+    if (
+      input.creditCents === 0 &&
+      cost - saved + tax - input.creditAppliedCents === input.dueTodayCents &&
+      cost - saved + tax > 0
+    ) {
       return out({
         dueTodayNote: `${money(cost)} for ${names} for ${chargeDays}. Less ${money(saved)}, because your ${app.name} goes ${price} with the bundle discount.${taxPart}${fromCredit}`,
         creditNote: null,

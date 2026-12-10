@@ -28,13 +28,13 @@ A price card has dated versions, such as v1 and v2. Each version is **Draft**, *
 
 ### Lines on a version
 
-| Line | How it charges |
-| --- | --- |
-| Per unit (named for the program's unit, such as **Per kit**) | For each unit built, at the variant rate or the card rate |
-| **Per batch** | Once each time a build is marked done |
-| **Per hour** | For billable time logged on the program. **Count all time** counts all of it |
-| **Monthly fee** | A fixed fee each month. **Charge part of it in a partial month** and **Charge while paused** are on to start |
-| **Monthly minimum** | If work charges are lower, a minimum top up brings the month up to it after the month ends |
+| Line                                                         | How it charges                                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Per unit (named for the program's unit, such as **Per kit**) | For each unit built, at the variant rate or the card rate                                                    |
+| **Per batch**                                                | Once each time a build is marked done                                                                        |
+| **Per hour**                                                 | For billable time logged on the program. **Count all time** counts all of it                                 |
+| **Monthly fee**                                              | A fixed fee each month. **Charge part of it in a partial month** and **Charge while paused** are on to start |
+| **Monthly minimum**                                          | If work charges are lower, a minimum top up brings the month up to it after the month ends                   |
 
 Setup fees are charged once on their date. New price versions never charge them again. **Rates by attribute** set or add to the rate of every variant with one value.
 
@@ -59,26 +59,26 @@ A schedule makes builds ahead of time on the days you pick. Each day it makes is
 
 Each schedule shows its **Next runs**. Its menu has:
 
-| Item | What it does |
-| --- | --- |
-| **Edit** | Changes it. Turn on **Also update builds already made after today that have no output** to update those too |
-| **Pause** and **Resume** | Pause makes no new builds until you resume |
-| **Skip a date** | No builds are made that day. Builds already made for it with no output are cancelled |
-| **Run now** | Makes its builds for the lead window now |
-| **End** | Stops after a date you pick. Builds already made stay |
-| **Delete** | The schedule goes away. Builds it made stay, with their output and money. This can't be undone |
+| Item                     | What it does                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Edit**                 | Changes it. Turn on **Also update builds already made after today that have no output** to update those too |
+| **Pause** and **Resume** | Pause makes no new builds until you resume                                                                  |
+| **Skip a date**          | No builds are made that day. Builds already made for it with no output are cancelled                        |
+| **Run now**              | Makes its builds for the lead window now                                                                    |
+| **End**                  | Stops after a date you pick. Builds already made stay                                                       |
+| **Delete**               | The schedule goes away. Builds it made stay, with their output and money. This can't be undone              |
 
 ## Settings
 
-| Section | What it holds |
-| --- | --- |
-| **General** | Name, look, owner, who can open it (**Everyone in the workspace** or **Only people added**), status, dates, and health: **Auto** or set by hand |
-| **Units and calendar** | What a build counts, the program's time zone, work days and how builds behave |
-| **Money** | Targets, who sees money (**Owners only**, **Editors and owners** or **Everyone in the program**) and how hours count (**Billable time** or **All time**) |
-| **Month close** | Closed months and the close checklist |
-| **People** | Members and roles |
-| **Pulse check** | Whether the program and its Pulse job match, for owners, when a job is linked |
-| **Danger zone** | **Archive** hides the program and keeps everything. **Delete** removes it, only when no month is closed, and you type the key to confirm |
+| Section                | What it holds                                                                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **General**            | Name, look, owner, who can open it (**Everyone in the workspace** or **Only people added**), status, dates, and health: **Auto** or set by hand          |
+| **Units and calendar** | What a build counts, the program's time zone, work days and how builds behave                                                                            |
+| **Money**              | Targets, who sees money (**Owners only**, **Editors and owners** or **Everyone in the program**) and how hours count (**Billable time** or **All time**) |
+| **Month close**        | Closed months and the close checklist                                                                                                                    |
+| **People**             | Members and roles                                                                                                                                        |
+| **Pulse check**        | Whether the program and its Pulse job match, for owners, when a job is linked                                                                            |
+| **Danger zone**        | **Archive** hides the program and keeps everything. **Delete** removes it, only when no month is closed, and you type the key to confirm                 |
 
 The key can't change while a Pulse job is linked.
 

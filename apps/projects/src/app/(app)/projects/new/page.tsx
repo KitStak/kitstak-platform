@@ -4,9 +4,14 @@ import { pageContext } from '@/server/page';
 
 export const metadata: Metadata = { title: 'New project' };
 
-const str = (value: string | string[] | undefined): string | undefined => (typeof value === 'string' && value ? value : undefined);
+const str = (value: string | string[] | undefined): string | undefined =>
+  typeof value === 'string' && value ? value : undefined;
 
-export default async function Page({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function Page({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await pageContext('/projects/new');
   const params = await searchParams;
   return (

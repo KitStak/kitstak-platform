@@ -18,7 +18,12 @@ async function AuthedShell({ children }: Readonly<{ children: React.ReactNode }>
     const resolution = await getSessionResolution();
     // A person who only manages billing has no seat here. The proxy sends them to the lock screen
     // first; this is the backstop for a move inside the app, so they never see the sign in form.
-    if (!resolution.ok && resolution.reason !== 'unauthenticated' && (await loadLockView()).kind === 'billing_only') redirect('/locked');
+    if (
+      !resolution.ok &&
+      resolution.reason !== 'unauthenticated' &&
+      (await loadLockView()).kind === 'billing_only'
+    )
+      redirect('/locked');
     redirect(!resolution.ok && resolution.reason === 'no_warehouse' ? '/setup-warehouse' : '/login');
   }
   return (

@@ -5,7 +5,15 @@
  * italic, strike, lists, checklist, link, code), @mentions with a keyboard popover, emoji,
  * paste/drop of files, Ctrl/⌘+Enter to submit.
  */
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -23,7 +31,16 @@ import {
   Smile,
   Strikethrough,
 } from 'lucide-react';
-import { Avatar, Button, IconButton, Popover, PopoverAnchor, PopoverContent, cn, useModKey } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  IconButton,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  cn,
+  useModKey,
+} from '@/components/ui';
 import type { UserSummaryDto } from '@/server/services/contracts/dto';
 import { rankMentionCandidates } from '../lib/mentions';
 import { isDocEmpty, safeHref, type RichDoc } from '../lib/rich-text';
@@ -59,7 +76,6 @@ export interface UpdateEditorProps {
   readonly disabled?: boolean;
 }
 
-
 export const UpdateEditor = forwardRef<UpdateEditorHandle, UpdateEditorProps>(function UpdateEditor(
   {
     users,
@@ -83,7 +99,12 @@ export const UpdateEditor = forwardRef<UpdateEditorHandle, UpdateEditorProps>(fu
   const mod = useModKey();
   const [bridge] = useState(createEditorBridge);
   useLayoutEffect(() => {
-    bridge.sync(users, { submit: onSubmit, change: onChange as EditorHandlers['change'], files: onFiles, escape: onEscape });
+    bridge.sync(users, {
+      submit: onSubmit,
+      change: onChange as EditorHandlers['change'],
+      files: onFiles,
+      escape: onEscape,
+    });
   });
   const mention = useSyncExternalStore(bridge.subscribe, bridge.getMention, () => null);
 
@@ -95,7 +116,12 @@ export const UpdateEditor = forwardRef<UpdateEditorHandle, UpdateEditorProps>(fu
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } },
+        link: {
+          openOnClick: false,
+          autolink: true,
+          defaultProtocol: 'https',
+          HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
+        },
       }),
       Placeholder.configure({ placeholder }),
       TaskList,
@@ -181,7 +207,14 @@ export const UpdateEditor = forwardRef<UpdateEditorHandle, UpdateEditorProps>(fu
     fn(editor.chain().focus()).run();
   };
 
-  const tool = (key: string, toolLabel: string, icon: ReactNode, on: boolean | undefined, action: () => void, shortcut?: string[]) => (
+  const tool = (
+    key: string,
+    toolLabel: string,
+    icon: ReactNode,
+    on: boolean | undefined,
+    action: () => void,
+    shortcut?: string[],
+  ) => (
     <IconButton
       key={key}
       size="sm"
@@ -207,38 +240,81 @@ export const UpdateEditor = forwardRef<UpdateEditorHandle, UpdateEditorProps>(fu
       style={{ ['--ks-editor-min' as string]: `${minHeight}px` }}
     >
       <EditorContent editor={editor} />
-      {editor ? null : <div aria-hidden className="ks-skeleton m-3 h-4 w-1/2 rounded-full" style={{ marginBottom: minHeight - 28 }} />}
+      {editor ? null : (
+        <div
+          aria-hidden
+          className="ks-skeleton m-3 h-4 w-1/2 rounded-full"
+          style={{ marginBottom: minHeight - 28 }}
+        />
+      )}
       {footer}
       <div className="flex flex-wrap items-center gap-0.5 border-t border-border-subtle px-1.5 py-1">
-        {tool('bold', 'Bold', <Bold aria-hidden />, active?.bold, () => run((c) => c.toggleBold()), [mod, 'B'])}
-        {tool('italic', 'Italic', <Italic aria-hidden />, active?.italic, () => run((c) => c.toggleItalic()), [mod, 'I'])}
-        {tool('strike', 'Strikethrough', <Strikethrough aria-hidden />, active?.strike, () => run((c) => c.toggleStrike()))}
+        {tool('bold', 'Bold', <Bold aria-hidden />, active?.bold, () => run((c) => c.toggleBold()), [
+          mod,
+          'B',
+        ])}
+        {tool(
+          'italic',
+          'Italic',
+          <Italic aria-hidden />,
+          active?.italic,
+          () => run((c) => c.toggleItalic()),
+          [mod, 'I'],
+        )}
+        {tool('strike', 'Strikethrough', <Strikethrough aria-hidden />, active?.strike, () =>
+          run((c) => c.toggleStrike()),
+        )}
         <span aria-hidden className="mx-0.5 h-4 w-px bg-border-subtle" />
-        {tool('bullet', 'Bulleted list', <List aria-hidden />, active?.bullet, () => run((c) => c.toggleBulletList()))}
-        {tool('ordered', 'Numbered list', <ListOrdered aria-hidden />, active?.ordered, () => run((c) => c.toggleOrderedList()))}
-        {tool('task', 'Checklist', <ListChecks aria-hidden />, active?.task, () => run((c) => c.toggleTaskList()))}
+        {tool('bullet', 'Bulleted list', <List aria-hidden />, active?.bullet, () =>
+          run((c) => c.toggleBulletList()),
+        )}
+        {tool('ordered', 'Numbered list', <ListOrdered aria-hidden />, active?.ordered, () =>
+          run((c) => c.toggleOrderedList()),
+        )}
+        {tool('task', 'Checklist', <ListChecks aria-hidden />, active?.task, () =>
+          run((c) => c.toggleTaskList()),
+        )}
         <span aria-hidden className="mx-0.5 h-4 w-px bg-border-subtle" />
         <LinkTool editor={editor} active={active?.link ?? false} disabled={disabled} />
         {tool('code', 'Code', <Code aria-hidden />, active?.code, () => run((c) => c.toggleCode()))}
-        {tool('mention', 'Mention someone', <AtSign aria-hidden />, false, () => run((c) => c.insertContent(' @')))}
+        {tool('mention', 'Mention someone', <AtSign aria-hidden />, false, () =>
+          run((c) => c.insertContent(' @')),
+        )}
         <EmojiPicker onPick={(emoji) => run((c) => c.insertContent(emoji))}>
-          <IconButton size="sm" label="Emoji" icon={<Smile aria-hidden />} tooltipSide="top" disabled={disabled} />
+          <IconButton
+            size="sm"
+            label="Emoji"
+            icon={<Smile aria-hidden />}
+            tooltipSide="top"
+            disabled={disabled}
+          />
         </EmojiPicker>
         {toolbarExtra}
         <div className="ml-auto flex items-center gap-1.5">{actions}</div>
       </div>
-      {mention ? <MentionPopup view={mention} onHover={(index) => bridge.setMention({ ...mention, index })} /> : null}
+      {mention ? (
+        <MentionPopup view={mention} onHover={(index) => bridge.setMention({ ...mention, index })} />
+      ) : null}
     </div>
   );
 });
 
-function MentionPopup({ view, onHover }: { readonly view: MentionView; readonly onHover: (index: number) => void }) {
+function MentionPopup({
+  view,
+  onHover,
+}: {
+  readonly view: MentionView;
+  readonly onHover: (index: number) => void;
+}) {
   const rect = view.rect;
   if (!rect) return null;
   const below = rect.bottom + 6;
   const fitsBelow = typeof window === 'undefined' || below + 300 < window.innerHeight;
   const style = fitsBelow
-    ? { top: below, left: Math.min(rect.left, (typeof window === 'undefined' ? 9999 : window.innerWidth) - 296) }
+    ? {
+        top: below,
+        left: Math.min(rect.left, (typeof window === 'undefined' ? 9999 : window.innerWidth) - 296),
+      }
     : { bottom: (typeof window === 'undefined' ? 0 : window.innerHeight) - rect.top + 6, left: rect.left };
   const activeId = view.items[view.index] ? `ks-mention-${view.items[view.index]?.id}` : undefined;
   return (
@@ -276,7 +352,15 @@ function MentionPopup({ view, onHover }: { readonly view: MentionView; readonly 
   );
 }
 
-function LinkTool({ editor, active, disabled }: { readonly editor: Editor | null; readonly active: boolean; readonly disabled?: boolean }) {
+function LinkTool({
+  editor,
+  active,
+  disabled,
+}: {
+  readonly editor: Editor | null;
+  readonly active: boolean;
+  readonly disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -302,7 +386,8 @@ function LinkTool({ editor, active, disabled }: { readonly editor: Editor | null
       return;
     }
     const chain = editor.chain().focus().extendMarkRange('link');
-    if (editor.state.selection.empty && !active) chain.insertContent({ type: 'text', text: raw, marks: [{ type: 'link', attrs: { href } }] }).run();
+    if (editor.state.selection.empty && !active)
+      chain.insertContent({ type: 'text', text: raw, marks: [{ type: 'link', attrs: { href } }] }).run();
     else chain.setLink({ href }).run();
     setOpen(false);
   };
@@ -322,7 +407,11 @@ function LinkTool({ editor, active, disabled }: { readonly editor: Editor | null
           onClick={openTool}
         />
       </PopoverAnchor>
-      <PopoverContent className="w-[300px]" aria-label="Link" onCloseAutoFocus={(event) => event.stopPropagation()}>
+      <PopoverContent
+        className="w-[300px]"
+        aria-label="Link"
+        onCloseAutoFocus={(event) => event.stopPropagation()}
+      >
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {

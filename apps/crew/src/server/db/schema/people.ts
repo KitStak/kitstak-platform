@@ -72,6 +72,8 @@ export const personWages = crewSchema.table('person_wages', {
   personId: uuid('person_id').notNull(),
   effectiveFrom: date('effective_from').notNull(),
   wageCents: integer('wage_cents').notNull(),
+  /** The yearly amount when the wage was typed as a salary; `wageCents` then holds its hourly equivalent. */
+  annualSalaryCents: integer('annual_salary_cents'),
   note: text('note'),
   sentToPulseAt: tstz('sent_to_pulse_at'),
   version: version(),
@@ -106,4 +108,21 @@ export const agencySubmissions = crewSchema.table('agency_submissions', {
   decidedBy: uuid('decided_by'),
   decidedAt: tstz('decided_at'),
   ipHash: text('ip_hash'),
+});
+
+/** When a person can work (migration 0011): one row per weekday, 0 = Sunday. No rows means free any time. */
+export const personAvailability = crewSchema.table('person_availability', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: orgId(),
+  personId: uuid('person_id').notNull(),
+  weekday: smallint('weekday').notNull(),
+  available: boolean('available').notNull().default(true),
+  /** Minutes after midnight in the site's zone; both null means any time that day. */
+  fromMinute: integer('from_minute'),
+  toMinute: integer('to_minute'),
+  /** The last day the pattern holds; null for no end. */
+  untilDate: date('until_date'),
+  updatedBy: uuid('updated_by'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });

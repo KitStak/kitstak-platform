@@ -27,7 +27,8 @@ export function planStarted(raw: unknown): EmailContent {
   const dueToday = cents(payload, 'dueTodayCents');
   const firstChargeAt = date(payload, 'firstChargeAt');
   // What the first bill really charges, when it differs from the plan price (a promo code, credit).
-  const firstCharge = typeof payload.firstChargeCents === 'number' ? cents(payload, 'firstChargeCents') : total;
+  const firstCharge =
+    typeof payload.firstChargeCents === 'number' ? cents(payload, 'firstChargeCents') : total;
   const period = perPeriod(interval(payload, 'interval'));
   const chargeRows =
     dueToday > 0
@@ -116,10 +117,24 @@ export function planEnded(raw: unknown): EmailContent {
   const orgName = text(payload, 'orgName', 120);
   const portalUrl = portal(payload);
   const endedAt = date(payload, 'endedAt');
-  const reason = payload.reason === 'payment_failed' || payload.reason === 'canceled_unpaid' || payload.reason === 'canceled' ? payload.reason : null;
-  const amount = typeof payload.amountCents === 'number' && Number.isFinite(payload.amountCents) && payload.amountCents > 0 ? Math.trunc(payload.amountCents) : null;
-  const attempts = typeof payload.attempts === 'number' && Number.isFinite(payload.attempts) ? Math.trunc(payload.attempts) : null;
-  const button = { label: 'Pick a plan', url: billingLink(portalUrl, { to: 'plan' }, undefined, orgOf(payload)) };
+  const reason =
+    payload.reason === 'payment_failed' ||
+    payload.reason === 'canceled_unpaid' ||
+    payload.reason === 'canceled'
+      ? payload.reason
+      : null;
+  const amount =
+    typeof payload.amountCents === 'number' && Number.isFinite(payload.amountCents) && payload.amountCents > 0
+      ? Math.trunc(payload.amountCents)
+      : null;
+  const attempts =
+    typeof payload.attempts === 'number' && Number.isFinite(payload.attempts)
+      ? Math.trunc(payload.attempts)
+      : null;
+  const button = {
+    label: 'Pick a plan',
+    url: billingLink(portalUrl, { to: 'plan' }, undefined, orgOf(payload)),
+  };
   const footer = billingFooter(orgName);
   const viewOnly = 'Your apps are view only now. You can still open and read everything.';
 
@@ -137,7 +152,10 @@ export function planEnded(raw: unknown): EmailContent {
         { kind: 'text', text: why },
         { kind: 'text', text: 'We will not try that card again.' },
         { kind: 'text', text: viewOnly },
-        { kind: 'text', text: 'Nothing is deleted. Pick a plan any time to keep working. You only pay from the day you start again.' },
+        {
+          kind: 'text',
+          text: 'Nothing is deleted. Pick a plan any time to keep working. You only pay from the day you start again.',
+        },
       ],
       button,
       footer,
@@ -146,13 +164,19 @@ export function planEnded(raw: unknown): EmailContent {
   if (reason === 'canceled_unpaid') {
     return {
       subject: 'Your KitStak plan has ended. Your data is safe.',
-      preheader: amount !== null ? `You canceled. We will not charge the ${money(amount)}.` : 'You canceled. Nothing more will be charged.',
+      preheader:
+        amount !== null
+          ? `You canceled. We will not charge the ${money(amount)}.`
+          : 'You canceled. Nothing more will be charged.',
       heading: 'Your plan has ended',
       blocks: [
         { kind: 'text', text: `You canceled the plan for ${orgName}. It ended on ${day(endedAt)}.` },
         {
           kind: 'text',
-          text: amount !== null ? `A bill of ${money(amount)} was still open. We dropped it. We will not charge it.` : 'The open bill was dropped. We will not charge it.',
+          text:
+            amount !== null
+              ? `A bill of ${money(amount)} was still open. We dropped it. We will not charge it.`
+              : 'The open bill was dropped. We will not charge it.',
         },
         { kind: 'text', text: viewOnly },
         { kind: 'text', text: 'Nothing is deleted. Pick a plan any time to keep working.' },
@@ -168,7 +192,10 @@ export function planEnded(raw: unknown): EmailContent {
     blocks: [
       {
         kind: 'text',
-        text: reason === 'canceled' ? `You canceled the plan for ${orgName}. It ended on ${day(endedAt)}.` : `The plan for ${orgName} ended on ${day(endedAt)}.`,
+        text:
+          reason === 'canceled'
+            ? `You canceled the plan for ${orgName}. It ended on ${day(endedAt)}.`
+            : `The plan for ${orgName} ended on ${day(endedAt)}.`,
       },
       { kind: 'text', text: viewOnly },
       { kind: 'text', text: 'Nothing is deleted. Pick a plan any time to keep working.' },

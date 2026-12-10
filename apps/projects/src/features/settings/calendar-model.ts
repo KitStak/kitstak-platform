@@ -32,7 +32,8 @@ function nthWeekday(year: number, month: number, day: number, nth: number | 'las
   if (nth === 'last') {
     const days = daysInMonth(`${year}-${pad(month)}`);
     let date = addDays(first, offset);
-    while (Number(addDays(date, 7).slice(8, 10)) <= days && addDays(date, 7).slice(5, 7) === pad(month)) date = addDays(date, 7);
+    while (Number(addDays(date, 7).slice(8, 10)) <= days && addDays(date, 7).slice(5, 7) === pad(month))
+      date = addDays(date, 7);
     return date;
   }
   return addDays(first, offset + (nth - 1) * 7);
@@ -43,7 +44,8 @@ export function moveHoliday(holiday: Holiday, year: number): Holiday {
   const [, m, d] = holiday.date.split('-').map(Number) as [number, number, number];
   const floating = FLOATING.find((rule) => rule.words.test(holiday.name));
   if (floating) {
-    if (/day after thanksgiving|black friday/i.test(holiday.name)) return { name: holiday.name, date: addDays(nthWeekday(year, 11, 4, 4), 1) };
+    if (/day after thanksgiving|black friday/i.test(holiday.name))
+      return { name: holiday.name, date: addDays(nthWeekday(year, 11, 4, 4), 1) };
     const nth = floating.last ? 'last' : Math.ceil(d / 7);
     return { name: holiday.name, date: nthWeekday(year, m, weekday(holiday.date), nth) };
   }
@@ -54,7 +56,10 @@ export function moveHoliday(holiday: Holiday, year: number): Holiday {
 /** Last year's holidays moved to `year`, leaving out dates already in the list. */
 export function copyLastYear(holidays: readonly Holiday[], year: number): Holiday[] {
   const have = new Set(holidays.map((holiday) => holiday.date));
-  const added = holidays.filter((holiday) => holiday.date.startsWith(`${year - 1}-`)).map((holiday) => moveHoliday(holiday, year)).filter((holiday) => !have.has(holiday.date));
+  const added = holidays
+    .filter((holiday) => holiday.date.startsWith(`${year - 1}-`))
+    .map((holiday) => moveHoliday(holiday, year))
+    .filter((holiday) => !have.has(holiday.date));
   return [...holidays, ...added].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -74,6 +79,7 @@ export function calendarProblems(draft: CalendarDraft): Record<string, string> {
     else if (seen.has(holiday.date)) out[`holiday:${index}`] = 'This day is already a holiday.';
     seen.add(holiday.date);
   });
-  if (draft.capacity.trim() && !/^\d{1,6}(\.\d{1,2})?$/.test(draft.capacity.trim())) out.capacity = 'Use hours like 80 or 7.5.';
+  if (draft.capacity.trim() && !/^\d{1,6}(\.\d{1,2})?$/.test(draft.capacity.trim()))
+    out.capacity = 'Use hours like 80 or 7.5.';
   return out;
 }

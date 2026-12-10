@@ -21,6 +21,7 @@ import {
   type ProductId,
   allPriceKeys,
   isBundle,
+  isBundledLine,
   isProductId,
   normalizeSelection,
   parsePriceKey,
@@ -168,7 +169,12 @@ function toInvoiceLine(line: unknown): GatewayInvoiceLine {
   const amountCents = num(record.amount) ?? 0;
   const quantity = num(record.quantity) ?? 1;
   const decimal = Number(String(loose(record.pricing).unit_amount_decimal ?? ''));
-  const unit = Number.isFinite(decimal) && decimal !== 0 ? Math.round(decimal) : quantity !== 0 ? Math.round(amountCents / quantity) : amountCents;
+  const unit =
+    Number.isFinite(decimal) && decimal !== 0
+      ? Math.round(decimal)
+      : quantity !== 0
+        ? Math.round(amountCents / quantity)
+        : amountCents;
   return {
     description: str(record.description) ?? 'KitStak',
     product: productOfLine(line),
@@ -188,20 +194,26 @@ function toInvoice(invoice: unknown): GatewayInvoice {
   const record = loose(invoice);
   const lineList = loose(record.lines).data;
   const lines = Array.isArray(lineList) ? lineList.map(toInvoiceLine) : [];
-  const firstPeriod = Array.isArray(lineList) ? loose(loose(lineList.find((line) => !toInvoiceLine(line).proration) ?? lineList[0]).period) : {};
+  const firstPeriod = Array.isArray(lineList)
+    ? loose(loose(lineList.find((line) => !toInvoiceLine(line).proration) ?? lineList[0]).period)
+    : {};
   const transitions = loose(record.status_transitions);
   const subscriptionDetails = loose(loose(record.parent).subscription_details);
   const status = str(record.status);
   const total = num(record.total) ?? 0;
   // `amount_due` is what the card is asked for. When it is below the total, credit paid the rest.
   const chargeAsked = num(record.amount_due);
-  const creditAppliedCents = total > 0 && chargeAsked !== null ? Math.min(total, Math.max(0, total - chargeAsked)) : 0;
+  const creditAppliedCents =
+    total > 0 && chargeAsked !== null ? Math.min(total, Math.max(0, total - chargeAsked)) : 0;
   return {
     id: str(record.id) ?? '',
     customerId: idOf(record.customer) ?? '',
     subscriptionId: idOf(subscriptionDetails.subscription) ?? idOf(record.subscription),
     number: str(record.number),
-    status: status === 'open' || status === 'paid' || status === 'void' || status === 'uncollectible' ? status : 'draft',
+    status:
+      status === 'open' || status === 'paid' || status === 'void' || status === 'uncollectible'
+        ? status
+        : 'draft',
     billingReason: str(record.billing_reason),
     subtotalCents: num(record.subtotal) ?? 0,
     discountCents: sumAmounts(record.total_discount_amounts),
@@ -241,7 +253,9 @@ export function upcomingFromPreview(preview: unknown): UpcomingFacts {
   const invoice = toInvoice(preview);
   const total = num(record.total) ?? 0;
   const amountDue = Math.max(0, num(record.amount_due) ?? total);
-  const prorationNet = invoice.lines.filter((line) => line.proration).reduce((sum, line) => sum + line.amountCents, 0);
+  const prorationNet = invoice.lines
+    .filter((line) => line.proration)
+    .reduce((sum, line) => sum + line.amountCents, 0);
   const pendingCreditCents = Math.max(0, -prorationNet);
   // The bill without the waiting credit lines: the plan price, minus a promo code, plus tax.
   const regular = total + pendingCreditCents;
@@ -268,7 +282,10 @@ export interface ChangeFacts {
 
 function waitingItemIdOf(line: unknown): string | null {
   const parent = loose(loose(line).parent);
-  return idOf(loose(parent.subscription_item_details).invoice_item) ?? idOf(loose(parent.invoice_item_details).invoice_item);
+  return (
+    idOf(loose(parent.subscription_item_details).invoice_item) ??
+    idOf(loose(parent.invoice_item_details).invoice_item)
+  );
 }
 
 /** One line as it counts toward the invoice total: its amount, minus its discounts, plus tax that is added on top. */
@@ -317,7 +334,8 @@ export function changeFromPreview(preview: unknown, waitingItemIds: ReadonlySet<
     };
   }
   // The amounts below need every line. A preview page holds the first lines only.
-  if (list.has_more === true) throw new Error('Too many invoice lines are waiting on this customer to price a change.');
+  if (list.has_more === true)
+    throw new Error('Too many invoice lines are waiting on this customer to price a change.');
   const kept = rawLines.filter((line) => !isOlder(line));
   let total = 0;
   let tax = 0;
@@ -411,7 +429,10 @@ function asCardError(error: unknown): GatewayCardError | null {
   const record = loose(error);
   // The bank wants the person to approve the charge (3D Secure). The card could not be charged now.
   if (record.code === 'invoice_payment_intent_requires_action' || record.code === 'authentication_required') {
-    return new GatewayCardError('The bank needs the card holder to approve this payment.', 'authentication_required');
+    return new GatewayCardError(
+      'The bank needs the card holder to approve this payment.',
+      'authentication_required',
+    );
   }
   if (record.type === 'StripeCardError' || record.code === 'card_declined' || str(record.decline_code)) {
     return new GatewayCardError('The card was declined.', str(record.decline_code) ?? str(record.code));
@@ -429,7 +450,10 @@ function discountSentence(selection: PlanSelection): string {
   return base;
 }
 
-export function createStripeGateway(config: BillingConfig, deps?: { client?: Stripe; now?: () => Date }): BillingGateway {
+export function createStripeGateway(
+  config: BillingConfig,
+  deps?: { client?: Stripe; now?: () => Date },
+): BillingGateway {
   const now = deps?.now ?? (() => new Date());
   let client: Stripe | null = deps?.client ?? null;
 
@@ -474,7 +498,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       id = (await priceIds()).get(key);
     }
     if (!id) {
-      process.stderr.write(`[kitstak-billing] Stripe has no active price with lookup key ${key}. Run stripe:setup check.\n`);
+      process.stderr.write(
+        `[kitstak-billing] Stripe has no active price with lookup key ${key}. Run stripe:setup check.\n`,
+      );
       throw new Error(`Missing Stripe price: ${key}`);
     }
     return id;
@@ -508,7 +534,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       });
     } catch {
       // The read still answers with what Stripe has. The next sync tries again.
-      process.stderr.write(`[kitstak-billing] could not set the new card on subscription ${subscription.id}\n`);
+      process.stderr.write(
+        `[kitstak-billing] could not set the new card on subscription ${subscription.id}\n`,
+      );
       return subscription;
     }
   }
@@ -521,11 +549,15 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     const record = loose(subscription);
     const status = str(record.status);
     const billable = status === 'trialing' || status === 'active' || status === 'past_due';
-    if (!billable || record.cancel_at_period_end === true || record.cancel_at || record.pause_collection) return null;
+    if (!billable || record.cancel_at_period_end === true || record.cancel_at || record.pause_collection)
+      return null;
     const customerId = idOf(record.customer);
     if (!customerId) return null;
     try {
-      const preview = await stripe().invoices.createPreview({ customer: customerId, subscription: subscription.id });
+      const preview = await stripe().invoices.createPreview({
+        customer: customerId,
+        subscription: subscription.id,
+      });
       // No amount, no answer. A missing number must never be shown as "$0.00".
       if (num(loose(preview).amount_due) === null && num(loose(preview).total) === null) return null;
       return upcomingFromPreview(preview);
@@ -547,7 +579,6 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     subscription: Stripe.Subscription,
     selection: PlanSelection,
   ): Promise<{ id?: string; price?: string; quantity?: number; deleted?: boolean }[]> {
-    const bundle = isBundle(selection.products);
     const existing = new Map<ProductId, string>();
     const unknownItems: string[] = [];
     for (const item of subscription.items.data) {
@@ -558,7 +589,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     }
     const out: { id?: string; price?: string; quantity?: number; deleted?: boolean }[] = [];
     for (const product of selection.products) {
-      const price = await priceIdFor(priceKey(product, selection.interval, bundle));
+      const price = await priceIdFor(
+        priceKey(product, selection.interval, isBundledLine(product, selection)),
+      );
       const quantity = quantityFor(product, selection);
       const id = existing.get(product);
       out.push(id ? { id, price, quantity } : { price, quantity });
@@ -602,7 +635,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     } catch (error) {
       if (!isProrationDateError(error)) throw error;
       futureProrationRefused = true;
-      process.stderr.write('[kitstak-billing] Stripe refused a proration date in the future. Credits now count from the start of the hour.\n');
+      process.stderr.write(
+        '[kitstak-billing] Stripe refused a proration date in the future. Credits now count from the start of the hour.\n',
+      );
       return run(pastDateFor(date));
     }
   }
@@ -632,7 +667,11 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     return selection.interval !== current.interval && !trialing;
   }
 
-  async function preview(subscription: Stripe.Subscription, selection: PlanSelection, askedDate: Date): Promise<ChangePreview> {
+  async function preview(
+    subscription: Stripe.Subscription,
+    selection: PlanSelection,
+    askedDate: Date,
+  ): Promise<ChangePreview> {
     const current = toSubscription(subscription);
     const items = await itemParams(subscription, selection);
     // Asked before the preview, so the preview's own new lines can never be mistaken for older ones.
@@ -647,7 +686,11 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       upcoming = await stripe().invoices.createPreview({
         customer: current.customerId,
         subscription: subscription.id,
-        subscription_details: { items, billing_cycle_anchor: { type: 'now' }, proration_behavior: 'always_invoice' },
+        subscription_details: {
+          items,
+          billing_cycle_anchor: { type: 'now' },
+          proration_behavior: 'always_invoice',
+        },
       });
     } else {
       upcoming = await withProrationDate(askedDate, (used) => {
@@ -675,12 +718,13 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       creditCents: total < 0 ? -total : 0,
       newRecurringCents: newRecurring,
       recurringDeltaCents: newRecurring - oldRecurring,
-      nextChargeAt: trialing && current.trialEnd
-        ? current.trialEnd
-        : intervalChanged
-          ? // A new period starts at the moment of the change.
-            addInterval(now(), selection.interval)
-          : current.currentPeriodEnd,
+      nextChargeAt:
+        trialing && current.trialEnd
+          ? current.trialEnd
+          : intervalChanged
+            ? // A new period starts at the moment of the change.
+              addInterval(now(), selection.interval)
+            : current.currentPeriodEnd,
       prorationDate,
       lines: change.lines,
       taxCents: change.taxCents,
@@ -704,8 +748,15 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       const paid = num(invoice.amount_paid) ?? 0;
       if (invoice.status !== 'paid' || excess <= 0 || paid <= 0) return;
       const back = Math.min(excess, paid);
-      await stripe().creditNotes.create({ invoice: invoiceId, amount: back, refund_amount: back, reason: 'order_change' });
-      process.stderr.write(`[kitstak-billing] invoice ${invoiceId} came out ${String(excess)} cents above the confirmed amount. ${String(back)} cents were refunded.\n`);
+      await stripe().creditNotes.create({
+        invoice: invoiceId,
+        amount: back,
+        refund_amount: back,
+        reason: 'order_change',
+      });
+      process.stderr.write(
+        `[kitstak-billing] invoice ${invoiceId} came out ${String(excess)} cents above the confirmed amount. ${String(back)} cents were refunded.\n`,
+      );
     } catch (error) {
       // Loud on purpose: a person may have paid a cent or two more than they confirmed.
       process.stderr.write(
@@ -721,7 +772,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       if (status === 'draft') await stripe().invoices.del(invoiceId);
       else if (status === 'open') await stripe().invoices.voidInvoice(invoiceId);
     } catch {
-      process.stderr.write(`[kitstak-billing] could not drop invoice ${invoiceId}. Void it by hand in Stripe.\n`);
+      process.stderr.write(
+        `[kitstak-billing] could not drop invoice ${invoiceId}. Void it by hand in Stripe.\n`,
+      );
     }
   }
 
@@ -753,7 +806,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       if (invoice.id && (entry.status === 'draft' || entry.status === 'open')) await dropInvoice(invoice.id);
     }
 
-    const rawItems: unknown[] = Array.isArray(loose(record.items).data) ? (loose(record.items).data as unknown[]) : [];
+    const rawItems: unknown[] = Array.isArray(loose(record.items).data)
+      ? (loose(record.items).data as unknown[])
+      : [];
     const billable = rawItems.filter((raw) => priceKeyOf(loose(raw).price) !== null);
     if (billable.length === 0) throw new Error('The plan has no items to bill.');
     // A promo code on the plan keeps counting.
@@ -790,7 +845,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         });
       }
       await stripe().invoices.finalizeInvoice(draft.id, { auto_advance: false });
-      const method = idOf(record.default_payment_method) ?? idOf(loose(loose(record.customer).invoice_settings).default_payment_method);
+      const method =
+        idOf(record.default_payment_method) ??
+        idOf(loose(loose(record.customer).invoice_settings).default_payment_method);
       const paid = await stripe().invoices.pay(draft.id, method ? { payment_method: method } : {});
       if (loose(paid).status !== 'paid') throw new GatewayCardError('The card was declined.', null);
     } catch (error) {
@@ -861,13 +918,19 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       for (const taxId of existing.data) await stripe().customers.deleteTaxId(customerId, taxId.id);
     },
 
-    async createCheckoutSession({ orgId, customerId, selection: rawSelection, trialEnd, successUrl, cancelUrl }) {
+    async createCheckoutSession({
+      orgId,
+      customerId,
+      selection: rawSelection,
+      trialEnd,
+      successUrl,
+      cancelUrl,
+    }) {
       const selection = normalizeSelection(rawSelection);
-      const bundle = isBundle(selection.products);
       const lineItems: { price: string; quantity: number }[] = [];
       for (const product of selection.products) {
         lineItems.push({
-          price: await priceIdFor(priceKey(product, selection.interval, bundle)),
+          price: await priceIdFor(priceKey(product, selection.interval, isBundledLine(product, selection))),
           quantity: quantityFor(product, selection),
         });
       }
@@ -917,7 +980,11 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     },
 
     async expireOpenCheckoutSessions(customerId) {
-      const open = await stripe().checkout.sessions.list({ customer: customerId, status: 'open', limit: 100 });
+      const open = await stripe().checkout.sessions.list({
+        customer: customerId,
+        status: 'open',
+        limit: 100,
+      });
       let closed = 0;
       for (const session of open.data) {
         try {
@@ -949,7 +1016,12 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       const paid = (num(invoice.amount_paid) ?? 0) - (num(invoice.post_payment_credit_notes_amount) ?? 0);
       if (invoice.status !== 'paid' || paid <= 0) return { refundedCents: 0 };
       // A credit note with a refund sends the money back to the card and shows on the invoice.
-      await stripe().creditNotes.create({ invoice: invoiceId, amount: paid, refund_amount: paid, reason: 'duplicate' });
+      await stripe().creditNotes.create({
+        invoice: invoiceId,
+        amount: paid,
+        refund_amount: paid,
+        reason: 'duplicate',
+      });
       return { refundedCents: paid };
     },
 
@@ -968,7 +1040,10 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       const open = await stripe().invoices.list({ subscription: subscriptionId, status: 'open', limit: 20 });
       for (const invoice of open.data) {
         if (!invoice.id) continue;
-        voidedCents += Math.max(0, num(loose(invoice).amount_remaining) ?? num(loose(invoice).amount_due) ?? 0);
+        voidedCents += Math.max(
+          0,
+          num(loose(invoice).amount_remaining) ?? num(loose(invoice).amount_due) ?? 0,
+        );
         await stripe().invoices.voidInvoice(invoice.id);
       }
       const ended = await retrieveSubscription(subscriptionId);
@@ -1002,7 +1077,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         expand: ['data.default_payment_method'],
       });
       // Only subscriptions KitStak made carry the org id. Anything else on the customer is not ours.
-      const ours = page.data.map((entry) => toSubscription(entry)).filter((subscription) => subscription.orgId !== null);
+      const ours = page.data
+        .map((entry) => toSubscription(entry))
+        .filter((subscription) => subscription.orgId !== null);
       return ours.find((subscription) => subscription.status !== 'canceled') ?? ours[0] ?? null;
     },
 
@@ -1022,7 +1099,11 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
       // A change that starts a new period has no fixed date to count from, so its amount can move
       // with the clock. If it moved since the person confirmed, nothing is charged: they see the new
       // amount first.
-      if (restart && expectedDueTodayCents !== undefined && planned.dueTodayCents !== Math.round(expectedDueTodayCents)) {
+      if (
+        restart &&
+        expectedDueTodayCents !== undefined &&
+        planned.dueTodayCents !== Math.round(expectedDueTodayCents)
+      ) {
         throw new GatewayAmountChangedError();
       }
       const items = await itemParams(subscription, selection);
@@ -1070,7 +1151,10 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         throw new GatewayCardError('The card was declined.', null);
       }
       if (restart) {
-        await refundAnyExcess(updated, planned.creditCents > 0 ? -planned.creditCents : planned.proratedCents);
+        await refundAnyExcess(
+          updated,
+          planned.creditCents > 0 ? -planned.creditCents : planned.proratedCents,
+        );
         const fresh = await retrieveSubscription(subscriptionId);
         if (fresh) updated = fresh;
       }
@@ -1126,10 +1210,15 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
 
       // A card saved through the Billing Portal becomes the customer's default. Pay with that one,
       // and make it the subscription's card so renewals use it too.
-      const customerDefault = idOf(loose(loose(loose(subscription).customer).invoice_settings).default_payment_method);
+      const customerDefault = idOf(
+        loose(loose(loose(subscription).customer).invoice_settings).default_payment_method,
+      );
       const subscriptionDefault = idOf(loose(subscription).default_payment_method);
       try {
-        const paid = await stripe().invoices.pay(invoiceId, customerDefault ? { payment_method: customerDefault } : {});
+        const paid = await stripe().invoices.pay(
+          invoiceId,
+          customerDefault ? { payment_method: customerDefault } : {},
+        );
         if (customerDefault && customerDefault !== subscriptionDefault) {
           await stripe().subscriptions.update(subscriptionId, { default_payment_method: customerDefault });
         }
@@ -1162,7 +1251,10 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     },
 
     async listInvoices(customerId, limit) {
-      const page = await stripe().invoices.list({ customer: customerId, limit: Math.min(Math.max(1, limit), 100) });
+      const page = await stripe().invoices.list({
+        customer: customerId,
+        limit: Math.min(Math.max(1, limit), 100),
+      });
       return page.data.map(toInvoice);
     },
 
@@ -1197,7 +1289,9 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         orgId,
         customerId: kind === 'customer' ? str(object.id) : idOf(object.customer),
         subscriptionId:
-          kind === 'subscription' ? str(object.id) : (idOf(subscriptionDetails.subscription) ?? idOf(object.subscription)),
+          kind === 'subscription'
+            ? str(object.id)
+            : (idOf(subscriptionDetails.subscription) ?? idOf(object.subscription)),
         invoiceId: kind === 'invoice' ? str(object.id) : null,
         checkoutSessionId: kind === 'checkout.session' ? str(object.id) : null,
         payload: event as unknown as Record<string, unknown>,

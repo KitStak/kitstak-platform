@@ -9,10 +9,16 @@ import {
   billingManagers,
   billingSubscriptions,
   entitlements,
+  user,
   type BillingAccount,
   type BillingSubscription,
 } from '@kitstak/db/schema';
-import { moduleAccess, readBillingStamp, type Module, type ModuleAccess as EntitlementAccess } from '@kitstak/entitlements';
+import {
+  moduleAccess,
+  readBillingStamp,
+  type Module,
+  type ModuleAccess as EntitlementAccess,
+} from '@kitstak/entitlements';
 import { isProductId, PRODUCT_IDS, type ProductId } from '../catalog';
 import {
   derivePlanState,
@@ -55,7 +61,11 @@ export function subscriptionInput(row: BillingSubscription): PlanSubscriptionInp
     people: row.people,
     items: row.items
       .filter((item) => isProductId(item.product))
-      .map((item) => ({ product: item.product as ProductId, quantity: item.quantity, unitCents: item.unitCents })),
+      .map((item) => ({
+        product: item.product as ProductId,
+        quantity: item.quantity,
+        unitCents: item.unitCents,
+      })),
     recurringCents: row.recurringCents,
     currentPeriodEnd: row.currentPeriodEnd,
     trialEnd: row.trialEnd,
@@ -70,7 +80,12 @@ export function subscriptionInput(row: BillingSubscription): PlanSubscriptionInp
     nextPaymentAttempt: row.nextPaymentAttempt,
     paymentMethod:
       row.pmLast4 && row.pmBrand
-        ? { brand: row.pmBrand, last4: row.pmLast4, expMonth: row.pmExpMonth ?? 0, expYear: row.pmExpYear ?? 0 }
+        ? {
+            brand: row.pmBrand,
+            last4: row.pmLast4,
+            expMonth: row.pmExpMonth ?? 0,
+            expYear: row.pmExpYear ?? 0,
+          }
         : null,
     creditCents: row.creditCents,
     nextChargeCents: row.nextChargeCents,
@@ -98,7 +113,10 @@ interface PlanRows {
 
 async function loadPlanRows(db: BillingReadDb, orgId: string): Promise<PlanRows> {
   const [account] = await db.select().from(billingAccounts).where(eq(billingAccounts.orgId, orgId));
-  const [subscription] = await db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, orgId));
+  const [subscription] = await db
+    .select()
+    .from(billingSubscriptions)
+    .where(eq(billingSubscriptions.orgId, orgId));
   const entitlementRows = await db
     .select({
       module: entitlements.module,
@@ -152,7 +170,10 @@ function deriveFromRows(orgId: string, mode: PlanState['mode'], now: Date, loade
 }
 
 /** The plan of an org, read fresh from the database. */
-export async function getPlanState(rt: Pick<BillingRuntime, 'db' | 'mode' | 'now'>, orgId: string): Promise<PlanState> {
+export async function getPlanState(
+  rt: Pick<BillingRuntime, 'db' | 'mode' | 'now'>,
+  orgId: string,
+): Promise<PlanState> {
   const loaded = await loadPlanRows(rt.db, orgId);
   return deriveFromRows(orgId, rt.mode, rt.now(), loaded);
 }
@@ -186,7 +207,11 @@ export function clearPlanCache(orgId?: string): void {
   else cache.delete(orgId);
 }
 
-async function loadCachedOrg(db: BillingReadDb, orgId: string, knownStamp?: string | null): Promise<CachedOrg> {
+async function loadCachedOrg(
+  db: BillingReadDb,
+  orgId: string,
+  knownStamp?: string | null,
+): Promise<CachedOrg> {
   // The stamp first, then the rows: a write in between costs one extra read later, never a stale copy.
   const stamp = knownStamp === undefined ? await readBillingStamp(db, orgId) : knownStamp;
   const loaded = await loadPlanRows(db, orgId);
@@ -232,7 +257,11 @@ function buildView(
   const now = input.now ?? new Date();
   const state = deriveFromRows(input.orgId, billingMode(), now, entry.loaded);
   const access = billingAccessFor(input.role, entry.managerIds.has(input.userId), entry.ownerName);
-  const viewer: PlanViewer = { canManage: access.canManage, canView: access.canView, ownerName: access.ownerName };
+  const viewer: PlanViewer = {
+    canManage: access.canManage,
+    canView: access.canView,
+    ownerName: access.ownerName,
+  };
   const context = {
     module: input.module,
     viewer,
@@ -289,13 +318,45 @@ export async function getAppPlanView(
     now?: Date;
   },
 ): Promise<AppPlanView> {
-  const cached = cache.get(input.orgId);
+  // Dates in the banner use the person's own time zone, as the Portal billing pages do. Without
+  // it the banner formats in UTC, and a trial that ends on the evening of Dec 8 in Chicago read
+  // "Dec 9" here while billing and Stripe said Dec 8 (F-46, KS-04).
+  const timeZone = input.timeZone || (await userTimeZone(db, input.userId));
+  const request = timeZone ? { ...input, timeZone } : input;
+  const cached = cache.get(request.orgId);
   if (cached && cached.expiresAt > Date.now()) {
-    const stamp = await readBillingStamp(db, input.orgId);
-    if (stamp !== null && stamp !== cached.stamp) return buildView(await loadCachedOrg(db, input.orgId, stamp), input);
-    const view = buildView(cached, input);
+    const stamp = await readBillingStamp(db, request.orgId);
+    if (stamp !== null && stamp !== cached.stamp)
+      return buildView(await loadCachedOrg(db, request.orgId, stamp), request);
+    const view = buildView(cached, request);
     const good = view.access === 'full' && (view.notice === null || view.notice.tone === 'info');
     if (good) return view;
   }
-  return buildView(await loadCachedOrg(db, input.orgId), input);
+  return buildView(await loadCachedOrg(db, request.orgId), request);
+}
+
+/** A usable IANA zone name, or null for an empty or unknown one. PURE. */
+export function validTimeZone(value: unknown): string | null {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The time zone saved on a person's account (`core.user.timezone`), or null when there is none,
+ * it is not a real zone, or it cannot be read. Product apps use it so their plan banner and plan summary show the
+ * same day as the Portal billing pages, which read the same column.
+ */
+export async function userTimeZone(db: BillingReadDb, userId: string): Promise<string | null> {
+  try {
+    const [row] = await db.select({ timeZone: user.timezone }).from(user).where(eq(user.id, userId)).limit(1);
+    return validTimeZone(row?.timeZone);
+  } catch {
+    // A missing zone only changes how a date is written; it must never take the banner down.
+    return null;
+  }
 }

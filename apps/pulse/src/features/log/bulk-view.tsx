@@ -63,7 +63,8 @@ const newRow = (date: string, jobId = '', values: Partial<LineValues> = {}): Bul
 const cell =
   'h-10 w-full min-w-0 rounded-md border border-border-input bg-panel px-2 text-sm tabular-nums text-fg placeholder:text-fg-placeholder hover:border-border-input-hover focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus lg:h-8';
 
-const COLS = 'lg:grid-cols-[138px_minmax(150px,1fr)_84px_64px_64px_76px_84px_minmax(90px,150px)_minmax(72px,150px)_64px]';
+const COLS =
+  'lg:grid-cols-[138px_minmax(150px,1fr)_84px_64px_64px_76px_84px_minmax(90px,150px)_minmax(72px,150px)_64px]';
 
 export function BulkView({
   today,
@@ -90,7 +91,13 @@ export function BulkView({
     [jobList],
   );
   const jobOptions = useMemo(
-    () => jobList.map((job) => ({ value: job.id, label: `${job.number} ${job.name}`, description: job.clientName, keywords: [job.clientName] })),
+    () =>
+      jobList.map((job) => ({
+        value: job.id,
+        label: `${job.number} ${job.name}`,
+        description: job.clientName,
+        keywords: [job.clientName],
+      })),
     [jobList],
   );
   const dates = rows.map((row) => row.date).sort();
@@ -246,7 +253,11 @@ export function BulkView({
     const meantAsRows = block.filter(
       (cells) => parseDate(cells[0] ?? '').ok || jobByNumber.has((cells[1] ?? '').toLowerCase()),
     );
-    if (meantAsRows.length > 0 && meantAsRows.length >= block.length - 1 && block.some((cells) => cells.length > 2)) {
+    if (
+      meantAsRows.length > 0 &&
+      meantAsRows.length >= block.length - 1 &&
+      block.some((cells) => cells.length > 2)
+    ) {
       const leftOut: string[] = [];
       block.forEach((cells, index) => {
         if (asRows.includes(cells)) return;
@@ -255,9 +266,7 @@ export function BulkView({
         // A header row ("Day, Job, Units") is not a miss.
         if (index === 0 && !parseDate(day).ok && !jobByNumber.has(number.toLowerCase())) return;
         leftOut.push(
-          !parseDate(day).ok
-            ? `"${day}" is not a day`
-            : `"${number}" is not a job you can log to`,
+          !parseDate(day).ok ? `"${day}" is not a day` : `"${number}" is not a job you can log to`,
         );
       });
       if (asRows.length === 0) {
@@ -495,7 +504,9 @@ export function BulkView({
                         aria-label={`Day for the row on ${shortDate(row.date)}`}
                         value={row.date}
                         clearable={false}
-                        onChange={(value) => value && change(row.key, { date: value > today ? today : value })}
+                        onChange={(value) =>
+                          value && change(row.key, { date: value > today ? today : value })
+                        }
                       />
                     </label>
                     <label className="col-span-1 flex min-w-0 flex-col gap-1 sm:col-span-3 lg:col-span-1">
@@ -526,13 +537,9 @@ export function BulkView({
                         <>
                           <span className="text-fg-muted">{weekdayName(row.date).slice(0, 3)}</span>
                           {entry ? (
-                            <Badge tone="warning">
-                              Replaces what is logged
-                            </Badge>
+                            <Badge tone="warning">Replaces what is logged</Badge>
                           ) : row.jobId && !isBlank(row.values) ? (
-                            <Badge tone="success">
-                              New
-                            </Badge>
+                            <Badge tone="success">New</Badge>
                           ) : null}
                           {pace !== null ? (
                             <span

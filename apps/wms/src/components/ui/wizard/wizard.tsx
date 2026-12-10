@@ -242,7 +242,12 @@ export function Wizard<T extends FieldValues>({
   const nextBlocked = proceedReason(step, values);
   const nextBusy = Boolean(step.busy?.(values));
   const body = (
-    <form noValidate data-dirty={formDirty ? 'true' : undefined} onSubmit={onFormSubmit} className="flex min-w-0 flex-col gap-4">
+    <form
+      noValidate
+      data-dirty={formDirty ? 'true' : undefined}
+      onSubmit={onFormSubmit}
+      className="flex min-w-0 flex-col gap-4"
+    >
       {wizard.restoredDraft ? (
         <Callout
           variant="info"

@@ -99,6 +99,18 @@ const LOCATION_MASTERS = [
   },
 ] as const;
 
+/**
+ * Whether the header leaves New location out because the empty grid shows it (F-30). True only for
+ * a settled, unfiltered list with no rows at all; any row, filter, load or error keeps it in the header.
+ */
+export function emptyStateCarriesNewLocation(g: {
+  readonly bare: boolean;
+  readonly rows: readonly unknown[];
+  readonly isLoading: boolean;
+}): boolean {
+  return g.bare && g.rows.length === 0 && !g.isLoading;
+}
+
 export function LocationsPage() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -325,6 +337,8 @@ export function LocationsPage() {
     </Button>
   ) : null;
 
+  const emptyCarriesNew = emptyStateCarriesNewLocation(g);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
@@ -363,7 +377,10 @@ export function LocationsPage() {
             ))}
           </MoreActions>
         }
-        primary={newLocation}
+        // F-30: New location stays in the header on a list with rows. Only while the grid shows
+        // its "No locations yet" state (which carries the same button) does the header leave it out.
+        primary={emptyCarriesNew ? undefined : newLocation}
+        pinPrimary
       />
       <ZoneSummaryStrip
         zones={zones.data?.data ?? []}

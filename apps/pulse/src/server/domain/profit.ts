@@ -12,10 +12,39 @@ import { programsReady } from '@/server/integrations/programs';
 import { invalid } from '@/server/errors';
 import { PROFIT_GROUPS, type FactKind, type ProfitGroup, type PulseStatus } from '@/lib/constants';
 import { marginBp } from '@/lib/money';
-import { addDays, companyBridge, daysBetween, payrollGap, profitSummary, sharedGap as sharedGapOf, spreadCompanyCosts, utilizationBp, type CompanyCostSpreadMode } from '@/lib/profit';
-import type { BadgesDTO, CompanyBridgeDTO, FactRowDTO, LaborSummaryDTO, ProfitFilters, ProfitResponse, ProfitRowDTO, SummaryDTO, TrendPointDTO } from '@/lib/types';
-import { centsOut, countServiceEntriesNoPrice, isUuid, moneyOut, rows, todayInZone, type DomainContext } from './_shared';
+import {
+  addDays,
+  companyBridge,
+  daysBetween,
+  payrollGap,
+  profitSummary,
+  sharedGap as sharedGapOf,
+  spreadCompanyCosts,
+  utilizationBp,
+  type CompanyCostSpreadMode,
+} from '@/lib/profit';
+import type {
+  BadgesDTO,
+  CompanyBridgeDTO,
+  FactRowDTO,
+  LaborSummaryDTO,
+  ProfitFilters,
+  ProfitResponse,
+  ProfitRowDTO,
+  SummaryDTO,
+  TrendPointDTO,
+} from '@/lib/types';
+import {
+  centsOut,
+  countServiceEntriesNoPrice,
+  isUuid,
+  moneyOut,
+  rows,
+  todayInZone,
+  type DomainContext,
+} from './_shared';
 import { requirePulse, type PulseAccess } from './access';
+import { refreshAlertsIfStale } from './alerts';
 import { resolveSite } from './catalog';
 import { loadSettings } from './settings';
 
@@ -67,15 +96,25 @@ interface RawRow {
 }
 
 function checkRange(filters: ProfitFilters): void {
-  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to)) throw invalid('Pick a start day and an end day.');
+  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to))
+    throw invalid('Pick a start day and an end day.');
   if (filters.to < filters.from) throw invalid('The end day is before the start day.');
-  for (const id of [filters.siteId, filters.clientId, filters.jobTypeId, filters.jobId, filters.vasServiceId]) {
+  for (const id of [
+    filters.siteId,
+    filters.clientId,
+    filters.jobTypeId,
+    filters.jobId,
+    filters.vasServiceId,
+  ]) {
     if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
   }
 }
 
 function whereOf(orgId: string, filters: ProfitFilters): SQL {
-  const parts: SQL[] = [sql`f.org_id = ${orgId}`, sql`f.work_date BETWEEN ${filters.from}::date AND ${filters.to}::date`];
+  const parts: SQL[] = [
+    sql`f.org_id = ${orgId}`,
+    sql`f.work_date BETWEEN ${filters.from}::date AND ${filters.to}::date`,
+  ];
   if (filters.siteId) parts.push(sql`f.site_id = ${filters.siteId}`);
   if (filters.clientId) parts.push(sql`f.client_id = ${filters.clientId}`);
   if (filters.jobTypeId) parts.push(sql`f.job_type_id = ${filters.jobTypeId}`);
@@ -86,36 +125,82 @@ function whereOf(orgId: string, filters: ProfitFilters): SQL {
 }
 
 /** The first day of the week that holds `work_date`, for a week that starts on `weekStart` (0 is Sunday). */
-const weekExpr = (weekStart: number): SQL => sql`(f.work_date - ((EXTRACT(DOW FROM f.work_date)::int - ${weekStart}::int + 7) % 7))`;
+const weekExpr = (weekStart: number): SQL =>
+  sql`(f.work_date - ((EXTRACT(DOW FROM f.work_date)::int - ${weekStart}::int + 7) % 7))`;
 
 function groupSql(by: ProfitGroup, weekStart: number): { key: SQL; label: SQL; sublabel: SQL; joins: SQL } {
   switch (by) {
     case 'job':
-      return { key: sql`f.job_id::text`, label: sql`max(j.number)`, sublabel: sql`max(j.name)`, joins: sql`` };
+      return {
+        key: sql`f.job_id::text`,
+        label: sql`max(j.number)`,
+        sublabel: sql`max(j.name)`,
+        joins: sql``,
+      };
     case 'client':
-      return { key: sql`f.client_id::text`, label: sql`max(c.name)`, sublabel: sql`max(c.code)`, joins: sql`LEFT JOIN pulse.clients c ON c.id = f.client_id` };
+      return {
+        key: sql`f.client_id::text`,
+        label: sql`max(c.name)`,
+        sublabel: sql`max(c.code)`,
+        joins: sql`LEFT JOIN pulse.clients c ON c.id = f.client_id`,
+      };
     case 'type':
-      return { key: sql`f.job_type_id::text`, label: sql`max(jt.name)`, sublabel: sql`max(jt.code)`, joins: sql`LEFT JOIN pulse.job_types jt ON jt.id = f.job_type_id` };
+      return {
+        key: sql`f.job_type_id::text`,
+        label: sql`max(jt.name)`,
+        sublabel: sql`max(jt.code)`,
+        joins: sql`LEFT JOIN pulse.job_types jt ON jt.id = f.job_type_id`,
+      };
     case 'service':
-      return { key: sql`f.vas_service_id::text`, label: sql`max(vs.name)`, sublabel: sql`max(vs.code)`, joins: sql`LEFT JOIN pulse.vas_services vs ON vs.id = f.vas_service_id` };
+      return {
+        key: sql`f.vas_service_id::text`,
+        label: sql`max(vs.name)`,
+        sublabel: sql`max(vs.code)`,
+        joins: sql`LEFT JOIN pulse.vas_services vs ON vs.id = f.vas_service_id`,
+      };
     case 'site':
-      return { key: sql`f.site_id::text`, label: sql`max(s.name)`, sublabel: sql`max(s.code)`, joins: sql`LEFT JOIN pulse.sites s ON s.id = f.site_id` };
+      return {
+        key: sql`f.site_id::text`,
+        label: sql`max(s.name)`,
+        sublabel: sql`max(s.code)`,
+        joins: sql`LEFT JOIN pulse.sites s ON s.id = f.site_id`,
+      };
     case 'program':
       // KitStak Programs: a job a program (or its builds) feeds counts toward that program.
-      return { key: sql`prog.program_id`, label: sql`COALESCE(max(prog.program_name), max(prog.program_key))`, sublabel: sql`max(prog.program_key)`, joins: sql.raw(`LEFT JOIN LATERAL (
+      return {
+        key: sql`prog.program_id`,
+        label: sql`COALESCE(max(prog.program_name), max(prog.program_key))`,
+        sublabel: sql`max(prog.program_key)`,
+        joins: sql.raw(`LEFT JOIN LATERAL (
         SELECT CASE WHEN pl.target_type = 'pm_program' THEN pl.target_id ELSE pl.meta ->> 'programId' END AS program_id,
                CASE WHEN pl.target_type = 'pm_program' THEN pl.meta ->> 'key' ELSE pl.meta ->> 'programKey' END AS program_key,
                CASE WHEN pl.target_type = 'pm_program' THEN pl.meta ->> 'name' ELSE NULL END AS program_name
           FROM pulse.job_links pl
          WHERE pl.job_id = f.job_id AND pl.target_type IN ('pm_program', 'pm_build')
          ORDER BY (pl.target_type = 'pm_program') DESC, pl.created_at LIMIT 1
-      ) prog ON true`) };
+      ) prog ON true`),
+      };
     case 'month':
-      return { key: sql`to_char(date_trunc('month', f.work_date), 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text`, joins: sql`` };
+      return {
+        key: sql`to_char(date_trunc('month', f.work_date), 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+        joins: sql``,
+      };
     case 'week':
-      return { key: sql`to_char(${weekExpr(weekStart)}, 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text`, joins: sql`` };
+      return {
+        key: sql`to_char(${weekExpr(weekStart)}, 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+        joins: sql``,
+      };
     case 'day':
-      return { key: sql`to_char(f.work_date, 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text`, joins: sql`` };
+      return {
+        key: sql`to_char(f.work_date, 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+        joins: sql``,
+      };
   }
 }
 
@@ -146,10 +231,16 @@ const sums = (unitKinds: SQL): SQL => sql`
   COALESCE(sum(f.hours), 0)::text AS hours,
   count(DISTINCT f.job_id)::int AS jobs`;
 
-async function grouped(orgId: string, by: ProfitGroup, filters: ProfitFilters, weekStart: number): Promise<Bucket[]> {
+async function grouped(
+  orgId: string,
+  by: ProfitGroup,
+  filters: ProfitFilters,
+  weekStart: number,
+): Promise<Bucket[]> {
   const group = groupSql(by, weekStart);
   // Service quantities ride on revenue_vas rows; they only count as units in the services view.
-  const unitKinds = by === 'service' ? sql`f.kind IN ('revenue_base', 'revenue_vas')` : sql`f.kind = 'revenue_base'`;
+  const unitKinds =
+    by === 'service' ? sql`f.kind IN ('revenue_base', 'revenue_vas')` : sql`f.kind = 'revenue_base'`;
   const found = await rows<RawRow>(
     db,
     sql`SELECT ${group.key} AS key, ${group.label} AS label, ${group.sublabel} AS sublabel, ${sums(unitKinds)},
@@ -187,7 +278,25 @@ async function grouped(orgId: string, by: ProfitGroup, filters: ProfitFilters, w
 }
 
 function totalOf(buckets: readonly Bucket[], label: string): Bucket {
-  const total: Bucket = { key: 'total', label, sublabel: null, base: ZERO, vas: ZERO, otherRev: ZERO, labor: ZERO, material: ZERO, other: ZERO, shared: ZERO, billed: ZERO, units: 0, scrap: 0, hours: 0, jobs: 0, laborMissing: false, risk: null };
+  const total: Bucket = {
+    key: 'total',
+    label,
+    sublabel: null,
+    base: ZERO,
+    vas: ZERO,
+    otherRev: ZERO,
+    labor: ZERO,
+    material: ZERO,
+    other: ZERO,
+    shared: ZERO,
+    billed: ZERO,
+    units: 0,
+    scrap: 0,
+    hours: 0,
+    jobs: 0,
+    laborMissing: false,
+    risk: null,
+  };
   for (const bucket of buckets) {
     total.base += bucket.base;
     total.vas += bucket.vas;
@@ -212,12 +321,22 @@ const costOf = (bucket: Bucket): bigint => bucket.labor + bucket.material + buck
  * `costCheck` is for extra service rows: revenue with no cost of any kind is "No cost yet", never a
  * 100% margin. Warehouse entries come in with a price and no hours, so Pulse does not know the cost.
  */
-export function toProfitRow(bucket: Bucket, access: Access, extra: { prior?: Bucket | null; trend?: number[] | null; costCheck?: boolean } = {}): ProfitRowDTO {
+export function toProfitRow(
+  bucket: Bucket,
+  access: Access,
+  extra: { prior?: Bucket | null; trend?: number[] | null; costCheck?: boolean } = {},
+): ProfitRowDTO {
   const money = access.seesMoney;
   const revenue = revenueOf(bucket);
   // One formula for every headline number: the same pure function the job page and the tests use.
   const summary = profitSummary(
-    { revenueCents: revenue, laborCents: bucket.labor, materialCents: bucket.material, otherCents: bucket.other, sharedCents: bucket.shared },
+    {
+      revenueCents: revenue,
+      laborCents: bucket.labor,
+      materialCents: bucket.material,
+      otherCents: bucket.other,
+      sharedCents: bucket.shared,
+    },
     bucket.units > 0 ? bucket.units.toFixed(3) : 0,
   );
   const cost = summary.costCents;
@@ -277,10 +396,21 @@ export function autoBucket(from: string, to: string): 'day' | 'week' | 'month' {
   return length <= 31 ? 'day' : length <= 182 ? 'week' : 'month';
 }
 
-async function trends(orgId: string, by: ProfitGroup, filters: ProfitFilters, weekStart: number, money: boolean): Promise<Map<string, number[]>> {
+async function trends(
+  orgId: string,
+  by: ProfitGroup,
+  filters: ProfitFilters,
+  weekStart: number,
+  money: boolean,
+): Promise<Map<string, number[]>> {
   const bucket = autoBucket(filters.from, filters.to);
   const group = groupSql(by, weekStart);
-  const bucketExpr = bucket === 'day' ? sql`f.work_date` : bucket === 'week' ? weekExpr(weekStart) : sql`date_trunc('month', f.work_date)::date`;
+  const bucketExpr =
+    bucket === 'day'
+      ? sql`f.work_date`
+      : bucket === 'week'
+        ? weekExpr(weekStart)
+        : sql`date_trunc('month', f.work_date)::date`;
   const found = await rows<{ key: string | null; b: string; profit: string; units: string }>(
     db,
     sql`SELECT ${group.key} AS key, to_char(${bucketExpr}, 'YYYY-MM-DD') AS b,
@@ -314,17 +444,34 @@ export interface ProfitOptions {
  * grouped by job, client, job type, service, site, month, week or day. The total always equals
  * the sum of the rows, and the sum of the level below.
  */
-export const getProfit = scoped(async function getProfit(ctx: DomainContext, by: ProfitGroup, filters: ProfitFilters, options: ProfitOptions = {}): Promise<ProfitResponse> {
+export const getProfit = scoped(async function getProfit(
+  ctx: DomainContext,
+  by: ProfitGroup,
+  filters: ProfitFilters,
+  options: ProfitOptions = {},
+): Promise<ProfitResponse> {
   const access = await requirePulse(ctx, 'pulse:read');
   if (!(PROFIT_GROUPS as readonly string[]).includes(by)) throw invalid('Pick how to group the numbers.');
   checkRange(filters);
   const settings = await loadSettings(ctx.orgId);
   const buckets = await grouped(ctx.orgId, by, filters, settings.weekStart);
-  const prior = options.comparePrior ? await grouped(ctx.orgId, by, { ...filters, ...priorRange(filters.from, filters.to) }, settings.weekStart) : null;
+  const prior = options.comparePrior
+    ? await grouped(
+        ctx.orgId,
+        by,
+        { ...filters, ...priorRange(filters.from, filters.to) },
+        settings.weekStart,
+      )
+    : null;
   const priorByKey = prior ? new Map(prior.map((bucket) => [bucket.key, bucket])) : null;
-  const trend = options.trend ? await trends(ctx.orgId, by, filters, settings.weekStart, access.seesMoney) : null;
+  const trend = options.trend
+    ? await trends(ctx.orgId, by, filters, settings.weekStart, access.seesMoney)
+    : null;
   const total = totalOf(buckets, 'Total');
-  const [jobCount] = await rows<{ n: number }>(db, sql`SELECT count(DISTINCT f.job_id)::int AS n FROM pulse.fact_days f LEFT JOIN pulse.jobs j ON j.id = f.job_id WHERE ${whereOf(ctx.orgId, filters)}`);
+  const [jobCount] = await rows<{ n: number }>(
+    db,
+    sql`SELECT count(DISTINCT f.job_id)::int AS n FROM pulse.fact_days f LEFT JOIN pulse.jobs j ON j.id = f.job_id WHERE ${whereOf(ctx.orgId, filters)}`,
+  );
   total.jobs = jobCount?.n ?? 0;
   // Extra service rows (the services view, or any view of one service) get the "No cost yet" check.
   const oneService = Boolean(filters.vasServiceId);
@@ -332,22 +479,46 @@ export const getProfit = scoped(async function getProfit(ctx: DomainContext, by:
     by,
     from: filters.from,
     to: filters.to,
-    rows: buckets.map((bucket) => toProfitRow(bucket, access, { prior: priorByKey ? (priorByKey.get(bucket.key) ?? null) : undefined, trend: trend?.get(bucket.key) ?? null, costCheck: oneService || (by === 'service' && bucket.key !== 'none') })),
-    total: toProfitRow(total, access, { prior: prior ? totalOf(prior, 'Total') : undefined, costCheck: oneService }),
+    rows: buckets.map((bucket) =>
+      toProfitRow(bucket, access, {
+        prior: priorByKey ? (priorByKey.get(bucket.key) ?? null) : undefined,
+        trend: trend?.get(bucket.key) ?? null,
+        costCheck: oneService || (by === 'service' && bucket.key !== 'none'),
+      }),
+    ),
+    total: toProfitRow(total, access, {
+      prior: prior ? totalOf(prior, 'Total') : undefined,
+      costCheck: oneService,
+    }),
     moneyHidden: !access.seesMoney,
   };
 });
 
 /** Profit summary of one job over all time (the totals row of its fact days). */
-export const getJobProfit = scoped(async function getJobProfit(ctx: DomainContext, jobId: string): Promise<ProfitRowDTO> {
+export const getJobProfit = scoped(async function getJobProfit(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<ProfitRowDTO> {
   const result = await getProfit(ctx, 'job', { from: '0001-01-01', to: '9999-12-31', jobId });
   return result.rows[0] ?? result.total;
 });
 
 /** Revenue, cost, profit, units and hours per day, week or month (trend charts). */
-export const getProfitTrend = scoped(async function getProfitTrend(ctx: DomainContext, filters: ProfitFilters, bucket?: 'day' | 'week' | 'month'): Promise<TrendPointDTO[]> {
+export const getProfitTrend = scoped(async function getProfitTrend(
+  ctx: DomainContext,
+  filters: ProfitFilters,
+  bucket?: 'day' | 'week' | 'month',
+): Promise<TrendPointDTO[]> {
   const result = await getProfit(ctx, bucket ?? autoBucket(filters.from, filters.to), filters);
-  return result.rows.map((row) => ({ bucket: row.key, revenueCents: row.revenueCents, costCents: row.costCents, profitCents: row.profitCents, marginBp: row.marginBp, unitsGood: row.unitsGood, hours: row.hours }));
+  return result.rows.map((row) => ({
+    bucket: row.key,
+    revenueCents: row.revenueCents,
+    costCents: row.costCents,
+    profitCents: row.profitCents,
+    marginBp: row.marginBp,
+    unitsGood: row.unitsGood,
+    hours: row.hours,
+  }));
 });
 
 export const FACTS_PAGE_DEFAULT = 500;
@@ -366,11 +537,33 @@ export interface FactsPage {
 
 type FactFilters = ProfitFilters & { kinds?: readonly FactKind[]; limit?: number; offset?: number };
 
-async function queryFacts(ctx: DomainContext, filters: FactFilters, limit: number, offset: number): Promise<FactRowDTO[]> {
+async function queryFacts(
+  ctx: DomainContext,
+  filters: FactFilters,
+  limit: number,
+  offset: number,
+): Promise<FactRowDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkRange(filters);
-  const kinds = filters.kinds && filters.kinds.length > 0 ? sql`AND f.kind = ANY(${sql`ARRAY[${sql.join(filters.kinds.map((kind) => sql`${kind}`), sql`, `)}]::text[]`})` : sql``;
-  const found = await rows<{ work_date: string; kind: FactKind; amount_cents: string; units_good: string; hours: string; job_id: string | null; client_id: string; vas_service_id: string | null; source_table: string; source_id: string }>(
+  const kinds =
+    filters.kinds && filters.kinds.length > 0
+      ? sql`AND f.kind = ANY(${sql`ARRAY[${sql.join(
+          filters.kinds.map((kind) => sql`${kind}`),
+          sql`, `,
+        )}]::text[]`})`
+      : sql``;
+  const found = await rows<{
+    work_date: string;
+    kind: FactKind;
+    amount_cents: string;
+    units_good: string;
+    hours: string;
+    job_id: string | null;
+    client_id: string;
+    vas_service_id: string | null;
+    source_table: string;
+    source_id: string;
+  }>(
     db,
     // One source row can give several kinds (an extra service entry earns, costs labor and parts), so the kind is part of the order: pages never overlap.
     sql`SELECT to_char(f.work_date, 'YYYY-MM-DD') AS work_date, f.kind, f.amount_cents::text, f.units_good::text, f.hours::text, f.job_id, f.client_id, f.vas_service_id, f.source_table, f.source_id
@@ -394,18 +587,35 @@ async function queryFacts(ctx: DomainContext, filters: FactFilters, limit: numbe
 }
 
 /** The stamped rows behind a number (drill down and "See 14 entries"). Reads `v_facts`. One page: use `listFactsPage` to know whether it is all of them. */
-export const listFacts = scoped(async function listFacts(ctx: DomainContext, filters: FactFilters): Promise<FactRowDTO[]> {
-  return queryFacts(ctx, filters, Math.max(1, Math.min(filters.limit ?? FACTS_PAGE_DEFAULT, FACTS_PAGE_MAX)), Math.max(filters.offset ?? 0, 0));
+export const listFacts = scoped(async function listFacts(
+  ctx: DomainContext,
+  filters: FactFilters,
+): Promise<FactRowDTO[]> {
+  return queryFacts(
+    ctx,
+    filters,
+    Math.max(1, Math.min(filters.limit ?? FACTS_PAGE_DEFAULT, FACTS_PAGE_MAX)),
+    Math.max(filters.offset ?? 0, 0),
+  );
 });
 
 /** The stamped rows behind a number, one page at a time, with a flag when the page stopped before the end. */
-export const listFactsPage = scoped(async function listFactsPage(ctx: DomainContext, filters: FactFilters): Promise<FactsPage> {
+export const listFactsPage = scoped(async function listFactsPage(
+  ctx: DomainContext,
+  filters: FactFilters,
+): Promise<FactsPage> {
   const limit = Math.max(1, Math.min(filters.limit ?? FACTS_PAGE_DEFAULT, FACTS_PAGE_MAX));
   const offset = Math.max(filters.offset ?? 0, 0);
   // One extra row tells us whether there is a next page.
   const found = await queryFacts(ctx, filters, limit + 1, offset);
   const truncated = found.length > limit;
-  return { rows: truncated ? found.slice(0, limit) : found, truncated, limit, offset, nextOffset: truncated ? offset + limit : null };
+  return {
+    rows: truncated ? found.slice(0, limit) : found,
+    truncated,
+    limit,
+    offset,
+    nextOffset: truncated ? offset + limit : null,
+  };
 });
 
 /**
@@ -413,7 +623,10 @@ export const listFactsPage = scoped(async function listFactsPage(ctx: DomainCont
  * company profit = profit on jobs, less time not on a job that no job carried, less paid time
  * not on any job, less the overhead the hourly rate did not cover.
  */
-export const getCompanyBridge = scoped(async function getCompanyBridge(ctx: DomainContext, filters: { from: string; to: string; siteId?: string | null; spread?: CompanyCostSpreadMode | null }): Promise<CompanyBridgeDTO> {
+export const getCompanyBridge = scoped(async function getCompanyBridge(
+  ctx: DomainContext,
+  filters: { from: string; to: string; siteId?: string | null; spread?: CompanyCostSpreadMode | null },
+): Promise<CompanyBridgeDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkRange(filters);
   const settings = await loadSettings(ctx.orgId);
@@ -460,8 +673,18 @@ export const getCompanyBridge = scoped(async function getCompanyBridge(ctx: Doma
          GROUP BY 1 HAVING sum(company_cost_cents) > 0`,
   );
   // By calendar day (the default) or by work day: the workspace setting, unless the view asks for one.
-  const mode: CompanyCostSpreadMode = filters.spread ?? (settings.companyCostSpread === 'work_days' ? 'work_days' : 'calendar');
-  const spread = spreadCompanyCosts(months.map((row) => ({ month: row.month, monthCostCents: row.cost, overheadAbsorbedCents: row.absorbed })), filters.from, filters.to, { spread: mode, workingDays: settings.workingDays });
+  const mode: CompanyCostSpreadMode =
+    filters.spread ?? (settings.companyCostSpread === 'work_days' ? 'work_days' : 'calendar');
+  const spread = spreadCompanyCosts(
+    months.map((row) => ({
+      month: row.month,
+      monthCostCents: row.cost,
+      overheadAbsorbedCents: row.absorbed,
+    })),
+    filters.from,
+    filters.to,
+    { spread: mode, workingDays: settings.workingDays },
+  );
   const workProfit = BigInt(work?.profit ?? 0);
   const indirect = BigInt(day?.indirect ?? 0);
   const applied = BigInt(day?.applied ?? 0);
@@ -470,8 +693,21 @@ export const getCompanyBridge = scoped(async function getCompanyBridge(ctx: Doma
   const overhead = spread.countsOverhead ? spread.overheadAbsorbedCents : BigInt(day?.overhead ?? 0);
   // The walk itself is the pure `companyBridge` of src/lib/profit, so the page, the report and the tests agree.
   const rule = settings.sharedCostRule as 'by_labor_hours' | 'full' | 'percent_of_labor' | 'none';
-  const sharedGap = sharedGapOf({ rule, indirectCents: indirect, missingCents: missing, sharedAppliedCents: applied });
-  const bridge = companyBridge({ workProfitCents: workProfit, sharedGapCents: sharedGap, missingCents: missing, companyCostCents: company, overheadAbsorbedCents: overhead, countsOverhead: spread.countsOverhead, rule });
+  const sharedGap = sharedGapOf({
+    rule,
+    indirectCents: indirect,
+    missingCents: missing,
+    sharedAppliedCents: applied,
+  });
+  const bridge = companyBridge({
+    workProfitCents: workProfit,
+    sharedGapCents: sharedGap,
+    missingCents: missing,
+    companyCostCents: company,
+    overheadAbsorbedCents: overhead,
+    countsOverhead: spread.countsOverhead,
+    rule,
+  });
   const missingCost = bridge.missingCents;
   const hasCompanyCosts = bridge.showsOverheadGap;
   const overheadGap = bridge.overheadGapCents;
@@ -499,7 +735,13 @@ export const getCompanyBridge = scoped(async function getCompanyBridge(ctx: Doma
     indirectHours: indirectHours.toFixed(2),
     paidHours: paidHours.toFixed(2),
     missingHours: Number(day?.missing_hours ?? 0).toFixed(2),
-    utilizationBp: base > 0 ? Math.min(utilizationBp({ directHours: day?.direct_hours ?? '0', paidHours: day?.base_hours ?? '0' }) ?? 0, 10000) : null,
+    utilizationBp:
+      base > 0
+        ? Math.min(
+            utilizationBp({ directHours: day?.direct_hours ?? '0', paidHours: day?.base_hours ?? '0' }) ?? 0,
+            10000,
+          )
+        : null,
     paidCents: moneyOut(money, paid),
     grossPayCents: moneyOut(money, day?.gross_paid_days ?? 0),
     payrollGapCents: paid === null ? null : moneyOut(money, payrollGap(paid, day?.gross_paid_days ?? 0)),
@@ -540,26 +782,40 @@ export const getBadges = scoped(async function getBadges(ctx: DomainContext): Pr
 });
 
 /** Home: counts by status, the period totals with the prior period, the bridge, entry progress and things to fix. */
-export const getSummary = scoped(async function getSummary(ctx: DomainContext, filters: { from: string; to: string; siteId?: string | null }): Promise<SummaryDTO> {
+export const getSummary = scoped(async function getSummary(
+  ctx: DomainContext,
+  filters: { from: string; to: string; siteId?: string | null },
+): Promise<SummaryDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkRange(filters);
+  // The open alert count below follows the numbers, not the last tick (F-31).
+  await refreshAlertsIfStale(ctx);
   const settings = await loadSettings(ctx.orgId);
   const site = await resolveSite(ctx, filters.siteId);
   const today = todayInZone(site.timezone);
   const siteFilter = filters.siteId ? sql`AND j.site_id = ${filters.siteId}` : sql``;
   // The week so far: its working days before today. Reviewed days are counted over the same days.
-  const weekStartDay = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() - settings.weekStart + 7) % 7));
+  const weekStartDay = addDays(
+    today,
+    -((new Date(`${today}T00:00:00Z`).getUTCDay() - settings.weekStart + 7) % 7),
+  );
   let workDays = 0;
-  for (let day = weekStartDay; day < today; day = addDays(day, 1)) if (settings.workingDays.includes(new Date(`${day}T00:00:00Z`).getUTCDay())) workDays += 1;
+  for (let day = weekStartDay; day < today; day = addDays(day, 1))
+    if (settings.workingDays.includes(new Date(`${day}T00:00:00Z`).getUTCDay())) workDays += 1;
   const hidePrograms = await programsReady(ctx);
-  const workingDayList = sql`ARRAY[${sql.join(settings.workingDays.map((d) => sql`${d}`), sql`, `)}]::int[]`;
+  const workingDayList = sql`ARRAY[${sql.join(
+    settings.workingDays.map((d) => sql`${d}`),
+    sql`, `,
+  )}]::int[]`;
   const [profit, bridge, counts, progress, fix, alerts, serviceNoPrice] = await Promise.all([
     getProfit(ctx, 'month', filters, { comparePrior: true }),
     getCompanyBridge(ctx, filters),
     // `listed` are the jobs of the Jobs list and "Jobs that need you": program jobs live under Programs.
-    rows<{ risk: string | null; n: number; listed: number }>(
+    // `programs` are the program jobs left out of that list: Home still says when one loses money (F-10).
+    rows<{ risk: string | null; n: number; listed: number; programs: number }>(
       db,
-      sql`SELECT st.risk_status AS risk, count(*)::int AS n, (count(*) FILTER (WHERE NOT (j.program_job AND ${hidePrograms})))::int AS listed FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
+      sql`SELECT st.risk_status AS risk, count(*)::int AS n, (count(*) FILTER (WHERE NOT (j.program_job AND ${hidePrograms})))::int AS listed,
+                 (count(*) FILTER (WHERE j.program_job AND ${hidePrograms}))::int AS programs FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
            WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'on_hold') ${siteFilter} GROUP BY st.risk_status`,
     ),
     rows<{ active: number; logged: number; reviewed: number; unbilled: string }>(
@@ -585,11 +841,15 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
           FROM pulse.job_stats st JOIN pulse.jobs j ON j.id = st.job_id
          WHERE st.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.status IN ('active', 'on_hold', 'completed') ${siteFilter}`,
     ),
-    rows<{ n: number }>(db, sql`SELECT count(*)::int AS n FROM pulse.alerts WHERE org_id = ${ctx.orgId} AND status = 'open'`),
+    rows<{ n: number }>(
+      db,
+      sql`SELECT count(*)::int AS n FROM pulse.alerts WHERE org_id = ${ctx.orgId} AND status = 'open'`,
+    ),
     // Every unpriced extra service entry in an open month, on a job or on a client: the count month close uses.
     countServiceEntriesNoPrice(db, ctx.orgId, { siteId: filters.siteId ?? null }),
   ]);
   const byRisk = new Map(counts.map((row) => [row.risk ?? 'none', row.listed]));
+  const programsBy = (risk: string) => counts.find((row) => row.risk === risk)?.programs ?? 0;
   const totalPrior = profit.total.prior;
   return {
     from: filters.from,
@@ -600,29 +860,56 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
     headsUp: byRisk.get('heads_up') ?? 0,
     onTrack: byRisk.get('on_track') ?? 0,
     noData: byRisk.get('no_data') ?? 0,
+    programsLosing: programsBy('losing'),
+    programsAtRisk: programsBy('at_risk'),
     total: { ...profit.total, prior: totalPrior },
     prior: null,
     bridge,
-    entryProgress: { activeJobs: progress[0]?.active ?? 0, loggedToday: progress[0]?.logged ?? 0, date: today, daysReviewedThisWeek: progress[0]?.reviewed ?? 0, workDaysThisWeek: workDays },
+    entryProgress: {
+      activeJobs: progress[0]?.active ?? 0,
+      loggedToday: progress[0]?.logged ?? 0,
+      date: today,
+      daysReviewedThisWeek: progress[0]?.reviewed ?? 0,
+      workDaysThisWeek: workDays,
+    },
     notBilledYetCents: moneyOut(access.seesMoney, progress[0]?.unbilled ?? 0),
     openAlerts: alerts[0]?.n ?? 0,
-    thingsToFix: { needsRate: fix[0]?.needs_rate ?? 0, noPrice: fix[0]?.no_price ?? 0, unitsNoHours: fix[0]?.units_no_hours ?? 0, serviceNoPrice },
+    thingsToFix: {
+      needsRate: fix[0]?.needs_rate ?? 0,
+      noPrice: fix[0]?.no_price ?? 0,
+      unitsNoHours: fix[0]?.units_no_hours ?? 0,
+      serviceNoPrice,
+    },
     moneyHidden: !access.seesMoney,
   };
 });
-
 
 /**
  * The Labor page: hours and cost by labor class (on jobs and not on a job, overtime, setup),
  * time not on a job by reason, the day by day split of paid time, and the bridge numbers
  * (share of paid time spent on jobs, payroll check).
  */
-export const getLaborSummary = scoped(async function getLaborSummary(ctx: DomainContext, filters: { from: string; to: string; siteId?: string | null }): Promise<LaborSummaryDTO> {
+export const getLaborSummary = scoped(async function getLaborSummary(
+  ctx: DomainContext,
+  filters: { from: string; to: string; siteId?: string | null },
+): Promise<LaborSummaryDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkRange(filters);
   const money = access.seesMoney;
   const range = sql`org_id = ${ctx.orgId} AND deleted_at IS NULL AND work_date BETWEEN ${filters.from}::date AND ${filters.to}::date ${filters.siteId ? sql`AND site_id = ${filters.siteId}` : sql``}`;
-  const byClass = await rows<{ id: string | null; name: string | null; direct: string; indirect: string; overtime: string; setup: string; labor: string; indirect_cents: string; units: string; entries: number; needs_rate: number }>(
+  const byClass = await rows<{
+    id: string | null;
+    name: string | null;
+    direct: string;
+    indirect: string;
+    overtime: string;
+    setup: string;
+    labor: string;
+    indirect_cents: string;
+    units: string;
+    entries: number;
+    needs_rate: number;
+  }>(
     db,
     sql`WITH u AS (
           SELECT labor_class_id, hours AS direct, 0::numeric AS indirect, overtime_hours, setup_hours, labor_cost_cents AS labor, 0::bigint AS indirect_cents, units_good, needs_rate FROM pulse.production_entries WHERE ${range}
@@ -639,7 +926,16 @@ export const getLaborSummary = scoped(async function getLaborSummary(ctx: Domain
     db,
     sql`SELECT reason, sum(hours)::text AS hours, sum(cost_cents)::text AS cost, count(*)::int AS entries FROM pulse.indirect_entries WHERE ${range} GROUP BY reason ORDER BY sum(hours) DESC`,
   );
-  const byDay = await rows<{ d: string; direct: string; indirect: string; paid: string; missing: string; indirect_cents: string; missing_cents: string; over_logged: boolean }>(
+  const byDay = await rows<{
+    d: string;
+    direct: string;
+    indirect: string;
+    paid: string;
+    missing: string;
+    indirect_cents: string;
+    missing_cents: string;
+    over_logged: boolean;
+  }>(
     db,
     sql`SELECT to_char(work_date, 'YYYY-MM-DD') AS d, sum(direct_hours)::text AS direct, sum(indirect_hours)::text AS indirect, sum(paid_hours)::text AS paid, sum(missing_hours)::text AS missing,
                sum(indirect_cents)::text AS indirect_cents, sum(missing_cents)::text AS missing_cents, bool_or(over_logged) AS over_logged
@@ -663,8 +959,22 @@ export const getLaborSummary = scoped(async function getLaborSummary(ctx: Domain
       entries: row.entries,
       needsRate: row.needs_rate,
     })),
-    byReason: byReason.map((row) => ({ reason: row.reason, hours: row.hours, costCents: moneyOut(money, row.cost), entries: row.entries })),
-    byDay: byDay.map((row) => ({ date: row.d, directHours: row.direct, indirectHours: row.indirect, paidHours: row.paid, missingHours: row.missing, indirectCents: moneyOut(money, row.indirect_cents), missingCents: moneyOut(money, row.missing_cents), overLogged: row.over_logged })),
+    byReason: byReason.map((row) => ({
+      reason: row.reason,
+      hours: row.hours,
+      costCents: moneyOut(money, row.cost),
+      entries: row.entries,
+    })),
+    byDay: byDay.map((row) => ({
+      date: row.d,
+      directHours: row.direct,
+      indirectHours: row.indirect,
+      paidHours: row.paid,
+      missingHours: row.missing,
+      indirectCents: moneyOut(money, row.indirect_cents),
+      missingCents: moneyOut(money, row.missing_cents),
+      overLogged: row.over_logged,
+    })),
     bridge: await getCompanyBridge(ctx, filters),
     moneyHidden: !money,
   };

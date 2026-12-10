@@ -18,19 +18,34 @@ const YOU = '5e0c1b9e-4a7b-4c55-9a51-2c8a6c3f4d15';
 const WIDGET = '6f0c1b9e-4a7b-4c55-9a51-2c8a6c3f4d16';
 
 function event(partial: Partial<RealtimeEvent>): RealtimeEvent {
-  return { type: 'items.changed', orgId: ORG, boardId: null, ids: [], userIds: [], actorId: null, at: new Date(0).toISOString(), ...partial };
+  return {
+    type: 'items.changed',
+    orgId: ORG,
+    boardId: null,
+    ids: [],
+    userIds: [],
+    actorId: null,
+    at: new Date(0).toISOString(),
+    ...partial,
+  };
 }
 
 describe('planRealtimeRefresh', () => {
   const context = { dashboardId: DASH, userId: ME, boardIds: [BOARD] };
 
   it('refetches the dashboard and pulses widgets changed by someone else', () => {
-    const plan = planRealtimeRefresh(event({ type: 'dashboard.changed', ids: [DASH, WIDGET], actorId: YOU }), context);
+    const plan = planRealtimeRefresh(
+      event({ type: 'dashboard.changed', ids: [DASH, WIDGET], actorId: YOU }),
+      context,
+    );
     expect(plan).toEqual({ dashboard: true, data: false, pulseWidgetIds: [WIDGET] });
   });
 
   it('does not pulse my own changes from another tab', () => {
-    const plan = planRealtimeRefresh(event({ type: 'dashboard.changed', ids: [DASH, WIDGET], actorId: ME }), context);
+    const plan = planRealtimeRefresh(
+      event({ type: 'dashboard.changed', ids: [DASH, WIDGET], actorId: ME }),
+      context,
+    );
     expect(plan.dashboard).toBe(true);
     expect(plan.pulseWidgetIds).toEqual([]);
   });
@@ -38,7 +53,9 @@ describe('planRealtimeRefresh', () => {
   it('refetches widget data only for item changes on source boards', () => {
     expect(planRealtimeRefresh(event({ boardId: BOARD }), context).data).toBe(true);
     expect(planRealtimeRefresh(event({ boardId: OTHER_BOARD }), context).data).toBe(false);
-    expect(planRealtimeRefresh(event({ type: 'dashboard.changed', ids: [WIDGET] }), context).dashboard).toBe(false);
+    expect(planRealtimeRefresh(event({ type: 'dashboard.changed', ids: [WIDGET] }), context).dashboard).toBe(
+      false,
+    );
   });
 });
 
@@ -56,15 +73,28 @@ describe('dashboardStreamFilter', () => {
 
 describe('API validation', () => {
   it('rejects layouts that overflow the 12-column grid', () => {
-    expect(layoutUpdateSchema.safeParse({ widgets: [{ id: WIDGET, x: 11, y: 0, w: 12, h: 2 }] }).success).toBe(false);
-    expect(layoutUpdateSchema.safeParse({ widgets: [{ id: WIDGET, x: 6, y: 0, w: 6, h: 2 }] }).success).toBe(true);
+    expect(
+      layoutUpdateSchema.safeParse({ widgets: [{ id: WIDGET, x: 11, y: 0, w: 12, h: 2 }] }).success,
+    ).toBe(false);
+    expect(layoutUpdateSchema.safeParse({ widgets: [{ id: WIDGET, x: 6, y: 0, w: 6, h: 2 }] }).success).toBe(
+      true,
+    );
   });
 
   it('rejects malformed filters and unknown widget kinds', () => {
     const widget = { key: 'a', type: 'number', config: {} };
-    expect(insightBatchSchema.safeParse({ widgets: [widget], filters: { personIds: [], range: { from: 'garbage' } } }).success).toBe(false);
-    expect(insightBatchSchema.safeParse({ widgets: [{ ...widget, config: { kind: 'nope' } }] }).success).toBe(false);
-    expect(insightBatchSchema.safeParse({ widgets: [{ ...widget, config: { kind: 'numbers' } }] }).success).toBe(true);
+    expect(
+      insightBatchSchema.safeParse({
+        widgets: [widget],
+        filters: { personIds: [], range: { from: 'garbage' } },
+      }).success,
+    ).toBe(false);
+    expect(insightBatchSchema.safeParse({ widgets: [{ ...widget, config: { kind: 'nope' } }] }).success).toBe(
+      false,
+    );
+    expect(
+      insightBatchSchema.safeParse({ widgets: [{ ...widget, config: { kind: 'numbers' } }] }).success,
+    ).toBe(true);
   });
 });
 
@@ -83,7 +113,8 @@ describe('formatted goal input', () => {
 });
 
 describe('table number units', () => {
-  const column = (settings: Record<string, unknown>): ColumnDto => ({ type: 'number', settings } as unknown as ColumnDto);
+  const column = (settings: Record<string, unknown>): ColumnDto =>
+    ({ type: 'number', settings }) as unknown as ColumnDto;
   it('shows percent and custom units from the column settings', () => {
     const percent = numberStyleOf(column({ unit: '%' }));
     expect(percent && formatWithUnit(40, percent)).toBe('40%');

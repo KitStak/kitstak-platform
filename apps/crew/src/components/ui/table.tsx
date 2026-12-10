@@ -19,7 +19,12 @@ export interface TableProps extends HTMLAttributes<HTMLTableElement> {
 }
 
 export function Table({ className, scroll = true, scrollClassName, ...props }: TableProps) {
-  const table = <table className={cn('w-full border-collapse text-left text-sm text-fg tabular-nums', className)} {...props} />;
+  const table = (
+    <table
+      className={cn('w-full border-collapse text-left text-sm text-fg tabular-nums', className)}
+      {...props}
+    />
+  );
   if (!scroll) return table;
   return (
     <ScrollX label={props['aria-label'] ?? 'Table'} className={scrollClassName}>
@@ -37,7 +42,9 @@ export const PINNED_CELL_SURFACE =
   'bg-panel group-hover:bg-[image:linear-gradient(var(--surface-hover),var(--surface-hover))] group-data-[selected=true]:bg-selected';
 
 export function TableHead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('bg-panel shadow-[inset_0_-1px_0_var(--border-default)]', className)} {...props} />;
+  return (
+    <thead className={cn('bg-panel shadow-[inset_0_-1px_0_var(--border-default)]', className)} {...props} />
+  );
 }
 
 export function TableBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -47,7 +54,10 @@ export function TableBody(props: HTMLAttributes<HTMLTableSectionElement>) {
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn('h-9 border-b border-border-subtle transition-colors last:border-b-0 hover:bg-hover data-[selected=true]:bg-selected', className)}
+      className={cn(
+        'h-9 border-b border-border-subtle transition-colors last:border-b-0 hover:bg-hover data-[selected=true]:bg-selected',
+        className,
+      )}
       {...props}
     />
   );
@@ -61,7 +71,11 @@ export function TableHeaderCell({ className, numeric, scope = 'col', ...props }:
   return (
     <th
       scope={scope}
-      className={cn('h-9 px-3 align-middle text-xs font-medium whitespace-nowrap text-fg-muted', numeric && 'text-right', className)}
+      className={cn(
+        'h-9 px-3 align-middle text-xs font-medium whitespace-nowrap text-fg-muted',
+        numeric && 'text-right',
+        className,
+      )}
       {...props}
     />
   );
@@ -90,10 +104,22 @@ const pagerButton =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-[0.38]';
 
 /** Pagination footer: total on the left, "page / pages" with previous and next on the right. */
-export function TablePagination({ page, pageCount, total, onPageChange, children, className }: TablePaginationProps) {
+export function TablePagination({
+  page,
+  pageCount,
+  total,
+  onPageChange,
+  children,
+  className,
+}: TablePaginationProps) {
   const pages = Math.max(1, pageCount);
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border-subtle bg-panel px-4 py-2 text-xs text-fg-muted', className)}>
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border-subtle bg-panel px-4 py-2 text-xs text-fg-muted',
+        className,
+      )}
+    >
       <div className="flex min-w-0 items-center gap-3">
         {children}
         <span className="whitespace-nowrap">
@@ -101,13 +127,26 @@ export function TablePagination({ page, pageCount, total, onPageChange, children
         </span>
       </div>
       <nav aria-label="Pagination" className="flex shrink-0 items-center gap-1">
-        <button type="button" aria-label="Previous page" className={pagerButton} disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+        <button
+          type="button"
+          aria-label="Previous page"
+          className={pagerButton}
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
           <ChevronLeft aria-hidden className="size-4" />
         </button>
         <span className="px-1 tabular-nums">
-          <span className="font-medium text-fg">{page.toLocaleString('en-US')}</span> / {pages.toLocaleString('en-US')}
+          <span className="font-medium text-fg">{page.toLocaleString('en-US')}</span> /{' '}
+          {pages.toLocaleString('en-US')}
         </span>
-        <button type="button" aria-label="Next page" className={pagerButton} disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
+        <button
+          type="button"
+          aria-label="Next page"
+          className={pagerButton}
+          disabled={page >= pages}
+          onClick={() => onPageChange(page + 1)}
+        >
           <ChevronRight aria-hidden className="size-4" />
         </button>
       </nav>

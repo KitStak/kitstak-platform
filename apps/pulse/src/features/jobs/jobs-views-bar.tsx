@@ -144,7 +144,12 @@ export function JobsViewsBar({
   };
 
   return (
-    <div role="group" aria-label="Views" className="ml-auto flex flex-wrap items-center gap-1.5" data-testid="jobs-views-bar">
+    <div
+      role="group"
+      aria-label="Views"
+      className="ml-auto flex flex-wrap items-center gap-1.5"
+      data-testid="jobs-views-bar"
+    >
       {/* With no saved view there is nothing to switch between, so only "Save view" shows. */}
       {list.length > 0 ? (
         <ViewChip
@@ -284,7 +289,9 @@ function ViewChip({
         // Selected is a neutral surface and aria-pressed, never crimson (docs/design/UI-CLEANUP.md).
         'inline-flex h-7 max-w-[220px] items-center gap-1.5 px-2.5 text-xs font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
         grouped ? 'rounded-l-full' : 'rounded-full',
-        active ? 'bg-selected text-fg hover:bg-selected-hover' : 'bg-transparent text-fg-secondary hover:bg-hover hover:text-fg',
+        active
+          ? 'bg-selected text-fg hover:bg-selected-hover'
+          : 'bg-transparent text-fg-secondary hover:bg-hover hover:text-fg',
       )}
     >
       {shared ? <Users aria-hidden className="size-3 shrink-0" /> : null}

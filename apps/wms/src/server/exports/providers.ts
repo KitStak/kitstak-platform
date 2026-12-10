@@ -56,6 +56,7 @@ import { exportProvider as reportChannelSales } from './providers/report-channel
 import { exportProvider as reportInventoryAging } from './providers/report-inventory-aging';
 import { exportProvider as reportLocationUtilization } from './providers/report-location-utilization';
 import { exportProvider as reportOrderLines } from './providers/report-order-lines';
+import { exportProvider as reportBillingLines } from './providers/report-billing-lines';
 import { exportProvider as putawayWorklist } from './providers/putaway-worklist';
 import { exportProvider as reportSerialNumbers } from './providers/report-serial-numbers';
 import { exportProvider as reportSerialShipments } from './providers/report-serial-shipments';
@@ -157,6 +158,7 @@ const PROVIDERS: ReadonlyMap<string, ExportProvider | null> = new Map<string, Ex
   ['report-inventory-aging', reportInventoryAging],
   ['report-location-utilization', reportLocationUtilization],
   ['report-order-lines', reportOrderLines],
+  ['report-billing-lines', reportBillingLines],
   ['putaway-worklist', putawayWorklist],
   ['report-serial-numbers', reportSerialNumbers],
   ['report-serial-shipments', reportSerialShipments],

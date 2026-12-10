@@ -18,6 +18,7 @@ import {
 import { useInboxBoards, useInboxFeed, useInboxLike, useInboxMarkRead, useInboxReply } from './api';
 import type { RichDoc } from '@/features/item-panel/lib/rich-text';
 import { InboxCard } from './inbox-card';
+import { showBoardFilter } from './inbox-model';
 import { useUrlState } from './use-url-state';
 
 const FILTER_LABEL: Readonly<Record<InboxFilter, string>> = {
@@ -142,10 +143,7 @@ export function InboxPage() {
   ];
 
   return (
-    <PageFrame
-      title="Inbox"
-      icon={<InboxIcon />}
-    >
+    <PageFrame title="Inbox" icon={<InboxIcon />}>
       <div className="-mt-3 flex w-full max-w-[800px] flex-col gap-6">
         {showFilters ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -163,13 +161,15 @@ export function InboxPage() {
                 ))}
               </TabsList>
             </Tabs>
-            <Select
-              value={boardId ?? 'all'}
-              onValueChange={(value) => setBoardParam(value === 'all' ? null : value)}
-              options={boardOptions}
-              aria-label="Filter by board"
-              className="sm:w-56"
-            />
+            {showBoardFilter(boards.data?.length ?? 0, boardId !== undefined) ? (
+              <Select
+                value={boardId ?? 'all'}
+                onValueChange={(value) => setBoardParam(value === 'all' ? null : value)}
+                options={boardOptions}
+                aria-label="Filter by board"
+                className="sm:w-56"
+              />
+            ) : null}
           </div>
         ) : null}
 

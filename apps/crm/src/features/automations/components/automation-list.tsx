@@ -118,7 +118,12 @@ export function AutomationList({
         <p className="text-sm text-fg-secondary">
           {active} of {rows.length} active
         </p>
-        <Button className="sm:ml-auto" leadingIcon={<Sparkles aria-hidden />} onClick={onBrowse} variant="ghost">
+        <Button
+          className="sm:ml-auto"
+          leadingIcon={<Sparkles aria-hidden />}
+          onClick={onBrowse}
+          variant="ghost"
+        >
           Browse recipes
         </Button>
       </div>
@@ -197,7 +202,8 @@ export function AutomationList({
                       </span>
                       <span
                         className={SEPARATED}
-                        title={automation.lastRunAt ? formatDateTime(automation.lastRunAt) : undefined}>
+                        title={automation.lastRunAt ? formatDateTime(automation.lastRunAt) : undefined}
+                      >
                         {automation.lastRunAt
                           ? `Last ran ${relativeTime(automation.lastRunAt)}`
                           : 'Never ran'}
@@ -218,11 +224,7 @@ export function AutomationList({
                           </button>
                         </Tooltip>
                       ) : null}
-                      {!automation.enabled ? (
-                        <Badge tone="neutral">
-                          Off
-                        </Badge>
-                      ) : null}
+                      {!automation.enabled ? <Badge tone="neutral">Off</Badge> : null}
                     </div>
                   </div>
                 </div>

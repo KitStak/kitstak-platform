@@ -58,7 +58,9 @@ import {
 } from '@/components/facility/facility-shared';
 import { withFilterPreset } from '@/components/organization/filter-preset';
 import type { ReportDetail, ReportRow } from '@/server/repositories/billing-reports';
+import { BillLedgerLine, SendToLedgerButton } from './bill-ledger';
 import { BillInfoDialog } from './bill-info-dialog';
+import { exportedToIntegrationLabel, hasFoldedFees, shownFeeLines, zeroFeeNames } from './bill-detail-view';
 import {
   BillingPill,
   Day,
@@ -543,18 +545,16 @@ function CachedBillHeader({ row }: { readonly row: ReportRow }) {
               ['Created by', row.createdByName ?? 'Scheduler'],
               [
                 'Exported to integration',
-                row.exportedToIntegration
-                  ? 'Yes · lines Sent'
-                  : row.billStatus === 'Approved'
-                    ? 'No · ready to export'
-                    : 'No · approve first',
+                exportedToIntegrationLabel(row.exportedToIntegration, row.billStatus),
               ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-2xs font-semibold text-faint">{k}</dt>
-                <dd className="mt-0.5 tabular-nums text-foreground">{v}</dd>
-              </div>
-            ))}
+            ]
+              .filter((pair): pair is [string, string] => pair[1] !== null)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-2xs font-semibold text-faint">{k}</dt>
+                  <dd className="mt-0.5 tabular-nums text-foreground">{v}</dd>
+                </div>
+              ))}
             <div>
               <dt className="text-2xs font-semibold text-faint">Total</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
@@ -576,6 +576,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
   const [url, setUrl] = useUrlState({ tab: urlParam.enum(TABS, 'consolidated') });
   const q = useApiQuery<ReportDetail>(['billing-report', id], `/api/billing-reports/${id}`, { staleTime: 0 });
   const [info, setInfo] = React.useState(false);
+  const [showZeroFees, setShowZeroFees] = React.useState(false);
   const [log, setLog] = React.useState(false);
   const [confirm, setConfirm] = React.useState<'approve' | 'cancel' | 'delete' | null>(null);
   const action = useAction([
@@ -682,6 +683,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                 </Link>{' '}
                 · {b.clientName} · {b.warehouseCode}
               </p>
+              <BillLedgerLine billId={b.id} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="ghost" onClick={() => setLog(true)}>
@@ -708,6 +710,11 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                   </Button>
                 </DisabledReason>
               ) : null}
+              <SendToLedgerButton
+                billId={b.id}
+                approved={b.billStatus === 'Approved'}
+                canSend={perms.approve}
+              />
               {b.billStatus === 'Approved' && perms.cancel ? (
                 <Button onClick={() => setConfirm('cancel')}>
                   <Ban className="h-4 w-4" />
@@ -767,20 +774,15 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
               ['Billing frequency', FREQUENCY_LABELS[b.frequency] ?? b.frequency],
               ['Calculated', dates.at(b.calculatedAt)],
               ['Created by', b.createdByName ?? 'Scheduler'],
-              [
-                'Exported to integration',
-                b.exportedToIntegration
-                  ? 'Yes · lines Sent'
-                  : b.billStatus === 'Approved'
-                    ? 'No · ready to export'
-                    : 'No · approve first',
-              ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-2xs font-semibold text-faint">{k}</dt>
-                <dd className="mt-0.5 tabular-nums text-foreground">{v}</dd>
-              </div>
-            ))}
+              ['Exported to integration', exportedToIntegrationLabel(b.exportedToIntegration, b.billStatus)],
+            ]
+              .filter((pair): pair is [string, string] => pair[1] !== null)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-2xs font-semibold text-faint">{k}</dt>
+                  <dd className="mt-0.5 tabular-nums text-foreground">{v}</dd>
+                </div>
+              ))}
             <div>
               <dt className="text-2xs font-semibold text-faint">Total</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
@@ -807,8 +809,9 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
         <TabFocusGuard>
           <UnderlineTabs
             tabs={[
-              { key: 'consolidated', label: 'Consolidated', count: b.consolidated.length },
-              { key: 'detailed', label: 'Detailed', count: b.detailCount },
+              // A 0 count says nothing the empty tab does not already say.
+              { key: 'consolidated', label: 'Consolidated', count: b.consolidated.length || undefined },
+              { key: 'detailed', label: 'Detailed', count: b.detailCount || undefined },
             ]}
             active={url.tab}
             onChange={(k) => setUrl({ tab: k as (typeof TABS)[number] })}
@@ -865,7 +868,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {b.consolidated.map((l) => (
+                    {shownFeeLines(b.consolidated, showZeroFees).map((l) => (
                       <tr key={l.id} className="hover:bg-surface-sunken/40">
                         <td className="px-3 py-2 font-medium text-foreground">
                           {l.feeName}
@@ -912,15 +915,22 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                 </table>
               </div>
               {(() => {
-                const zero = [...byFee.keys()].filter((name) =>
-                  b.consolidated.filter((l) => l.feeName === name).every((l) => l.adjustedPrice === 0),
-                );
+                const zero = zeroFeeNames(b.consolidated);
+                if (!zero.length) return null;
+                // Fees with no activity fold away; print and export still list every fee on the contract.
                 return (
                   <p className="text-xs text-faint">
-                    Every fee on the contract is listed.{' '}
-                    {zero.length
-                      ? `${zero.length} ${zero.length === 1 ? 'fee' : 'fees'} (${zero.join(', ')}) had no billable activity and came to 0.`
-                      : 'All fees had billable activity.'}
+                    {`${zero.length} ${zero.length === 1 ? 'fee' : 'fees'} (${zero.join(', ')}) had no billable activity and came to 0. `}
+                    {hasFoldedFees(b.consolidated) ? (
+                      <button
+                        type="button"
+                        className="font-medium text-primary hover:underline"
+                        onClick={() => setShowZeroFees((v) => !v)}
+                        aria-expanded={showZeroFees}
+                      >
+                        {showZeroFees ? 'Hide them' : 'Show them'}
+                      </button>
+                    ) : null}
                   </p>
                 );
               })()}

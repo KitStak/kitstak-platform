@@ -15,7 +15,10 @@ import {
 } from './support';
 
 test.describe('who can do what in billing', () => {
-  test('a member sees one small card; a billing manager can pay, change and download; an admin can read', async ({ browser, page }) => {
+  test('a member sees one small card; a billing manager can pay, change and download; an admin can read', async ({
+    browser,
+    page,
+  }) => {
     test.setTimeout(300_000);
     const { person: owner, orgId } = await paidAccount(page, 'owner', CART_PULSE);
     const member = newPerson('member', 'Sam Rivera');
@@ -74,15 +77,22 @@ test.describe('who can do what in billing', () => {
     await page.getByLabel('Add a billing manager').selectOption(memberId);
     await page.getByTestId('team-add').click();
     await expect(page.getByTestId(`team-row-${memberId}`)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Pay bills, change the plan and download invoices. No extra access to your data.').first()).toBeVisible();
+    await expect(
+      page
+        .getByText('Pay bills, change the plan and download invoices. No extra access to your data.')
+        .first(),
+    ).toBeVisible();
     // Still a plain member of the organization: billing rights are not data rights.
-    const roles = await sql<{ role: string }>(`SELECT role FROM core.member WHERE organization_id = $1 AND user_id = $2`, [orgId, memberId]);
+    const roles = await sql<{ role: string }>(
+      `SELECT role FROM core.member WHERE organization_id = $1 AND user_id = $2`,
+      [orgId, memberId],
+    );
     expect(roles[0]?.role).toBe('member');
 
     /* ----- the billing manager can see, download and change ----- */
     await memberPage.goto('/billing');
     await expect(memberPage.getByTestId('billing-home')).toBeVisible({ timeout: 90_000 });
-    await expect(memberPage.getByTestId('billing-cost')).toContainText('$29.00 per month');
+    await expect(memberPage.getByTestId('billing-cost')).toContainText('$169.00 per month');
     const pdf = await memberPage.request.get(`/billing/invoices/${invoice.id}/pdf`);
     expect(pdf.status()).toBe(200);
     expect(pdf.headers()['content-type']).toContain('application/pdf');
@@ -105,7 +115,10 @@ test.describe('who can do what in billing', () => {
     // Only an owner can add or remove a billing manager.
     await openBilling(page);
     await expectPhase(page, 'active');
-    const managers = await sql<{ user_id: string }>(`SELECT user_id FROM core.billing_managers WHERE org_id = $1`, [orgId]);
+    const managers = await sql<{ user_id: string }>(
+      `SELECT user_id FROM core.billing_managers WHERE org_id = $1`,
+      [orgId],
+    );
     expect(managers.map((row) => row.user_id)).toEqual([memberId]);
   });
 });

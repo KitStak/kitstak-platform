@@ -7,7 +7,10 @@ import path from 'node:path';
 import { isModule } from '@kitstak/entitlements';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const moduleAccess = vi.hoisted(() => ({ value: 'locked' as 'full' | 'read_only' | 'locked', calls: [] as string[] }));
+const moduleAccess = vi.hoisted(() => ({
+  value: 'locked' as 'full' | 'read_only' | 'locked',
+  calls: [] as string[],
+}));
 
 vi.mock('@kitstak/entitlements', async (original) => ({
   ...(await original<typeof import('@kitstak/entitlements')>()),
@@ -22,7 +25,8 @@ const { orgCrewAccess } = await import('./entitlements');
 
 const SRC = path.resolve(__dirname, '..');
 const org = { id: '11111111-1111-4111-8111-111111111111', slug: 'kitstak' };
-const prod = (extra: Record<string, string> = {}) => ({ NODE_ENV: 'production', ...extra }) as unknown as NodeJS.ProcessEnv;
+const prod = (extra: Record<string, string> = {}) =>
+  ({ NODE_ENV: 'production', ...extra }) as unknown as NodeJS.ProcessEnv;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of fs.readdirSync(dir)) {
@@ -40,9 +44,16 @@ describe('orgCrewAccess', () => {
   });
 
   it('lets everyone in outside production, unless the allow all switch says no', async () => {
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe('full');
+    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe(
+      'full',
+    );
     expect(moduleAccess.calls).toEqual([]);
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: 'false' } as unknown as NodeJS.ProcessEnv)).toBe('locked');
+    expect(
+      await orgCrewAccess(org, {
+        NODE_ENV: 'development',
+        ENTITLEMENTS_DEV_ALLOW_ALL: 'false',
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe('locked');
     expect(moduleAccess.calls).toEqual([`${org.id}:crew`]);
   });
 
@@ -65,7 +76,9 @@ describe('every gate goes through orgCrewAccess', () => {
   const read = (relative: string) => fs.readFileSync(path.join(SRC, relative), 'utf8');
 
   it('only src/server/entitlements.ts reads the crew entitlement', () => {
-    const callers = files.filter((file) => /getModuleAccess\(/.test(fs.readFileSync(file, 'utf8'))).map((file) => path.relative(SRC, file).replace(/\\/g, '/'));
+    const callers = files
+      .filter((file) => /getModuleAccess\(/.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(SRC, file).replace(/\\/g, '/'));
     expect(callers).toEqual(['server/entitlements.ts']);
   });
 
@@ -81,25 +94,47 @@ describe('every gate goes through orgCrewAccess', () => {
 
   it('the lock screen links to Portal billing with Crew turned on', () => {
     expect(read('features/shell/locked-frame.tsx')).toContain('<PlanLockScreen app="crew"');
-    expect(read('features/shell/shell-frame.tsx')).toContain("crewBillingLink({ to: 'add', product: 'crew' }");
+    expect(read('features/shell/shell-frame.tsx')).toContain(
+      "crewBillingLink({ to: 'add', product: 'crew' }",
+    );
   });
 
-  it('every signed in API route under /api/v1 uses apiRoute or csvRoute (and so the gate)', () => {
-    const routes = files.filter((file) => /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) && !/[\\/](agency|agent)[\\/]/.test(file));
+  it('every signed in API route under /api/v1 uses apiRoute, csvRoute, apiUploadRoute or apiFileRoute (and so the gate)', () => {
+    // cron: the scheduler, bearer token only, no signed in user (it works each workspace in its own scope).
+    const routes = files.filter(
+      (file) =>
+        /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) &&
+        !/[\\/](agency|agent|kiosk|cron)[\\/]/.test(file),
+    );
     expect(routes.length).toBeGreaterThan(0);
-    for (const file of routes) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/\b(apiRoute|csvRoute)(<[^>]*>)?\(/);
-    expect(read('server/http/api.ts').match(/assertPlanAllows\(context\.org/g)?.length).toBe(2);
+    for (const file of routes)
+      expect(fs.readFileSync(file, 'utf8'), file).toMatch(
+        /\b(apiRoute|csvRoute|apiUploadRoute|apiFileRoute)(<[^>]*>)?\(/,
+      );
+    expect(read('server/http/api.ts').match(/assertPlanAllows\(context\.org/g)?.length).toBe(4);
   });
 
   it('the agent endpoint (API tokens) asks the gate about the org of the token', () => {
-    for (const route of ['app/api/v1/agent/route.ts', 'app/api/v1/agent/[action]/route.ts']) expect(read(route)).toContain("from '@/server/agent/endpoint'");
+    for (const route of ['app/api/v1/agent/route.ts', 'app/api/v1/agent/[action]/route.ts'])
+      expect(read(route)).toContain("from '@/server/agent/endpoint'");
     expect(read('server/agent/endpoint.ts')).toContain('assertPlanAllows({ id: orgId');
   });
 
   it('the public agency link checks the gate of the link workspace (a locked org answers "not active")', () => {
     expect(read('app/api/v1/agency/[token]/route.ts')).toContain('submitAgencyRows(');
     expect(read('app/join/a/[token]/page.tsx')).toContain('readPublicLink(');
-    expect(read('server/domain/agency-public.ts')).toContain('orgCrewAccess({ id: row.orgId, slug: row.orgSlug })');
+    expect(read('server/domain/agency-public.ts')).toContain(
+      'orgCrewAccess({ id: row.orgId, slug: row.orgSlug })',
+    );
+  });
+
+  it('the public kiosk endpoints and page check the gate of the device workspace (a locked org answers "not active")', () => {
+    for (const route of ['state', 'identify', 'punch', 'photo'])
+      expect(read(`app/api/v1/kiosk/${route}/route.ts`)).toContain('kioskRoute(');
+    expect(read('server/domain/kiosk-public.ts')).toContain(
+      'orgCrewAccess({ id: row.device.orgId, slug: row.orgSlug })',
+    );
+    expect(read('app/kiosk/t/[token]/page.tsx')).toContain('findDevice(');
   });
 
   it('every server action file runs through runAction (and so the gate)', () => {

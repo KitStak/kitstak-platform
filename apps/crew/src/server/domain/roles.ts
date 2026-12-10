@@ -11,7 +11,14 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { memberRoles, sites } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
-import { assignableRoles, canCrew, isCrewRole, parseOrgRole, type CrewRole, type OrgRole } from '@/lib/permissions';
+import {
+  assignableRoles,
+  canCrew,
+  isCrewRole,
+  parseOrgRole,
+  type CrewRole,
+  type OrgRole,
+} from '@/lib/permissions';
 import { inTx, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { ensureSetup, loadSettings } from './settings';
@@ -25,7 +32,10 @@ export interface OrgMember {
 }
 
 /** Everyone in the org with their resolved Crew access (one read per table, no query per person). */
-export const listMemberAccess = scoped(async function listMemberAccess(ctx: DomainContext, executor: Executor = db): Promise<OrgMember[]> {
+export const listMemberAccess = scoped(async function listMemberAccess(
+  ctx: DomainContext,
+  executor: Executor = db,
+): Promise<OrgMember[]> {
   const settings = await loadSettings(ctx.orgId, executor);
   const members = await executor
     .select({ userId: member.userId, role: member.role, name: user.name, email: user.email })
@@ -40,7 +50,11 @@ export const listMemberAccess = scoped(async function listMemberAccess(ctx: Doma
     const orgRole = parseOrgRole(row.role);
     if (!orgRole) continue;
     const mine = byUser.get(row.userId);
-    const access = resolveRole({ explicit: mine ? { role: mine.role, siteIds: mine.siteIds } : null, orgRole, defaultMemberRole: settings.defaultMemberRole });
+    const access = resolveRole({
+      explicit: mine ? { role: mine.role, siteIds: mine.siteIds } : null,
+      orgRole,
+      defaultMemberRole: settings.defaultMemberRole,
+    });
     out.push({ userId: row.userId, name: row.name, email: row.email, orgRole, access });
   }
   return out;
@@ -54,11 +68,17 @@ export interface RunCrewState {
 }
 
 /** The claim rule as one pure function, so it is tested on its own. */
-export function claimState(members: readonly Pick<OrgMember, 'userId' | 'name' | 'orgRole' | 'access'>[], userId: string): RunCrewState {
+export function claimState(
+  members: readonly Pick<OrgMember, 'userId' | 'name' | 'orgRole' | 'access'>[],
+  userId: string,
+): RunCrewState {
   const owners = members.filter((entry) => entry.access.role === 'owner');
   const admins = members.filter((entry) => entry.orgRole === 'owner' || entry.orgRole === 'admin');
   const me = members.find((entry) => entry.userId === userId);
-  const canClaim = owners.length === 0 && Boolean(me) && (me!.orgRole === 'admin' || (admins.length === 0 && me!.orgRole === 'member'));
+  const canClaim =
+    owners.length === 0 &&
+    Boolean(me) &&
+    (me!.orgRole === 'admin' || (admins.length === 0 && me!.orgRole === 'member'));
   return { hasOwner: owners.length > 0, canClaim, ownerNames: owners.map((entry) => entry.name) };
 }
 
@@ -68,19 +88,37 @@ export const whoRunsCrew = scoped(async function whoRunsCrew(ctx: DomainContext)
 });
 
 /** "Run Crew for this workspace": an explicit owner row for the caller when nobody owns Crew yet. */
-export const claimCrewOwnership = scoped(async function claimCrewOwnership(ctx: DomainContext, options: { readonly timezone?: string } = {}): Promise<CrewAccess> {
+export const claimCrewOwnership = scoped(async function claimCrewOwnership(
+  ctx: DomainContext,
+  options: { readonly timezone?: string } = {},
+): Promise<CrewAccess> {
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-owner:${ctx.orgId}`}))`);
     const members = await listMemberAccess(ctx, tx);
     const state = claimState(members, ctx.userId);
-    if (!state.canClaim) throw forbidden(state.hasOwner ? 'Someone already runs Crew for this workspace. Ask them for a role.' : 'Ask an admin of your workspace to set up Crew.');
+    if (!state.canClaim)
+      throw forbidden(
+        state.hasOwner
+          ? 'Someone already runs Crew for this workspace. Ask them for a role.'
+          : 'Ask an admin of your workspace to set up Crew.',
+      );
     const before = members.find((entry) => entry.userId === ctx.userId)!;
     await ensureSetup(ctx.orgId, options, tx);
     await tx
       .insert(memberRoles)
       .values({ orgId: ctx.orgId, userId: ctx.userId, role: 'owner', updatedBy: ctx.userId })
-      .onConflictDoUpdate({ target: [memberRoles.orgId, memberRoles.userId], set: { role: 'owner', siteIds: null, updatedBy: ctx.userId, updatedAt: new Date() } });
-    await logActivity(tx, ctx, { verb: 'role.changed', entityType: 'member_role', entityId: ctx.userId, before: { role: before.access.role }, after: { role: 'owner' }, meta: { claimed: true } });
+      .onConflictDoUpdate({
+        target: [memberRoles.orgId, memberRoles.userId],
+        set: { role: 'owner', siteIds: null, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+    await logActivity(tx, ctx, {
+      verb: 'role.changed',
+      entityType: 'member_role',
+      entityId: ctx.userId,
+      before: { role: before.access.role },
+      after: { role: 'owner' },
+      meta: { claimed: true },
+    });
     const after = (await listMemberAccess(ctx, tx)).find((entry) => entry.userId === ctx.userId)!;
     return after.access;
   });
@@ -97,7 +135,10 @@ export interface SetRoleInput {
  * People and roles (SPEC 3.1, 6.1 Settings): an explicit Crew role for one member. Needs
  * `roles:manage`. Only an owner makes or removes an owner, and the last owner stays.
  */
-export const setMemberRole = scoped(async function setMemberRole(ctx: DomainContext, input: SetRoleInput): Promise<CrewAccess> {
+export const setMemberRole = scoped(async function setMemberRole(
+  ctx: DomainContext,
+  input: SetRoleInput,
+): Promise<CrewAccess> {
   return inTx(async (tx) => {
     // The claim step's lock: two owners changing each other at once still leave one owner.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-owner:${ctx.orgId}`}))`);
@@ -106,24 +147,44 @@ export const setMemberRole = scoped(async function setMemberRole(ctx: DomainCont
     const actorRole = ctx.actorKind === 'user' ? (me?.access.role ?? 'none') : 'owner';
     if (!canCrew(actorRole, 'roles:manage')) throw forbidden('Your Crew role cannot change roles.');
     if (!isCrewRole(input.role)) throw invalid('Pick a role.', { role: 'Pick a role.' });
-    if (!assignableRoles(actorRole).includes(input.role)) throw forbidden('Only an owner can make someone an owner.');
+    if (!assignableRoles(actorRole).includes(input.role))
+      throw forbidden('Only an owner can make someone an owner.');
     const target = members.find((entry) => entry.userId === input.userId);
     if (!target) throw notFound('That member');
-    if (target.access.role === 'owner' && actorRole !== 'owner') throw forbidden('Only an owner can change the role of an owner.');
-    if (target.access.role === 'owner' && input.role !== 'owner' && members.filter((entry) => entry.access.role === 'owner').length <= 1) {
+    if (target.access.role === 'owner' && actorRole !== 'owner')
+      throw forbidden('Only an owner can change the role of an owner.');
+    if (
+      target.access.role === 'owner' &&
+      input.role !== 'owner' &&
+      members.filter((entry) => entry.access.role === 'owner').length <= 1
+    ) {
       throw forbidden('Crew needs at least one owner. Make someone else the owner first.');
     }
     const scopedRole = input.role === 'supervisor' || input.role === 'lead';
-    const siteIds = scopedRole && input.siteIds && input.siteIds.length > 0 ? [...new Set(input.siteIds)] : null;
+    const siteIds =
+      scopedRole && input.siteIds && input.siteIds.length > 0 ? [...new Set(input.siteIds)] : null;
     if (siteIds) {
-      const found = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, siteIds), isNull(sites.deletedAt)));
-      if (found.length !== siteIds.length) throw invalid('One of those sites is not open.', { siteIds: 'Pick open sites.' });
+      const found = await tx
+        .select({ id: sites.id })
+        .from(sites)
+        .where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, siteIds), isNull(sites.deletedAt)));
+      if (found.length !== siteIds.length)
+        throw invalid('One of those sites is not open.', { siteIds: 'Pick open sites.' });
     }
     await tx
       .insert(memberRoles)
       .values({ orgId: ctx.orgId, userId: input.userId, role: input.role, siteIds, updatedBy: ctx.userId })
-      .onConflictDoUpdate({ target: [memberRoles.orgId, memberRoles.userId], set: { role: input.role, siteIds, updatedBy: ctx.userId, updatedAt: new Date() } });
-    await logActivity(tx, ctx, { verb: 'role.changed', entityType: 'member_role', entityId: input.userId, before: { role: target.access.role, siteIds: target.access.siteIds }, after: { role: input.role, siteIds } });
+      .onConflictDoUpdate({
+        target: [memberRoles.orgId, memberRoles.userId],
+        set: { role: input.role, siteIds, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+    await logActivity(tx, ctx, {
+      verb: 'role.changed',
+      entityType: 'member_role',
+      entityId: input.userId,
+      before: { role: target.access.role, siteIds: target.access.siteIds },
+      after: { role: input.role, siteIds },
+    });
     const after = (await listMemberAccess(ctx, tx)).find((entry) => entry.userId === input.userId)!;
     return after.access;
   });
@@ -133,6 +194,7 @@ export const setMemberRole = scoped(async function setMemberRole(ctx: DomainCont
 export const listRoles = scoped(async function listRoles(ctx: DomainContext): Promise<OrgMember[]> {
   const members = await listMemberAccess(ctx);
   const me = members.find((entry) => entry.userId === ctx.userId);
-  if (!canCrew(me?.access.role ?? 'none', 'roles:manage')) throw forbidden('Your Crew role cannot change roles.');
+  if (!canCrew(me?.access.role ?? 'none', 'roles:manage'))
+    throw forbidden('Your Crew role cannot change roles.');
   return members;
 });

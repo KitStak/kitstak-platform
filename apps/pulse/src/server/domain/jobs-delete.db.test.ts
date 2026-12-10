@@ -11,7 +11,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { listClients } from './catalog';
-import { deleteJob, getJob, getJobRowForReader, listDeletedJobs, listJobPrices, listJobs, quickAddJob, restoreJob } from './jobs';
+import {
+  deleteJob,
+  getJob,
+  getJobRowForReader,
+  listDeletedJobs,
+  listJobPrices,
+  listJobs,
+  quickAddJob,
+  restoreJob,
+} from './jobs';
 import { saveProductionEntry } from './production';
 import { setMemberRole } from './test-exports';
 
@@ -68,7 +77,12 @@ describe.skipIf(!ready)('job delete, restore and quick add clients', () => {
   });
 
   it('lists a deleted job with who deleted it, and restore puts it and its numbers back', async () => {
-    const job = await quickAddJob(owner, { clientName: 'Summit Supply', name: 'Winter kits', plannedUnits: '100', unitPrice: '2.0000' });
+    const job = await quickAddJob(owner, {
+      clientName: 'Summit Supply',
+      name: 'Winter kits',
+      plannedUnits: '100',
+      unitPrice: '2.0000',
+    });
     await saveProductionEntry(owner, { jobId: job.id, workDate: job.startDate as string, unitsGood: '40' });
     const before = await getJob(owner, job.id);
     expect(before.stats.revenueCents).toBe(8000);
@@ -77,7 +91,13 @@ describe.skipIf(!ready)('job delete, restore and quick add clients', () => {
     await deleteJob(owner, job.id);
     const deleted = await listDeletedJobs(owner);
     expect(deleted).toHaveLength(1);
-    expect(deleted[0]).toMatchObject({ id: job.id, number: job.number, name: 'Winter kits', clientName: 'Summit Supply', deletedById: owner.userId });
+    expect(deleted[0]).toMatchObject({
+      id: job.id,
+      number: job.number,
+      name: 'Winter kits',
+      clientName: 'Summit Supply',
+      deletedById: owner.userId,
+    });
     expect(deleted[0]?.deletedAt).toEqual(expect.any(String));
     expect((await listJobs(owner, { tab: 'all' })).some((item) => item.id === job.id)).toBe(false);
 
@@ -94,14 +114,21 @@ describe.skipIf(!ready)('job delete, restore and quick add clients', () => {
   });
 
   it('gives a supervisor no other way to list or read a deleted job', async () => {
-    const job = await quickAddJob(owner, { clientName: 'Summit Supply', name: 'Gone kits', plannedUnits: '50', unitPrice: '1.0000' });
+    const job = await quickAddJob(owner, {
+      clientName: 'Summit Supply',
+      name: 'Gone kits',
+      plannedUnits: '50',
+      unitPrice: '1.0000',
+    });
     // Before the delete the supervisor reads it like any job.
     expect((await getJob(supervisor, job.id)).id).toBe(job.id);
     expect((await listJobs(supervisor, { tab: 'all' })).some((item) => item.id === job.id)).toBe(true);
     await deleteJob(owner, job.id);
 
     // The list flag that used to let anyone in (GET /api/v1/jobs?deleted=1).
-    await expect(listJobs(supervisor, { tab: 'all', includeDeleted: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(listJobs(supervisor, { tab: 'all', includeDeleted: true })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
     expect((await listJobs(supervisor, { tab: 'all' })).some((item) => item.id === job.id)).toBe(false);
     // The job by id and by number (GET /api/v1/jobs/J-1045), and the routes that hang off it.
     await expect(getJob(supervisor, job.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -112,7 +139,9 @@ describe.skipIf(!ready)('job delete, restore and quick add clients', () => {
 
     // A person who may manage jobs still reads it, so the job page can offer Restore.
     expect((await getJob(owner, job.id)).deletedAt).toEqual(expect.any(String));
-    expect((await listJobs(owner, { tab: 'all', includeDeleted: true })).some((item) => item.id === job.id)).toBe(true);
+    expect(
+      (await listJobs(owner, { tab: 'all', includeDeleted: true })).some((item) => item.id === job.id),
+    ).toBe(true);
     expect((await getJobRowForReader(owner, job.number)).id).toBe(job.id);
 
     await restoreJob(owner, job.id);

@@ -85,7 +85,7 @@ import {
 import { WorkOrderWizard } from './wizard/work-order-wizard';
 import { WoStatusFilterPill, WoStatusPill } from './wo-status';
 import { StatusChipsLoading } from '@/components/ui/status-chip-row';
-import { statusChips } from '@/lib/list-state';
+import { showAllChip, statusChips } from '@/lib/list-state';
 import { statusLabel } from '@/lib/status-colors';
 
 /** True once `pending` has stayed true for `ms` (default 10 s). */
@@ -128,9 +128,10 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
   const countTitle = failed ? `Counts unavailable: ${counts.error?.message ?? 'request failed'}` : undefined;
   const total = data ? Object.values(data).reduce((s, n) => s + n, 0) : undefined;
   if (counts.isPending) return <StatusChipsLoading />;
-  const chips = data
-    ? statusChips(WORK_ORDER_STATUSES, data, values)
-    : WORK_ORDER_STATUSES.map((status) => ({ status, active: values.includes(status) }));
+  const counted = data ? statusChips(WORK_ORDER_STATUSES, data, values) : null;
+  const chips = counted ?? WORK_ORDER_STATUSES.map((status) => ({ status, active: values.includes(status) }));
+  // "All 5" next to "Completed 5" says one number twice: All only shows when it adds one.
+  const showAll = counted ? showAllChip(counted, total) : true;
   if (chips.length === 0) return null;
   return (
     <div
@@ -139,17 +140,19 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
       aria-label="Filter by status"
       data-filters={filters.length}
     >
-      <WoStatusFilterPill
-        item={{
-          key: 'all',
-          label: 'All',
-          count: fmt(total),
-          countTitle,
-          status: null,
-          active: !current,
-          onClick: () => grid.removeFilter('status'),
-        }}
-      />
+      {showAll ? (
+        <WoStatusFilterPill
+          item={{
+            key: 'all',
+            label: 'All',
+            count: fmt(total),
+            countTitle,
+            status: null,
+            active: !current,
+            onClick: () => grid.removeFilter('status'),
+          }}
+        />
+      ) : null}
       {chips.map(({ status: s, active }) => (
         <WoStatusFilterPill
           key={s}
@@ -234,9 +237,8 @@ export function WorkOrdersPage() {
   React.useEffect(() => {
     setSeen((prev) => new Map([...prev, ...g.rows.map((r) => [r.id, r] as const)]));
   }, [rowsKey]);
-  const selected = g.selectedIds
-    .map((id) => g.rows.find((r) => r.id === id) ?? seen.get(id))
-    .filter((r): r is WorkOrderRow => Boolean(r));
+  // Includes every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const codeOf = (id: string) => seen.get(id)?.code ?? 'work order';
 
   // Deep link: /work-orders?create=1 opens the wizard, but only once permissions say the viewer may

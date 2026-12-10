@@ -4,6 +4,7 @@
  * every invalid variable.
  */
 import { z } from 'zod';
+import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
   .string()
@@ -25,12 +26,12 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   TRUSTED_ORIGINS: commaList,
-  NEXT_PUBLIC_PORTAL_URL: z.url().default('http://localhost:3300'),
-  NEXT_PUBLIC_CRM_URL: z.url().default('http://localhost:3100'),
-  NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
-  NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
-  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
+  NEXT_PUBLIC_PORTAL_URL: z.url().default(defaultAppOrigin('portal')),
+  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
+  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
+  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
   AUTH_COOKIE_DOMAIN: z
     .string()
     .regex(
@@ -90,17 +91,37 @@ export function appUrl(): string {
 }
 
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
-export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string; crew: string; ledger: string } {
+export function appUrls(): {
+  portal: string;
+  crm: string;
+  wms: string;
+  projects: string;
+  pulse: string;
+  crew: string;
+  ledger: string;
+} {
   const current = getEnv();
+  // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
+  const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };
   return {
-    portal: current.NEXT_PUBLIC_PORTAL_URL.replace(/\/+$/, ''),
-    crm: current.NEXT_PUBLIC_CRM_URL.replace(/\/+$/, ''),
-    wms: current.NEXT_PUBLIC_WMS_URL.replace(/\/+$/, ''),
+    portal: resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
+    crm: resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
+    wms: resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
     projects: appUrl(),
-    pulse: current.NEXT_PUBLIC_PULSE_URL.replace(/\/+$/, ''),
-    crew: current.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
-    ledger: current.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''),
+    pulse: resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
+    crew: resolveAppOrigin('crew', current.NEXT_PUBLIC_CREW_URL, siblingOptions),
+    ledger: resolveAppOrigin('ledger', current.NEXT_PUBLIC_LEDGER_URL, siblingOptions),
   };
+}
+
+/** KitStak Crew's origin (docs/crew/SPEC.md 8.7): deep links into Crew. */
+export function crewUrl(): string {
+  return getEnv().NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '');
+}
+
+/** KitStak Ledger's origin (docs/ledger/SPEC.md 9.5): the chip on a task Ledger made opens the invoice or the close there. */
+export function ledgerUrl(): string {
+  return getEnv().NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
 }
 
 /** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */

@@ -28,7 +28,16 @@ function loadPlaywright() {
 }
 
 function parseArgs(argv) {
-  const options = { base: process.env.SHOT_BASE_URL ?? 'http://localhost:3500', out: '/tmp/claude-0/shots/charts', user: 'admin@kitstak.io', password: 'KitStak-Demo-2026!', widths: [1440, 390], themes: ['light', 'dark'], sections: null, hover: false };
+  const options = {
+    base: process.env.SHOT_BASE_URL ?? 'http://localhost:3500',
+    out: '/tmp/claude-0/shots/charts',
+    user: 'admin@kitstak.io',
+    password: 'KitStak-Demo-2026!',
+    widths: [1440, 390],
+    themes: ['light', 'dark'],
+    sections: null,
+    hover: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => argv[++i];
@@ -65,9 +74,13 @@ async function main() {
         const page = await context.newPage();
         page.on('pageerror', (error) => problems.push(`${theme} ${width}: ${error.message}`));
         page.on('console', (message) => {
-          if (message.type() === 'error') problems.push(`${theme} ${width} console: ${message.text().slice(0, 300)}`);
+          if (message.type() === 'error')
+            problems.push(`${theme} ${width} console: ${message.text().slice(0, 300)}`);
         });
-        let response = await page.goto(`${options.base}/dev/charts`, { waitUntil: 'networkidle', timeout: 90_000 });
+        let response = await page.goto(`${options.base}/dev/charts`, {
+          waitUntil: 'networkidle',
+          timeout: 90_000,
+        });
         if (!page.url().includes('/dev/charts')) {
           const signIn = await context.request.post(`${options.base}/api/auth/sign-in/email`, {
             data: { email: options.user, password: options.password, rememberMe: true },
@@ -75,18 +88,28 @@ async function main() {
           });
           if (!signIn.ok()) throw new Error(`Sign in failed (${signIn.status()}): ${await signIn.text()}`);
           await context.storageState({ path: sessionFile });
-          response = await page.goto(`${options.base}/dev/charts`, { waitUntil: 'networkidle', timeout: 90_000 });
+          response = await page.goto(`${options.base}/dev/charts`, {
+            waitUntil: 'networkidle',
+            timeout: 90_000,
+          });
         }
-        if (!response || response.status() !== 200) throw new Error(`/dev/charts answered ${response?.status()}`);
+        if (!response || response.status() !== 200)
+          throw new Error(`/dev/charts answered ${response?.status()}`);
         await page.waitForSelector('[data-gallery]');
         await page.waitForTimeout(700);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
         if (overflow > 1) problems.push(`${theme} ${width}: the page scrolls sideways by ${overflow}px`);
         // The app shell scrolls inside its own box, so make the window tall enough to hold the tallest section.
-        const tallest = await page.$$eval('[data-gallery]', (nodes) => Math.max(...nodes.map((node) => node.getBoundingClientRect().height)));
+        const tallest = await page.$$eval('[data-gallery]', (nodes) =>
+          Math.max(...nodes.map((node) => node.getBoundingClientRect().height)),
+        );
         await page.setViewportSize({ width, height: Math.ceil(tallest) + 240 });
         await page.waitForTimeout(300);
-        const ids = await page.$$eval('[data-gallery]', (nodes) => nodes.map((node) => node.getAttribute('data-gallery')));
+        const ids = await page.$$eval('[data-gallery]', (nodes) =>
+          nodes.map((node) => node.getAttribute('data-gallery')),
+        );
         for (const id of ids) {
           if (options.sections && !options.sections.includes(id)) continue;
           const section = page.locator(`[data-gallery="${id}"]`);

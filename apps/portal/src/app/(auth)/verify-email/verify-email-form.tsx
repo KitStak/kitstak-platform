@@ -4,9 +4,21 @@ import { useRouter } from 'next/navigation';
 import { CircleAlert, MailCheck } from 'lucide-react';
 import { EmailText } from '@/components/ui';
 import { signOut } from '@/lib/auth-client';
-import { changeUnverifiedEmailAction, resendVerificationAction, skipVerifyAction, verifyEmailAction } from '@/server/signup-actions';
+import {
+  changeUnverifiedEmailAction,
+  resendVerificationAction,
+  skipVerifyAction,
+  verifyEmailAction,
+} from '@/server/signup-actions';
 import { CodeInput } from '../_components/code-input';
-import { AuthHeading, FormAlert, NO_NETWORK_MESSAGE, OutboxHint, SubmitButton, TAP_BUTTON } from '../_components/form-parts';
+import {
+  AuthHeading,
+  FormAlert,
+  NO_NETWORK_MESSAGE,
+  OutboxHint,
+  SubmitButton,
+  TAP_BUTTON,
+} from '../_components/form-parts';
 
 const LINK_BUTTON =
   'inline-flex min-h-11 items-center rounded-md px-1 font-semibold text-fg-link hover:underline disabled:cursor-not-allowed disabled:font-medium disabled:text-fg-muted disabled:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -47,7 +59,8 @@ export function VerifyEmailForm({
   const input = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.current?.focus({ preventScroll: true });
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      input.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -158,7 +171,8 @@ export function VerifyEmailForm({
         setNotice(
           result.error ?? (
             <>
-              Your email is now <EmailText email={wanted.toLowerCase()} className="font-semibold" after="." /> We sent a new code there.
+              Your email is now <EmailText email={wanted.toLowerCase()} className="font-semibold" after="." />{' '}
+              We sent a new code there.
             </>
           ),
         );
@@ -194,8 +208,8 @@ export function VerifyEmailForm({
         title="Check your email"
         subtitle={
           <>
-            We sent a 6 digit code to <EmailText email={email} className="font-semibold text-fg" after="." /> It works for{' '}
-            {minutes} minutes.
+            We sent a 6 digit code to <EmailText email={email} className="font-semibold text-fg" after="." />{' '}
+            It works for {minutes} minutes.
           </>
         }
       />
@@ -221,7 +235,11 @@ export function VerifyEmailForm({
             describedBy={error ? errorId : undefined}
           />
           {error ? (
-            <p id={errorId} role="alert" className="flex items-center gap-1 text-xs font-medium text-danger-text">
+            <p
+              id={errorId}
+              role="alert"
+              className="flex items-center gap-1 text-xs font-medium text-danger-text"
+            >
               <CircleAlert aria-hidden className="size-3.5 shrink-0" />
               {error}
             </p>
@@ -230,7 +248,9 @@ export function VerifyEmailForm({
         <SubmitButton
           data-testid="verify-submit"
           disabled={state === 'sending' || state === 'skipping'}
-          busyLabel={state === 'checking' ? 'Checking your code…' : state === 'done' ? 'Email verified' : null}
+          busyLabel={
+            state === 'checking' ? 'Checking your code…' : state === 'done' ? 'Email verified' : null
+          }
         >
           Verify email
         </SubmitButton>
@@ -249,12 +269,23 @@ export function VerifyEmailForm({
               ? `Send a new code in ${wait} ${wait === 1 ? 'second' : 'seconds'}`
               : 'Send a new code'}
         </button>
-        <button type="button" data-testid="verify-skip" onClick={() => void skip()} disabled={busy} className={LINK_BUTTON}>
+        <button
+          type="button"
+          data-testid="verify-skip"
+          onClick={() => void skip()}
+          disabled={busy}
+          className={LINK_BUTTON}
+        >
           I will do this later
         </button>
       </div>
       {changing ? (
-        <form noValidate onSubmit={changeEmail} className="mt-6 flex flex-col gap-3 rounded-lg border border-border-default bg-sunken/60 p-4" data-testid="change-email-form">
+        <form
+          noValidate
+          onSubmit={changeEmail}
+          className="mt-6 flex flex-col gap-3 rounded-lg border border-border-default bg-sunken/60 p-4"
+          data-testid="change-email-form"
+        >
           <label htmlFor={newEmailId} className="text-xs font-medium text-fg-secondary">
             Your right email
           </label>
@@ -279,7 +310,11 @@ export function VerifyEmailForm({
             className="h-12 w-full rounded-md border border-border-strong bg-surface px-3 text-base text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-11"
           />
           {changeError ? (
-            <p id={`${newEmailId}-error`} role="alert" className="flex items-center gap-1 text-xs font-medium text-danger-text">
+            <p
+              id={`${newEmailId}-error`}
+              role="alert"
+              className="flex items-center gap-1 text-xs font-medium text-danger-text"
+            >
               <CircleAlert aria-hidden className="size-3.5 shrink-0" />
               {changeError}
             </p>
@@ -289,7 +324,12 @@ export function VerifyEmailForm({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <button type="submit" data-testid="change-email-save" disabled={savingEmail} className={LINK_BUTTON}>
+            <button
+              type="submit"
+              data-testid="change-email-save"
+              disabled={savingEmail}
+              className={LINK_BUTTON}
+            >
               {savingEmail ? 'Saving…' : 'Save and send a new code'}
             </button>
             <button

@@ -29,9 +29,31 @@ vi.mock('@kitstak/entitlements', async (original) => ({
 }));
 vi.mock('@/server/auth', () => ({ auth: { api: { getSession: async () => null } } }));
 vi.mock('@/server/session', async () => {
-  const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Locked Co', slug: 'locked-co', logo: null, role: 'owner', roleString: 'owner' };
-  const context = { session: {}, user: { id: '00000000-0000-4000-8000-000000000002', name: 'Owner', email: 'o@locked.example', image: null }, org, orgRole: 'owner', orgs: [org] };
-  return { requirePageContext: async () => context, getContext: async () => context, getSession: async () => context.session };
+  const org = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Locked Co',
+    slug: 'locked-co',
+    logo: null,
+    role: 'owner',
+    roleString: 'owner',
+  };
+  const context = {
+    session: {},
+    user: {
+      id: '00000000-0000-4000-8000-000000000002',
+      name: 'Owner',
+      email: 'o@locked.example',
+      image: null,
+    },
+    org,
+    orgRole: 'owner',
+    orgs: [org],
+  };
+  return {
+    requirePageContext: async () => context,
+    getContext: async () => context,
+    getSession: async () => context.session,
+  };
 });
 
 const APP = path.resolve(__dirname, '../app/(app)');
@@ -44,13 +66,23 @@ function pages(dir: string): string[] {
 }
 
 const ID = '00000000-0000-4000-8000-0000000000aa';
-const PARAMS = { ref: ID, id: ID, number: 'JE-1', accountId: ID, batchId: ID, month: '2026-10', slug: 'trial-balance', section: 'general' };
+const PARAMS = {
+  ref: ID,
+  id: ID,
+  number: 'JE-1',
+  accountId: ID,
+  batchId: ID,
+  month: '2026-10',
+  slug: 'trial-balance',
+  section: 'general',
+};
 
 /** Runs a page and the server components it returns until something is drawn, or nothing is. */
 async function drawn(node: ReactNode | Promise<ReactNode>): Promise<ReactNode> {
   const value = await node;
   if (value === null || value === undefined || value === false) return null;
-  if (isValidElement(value) && typeof value.type === 'function') return drawn((value.type as (props: unknown) => ReactNode)(value.props));
+  if (isValidElement(value) && typeof value.type === 'function')
+    return drawn((value.type as (props: unknown) => ReactNode)(value.props));
   return value;
 }
 
@@ -64,11 +96,21 @@ describe('the plan gate on pages', () => {
 
   it('finds every page', () => expect(files.length).toBeGreaterThan(35));
 
-  it.each(files.map((file) => [path.relative(APP, file).split(path.sep).join('/') || 'page.tsx', file] as const))('%s renders nothing and reads nothing for a locked workspace', async (_name, file) => {
-    touched.reads.length = 0;
-    const page = (await import(/* @vite-ignore */ file)) as { default: (props: unknown) => Promise<ReactNode> };
-    const result = await drawn(page.default({ params: Promise.resolve(PARAMS), searchParams: Promise.resolve({}) })).catch((error: unknown) => error);
-    expect(touched.reads).toEqual([]);
-    expect(result).toBeNull();
-  }, 30_000);
+  it.each(
+    files.map((file) => [path.relative(APP, file).split(path.sep).join('/') || 'page.tsx', file] as const),
+  )(
+    '%s renders nothing and reads nothing for a locked workspace',
+    async (_name, file) => {
+      touched.reads.length = 0;
+      const page = (await import(/* @vite-ignore */ file)) as {
+        default: (props: unknown) => Promise<ReactNode>;
+      };
+      const result = await drawn(
+        page.default({ params: Promise.resolve(PARAMS), searchParams: Promise.resolve({}) }),
+      ).catch((error: unknown) => error);
+      expect(touched.reads).toEqual([]);
+      expect(result).toBeNull();
+    },
+    30_000,
+  );
 });

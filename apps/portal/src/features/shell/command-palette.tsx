@@ -55,6 +55,11 @@ export interface CommandPaletteProps {
   };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
+  /**
+   * A person who only works in the warehouse: no CRM row. The host leaves out the Projects, Pulse
+   * and Ledger addresses too, so only the WMS and Crew rows show.
+   */
+  readonly warehouseOnly?: boolean;
   /** false: no button in the bar; the palette still opens with Ctrl/⌘+K and '/'. */
   readonly showTrigger?: boolean;
 }
@@ -136,6 +141,7 @@ export function CommandPalette({
   ledgerUrl,
   entitled,
   billingOnly = false,
+  warehouseOnly = false,
   showTrigger = true,
 }: CommandPaletteProps) {
   const router = useRouter();
@@ -179,7 +185,7 @@ export function CommandPalette({
     (url: string) => {
       close();
       // Programmatic navigation bypasses the ThemeHandoff click listener; append by hand.
-      window.open(withThemeParam(url), '_blank', 'noopener');
+      window.location.assign(withThemeParam(url));
     },
     [close],
   );
@@ -264,22 +270,24 @@ export function CommandPalette({
           </Command.Empty>
           {billingOnly ? null : (
             <Command.Group heading="Apps" className={groupClass}>
-              <PaletteItem
-                value="open-crm"
-                keywords={['crm', 'deals', 'pipeline', 'sales']}
-                onSelect={() => (entitled.crm ? openApp(crmUrl) : go('/billing?module=crm'))}
-                icon={
-                  entitled.crm ? (
-                    <AppIcon app="crm" size={20} className="-m-0.5" />
-                  ) : (
-                    <Lock aria-hidden className="size-4" />
-                  )
-                }
-                meta={entitled.crm ? 'Pipelines, boards and automations' : 'Locked. View billing'}
-                external={entitled.crm}
-              >
-                Open CRM
-              </PaletteItem>
+              {warehouseOnly ? null : (
+                <PaletteItem
+                  value="open-crm"
+                  keywords={['crm', 'deals', 'pipeline', 'sales']}
+                  onSelect={() => (entitled.crm ? openApp(crmUrl) : go('/billing?module=crm'))}
+                  icon={
+                    entitled.crm ? (
+                      <AppIcon app="crm" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
+                  meta={entitled.crm ? 'Pipelines, boards and automations' : 'Locked. View billing'}
+                  external={entitled.crm}
+                >
+                  Open CRM
+                </PaletteItem>
+              )}
               <PaletteItem
                 value="open-wms"
                 keywords={['wms', 'warehouse', 'orders', 'inventory', 'shipping']}
@@ -369,7 +377,9 @@ export function CommandPalette({
                   <PaletteItem
                     value="pulse-jobs-at-risk"
                     keywords={['at risk', 'losing money', 'jobs', 'pulse', 'attention']}
-                    onSelect={() => openApp(`${pulseUrl.replace(/\/+$/, '')}/jobs?tab=open&risk=losing,at_risk`)}
+                    onSelect={() =>
+                      openApp(`${pulseUrl.replace(/\/+$/, '')}/jobs?tab=open&risk=losing,at_risk`)
+                    }
                     icon={<ArrowUpRight aria-hidden className="size-4" />}
                     meta="Jobs that may lose money, worst first"
                     external
@@ -381,9 +391,25 @@ export function CommandPalette({
               {crewUrl ? (
                 <PaletteItem
                   value="open-crew"
-                  keywords={['crew', 'people', 'shifts', 'schedule', 'time clock', 'timesheets', 'staff']}
+                  keywords={[
+                    'crew',
+                    'people',
+                    'shifts',
+                    'schedule',
+                    'time clock',
+                    'timesheets',
+                    'staff',
+                    'hours',
+                    'time off',
+                  ]}
                   onSelect={() => (entitled.crew ? openApp(crewUrl) : go('/billing?module=crew'))}
-                  icon={entitled.crew ? <AppIcon app="crew" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  icon={
+                    entitled.crew ? (
+                      <AppIcon app="crew" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
                   meta={entitled.crew ? 'People, shifts and the time clock' : 'Locked. View billing'}
                   external={entitled.crew}
                 >
@@ -393,9 +419,25 @@ export function CommandPalette({
               {ledgerUrl ? (
                 <PaletteItem
                   value="open-ledger"
-                  keywords={['ledger', 'invoices', 'bills', 'accounting', 'payments', 'close', 'books']}
+                  keywords={[
+                    'ledger',
+                    'invoices',
+                    'bills',
+                    'accounting',
+                    'payments',
+                    'close',
+                    'books',
+                    'money',
+                    'bank',
+                  ]}
                   onSelect={() => (entitled.ledger ? openApp(ledgerUrl) : go('/billing?module=ledger'))}
-                  icon={entitled.ledger ? <AppIcon app="ledger" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  icon={
+                    entitled.ledger ? (
+                      <AppIcon app="ledger" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
                   meta={entitled.ledger ? 'Invoices, bills and month end close' : 'Locked. View billing'}
                   external={entitled.ledger}
                 >

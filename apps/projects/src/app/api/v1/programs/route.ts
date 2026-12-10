@@ -6,8 +6,12 @@ import { listParam } from './_lib';
 /** GET /api/v1/programs?status=&customer=&q=&ids=&owner=&health=&archived=1 (directory, sidebar, palette). */
 export const GET = apiRoute(async ({ ctx, searchParams }) => {
   scheduleProgramSweep(ctx);
-  const status = listParam(searchParams.get('status'))?.filter((s): s is ProjectStatus => (PROJECT_STATUSES as readonly string[]).includes(s));
-  const health = listParam(searchParams.get('health'))?.filter((h): h is 'on_track' | 'at_risk' | 'off_track' => ['on_track', 'at_risk', 'off_track'].includes(h));
+  const status = listParam(searchParams.get('status'))?.filter((s): s is ProjectStatus =>
+    (PROJECT_STATUSES as readonly string[]).includes(s),
+  );
+  const health = listParam(searchParams.get('health'))?.filter(
+    (h): h is 'on_track' | 'at_risk' | 'off_track' => ['on_track', 'at_risk', 'off_track'].includes(h),
+  );
   return listPrograms(ctx, {
     status,
     customerId: searchParams.get('customer') ?? undefined,

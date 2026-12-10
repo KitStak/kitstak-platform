@@ -10,8 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Clock, Plug, Search } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
-import { svgDataUri } from '@/lib/channel-catalog';
-import { brandMarkSvg } from '@/components/integrations/shared/brand-marks';
+import { BrandLogo } from '@/components/integrations/shared/logos';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -90,14 +89,11 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
           </Badge>
         ) : null}
       </span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={svgDataUri(
-          card.key === 'kitstaks-sandbox' ? card.logoSvg : brandMarkSvg(card.kind, card.key, card.logoSvg),
-        )}
-        alt=""
-        width={56}
-        height={56}
+      <BrandLogo
+        kind={card.kind}
+        brandKey={card.key}
+        fallbackSvg={card.logoSvg}
+        size={56}
         className="rounded-xl"
       />
       <div>

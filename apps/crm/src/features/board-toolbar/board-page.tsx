@@ -9,7 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from 'next/link';
 import { Archive } from 'lucide-react';
 import { Button, ConfirmDialog, EmptyState, buttonVariants, toast } from '@/components/ui';
-import { BoardTable, EmptyBoard, filterItems, hasActiveFilters, type OpenItemOptions } from '@/features/board-table';
+import {
+  BoardTable,
+  EmptyBoard,
+  filterItems,
+  hasActiveFilters,
+  type OpenItemOptions,
+} from '@/features/board-table';
 import { BoardView, ViewToolbarSlot, hasBoardViewComponent } from '@/features/board-views';
 import { ImportDialog } from '@/features/import-export';
 import { ItemPanelRoute, useItemPanelUrlState } from '@/features/item-panel';
@@ -27,7 +33,13 @@ import {
   useWorkspaces,
 } from '@/lib/hooks';
 import type { BoardPayloadDto, ViewDto } from '@/server/services/contracts/dto';
-import { BoardLoadError, BoardNoAccess, BoardPageSkeleton, CanvasSkeleton, NewItemPlaceholder } from './board-states';
+import {
+  BoardLoadError,
+  BoardNoAccess,
+  BoardPageSkeleton,
+  CanvasSkeleton,
+  NewItemPlaceholder,
+} from './board-states';
 import { GroupedTable } from './canvas/grouped-table';
 import { ActivityDrawer } from './header/activity-drawer';
 import { BoardDialogsHost, type BoardDialog } from './header/board-dialogs-host';
@@ -79,7 +91,10 @@ function useHeaderCollapsed(): readonly [boolean, () => void] {
   return [collapsed, toggle] as const;
 }
 
-function actorName(notice: BoardLifecycleNotice | null, users: readonly { id: string; name: string }[] | undefined): string {
+function actorName(
+  notice: BoardLifecycleNotice | null,
+  users: readonly { id: string; name: string }[] | undefined,
+): string {
   if (!notice?.actorId) return 'Someone';
   return users?.find((user) => user.id === notice.actorId)?.name ?? 'Someone';
 }
@@ -131,7 +146,13 @@ function BoardWorkspace({
   }, [board.name]);
 
   const viewApi = useActiveView(payload.views);
-  const actions = useViewActions(boardId, viewApi.views, viewApi.active?.id ?? null, viewApi.defaultViewId, viewApi.select);
+  const actions = useViewActions(
+    boardId,
+    viewApi.views,
+    viewApi.active?.id ?? null,
+    viewApi.defaultViewId,
+    viewApi.select,
+  );
   const orderedViews = useMemo(() => {
     if (!actions.order) return viewApi.views;
     const byId = new Map(viewApi.views.map((view) => [view.id, view]));
@@ -139,7 +160,10 @@ function BoardWorkspace({
   }, [actions.order, viewApi.views]);
   const active = viewApi.active;
 
-  const columns = useMemo(() => payload.columns.filter((column) => column.scope === 'item'), [payload.columns]);
+  const columns = useMemo(
+    () => payload.columns.filter((column) => column.scope === 'item'),
+    [payload.columns],
+  );
   const topItems = useMemo(
     () => payload.items.filter((item) => !item.parentItemId && !item.archivedAt && !item.deletedAt),
     [payload.items],
@@ -156,8 +180,11 @@ function BoardWorkspace({
   const usersById = useMemo(() => new Map(payload.users.map((entry) => [entry.id, entry])), [payload.users]);
   const visibleCount = useMemo(
     () =>
-      filterItems(topItems, { filters: state.working.filters, search, personFilter: state.working.personFilter }, { columns, users: usersById })
-        .length,
+      filterItems(
+        topItems,
+        { filters: state.working.filters, search, personFilter: state.working.personFilter },
+        { columns, users: usersById },
+      ).length,
     [columns, search, state.working.filters, state.working.personFilter, topItems, usersById],
   );
 
@@ -173,7 +200,10 @@ function BoardWorkspace({
   );
 
   const panel = useItemPanelUrlState();
-  const openItem = useCallback((itemId: string, options?: OpenItemOptions) => panel.open(itemId, options?.tab), [panel]);
+  const openItem = useCallback(
+    (itemId: string, options?: OpenItemOptions) => panel.open(itemId, options?.tab),
+    [panel],
+  );
   const openItemSimple = useCallback((itemId: string) => panel.open(itemId), [panel]);
 
   const [headerCollapsed, toggleHeader] = useHeaderCollapsed();
@@ -187,7 +217,10 @@ function BoardWorkspace({
   const createGroup = useCreateGroup(boardId);
   const lifecycle = useBoardLifecycle();
   const firstGroup = useMemo(
-    () => [...payload.groups].filter((group) => !group.archivedAt).sort((a, b) => (a.position < b.position ? -1 : 1))[0],
+    () =>
+      [...payload.groups]
+        .filter((group) => !group.archivedAt)
+        .sort((a, b) => (a.position < b.position ? -1 : 1))[0],
     [payload.groups],
   );
 
@@ -197,7 +230,10 @@ function BoardWorkspace({
       {
         onSuccess: (item) => {
           panel.open(item.id);
-          toast.success(`${noun} added`, firstGroup ? `At the top of “${firstGroup.title}”. Give it a name in the panel.` : undefined);
+          toast.success(
+            `${noun} added`,
+            firstGroup ? `At the top of “${firstGroup.title}”. Give it a name in the panel.` : undefined,
+          );
         },
       },
     );
@@ -206,7 +242,10 @@ function BoardWorkspace({
   const newGroup = useCallback(() => {
     createGroup.mutate(
       { title: 'New group', ...(firstGroup ? { beforeId: firstGroup.id } : {}) },
-      { onSuccess: (group) => toast.success(`Group “${group.title}” added`, 'Click its title in the table to rename it.') },
+      {
+        onSuccess: (group) =>
+          toast.success(`Group “${group.title}” added`, 'Click its title in the table to rename it.'),
+      },
     );
   }, [createGroup, firstGroup]);
 
@@ -223,7 +262,13 @@ function BoardWorkspace({
   const [settingUp, setSettingUp] = useState(false);
   const isFiltered = hasActiveFilters({ ...state.table.state, ...state.working });
   const showEmpty =
-    state.ready && !isForm && !settingUp && !isFiltered && topItems.length === 0 && payload.nextCursor === null && !createItem.isPending;
+    state.ready &&
+    !isForm &&
+    !settingUp &&
+    !isFiltered &&
+    topItems.length === 0 &&
+    payload.nextCursor === null &&
+    !createItem.isPending;
   const [viewToolbarSlot, setViewToolbarSlot] = useState<HTMLElement | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -263,7 +308,16 @@ function BoardWorkspace({
         );
       }
       // realtime={false}: the page owns the board's single stream (useBoardRealtime).
-      return <BoardTable boardId={boardId} view={null} currentUserId={user.id} onOpenItem={openItem} realtime={false} showWhenEmpty />;
+      return (
+        <BoardTable
+          boardId={boardId}
+          view={null}
+          currentUserId={user.id}
+          onOpenItem={openItem}
+          realtime={false}
+          showWhenEmpty
+        />
+      );
     }
     if (active && state.effectiveView && hasBoardViewComponent(active.type)) {
       return (
@@ -289,16 +343,30 @@ function BoardWorkspace({
   })();
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="board-page" data-view-type={active?.type ?? 'table'}>
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-testid="board-page"
+      data-view-type={active?.type ?? 'table'}
+    >
       {board.archivedAt ? (
-        <div role="status" className="flex items-center gap-3 border-b border-warning/40 bg-warning-subtle px-8 py-2 text-base text-warning-text max-md:px-4">
+        <div
+          role="status"
+          className="flex items-center gap-3 border-b border-warning/40 bg-warning-subtle px-8 py-2 text-base text-warning-text max-md:px-4"
+        >
           <Archive aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0 flex-1" data-testid="board-archived-banner">
-            {notice ? `${actorName(notice, payload.users)} archived this board. ` : 'This board is archived. '}
+            {notice
+              ? `${actorName(notice, payload.users)} archived this board. `
+              : 'This board is archived. '}
             It&rsquo;s read-only until you restore it.
           </span>
           {board.canEdit ? (
-            <Button size="sm" variant="secondary" loading={lifecycle.isPending} onClick={() => lifecycle.mutate({ boardId, action: 'unarchive' })}>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={lifecycle.isPending}
+              onClick={() => lifecycle.mutate({ boardId, action: 'unarchive' })}
+            >
               Restore board
             </Button>
           ) : null}
@@ -347,7 +415,10 @@ function BoardWorkspace({
           />
         }
       />
-      <div className="flex flex-wrap items-center gap-x-4 border-b border-border-subtle px-8 max-md:px-4" data-testid="board-bar">
+      <div
+        className="flex flex-wrap items-center gap-x-4 border-b border-border-subtle px-8 max-md:px-4"
+        data-testid="board-bar"
+      >
         <ViewTabs
           views={orderedViews}
           hideSingle={!isForm}
@@ -380,9 +451,20 @@ function BoardWorkspace({
             onExport={exportView}
           />
         )}
-        {isTable || isForm || showEmpty ? null : <div ref={setViewToolbarSlot} className="min-w-0 flex-auto empty:hidden" data-testid="view-toolbar-slot" />}
+        {isTable || isForm || showEmpty ? null : (
+          <div
+            ref={setViewToolbarSlot}
+            className="min-w-0 flex-auto empty:hidden"
+            data-testid="view-toolbar-slot"
+          />
+        )}
       </div>
-      <div ref={canvasRef} key={active?.id ?? 'table'} className="flex min-h-0 flex-1 flex-col animate-fade-in" data-testid="board-canvas">
+      <div
+        ref={canvasRef}
+        key={active?.id ?? 'table'}
+        className="flex min-h-0 flex-1 flex-col animate-fade-in"
+        data-testid="board-canvas"
+      >
         <ViewToolbarSlot value={viewToolbarSlot}>{canvas}</ViewToolbarSlot>
       </div>
 

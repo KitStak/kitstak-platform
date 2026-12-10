@@ -276,11 +276,19 @@ function ScanButton({
   );
 }
 
+/** Location codes can be 2 characters (FG), so the picker searches from the first one. */
+export const LOCATION_MIN_CHARS = 1;
+
 export interface LocationPickerProps extends BasePickerProps {
   readonly warehouseId?: string | null;
   readonly areaTypes?: readonly AreaType[];
   readonly scan?: boolean;
   readonly onScanMiss?: (code: string) => void;
+  /**
+   * Characters typed before the search runs (default 1): location codes can be as short as "FG",
+   * and the server lists an exact code match first.
+   */
+  readonly minChars?: number;
 }
 
 export function LocationPicker({
@@ -288,6 +296,7 @@ export function LocationPicker({
   areaTypes,
   scan = true,
   onScanMiss,
+  minChars = LOCATION_MIN_CHARS,
   ...props
 }: LocationPickerProps) {
   const params = { warehouseId, areaType: areaTypes?.join(',') };
@@ -297,6 +306,7 @@ export function LocationPicker({
         <AsyncPicker
           kind="locations"
           params={params}
+          minChars={minChars}
           placeholder="Search location"
           aria-label="Location"
           {...props}

@@ -28,14 +28,44 @@ import {
   type WorkOrderType,
 } from '@/lib/grid-defs/work-orders/work-order-model';
 import { MAX_UPLOAD_BYTES } from '@/components/shared/upload-file';
-import { suggestSource } from '@/lib/grid-defs/work-orders/source-suggest';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import type { KitDetail, StockBucket } from '../wo-client';
 import { Field, MetaChip, TrackFlag } from '../wo-ui';
-import { EMPTY_SOURCE, type FormErrors, type WoForm } from './wo-form';
+import { chosenQty, suggestedLines, toSourceLine } from './source-pick';
+import {
+  EMPTY_SOURCE,
+  overBuildWarning,
+  sourceCoveredQty,
+  sourceFromLines,
+  type FormErrors,
+  type SourceLineForm,
+  type WoForm,
+} from './wo-form';
 
 type Patch = (p: Partial<WoForm>) => void;
+
+/**
+ * Focusing a pre-filled field (Tab or click) selects its whole value, so typing replaces the
+ * default instead of appending to it (Kit quantity 1 + "130" gave 1130). The mouseup that ends
+ * the focusing click would drop the selection, so it re-selects and is cancelled; later clicks in
+ * the focused field place the caret as usual.
+ */
+function useSelectAllOnFocus() {
+  const focusingClick = React.useRef(false);
+  return {
+    onMouseDown: (e: React.MouseEvent<HTMLInputElement>) => {
+      focusingClick.current = document.activeElement !== e.currentTarget;
+    },
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
+    onMouseUp: (e: React.MouseEvent<HTMLInputElement>) => {
+      if (!focusingClick.current) return;
+      focusingClick.current = false;
+      e.preventDefault();
+      e.currentTarget.select();
+    },
+  };
+}
 
 /**
  * Kit quantity input. Unlike the shared NumberInput (which rounds to its decimals), it never
@@ -60,6 +90,7 @@ export function KitQtyInput({
   const show = (v: number | null) => (v === null || v === undefined || Number.isNaN(v) ? '' : String(v));
   const [text, setText] = React.useState(() => show(value));
   const [focused, setFocused] = React.useState(false);
+  const selectAll = useSelectAllOnFocus();
   React.useEffect(() => {
     if (!focused) setText(show(value));
   }, [value, focused]);
@@ -82,7 +113,12 @@ export function KitQtyInput({
       disabled={disabled}
       invalid={invalid}
       aria-describedby={describedBy}
-      onFocus={() => setFocused(true)}
+      onMouseDown={selectAll.onMouseDown}
+      onMouseUp={selectAll.onMouseUp}
+      onFocus={(e) => {
+        setFocused(true);
+        selectAll.onFocus(e);
+      }}
       onBlur={() => setFocused(false)}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -126,6 +162,7 @@ export function GeneralStep({
   /** The on-blur uniqueness check is running. */
   readonly codeChecking?: boolean;
 }) {
+  const selectAllCode = useSelectAllOnFocus();
   const loadOrders = React.useCallback(
     async (q: string, signal: AbortSignal) =>
       (
@@ -208,6 +245,7 @@ export function GeneralStep({
                 <Spinner className="h-3.5 w-3.5" label="Checking code" />
               ) : undefined
             }
+            {...selectAllCode}
             onChange={(e) => onChange({ code: e.target.value })}
           />
           {codeError && !form.code ? (
@@ -320,6 +358,47 @@ export function GeneralStep({
 
 /* ------------------------------------------------------------------- kit */
 
+/** A component drawing from several rows: one line per lot / bin and the units it gives. */
+function SourceLinesList({
+  lines,
+  need,
+}: {
+  readonly lines: readonly SourceLineForm[];
+  readonly need: number;
+}) {
+  const total = lines.reduce((sum, l) => sum + l.qty, 0);
+  return (
+    <div className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1" aria-label="Source rows">
+        {lines.map((l, i) => (
+          <li
+            key={`${l.locationId}-${l.lpId ?? ''}-${l.lotNumber ?? ''}-${l.expiryDate ?? ''}`}
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
+            <span className="w-4 text-right text-2xs tabular-nums text-faint">{i + 1}</span>
+            <MetaChip label="Location" value={l.locationCode} />
+            {l.lpNumber ? <MetaChip label="LP" value={l.lpNumber} /> : null}
+            <MetaChip label="Lot No" value={l.lotNumber} />
+            <MetaChip label="Exp Date" value={l.expiryDate?.slice(0, 10)} />
+            <span className="ml-auto font-semibold tabular-nums text-foreground">
+              {l.qty.toLocaleString('en-US')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p
+        className={cn(
+          'text-right text-2xs font-semibold tabular-nums',
+          total >= need ? 'text-success' : 'text-warning',
+        )}
+      >
+        {lines.length} rows · {total.toLocaleString('en-US')} of {need.toLocaleString('en-US')}
+        {total < need ? ` · ${(need - total).toLocaleString('en-US')} short` : ''}
+      </p>
+    </div>
+  );
+}
+
 export interface KitStepProps {
   readonly form: WoForm;
   readonly errors: FormErrors;
@@ -368,6 +447,8 @@ export function KitStep({
   // Keep invalid totals (e.g. 399999996) out of the component chips.
   const qty = kitQtyError(form.requestedQty) ? 0 : (form.requestedQty ?? 0);
   const totalUnits = (kit?.components ?? []).reduce((s, c) => s + c.bomQty * qty, 0);
+  const overBuild =
+    kit && form.warehouseId && !lockCore ? overBuildWarning(form.requestedQty, kit.netKittingCapacity) : null;
   const assigning = assigningExternal;
   const [autoAssigned, setAutoAssigned] = React.useState(false);
   const autoAssign = async () => {
@@ -385,33 +466,39 @@ export function KitStep({
       const next = { ...form.sources };
       const missing: string[] = [];
       const lockedOnly: string[] = [];
+      const short: string[] = [];
+      let split = 0;
       for (const c of kit.components) {
         const buckets = all[c.productId] ?? [];
-        const pick = suggestSource(buckets, c.bomQty * qty);
-        if (!pick) {
+        const lines = suggestedLines(buckets, c.bomQty * qty);
+        if (lines.length === 0) {
           if (buckets.some((b) => b.freeQty > 0 && b.lockedBy)) lockedOnly.push(c.sku);
           else missing.push(c.sku);
           continue;
         }
-        next[c.productId] = {
-          locationId: pick.locationId,
-          locationCode: pick.locationCode,
-          lpId: pick.lpId,
-          lpNumber: pick.lpNumber,
-          lotNumber: pick.lotNumber,
-          expiryDate: pick.expiryDate,
-          productionDate: pick.productionDate,
-        };
+        const covered = chosenQty(lines);
+        if (covered < c.bomQty * qty)
+          short.push(
+            `${c.sku} (${covered.toLocaleString('en-US')} of ${(c.bomQty * qty).toLocaleString('en-US')})`,
+          );
+        if (lines.length > 1) split += 1;
+        next[c.productId] = sourceFromLines(lines.map(toSourceLine));
       }
       onChange({ sources: next });
       setAutoAssigned(true);
       const assigned = kit.components.length - missing.length - lockedOnly.length;
-      if (missing.length || lockedOnly.length) {
+      const splitNote = split
+        ? ` ${split} component${split === 1 ? ' draws' : 's draw'} from several lots or bins.`
+        : '';
+      if (missing.length || lockedOnly.length || short.length) {
         toast.warning(
-          `${assigned} of ${kit.components.length} sources assigned`,
+          short.length && !missing.length && !lockedOnly.length
+            ? `Sources assigned, ${short.length} short`
+            : `${assigned} of ${kit.components.length} sources assigned`,
           [
             missing.length ? `No free stock for ${missing.join(', ')}.` : null,
             lockedOnly.length ? `Only count-locked stock for ${lockedOnly.join(', ')}.` : null,
+            short.length ? `Not enough usable stock for ${short.join(', ')}.` : null,
           ]
             .filter(Boolean)
             .join(' '),
@@ -419,7 +506,7 @@ export function KitStep({
       } else
         toast.success(
           'Sources assigned',
-          `FEFO/FIFO sources set for ${kit.components.length} component${kit.components.length === 1 ? '' : 's'}. Count-locked locations were skipped.`,
+          `Sources set for ${kit.components.length} component${kit.components.length === 1 ? '' : 's'}, storage before pick faces, first expiry first.${splitNote} Units allocated to open orders and count-locked locations were skipped.`,
         );
     } catch (error) {
       toast.error('Error', error instanceof Error ? error.message : 'Stock could not be loaded');
@@ -428,9 +515,18 @@ export function KitStep({
     }
   };
   const withoutPicking = form.type === 'Work Order without Picking';
-  const assignedCount = (kit?.components ?? []).filter((c) => form.sources[c.productId]?.locationId).length;
+  // A component counts as assigned once its rows cover what it needs (a single source without units does).
+  const covers = (c: { readonly productId: string; readonly bomQty: number }) => {
+    const src = form.sources[c.productId];
+    const covered = sourceCoveredQty(src);
+    return Boolean(src?.locationId) && (covered === null || covered >= c.bomQty * qty);
+  };
+  const assignedCount = (kit?.components ?? []).filter(covers).length;
+  const shortCount = (kit?.components ?? []).filter(
+    (c) => form.sources[c.productId]?.locationId && !covers(c),
+  ).length;
   const allAssigned = Boolean(kit && kit.components.length > 0 && assignedCount === kit.components.length);
-  const assignedBy = autoAssigned && allAssigned ? 'FEFO' : null;
+  const assignedBy = autoAssigned && allAssigned ? 'storage first, FEFO' : null;
   return (
     <section aria-label="Kit" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -567,6 +663,12 @@ export function KitStep({
             </Field>
           </div>
         ) : null}
+        {overBuild ? (
+          <Callout variant="attention" title="More kits than the stock can build">
+            {overBuild}. You&rsquo;ll be asked to confirm before continuing; lower the kit quantity, or
+            receive more component stock before the build.
+          </Callout>
+        ) : null}
       </div>
 
       {kit ? (
@@ -589,7 +691,7 @@ export function KitStep({
               title={
                 allAssigned
                   ? `All ${kit.components.length} source${kit.components.length === 1 ? '' : 's'} assigned${assignedBy ? ` (${assignedBy})` : ''}`
-                  : `${assignedCount} of ${kit.components.length} sources assigned`
+                  : `${assignedCount} of ${kit.components.length} sources assigned${shortCount ? ` · ${shortCount} short` : ''}`
               }
               action={
                 !lockCore && form.warehouseId ? (
@@ -612,12 +714,17 @@ export function KitStep({
               }
             >
               {allAssigned ? (
-                'Every component has a source. Use the pencil to change a location, LP or lot.'
+                'Every component has enough source stock. Use the pencil to change a location, LP or lot, or to split a component across several lots.'
+              ) : shortCount ? (
+                <>
+                  A component&rsquo;s chosen rows give less than it needs. Use the pencil to add another lot
+                  or bin, or lower the kit quantity.
+                </>
               ) : (
                 <>
                   Without picking, every component needs a source. Use the pencil to choose the location, LP
-                  and lot, or auto-assign FEFO/FIFO sources. Locations locked by a count plan can&rsquo;t be
-                  used.
+                  and lot, or auto-assign sources (storage before pick faces, first expiry first). Locations
+                  locked by a count plan can&rsquo;t be used.
                 </>
               )}
             </Callout>
@@ -700,13 +807,17 @@ export function KitStep({
                       </button>
                     </Tooltip>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <MetaChip label="Location" value={src.locationCode} />
-                    <MetaChip label="LP" value={src.lpNumber} />
-                    <MetaChip label="Lot No" value={src.lotNumber} />
-                    <MetaChip label="Exp Date" value={src.expiryDate?.slice(0, 10)} />
-                    <MetaChip label="Prod Date" value={src.productionDate?.slice(0, 10)} />
-                  </div>
+                  {(src.lines?.length ?? 0) > 1 ? (
+                    <SourceLinesList lines={src.lines ?? []} need={need} />
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      <MetaChip label="Location" value={src.locationCode} />
+                      <MetaChip label="LP" value={src.lpNumber} />
+                      <MetaChip label="Lot No" value={src.lotNumber} />
+                      <MetaChip label="Exp Date" value={src.expiryDate?.slice(0, 10)} />
+                      <MetaChip label="Prod Date" value={src.productionDate?.slice(0, 10)} />
+                    </div>
+                  )}
                   {err ? (
                     <p role="alert" className="text-xs font-medium text-danger">
                       {err}

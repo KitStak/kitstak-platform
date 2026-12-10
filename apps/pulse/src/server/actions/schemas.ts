@@ -16,6 +16,7 @@ import {
   PLAN_LINE_UNITS,
   PLAN_ORIGINS,
   PRICING_MODEL_VALUES,
+  REVENUE_SOURCE_VALUES,
   REVENUE_KINDS,
   SAVED_VIEW_PAGES,
   SHARED_COST_RULE_VALUES,
@@ -27,11 +28,20 @@ import {
 } from '@/lib/constants';
 
 export const uuid = z.guid('That id is not valid.');
-export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-17.').refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'That date does not exist.');
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-17.')
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'That date does not exist.');
 export const nullableDate = isoDate.nullable();
-export const name = (max = 200) => z.string().trim().min(1, 'This cannot be empty.').max(max, `Keep this to ${max} characters or fewer.`);
+export const name = (max = 200) =>
+  z.string().trim().min(1, 'This cannot be empty.').max(max, `Keep this to ${max} characters or fewer.`);
 export const text = (max = 2000) => z.string().max(max, `Keep this to ${max} characters or fewer.`);
-export const code = z.string().trim().min(1).max(40, 'Keep the code to 40 characters or fewer.').regex(/^[^\s,;]+$/, 'A code cannot hold spaces or commas.');
+export const code = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40, 'Keep the code to 40 characters or fewer.')
+  .regex(/^[^\s,;]+$/, 'A code cannot hold spaces or commas.');
 export const version = z.number().int().positive().nullable().optional();
 
 /** A number typed as text or number, kept as an exact decimal string with up to `scale` places. */
@@ -39,7 +49,13 @@ function decimal(scale: number, max: number, message: string) {
   const pattern = new RegExp(`^\\d{1,${String(max).length}}(\\.\\d{1,${scale}})?$`);
   return z
     .union([z.string(), z.number()])
-    .transform((value) => (typeof value === 'number' ? (Number.isFinite(value) ? String(value) : 'x') : value.trim().replace(/,/g, '')))
+    .transform((value) =>
+      typeof value === 'number'
+        ? Number.isFinite(value)
+          ? String(value)
+          : 'x'
+        : value.trim().replace(/,/g, ''),
+    )
     .refine((value) => pattern.test(value) && Number(value) < max, message);
 }
 
@@ -50,23 +66,38 @@ export const hours = decimal(2, 100_000_000, 'Type hours of 0 or more with up to
 /** People: 0 or more, up to 2 decimal places, under 10,000. */
 export const headcount = decimal(2, 10_000, 'Type the number of people.');
 /** A per unit price or cost in currency units: up to 4 decimal places, under 1,000,000. */
-export const unitPrice = decimal(4, 1_000_000, 'Type a price from 0 to 999,999.99, with up to 4 decimal places.');
+export const unitPrice = decimal(
+  4,
+  1_000_000,
+  'Type a price from 0 to 999,999.99, with up to 4 decimal places.',
+);
 /** Units per person per hour: above 0, up to 3 decimal places. */
-export const pace = decimal(3, 1_000_000_000, 'Type a pace above zero.').refine((value) => Number(value) > 0, 'Type a pace above zero.');
+export const pace = decimal(3, 1_000_000_000, 'Type a pace above zero.').refine(
+  (value) => Number(value) > 0,
+  'Type a pace above zero.',
+);
 /** Whole cents. May be negative where the field allows it. */
-export const cents = z.number().int('Money must be whole cents.').min(-10_000_000_000_000).max(10_000_000_000_000);
+export const cents = z
+  .number()
+  .int('Money must be whole cents.')
+  .min(-10_000_000_000_000)
+  .max(10_000_000_000_000);
 export const positiveCents = cents.min(0, 'This cannot be below zero.');
 /** Cents per hour (a wage, a rate): 0 to $100,000.00. */
 export const rateCents = z.number().int().min(0, 'This cannot be below zero.').max(10_000_000);
 /** Basis points: 2500 is 25%. */
 export const bp = z.number().int().min(-1_000_000).max(1_000_000);
 export const positiveBp = z.number().int().min(0).max(100_000);
-export const multiplier = decimal(2, 6, 'Type a multiplier from 1 to 5, like 1.5.').refine((value) => Number(value) >= 1 && Number(value) <= 5, 'Type a multiplier from 1 to 5, like 1.5.');
+export const multiplier = decimal(2, 6, 'Type a multiplier from 1 to 5, like 1.5.').refine(
+  (value) => Number(value) >= 1 && Number(value) <= 5,
+  'Type a multiplier from 1 to 5, like 1.5.',
+);
 export const color = z.string().max(24).nullable();
 
 export const jobStatus = z.enum(JOB_STATUS_VALUES);
 export const jobKind = z.enum(JOB_KIND_VALUES);
 export const pricingModel = z.enum(PRICING_MODEL_VALUES);
+export const revenueSource = z.enum(REVENUE_SOURCE_VALUES);
 export const materialMethod = z.enum(MATERIAL_METHOD_VALUES);
 export const partsOwner = z.enum(PARTS_OWNER_VALUES);
 export const laborClassKind = z.enum(LABOR_CLASS_KINDS);
@@ -89,7 +120,9 @@ export const sharedCostRule = z.enum(SHARED_COST_RULE_VALUES);
 export const sharedSpread = z.enum(SHARED_SPREAD_VALUES);
 export const pulseRole = z.enum(['owner', 'admin', 'manager', 'supervisor', 'viewer', 'none']);
 
-export const usualCrew = z.array(z.object({ laborClassId: uuid, headcount: z.number().min(0).max(9999) })).max(20);
+export const usualCrew = z
+  .array(z.object({ laborClassId: uuid, headcount: z.number().min(0).max(9999) }))
+  .max(20);
 
 export const planLine = z.object({
   category: planLineCategory,
@@ -127,7 +160,12 @@ export const jobLink = z.object({
   importsTime: z.boolean().optional(),
   title: text(300).nullable().optional(),
   status: text(80).nullable().optional(),
-  url: z.string().max(500).regex(/^\/(?!\/)/, 'A link is a path that starts with one slash.').nullable().optional(),
+  url: z
+    .string()
+    .max(500)
+    .regex(/^\/(?!\/)/, 'A link is a path that starts with one slash.')
+    .nullable()
+    .optional(),
 });
 
 /** The body of one production row (the grid autosave, the Work log form and the bulk paste). */
@@ -176,7 +214,16 @@ export const productionDayInput = z
     workDate: isoDate,
     mode: z.enum(['create', 'edit']),
     fromDate: isoDate.nullable().optional(),
-    read: z.array(z.object({ id: uuid, version: z.number().int().positive() })).max(200).optional(),
-    lines: z.array(productionDayLine).min(1, 'Add at least one labor type.').max(50, 'Keep a day to 50 labor types or fewer.'),
+    read: z
+      .array(z.object({ id: uuid, version: z.number().int().positive() }))
+      .max(200)
+      .optional(),
+    lines: z
+      .array(productionDayLine)
+      .min(1, 'Add at least one labor type.')
+      .max(50, 'Keep a day to 50 labor types or fewer.'),
   })
-  .refine((value) => value.mode === 'create' || value.read !== undefined, { path: ['read'], message: 'An edit must say which rows it read.' });
+  .refine((value) => value.mode === 'create' || value.read !== undefined, {
+    path: ['read'],
+    message: 'An edit must say which rows it read.',
+  });

@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from '@/proxy';
-import { buildContentSecurityPolicy, createNonce, NONCE_HEADER, PRINT_PAGE_CONTENT_SECURITY_POLICY } from './csp';
+import {
+  buildContentSecurityPolicy,
+  createNonce,
+  portalConnectSources,
+  NONCE_HEADER,
+  PRINT_PAGE_CONTENT_SECURITY_POLICY,
+} from './csp';
 
 const directives = (policy: string): Map<string, string[]> =>
   new Map(
@@ -38,6 +44,15 @@ describe('Content-Security-Policy builder', () => {
     expect(policy.has('upgrade-insecure-requests')).toBe(false);
   });
 
+  it('lets the app switcher reach the Portal search, and nothing else', () => {
+    const policy = directives(
+      buildContentSecurityPolicy('abc123', false, portalConnectSources('https://kitstak.app/')),
+    );
+    expect(policy.get('connect-src')).toEqual(["'self'", 'https://kitstak.app']);
+    expect(portalConnectSources('not a url')).toEqual([]);
+    expect(portalConnectSources(undefined)).toEqual(['http://localhost:3300']);
+  });
+
   it('makes a new nonce every time', () => {
     const seen = new Set(Array.from({ length: 200 }, () => createNonce()));
     expect(seen.size).toBe(200);
@@ -48,7 +63,25 @@ describe('Content-Security-Policy builder', () => {
 describe('proxy sends the header on every page', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  const PAGES = ['/login', '/', '/people', '/people/J-1026', '/people/J-1026/work', '/people/J.10.26', '/log', '/profit', '/reports/job-profit', '/alerts', '/alerts/rules', '/labor', '/settings/close', '/welcome', '/kiosk/t/some-device-secret', '/wall', '/no-such-page'];
+  const PAGES = [
+    '/login',
+    '/',
+    '/people',
+    '/people/J-1026',
+    '/people/J-1026/work',
+    '/people/J.10.26',
+    '/log',
+    '/profit',
+    '/reports/job-profit',
+    '/alerts',
+    '/alerts/rules',
+    '/labor',
+    '/settings/close',
+    '/welcome',
+    '/kiosk/t/some-device-secret',
+    '/wall',
+    '/no-such-page',
+  ];
 
   it.each(PAGES)('%s carries the policy with a fresh nonce, and hands the same nonce to the page', (path) => {
     const response = proxy(new NextRequest(`http://localhost:3800${path}`));
@@ -63,13 +96,15 @@ describe('proxy sends the header on every page', () => {
     // Next reads the policy and the nonce from the request it renders (forwarded request headers).
     expect(response.headers.get(`x-middleware-request-${NONCE_HEADER}`)).toBe(nonce);
     expect(response.headers.get('x-middleware-request-content-security-policy')).toBe(policy);
-    const again = proxy(new NextRequest(`http://localhost:3800${path}`)).headers.get('content-security-policy') ?? '';
+    const again =
+      proxy(new NextRequest(`http://localhost:3800${path}`)).headers.get('content-security-policy') ?? '';
     expect(/'nonce-([^']+)'/.exec(again)?.[1]).not.toBe(nonce);
   });
 
   it('has no eval and no websockets in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
-    const policy = proxy(new NextRequest('https://crew.kitstak.app/people')).headers.get('content-security-policy') ?? '';
+    const policy =
+      proxy(new NextRequest('https://crew.kitstak.app/people')).headers.get('content-security-policy') ?? '';
     expect(policy).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic';/);
     expect(policy).not.toContain('unsafe-eval');
     expect(policy).not.toMatch(/\bws:|\bwss:/);
@@ -77,9 +112,13 @@ describe('proxy sends the header on every page', () => {
   });
 
   it('never trusts a nonce sent by the caller', () => {
-    const response = proxy(new NextRequest('http://localhost:3800/people', { headers: { [NONCE_HEADER]: 'picked-by-caller' } }));
+    const response = proxy(
+      new NextRequest('http://localhost:3800/people', { headers: { [NONCE_HEADER]: 'picked-by-caller' } }),
+    );
     expect(response.headers.get(`x-middleware-request-${NONCE_HEADER}`)).not.toBe('picked-by-caller');
-    const api = proxy(new NextRequest('http://localhost:3800/api/v1/me', { headers: { [NONCE_HEADER]: 'picked-by-caller' } }));
+    const api = proxy(
+      new NextRequest('http://localhost:3800/api/v1/me', { headers: { [NONCE_HEADER]: 'picked-by-caller' } }),
+    );
     expect(api.headers.get(`x-middleware-request-${NONCE_HEADER}`)).toBeNull();
   });
 
@@ -107,7 +146,16 @@ describe('proxy sends the header on every page', () => {
 
   it('runs on pages and API routes, and skips static files', () => {
     const matcher = new RegExp(`^${config.matcher[0]}$`);
-    for (const path of [...PAGES, '/api/v1/people', '/api/auth/sign-in/email']) expect(matcher.test(path), path).toBe(true);
-    for (const path of ['/_next/static/chunks/app.js', '/_next/image', '/icon.svg', '/brand/kitstak-loader-crew.svg', '/apple-icon.png', '/robots.txt']) expect(matcher.test(path), path).toBe(false);
+    for (const path of [...PAGES, '/api/v1/people', '/api/auth/sign-in/email'])
+      expect(matcher.test(path), path).toBe(true);
+    for (const path of [
+      '/_next/static/chunks/app.js',
+      '/_next/image',
+      '/icon.svg',
+      '/brand/kitstak-loader-crew.svg',
+      '/apple-icon.png',
+      '/robots.txt',
+    ])
+      expect(matcher.test(path), path).toBe(false);
   });
 });

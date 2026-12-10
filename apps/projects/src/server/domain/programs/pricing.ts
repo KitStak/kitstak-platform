@@ -26,7 +26,11 @@ export interface Snapshot {
   readonly pulseJobId: string | null;
 }
 
-export async function versionsFor(executor: Executor, ctx: DomainContext, programId: string | null): Promise<CardVersion[]> {
+export async function versionsFor(
+  executor: Executor,
+  ctx: DomainContext,
+  programId: string | null,
+): Promise<CardVersion[]> {
   return programId ? loadPublishedVersions(shared(executor), ctx.orgId, programId) : [];
 }
 
@@ -44,9 +48,16 @@ export async function snapshotFor(
     readonly postings: PostingContext;
   },
 ): Promise<Snapshot> {
-  const target = input.postings.targets.get(input.buildId) ?? ({ posting: 'unbilled', jobId: null } as PostingTarget);
+  const target =
+    input.postings.targets.get(input.buildId) ?? ({ posting: 'unbilled', jobId: null } as PostingTarget);
   const jobPrices = await jobPricesFor(executor, ctx, input.postings, target.jobId);
-  const price = resolveUnitPrice({ workDate: input.workDate, variantId: input.variantId, buildOverride: input.rateOverride, versions: input.versions, jobPrices });
+  const price = resolveUnitPrice({
+    workDate: input.workDate,
+    variantId: input.variantId,
+    buildOverride: input.rateOverride,
+    versions: input.versions,
+    jobPrices,
+  });
   return {
     unitPrice: price.unitPrice,
     priceSource: price.source,
@@ -88,7 +99,13 @@ export async function restampOutput(
     readonly from?: IsoDate | null;
   },
 ): Promise<number> {
-  const builds = input.buildIds && input.buildIds.length > 0 ? sql` and o.build_id in (${sql.join(input.buildIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
+  const builds =
+    input.buildIds && input.buildIds.length > 0
+      ? sql` and o.build_id in (${sql.join(
+          input.buildIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`
+      : sql``;
   const from = input.from ? sql` and o.work_date >= ${input.from}::date` : sql``;
   const result = await tx.execute(
     sql`select o.id::text as id, o.build_id::text as build_id, b.variant_id::text as variant_id, b.rate_override::text as rate_override,
@@ -103,14 +120,29 @@ export async function restampOutput(
   const rows = (result as unknown as { rows: OpenRow[] }).rows;
   if (rows.length === 0) return 0;
   const versions = await versionsFor(tx, ctx, input.programId);
-  const postings = await resolvePostings(tx, ctx, { programId: input.programId, buildIds: [...new Set(rows.map((row) => row.build_id))] });
+  const postings = await resolvePostings(tx, ctx, {
+    programId: input.programId,
+    buildIds: [...new Set(rows.map((row) => row.build_id))],
+  });
   let changed = 0;
   for (const row of rows) {
-    const next = await snapshotFor(tx, ctx, { buildId: row.build_id, variantId: row.variant_id, rateOverride: row.rate_override, workDate: row.work_date, qty: row.qty, versions, postings });
+    const next = await snapshotFor(tx, ctx, {
+      buildId: row.build_id,
+      variantId: row.variant_id,
+      rateOverride: row.rate_override,
+      workDate: row.work_date,
+      qty: row.qty,
+      versions,
+      postings,
+    });
     if (input.locks) {
       const wasJob = row.posting === 'program_job' || row.posting === 'build_job';
       const goesJob = next.posting === 'program_job' || next.posting === 'build_job';
-      if (isLocked(input.locks, row.work_date, { goesToJob: wasJob }) || isLocked(input.locks, row.work_date, { goesToJob: goesJob })) continue;
+      if (
+        isLocked(input.locks, row.work_date, { goesToJob: wasJob }) ||
+        isLocked(input.locks, row.work_date, { goesToJob: goesJob })
+      )
+        continue;
     }
     const same =
       next.unitPrice === row.unit_price &&

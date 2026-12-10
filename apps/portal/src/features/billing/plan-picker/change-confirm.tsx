@@ -9,7 +9,16 @@ import Link from 'next/link';
 import { formatDay, formatMoney, type BillingInterval } from '@kitstak/billing/catalog';
 import type { BillingError } from '@kitstak/billing/errors';
 import type { ChangePreview } from '@kitstak/billing/server';
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Notice, Spinner } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  Notice,
+  Spinner,
+} from '@/components/ui';
 import { perPeriod } from '../format';
 
 export interface ChangeConfirmProps {
@@ -83,21 +92,32 @@ export function ChangeConfirm({
 
         {planMoved ? (
           <Notice tone="info" role="status" className="mt-4" testId="change-plan-moved">
-            Your plan was changed while you were looking: {planMoved.charAt(0).toLowerCase() + planMoved.slice(1)}. That change is kept. The amounts below are new.
+            Your plan was changed while you were looking:{' '}
+            {planMoved.charAt(0).toLowerCase() + planMoved.slice(1)}. That change is kept. The amounts below
+            are new.
           </Notice>
         ) : null}
 
         {preview?.bundleNote ? (
           // Said before anyone confirms: the change starts or ends the bundle discount, so an app
           // that stays changes its price. Written by the server from the same catalog it bills with.
-          <Notice tone={preview.bundleNoteTone === 'info' ? 'info' : 'warning'} role="status" className="mt-4" testId="change-bundle-note">
+          <Notice
+            tone={preview.bundleNoteTone === 'info' ? 'info' : 'warning'}
+            role="status"
+            className="mt-4"
+            testId="change-bundle-note"
+          >
             {preview.bundleNote}
           </Notice>
         ) : null}
 
         {!preview && open ? (
           // The plan is being read again (after "the amount changed"). Nothing can be confirmed yet.
-          <p role="status" data-testid="change-loading" className="mt-5 flex items-center gap-2 rounded-lg border border-border-default px-4 py-3 text-sm text-fg-secondary">
+          <p
+            role="status"
+            data-testid="change-loading"
+            className="mt-5 flex items-center gap-2 rounded-lg border border-border-default px-4 py-3 text-sm text-fg-secondary"
+          >
             <Spinner size="xs" className="text-icon" />
             Getting the new amount.
           </p>
@@ -135,7 +155,10 @@ export function ChangeConfirm({
                   </span>
                 ) : null}
               </dt>
-              <dd data-testid="change-due-today" className="shrink-0 text-lg font-semibold text-fg tabular-nums">
+              <dd
+                data-testid="change-due-today"
+                className="shrink-0 text-lg font-semibold text-fg tabular-nums"
+              >
                 {formatMoney(preview.dueTodayCents)}
               </dd>
             </div>
@@ -170,7 +193,10 @@ export function ChangeConfirm({
             </summary>
             <ul className="mt-2 flex flex-col gap-1.5 rounded-lg bg-sunken px-4 py-3">
               {preview.lines.map((line, index) => (
-                <li key={`${line.description}-${index}`} className="flex items-baseline justify-between gap-4 text-xs text-fg-secondary">
+                <li
+                  key={`${line.description}-${index}`}
+                  className="flex items-baseline justify-between gap-4 text-xs text-fg-secondary"
+                >
                   <span className="min-w-0">{line.description}</span>
                   <span className="shrink-0 tabular-nums">{formatMoney(line.amountCents)}</span>
                 </li>
@@ -203,7 +229,13 @@ export function ChangeConfirm({
           <Button variant="secondary" size="xl" onClick={onClose} disabled={confirming}>
             Go back
           </Button>
-          <Button size="xl" data-testid="change-confirm" loading={confirming} disabled={!preview} onClick={onConfirm}>
+          <Button
+            size="xl"
+            data-testid="change-confirm"
+            loading={confirming}
+            disabled={!preview}
+            onClick={onConfirm}
+          >
             Confirm change
           </Button>
         </DialogFooter>

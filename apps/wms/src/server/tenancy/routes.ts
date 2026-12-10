@@ -37,7 +37,7 @@ export function setOrgCookie(response: NextResponse, orgId: string): void {
 }
 
 /**
- * Wraps a POST handler: returns `{ data, orgId? }` → envelope (+ org cookie when `orgId`).
+ * Wraps a POST handler: returns `{ data, orgId? }` → envelope (+ org cookie and active org when `orgId`).
  */
 export function tenancyRoute(
   name: string,
@@ -66,8 +66,20 @@ export function tenancyRoute(
       }
       const body: unknown = await request.json().catch(() => null);
       const result = await handler({ platformDb, userId: session.user.id, body });
+      // The session's active org decides which warehouse opens (scopeToActiveOrg), so a switch or a
+      // new warehouse moves the session there too, the same as the Portal's switcher does.
+      const switched =
+        result.orgId &&
+        result.orgId !== (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
+          ? await auth.api.setActiveOrganization({
+              body: { organizationId: result.orgId },
+              headers: request.headers,
+              returnHeaders: true,
+            })
+          : null;
       const response = jsonOk(result.data, { headers: { 'x-request-id': requestId } });
       if (result.orgId) setOrgCookie(response, result.orgId);
+      for (const line of switched?.headers.getSetCookie() ?? []) response.headers.append('Set-Cookie', line);
       status = response.status;
       return response;
     } catch (error: unknown) {
@@ -76,7 +88,14 @@ export function tenancyRoute(
       if (appError.code === 'INTERNAL') log.error('tenancy route failed', { route: name, err: error });
       return jsonError(appError, requestId);
     } finally {
-      log.info('request', { route: name, method: 'POST', userId, status, ms: Date.now() - started, requestId });
+      log.info('request', {
+        route: name,
+        method: 'POST',
+        userId,
+        status,
+        ms: Date.now() - started,
+        requestId,
+      });
     }
   };
 }

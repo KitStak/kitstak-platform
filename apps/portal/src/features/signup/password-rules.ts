@@ -19,7 +19,15 @@ import {
   weakPasswordMessage,
 } from '@kitstak/auth/weak-passwords';
 
-export { COMPANY_NAME_MESSAGE, EASY_TO_GUESS_MESSAGE, PRODUCT_NAME_MESSAGE, isEasyToGuess, usesCompanyName, usesProductName, weakPasswordMessage };
+export {
+  COMPANY_NAME_MESSAGE,
+  EASY_TO_GUESS_MESSAGE,
+  PRODUCT_NAME_MESSAGE,
+  isEasyToGuess,
+  usesCompanyName,
+  usesProductName,
+  weakPasswordMessage,
+};
 
 export const PASSWORD_MIN_LENGTH = 10;
 /** From this length on, the password passes with no other rule. The same number as the shared policy. */
@@ -54,8 +62,16 @@ export function passwordRules(password: string): readonly PasswordRule[] {
   // A long password has met them all: length stands in for the other three.
   const long = isPassphrase(password);
   return [
-    { id: 'length', label: `${PASSWORD_MIN_LENGTH} or more characters`, met: password.length >= PASSWORD_MIN_LENGTH },
-    { id: 'case', label: 'A capital and a small letter', met: long || (/[A-Z]/.test(password) && /[a-z]/.test(password)) },
+    {
+      id: 'length',
+      label: `${PASSWORD_MIN_LENGTH} or more characters`,
+      met: password.length >= PASSWORD_MIN_LENGTH,
+    },
+    {
+      id: 'case',
+      label: 'A capital and a small letter',
+      met: long || (/[A-Z]/.test(password) && /[a-z]/.test(password)),
+    },
     { id: 'number', label: 'A number', met: long || /[0-9]/.test(password) },
     { id: 'symbol', label: 'A symbol, like ! or #', met: long || /[^A-Za-z0-9]/.test(password) },
   ];
@@ -90,7 +106,9 @@ export function missingRuleWords(password: string): readonly string[] {
 
 /** True when what is wrong is on the checklist: the form marks the rules instead of adding a line. */
 export function isRulesIssue(password: string): boolean {
-  return password.length > 0 && password.length <= PASSWORD_MAX_LENGTH && missingRuleWords(password).length > 0;
+  return (
+    password.length > 0 && password.length <= PASSWORD_MAX_LENGTH && missingRuleWords(password).length > 0
+  );
 }
 
 /**
@@ -105,7 +123,10 @@ export function passwordIssue(password: string, context: PasswordContext = {}): 
   const missing = missingRuleWords(password);
   if (missing.length > 0) {
     // The easy way is named too, once the short rules are the only thing missing.
-    const longer = password.length >= PASSWORD_MIN_LENGTH ? ` Or make it ${PASSWORD_PASSPHRASE_LENGTH} characters or longer.` : '';
+    const longer =
+      password.length >= PASSWORD_MIN_LENGTH
+        ? ` Or make it ${PASSWORD_PASSPHRASE_LENGTH} characters or longer.`
+        : '';
     return `Your password still needs ${joinWords(missing)}.${longer}`;
   }
   const localPart = context.email?.split('@')[0]?.trim().toLowerCase();
@@ -132,7 +153,11 @@ export function passwordStrength(password: string): PasswordStrength {
   const met = passwordRules(password).filter((rule) => rule.met).length;
   // All four rules met reads "Good". A long password reads "Good" at 15 characters and "Strong" at 20,
   // whatever it is made of, or at 14 when it also has a capital, a number and a symbol.
-  const mixed = /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
+  const mixed =
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password);
   const strong = password.length >= 20 || (mixed && password.length >= 14);
   const score = (met === 4 && strong ? 4 : met === 4 ? 3 : Math.min(met, 2)) as PasswordStrength['score'];
   const labels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'] as const;

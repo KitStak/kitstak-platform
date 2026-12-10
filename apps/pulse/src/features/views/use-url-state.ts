@@ -35,7 +35,8 @@ export function useUrlState() {
       // Read the live address, not the last render: two sets in one tick must both land.
       const query = patchQuery(window.location.search, patch);
       const href = query ? `${pathname}?${query}` : pathname;
-      if (href !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, '', href);
+      if (href !== `${window.location.pathname}${window.location.search}`)
+        window.history.replaceState(null, '', href);
     },
     [pathname],
   );

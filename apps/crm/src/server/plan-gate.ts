@@ -4,7 +4,8 @@
  */
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */
-export const PLAN_READ_ONLY_MESSAGE = 'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+export const PLAN_READ_ONLY_MESSAGE =
+  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
 /** The sentence for an API call to an app that is not in the plan. */
 export const PLAN_LOCKED_MESSAGE = 'CRM is not in your plan yet. Add it in the Portal to use it.';
 

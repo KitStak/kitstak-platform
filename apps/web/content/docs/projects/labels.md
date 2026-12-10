@@ -22,12 +22,12 @@ Labels are colored tags you put on tasks, such as `Bug`, `Client action` or `Des
 1. Open the project and select the **Settings** tab.
 2. Select **Labels**.
 
-| To | Do this |
-| --- | --- |
-| Add a label | Pick a color, type in **New label name** and select **Add label** |
-| Rename a label | Select its name, type, and press `Enter` |
-| Recolor a label | Select its color dot |
-| Delete a label | Select the bin, then **Delete label** |
+| To              | Do this                                                           |
+| --------------- | ----------------------------------------------------------------- |
+| Add a label     | Pick a color, type in **New label name** and select **Add label** |
+| Rename a label  | Select its name, type, and press `Enter`                          |
+| Recolor a label | Select its color dot                                              |
+| Delete a label  | Select the bin, then **Delete label**                             |
 
 Each label shows how many tasks use it. Deleting a label takes it off those tasks; the tasks stay.
 
@@ -41,13 +41,13 @@ Some labels belong to the whole workspace instead of one project. They show an *
 
 ## Where labels are used
 
-| Place | How |
-| --- | --- |
-| Filter bar | **Labels** filter, with **No label** for tasks with none |
-| Board | **Swimlanes** by **Label** |
-| List and Table | **Group by** **Label** |
-| Bulk bar | **Labels** adds a label to every selected task |
-| Automations | The trigger **a label is added**, the condition **the labels**, and the actions **add a label** and **remove a label** |
+| Place          | How                                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Filter bar     | **Labels** filter, with **No label** for tasks with none                                                               |
+| Board          | **Swimlanes** by **Label**                                                                                             |
+| List and Table | **Group by** **Label**                                                                                                 |
+| Bulk bar       | **Labels** adds a label to every selected task                                                                         |
+| Automations    | The trigger **a label is added**, the condition **the labels**, and the actions **add a label** and **remove a label** |
 
 ## Related
 

@@ -3,7 +3,13 @@ import type { UserSummaryDto } from '@/server/services/contracts/dto';
 import { searchEmojis } from './emoji';
 import { rankMentionCandidates } from './mentions';
 
-const user = (id: string, name: string, email: string): UserSummaryDto => ({ id, name, email, image: null, title: null });
+const user = (id: string, name: string, email: string): UserSummaryDto => ({
+  id,
+  name,
+  email,
+  image: null,
+  title: null,
+});
 const USERS = [
   user('1', 'Maya Chen', 'maya@x.co'),
   user('2', 'Ethan Brooks', 'ethan@x.co'),
@@ -13,7 +19,10 @@ const USERS = [
 
 describe('rankMentionCandidates', () => {
   it('ranks name prefix over word prefix over substring', () => {
-    expect(rankMentionCandidates(USERS, 'may').map((entry) => entry.name)).toEqual(['Maya Chen', 'Jonathan Mayer']);
+    expect(rankMentionCandidates(USERS, 'may').map((entry) => entry.name)).toEqual([
+      'Maya Chen',
+      'Jonathan Mayer',
+    ]);
     expect(rankMentionCandidates(USERS, 'bro').map((entry) => entry.id)).toEqual(['2']);
     expect(rankMentionCandidates(USERS, 'jm').map((entry) => entry.id)).toEqual(['4']);
   });

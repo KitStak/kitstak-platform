@@ -35,22 +35,14 @@ export const onboardingProgress = coreSchema.table(
     updatedAt: updatedAt(),
   },
   (t) => [
-    unique('onboarding_progress_org_scope_step_user_unique').on(
-      t.orgId,
-      t.scope,
-      t.stepKey,
-      t.userId,
-    ),
+    unique('onboarding_progress_org_scope_step_user_unique').on(t.orgId, t.scope, t.stepKey, t.userId),
     // Postgres unique treats NULLs as distinct; org-level upserts need this partial target.
     uniqueIndex('onboarding_progress_org_scope_step_org_level_unique')
       .on(t.orgId, t.scope, t.stepKey)
       .where(sql`user_id IS NULL`),
     index('onboarding_progress_org_id_idx').on(t.orgId),
     check('onboarding_progress_scope_check', sql`${t.scope} IN ('portal', 'crm', 'wms')`),
-    check(
-      'onboarding_progress_status_check',
-      sql`${t.status} IN ('completed', 'skipped', 'dismissed')`,
-    ),
+    check('onboarding_progress_status_check', sql`${t.status} IN ('completed', 'skipped', 'dismissed')`),
   ],
 );
 

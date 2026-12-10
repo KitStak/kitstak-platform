@@ -23,14 +23,14 @@ A personal API token lets a script, a BI tool or your own integration use the Ki
 7. In **Copy your new token**, select **Copy** and store the token safely. For your security it won’t be shown again.
 8. Select **Done**.
 
-| Scope | Code | What it allows |
-| --- | --- | --- |
-| **Read boards & items** | `boards:read` | Read workspaces, boards, items, updates, files, dashboards and automations |
-| **Create & edit boards and items** | `boards:write` | Create and edit boards, create, edit and delete items, upload files |
-| **Post updates** | `updates:write` | Write updates on items |
-| **Read members & teams** | `members:read` | Read members and teams |
-| **Manage webhooks** | `webhooks:manage` | Manage board webhooks |
-| **Read the audit log** | `audit:read` | Read the audit log. **Admins only** |
+| Scope                              | Code              | What it allows                                                             |
+| ---------------------------------- | ----------------- | -------------------------------------------------------------------------- |
+| **Read boards & items**            | `boards:read`     | Read workspaces, boards, items, updates, files, dashboards and automations |
+| **Create & edit boards and items** | `boards:write`    | Create and edit boards, create, edit and delete items, upload files        |
+| **Post updates**                   | `updates:write`   | Write updates on items                                                     |
+| **Read members & teams**           | `members:read`    | Read members and teams                                                     |
+| **Manage webhooks**                | `webhooks:manage` | Manage board webhooks                                                      |
+| **Read the audit log**             | `audit:read`      | Read the audit log. **Admins only**                                        |
 
 ## Use a token
 

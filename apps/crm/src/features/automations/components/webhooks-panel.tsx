@@ -110,10 +110,7 @@ export function WebhooksPanel({
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2
-          id="webhooks-heading"
-          className="flex items-center gap-2 text-lg font-semibold text-fg"
-        >
+        <h2 id="webhooks-heading" className="flex items-center gap-2 text-lg font-semibold text-fg">
           <Webhook aria-hidden className="size-5 text-icon" />
           Webhooks
         </h2>

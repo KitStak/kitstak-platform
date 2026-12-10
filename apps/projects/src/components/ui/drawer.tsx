@@ -9,7 +9,10 @@ export const Drawer = DialogPrimitive.Root;
 export const DrawerTrigger = DialogPrimitive.Trigger;
 export const DrawerClose = DialogPrimitive.Close;
 
-export interface DrawerContentProps extends Omit<ComponentPropsWithoutRef<typeof DialogPrimitive.Content>, 'title'> {
+export interface DrawerContentProps extends Omit<
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
+  'title'
+> {
   /** Width in px (clamped to the viewport). */
   readonly width?: number;
   /** Render a dimmed backdrop. Side panels that keep the page usable pass false. */
@@ -22,7 +25,21 @@ export interface DrawerContentProps extends Omit<ComponentPropsWithoutRef<typeof
 
 /** Right-side panel (item card, notifications, activity). */
 export const DrawerContent = forwardRef<ElementRef<typeof DialogPrimitive.Content>, DrawerContentProps>(
-  function DrawerContent({ className, width = 560, modal = true, title, description, actions, children, style, onOpenAutoFocus, ...props }, ref) {
+  function DrawerContent(
+    {
+      className,
+      width = 560,
+      modal = true,
+      title,
+      description,
+      actions,
+      children,
+      style,
+      onOpenAutoFocus,
+      ...props
+    },
+    ref,
+  ) {
     return (
       <DialogPrimitive.Portal>
         {modal ? (
@@ -48,11 +65,17 @@ export const DrawerContent = forwardRef<ElementRef<typeof DialogPrimitive.Conten
         >
           <header className="flex items-start gap-3 border-b border-border-subtle px-6 py-4">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-xl font-semibold">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="truncate text-xl font-semibold">
+                {title}
+              </DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="mt-0.5 text-sm text-fg-secondary">{description}</DialogPrimitive.Description>
+                <DialogPrimitive.Description className="mt-0.5 text-sm text-fg-secondary">
+                  {description}
+                </DialogPrimitive.Description>
               ) : (
-                <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Panel'}</DialogPrimitive.Description>
+                <DialogPrimitive.Description className="sr-only">
+                  {typeof title === 'string' ? title : 'Panel'}
+                </DialogPrimitive.Description>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">

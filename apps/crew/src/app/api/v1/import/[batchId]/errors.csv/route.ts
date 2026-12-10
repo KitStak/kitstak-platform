@@ -7,6 +7,7 @@ import { csvRoute } from '@/server/http/api';
 export const dynamic = 'force-dynamic';
 
 export const GET = csvRoute<{ batchId: string }>(async ({ ctx, params }) => {
-  if (!z.string().uuid().safeParse(params.batchId).success) throw new DomainError('NOT_FOUND', 'That import does not exist.');
+  if (!z.string().uuid().safeParse(params.batchId).success)
+    throw new DomainError('NOT_FOUND', 'That import does not exist.');
   return importErrorReport(ctx, params.batchId);
 });

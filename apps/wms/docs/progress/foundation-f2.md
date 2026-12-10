@@ -3,6 +3,7 @@
 Plan: `docs/BUILD_PLAN.md`, sections F2 (lines 1282-1372) and 0.4.6. **Status: complete.**
 
 ## Approach
+
 - `npm run db:seed` runs `src/server/db/seed.ts`, which is a thin CLI. It calls `runSeed(db, { files, password?, seed? })` in `src/server/db/seed/index.ts`.
 - `seed/runtime.ts` installs a virtual clock and seeded `crypto.randomUUID()`. The domain engines stamp rows with `new Date()`, so rows come out backdated, and ids, codes and timestamps are deterministic.
   - Each read of the clock advances it by 1 ms.
@@ -20,6 +21,7 @@ Plan: `docs/BUILD_PLAN.md`, sections F2 (lines 1282-1372) and 0.4.6. **Status: c
 - `db:reset` takes about 30 s, including the dev server's lock contention.
 
 ## Checklist
+
 - [x] runtime (clock, uuid) + in-place wipe (`seed/reset.ts`, keeps `__drizzle_migrations`)
 - [x] access: 4 system roles from `DEFAULT_ROLES`/`DEFAULT_ROLE_PERMISSIONS`, a custom Client role (restrictions), 10 users (2 client users, 1 API user), user_warehouses/user_clients, audit trail
 - [x] lookups: all 18 types; code sequences SO/PO/Job/Wave/RMA/CNT/WO/SP/BILL/LP(/receipt)
@@ -38,6 +40,7 @@ Plan: `docs/BUILD_PLAN.md`, sections F2 (lines 1282-1372) and 0.4.6. **Status: c
 - [x] verify: `npm run db:reset` and `npm run db:verify` OK; app pages and login return 200
 
 ## Handoff notes
+
 - **Demo login**
   - `admin@kitstak.io` / `KitStak!demo2026`, overridable with `SEED_PASSWORD`.
   - The other users are `ops.manager@` (Supervisor), `j.okafor@` and `t.nguyen@` (MLT1 clerks), `d.castillo@` (KS2 clerk), `finance@` and `cs.team@` (viewers), `dana@apexthreads.com` and `marcus@novaforge.io` (Client role) and `integrations@` (API user).

@@ -42,16 +42,33 @@ export const recordLinks = coreSchema.table(
     check('record_links_to_type_check', sql`${t.toType} IN (${TYPE_LIST})`),
     check('record_links_relation_check', sql`${t.relation} IN (${RELATION_LIST})`),
     check('record_links_not_self_check', sql`(${t.fromType}, ${t.fromId}) <> (${t.toType}, ${t.toId})`),
-    check('record_links_cached_url_check', sql`${t.cachedUrl} IS NULL OR (${t.cachedUrl} LIKE '/%' AND ${t.cachedUrl} NOT LIKE '//%')`),
-    check('record_links_bills_to_shape_check', sql`${t.relation} <> 'bills_to' OR (${t.fromType} IN ('pm_program','pm_build') AND ${t.toType} = 'pulse_job')`),
-    check('record_links_uses_kit_shape_check', sql`${t.relation} <> 'uses_kit' OR (${t.fromType} = 'pm_variant' AND ${t.toType} IN ('core_item','wms_product'))`),
+    check(
+      'record_links_cached_url_check',
+      sql`${t.cachedUrl} IS NULL OR (${t.cachedUrl} LIKE '/%' AND ${t.cachedUrl} NOT LIKE '//%')`,
+    ),
+    check(
+      'record_links_bills_to_shape_check',
+      sql`${t.relation} <> 'bills_to' OR (${t.fromType} IN ('pm_program','pm_build') AND ${t.toType} = 'pulse_job')`,
+    ),
+    check(
+      'record_links_uses_kit_shape_check',
+      sql`${t.relation} <> 'uses_kit' OR (${t.fromType} = 'pm_variant' AND ${t.toType} IN ('core_item','wms_product'))`,
+    ),
     uniqueIndex('record_links_edge_key').on(t.orgId, t.fromType, t.fromId, t.toType, t.toId, t.relation),
     index('record_links_from_idx').on(t.orgId, t.fromType, t.fromId),
     index('record_links_to_idx').on(t.orgId, t.toType, t.toId),
-    uniqueIndex('record_links_one_job_per_program').on(t.orgId, t.fromId).where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
-    uniqueIndex('record_links_one_job_per_build').on(t.orgId, t.fromId).where(sql`${t.fromType} = 'pm_build' AND ${t.relation} = 'bills_to'`),
-    uniqueIndex('record_links_one_program_per_job').on(t.orgId, t.toId).where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
-    uniqueIndex('record_links_one_kit_per_variant').on(t.orgId, t.fromId, t.toType).where(sql`${t.relation} = 'uses_kit'`),
+    uniqueIndex('record_links_one_job_per_program')
+      .on(t.orgId, t.fromId)
+      .where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
+    uniqueIndex('record_links_one_job_per_build')
+      .on(t.orgId, t.fromId)
+      .where(sql`${t.fromType} = 'pm_build' AND ${t.relation} = 'bills_to'`),
+    uniqueIndex('record_links_one_program_per_job')
+      .on(t.orgId, t.toId)
+      .where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
+    uniqueIndex('record_links_one_kit_per_variant')
+      .on(t.orgId, t.fromId, t.toType)
+      .where(sql`${t.relation} = 'uses_kit'`),
   ],
 );
 

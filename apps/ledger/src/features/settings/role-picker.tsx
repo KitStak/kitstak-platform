@@ -6,11 +6,22 @@ import { Select, toast } from '@/components/ui';
 import { setMemberRoleAction } from '@/server/actions/access';
 import { LEDGER_ROLE_LABELS, type LedgerRole } from '@/lib/permissions';
 
-export function RolePicker({ userId, name, role, choices }: { readonly userId: string; readonly name: string; readonly role: LedgerRole; readonly choices: readonly LedgerRole[] }) {
+export function RolePicker({
+  userId,
+  name,
+  role,
+  choices,
+}: {
+  readonly userId: string;
+  readonly name: string;
+  readonly role: LedgerRole;
+  readonly choices: readonly LedgerRole[];
+}) {
   const router = useRouter();
   const [value, setValue] = useState<LedgerRole>(role);
   const [pending, startTransition] = useTransition();
-  if (choices.length === 0) return <span className="text-sm text-fg-secondary">{LEDGER_ROLE_LABELS[role]}</span>;
+  if (choices.length === 0)
+    return <span className="text-sm text-fg-secondary">{LEDGER_ROLE_LABELS[role]}</span>;
   const change = (next: LedgerRole) => {
     const before = value;
     setValue(next);

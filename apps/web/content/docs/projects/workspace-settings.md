@@ -7,14 +7,14 @@ order: 30
 
 The **Settings** page holds your own settings and the workspace's. Open it from **Settings** at the bottom of the sidebar, or from the account menu (**My settings**, **Notification settings**, **Workspace settings**). Pick a section on the left.
 
-| Section | What it holds |
-| --- | --- |
-| **Profile** | Name, password, notifications |
-| **Appearance** | Light or dark, sidebar size |
-| **Workspace** | Plan, spaces and people |
-| **Integrations** | Portal, CRM and WMS |
-| **Keyboard shortcuts** | Work without the mouse |
-| **Work calendar** | Work days, holidays, capacity |
+| Section                | What it holds                 |
+| ---------------------- | ----------------------------- |
+| **Profile**            | Name, password, notifications |
+| **Appearance**         | Light or dark, sidebar size   |
+| **Workspace**          | Plan, spaces and people       |
+| **Integrations**       | Portal, CRM and WMS           |
+| **Keyboard shortcuts** | Work without the mouse        |
+| **Work calendar**      | Work days, holidays, capacity |
 
 ## Profile
 
@@ -50,11 +50,11 @@ Pick a space when you make a project, or move projects into it from their settin
 
 The **Integrations** section shows each KitStak app and what it adds to Projects.
 
-| App | What it adds |
-| --- | --- |
-| KitStak Portal | One sign-in for every app, invite people once and use them everywhere, open tasks and at-risk projects on your launcher, and switching apps from the grid at the top |
-| KitStak CRM | Link tasks and projects to deals and accounts, see the deal's stage right on the task, start a project from a deal, and automations that run when a deal changes stage |
-| KitStak WMS | Link tasks to orders, work orders, receipts and counts, see order status on the task, the Warehouse go-live and Client onboarding templates, and automations that run when an order ships |
+| App            | What it adds                                                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KitStak Portal | One sign-in for every app, invite people once and use them everywhere, open tasks and at-risk projects on your launcher, and switching apps from the grid at the top                      |
+| KitStak CRM    | Link tasks and projects to deals and accounts, see the deal's stage right on the task, start a project from a deal, and automations that run when a deal changes stage                    |
+| KitStak WMS    | Link tasks to orders, work orders, receipts and counts, see order status on the task, the Warehouse go-live and Client onboarding templates, and automations that run when an order ships |
 
 An app your organization doesn't have shows **Not in your plan**. Admins see a link to add it in the Portal; others are asked to ask an admin. **Shared clients** shows how many records of each kind are linked, such as **Linked deals and accounts** and **Linked orders**.
 

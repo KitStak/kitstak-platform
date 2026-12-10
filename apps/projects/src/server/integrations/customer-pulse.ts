@@ -22,7 +22,13 @@ export interface CustomerPulseRow {
   readonly key: string;
   readonly customerName: string;
   readonly customerUrl: string | null;
-  readonly projects: readonly { readonly id: string; readonly key: string; readonly name: string; readonly openTasks: number; readonly overdue: number }[];
+  readonly projects: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly name: string;
+    readonly openTasks: number;
+    readonly overdue: number;
+  }[];
   readonly deal: {
     readonly name: string;
     readonly stage: string | null;
@@ -37,7 +43,12 @@ export interface CustomerPulseRow {
   readonly openOrders: number;
   readonly receiptsUrl: string | null;
   readonly exceptionsUrl: string | null;
-  readonly risks: readonly { readonly id: string; readonly tone: 'danger' | 'warning'; readonly text: string; readonly href: string | null }[];
+  readonly risks: readonly {
+    readonly id: string;
+    readonly tone: 'danger' | 'warning';
+    readonly text: string;
+    readonly href: string | null;
+  }[];
   /** This customer's live programs (docs/programs/SPEC.md 4.1), the program directory's numbers. */
   readonly programs: readonly CustomerProgram[];
 }
@@ -53,7 +64,12 @@ export interface CustomerMismatch {
   readonly customer: string | null;
   readonly fact: string;
   /** The open task this is about (task mismatches), else null. */
-  readonly task: { readonly id: string; readonly ref: string; readonly title: string; readonly href: string } | null;
+  readonly task: {
+    readonly id: string;
+    readonly ref: string;
+    readonly title: string;
+    readonly href: string;
+  } | null;
   /** The project(s) this is about, e.g. "APX has 7 open tasks". */
   readonly work: string;
   readonly projectHref: string;
@@ -104,37 +120,52 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   const available = await integrationAvailability(ctx);
   const sources = { deals: available.crm && (await orgHasDeals(ctx)), warehouse: available.wms };
   if (!available.crm && !available.wms) return { available, sources, ...EMPTY };
-  const projects = (await listProjects(ctx)).filter((project) => project.status !== 'completed' && project.status !== 'archived');
+  const projects = (await listProjects(ctx)).filter(
+    (project) => project.status !== 'completed' && project.status !== 'archived',
+  );
   const programs = await livePrograms(ctx);
   if (projects.length === 0 && programs.length === 0) return { available, sources, ...EMPTY };
-  const linked = projects.length === 0 ? [] : await db
-    .selectDistinct({ projectId: integrationLinks.projectId })
-    .from(integrationLinks)
-    .where(
-      and(
-        sql`${integrationLinks.orgId} = ${ctx.orgId}`,
-        isNull(integrationLinks.taskId),
-        isNotNull(integrationLinks.projectId),
-        inArray(integrationLinks.targetType, [...CUSTOMER_TYPES]),
-        inArray(
-          integrationLinks.projectId,
-          projects.map((project) => project.id),
-        ),
-      ),
-    );
+  const linked =
+    projects.length === 0
+      ? []
+      : await db
+          .selectDistinct({ projectId: integrationLinks.projectId })
+          .from(integrationLinks)
+          .where(
+            and(
+              sql`${integrationLinks.orgId} = ${ctx.orgId}`,
+              isNull(integrationLinks.taskId),
+              isNotNull(integrationLinks.projectId),
+              inArray(integrationLinks.targetType, [...CUSTOMER_TYPES]),
+              inArray(
+                integrationLinks.projectId,
+                projects.map((project) => project.id),
+              ),
+            ),
+          );
   const linkedIds = new Set(linked.map((row) => row.projectId));
-  const candidates = projects.filter((project) => project.crmCustomerId || project.crmItemId || linkedIds.has(project.id)).slice(0, MAX_PROJECTS);
+  const candidates = projects
+    .filter((project) => project.crmCustomerId || project.crmItemId || linkedIds.has(project.id))
+    .slice(0, MAX_PROJECTS);
 
   const pictures = await Promise.all(
-    candidates.map(async (project) => ({ project, c360: await customer360(ctx, project).catch((): Customer360 | null => null) })),
+    candidates.map(async (project) => ({
+      project,
+      c360: await customer360(ctx, project, { recentOrders: false }).catch((): Customer360 | null => null),
+    })),
   );
 
   const byCustomer = new Map<string, { -readonly [K in keyof CustomerPulseRow]: CustomerPulseRow[K] }>();
   const mismatches: CustomerMismatch[] = [];
-  const lateByCustomer = new Map<string, { late: number; name: string; receiptsUrl: string | null; projects: { key: string; openTasks: number }[] }>();
+  const lateByCustomer = new Map<
+    string,
+    { late: number; name: string; receiptsUrl: string | null; projects: { key: string; openTasks: number }[] }
+  >();
   for (const { project, c360 } of pictures) {
     if (!c360 || (!c360.customer && !c360.account && !c360.crm?.headline)) continue;
-    const name = undash(c360.customer?.name ?? c360.account?.name ?? c360.crm?.headline?.name ?? project.name);
+    const name = undash(
+      c360.customer?.name ?? c360.account?.name ?? c360.crm?.headline?.name ?? project.name,
+    );
     const key = c360.customer?.id ?? c360.account?.id ?? `project:${project.id}`;
     const openTasks = Math.max(0, project.progress.total - project.progress.done);
     const headline = c360.crm?.headline ?? null;
@@ -162,8 +193,16 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
       risks: [],
       programs: [],
     };
-    row.projects = [...row.projects, { id: project.id, key: project.key, name: project.name, openTasks, overdue: project.progress.overdue }];
-    row.risks = [...row.risks, ...c360.risks.filter((risk) => !row.risks.some((seen) => seen.id === risk.id)).map(({ id, tone, text, href }) => ({ id, tone, text, href }))];
+    row.projects = [
+      ...row.projects,
+      { id: project.id, key: project.key, name: project.name, openTasks, overdue: project.progress.overdue },
+    ];
+    row.risks = [
+      ...row.risks,
+      ...c360.risks
+        .filter((risk) => !row.risks.some((seen) => seen.id === risk.id))
+        .map(({ id, tone, text, href }) => ({ id, tone, text, href })),
+    ];
     byCustomer.set(key, row);
 
     // A won deal with an open delivery project is normal, so only a lost deal is a project-level mismatch.
@@ -190,7 +229,12 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
     // projects that have started count (a project created today is not behind on anything).
     const started = !project.startDate || project.startDate < todayIsoUtc();
     if ((c360.wms?.lateReceipts ?? 0) > 0 && openTasks > 0 && started) {
-      const entry = lateByCustomer.get(key) ?? { late: c360.wms?.lateReceipts ?? 0, name, receiptsUrl: c360.wms?.receiptsUrl ?? null, projects: [] };
+      const entry = lateByCustomer.get(key) ?? {
+        late: c360.wms?.lateReceipts ?? 0,
+        name,
+        receiptsUrl: c360.wms?.receiptsUrl ?? null,
+        projects: [],
+      };
       entry.projects.push({ key: project.key, openTasks });
       lateByCustomer.set(key, entry);
     }
@@ -198,7 +242,10 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   for (const [key, entry] of lateByCustomer) {
     const open = entry.projects.reduce((sum, p) => sum + p.openTasks, 0);
     const keys = entry.projects.map((p) => p.key);
-    const who = keys.length === 1 ? `${keys[0]} has` : `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]} have`;
+    const who =
+      keys.length === 1
+        ? `${keys[0]} has`
+        : `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]} have`;
     const late = {
       customer: entry.name,
       fact: `${plural(entry.late, 'receipt is', 'receipts are')} late`,
@@ -224,7 +271,15 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   // proposal" are real work, so they are left alone. Phrased as a question with Mark done / Keep / Snooze.
   if (available.crm) {
     const visible = projects.map((project) => project.id);
-    const result = await db.execute<{ task_id: string; number: number; title: string; key: string; deal_id: string; due_date: string | null; created_day: string }>(sql`
+    const result = await db.execute<{
+      task_id: string;
+      number: number;
+      title: string;
+      key: string;
+      deal_id: string;
+      due_date: string | null;
+      created_day: string;
+    }>(sql`
       select t.id as task_id, t.number, t.title, p.key, l.target_id as deal_id, t.due_date::text as due_date, t.created_at::date::text as created_day
       from pm.integration_links l
       join pm.tasks t on t.id = l.task_id and t.deleted_at is null
@@ -248,7 +303,15 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
       const won = /\bwon\b/.test(stage);
       const lost = /\blost\b/.test(stage);
       if (!deal || (!won && !lost)) continue;
-      if (!closedDealTaskNeedsReview({ outcome: won ? 'won' : 'lost', closeDate: closeDates.get(row.deal_id) ?? null, dueDate: row.due_date, createdDay: row.created_day })) continue;
+      if (
+        !closedDealTaskNeedsReview({
+          outcome: won ? 'won' : 'lost',
+          closeDate: closeDates.get(row.deal_id) ?? null,
+          dueDate: row.due_date,
+          createdDay: row.created_day,
+        })
+      )
+        continue;
       const customer = accounts.get(row.deal_id) ?? null;
       const ref = `${row.key}-${row.number}`;
       const parts = {
@@ -272,15 +335,23 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
       // Every mismatch customer gets a row below, even when the task lives in a project that is not
       // linked to that customer (a "Q4 enterprise deals" pipeline project). Without it the strip
       // named Pinnacle Aerospace and the rows under it had no Pinnacle at all.
-      if (customer && ![...byCustomer.values()].some((existing) => sameName(existing.customerName, customer))) {
+      if (
+        customer &&
+        ![...byCustomer.values()].some((existing) => sameName(existing.customerName, customer))
+      ) {
         const fact = facts.get(row.deal_id);
         const project = projects.find((candidate) => candidate.key === row.key);
         const accountKey = fact?.accountId ?? `deal:${row.deal_id}`;
-        const linkedOpen = result.rows.filter((other) => other.key === row.key && sameName(accounts.get(other.deal_id) ?? '', customer));
+        const linkedOpen = result.rows.filter(
+          (other) => other.key === row.key && sameName(accounts.get(other.deal_id) ?? '', customer),
+        );
         byCustomer.set(accountKey, {
           key: accountKey,
           customerName: customer,
-          customerUrl: fact?.accountId && fact.accountBoardId ? crmItemUrl(ctx.orgSlug, fact.accountBoardId, fact.accountId) : null,
+          customerUrl:
+            fact?.accountId && fact.accountBoardId
+              ? crmItemUrl(ctx.orgSlug, fact.accountBoardId, fact.accountId)
+              : null,
           projects: project
             ? [
                 {
@@ -288,7 +359,8 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
                   key: project.key,
                   name: project.name,
                   openTasks: linkedOpen.length,
-                  overdue: linkedOpen.filter((other) => other.due_date !== null && other.due_date < today).length,
+                  overdue: linkedOpen.filter((other) => other.due_date !== null && other.due_date < today)
+                    .length,
                 },
               ]
             : [],
@@ -317,10 +389,13 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   for (const program of programs) {
     const customer = program.customer;
     if (!customer) continue;
-    const existing = byCustomer.get(customer.id) ?? [...byCustomer.values()].find((row) => sameName(row.customerName, customer.name));
+    const existing =
+      byCustomer.get(customer.id) ??
+      [...byCustomer.values()].find((row) => sameName(row.customerName, customer.name));
     const entry = toCustomerProgram(program);
     if (existing) {
-      if (!existing.programs.some((p) => p.id === entry.id)) existing.programs = [...existing.programs, entry];
+      if (!existing.programs.some((p) => p.id === entry.id))
+        existing.programs = [...existing.programs, entry];
       continue;
     }
     byCustomer.set(customer.id, {
@@ -340,7 +415,9 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   }
 
   const rows = [...byCustomer.values()].sort(
-    (a, b) => b.risks.length + b.lateReceipts + b.exceptions - (a.risks.length + a.lateReceipts + a.exceptions) || a.customerName.localeCompare(b.customerName),
+    (a, b) =>
+      b.risks.length + b.lateReceipts + b.exceptions - (a.risks.length + a.lateReceipts + a.exceptions) ||
+      a.customerName.localeCompare(b.customerName),
   );
   return { available, sources, rows, mismatches: mismatches.slice(0, 6) };
 }
@@ -349,7 +426,9 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
 async function livePrograms(ctx: DomainContext): Promise<ProgramListItemDTO[]> {
   try {
     const { listPrograms } = await import('@/server/domain/programs');
-    return (await listPrograms(ctx)).filter((program) => program.status !== 'completed' && program.status !== 'archived');
+    return (await listPrograms(ctx)).filter(
+      (program) => program.status !== 'completed' && program.status !== 'archived',
+    );
   } catch (error) {
     console.error('[projects] customer pulse programs read failed', error);
     return [];
@@ -365,7 +444,11 @@ async function dealCloseDates(ctx: DomainContext, dealIds: readonly string[]): P
       select d.id, d.values #>> '{close_date,date}' as close_date
       from crm.items d
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
-    return new Map(result.rows.filter((row) => row.close_date && /^\d{4}-\d{2}-\d{2}$/.test(row.close_date)).map((row) => [row.id, row.close_date as string]));
+    return new Map(
+      result.rows
+        .filter((row) => row.close_date && /^\d{4}-\d{2}-\d{2}$/.test(row.close_date))
+        .map((row) => [row.id, row.close_date as string]),
+    );
   } catch {
     return new Map();
   }
@@ -377,11 +460,27 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 async function dealFacts(
   ctx: DomainContext,
   dealIds: readonly string[],
-): Promise<Map<string, { amount: number | null; currency: string | null; accountId: string | null; accountBoardId: string | null }>> {
+): Promise<
+  Map<
+    string,
+    {
+      amount: number | null;
+      currency: string | null;
+      accountId: string | null;
+      accountBoardId: string | null;
+    }
+  >
+> {
   const valid = dealIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0) return new Map();
   try {
-    const result = await db.execute<{ id: string; amount: string | null; currency: string | null; account_id: string | null; account_board_id: string | null }>(sql`
+    const result = await db.execute<{
+      id: string;
+      amount: string | null;
+      currency: string | null;
+      account_id: string | null;
+      account_board_id: string | null;
+    }>(sql`
       select d.id, d.values #>> '{deal_value,amount}' as amount, d.values #>> '{deal_value,currency}' as currency,
              a.id as account_id, a.board_id as account_board_id
       from crm.items d
@@ -421,7 +520,10 @@ async function orgHasDeals(ctx: DomainContext): Promise<boolean> {
 }
 
 /** Deal id to its account name ("Frontier Aerospace"), from the deal's Account relation. */
-async function dealAccountNames(ctx: DomainContext, dealIds: readonly string[]): Promise<Map<string, string>> {
+async function dealAccountNames(
+  ctx: DomainContext,
+  dealIds: readonly string[],
+): Promise<Map<string, string>> {
   const valid = dealIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0) return new Map();
   try {

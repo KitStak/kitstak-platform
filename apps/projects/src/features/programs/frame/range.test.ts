@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RANGE_DAYS, dayCount, defaultPreset, formatRange, isOneDay, parseRange, presetRange, rangeButtonLabel, shiftDay, shiftRange } from './range';
+import {
+  MAX_RANGE_DAYS,
+  dayCount,
+  defaultPreset,
+  formatRange,
+  isOneDay,
+  parseRange,
+  presetRange,
+  rangeButtonLabel,
+  shiftDay,
+  shiftRange,
+} from './range';
 
 const today = '2026-11-25';
 
@@ -8,16 +19,32 @@ describe('builds range param', () => {
     expect(defaultPreset('board')).toBe('today');
     expect(defaultPreset('runs')).toBe('this-week');
     expect(parseRange(null, today, 'board')).toEqual({ from: today, to: today, preset: 'today' });
-    expect(parseRange(undefined, today, 'list')).toEqual({ from: '2026-11-23', to: '2026-11-29', preset: 'this-week' });
+    expect(parseRange(undefined, today, 'list')).toEqual({
+      from: '2026-11-23',
+      to: '2026-11-29',
+      preset: 'this-week',
+    });
   });
 
   it('reads presets, days and ranges', () => {
-    expect(parseRange('yesterday', today)).toEqual({ from: '2026-11-24', to: '2026-11-24', preset: 'yesterday' });
+    expect(parseRange('yesterday', today)).toEqual({
+      from: '2026-11-24',
+      to: '2026-11-24',
+      preset: 'yesterday',
+    });
     expect(parseRange('next-7', today)).toEqual({ from: today, to: '2026-12-01', preset: 'next-7' });
     expect(parseRange('last-7', today)).toEqual({ from: '2026-11-19', to: today, preset: 'last-7' });
-    expect(parseRange('this-month', today)).toEqual({ from: '2026-11-01', to: '2026-11-30', preset: 'this-month' });
+    expect(parseRange('this-month', today)).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      preset: 'this-month',
+    });
     expect(parseRange('2026-11-20', today)).toEqual({ from: '2026-11-20', to: '2026-11-20', preset: null });
-    expect(parseRange('2026-11-23..2026-11-29', today)).toEqual({ from: '2026-11-23', to: '2026-11-29', preset: null });
+    expect(parseRange('2026-11-23..2026-11-29', today)).toEqual({
+      from: '2026-11-23',
+      to: '2026-11-29',
+      preset: null,
+    });
   });
 
   it('falls back on bad or reversed values and caps long ranges', () => {
@@ -30,12 +57,18 @@ describe('builds range param', () => {
   it('writes the param back', () => {
     expect(formatRange(presetRange('today', today))).toBe('today');
     expect(formatRange({ from: '2026-11-20', to: '2026-11-20', preset: null })).toBe('2026-11-20');
-    expect(formatRange({ from: '2026-11-23', to: '2026-11-29', preset: null })).toBe('2026-11-23..2026-11-29');
+    expect(formatRange({ from: '2026-11-23', to: '2026-11-29', preset: null })).toBe(
+      '2026-11-23..2026-11-29',
+    );
   });
 
   it('moves days and ranges', () => {
     expect(shiftDay({ from: today }, 1)).toEqual({ from: '2026-11-26', to: '2026-11-26', preset: null });
-    expect(shiftRange({ from: '2026-11-23', to: '2026-11-29' }, -1)).toEqual({ from: '2026-11-16', to: '2026-11-22', preset: null });
+    expect(shiftRange({ from: '2026-11-23', to: '2026-11-29' }, -1)).toEqual({
+      from: '2026-11-16',
+      to: '2026-11-22',
+      preset: null,
+    });
     expect(isOneDay({ from: today, to: today })).toBe(true);
     expect(dayCount('2026-11-23', '2026-11-29')).toBe(7);
   });

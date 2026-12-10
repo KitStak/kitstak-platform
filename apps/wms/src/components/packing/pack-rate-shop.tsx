@@ -12,7 +12,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { shopPicks } from './pack-model';
-import type { RateQuote } from './pack-types';
+import type { CarrierOption } from '@/components/returns/return-types';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
+import { quoteCarrier, type RateQuote } from './pack-types';
 
 export function RateShopCard({
   quotes,
@@ -21,6 +23,7 @@ export function RateShopCard({
   shopping,
   disabledReason,
   accounts,
+  carriers,
   selectedServiceId,
   onShop,
   onPick,
@@ -33,6 +36,8 @@ export function RateShopCard({
   readonly disabledReason: string | null;
   /** Carrier accounts the shop will query. */
   readonly accounts: number;
+  /** The order's carrier accounts, to name each quote's account. */
+  readonly carriers: readonly CarrierOption[];
   readonly selectedServiceId: string | null;
   readonly onShop: () => void;
   readonly onPick: (q: RateQuote) => void;
@@ -90,7 +95,8 @@ export function RateShopCard({
                   data-testid="pack-rate-cheapest"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden />
-                  Cheapest: {cheapest.carrierCode} {cheapest.serviceName} · {money(cheapest)}
+                  Cheapest: {quoteCarrier(cheapest, carriers).text} · {money(cheapest)}
+                  {quoteCarrier(cheapest, carriers).isSandbox ? <TestLabelTag rate /> : null}
                 </Button>
               ) : null}
               {fastest && fastest !== cheapest ? (
@@ -102,7 +108,8 @@ export function RateShopCard({
                   data-testid="pack-rate-fastest"
                 >
                   <Rabbit className="h-3.5 w-3.5" aria-hidden />
-                  Fastest: {fastest.carrierCode} {fastest.serviceName} · {days(fastest)}
+                  Fastest: {quoteCarrier(fastest, carriers).text} · {days(fastest)}
+                  {quoteCarrier(fastest, carriers).isSandbox ? <TestLabelTag rate /> : null}
                 </Button>
               ) : null}
             </div>
@@ -127,9 +134,12 @@ export function RateShopCard({
                         className={cn('border-t border-border', selected && 'bg-success-soft/60')}
                       >
                         <td className="px-2 py-1.5">
-                          <span className="font-medium">
-                            {q.carrierCode} {q.serviceName}
-                          </span>
+                          <span className="font-medium">{quoteCarrier(q, carriers).text}</span>
+                          {quoteCarrier(q, carriers).isSandbox ? (
+                            <span className="ml-1.5 inline-flex align-middle">
+                              <TestLabelTag rate />
+                            </span>
+                          ) : null}
                           {q === cheapest ? (
                             <span className="ml-1.5 rounded bg-success-soft px-1 text-2xs font-semibold text-success">
                               Cheapest

@@ -177,7 +177,14 @@ describe('changes with a sign', () => {
     expect(formatHoursDelta(-1)).toBe('-1 hour');
   });
   it('never uses a long dash or a double dash', () => {
-    const samples = [formatMoney(b(-4500)), formatMoneyDelta(b(-4500)), formatPercentDelta(-300), formatPointsDelta(-240), formatNumberDelta(-3), formatMoneyCompact(b(-4821000))];
+    const samples = [
+      formatMoney(b(-4500)),
+      formatMoneyDelta(b(-4500)),
+      formatPercentDelta(-300),
+      formatPointsDelta(-240),
+      formatNumberDelta(-3),
+      formatMoneyCompact(b(-4821000)),
+    ];
     for (const sample of samples) {
       expect(sample).not.toMatch(/[‒-―−]/);
       expect(sample).not.toContain('--');

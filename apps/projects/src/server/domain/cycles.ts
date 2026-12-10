@@ -20,7 +20,8 @@ import { requireProject, type ProjectRefInput } from './access';
 import { logActivity } from './activity';
 import { selectTaskSummaries } from './task-queries';
 
-export const cycleLabel = (cycle: Pick<Cycle, 'name' | 'number'>): string => cycle.name?.trim() || `Cycle ${cycle.number}`;
+export const cycleLabel = (cycle: Pick<Cycle, 'name' | 'number'>): string =>
+  cycle.name?.trim() || `Cycle ${cycle.number}`;
 
 interface Counts {
   readonly taskCount: number;
@@ -40,7 +41,10 @@ function toDTO(row: Cycle, counts: Counts, today = todayIso()): CycleDTO {
     endDate: row.endDate,
     autoRollover: row.autoRollover,
     completedAt: iso(row.completedAt),
-    state: cycleState({ startDate: row.startDate, endDate: row.endDate, completedAt: iso(row.completedAt) }, today),
+    state: cycleState(
+      { startDate: row.startDate, endDate: row.endDate, completedAt: iso(row.completedAt) },
+      today,
+    ),
     ...counts,
   };
 }
@@ -71,7 +75,13 @@ async function cycleCounts(executor: Executor, cycleIds: readonly string[]): Pro
       ),
     )
     .groupBy(cycleTasks.cycleId);
-  for (const row of rows) map.set(row.cycleId, { taskCount: Number(row.n), doneCount: Number(row.done), points: Number(row.points), donePoints: Number(row.donePoints) });
+  for (const row of rows)
+    map.set(row.cycleId, {
+      taskCount: Number(row.n),
+      doneCount: Number(row.done),
+      points: Number(row.points),
+      donePoints: Number(row.donePoints),
+    });
   return map;
 }
 
@@ -88,25 +98,47 @@ async function loadCycle(executor: Executor, ctx: DomainContext, cycleId: string
 }
 
 async function nextNumber(executor: Executor, projectId: string): Promise<number> {
-  const [row] = await executor.select({ max: sql<number>`coalesce(max(${cycles.number}), 0)::int` }).from(cycles).where(eq(cycles.projectId, projectId));
+  const [row] = await executor
+    .select({ max: sql<number>`coalesce(max(${cycles.number}), 0)::int` })
+    .from(cycles)
+    .where(eq(cycles.projectId, projectId));
   return Number(row?.max ?? 0) + 1;
 }
 
 /** Closes a cycle: open tasks roll to `target` (or the backlog when null). Returns how many moved. */
-async function closeCycle(tx: Executor, ctx: DomainContext, cycle: Cycle, mode: 'next' | 'backlog'): Promise<{ moved: number; nextCycle: Cycle | null }> {
+async function closeCycle(
+  tx: Executor,
+  ctx: DomainContext,
+  cycle: Cycle,
+  mode: 'next' | 'backlog',
+): Promise<{ moved: number; nextCycle: Cycle | null }> {
   const open = await tx
     .select({ id: cycleTasks.id, taskId: cycleTasks.taskId })
     .from(cycleTasks)
     .innerJoin(tasks, eq(tasks.id, cycleTasks.taskId))
     .innerJoin(statuses, eq(statuses.id, tasks.statusId))
-    .where(and(eq(cycleTasks.cycleId, cycle.id), isNull(cycleTasks.removedAt), isNull(tasks.deletedAt), sql`${statuses.category} not in ('done', 'cancelled')`));
+    .where(
+      and(
+        eq(cycleTasks.cycleId, cycle.id),
+        isNull(cycleTasks.removedAt),
+        isNull(tasks.deletedAt),
+        sql`${statuses.category} not in ('done', 'cancelled')`,
+      ),
+    );
   const now = new Date();
   let target: Cycle | null = null;
   if (mode === 'next' && open.length) {
     const [planned] = await tx
       .select()
       .from(cycles)
-      .where(and(eq(cycles.projectId, cycle.projectId), isNull(cycles.deletedAt), isNull(cycles.completedAt), sql`${cycles.number} > ${cycle.number}`))
+      .where(
+        and(
+          eq(cycles.projectId, cycle.projectId),
+          isNull(cycles.deletedAt),
+          isNull(cycles.completedAt),
+          sql`${cycles.number} > ${cycle.number}`,
+        ),
+      )
       .orderBy(asc(cycles.startDate))
       .limit(1);
     target = planned ?? null;
@@ -122,20 +154,49 @@ async function closeCycle(tx: Executor, ctx: DomainContext, cycle: Cycle, mode: 
       }
       const [created] = await tx
         .insert(cycles)
-        .values({ orgId: ctx.orgId, projectId: cycle.projectId, number: await nextNumber(tx, cycle.projectId), startDate, endDate, autoRollover: true, createdBy: ctx.actorKind === 'user' ? ctx.userId : null })
+        .values({
+          orgId: ctx.orgId,
+          projectId: cycle.projectId,
+          number: await nextNumber(tx, cycle.projectId),
+          startDate,
+          endDate,
+          autoRollover: true,
+          createdBy: ctx.actorKind === 'user' ? ctx.userId : null,
+        })
         .returning();
       target = created ?? null;
-      if (target) await logActivity(tx, ctx, { verb: 'cycle.created', entityType: 'cycle', entityId: target.id, projectId: cycle.projectId, after: { name: cycleLabel(target), startDate, endDate }, meta: { rollover: true } });
+      if (target)
+        await logActivity(tx, ctx, {
+          verb: 'cycle.created',
+          entityType: 'cycle',
+          entityId: target.id,
+          projectId: cycle.projectId,
+          after: { name: cycleLabel(target), startDate, endDate },
+          meta: { rollover: true },
+        });
     }
   }
   if (open.length) {
     await tx
       .update(cycleTasks)
       .set({ removedAt: now, removedReason: 'rolled_over' })
-      .where(inArray(cycleTasks.id, open.map((row) => row.id)));
+      .where(
+        inArray(
+          cycleTasks.id,
+          open.map((row) => row.id),
+        ),
+      );
     if (target) {
       const targetId = target.id;
-      await tx.insert(cycleTasks).values(open.map((row) => ({ orgId: ctx.orgId, cycleId: targetId, taskId: row.taskId, addedAt: now, addedBy: null })));
+      await tx.insert(cycleTasks).values(
+        open.map((row) => ({
+          orgId: ctx.orgId,
+          cycleId: targetId,
+          taskId: row.taskId,
+          addedAt: now,
+          addedBy: null,
+        })),
+      );
     }
   }
   await tx.update(cycles).set({ completedAt: now }).where(eq(cycles.id, cycle.id));
@@ -156,14 +217,26 @@ async function rolloverEndedCycles(ctx: DomainContext, projectId: string): Promi
   const ended = await db
     .select()
     .from(cycles)
-    .where(and(eq(cycles.projectId, projectId), eq(cycles.orgId, ctx.orgId), isNull(cycles.deletedAt), isNull(cycles.completedAt), lt(cycles.endDate, today)))
+    .where(
+      and(
+        eq(cycles.projectId, projectId),
+        eq(cycles.orgId, ctx.orgId),
+        isNull(cycles.deletedAt),
+        isNull(cycles.completedAt),
+        lt(cycles.endDate, today),
+      ),
+    )
     .orderBy(asc(cycles.startDate));
   if (!ended.length) return;
   const system: DomainContext = { ...ctx, actorKind: 'system' };
   await db.transaction(async (tx) => {
     for (const cycle of ended) {
       // Re-read inside the transaction so two readers never close the same cycle twice.
-      const [fresh] = await tx.select().from(cycles).where(and(eq(cycles.id, cycle.id), isNull(cycles.completedAt))).for('update');
+      const [fresh] = await tx
+        .select()
+        .from(cycles)
+        .where(and(eq(cycles.id, cycle.id), isNull(cycles.completedAt)))
+        .for('update');
       if (fresh) await closeCycle(tx, system, fresh, 'next');
     }
   });
@@ -179,10 +252,15 @@ export async function listCycles(ctx: DomainContext, ref: ProjectRefInput): Prom
     .from(cycles)
     .where(and(eq(cycles.projectId, project.id), isNull(cycles.deletedAt)))
     .orderBy(desc(cycles.startDate));
-  const counts = await cycleCounts(db, rows.map((row) => row.id));
+  const counts = await cycleCounts(
+    db,
+    rows.map((row) => row.id),
+  );
   const today = todayIso();
   const list = rows.map((row) => toDTO(row, counts.get(row.id) ?? EMPTY, today));
-  const current = list.filter((c) => c.state === 'current').sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
+  const current =
+    list.filter((c) => c.state === 'current').sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ??
+    null;
   const openIds = list.filter((c) => c.state !== 'done').map((c) => c.id);
   const membership = openIds.length
     ? await db
@@ -239,14 +317,23 @@ export async function getCycle(ctx: DomainContext, cycleId: string): Promise<Cyc
     cancelled: m.category === 'cancelled',
     points: m.points,
   }));
-  const shownIds = [...new Set(members.filter((m) => m.removedAt === null || m.removedReason === 'rolled_over').map((m) => m.taskId))];
+  const shownIds = [
+    ...new Set(
+      members.filter((m) => m.removedAt === null || m.removedReason === 'rolled_over').map((m) => m.taskId),
+    ),
+  ];
   const taskList = shownIds.length ? await selectTaskSummaries(inArray(tasks.id, shownIds)) : [];
   const counts = await cycleCounts(db, [cycleId]);
   const today = todayIso();
   return {
     cycle: toDTO(fresh, counts.get(cycleId) ?? EMPTY, today),
     tasks: taskList,
-    report: buildCycleReport({ startDate: fresh.startDate, endDate: fresh.endDate, today, members: historyMembers }),
+    report: buildCycleReport({
+      startDate: fresh.startDate,
+      endDate: fresh.endDate,
+      today,
+      members: historyMembers,
+    }),
   };
 }
 
@@ -259,19 +346,37 @@ export interface CycleInput {
 }
 
 function checkDates(startDate: string, endDate: string) {
-  if (!isIsoDate(startDate) || !isIsoDate(endDate)) throw invalid('Pick a start and end date.', { startDate: 'Pick a start date.' });
-  if (endDate < startDate) throw invalid('The end date has to be on or after the start date.', { endDate: 'The end date has to be on or after the start date.' });
-  if (diffDays(startDate, endDate) > 90) throw invalid('Keep a cycle to 13 weeks or less.', { endDate: 'Keep a cycle to 13 weeks or less.' });
+  if (!isIsoDate(startDate) || !isIsoDate(endDate))
+    throw invalid('Pick a start and end date.', { startDate: 'Pick a start date.' });
+  if (endDate < startDate)
+    throw invalid('The end date has to be on or after the start date.', {
+      endDate: 'The end date has to be on or after the start date.',
+    });
+  if (diffDays(startDate, endDate) > 90)
+    throw invalid('Keep a cycle to 13 weeks or less.', { endDate: 'Keep a cycle to 13 weeks or less.' });
 }
 
 /** New cycle. Without dates it follows the last cycle, or starts this Monday for two weeks. */
-export async function createCycle(ctx: DomainContext, projectId: string, input: CycleInput & { readonly lengthDays?: number } = {}): Promise<CycleDTO> {
+export async function createCycle(
+  ctx: DomainContext,
+  projectId: string,
+  input: CycleInput & { readonly lengthDays?: number } = {},
+): Promise<CycleDTO> {
   const { project } = await requireProject(ctx, { id: projectId }, 'task:update');
   const row = await db.transaction(async (tx) => {
-    const [last] = await tx.select().from(cycles).where(and(eq(cycles.projectId, project.id), isNull(cycles.deletedAt))).orderBy(desc(cycles.endDate)).limit(1);
-    const length = Math.min(90, Math.max(0, (input.lengthDays ?? (last ? diffDays(last.startDate, last.endDate) + 1 : 14)) - 1));
+    const [last] = await tx
+      .select()
+      .from(cycles)
+      .where(and(eq(cycles.projectId, project.id), isNull(cycles.deletedAt)))
+      .orderBy(desc(cycles.endDate))
+      .limit(1);
+    const length = Math.min(
+      90,
+      Math.max(0, (input.lengthDays ?? (last ? diffDays(last.startDate, last.endDate) + 1 : 14)) - 1),
+    );
     let startDate = input.startDate ?? (last ? addDaysIso(last.endDate, 1) : startOfWeekIso(todayIso()));
-    if (!input.startDate && last && addDaysIso(startDate, length) < todayIso()) startDate = startOfWeekIso(todayIso());
+    if (!input.startDate && last && addDaysIso(startDate, length) < todayIso())
+      startDate = startOfWeekIso(todayIso());
     const endDate = input.endDate ?? addDaysIso(startDate, length);
     checkDates(startDate, endDate);
     const [created] = await tx
@@ -289,7 +394,13 @@ export async function createCycle(ctx: DomainContext, projectId: string, input: 
       })
       .returning();
     if (!created) throw invalid("Couldn't plan the cycle.");
-    await logActivity(tx, ctx, { verb: 'cycle.created', entityType: 'cycle', entityId: created.id, projectId: project.id, after: { name: cycleLabel(created), startDate, endDate } });
+    await logActivity(tx, ctx, {
+      verb: 'cycle.created',
+      entityType: 'cycle',
+      entityId: created.id,
+      projectId: project.id,
+      after: { name: cycleLabel(created), startDate, endDate },
+    });
     return created;
   });
   return toDTO(row, EMPTY);
@@ -314,7 +425,14 @@ export async function updateCycle(ctx: DomainContext, cycleId: string, patch: Cy
       .where(eq(cycles.id, cycleId))
       .returning();
     if (!updated) throw notFound('That cycle');
-    await logActivity(tx, ctx, { verb: 'cycle.updated', entityType: 'cycle', entityId: cycleId, projectId: cycle.projectId, before: { name: cycleLabel(cycle) }, after: { name: cycleLabel(updated) } });
+    await logActivity(tx, ctx, {
+      verb: 'cycle.updated',
+      entityType: 'cycle',
+      entityId: cycleId,
+      projectId: cycle.projectId,
+      before: { name: cycleLabel(cycle) },
+      after: { name: cycleLabel(updated) },
+    });
     return updated;
   });
   const counts = await cycleCounts(db, [cycleId]);
@@ -322,7 +440,11 @@ export async function updateCycle(ctx: DomainContext, cycleId: string, patch: Cy
 }
 
 /** Close a cycle now. `next` moves unfinished work to the next cycle; `backlog` takes it out. */
-export async function completeCycle(ctx: DomainContext, cycleId: string, mode: 'next' | 'backlog' = 'next'): Promise<{ moved: number; nextCycleId: string | null }> {
+export async function completeCycle(
+  ctx: DomainContext,
+  cycleId: string,
+  mode: 'next' | 'backlog' = 'next',
+): Promise<{ moved: number; nextCycleId: string | null }> {
   const cycle = await loadCycle(db, ctx, cycleId);
   await requireProject(ctx, { id: cycle.projectId }, 'task:update');
   if (cycle.completedAt) throw invalid('This cycle is already closed.');
@@ -333,7 +455,11 @@ export async function completeCycle(ctx: DomainContext, cycleId: string, mode: '
     if (today >= cycle.startDate && today < cycle.endDate) {
       await tx.update(cycles).set({ endDate: today }).where(eq(cycles.id, cycle.id));
       // The next cycle keeps the planned length (closeCycle derives it from start and end).
-      closing = { ...cycle, endDate: today, startDate: addDaysIso(today, -diffDays(cycle.startDate, cycle.endDate)) };
+      closing = {
+        ...cycle,
+        endDate: today,
+        startDate: addDaysIso(today, -diffDays(cycle.startDate, cycle.endDate)),
+      };
     }
     return closeCycle(tx, ctx, closing, mode);
   });
@@ -344,15 +470,28 @@ export async function deleteCycle(ctx: DomainContext, cycleId: string): Promise<
   const cycle = await loadCycle(db, ctx, cycleId);
   await requireProject(ctx, { id: cycle.projectId }, 'task:update');
   await db.transaction(async (tx) => {
-    await tx.update(cycleTasks).set({ removedAt: new Date(), removedReason: 'removed' }).where(and(eq(cycleTasks.cycleId, cycleId), isNull(cycleTasks.removedAt)));
+    await tx
+      .update(cycleTasks)
+      .set({ removedAt: new Date(), removedReason: 'removed' })
+      .where(and(eq(cycleTasks.cycleId, cycleId), isNull(cycleTasks.removedAt)));
     await tx.update(cycles).set({ deletedAt: new Date() }).where(eq(cycles.id, cycleId));
-    await logActivity(tx, ctx, { verb: 'cycle.deleted', entityType: 'cycle', entityId: cycleId, projectId: cycle.projectId, before: { name: cycleLabel(cycle) } });
+    await logActivity(tx, ctx, {
+      verb: 'cycle.deleted',
+      entityType: 'cycle',
+      entityId: cycleId,
+      projectId: cycle.projectId,
+      before: { name: cycleLabel(cycle) },
+    });
   });
   return { id: cycleId };
 }
 
 /** Put tasks in a cycle (moving them out of any other), or take them out (`cycleId: null`). */
-export async function setTasksCycle(ctx: DomainContext, taskIds: readonly string[], cycleId: string | null): Promise<{ changed: number }> {
+export async function setTasksCycle(
+  ctx: DomainContext,
+  taskIds: readonly string[],
+  cycleId: string | null,
+): Promise<{ changed: number }> {
   const ids = [...new Set(taskIds)].slice(0, 500);
   if (!ids.length) return { changed: 0 };
   const rows = await db
@@ -371,10 +510,17 @@ export async function setTasksCycle(ctx: DomainContext, taskIds: readonly string
     if (target.projectId !== projectId) throw invalid('That cycle belongs to another project.');
     if (target.completedAt) throw invalid('That cycle is closed. Pick a current or upcoming one.');
   }
-  if (rows.some((row) => row.parentTaskId)) throw invalid('Subtasks follow their parent task. Add the parent task to the cycle.');
+  if (rows.some((row) => row.parentTaskId))
+    throw invalid('Subtasks follow their parent task. Add the parent task to the cycle.');
   return db.transaction(async (tx) => {
     const current = await tx
-      .select({ id: cycleTasks.id, taskId: cycleTasks.taskId, cycleId: cycleTasks.cycleId, name: cycles.name, number: cycles.number })
+      .select({
+        id: cycleTasks.id,
+        taskId: cycleTasks.taskId,
+        cycleId: cycleTasks.cycleId,
+        name: cycles.name,
+        number: cycles.number,
+      })
       .from(cycleTasks)
       .innerJoin(cycles, eq(cycles.id, cycleTasks.cycleId))
       .where(and(inArray(cycleTasks.taskId, ids), isNull(cycleTasks.removedAt)));
@@ -382,16 +528,31 @@ export async function setTasksCycle(ctx: DomainContext, taskIds: readonly string
     const changing = ids.filter((id) => (byTask.get(id)?.cycleId ?? null) !== cycleId);
     if (!changing.length) return { changed: 0 };
     const now = new Date();
-    const leaving = changing.map((id) => byTask.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+    const leaving = changing
+      .map((id) => byTask.get(id))
+      .filter((row): row is NonNullable<typeof row> => Boolean(row));
     if (leaving.length) {
       await tx
         .update(cycleTasks)
         .set({ removedAt: now, removedReason: cycleId ? 'moved' : 'removed' })
-        .where(inArray(cycleTasks.id, leaving.map((row) => row.id)));
+        .where(
+          inArray(
+            cycleTasks.id,
+            leaving.map((row) => row.id),
+          ),
+        );
     }
     if (target) {
       const targetId = target.id;
-      await tx.insert(cycleTasks).values(changing.map((taskId) => ({ orgId: ctx.orgId, cycleId: targetId, taskId, addedAt: now, addedBy: ctx.userId })));
+      await tx.insert(cycleTasks).values(
+        changing.map((taskId) => ({
+          orgId: ctx.orgId,
+          cycleId: targetId,
+          taskId,
+          addedAt: now,
+          addedBy: ctx.userId,
+        })),
+      );
     }
     await logActivity(
       tx,

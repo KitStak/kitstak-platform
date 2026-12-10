@@ -54,7 +54,13 @@ export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return 'None';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'None';
-  return date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export function formatNumber(value: number): string {
@@ -135,7 +141,10 @@ export interface TrashFilters {
   readonly boardId: string | 'all';
 }
 
-export function filterTrash(entries: readonly TrashEntryDto[], filters: TrashFilters): TrashEntryDto[] {
+/** The fields the trash and archive lists share, so both filter the same way. */
+export type ShelfEntry = Pick<TrashEntryDto, 'type' | 'name' | 'boardId' | 'boardName' | 'groupName'>;
+
+export function filterTrash<T extends ShelfEntry>(entries: readonly T[], filters: TrashFilters): T[] {
   const q = filters.q.trim().toLowerCase();
   return entries.filter((entry) => {
     if (filters.type !== 'all' && entry.type !== filters.type) return false;
@@ -149,7 +158,7 @@ export function filterTrash(entries: readonly TrashEntryDto[], filters: TrashFil
   });
 }
 
-export function trashBoards(entries: readonly TrashEntryDto[]): { id: string; name: string }[] {
+export function trashBoards(entries: readonly ShelfEntry[]): { id: string; name: string }[] {
   const seen = new Map<string, string>();
   for (const entry of entries) if (!seen.has(entry.boardId)) seen.set(entry.boardId, entry.boardName);
   return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -195,7 +204,7 @@ export function formatIp(ip: string | null | undefined): string {
   const short = groups.map((group) => group.replace(/^0+(?=.)/, '').toLowerCase());
   let bestStart = -1;
   let bestLength = 0;
-  for (let index = 0; index < 8; ) {
+  for (let index = 0; index < 8;) {
     if (short[index] !== '0') {
       index += 1;
       continue;

@@ -11,14 +11,14 @@ No test or build was run for this map.
 
 ## 1. Topology
 
-| App | Package name | Dev port | Prod origin | Signup | Notes |
-|---|---|---|---|---|---|
-| `apps/portal` | `kitstak-portal` | 3300 | `https://kitstak.app` | open (front door) | launcher, billing, org settings |
-| `apps/crm` | `kitstak-crm` | 3100 | `https://crm.kitstak.app` | open (second door) | has `/signup`, `/forgot-password`, `/reset-password`, `/welcome/invite/[invitationId]` |
-| `apps/wms` | `kitstak-wms` | 3000 | `https://wms.kitstak.app` | `disableSignUp: true` | one Postgres schema per org (`core.wms_tenants`) |
-| `apps/projects` | `kitstak-projects` | 3400 | `https://projects.kitstak.app` | `disableSignUp: true` | `pm` schema |
-| `apps/pulse` | `kitstak-pulse` | 3500 | `https://pulse.kitstak.app` | `disableSignUp: true` | `pulse` schema, CSP nonce, db guard |
-| `apps/web` | `kitstak-web` | 3400 | `https://kitstak.com` | none | static marketing site, only depends on `@kitstak/ui` |
+| App             | Package name       | Dev port | Prod origin                    | Signup                | Notes                                                                                  |
+| --------------- | ------------------ | -------- | ------------------------------ | --------------------- | -------------------------------------------------------------------------------------- |
+| `apps/portal`   | `kitstak-portal`   | 3300     | `https://kitstak.app`          | open (front door)     | launcher, billing, org settings                                                        |
+| `apps/crm`      | `kitstak-crm`      | 3100     | `https://crm.kitstak.app`      | open (second door)    | has `/signup`, `/forgot-password`, `/reset-password`, `/welcome/invite/[invitationId]` |
+| `apps/wms`      | `kitstak-wms`      | 3000     | `https://wms.kitstak.app`      | `disableSignUp: true` | one Postgres schema per org (`core.wms_tenants`)                                       |
+| `apps/projects` | `kitstak-projects` | 3400     | `https://projects.kitstak.app` | `disableSignUp: true` | `pm` schema                                                                            |
+| `apps/pulse`    | `kitstak-pulse`    | 3500     | `https://pulse.kitstak.app`    | `disableSignUp: true` | `pulse` schema, CSP nonce, db guard                                                    |
+| `apps/web`      | `kitstak-web`      | 3400     | `https://kitstak.com`          | none                  | static marketing site, only depends on `@kitstak/ui`                                   |
 
 - BLUEPRINT.md still says `*.kitstak.io` and three apps. The live truth is `*.kitstak.app` and five product apps
   (`docs/DEPLOYMENT.md`, `apps/web/src/components/site-links.ts` `LINKS`).
@@ -30,21 +30,22 @@ No test or build was run for this map.
 
 ## 2. `packages/auth` (`@kitstak/auth`)
 
-| File | What is in it |
-|---|---|
-| `src/options.ts` | `sharedAuthOptions`, `organizationPlugin()`, `SESSION_COOKIE_PREFIX = 'kitstak'`, `SESSION_COOKIE_NAMES`, `PASSWORD_MIN_LENGTH = 10`, `PASSWORD_MAX_LENGTH = 72`. Session 14 days, cookie cache 5 minutes. `emailAndPassword.autoSignIn: true`. User extra fields `title`, `timezone`. |
-| `src/create-auth.ts` | `createAuth(options: CreateAuthOptions)`, `ipAddressFromTrustProxy()`, type `KitstakAuth`. Always mounts `passwordPolicyPlugin`, `legacyRehashPlugin`, `signOutCookieSweepPlugin`; `nextCookies()` must stay last. Rate limits live in `core.rate_limit`: `/sign-up/email` 5 per 10 minutes, `/sign-in/email` 10 per minute, `/request-password-reset` 5 per 10 minutes. Accepts `extraPlugins`, `hooks`, `disableSignUp`, `cookieDomain`. |
-| `src/access-control.ts` | `orgAccessControl`, `orgRoles`: `owner`, `admin`, `member`, `viewer`, `guest`. |
-| `src/create-auth-client.ts` | `createKitstakAuthClient({ baseURL? })` with `organizationClient` and `inferAdditionalFields`. Import from `@kitstak/auth/client`. |
-| `src/session-cookie.ts` | `getKitstakSessionCookie(request)`, `hasKitstakSessionCookie(request)` for edge proxies. |
-| `src/password-policy-plugin.ts` (539 lines) | Lockout and policy, `validatePassword`, `DEFAULT_PASSWORD_POLICY`, `isUnchangedPassword`. |
-| `src/password-compat.ts`, `src/sign-out-cookie-sweep.ts`, `src/timing.ts` | bcrypt compat verify, cross domain cookie clearing on sign out, timing helpers. |
+| File                                                                      | What is in it                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/options.ts`                                                          | `sharedAuthOptions`, `organizationPlugin()`, `SESSION_COOKIE_PREFIX = 'kitstak'`, `SESSION_COOKIE_NAMES`, `PASSWORD_MIN_LENGTH = 10`, `PASSWORD_MAX_LENGTH = 72`. Session 14 days, cookie cache 5 minutes. `emailAndPassword.autoSignIn: true`. User extra fields `title`, `timezone`.                                                                                                                                                     |
+| `src/create-auth.ts`                                                      | `createAuth(options: CreateAuthOptions)`, `ipAddressFromTrustProxy()`, type `KitstakAuth`. Always mounts `passwordPolicyPlugin`, `legacyRehashPlugin`, `signOutCookieSweepPlugin`; `nextCookies()` must stay last. Rate limits live in `core.rate_limit`: `/sign-up/email` 5 per 10 minutes, `/sign-in/email` 10 per minute, `/request-password-reset` 5 per 10 minutes. Accepts `extraPlugins`, `hooks`, `disableSignUp`, `cookieDomain`. |
+| `src/access-control.ts`                                                   | `orgAccessControl`, `orgRoles`: `owner`, `admin`, `member`, `viewer`, `guest`.                                                                                                                                                                                                                                                                                                                                                             |
+| `src/create-auth-client.ts`                                               | `createKitstakAuthClient({ baseURL? })` with `organizationClient` and `inferAdditionalFields`. Import from `@kitstak/auth/client`.                                                                                                                                                                                                                                                                                                         |
+| `src/session-cookie.ts`                                                   | `getKitstakSessionCookie(request)`, `hasKitstakSessionCookie(request)` for edge proxies.                                                                                                                                                                                                                                                                                                                                                   |
+| `src/password-policy-plugin.ts` (539 lines)                               | Lockout and policy, `validatePassword`, `DEFAULT_PASSWORD_POLICY`, `isUnchangedPassword`.                                                                                                                                                                                                                                                                                                                                                  |
+| `src/password-compat.ts`, `src/sign-out-cookie-sweep.ts`, `src/timing.ts` | bcrypt compat verify, cross domain cookie clearing on sign out, timing helpers.                                                                                                                                                                                                                                                                                                                                                            |
 
 Org model (Better Auth organization plugin): `creatorRole: 'owner'`, `allowUserToCreateOrganization: true`,
 `membershipLimit: 1000`, invitations expire in 7 days, `cancelPendingInvitationsOnReInvite: true`, teams on.
 Member roles are stored as comma lists; CRM marks a removed member with the prefix `deactivated:`.
 
 Gaps:
+
 - **No email anywhere.** There is no `sendResetPassword`, `sendVerificationEmail`, `emailVerification` or
   `sendInvitationEmail` in `sharedAuthOptions`, and no mail library in any `package.json`. So: no email
   verification at signup, no working "forgot password" mail, invitations create a row and send nothing, and there
@@ -80,6 +81,7 @@ Column helpers in `src/schema/_shared.ts`: `coreSchema`, `id()`, `orgId()`, `cre
 portal and CRM) and `src/client-postgres-js.ts` (WMS).
 
 Migration process (`packages/db/drizzle/README.md`, binding):
+
 - Hand written SQL in `packages/db/drizzle/000N_*.sql`, statements split by `--> statement-breakpoint` lines.
 - Only files listed in `drizzle/meta/_journal.json` run. Latest is `0006_core_pulse_module` (idx 6). The next
   file is `0007_*`.
@@ -97,6 +99,7 @@ Migration process (`packages/db/drizzle/README.md`, binding):
   `deploy/secrets.env`.
 
 Gaps:
+
 - Drift: the Drizzle `check('entitlements_module_check', ...)` literal in `billing.ts` still lists three modules
   (`crm, wms, projects`); the SQL and the TS enum have four. Harmless at runtime (SQL is hand written) but wrong.
 - The tables cannot hold what a real billing page shows: no billing interval, no cancel at period end, no trial
@@ -108,20 +111,21 @@ Gaps:
 
 ## 4. `packages/entitlements` (`@kitstak/entitlements`)
 
-| File | Exports |
-|---|---|
-| `src/modules.ts` | `type Module`, `MODULES`, `isModule()`. Compile time lock against the schema enum. |
-| `src/read.ts` | `getEntitlements(db, orgId)` (60 second per process cache), `isEntitled(entitlement, now)`, `hasModule(db, orgId, module)`, `clearEntitlementsCache(orgId?)`, `GRACE_DAYS = 7`, types `ModuleEntitlement { status, source, periodEnd }`, `EntitlementSnapshot`. |
-| `src/grant.ts` | `grantModule(db, orgId, module, source = 'manual')` (upsert to `active`), `revokeModule(...)` (upsert to `canceled`). |
-| `src/dev.ts` | `isDevAllowAll(env)`: true only for `ENTITLEMENTS_DEV_ALLOW_ALL` of `1` or `true`. |
-| `src/db.ts` | `EntitlementsDb = Pick<PgDatabase, 'select' | 'insert'>`. |
-| `scripts/grant.ts` | CLI: `pnpm --filter @kitstak/entitlements grant grant|revoke|list <org-slug> [module]`. |
-| `src/read.test.ts`, `src/grant.test.ts` | vitest with a plain object db mock. |
+| File                                    | Exports                                                                                                                                                                                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/modules.ts`                        | `type Module`, `MODULES`, `isModule()`. Compile time lock against the schema enum.                                                                                                                                                                              |
+| `src/read.ts`                           | `getEntitlements(db, orgId)` (60 second per process cache), `isEntitled(entitlement, now)`, `hasModule(db, orgId, module)`, `clearEntitlementsCache(orgId?)`, `GRACE_DAYS = 7`, types `ModuleEntitlement { status, source, periodEnd }`, `EntitlementSnapshot`. |
+| `src/grant.ts`                          | `grantModule(db, orgId, module, source = 'manual')` (upsert to `active`), `revokeModule(...)` (upsert to `canceled`).                                                                                                                                           |
+| `src/dev.ts`                            | `isDevAllowAll(env)`: true only for `ENTITLEMENTS_DEV_ALLOW_ALL` of `1` or `true`.                                                                                                                                                                              |
+| `src/db.ts`                             | `EntitlementsDb = Pick<PgDatabase, 'select'                                                                                                                                                                                                                     | 'insert'>`. |
+| `scripts/grant.ts`                      | CLI: `pnpm --filter @kitstak/entitlements grant grant                                                                                                                                                                                                           | revoke      | list <org-slug> [module]`. |
+| `src/read.test.ts`, `src/grant.test.ts` | vitest with a plain object db mock.                                                                                                                                                                                                                             |
 
 The blueprint's `src/sync.ts` and `src/stripe.ts` do not exist. The package description says "no Stripe code
 lives here".
 
 Gaps and bugs:
+
 - **Trials never end.** `isEntitled` returns true for `trialing` without looking at `periodEnd`. A no card trial
   has no Stripe subscription to flip the status, so either `isEntitled` must treat `trialing` past its period end
   as blocked, or a scheduled job must expire rows. A read time check is safer because there is no cron in the
@@ -154,12 +158,12 @@ Gaps and bugs:
 
 ## 6. Gating choke points in the product apps
 
-| App | Gate helper | Pages | API and actions | Locked screen |
-|---|---|---|---|---|
-| CRM | `apps/crm/src/server/entitlements.ts`: `orgHasCrmModule(orgId)`, `orgModuleFlags(orgId)`, `entitlementsAllowAll()` | `getPageOrgMembership()` in `apps/crm/src/server/auth/session.ts` line 128 redirects to `/${slug}/locked` | `withApi()` in `apps/crm/src/server/api.ts` line 223 returns 402 `{ ok:false, error:{ code:'entitlement.missing', module:'crm' } }` | `apps/crm/src/app/(locked)/[orgSlug]/locked/page.tsx`, links to `${NEXT_PUBLIC_PORTAL_URL}/billing` |
-| WMS | `apps/wms/src/server/auth/entitlements.ts`: `wmsModuleEntitledForOrg(db, orgId)`, `requireWmsEntitlement(db, orgId, pathname)`, `entitlementMissingError()` | `loadShellProps()` in `apps/wms/src/server/shell/shell-props.ts` line 102 redirects to `/locked` | `defineRoute()` in `apps/wms/src/server/api/define-route.ts` line 182, 402 `ENTITLEMENT_MISSING`; exempt `/api/health`, `/api/cron/tick`, `/api/admin/bootstrap` | `apps/wms/src/app/locked/page.tsx`, links to `${portal}/billing` |
-| Projects | `apps/projects/src/server/entitlements.ts`: `orgHasProjectsModule`, `orgModuleFlags` | `apps/projects/src/features/shell/shell-frame.tsx` line 15, rendered by `apps/projects/src/app/(app)/layout.tsx` line 27 | `apps/projects/src/server/http/api.ts` line 98, `apps/projects/src/server/actions/_action.ts` line 63 | `apps/projects/src/features/shell/locked-screen.tsx` `LockedScreen({ orgName, portalUrl, canManage })`, links to `${portal}/billing?module=projects` |
-| Pulse | `apps/pulse/src/server/entitlements.ts`: `orgHasPulseModule`, `orgModuleFlags` (inside `asSystem`) | `apps/pulse/src/features/shell/shell-frame.tsx` line 18, `apps/pulse/src/app/(app)/layout.tsx` line 35 | `apps/pulse/src/server/http/api.ts` line 119, `apps/pulse/src/server/actions/_action.ts` line 64, plus `api/v1/log/rows`, `api/v1/cron/reports`, `features/reports/server/file-route.ts` | `apps/pulse/src/features/shell/locked-screen.tsx` `LockedScreen`, links to `${portal}/billing?module=pulse`; `NoAccessScreen` is a different state |
+| App      | Gate helper                                                                                                                                                 | Pages                                                                                                                    | API and actions                                                                                                                                                                          | Locked screen                                                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRM      | `apps/crm/src/server/entitlements.ts`: `orgHasCrmModule(orgId)`, `orgModuleFlags(orgId)`, `entitlementsAllowAll()`                                          | `getPageOrgMembership()` in `apps/crm/src/server/auth/session.ts` line 128 redirects to `/${slug}/locked`                | `withApi()` in `apps/crm/src/server/api.ts` line 223 returns 402 `{ ok:false, error:{ code:'entitlement.missing', module:'crm' } }`                                                      | `apps/crm/src/app/(locked)/[orgSlug]/locked/page.tsx`, links to `${NEXT_PUBLIC_PORTAL_URL}/billing`                                                  |
+| WMS      | `apps/wms/src/server/auth/entitlements.ts`: `wmsModuleEntitledForOrg(db, orgId)`, `requireWmsEntitlement(db, orgId, pathname)`, `entitlementMissingError()` | `loadShellProps()` in `apps/wms/src/server/shell/shell-props.ts` line 102 redirects to `/locked`                         | `defineRoute()` in `apps/wms/src/server/api/define-route.ts` line 182, 402 `ENTITLEMENT_MISSING`; exempt `/api/health`, `/api/cron/tick`, `/api/admin/bootstrap`                         | `apps/wms/src/app/locked/page.tsx`, links to `${portal}/billing`                                                                                     |
+| Projects | `apps/projects/src/server/entitlements.ts`: `orgHasProjectsModule`, `orgModuleFlags`                                                                        | `apps/projects/src/features/shell/shell-frame.tsx` line 15, rendered by `apps/projects/src/app/(app)/layout.tsx` line 27 | `apps/projects/src/server/http/api.ts` line 98, `apps/projects/src/server/actions/_action.ts` line 63                                                                                    | `apps/projects/src/features/shell/locked-screen.tsx` `LockedScreen({ orgName, portalUrl, canManage })`, links to `${portal}/billing?module=projects` |
+| Pulse    | `apps/pulse/src/server/entitlements.ts`: `orgHasPulseModule`, `orgModuleFlags` (inside `asSystem`)                                                          | `apps/pulse/src/features/shell/shell-frame.tsx` line 18, `apps/pulse/src/app/(app)/layout.tsx` line 35                   | `apps/pulse/src/server/http/api.ts` line 119, `apps/pulse/src/server/actions/_action.ts` line 64, plus `api/v1/log/rows`, `api/v1/cron/reports`, `features/reports/server/file-route.ts` | `apps/pulse/src/features/shell/locked-screen.tsx` `LockedScreen`, links to `${portal}/billing?module=pulse`; `NoAccessScreen` is a different state   |
 
 Cross app reads of other modules' flags: CRM layout `apps/crm/src/app/(app)/[orgSlug]/layout.tsx` line 38, CRM
 bridges `server/services/projects-bridge.ts` and `pulse-bridge.ts`, WMS `server/shell/shell-props.ts` line 52 and
@@ -169,6 +173,7 @@ bridges `server/services/projects-bridge.ts` and `pulse-bridge.ts`, WMS `server/
 (links to `${portal}/billing/upgrade?module=<app>`).
 
 Gaps:
+
 - The four lock screens differ. CRM and WMS say "contact your administrator" and link to plain `/billing` with
   no `module`, and only when `NEXT_PUBLIC_PORTAL_URL` is set. Projects and Pulse are friendlier and pass
   `?module=`. None knows about trial ended, past due, or canceled, and none shows a price or a "start free
@@ -189,6 +194,7 @@ Stack: Next 16.4.5, React 19.3, Tailwind 4 through `@tailwindcss/turbopack`, zod
 `class-variance-authority`, `@radix-ui/react-dropdown-menu`. No `stripe` dependency.
 
 ### Request edge and env
+
 - `src/proxy.ts`: `proxy(request)` only consumes the theme handoff (`ks-theme` param). **There is no public path
   list and no auth gate in the proxy.** Auth is enforced in `src/app/(app)/layout.tsx` through
   `requirePageSession()`. A webhook route under `src/app/api/` is therefore reachable without a session, and it
@@ -205,8 +211,8 @@ Stack: Next 16.4.5, React 19.3, Tailwind 4 through `@tailwindcss/turbopack`, zod
   `TRUSTED_ORIGINS`, `NEXT_PUBLIC_{CRM,WMS,PROJECTS,PULSE}_URL`, `AUTH_COOKIE_DOMAIN`, `TRUST_PROXY`,
   `WMS_PLATFORM_ORG_SLUG`, `DB_POOL_MAX`. **No Stripe variables.** `.env.example` says "Stripe is DEFERRED".
   `ENTITLEMENTS_DEV_ALLOW_ALL` is read from `process.env` by the package, not through this schema.
-- `src/server/auth.ts`: `auth` (lazy proxy over `createAuth`), `kitstakOrgMetadataHooks` (blocks writes to org
-  `metadata`, redacts it from responses). So org metadata is **not** a place to keep plan data.
+- `src/server/auth.ts`: `auth` (lazy proxy over `createAuth`, which mounts the org metadata guard: it blocks writes to org
+  `metadata` and redacts the `kitstak` key from responses). So org metadata is **not** a place to keep plan data.
 - `src/server/db.ts`: `db`, `getDb()`, `getPool()` (node-postgres, pool of 5).
 - `src/server/session.ts`: `getSession()` (React `cache`), `getSessionFromHeaders(headers)`,
   `requirePageSession(returnTo?)`.
@@ -216,6 +222,7 @@ Stack: Next 16.4.5, React 19.3, Tailwind 4 through `@tailwindcss/turbopack`, zod
   Stripe success and cancel URLs should be built on the server from `env`, never from a query value.
 
 ### Signup and login
+
 - `src/app/(auth)/layout.tsx`: split layout, form left, `.auth-hero` panel right (`LauncherPreview`). The preview
   shows only CRM and WMS tiles; Projects and Pulse are missing.
 - `src/app/(auth)/signup/page.tsx` reads only `?next=`. `signup-form.tsx` `SignupForm({ next })`: fields name,
@@ -229,6 +236,7 @@ Stack: Next 16.4.5, React 19.3, Tailwind 4 through `@tailwindcss/turbopack`, zod
 - `src/app/api/auth/[...all]/route.ts`: Better Auth handler. This is the only API route in the portal.
 
 Gaps and bugs:
+
 - **The marketing hand off is dropped.** `apps/web` sends `focus`, `products`, `businessType`, `teamSize`,
   `startMode` to `/signup`; the page ignores them all. The chosen products never become entitlements, the plan
   the visitor priced is lost, and the welcome wizard asks the same questions again.
@@ -249,12 +257,13 @@ Gaps and bugs:
   or `enterKeyHint`, and `autoFocus` on the first field opens the keyboard on phones.
 
 ### Welcome wizard and setup guide
+
 - `src/app/(app)/welcome/page.tsx` `WelcomePage`: owner or admin only, skips when a profile exists.
 - `src/features/welcome/welcome-wizard.tsx` `WelcomeWizard({ firstName, orgName, crmEntitled, wmsEntitled })`:
   steps `focus`, `about`, `start`, `plan`; saves through `saveSetupProfile`. Tiles in `option-tile.tsx`
   (`TileGroup`, `PillGroup`).
 - `src/lib/setup-model.ts`: `SetupProfile { focus, businessType, teamSize, startMode }`, `SetupFocus =
-  'wms' | 'crm' | 'both'`, `parseSetupProfile`, `SETUP_STEP_KEYS`, `buildSetupSteps`, `summarizeSetup`,
+'wms' | 'crm' | 'both'`, `parseSetupProfile`, `SETUP_STEP_KEYS`, `buildSetupSteps`, `summarizeSetup`,
   `readProgressRows`, `GUIDE_STEP_KEY`. Tests in `setup-model.test.ts`.
 - `src/server/onboarding.ts`: `getSetupState(org)`, `markGuideSeen(orgId)`, `guideEntitlements { crm, wms }`.
 - `src/server/onboarding-actions.ts` (`'use server'`): `saveSetupProfile`, `skipSetupStep`, `unskipSetupStep`,
@@ -266,6 +275,7 @@ Gaps and bugs:
   only when everything is truly done, no raw emoji in headings).
 
 Gaps:
+
 - `focus` only knows CRM and WMS. A Projects only or Pulse only signup has no focus (`portalFocus` returns null
   on the web side) and the wizard defaults to `both`.
 - The guide has no billing step ("Pick your plan", "Add a card before your trial ends").
@@ -273,6 +283,7 @@ Gaps:
   `portal`.
 
 ### Billing pages (all honest stubs today)
+
 - `src/app/(app)/billing/page.tsx` `BillingPage`: a four row table (module, status badge, source, period end)
   from `getOrgModuleStates`, a banner when `?module=` is present, and a card titled "Online billing coming
   soon". No prices, no actions.
@@ -289,6 +300,7 @@ Gaps:
   `${portal}/billing`.
 
 Gaps (these break the copy rules and the owner's bar as they stand):
+
 - "coming soon" dead ends in `billing/page.tsx` and `checkout-gate.tsx`.
 - Period end copy "Trial, no end date set" and "Manual grant, no renewal".
 - Any member can open `/billing`; there is no owner or admin rule for who may change the plan. The upgrade gate
@@ -303,6 +315,7 @@ Gaps (these break the copy rules and the owner's bar as they stand):
   has one, see section 12).
 
 ### Launcher and shell
+
 - `src/app/(app)/layout.tsx` `AppLayout`: sticky top bar (logo, `OrgSwitcher`, nav Apps, Billing, Organization,
   `CommandPalette`, `AppSwitcher`, `ThemeToggle`, `UserMenu`), `max-w-[1120px]` main. The nav is hidden below
   `sm`; on a phone Billing is reachable only through the user menu and the command palette.
@@ -340,6 +353,7 @@ Gaps (these break the copy rules and the owner's bar as they stand):
   portal components. `next.config.ts` has no env reads; the site is fully static with no env vars on Vercel.
 
 Gaps and bugs:
+
 - The catalog lives inside an app, so the portal cannot import it. It has to move to a package (for example
   `packages/billing` or a `pricing` export) that both `apps/web` and `apps/portal` consume, with `apps/web`
   adding it to `transpilePackages`. `PRODUCT_IDS` and `Stack` live in `site-links.ts` and would move or be
@@ -388,6 +402,7 @@ Gaps and bugs:
   `features/setup/confetti.tsx` (hidden under reduced motion), `(auth)/_components/form-parts.tsx`.
 
 Gaps:
+
 - The portal has no dialog, sheet, tabs, toast, tooltip, select, radio group, switch, table or skeleton
   primitive. The CRM has them in `apps/crm/src/components/ui/` and is the documented source to adapt from. A
   cancel confirmation, a plan picker and an invoice table all need some of these.
@@ -413,16 +428,16 @@ Gaps:
 
 ## 11. Tests
 
-| Where | Runner | Notes |
-|---|---|---|
-| `apps/portal` | vitest, `vitest.config.mts`, node env, `src/**/*.test.ts` | 3 files: `lib/routes.test.ts`, `lib/setup-model.test.ts`, `lib/password-rules.test.ts`. **No Playwright, no component tests, no `.tsx` tests.** |
-| `packages/entitlements` | vitest | `read.test.ts`, `grant.test.ts` |
-| `packages/ui` | vitest with jsdom 31 | app icon, theme, text |
-| `apps/web` | vitest | `pricing.test.ts`, `stak.test.ts`, claims and placement tests |
-| `apps/crm` | vitest plus Playwright (`playwright.config.ts`, `e2e/`, `global-setup.ts`, scripts `e2e` and `test:e2e`) | |
-| `apps/wms` | vitest plus Playwright (`test:e2e`, project `e2e`) | |
-| `apps/projects`, `apps/pulse` | vitest plus Playwright (`e2e/*.spec.ts`, script `e2e`) | Pulse config: tests hit a dev server that is already running, `E2E_BASE_URL`, `E2E_CHROMIUM`, 1440 by 900 |
-| `packages/pm-bridge`, `packages/pulse-bridge` | vitest, `*.db.test.ts` need a database | |
+| Where                                         | Runner                                                                                                   | Notes                                                                                                                                           |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/portal`                                 | vitest, `vitest.config.mts`, node env, `src/**/*.test.ts`                                                | 3 files: `lib/routes.test.ts`, `lib/setup-model.test.ts`, `lib/password-rules.test.ts`. **No Playwright, no component tests, no `.tsx` tests.** |
+| `packages/entitlements`                       | vitest                                                                                                   | `read.test.ts`, `grant.test.ts`                                                                                                                 |
+| `packages/ui`                                 | vitest with jsdom 31                                                                                     | app icon, theme, text                                                                                                                           |
+| `apps/web`                                    | vitest                                                                                                   | `pricing.test.ts`, `stak.test.ts`, claims and placement tests                                                                                   |
+| `apps/crm`                                    | vitest plus Playwright (`playwright.config.ts`, `e2e/`, `global-setup.ts`, scripts `e2e` and `test:e2e`) |                                                                                                                                                 |
+| `apps/wms`                                    | vitest plus Playwright (`test:e2e`, project `e2e`)                                                       |                                                                                                                                                 |
+| `apps/projects`, `apps/pulse`                 | vitest plus Playwright (`e2e/*.spec.ts`, script `e2e`)                                                   | Pulse config: tests hit a dev server that is already running, `E2E_BASE_URL`, `E2E_CHROMIUM`, 1440 by 900                                       |
+| `packages/pm-bridge`, `packages/pulse-bridge` | vitest, `*.db.test.ts` need a database                                                                   |                                                                                                                                                 |
 
 Root: `pnpm test` (turbo `test`), `pnpm typecheck`, `pnpm lint`, `pnpm build`; turbo has an `e2e` task with no
 cache. Shared defaults in `packages/config/vitest/base.ts` (`coverageThresholds` 80, 80, 75,
@@ -467,6 +482,7 @@ config.
 ## 14. Gaps and bugs, ranked
 
 Blocking for a real signup and billing flow:
+
 1. No Stripe code, dependency, env, route or webhook exists. Billing pages are "coming soon" stubs.
 2. Trials cannot expire: `isEntitled` ignores `periodEnd` for `trialing`
    (`packages/entitlements/src/read.ts`).
@@ -481,26 +497,6 @@ Blocking for a real signup and billing flow:
 9. Schema is too thin for a billing page (interval, cancel at period end, quantities, invoices, payment method)
    and `billing_events` has no status or org.
 
-Serious:
-10. The dev switch means different things in the portal and in the four product apps (section 5).
-11. Entitlement cache: up to 60 seconds of stale lock in the other apps after checkout.
-12. Lock screens differ per app and know nothing about trial ended or past due; CRM and WMS drop `?module=`.
-13. Whole dollar rounding in `formatUsd` and per step rounding in `quote` (cents lost on screen).
-14. `PULSE_IS_LIVE = false` keeps the one confirmed price out of signup.
-15. Dev port clash: `apps/web` and `apps/projects` both use 3400. `LINKS.portal` is hard coded to production.
-16. Owner versus admin: the upgrade gate allows only `owner`; onboarding actions allow owner or admin.
-17. Unlimited org creation allows trial farming.
-18. `Permissions-Policy: payment=()` in the portal blocks wallet buttons for any embedded payment UI.
-19. Org deletion cascades billing rows with no Stripe cancel.
-20. No portal Playwright setup; no CI.
+Serious: 10. The dev switch means different things in the portal and in the four product apps (section 5). 11. Entitlement cache: up to 60 seconds of stale lock in the other apps after checkout. 12. Lock screens differ per app and know nothing about trial ended or past due; CRM and WMS drop `?module=`. 13. Whole dollar rounding in `formatUsd` and per step rounding in `quote` (cents lost on screen). 14. `PULSE_IS_LIVE = false` keeps the one confirmed price out of signup. 15. Dev port clash: `apps/web` and `apps/projects` both use 3400. `LINKS.portal` is hard coded to production. 16. Owner versus admin: the upgrade gate allows only `owner`; onboarding actions allow owner or admin. 17. Unlimited org creation allows trial farming. 18. `Permissions-Policy: payment=()` in the portal blocks wallet buttons for any embedded payment UI. 19. Org deletion cascades billing rows with no Stripe cancel. 20. No portal Playwright setup; no CI.
 
-Smaller:
-21. Drizzle CHECK literal for modules lists three, not four (`packages/db/src/schema/core/billing.ts`).
-22. `focus` only models CRM and WMS; Projects only and Pulse only signups have no focus.
-23. Auth hero preview shows two of four apps.
-24. Product names and taglines are duplicated in five files.
-25. The portal has no dialog, tabs, toast, select or table primitives.
-26. No forgot password, terms or privacy links on the portal auth pages.
-27. WMS already owns the word "billing" for 3PL client billing.
-28. BLUEPRINT.md domains (`kitstak.io`) and the three price env names are out of date.
-29. No lint rule for the dash copy rule outside Pulse.
+Smaller: 21. Drizzle CHECK literal for modules lists three, not four (`packages/db/src/schema/core/billing.ts`). 22. `focus` only models CRM and WMS; Projects only and Pulse only signups have no focus. 23. Auth hero preview shows two of four apps. 24. Product names and taglines are duplicated in five files. 25. The portal has no dialog, tabs, toast, select or table primitives. 26. No forgot password, terms or privacy links on the portal auth pages. 27. WMS already owns the word "billing" for 3PL client billing. 28. BLUEPRINT.md domains (`kitstak.io`) and the three price env names are out of date. 29. No lint rule for the dash copy rule outside Pulse.

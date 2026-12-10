@@ -20,10 +20,16 @@ export interface GuardedDialogProps {
 }
 
 /** Layers that own their Escape (select lists, menus, popovers, confirms): never close the wizard from them. */
-const NESTED_LAYER = '[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper],[role="alertdialog"]';
+const NESTED_LAYER =
+  '[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper],[role="alertdialog"]';
 
 function isFocusTarget(node: Element | null | undefined): node is HTMLElement {
-  return node instanceof HTMLElement && node.isConnected && node !== document.body && !node.hasAttribute('disabled');
+  return (
+    node instanceof HTMLElement &&
+    node.isConnected &&
+    node !== document.body &&
+    !node.hasAttribute('disabled')
+  );
 }
 
 /** Focus the element that opened the wizard, or the page's main region when it is gone. */
@@ -50,7 +56,9 @@ export function preventEscape(event: { preventDefault: () => void }) {
  */
 export function GuardedDialog({ open, onOpenChange, dirty, locked, children }: GuardedDialogProps) {
   const [confirming, setConfirming] = useState(false);
-  const [opener] = useState<Element | null>(() => (typeof document === 'undefined' ? null : document.activeElement));
+  const [opener] = useState<Element | null>(() =>
+    typeof document === 'undefined' ? null : document.activeElement,
+  );
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
   const requestClose = () => {
     if (locked || confirming) return;
@@ -169,7 +177,9 @@ function DiscardConfirm({
               <TriangleAlert aria-hidden className="size-[18px]" />
             </span>
             <div className="min-w-0">
-              <DialogPrimitive.Title className="text-lg font-semibold text-fg">Discard changes?</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-lg font-semibold text-fg">
+                Discard changes?
+              </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">
                 What you entered here will be lost.
               </DialogPrimitive.Description>
@@ -257,7 +267,8 @@ export function OptionCards<T extends string>({
     0,
     options.findIndex((option) => option.value === value),
   );
-  const visualColumns = typeof window !== 'undefined' && window.innerWidth < 640 ? (columns === 4 ? 2 : 1) : columns;
+  const visualColumns =
+    typeof window !== 'undefined' && window.innerWidth < 640 ? (columns === 4 ? 2 : 1) : columns;
   const { onKeyDown, register } = useRovingRadio(
     options.length,
     (index) => {
@@ -267,7 +278,12 @@ export function OptionCards<T extends string>({
     visualColumns,
   );
   return (
-    <div role="radiogroup" aria-label={label} data-testid={testId} className={cn('grid gap-2', GRID[columns], className)}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      data-testid={testId}
+      className={cn('grid gap-2', GRID[columns], className)}
+    >
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
@@ -387,7 +403,13 @@ export function ChoiceChips<T extends string>({
   );
 }
 
-export function InlineError({ children, onRetry }: { readonly children: ReactNode; readonly onRetry?: () => void }) {
+export function InlineError({
+  children,
+  onRetry,
+}: {
+  readonly children: ReactNode;
+  readonly onRetry?: () => void;
+}) {
   return (
     <div
       role="alert"

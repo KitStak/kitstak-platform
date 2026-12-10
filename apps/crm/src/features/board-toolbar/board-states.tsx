@@ -29,7 +29,13 @@ export function CanvasSkeleton() {
 
 export function BoardPageSkeleton() {
   return (
-    <div className="flex h-full flex-col" aria-busy="true" aria-label="Loading board" data-skeleton data-testid="board-skeleton">
+    <div
+      className="flex h-full flex-col"
+      aria-busy="true"
+      aria-label="Loading board"
+      data-skeleton
+      data-testid="board-skeleton"
+    >
       <div className="flex flex-col gap-2 px-8 pt-4 pb-2 max-md:px-4">
         <div className="flex h-12 items-center gap-3">
           <Skeleton width={32} height={32} rounded="md" />
@@ -83,7 +89,13 @@ export function BoardNoAccess({
   );
 }
 
-export function BoardLoadError({ onRetry, retrying }: { readonly onRetry: () => void; readonly retrying: boolean }) {
+export function BoardLoadError({
+  onRetry,
+  retrying,
+}: {
+  readonly onRetry: () => void;
+  readonly retrying: boolean;
+}) {
   return (
     <div className="flex h-full items-center justify-center p-8" data-testid="board-error">
       <EmptyState

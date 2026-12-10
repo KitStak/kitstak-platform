@@ -4,7 +4,7 @@ import { DOCS_UPDATED, allDocPages, docApps } from '@/lib/docs/docs';
 import { SITE_URL } from '@/lib/seo';
 
 /** The day the pages below last changed in a way a reader would notice. Bump it with real edits. */
-const SITE_UPDATED = '2026-12-02';
+const SITE_UPDATED = '2026-12-07';
 
 type Freq = NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>;
 

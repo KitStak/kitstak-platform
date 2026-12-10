@@ -51,7 +51,8 @@ function apiTokenOf(value: string | undefined): string | null {
   const token = value?.trim();
   if (!token) return null;
   // Never quote the value: startup errors end up in logs.
-  if (!/^ks_pat_[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('KITSTAK_MCP_API_TOKEN is not a KitStak API token (ks_pat_...).');
+  if (!/^ks_pat_[A-Za-z0-9_-]{43}$/.test(token))
+    throw new Error('KITSTAK_MCP_API_TOKEN is not a KitStak API token (ks_pat_...).');
   return token;
 }
 

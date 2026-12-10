@@ -28,7 +28,8 @@ function stripComments(source: string): string {
 const UI_DIRS = ['features', 'components', 'app', 'lib'];
 /** The dash cleaner names the characters it removes (regex literals), so it is not copy. */
 const NOT_COPY = new Set([path.join(ROOT, 'lib', 'undash.ts')]);
-const uiFiles = (): string[] => UI_DIRS.flatMap((dir) => walk(path.join(ROOT, dir))).filter((file) => !NOT_COPY.has(file));
+const uiFiles = (): string[] =>
+  UI_DIRS.flatMap((dir) => walk(path.join(ROOT, dir))).filter((file) => !NOT_COPY.has(file));
 const seedDir = path.join(ROOT, 'server/db/seed');
 const seedFiles = (): string[] => (existsSync(seedDir) ? walk(seedDir) : []);
 
@@ -42,12 +43,16 @@ function readableText(source: string): string {
 
 describe('copy rules', () => {
   it('has no em dashes in UI source or seed data', () => {
-    const offenders = [...uiFiles(), ...seedFiles()].filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH)).map((file) => path.relative(ROOT, file));
+    const offenders = [...uiFiles(), ...seedFiles()]
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH))
+      .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);
   });
 
   it('has no en dashes in UI source (ranges read "to": "A to Z", "2 to 10")', () => {
-    const offenders = uiFiles().filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH)).map((file) => path.relative(ROOT, file));
+    const offenders = uiFiles()
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH))
+      .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);
   });
 
@@ -57,7 +62,11 @@ describe('copy rules', () => {
       .filter((file) =>
         readableText(readFileSync(file, 'utf8'))
           .split('\n')
-          .some((line) => /(^|[\s\w.,;:!?])--(?=[\s\w]|$)/.test(line.replace(/var\(--[\w-]+(?:,[^)]*)?\)|\[--[\w-]+[^\]]*\]|--[a-z][\w-]*/g, ''))),
+          .some((line) =>
+            /(^|[\s\w.,;:!?])--(?=[\s\w]|$)/.test(
+              line.replace(/var\(--[\w-]+(?:,[^)]*)?\)|\[--[\w-]+[^\]]*\]|--[a-z][\w-]*/g, ''),
+            ),
+          ),
       )
       .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);

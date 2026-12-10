@@ -13,8 +13,18 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { NO_ACCESS, resolvePulseAccess } from './access';
-import { isUuid, list, pulseAvailability, query, queryOne, toCount, toInt, type BridgeExecutor } from './executor';
 import {
+  isUuid,
+  list,
+  pulseAvailability,
+  query,
+  queryOne,
+  toCount,
+  toInt,
+  type BridgeExecutor,
+} from './executor';
+import {
+  PULSE_COMPANY_COST_CATEGORIES,
   PULSE_JOB_STATUS_LABELS,
   PULSE_STATUS_LABELS,
   isPulseStatus,
@@ -26,6 +36,7 @@ import {
   type PulseJobsResult,
   type PulseMonthPoint,
   type PulseOrgSummaryResult,
+  type PulseOverheadSummary,
   type PulsePeriodProfit,
   type PulseReader,
   type PulseRecordType,
@@ -38,7 +49,10 @@ const NO_ACCESS_RESULT: PulseUnavailable = { available: false, reason: 'no_acces
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Gate shared by every read: Pulse installed, ids well formed, the person has a Pulse role. */
-async function gate(db: BridgeExecutor, who: PulseReader): Promise<{ access: PulseAccess } | PulseUnavailable> {
+async function gate(
+  db: BridgeExecutor,
+  who: PulseReader,
+): Promise<{ access: PulseAccess } | PulseUnavailable> {
   if (!isUuid(who.orgId) || !isUuid(who.userId)) return NO_ACCESS_RESULT;
   const availability = await pulseAvailability(db);
   if (!availability.installed) return NOT_INSTALLED;
@@ -140,10 +154,31 @@ function toJob(row: JobRow, money: boolean): PulseJobSummary {
 }
 
 /** Totals over a set of job ids, summed and divided in SQL. */
-async function totalsFor(db: BridgeExecutor, orgId: string, ids: readonly string[], money: boolean): Promise<PulseJobTotals> {
-  const empty: PulseJobTotals = { jobs: 0, atRisk: 0, losing: 0, revenueCents: money ? 0 : null, costCents: money ? 0 : null, profitCents: money ? 0 : null, marginBp: null };
+async function totalsFor(
+  db: BridgeExecutor,
+  orgId: string,
+  ids: readonly string[],
+  money: boolean,
+): Promise<PulseJobTotals> {
+  const empty: PulseJobTotals = {
+    jobs: 0,
+    atRisk: 0,
+    losing: 0,
+    revenueCents: money ? 0 : null,
+    costCents: money ? 0 : null,
+    profitCents: money ? 0 : null,
+    marginBp: null,
+  };
   if (ids.length === 0) return empty;
-  const row = await queryOne<{ jobs: unknown; at_risk: unknown; losing: unknown; revenue: unknown; cost: unknown; profit: unknown; margin_bp: number | null }>(
+  const row = await queryOne<{
+    jobs: unknown;
+    at_risk: unknown;
+    losing: unknown;
+    revenue: unknown;
+    cost: unknown;
+    profit: unknown;
+    margin_bp: number | null;
+  }>(
     db,
     sql`with t as (
           select count(*) as jobs,
@@ -168,12 +203,30 @@ async function totalsFor(db: BridgeExecutor, orgId: string, ids: readonly string
   };
 }
 
-/** WHERE fragment (alias `j`) for the live jobs tied to a sibling record. `null` means no job can match. */
-function recordFilter(orgId: string, type: PulseRecordType, id: string): SQL | null {
+/** Whether the shared link graph (`core.record_links`) is installed. */
+async function hasRecordLinks(db: BridgeExecutor): Promise<boolean> {
+  return (
+    (await queryOne<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`))
+      ?.ok === true
+  );
+}
+
+/**
+ * WHERE fragment (alias `j`) for the live jobs tied to a sibling record. `null` means no job can match.
+ * With `edges`, a job linked to the record in `core.record_links` (either direction, any relation)
+ * counts too: a CRM deal or a project linked to a job that already exists (F-11, F-66).
+ */
+export function recordFilter(orgId: string, type: PulseRecordType, id: string, edges = false): SQL | null {
   const targetId = id.trim();
   if (!targetId || targetId.length > 64) return null;
-  const viaLink = (linkType: string): SQL =>
-    sql`exists (select 1 from pulse.job_links l where l.org_id = ${orgId}::uuid and l.job_id = j.id and l.target_type = ${linkType} and l.target_id = ${targetId})`;
+  const viaEdge = (linkType: string): SQL =>
+    sql`exists (select 1 from core.record_links r where r.org_id = ${orgId}::uuid
+                 and ((r.from_type = ${linkType} and r.from_id = ${targetId} and r.to_type = 'pulse_job' and r.to_id = j.id::text)
+                   or (r.to_type = ${linkType} and r.to_id = ${targetId} and r.from_type = 'pulse_job' and r.from_id = j.id::text)))`;
+  const viaLink = (linkType: string): SQL => {
+    const mirror = sql`exists (select 1 from pulse.job_links l where l.org_id = ${orgId}::uuid and l.job_id = j.id and l.target_type = ${linkType} and l.target_id = ${targetId})`;
+    return edges ? sql`(${mirror} or ${viaEdge(linkType)})` : mirror;
+  };
   const viaClient = (column: 'core_customer_id' | 'crm_account_item_id'): SQL | null =>
     isUuid(targetId)
       ? sql`exists (select 1 from pulse.clients pc where pc.org_id = ${orgId}::uuid and pc.id = j.client_id and pc.${sql.identifier(column)} = ${targetId}::uuid)`
@@ -208,21 +261,35 @@ export async function getJobsForRecord(
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
     const { access } = gated;
-    const filter = recordFilter(who.orgId, record.type, record.id);
-    const empty = { available: true as const, moneyHidden: !access.seesMoney, access, jobs: [], totals: await totalsFor(db, who.orgId, [], access.seesMoney) };
+    const filter = recordFilter(who.orgId, record.type, record.id, await hasRecordLinks(db));
+    const empty = {
+      available: true as const,
+      moneyHidden: !access.seesMoney,
+      access,
+      jobs: [],
+      totals: await totalsFor(db, who.orgId, [], access.seesMoney),
+    };
     if (!filter) return empty;
     const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
     const rows = await query<JobRow>(
       db,
       sql`${JOB_SELECT} where j.org_id = ${who.orgId}::uuid and j.deleted_at is null and ${filter} ${JOB_ORDER} limit ${limit}`,
     );
-    const allIds = await query<{ id: string }>(db, sql`select j.id::text as id from pulse.jobs j where j.org_id = ${who.orgId}::uuid and j.deleted_at is null and ${filter} limit 2000`);
+    const allIds = await query<{ id: string }>(
+      db,
+      sql`select j.id::text as id from pulse.jobs j where j.org_id = ${who.orgId}::uuid and j.deleted_at is null and ${filter} limit 2000`,
+    );
     return {
       available: true,
       moneyHidden: !access.seesMoney,
       access,
       jobs: rows.map((row) => toJob(row, access.seesMoney)),
-      totals: await totalsFor(db, who.orgId, allIds.map((row) => row.id), access.seesMoney),
+      totals: await totalsFor(
+        db,
+        who.orgId,
+        allIds.map((row) => row.id),
+        access.seesMoney,
+      ),
     };
   } catch {
     return NOT_INSTALLED;
@@ -236,13 +303,21 @@ export async function getJobsForRecord(
 export async function getJobSummaries(
   db: BridgeExecutor,
   who: PulseReader,
-  records: { readonly type: Exclude<PulseRecordType, 'core_customer' | 'crm_account' | 'wms_client'>; readonly ids: readonly string[] },
-): Promise<{ available: true; moneyHidden: boolean; byRecord: Readonly<Record<string, PulseJobSummary>> } | PulseUnavailable> {
+  records: {
+    readonly type: Exclude<PulseRecordType, 'core_customer' | 'crm_account' | 'wms_client'>;
+    readonly ids: readonly string[];
+  },
+): Promise<
+  | { available: true; moneyHidden: boolean; byRecord: Readonly<Record<string, PulseJobSummary>> }
+  | PulseUnavailable
+> {
   try {
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
     const { access } = gated;
-    const ids = [...new Set(records.ids.map((id) => id.trim()).filter((id) => id.length > 0 && id.length <= 64))].slice(0, 500);
+    const ids = [
+      ...new Set(records.ids.map((id) => id.trim()).filter((id) => id.length > 0 && id.length <= 64)),
+    ].slice(0, 500);
     if (ids.length === 0) return { available: true, moneyHidden: !access.seesMoney, byRecord: {} };
     const rows = await query<JobRow & { target_id: string }>(
       db,
@@ -261,7 +336,11 @@ export async function getJobSummaries(
 }
 
 /** Losing and at risk jobs that are still running, worst first. */
-export async function listJobsNeedingAttention(db: BridgeExecutor, who: PulseReader, options: { readonly limit?: number } = {}): Promise<PulseJobsResult> {
+export async function listJobsNeedingAttention(
+  db: BridgeExecutor,
+  who: PulseReader,
+  options: { readonly limit?: number } = {},
+): Promise<PulseJobsResult> {
   try {
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
@@ -270,13 +349,21 @@ export async function listJobsNeedingAttention(db: BridgeExecutor, who: PulseRea
     // Open jobs, as Pulse counts them: active or on hold.
     const where = sql`j.org_id = ${who.orgId}::uuid and j.deleted_at is null and j.archived_at is null and j.status in ('active', 'on_hold') and st.risk_status in ('losing', 'at_risk')`;
     const rows = await query<JobRow>(db, sql`${JOB_SELECT} where ${where} ${JOB_ORDER} limit ${limit}`);
-    const ids = await query<{ id: string }>(db, sql`select j.id::text as id from pulse.jobs j join pulse.job_stats st on st.job_id = j.id where ${where} limit 2000`);
+    const ids = await query<{ id: string }>(
+      db,
+      sql`select j.id::text as id from pulse.jobs j join pulse.job_stats st on st.job_id = j.id where ${where} limit 2000`,
+    );
     return {
       available: true,
       moneyHidden: !access.seesMoney,
       access,
       jobs: rows.map((row) => toJob(row, access.seesMoney)),
-      totals: await totalsFor(db, who.orgId, ids.map((row) => row.id), access.seesMoney),
+      totals: await totalsFor(
+        db,
+        who.orgId,
+        ids.map((row) => row.id),
+        access.seesMoney,
+      ),
     };
   } catch {
     return NOT_INSTALLED;
@@ -284,8 +371,22 @@ export async function listJobsNeedingAttention(db: BridgeExecutor, who: PulseRea
 }
 
 /** Sums `pulse.fact_days` for a filter and a date range with the kinds Pulse itself sums. */
-async function periodProfit(db: BridgeExecutor, orgId: string, extra: SQL, from: string, to: string, money: boolean): Promise<PulsePeriodProfit> {
-  const row = await queryOne<{ revenue: unknown; cost: unknown; profit: unknown; margin_bp: number | null; units: string | null; hours: string | null }>(
+async function periodProfit(
+  db: BridgeExecutor,
+  orgId: string,
+  extra: SQL,
+  from: string,
+  to: string,
+  money: boolean,
+): Promise<PulsePeriodProfit> {
+  const row = await queryOne<{
+    revenue: unknown;
+    cost: unknown;
+    profit: unknown;
+    margin_bp: number | null;
+    units: string | null;
+    hours: string | null;
+  }>(
     db,
     sql`with t as (
           select coalesce(sum(f.amount_cents) filter (where f.kind in ('revenue_base', 'revenue_vas', 'revenue_other')), 0)::bigint as revenue,
@@ -326,8 +427,12 @@ export function thisMonth(now: Date = new Date()): { from: string; to: string } 
   return { from: isoDay(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))), to: isoDay(now) };
 }
 
-function cleanRange(range: { readonly from: string; readonly to: string } | undefined, fallback: { from: string; to: string }): { from: string; to: string } {
-  if (range && ISO_DATE.test(range.from) && ISO_DATE.test(range.to) && range.from <= range.to) return { from: range.from, to: range.to };
+function cleanRange(
+  range: { readonly from: string; readonly to: string } | undefined,
+  fallback: { from: string; to: string },
+): { from: string; to: string } {
+  if (range && ISO_DATE.test(range.from) && ISO_DATE.test(range.to) && range.from <= range.to)
+    return { from: range.from, to: range.to };
   return fallback;
 }
 
@@ -340,20 +445,50 @@ export async function getClientProfit(
   db: BridgeExecutor,
   who: PulseReader,
   ref: PulseClientRef,
-  options: { readonly from?: string; readonly to?: string; readonly longDays?: number; readonly trendMonths?: number; readonly jobLimit?: number } = {},
+  options: {
+    readonly from?: string;
+    readonly to?: string;
+    readonly longDays?: number;
+    readonly trendMonths?: number;
+    readonly jobLimit?: number;
+  } = {},
 ): Promise<PulseClientProfitResult> {
   try {
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
     const { access } = gated;
     const money = access.seesMoney;
-    const range = cleanRange(options.from && options.to ? { from: options.from, to: options.to } : undefined, lastDays(30));
+    const range = cleanRange(
+      options.from && options.to ? { from: options.from, to: options.to } : undefined,
+      lastDays(30),
+    );
     const conditions: SQL[] = [];
     if (isUuid(ref.pulseClientId)) conditions.push(sql`c.id = ${ref.pulseClientId}::uuid`);
     if (isUuid(ref.coreCustomerId)) conditions.push(sql`c.core_customer_id = ${ref.coreCustomerId}::uuid`);
-    if (isUuid(ref.crmAccountItemId)) conditions.push(sql`c.crm_account_item_id = ${ref.crmAccountItemId}::uuid`);
-    const zero: PulsePeriodProfit = { ...range, revenueCents: money ? 0 : null, costCents: money ? 0 : null, profitCents: money ? 0 : null, marginBp: null, unitsGood: '0', hours: '0' };
-    const none = { available: true as const, moneyHidden: !money, access, client: null, period: zero, longPeriod: null, trend: [], openJobs: 0, atRisk: 0, losing: 0, jobs: [] };
+    if (isUuid(ref.crmAccountItemId))
+      conditions.push(sql`c.crm_account_item_id = ${ref.crmAccountItemId}::uuid`);
+    const zero: PulsePeriodProfit = {
+      ...range,
+      revenueCents: money ? 0 : null,
+      costCents: money ? 0 : null,
+      profitCents: money ? 0 : null,
+      marginBp: null,
+      unitsGood: '0',
+      hours: '0',
+    };
+    const none = {
+      available: true as const,
+      moneyHidden: !money,
+      access,
+      client: null,
+      period: zero,
+      longPeriod: null,
+      trend: [],
+      openJobs: 0,
+      atRisk: 0,
+      losing: 0,
+      jobs: [],
+    };
     if (conditions.length === 0) return none;
     const client = await queryOne<{ id: string; name: string; target_margin_bp: number | null }>(
       db,
@@ -365,11 +500,18 @@ export async function getClientProfit(
     const clientFilter = sql`and f.client_id = ${client.id}::uuid`;
     const period = await periodProfit(db, who.orgId, clientFilter, range.from, range.to, money);
     const longRange = options.longDays ? lastDays(options.longDays) : null;
-    const longPeriod = longRange ? await periodProfit(db, who.orgId, clientFilter, longRange.from, longRange.to, money) : null;
+    const longPeriod = longRange
+      ? await periodProfit(db, who.orgId, clientFilter, longRange.from, longRange.to, money)
+      : null;
     let trend: PulseMonthPoint[] = [];
     if (options.trendMonths && money) {
       const months = Math.min(Math.max(options.trendMonths, 1), 24);
-      const rows = await query<{ month: string; revenue: unknown; profit: unknown; margin_bp: number | null }>(
+      const rows = await query<{
+        month: string;
+        revenue: unknown;
+        profit: unknown;
+        margin_bp: number | null;
+      }>(
         db,
         sql`with m as (
               select generate_series(date_trunc('month', current_date) - (${months - 1} * interval '1 month'), date_trunc('month', current_date), interval '1 month')::date as month),
@@ -383,7 +525,12 @@ export async function getClientProfit(
             select t.month::text as month, t.revenue, (t.revenue - t.cost) as profit, ${marginSql(sql`t.revenue - t.cost`, sql`t.revenue`)} as margin_bp
               from t order by t.month`,
       );
-      trend = rows.map((row) => ({ month: row.month, revenueCents: toInt(row.revenue), profitCents: toInt(row.profit), marginBp: row.margin_bp }));
+      trend = rows.map((row) => ({
+        month: row.month,
+        revenueCents: toInt(row.revenue),
+        profitCents: toInt(row.profit),
+        marginBp: row.margin_bp,
+      }));
     }
     const open = sql`j.org_id = ${who.orgId}::uuid and j.client_id = ${client.id}::uuid and j.deleted_at is null and j.archived_at is null and j.status in ('active', 'on_hold', 'planned')`;
     const counts = await queryOne<{ open_jobs: unknown; at_risk: unknown; losing: unknown }>(
@@ -394,12 +541,18 @@ export async function getClientProfit(
             from pulse.jobs j left join pulse.job_stats st on st.job_id = j.id where ${open}`,
     );
     const limit = Math.min(Math.max(options.jobLimit ?? 5, 0), 50);
-    const jobs = limit > 0 ? await query<JobRow>(db, sql`${JOB_SELECT} where ${open} ${JOB_ORDER} limit ${limit}`) : [];
+    const jobs =
+      limit > 0 ? await query<JobRow>(db, sql`${JOB_SELECT} where ${open} ${JOB_ORDER} limit ${limit}`) : [];
     return {
       available: true,
       moneyHidden: !money,
       access,
-      client: { id: client.id, name: client.name, targetMarginBp: money ? client.target_margin_bp : null, path: `/clients/${client.id}` },
+      client: {
+        id: client.id,
+        name: client.name,
+        targetMarginBp: money ? client.target_margin_bp : null,
+        path: `/clients/${client.id}`,
+      },
       period,
       longPeriod,
       trend,
@@ -414,7 +567,11 @@ export async function getClientProfit(
 }
 
 /** Workspace totals for a date range (default: this month so far) and the count of jobs by health. */
-export async function getOrgSummary(db: BridgeExecutor, who: PulseReader, range?: { readonly from: string; readonly to: string }): Promise<PulseOrgSummaryResult> {
+export async function getOrgSummary(
+  db: BridgeExecutor,
+  who: PulseReader,
+  range?: { readonly from: string; readonly to: string },
+): Promise<PulseOrgSummaryResult> {
   try {
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
@@ -450,12 +607,59 @@ export async function getOrgSummary(db: BridgeExecutor, who: PulseReader, range?
   }
 }
 
+/**
+ * Company costs (overhead) dated in a range (default: this month), by company category, for the
+ * Portal's "What was our overhead last month?". Sums `pulse.cost_entries` of scope `company`, every
+ * source (typed, imported, repeating and sent by Ledger), so it agrees with the Pulse Overhead page.
+ */
+export async function getOverheadSummary(
+  db: BridgeExecutor,
+  who: PulseReader,
+  range: { readonly from: string; readonly to: string },
+): Promise<PulseOverheadSummary | PulseUnavailable> {
+  try {
+    const gated = await gate(db, who);
+    if ('available' in gated) return gated;
+    const shown = gated.access.seesMoney;
+    const clean = cleanRange(range, thisMonth());
+    const rows = await query<{ category: string; cents: unknown }>(
+      db,
+      sql`select case when c.category in ${list(PULSE_COMPANY_COST_CATEGORIES)} then c.category else 'other' end as category,
+                 coalesce(sum(c.amount_cents), 0)::bigint as cents
+            from pulse.cost_entries c
+           where c.org_id = ${who.orgId}::uuid and c.scope = 'company' and c.deleted_at is null
+             and c.cost_date between ${clean.from}::date and ${clean.to}::date
+           group by 1`,
+    );
+    const amounts = new Map(rows.map((row) => [row.category, toInt(row.cents) ?? 0]));
+    const byCategory = PULSE_COMPANY_COST_CATEGORIES.map((category) => ({
+      category,
+      cents: shown ? (amounts.get(category) ?? 0) : null,
+    }));
+    const total = byCategory.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    return {
+      available: true,
+      moneyHidden: !shown,
+      from: clean.from,
+      to: clean.to,
+      totalCents: shown ? total : null,
+      byCategory,
+      path: '/overhead',
+    };
+  } catch {
+    return NOT_INSTALLED;
+  }
+}
+
 /** Open alerts in the workspace, for a badge. Zero when Pulse is absent or the person has no role. */
 export async function getAttentionCount(db: BridgeExecutor, who: PulseReader): Promise<number> {
   try {
     const gated = await gate(db, who);
     if ('available' in gated) return 0;
-    const row = await queryOne<{ n: unknown }>(db, sql`select count(*) as n from pulse.alerts a where a.org_id = ${who.orgId}::uuid and a.status = 'open'`);
+    const row = await queryOne<{ n: unknown }>(
+      db,
+      sql`select count(*) as n from pulse.alerts a where a.org_id = ${who.orgId}::uuid and a.status = 'open'`,
+    );
     return toCount(row?.n);
   } catch {
     return 0;
@@ -469,7 +673,12 @@ export async function getAttentionCount(db: BridgeExecutor, who: PulseReader): P
 export async function getSetupSignals(
   db: BridgeExecutor,
   orgId: string,
-): Promise<{ readonly laborRates: number; readonly jobs: number; readonly entries: number; readonly links: number } | null> {
+): Promise<{
+  readonly laborRates: number;
+  readonly jobs: number;
+  readonly entries: number;
+  readonly links: number;
+} | null> {
   try {
     if (!isUuid(orgId)) return null;
     const availability = await pulseAvailability(db);
@@ -483,7 +692,12 @@ export async function getSetupSignals(
             (select count(*) from pulse.production_entries e where e.org_id = ${orgId}::uuid and e.deleted_at is null and e.is_sample = false) as entries,
             (select count(*) from pulse.job_links l where l.org_id = ${orgId}::uuid) as links`,
     );
-    return { laborRates: toCount(row?.rates), jobs: toCount(row?.jobs), entries: toCount(row?.entries), links: toCount(row?.links) };
+    return {
+      laborRates: toCount(row?.rates),
+      jobs: toCount(row?.jobs),
+      entries: toCount(row?.entries),
+      links: toCount(row?.links),
+    };
   } catch {
     return null;
   }

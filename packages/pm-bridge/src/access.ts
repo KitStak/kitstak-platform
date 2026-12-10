@@ -1,6 +1,12 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { pmAvailability, queryOne, type BridgeExecutor } from './executor';
-import { effectiveProjectRole, isProjectRole, parseOrgRole, type OrgRole, type ProjectRole } from './permissions';
+import {
+  effectiveProjectRole,
+  isProjectRole,
+  parseOrgRole,
+  type OrgRole,
+  type ProjectRole,
+} from './permissions';
 import type { BridgeActor } from './types';
 
 export type BridgeErrorCode = 'UNAVAILABLE' | 'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION';

@@ -14,23 +14,50 @@ import { formatNumber } from './numbering';
 
 export const listAccounts = scoped(async function listAccounts(ctx: DomainContext) {
   return db
-    .select({ id: accounts.id, number: accounts.number, name: accounts.name, type: accounts.type, systemKey: accounts.systemKey, archivedAt: accounts.archivedAt })
+    .select({
+      id: accounts.id,
+      number: accounts.number,
+      name: accounts.name,
+      type: accounts.type,
+      systemKey: accounts.systemKey,
+      archivedAt: accounts.archivedAt,
+    })
     .from(accounts)
     .where(eq(accounts.orgId, ctx.orgId))
     .orderBy(asc(accounts.number));
 });
 
 export const listTerms = scoped(async function listTerms(ctx: DomainContext) {
-  return db.select({ id: terms.id, name: terms.name, isDefault: terms.isDefault, active: terms.active }).from(terms).where(eq(terms.orgId, ctx.orgId)).orderBy(asc(terms.name));
+  return db
+    .select({ id: terms.id, name: terms.name, isDefault: terms.isDefault, active: terms.active })
+    .from(terms)
+    .where(eq(terms.orgId, ctx.orgId))
+    .orderBy(asc(terms.name));
 });
 
 export const listNumbering = scoped(async function listNumbering(ctx: DomainContext) {
-  const rows = await db.select().from(numberSequences).where(eq(numberSequences.orgId, ctx.orgId)).orderBy(asc(numberSequences.docType));
-  return rows.map((row) => ({ docType: row.docType, next: formatNumber(row.prefix, row.nextValue, row.pad) }));
+  const rows = await db
+    .select()
+    .from(numberSequences)
+    .where(eq(numberSequences.orgId, ctx.orgId))
+    .orderBy(asc(numberSequences.docType));
+  return rows.map((row) => ({
+    docType: row.docType,
+    next: formatNumber(row.prefix, row.nextValue, row.pad),
+  }));
 });
 
 export const listReminderRules = scoped(async function listReminderRules(ctx: DomainContext) {
-  return db.select({ id: reminderRules.id, offsetDays: reminderRules.offsetDays, repeatEveryDays: reminderRules.repeatEveryDays, subject: reminderRules.subject }).from(reminderRules).where(eq(reminderRules.orgId, ctx.orgId)).orderBy(asc(reminderRules.offsetDays));
+  return db
+    .select({
+      id: reminderRules.id,
+      offsetDays: reminderRules.offsetDays,
+      repeatEveryDays: reminderRules.repeatEveryDays,
+      subject: reminderRules.subject,
+    })
+    .from(reminderRules)
+    .where(eq(reminderRules.orgId, ctx.orgId))
+    .orderBy(asc(reminderRules.offsetDays));
 });
 
 export interface PersonWithAccess {
@@ -40,7 +67,9 @@ export interface PersonWithAccess {
   readonly access: LedgerAccess;
 }
 
-export const listPeople = scoped(async function listPeople(ctx: DomainContext): Promise<readonly PersonWithAccess[]> {
+export const listPeople = scoped(async function listPeople(
+  ctx: DomainContext,
+): Promise<readonly PersonWithAccess[]> {
   const members = await listMemberAccess(ctx);
   const result = await db.execute<{ id: string; name: string; email: string }>(
     sql`select u.id, u.name, u.email from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${ctx.orgId}::uuid order by lower(u.name)`,

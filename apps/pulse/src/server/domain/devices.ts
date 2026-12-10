@@ -185,7 +185,10 @@ async function getLinkRow(tx: Executor, ctx: DomainContext, linkId: string): Pro
 }
 
 /** Turns a link off right away. The screen shows "This link is not active" on its next request. */
-export const revokeDeviceLink = scoped(async function revokeDeviceLink(ctx: DomainContext, linkId: string): Promise<DeviceLinkDTO> {
+export const revokeDeviceLink = scoped(async function revokeDeviceLink(
+  ctx: DomainContext,
+  linkId: string,
+): Promise<DeviceLinkDTO> {
   await requirePulse(ctx, 'device:manage');
   return inTx(async (tx) => {
     const row = await getLinkRow(tx, ctx, linkId);
@@ -276,7 +279,9 @@ const NOT_ACTIVE = 'This link is not active. Ask a manager to make a new one.';
 export function resolveDeviceLink(token: string, kind: DeviceKind): Promise<ResolvedDevice | null> {
   // The secret is all a TV or a tablet has, so the link is looked up across workspaces. Everything
   // after that runs for the link's own workspace (`forDevice`).
-  return asSystem('device link lookup by its secret (no workspace is known yet)', () => findDeviceLink(token, kind));
+  return asSystem('device link lookup by its secret (no workspace is known yet)', () =>
+    findDeviceLink(token, kind),
+  );
 }
 
 /** Everything after the secret is checked runs for the link's own workspace. */
@@ -409,7 +414,10 @@ export async function unlockKiosk(
   return forDevice(device, () => unlockKioskFor(device, input));
 }
 
-async function unlockKioskFor(device: ResolvedDevice, input: { userId: string; pin: string }): Promise<KioskSessionDTO> {
+async function unlockKioskFor(
+  device: ResolvedDevice,
+  input: { userId: string; pin: string },
+): Promise<KioskSessionDTO> {
   if (!isUuid(input.userId) || !/^\d{4}$/.test(input.pin ?? ''))
     throw invalid('Pick your name and type your 4 digit PIN.');
   const people = await kioskPeople(device);
@@ -489,7 +497,9 @@ async function requireKioskSession(token: string, session: string): Promise<Kios
   const device = await resolveDeviceLink(token, 'kiosk');
   if (!device) throw new DomainError('NOT_FOUND', NOT_ACTIVE);
   const userId = readKioskSession(session, device.link.id);
-  const person = userId ? (await forDevice(device, () => kioskPeople(device))).find((item) => item.id === userId) : undefined;
+  const person = userId
+    ? (await forDevice(device, () => kioskPeople(device))).find((item) => item.id === userId)
+    : undefined;
   if (!person)
     throw new DomainError('UNAUTHENTICATED', 'This tablet is locked. Pick your name and type your PIN.');
   return { device, ctx: deviceContext(device, person), person: { id: person.id, name: person.name } };

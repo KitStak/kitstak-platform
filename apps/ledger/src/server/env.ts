@@ -4,6 +4,7 @@
  * every invalid variable.
  */
 import { z } from 'zod';
+import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
   .string()
@@ -25,15 +26,23 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   TRUSTED_ORIGINS: commaList,
-  NEXT_PUBLIC_PORTAL_URL: z.url().default('http://localhost:3300'),
-  NEXT_PUBLIC_CRM_URL: z.url().default('http://localhost:3100'),
-  NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
-  NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
+  NEXT_PUBLIC_PORTAL_URL: z.url().default(defaultAppOrigin('portal')),
+  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
+  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
+  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
+  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
   ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
-  /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed once QuickBooks is connected (Phase 8). */
+  /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed to connect QuickBooks (SPEC 8.2). */
   LEDGER_INTEGRATION_KEY: z.string().optional(),
+  /** The QuickBooks Online app of whoever runs KitStak (developer.intuit.com). All four are needed to connect. */
+  QBO_CLIENT_ID: z.string().optional(),
+  QBO_CLIENT_SECRET: z.string().optional(),
+  /** Absolute URL of `/api/v1/oauth/qbo/callback` on this app, exactly as registered with Intuit. */
+  QBO_REDIRECT_URI: z.string().optional(),
+  QBO_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  /** The webhook verifier token from the Intuit app; webhooks are refused without it. */
+  QBO_WEBHOOK_VERIFIER: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   EMAIL_REPLY_TO: z.string().optional(),
@@ -65,7 +74,10 @@ const envSchema = z.object({
    */
   LEDGER_OWNER_DATABASE_URL: z
     .string()
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'LEDGER_OWNER_DATABASE_URL must be a postgres:// URL')
+    .refine(
+      (value) => /^postgres(ql)?:\/\//.test(value),
+      'LEDGER_OWNER_DATABASE_URL must be a postgres:// URL',
+    )
     .optional(),
   /** Optional token that unlocks the detailed `GET /api/health` answer (header `x-health-token`). Same rule as CRM. */
   HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),
@@ -125,14 +137,15 @@ export interface AppUrls {
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
 export function appUrls(): AppUrls {
   const current = getEnv();
-  const trim = (url: string): string => url.replace(/\/+$/, '');
+  // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
+  const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };
   return {
-    portal: trim(current.NEXT_PUBLIC_PORTAL_URL),
-    crm: trim(current.NEXT_PUBLIC_CRM_URL),
-    wms: trim(current.NEXT_PUBLIC_WMS_URL),
-    projects: trim(current.NEXT_PUBLIC_PROJECTS_URL),
-    pulse: trim(current.NEXT_PUBLIC_PULSE_URL),
-    crew: trim(current.NEXT_PUBLIC_CREW_URL),
+    portal: resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
+    crm: resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
+    wms: resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
+    projects: resolveAppOrigin('projects', current.NEXT_PUBLIC_PROJECTS_URL, siblingOptions),
+    pulse: resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
+    crew: resolveAppOrigin('crew', current.NEXT_PUBLIC_CREW_URL, siblingOptions),
     ledger: appUrl(),
   };
 }

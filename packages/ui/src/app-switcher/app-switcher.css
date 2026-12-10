@@ -1,6 +1,8 @@
 /*
- * AppSwitcher (BLUEPRINT.md §6) — tokens.css custom properties ONLY, so the menu inherits each
- * app's light/dark theme. No app Tailwind utilities here; this file ships with @kitstak/ui.
+ * AppSwitcher (BLUEPRINT.md §6): a window in the middle of the screen that looks like the Portal
+ * home page (a round search box, then round app icons with their names). tokens.css custom
+ * properties ONLY, so it takes each app's light/dark theme. No app Tailwind utilities here; this
+ * file ships with @kitstak/ui.
  */
 
 .ks-appswitcher-trigger {
@@ -39,29 +41,243 @@
   outline-offset: 2px;
 }
 
+/* ---- Window ---------------------------------------------------------------------------- */
+
+.ks-appswitcher-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(3px);
+}
+
+/*
+ * Anchored a little above the middle, so the box does not jump when the list under it grows.
+ * The list scrolls inside the window instead of pushing it off the screen.
+ */
 .ks-appswitcher-menu {
-  z-index: var(--z-popover);
-  width: 320px;
-  max-width: calc(100vw - 24px);
-  padding: var(--space-2);
+  position: fixed;
+  top: max(8vh, calc(50vh - 220px));
+  left: 50%;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(640px, calc(100vh - 16vh));
+  padding: var(--space-6) var(--space-6) var(--space-3);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--surface-panel);
-  box-shadow: var(--elevation-popover);
+  border-radius: 28px;
+  background: var(--surface-app);
+  box-shadow: var(--elevation-modal);
   color: var(--text-primary);
   font-family: var(--font-ui);
   outline: none;
+  transform: translateX(-50%);
 }
 
-.ks-appswitcher-heading {
+.ks-appswitcher-overlay[data-state='open'] {
+  animation: ks-appswitcher-fade var(--duration-normal) var(--ease-enter);
+}
+
+.ks-appswitcher-menu[data-state='open'] {
+  animation: ks-appswitcher-rise var(--duration-normal) var(--ease-enter);
+}
+
+@keyframes ks-appswitcher-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ks-appswitcher-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-appswitcher-overlay[data-state='open'],
+  .ks-appswitcher-menu[data-state='open'] {
+    animation: none;
+  }
+}
+
+/* ---- Search box ------------------------------------------------------------------------ */
+
+.ks-appswitcher-search {
+  position: relative;
+  flex-shrink: 0;
   margin: 0;
-  padding: var(--space-1-5) var(--space-2) var(--space-1);
-  font-size: var(--type-2xs);
-  line-height: var(--type-2xs-lh);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+}
+
+.ks-appswitcher-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  display: inline-flex;
+  color: var(--icon-default);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.ks-appswitcher-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0 var(--space-6) 0 52px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-xs);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-md);
+  line-height: var(--type-md-lh);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+  appearance: none;
+}
+
+.ks-appswitcher-input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.ks-appswitcher-input:hover {
+  border-color: var(--border-input-hover);
+}
+
+/* A quiet ring, as on the Portal home page: a neutral border and a faint wash of the accent. */
+.ks-appswitcher-input:focus-visible {
+  border-color: var(--border-input-hover);
+  box-shadow: 0 0 0 4px var(--focus-ring-soft);
+  outline: none;
+}
+
+.ks-appswitcher-input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+/* ---- App tiles ------------------------------------------------------------------------- */
+
+.ks-appswitcher-apps {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-8) 0 var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A phone: less padding and narrower tiles, so three fit on a row. */
+@media (max-width: 480px) {
+  .ks-appswitcher-menu {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    border-radius: 24px;
+  }
+
+  .ks-appswitcher-apps {
+    padding-top: var(--space-5);
+  }
+
+  .ks-appswitcher-tile {
+    width: 88px;
+  }
+}
+
+.ks-appswitcher-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ks-appswitcher-tile {
+  display: flex;
+  width: 96px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) var(--space-1);
+  border-radius: var(--radius-2xl);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.ks-appswitcher-tile:hover {
+  background: var(--surface-hover);
+}
+
+.ks-appswitcher-tile:active {
+  background: var(--surface-pressed);
+}
+
+.ks-appswitcher-tile:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ks-appswitcher-well {
+  position: relative;
+  display: flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-sm);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.ks-appswitcher-tile:hover .ks-appswitcher-well {
+  box-shadow: var(--elevation-md);
+  transform: translateY(-2px);
+}
+
+/* The app you are in: a ring in the accent colour, so it reads without the words. */
+.ks-appswitcher-tile[aria-current] .ks-appswitcher-well {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px var(--focus-ring-soft),
+    var(--elevation-sm);
+}
+
+.ks-appswitcher-label {
+  width: 100%;
+  overflow: hidden;
+  font-size: var(--type-sm);
+  line-height: var(--type-sm-lh);
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-appswitcher-tile:hover .ks-appswitcher-well {
+    transform: none;
+  }
+}
+
+/* ---- Results list ---------------------------------------------------------------------- */
+
+.ks-appswitcher-results {
+  min-height: 0;
+  flex: 1;
+  margin-top: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ks-appswitcher-list {
@@ -75,16 +291,17 @@
 
 .ks-appswitcher-row {
   display: flex;
+  min-height: 48px;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-lg);
-  text-decoration: none;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2xl);
   color: inherit;
+  text-decoration: none;
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
-.ks-appswitcher-row:hover {
+.ks-appswitcher-row[aria-selected='true'] {
   background: var(--surface-hover);
 }
 
@@ -92,45 +309,16 @@
   background: var(--surface-pressed);
 }
 
-.ks-appswitcher-row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.ks-appswitcher-row[aria-current] {
-  background: var(--surface-selected);
-}
-
-/* An app a billing only person cannot open: plain text, so no hover and no pointer. */
-.ks-appswitcher-row[data-no-seat],
-.ks-appswitcher-row[data-no-seat]:hover,
-.ks-appswitcher-row[data-no-seat]:active {
-  background: transparent;
-  cursor: default;
-}
-
-.ks-appswitcher-row[aria-current]:hover {
-  background: var(--surface-selected-hover);
-}
-
 .ks-appswitcher-mark {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border-radius: var(--radius-lg);
-}
-
-/* The app icons bring their own brand colours; the tile behind them stays neutral. */
-.ks-appswitcher-mark {
-  background: var(--surface-sunken);
-}
-
-.ks-appswitcher-row[data-locked] .ks-appswitcher-mark svg {
-  filter: grayscale(1);
-  opacity: 0.55;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
 }
 
 .ks-appswitcher-text {
@@ -141,79 +329,94 @@
   gap: 1px;
 }
 
-.ks-appswitcher-title {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* Plan badge next to the name: words first, the color only supports them. */
-.ks-appswitcher-badge {
-  flex-shrink: 0;
-  padding: 1px var(--space-1-5);
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  font-size: var(--type-2xs);
-  line-height: var(--type-2xs-lh);
-  font-weight: var(--weight-semibold);
+.ks-appswitcher-name,
+.ks-appswitcher-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ks-appswitcher-badge[data-badge='trial'] {
-  background: var(--info-subtle);
-  color: var(--info-text);
-}
-
-.ks-appswitcher-badge[data-badge='active'],
-.ks-appswitcher-badge[data-badge='included'] {
-  background: var(--success-subtle);
-  color: var(--success-text);
-}
-
-.ks-appswitcher-badge[data-badge='past_due'] {
-  background: var(--warning-subtle);
-  color: var(--warning-text);
-}
-
-.ks-appswitcher-badge[data-badge='view_only'] {
-  background: var(--danger-subtle);
-  color: var(--danger-text);
-}
-
 .ks-appswitcher-name {
-  overflow: hidden;
   font-size: var(--type-sm);
   line-height: var(--type-sm-lh);
   font-weight: var(--weight-medium);
   color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ks-appswitcher-desc {
   font-size: var(--type-xs);
   line-height: var(--type-xs-lh);
-  color: var(--text-muted);
-  /* Wrap instead of clipping: the current row's checkmark and a locked row's padlock take width. */
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.ks-appswitcher-row[data-locked] .ks-appswitcher-name {
   color: var(--text-secondary);
 }
 
-.ks-appswitcher-end {
-  display: inline-flex;
+.ks-appswitcher-where {
   flex-shrink: 0;
-  align-items: center;
+  font-size: var(--type-xs);
+  line-height: var(--type-xs-lh);
   color: var(--text-muted);
 }
 
-.ks-appswitcher-row[aria-current] .ks-appswitcher-end {
-  color: var(--primary);
+.ks-appswitcher-enter {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--icon-default);
+  opacity: 0;
+}
+
+.ks-appswitcher-row[aria-selected='true'] .ks-appswitcher-enter {
+  opacity: 1;
+}
+
+@media (max-width: 480px) {
+  .ks-appswitcher-where {
+    display: none;
+  }
+}
+
+.ks-appswitcher-note {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--type-sm);
+  line-height: var(--type-sm-lh);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.ks-appswitcher-note[data-tone='danger'] {
+  color: var(--danger-text);
+}
+
+/* ---- Footer ---------------------------------------------------------------------------- */
+
+.ks-appswitcher-keys {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--type-2xs);
+  line-height: var(--type-2xs-lh);
+  color: var(--text-muted);
+}
+
+.ks-appswitcher-keys kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  font-family: inherit;
+  font-size: var(--type-2xs);
+  text-align: center;
+}
+
+/* Keyboard hints mean nothing on a phone. */
+@media (pointer: coarse) {
+  .ks-appswitcher-keys {
+    display: none;
+  }
 }
 
 .ks-appswitcher-sr {

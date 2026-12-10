@@ -3,7 +3,14 @@ import { Page } from '@/components/layout/page';
 import { RouteTabs } from '@/components/pulse/route-tabs';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { routes } from '@/lib/routes';
-import { getSettings, listAlertRules, listAlerts, listClients, listJobTypes, listSites } from '@/server/domain';
+import {
+  getSettings,
+  listAlertRules,
+  listAlerts,
+  listClients,
+  listJobTypes,
+  listSites,
+} from '@/server/domain';
 import { todayInZone } from '@/server/domain/_shared';
 import { pulsePage, type PulsePage } from '@/server/page';
 import { AlertsView } from './alerts-view';
@@ -51,13 +58,22 @@ async function ProgramAlerts({ page }: { readonly page: PulsePage }) {
 export async function AlertsPage() {
   const page = await pulsePage(routes.alerts(), 'alerts');
   if (page.blocked) return <PageBlocked title="Alerts" role={page.access.role} />;
-  const [open, snoozed, settings] = await Promise.all([listAlerts(page.ctx, { status: 'open', limit: 500 }), listAlerts(page.ctx, { status: 'snoozed', limit: 500 }), getSettings(page.ctx)]);
+  const [open, snoozed, settings] = await Promise.all([
+    listAlerts(page.ctx, { status: 'open', limit: 500 }),
+    listAlerts(page.ctx, { status: 'snoozed', limit: 500 }),
+    getSettings(page.ctx),
+  ]);
   return (
     <Frame view="inbox">
       <Suspense fallback={null}>
         <ProgramAlerts page={page} />
       </Suspense>
-      <AlertsView initialOpen={open} initialSnoozed={snoozed} today={todayInZone(settings.timezone)} canManageRules={page.can('alert:manage')} />
+      <AlertsView
+        initialOpen={open}
+        initialSnoozed={snoozed}
+        today={todayInZone(settings.timezone)}
+        canManageRules={page.can('alert:manage')}
+      />
     </Frame>
   );
 }
@@ -66,7 +82,13 @@ export async function AlertsPage() {
 export async function AlertRulesPage() {
   const page = await pulsePage(routes.alertRules(), 'alerts');
   if (page.blocked) return <PageBlocked title="Alert rules" role={page.access.role} />;
-  const [rules, clients, jobTypes, sites, settings] = await Promise.all([listAlertRules(page.ctx), listClients(page.ctx, {}), listJobTypes(page.ctx), listSites(page.ctx), getSettings(page.ctx)]);
+  const [rules, clients, jobTypes, sites, settings] = await Promise.all([
+    listAlertRules(page.ctx),
+    listClients(page.ctx, {}),
+    listJobTypes(page.ctx),
+    listSites(page.ctx),
+    getSettings(page.ctx),
+  ]);
   return (
     <Frame view="rules">
       <RulesView

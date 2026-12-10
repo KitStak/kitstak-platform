@@ -30,6 +30,8 @@ export interface ImportColumn {
   readonly example: string;
   /** Notes sheet description. */
   readonly description?: string;
+  /** Other header texts people use for this column (matched like the header, case-insensitive). */
+  readonly aliases?: readonly string[];
 }
 
 export type ImportValue = string | number | boolean | null;

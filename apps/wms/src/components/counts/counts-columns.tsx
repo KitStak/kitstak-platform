@@ -583,7 +583,9 @@ export function buildLineColumns(
               width: 150,
               always: true,
               cell: ({ row }) => (
-                <span className="truncate font-semibold text-foreground">{row.original.lpNumber ?? 'None'}</span>
+                <span className="truncate font-semibold text-foreground">
+                  {row.original.lpNumber ?? 'None'}
+                </span>
               ),
             },
             skus,

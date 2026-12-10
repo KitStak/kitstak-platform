@@ -63,7 +63,15 @@ function ViewLoading({ type }: { readonly type: ViewType }) {
   );
 }
 
-function ItemDrawer({ boardId, itemId, onClose }: { readonly boardId: string; readonly itemId: string | null; readonly onClose: () => void }) {
+function ItemDrawer({
+  boardId,
+  itemId,
+  onClose,
+}: {
+  readonly boardId: string;
+  readonly itemId: string | null;
+  readonly onClose: () => void;
+}) {
   // Remember the item after close so focus can go back to its card / event / bar.
   const [lastId, setLastId] = useState<string | null>(itemId);
   if (itemId && itemId !== lastId) setLastId(itemId);
@@ -71,7 +79,9 @@ function ItemDrawer({ boardId, itemId, onClose }: { readonly boardId: string; re
   const item = board.data?.items.find((entry) => entry.id === itemId);
   const services = useBoardCellServices(boardId, board.data?.items ?? []);
   const updateCell = useUpdateCell();
-  const columns = (board.data?.columns ?? []).filter((column) => column.type !== 'name' && column.scope === 'item');
+  const columns = (board.data?.columns ?? []).filter(
+    (column) => column.type !== 'name' && column.scope === 'item',
+  );
   return (
     <Drawer open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       {item ? (
@@ -88,15 +98,26 @@ function ItemDrawer({ boardId, itemId, onClose }: { readonly boardId: string; re
           <CellServicesProvider value={services}>
             <div role="grid" aria-label="Fields" className="flex flex-col px-6 py-4">
               {columns.map((column) => (
-                <div role="row" key={column.key} className="flex h-10 items-center gap-3 border-b border-border-subtle">
+                <div
+                  role="row"
+                  key={column.key}
+                  className="flex h-10 items-center gap-3 border-b border-border-subtle"
+                >
                   <span className="w-36 shrink-0 truncate text-sm text-fg-muted">{column.title}</span>
                   <div className="min-w-0 flex-1 overflow-hidden rounded-sm">
                     <Cell
                       column={column}
                       item={item}
-                      board={{ id: boardId, columns: board.data?.columns, groups: board.data?.groups, canEdit: board.data?.board.canEdit }}
+                      board={{
+                        id: boardId,
+                        columns: board.data?.columns,
+                        groups: board.data?.groups,
+                        canEdit: board.data?.board.canEdit,
+                      }}
                       users={board.data?.users ?? []}
-                      onCommit={(value) => updateCell.mutate({ itemId: item.id, boardId, columnKey: column.key, value })}
+                      onCommit={(value) =>
+                        updateCell.mutate({ itemId: item.id, boardId, columnKey: column.key, value })
+                      }
                     />
                   </div>
                 </div>
@@ -119,7 +140,10 @@ function Workbench({ boardId }: { readonly boardId: string }) {
   const [fresh, setFresh] = useState<string | null>(null);
   const requested = params.get('type') as ViewType | null;
   const type: ViewType = TYPES.some((meta) => meta.type === requested) ? (requested as ViewType) : 'kanban';
-  const views = useMemo(() => (board.data?.views ?? []).filter((view) => view.type === type), [board.data?.views, type]);
+  const views = useMemo(
+    () => (board.data?.views ?? []).filter((view) => view.type === type),
+    [board.data?.views, type],
+  );
   const viewId = params.get('view');
   const view: ViewDto | undefined = views.find((entry) => entry.id === viewId) ?? views[0];
   const creating = useRef(new Set<ViewType>());
@@ -193,7 +217,10 @@ function Workbench({ boardId }: { readonly boardId: string }) {
           onClick={() => setPreference(resolved === 'dark' ? 'light' : 'dark')}
         />
       </header>
-      <nav aria-label="View type" className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-border-subtle bg-panel px-3">
+      <nav
+        aria-label="View type"
+        className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-border-subtle bg-panel px-3"
+      >
         {TYPES.map((meta) => {
           const Icon = meta.icon;
           const active = meta.type === type;
@@ -234,9 +261,19 @@ function Workbench({ boardId }: { readonly boardId: string }) {
       </nav>
       <main className="flex min-h-0 flex-1 flex-col">
         {board.isError ? (
-          <EmptyState illustration="error" title="Couldn't load this board" actions={<Button onClick={() => void board.refetch()}>Retry</Button>} />
+          <EmptyState
+            illustration="error"
+            title="Couldn't load this board"
+            actions={<Button onClick={() => void board.refetch()}>Retry</Button>}
+          />
         ) : view ? (
-          <BoardView key={view.id} boardId={boardId} view={view} onOpenItem={setOpenItem} initialSettingsOpen={fresh === view.id} />
+          <BoardView
+            key={view.id}
+            boardId={boardId}
+            view={view}
+            onOpenItem={setOpenItem}
+            initialSettingsOpen={fresh === view.id}
+          />
         ) : (
           <ViewLoading type={type} />
         )}

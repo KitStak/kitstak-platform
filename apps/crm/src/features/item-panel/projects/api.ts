@@ -46,7 +46,8 @@ export function usePrefetchItemProjects(itemId: string | null) {
     if (!itemId || !entitled) return;
     void queryClient.prefetchQuery({
       queryKey: projectsKeys.item(orgId, itemId),
-      queryFn: ({ signal }) => apiRequest<ItemProjectsDto>(`/crm/items/${itemId}/projects`, { orgId, signal }),
+      queryFn: ({ signal }) =>
+        apiRequest<ItemProjectsDto>(`/crm/items/${itemId}/projects`, { orgId, signal }),
       staleTime: 15_000,
     });
   }, [entitled, itemId, orgId, queryClient]);

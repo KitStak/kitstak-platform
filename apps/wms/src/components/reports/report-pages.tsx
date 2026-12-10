@@ -42,6 +42,7 @@ import {
   UTILIZATION_TIP,
 } from '@/lib/grid-defs/reports/analysis';
 import { ORDER_LINES_DEF } from '@/lib/grid-defs/reports/order-lines';
+import { BILLING_LINES_DEF } from '@/lib/grid-defs/reports/billing';
 import { useCan } from '@/lib/permissions-client';
 import { LABOR_TEAM_PERMISSION, SELF_ONLY_NOTICE } from '@/server/repositories/analytics-types';
 import { useFormat } from '@/lib/format';
@@ -510,6 +511,23 @@ export function OrderLinesReport() {
         </InfoNote>
       }
       emptyDescription="Results appear for every line of an open order or an order shipped today."
+    />
+  );
+}
+
+export function BillingLinesReport() {
+  return (
+    <ReportGridPage
+      def={BILLING_LINES_DEF}
+      crumbLabel={BILLING_LINES_DEF.title}
+      banner={
+        <InfoNote title="One client's bill, line by line">
+          Filter Client and Period Start to see what a client is billed for a period. Use Schedule to send it
+          to the client every day or week; set the schedule&apos;s client so only that client&apos;s lines are
+          sent.
+        </InfoNote>
+      }
+      emptyDescription="Lines appear once a bill is calculated in 3PL billing."
     />
   );
 }

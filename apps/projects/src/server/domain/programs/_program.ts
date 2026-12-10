@@ -12,7 +12,14 @@ import { todayIn } from '@kitstak/programs-engine/schedule';
 import { monthOf } from '@kitstak/programs-engine/calendar';
 import type { Cents, IsoDate, IsoMonth, ProgramCalendar } from '@kitstak/programs-engine/types';
 import { db, type Executor } from '@/server/db';
-import { orgCalendar, programSettings, projects, type Project, type ProgramSettingsRow } from '@/server/db/schema';
+import { setProgramClockOverride } from '@/server/db/program-clock';
+import {
+  orgCalendar,
+  programSettings,
+  projects,
+  type Project,
+  type ProgramSettingsRow,
+} from '@/server/db/schema';
 import { DomainError, notFound } from '@/server/errors';
 import { DEFAULT_PROGRAM_TIMEZONE } from '@/lib/constants';
 import type { ProgramCalendarDTO, ProgramSettingsDTO } from '@/lib/program-types';
@@ -25,10 +32,12 @@ let clock: () => Date = () => new Date();
 /** Test and seed hook: make every program "now" read from `fn` (restore with `resetProgramClock`). */
 export function setProgramClock(fn: () => Date): void {
   clock = fn;
+  setProgramClockOverride(fn);
 }
 
 export function resetProgramClock(): void {
   clock = () => new Date();
+  setProgramClockOverride(null);
 }
 
 export function programNow(): Date {
@@ -50,7 +59,10 @@ export const bridge = (executor: Executor = db): BridgeExecutor => executor as u
 // --- Money visibility ----------------------------------------------------------------------------
 
 /** Cents as a decimal string, or null when money is hidden. */
-export function centsOut(value: Cents | bigint | string | number | null | undefined, hidden: boolean): string | null {
+export function centsOut(
+  value: Cents | bigint | string | number | null | undefined,
+  hidden: boolean,
+): string | null {
   if (hidden || value === null || value === undefined) return null;
   return typeof value === 'bigint' ? value.toString() : String(value);
 }
@@ -70,29 +82,52 @@ export function assertProgram(project: Project): void {
 
 export async function loadSettings(executor: Executor, programId: string): Promise<ProgramSettingsRow> {
   const [row] = await executor.select().from(programSettings).where(eq(programSettings.programId, programId));
-  if (!row) throw new DomainError('NOT_FOUND', "This program's settings are missing. Ask an admin to repair it.");
+  if (!row)
+    throw new DomainError('NOT_FOUND', "This program's settings are missing. Ask an admin to repair it.");
   return row;
 }
 
 /** Locks settings rows in one order (8.4): `FOR UPDATE` for money writers, `FOR SHARE` for output. */
-export async function lockSettings(tx: Executor, programIds: readonly string[], mode: 'update' | 'share'): Promise<void> {
+export async function lockSettings(
+  tx: Executor,
+  programIds: readonly string[],
+  mode: 'update' | 'share',
+): Promise<void> {
   const ids = [...new Set(programIds)].sort();
   if (ids.length === 0) return;
-  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   if (mode === 'update') {
-    await tx.execute(sql`select program_id from pm.program_settings where program_id in (${list}) order by program_id for update`);
+    await tx.execute(
+      sql`select program_id from pm.program_settings where program_id in (${list}) order by program_id for update`,
+    );
   } else {
-    await tx.execute(sql`select program_id from pm.program_settings where program_id in (${list}) order by program_id for share`);
+    await tx.execute(
+      sql`select program_id from pm.program_settings where program_id in (${list}) order by program_id for share`,
+    );
   }
 }
 
 /** Live programs by id (any status). */
-export async function loadPrograms(executor: Executor, ctx: DomainContext, ids: readonly string[]): Promise<Project[]> {
+export async function loadPrograms(
+  executor: Executor,
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Project[]> {
   if (ids.length === 0) return [];
   return executor
     .select()
     .from(projects)
-    .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, [...new Set(ids)]), eq(projects.kind, 'program'), isNull(projects.deletedAt)));
+    .where(
+      and(
+        eq(projects.orgId, ctx.orgId),
+        inArray(projects.id, [...new Set(ids)]),
+        eq(projects.kind, 'program'),
+        isNull(projects.deletedAt),
+      ),
+    );
 }
 
 export interface OrgCalendarFacts {
@@ -115,7 +150,11 @@ export async function loadOrgCalendar(executor: Executor, orgId: string): Promis
 }
 
 /** A15: the program's calendar from the workspace calendar and its own settings. */
-export function mergeCalendar(org: OrgCalendarFacts, program: Pick<Project, 'startDate' | 'dueDate'>, settings: ProgramSettingsRow): ProgramCalendar {
+export function mergeCalendar(
+  org: OrgCalendarFacts,
+  program: Pick<Project, 'startDate' | 'dueDate'>,
+  settings: ProgramSettingsRow,
+): ProgramCalendar {
   return mergeProgramCalendar(
     { timezone: org.timezone, workingDays: [...org.workingDays], holidays: [...org.holidays] },
     {
@@ -131,8 +170,16 @@ export function mergeCalendar(org: OrgCalendarFacts, program: Pick<Project, 'sta
   );
 }
 
-export async function calendarFor(executor: Executor, ctx: DomainContext, program: Project, settings?: ProgramSettingsRow): Promise<ProgramCalendar> {
-  const [org, row] = await Promise.all([loadOrgCalendar(executor, ctx.orgId), settings ? Promise.resolve(settings) : loadSettings(executor, program.id)]);
+export async function calendarFor(
+  executor: Executor,
+  ctx: DomainContext,
+  program: Project,
+  settings?: ProgramSettingsRow,
+): Promise<ProgramCalendar> {
+  const [org, row] = await Promise.all([
+    loadOrgCalendar(executor, ctx.orgId),
+    settings ? Promise.resolve(settings) : loadSettings(executor, program.id),
+  ]);
   return mergeCalendar(org, program, row);
 }
 
@@ -162,7 +209,11 @@ export function toSettingsDTO(row: ProgramSettingsRow, moneyHidden: boolean): Pr
   };
 }
 
-export function toCalendarDTO(calendar: ProgramCalendar, today: IsoDate, nextWorkDay: IsoDate): ProgramCalendarDTO {
+export function toCalendarDTO(
+  calendar: ProgramCalendar,
+  today: IsoDate,
+  nextWorkDay: IsoDate,
+): ProgramCalendarDTO {
   return {
     timezone: calendar.timezone,
     workingDays: calendar.workingDays,
@@ -184,7 +235,11 @@ export function versionConflict(): DomainError {
 /** "Nov 25" for UI messages. */
 export function dayText(date: IsoDate): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 /** "October" for UI messages. */
@@ -199,14 +254,22 @@ export function uniq<T extends string>(values: Iterable<T>): T[] {
 }
 
 /** The SQLSTATE, constraint, column and message of a Postgres error, through Drizzle's wrapper. */
-export function pgError(error: unknown): { code?: string; constraint?: string; column?: string; message?: string } | null {
+export function pgError(
+  error: unknown,
+): { code?: string; constraint?: string; column?: string; message?: string } | null {
   let current: unknown = error;
   let code: string | undefined;
   let constraint: string | undefined;
   let column: string | undefined;
   let message: string | undefined;
   for (let depth = 0; current && depth < 6; depth += 1) {
-    const value = current as { code?: unknown; constraint?: unknown; column?: unknown; message?: unknown; cause?: unknown };
+    const value = current as {
+      code?: unknown;
+      constraint?: unknown;
+      column?: unknown;
+      message?: unknown;
+      cause?: unknown;
+    };
     if (!code && typeof value.code === 'string' && /^[0-9A-Z]{5}$/.test(value.code)) code = value.code;
     if (!constraint && typeof value.constraint === 'string') constraint = value.constraint;
     if (!column && typeof value.column === 'string') column = value.column;

@@ -244,7 +244,16 @@ export interface CalcReport {
   readonly periodStart?: string;
   readonly periodEnd?: string;
   readonly replaced?: readonly string[];
+  /** No fee other than Recurring found activity: shown as a warning, never as a plain success. */
+  readonly noActivity?: boolean;
+  /** Warehouse time zone the period's days were read in. */
+  readonly timeZone?: string;
 }
+
+/** Text for a bill that found no activity, naming the warehouse time zone the days were read in. */
+export const noActivityText = (r: Pick<CalcReport, 'timeZone'>): string =>
+  `No activity found in this period (warehouse time${r.timeZone ? `, ${r.timeZone}` : ''}). Check the dates before approving.`;
+
 interface CalcPreview {
   readonly contractId: string;
   readonly contractName: string;
@@ -380,6 +389,7 @@ export function CalculateDialog({
     ])
       void qc.invalidateQueries({ queryKey });
     const failed = out.reports.filter((r) => r.status === 'Failed').length + out.failed.length;
+    const empty = out.reports.filter((r) => r.status === 'Successful' && r.noActivity);
     const only = out.reports.length === 1 ? out.reports[0] : undefined;
     const view = only
       ? {
@@ -390,7 +400,15 @@ export function CalculateDialog({
           },
         }
       : undefined;
-    if (failed === 0)
+    if (failed === 0 && empty.length > 0)
+      toast.warning(
+        'Calculated with no activity',
+        only
+          ? `Bill ${only.billNumber} · ${moneyRail(only.totalPrice)}. ${noActivityText(only)}`
+          : `${empty.length} of ${out.reports.length} bills found no activity. Check the dates before approving.`,
+        { action: view, duration: 10_000 },
+      );
+    else if (failed === 0)
       toast.success(
         'Calculation complete',
         only
@@ -419,7 +437,9 @@ export function CalculateDialog({
             <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
               {results.map((r) => (
                 <li key={r.reportId} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                  {r.status === 'Successful' ? (
+                  {r.status === 'Successful' && r.noActivity ? (
+                    <AlertTriangle className="h-4 w-4 text-warning" aria-hidden />
+                  ) : r.status === 'Successful' ? (
                     <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
                   ) : (
                     <XCircle className="h-4 w-4 text-danger" aria-hidden />
@@ -432,6 +452,9 @@ export function CalculateDialog({
                         : (r.errorMessage ?? 'Calculation failed')}
                       {r.periodStart && r.periodEnd ? ` · ${dates.period(r.periodStart, r.periodEnd)}` : ''}
                     </div>
+                    {r.status === 'Successful' && r.noActivity ? (
+                      <div className="text-xs text-warning">{noActivityText(r)}</div>
+                    ) : null}
                     {r.replaced?.length ? (
                       <div className="text-xs text-warning">
                         Replaced draft bill {r.replaced.join(', ')} (now canceled)
@@ -581,8 +604,11 @@ export function CalculateDialog({
                       Replace the existing draft {drafts.length === 1 ? 'bill' : 'bills'}
                     </strong>
                     <br />
-                    The draft is recalculated in place: it keeps its bill number, and its lines and total are
-                    replaced with the new results, so the client is never billed twice.
+                    The draft is recalculated in place: it keeps its bill number, and its period, lines and
+                    total are replaced with the new results, so the client is never billed twice.
+                    {drafts.some((p) => p.conflicts.filter((c) => c.billStatus === 'Draft').length > 1)
+                      ? ' Where more than one draft overlaps, one keeps its number and the others are canceled.'
+                      : null}
                   </span>
                 </label>
               ) : null}

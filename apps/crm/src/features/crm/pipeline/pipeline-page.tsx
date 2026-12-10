@@ -4,14 +4,31 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ExternalLink, Gauge, Settings2 } from 'lucide-react';
 import { StatRow, StatTile } from '@kitstak/ui/dashboard';
-import { Button, EmptyState, buttonVariants, Select, Skeleton, ToggleGroup, cn, toast } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  buttonVariants,
+  Select,
+  Skeleton,
+  ToggleGroup,
+  cn,
+  toast,
+} from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
 import { PageFrame } from '@/features/shell/pages/page-frame';
 import { routes } from '@/features/shell/routes';
 import { PIPELINE_PERIODS, type PipelineDto, type PipelinePeriod } from '@/server/services/crm-contracts';
 import { usePipeline, useSavePipelineSettings, useCrmBoards } from '../api';
 import { CardSkeleton, CrmCard, ErrorBlock } from '../components/crm-ui';
-import { formatDay, formatExactMoney, formatMoney, formatPercent, noun, pipelineTiles, plural } from '../lib/format';
+import {
+  formatDay,
+  formatExactMoney,
+  formatMoney,
+  formatPercent,
+  noun,
+  pipelineTiles,
+  plural,
+} from '../lib/format';
 import { ForecastChart } from './forecast-chart';
 import { PipelineFunnel } from './funnel';
 import { AtRiskList, QuotaTable, VelocityStrip } from './pipeline-panels';
@@ -30,7 +47,9 @@ function usePipelineParams() {
   const search = useSearchParams();
   const pathname = usePathname() ?? '';
   const rawPeriod = search?.get('period');
-  const period = (PIPELINE_PERIODS as readonly string[]).includes(rawPeriod ?? '') ? (rawPeriod as PipelinePeriod) : 'this_quarter';
+  const period = (PIPELINE_PERIODS as readonly string[]).includes(rawPeriod ?? '')
+    ? (rawPeriod as PipelinePeriod)
+    : 'this_quarter';
   const params = {
     period,
     owner: search?.get('owner') ?? undefined,
@@ -64,12 +83,20 @@ export function PipelinePage() {
   const noDeals = boards.data && !boards.data.primary.deals;
 
   const ownerOptions = useMemo(
-    () => [{ value: 'all', label: 'All owners' }, ...(data?.owners ?? []).map((owner) => ({ value: owner.id, label: owner.name }))],
+    () => [
+      { value: 'all', label: 'All owners' },
+      ...(data?.owners ?? []).map((owner) => ({ value: owner.id, label: owner.name })),
+    ],
     [data?.owners],
   );
   // An owner id in the URL that is not on this board (stale link, removed member) falls back to
   // "All owners" instead of rendering a blank select.
-  const unknownOwner = Boolean(data && !pipeline.isPlaceholderData && params.owner && !data.owners.some((owner) => owner.id === params.owner));
+  const unknownOwner = Boolean(
+    data &&
+    !pipeline.isPlaceholderData &&
+    params.owner &&
+    !data.owners.some((owner) => owner.id === params.owner),
+  );
   const warnedOwner = useRef<string | null>(null);
   useEffect(() => {
     if (!unknownOwner || !params.owner || warnedOwner.current === params.owner) return;
@@ -96,7 +123,12 @@ export function PipelinePage() {
         Open board
       </Link>
       {data.canEdit ? (
-        <Button variant="secondary" leadingIcon={<Settings2 aria-hidden />} onClick={() => setSettingsTab('stages')} data-testid="crm-settings-open">
+        <Button
+          variant="secondary"
+          leadingIcon={<Settings2 aria-hidden />}
+          onClick={() => setSettingsTab('stages')}
+          data-testid="crm-settings-open"
+        >
           Settings
         </Button>
       ) : null}
@@ -104,12 +136,7 @@ export function PipelinePage() {
   ) : null;
 
   return (
-    <PageFrame
-      width="wide"
-      title="Pipeline"
-      icon={<Gauge aria-hidden />}
-      actions={actions}
-    >
+    <PageFrame width="wide" title="Pipeline" icon={<Gauge aria-hidden />} actions={actions}>
       <div className="flex flex-col gap-6" data-testid="crm-pipeline">
         <div className="flex flex-wrap items-center gap-3" role="toolbar" aria-label="Pipeline filters">
           <ToggleGroup
@@ -148,11 +175,20 @@ export function PipelinePage() {
             }
           />
         ) : pipeline.isError && !data ? (
-          <ErrorBlock error={pipeline.error} title="Couldn’t load the pipeline" onRetry={() => void pipeline.refetch()} />
+          <ErrorBlock
+            error={pipeline.error}
+            title="Couldn’t load the pipeline"
+            onRetry={() => void pipeline.refetch()}
+          />
         ) : !data ? (
           <PipelineSkeleton />
         ) : (
-          <PipelineBody data={data} orgSlug={org.slug} onOpenSettings={setSettingsTab} stale={pipeline.isPlaceholderData} />
+          <PipelineBody
+            data={data}
+            orgSlug={org.slug}
+            onOpenSettings={setSettingsTab}
+            stale={pipeline.isPlaceholderData}
+          />
         )}
       </div>
       {data ? (
@@ -191,7 +227,13 @@ function PipelineBody({
   const boardHref = routes.board(orgSlug, data.board.id);
   const tiles = pipelineTiles(summary, data.atRisk.length);
   return (
-    <div className={cn('flex flex-col gap-6 transition-opacity duration-[var(--duration-fast)]', stale && 'opacity-70')} aria-busy={stale || undefined}>
+    <div
+      className={cn(
+        'flex flex-col gap-6 transition-opacity duration-[var(--duration-fast)]',
+        stale && 'opacity-70',
+      )}
+      aria-busy={stale || undefined}
+    >
       {/*
         Each tile opens what it counts: deals and win rate the deals board, the forecast the stage
         funnel it is weighted by, won money the quota table, at risk the at risk list below.
@@ -228,14 +270,21 @@ function PipelineBody({
             />
           ) : null}
           {tiles.winRate ? (
-            <StatTile label="Win rate" href={boardHref} value={formatPercent(summary.winRate)} caption={`of ${summary.wonCount + summary.lostCount} closed`} />
+            <StatTile
+              label="Win rate"
+              href={boardHref}
+              value={formatPercent(summary.winRate)}
+              caption={`of ${summary.wonCount + summary.lostCount} closed`}
+            />
           ) : null}
           {tiles.average ? (
             <StatTile
               label="Avg won deal"
               href="#crm-quota-card"
               value={summary.avgDealSize !== null ? formatMoney(summary.avgDealSize, currency) : 'None'}
-              help={summary.avgDealSize !== null ? formatExactMoney(summary.avgDealSize, currency) : undefined}
+              help={
+                summary.avgDealSize !== null ? formatExactMoney(summary.avgDealSize, currency) : undefined
+              }
               caption="Closed won in period"
             />
           ) : null}
@@ -274,7 +323,12 @@ function PipelineBody({
         >
           <PipelineFunnel stages={data.funnel} currency={currency} term={term} />
         </CrmCard>
-        <CrmCard id="crm-forecast-card" className="xl:col-span-5" title="Forecast by close month" description="Next six months, independent of the period filter">
+        <CrmCard
+          id="crm-forecast-card"
+          className="xl:col-span-5"
+          title="Forecast by close month"
+          description="Next six months, independent of the period filter"
+        >
           <ForecastChart months={data.forecast} currency={currency} />
         </CrmCard>
       </div>
@@ -286,7 +340,12 @@ function PipelineBody({
           description="Won in period vs quota"
           aside={
             data.canEdit ? (
-              <Button variant="ghost" size="sm" onClick={() => onOpenSettings('quotas')} data-testid="crm-quota-edit">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenSettings('quotas')}
+                data-testid="crm-quota-edit"
+              >
                 Edit quotas
               </Button>
             ) : null

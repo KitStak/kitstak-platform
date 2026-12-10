@@ -66,7 +66,10 @@ export async function readOrEmpty<T>(db: RawSqlExecutor, query: ReturnType<typeo
 }
 
 /** True when this person is switched off. An id that is not an id is nobody, so not blocked. */
-export async function isSignInBlocked(db: RawSqlExecutor, userId: string | null | undefined): Promise<boolean> {
+export async function isSignInBlocked(
+  db: RawSqlExecutor,
+  userId: string | null | undefined,
+): Promise<boolean> {
   if (!userId || !UUID_SHAPE.test(userId)) return false;
   const rows = await readOrEmpty<{ blocked: number }>(
     db,
@@ -76,7 +79,10 @@ export async function isSignInBlocked(db: RawSqlExecutor, userId: string | null 
 }
 
 /** True when the account with this address is switched off. An address with no account is not. */
-export async function isSignInBlockedForEmail(db: RawSqlExecutor, email: string | null | undefined): Promise<boolean> {
+export async function isSignInBlockedForEmail(
+  db: RawSqlExecutor,
+  email: string | null | undefined,
+): Promise<boolean> {
   const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
   if (address === '') return false;
   const rows = await readOrEmpty<{ blocked: number }>(
@@ -139,18 +145,21 @@ function time(value: Date | string | null): number {
  * one they joined first. Never "the first by name": that sent an owner to an organization where
  * she is only a member (billing review round 4). Deactivated memberships never count.
  */
-export function pickDefaultOrg(memberships: readonly OrgMembershipFact[], lastOrgId: string | null | undefined): string | null {
+export function pickDefaultOrg(
+  memberships: readonly OrgMembershipFact[],
+  lastOrgId: string | null | undefined,
+): string | null {
   const active = memberships.filter((row) => !row.role.trim().toLowerCase().startsWith(DEACTIVATED_PREFIX));
   if (active.length === 0) return null;
   if (lastOrgId) {
     const last = active.find((row) => row.orgId === lastOrgId);
     if (last) return last.orgId;
   }
-  const byAge = [...active].sort((a, b) => time(a.joinedAt) - time(b.joinedAt) || a.orgName.localeCompare(b.orgName));
+  const byAge = [...active].sort(
+    (a, b) => time(a.joinedAt) - time(b.joinedAt) || a.orgName.localeCompare(b.orgName),
+  );
   const owned = byAge.find((row) =>
-    row.role
-      .split(',')
-      .some((part) => part.trim().toLowerCase() === 'owner'),
+    row.role.split(',').some((part) => part.trim().toLowerCase() === 'owner'),
   );
   return (owned ?? byAge[0])?.orgId ?? null;
 }
@@ -183,7 +192,12 @@ export async function rememberLastOrg(db: RawSqlExecutor, userId: string, orgId:
 /** The organization a new session of this person should start in, or null when they are in none. */
 export async function defaultOrgIdFor(db: RawSqlExecutor, userId: string): Promise<string | null> {
   if (!UUID_SHAPE.test(userId)) return null;
-  const memberships = rowsOf<{ org_id: string; role: string; name: string; created_at: Date | string | null }>(
+  const memberships = rowsOf<{
+    org_id: string;
+    role: string;
+    name: string;
+    created_at: Date | string | null;
+  }>(
     await db.execute(sql`
       SELECT m.organization_id AS org_id, m.role AS role, o.name AS name, m.created_at AS created_at
         FROM core.member m
@@ -194,7 +208,12 @@ export async function defaultOrgIdFor(db: RawSqlExecutor, userId: string): Promi
   if (memberships.length === 0) return null;
   const lastOrgId = await getLastOrgId(db, userId);
   return pickDefaultOrg(
-    memberships.map((row) => ({ orgId: row.org_id, role: row.role, orgName: row.name, joinedAt: row.created_at })),
+    memberships.map((row) => ({
+      orgId: row.org_id,
+      role: row.role,
+      orgName: row.name,
+      joinedAt: row.created_at,
+    })),
     lastOrgId,
   );
 }
@@ -203,7 +222,10 @@ export async function defaultOrgIdFor(db: RawSqlExecutor, userId: string): Promi
 
 function refusedSignIn(): APIError {
   // The one answer a failed sign in ever gives (auth review M5): it never says why.
-  return new APIError('UNAUTHORIZED', { code: INVALID_CREDENTIALS_CODE, message: INVALID_CREDENTIALS_MESSAGE });
+  return new APIError('UNAUTHORIZED', {
+    code: INVALID_CREDENTIALS_CODE,
+    message: INVALID_CREDENTIALS_MESSAGE,
+  });
 }
 
 type DatabaseHooks = NonNullable<BetterAuthOptions['databaseHooks']>;
@@ -264,7 +286,11 @@ const SEND_PATHS = new Set([
 /** The link based reset of Better Auth itself. No app sends such a link today; the rule is here for the day one does. */
 const LINK_RESET_PATHS = new Set(['/request-password-reset', '/forget-password']);
 /** Doors that take a code. A switched off address gets the answer a wrong code gets. */
-const CODE_PATHS = new Set(['/sign-in/email-otp', '/email-otp/reset-password', '/email-otp/check-verification-otp']);
+const CODE_PATHS = new Set([
+  '/sign-in/email-otp',
+  '/email-otp/reset-password',
+  '/email-otp/check-verification-otp',
+]);
 const PASSWORD_SIGN_IN_PATH = '/sign-in/email';
 
 const GUARDED = new Set<string>([...SEND_PATHS, ...LINK_RESET_PATHS, ...CODE_PATHS, PASSWORD_SIGN_IN_PATH]);
@@ -299,7 +325,10 @@ export function signInBlockPlugin(db: RawSqlExecutor): BetterAuthPlugin {
             }
             if (SEND_PATHS.has(path)) return ctx.json({ success: true });
             if (LINK_RESET_PATHS.has(path)) {
-              return ctx.json({ status: true, message: 'If this email exists in our system, check your email for the reset link' });
+              return ctx.json({
+                status: true,
+                message: 'If this email exists in our system, check your email for the reset link',
+              });
             }
             // A code door: the answer a wrong code gets.
             throw new APIError('BAD_REQUEST', { code: 'INVALID_OTP', message: 'Invalid OTP' });

@@ -12,7 +12,11 @@ const fields = {
   autoRollover: z.boolean().optional(),
 };
 
-const createSchema = z.object({ projectId: uuid, lengthDays: z.number().int().min(1).max(91).optional(), ...fields });
+const createSchema = z.object({
+  projectId: uuid,
+  lengthDays: z.number().int().min(1).max(91).optional(),
+  ...fields,
+});
 export async function createCycleAction(input: z.input<typeof createSchema>) {
   return runAction(createSchema, input, (data, ctx) => createCycle(ctx, data.projectId, data));
 }
@@ -34,5 +38,7 @@ export async function deleteCycleAction(input: z.input<typeof idSchema>) {
 
 const setSchema = z.object({ taskIds: z.array(uuid).min(1).max(500), cycleId: uuid.nullable() });
 export async function setTasksCycleAction(input: z.input<typeof setSchema>) {
-  return runAction(setSchema, input, (data, ctx) => setTasksCycle(ctx, data.taskIds, data.cycleId), { revalidate: false });
+  return runAction(setSchema, input, (data, ctx) => setTasksCycle(ctx, data.taskIds, data.cycleId), {
+    revalidate: false,
+  });
 }

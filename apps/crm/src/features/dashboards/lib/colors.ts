@@ -4,7 +4,12 @@ import { isLabelColor, type LabelColor } from '@/components/ui';
 /** Ordered fallback for series without a semantic color (people, boards, text values). */
 export const SERIES_CYCLE: readonly LabelColor[] = ['dark-blue', 'teal', 'indigo', 'brown', 'sky', 'gray'];
 
-export function seriesColor(color: string | undefined, index: number, overrides?: Readonly<Record<string, string>>, key?: string): LabelColor {
+export function seriesColor(
+  color: string | undefined,
+  index: number,
+  overrides?: Readonly<Record<string, string>>,
+  key?: string,
+): LabelColor {
   const override = key ? overrides?.[key] : undefined;
   if (isLabelColor(override)) return override;
   if (isLabelColor(color)) return color;

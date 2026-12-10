@@ -32,7 +32,11 @@ export function newTouched(): Touched {
   return { jobIds: new Set(), clientIds: new Set(), days: new Map() };
 }
 
-export function touchDay(touched: Touched, siteId: string | null | undefined, date: string | null | undefined): void {
+export function touchDay(
+  touched: Touched,
+  siteId: string | null | undefined,
+  date: string | null | undefined,
+): void {
   if (!siteId || !date) return;
   let set = touched.days.get(siteId);
   if (!set) touched.days.set(siteId, (set = new Set()));
@@ -45,13 +49,23 @@ export function touchJob(touched: Touched, jobId: string | null | undefined, cli
 }
 
 /** First days of the org's closed months. */
-export const closedMonths = scoped(async function closedMonths(executor: Executor, orgId: string): Promise<Set<string>> {
-  const found = await rows<{ m: string }>(executor, sql`select to_char(period_month, 'YYYY-MM-DD') as m from pulse.periods where org_id = ${orgId} and status = 'closed'`);
+export const closedMonths = scoped(async function closedMonths(
+  executor: Executor,
+  orgId: string,
+): Promise<Set<string>> {
+  const found = await rows<{ m: string }>(
+    executor,
+    sql`select to_char(period_month, 'YYYY-MM-DD') as m from pulse.periods where org_id = ${orgId} and status = 'closed'`,
+  );
   return new Set(found.map((row) => row.m));
 }, 1);
 
 /** Refuses a write dated in a closed month, in the words of SPEC 4.16. */
-export const assertOpen = scoped(async function assertOpen(executor: Executor, orgId: string, dates: readonly (string | null | undefined)[]): Promise<void> {
+export const assertOpen = scoped(async function assertOpen(
+  executor: Executor,
+  orgId: string,
+  dates: readonly (string | null | undefined)[],
+): Promise<void> {
   const months = [...new Set(dates.filter((date): date is string => Boolean(date)).map(monthStart))];
   if (months.length === 0) return;
   const closed = await closedMonths(executor, orgId);
@@ -70,7 +84,7 @@ function liveJob(alias: string, jobOptional = false): SQL {
 }
 
 /** SQL: the row aliased `alias` is dated in an open month. */
-function openMonth(alias: string, dateColumn: string): SQL {
+export function openMonth(alias: string, dateColumn: string): SQL {
   return sql.raw(
     `NOT EXISTS (SELECT 1 FROM pulse.periods pp WHERE pp.org_id = ${alias}.org_id AND pp.status = 'closed' AND pp.period_month = date_trunc('month', ${alias}.${dateColumn})::date)`,
   );
@@ -82,7 +96,11 @@ function openMonth(alias: string, dateColumn: string): SQL {
  * builds (`pmb:` refs) are priced by their own snapshot only (docs/programs/SPEC.md 2.3), so a
  * later job price change never moves them; Projects reprices those rows on open days instead.
  */
-export const restampProduction = scoped(async function restampProduction(executor: Executor, orgId: string, where: SQL): Promise<number> {
+export const restampProduction = scoped(async function restampProduction(
+  executor: Executor,
+  orgId: string,
+  where: SQL,
+): Promise<number> {
   const result = await executor.execute(sql`
     UPDATE pulse.production_entries p SET
       rate_cents = c.rate_cents, overtime_rate_cents = c.overtime_rate_cents, labor_cost_cents = c.labor,
@@ -94,10 +112,11 @@ export const restampProduction = scoped(async function restampProduction(executo
         round(src.hours * r.overhead_cents)::bigint AS overhead,
         (round((src.hours - src.overtime_hours) * r.wage_cents) + round(src.overtime_hours * r.wage_cents * r.mult))::bigint AS gross,
         (NOT r.found AND src.hours > 0) AS needs_rate,
-        CASE j.pricing_model
+        -- A job that earns from the warehouse bill gets no revenue from its own price (SPEC 4.8).
+        CASE WHEN j.revenue_source = 'wms_bill' THEN 0::bigint ELSE CASE j.pricing_model
           WHEN 'per_unit' THEN round(src.units_good * (CASE WHEN src.source = 'projects' AND src.source_ref LIKE 'pmb:%' THEN COALESCE(src.unit_price, 0) ELSE COALESCE(src.unit_price, pr.unit_price, 0) END) * 100)::bigint
           WHEN 'hourly' THEN round(src.hours * COALESCE(pr.bill_rate_cents, r.bill_rate_cents, 0))::bigint
-          ELSE src.base_revenue_cents END AS base_rev,
+          ELSE src.base_revenue_cents END END AS base_rev,
         CASE WHEN j.material_method = 'standard' THEN round((src.units_good + src.units_scrap) * COALESCE(src.material_cost_per_unit, pr.material_cost_per_unit, 0) * 100)::bigint ELSE 0 END AS std_mat,
         CASE WHEN j.material_method = 'standard' THEN round(src.units_scrap * COALESCE(src.material_cost_per_unit, pr.material_cost_per_unit, 0) * 100)::bigint ELSE 0 END AS std_scrap
       FROM pulse.production_entries src
@@ -113,7 +132,11 @@ export const restampProduction = scoped(async function restampProduction(executo
   return result.rowCount ?? 0;
 }, 1);
 
-export const restampIndirect = scoped(async function restampIndirect(executor: Executor, orgId: string, where: SQL): Promise<number> {
+export const restampIndirect = scoped(async function restampIndirect(
+  executor: Executor,
+  orgId: string,
+  where: SQL,
+): Promise<number> {
   const result = await executor.execute(sql`
     UPDATE pulse.indirect_entries p SET
       rate_cents = c.rate_cents, overtime_rate_cents = c.overtime_rate_cents, cost_cents = c.labor,
@@ -132,7 +155,11 @@ export const restampIndirect = scoped(async function restampIndirect(executor: E
   return result.rowCount ?? 0;
 }, 1);
 
-export const restampVas = scoped(async function restampVas(executor: Executor, orgId: string, where: SQL): Promise<number> {
+export const restampVas = scoped(async function restampVas(
+  executor: Executor,
+  orgId: string,
+  where: SQL,
+): Promise<number> {
   const result = await executor.execute(sql`
     UPDATE pulse.vas_entries p SET
       rate_cents = c.rate_cents, overtime_rate_cents = c.overtime_rate_cents, labor_cost_cents = c.labor,
@@ -152,7 +179,11 @@ export const restampVas = scoped(async function restampVas(executor: Executor, o
 }, 1);
 
 /** Who buys the parts, then the cost of what we buy (SPEC 4.6). */
-export const restampUsage = scoped(async function restampUsage(executor: Executor, orgId: string, where: SQL): Promise<number> {
+export const restampUsage = scoped(async function restampUsage(
+  executor: Executor,
+  orgId: string,
+  where: SQL,
+): Promise<number> {
   const result = await executor.execute(sql`
     UPDATE pulse.material_usage p SET
       resolved_supplied_by = c.owner,
@@ -178,15 +209,29 @@ export const restampUsage = scoped(async function restampUsage(executor: Executo
  * closed months are frozen and count as earlier stamps. Then rebuilds the true up of a completed job.
  * Does nothing for other pricing models.
  */
-export const restampFixedJob = scoped(async function restampFixedJob(executor: Executor, ctx: DomainContext, jobId: string): Promise<void> {
-  const [job] = await rows<{ pricing_model: string; status: string; completed_date: string | null; fixed_price_cents: string | null; client_id: string; site_id: string }>(
+export const restampFixedJob = scoped(async function restampFixedJob(
+  executor: Executor,
+  ctx: DomainContext,
+  jobId: string,
+): Promise<void> {
+  const [job] = await rows<{
+    pricing_model: string;
+    revenue_source: string;
+    status: string;
+    completed_date: string | null;
+    fixed_price_cents: string | null;
+    client_id: string;
+    site_id: string;
+  }>(
     executor,
-    sql`select pricing_model, status, to_char(completed_date, 'YYYY-MM-DD') as completed_date, fixed_price_cents, client_id, site_id
+    sql`select pricing_model, revenue_source, status, to_char(completed_date, 'YYYY-MM-DD') as completed_date, fixed_price_cents, client_id, site_id
           from pulse.jobs where org_id = ${ctx.orgId} and id = ${jobId}`,
   );
   if (!job) return;
   const trueUpRef = `fixed_true_up:${jobId}`;
-  if (job.pricing_model !== 'fixed') {
+  // A warehouse bill job earns nothing from a fixed price: no progress stamps (restampProduction
+  // sets them to 0 in open months) and no true up. Closed months keep what they had.
+  if (job.pricing_model !== 'fixed' || job.revenue_source === 'wms_bill') {
     await executor.execute(sql`
       DELETE FROM pulse.revenue_entries r WHERE r.org_id = ${ctx.orgId} AND r.source = 'system' AND r.source_ref = ${trueUpRef} AND ${openMonth('r', 'revenue_date')}`);
     return;
@@ -232,8 +277,16 @@ export const restampFixedJob = scoped(async function restampFixedJob(executor: E
 }, 1);
 
 /** Rebuilds `company_days` for one site and a day range from the stream tables (SPEC 4.5, 4.9). */
-export const refreshCompanyDays = scoped(async function refreshCompanyDays(executor: Executor, orgId: string, siteId: string, from: string, to: string): Promise<void> {
-  await executor.execute(sql`DELETE FROM pulse.company_days WHERE org_id = ${orgId} AND site_id = ${siteId} AND work_date BETWEEN ${from}::date AND ${to}::date`);
+export const refreshCompanyDays = scoped(async function refreshCompanyDays(
+  executor: Executor,
+  orgId: string,
+  siteId: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  await executor.execute(
+    sql`DELETE FROM pulse.company_days WHERE org_id = ${orgId} AND site_id = ${siteId} AND work_date BETWEEN ${from}::date AND ${to}::date`,
+  );
   await executor.execute(sql`
     WITH direct AS (
       SELECT work_date, sum(hours) AS h, sum(gross_pay_cents) AS g, sum(overhead_cents) AS o, sum(shared_cents) AS s
@@ -300,15 +353,30 @@ interface PoolMove {
  * Spreads one pool (one site, one period inside one month) over its takers and stamps
  * `shared_cents` (SPEC 4.5). Returns the rows whose share moved. Closed pools are skipped.
  */
-async function allocatePool(executor: Executor, orgId: string, siteId: string, start: string, end: string, settings: SettingsRow, closed: Set<string>): Promise<PoolMove[]> {
+async function allocatePool(
+  executor: Executor,
+  orgId: string,
+  siteId: string,
+  start: string,
+  end: string,
+  settings: SettingsRow,
+  closed: Set<string>,
+): Promise<PoolMove[]> {
   if (closed.has(monthStart(start))) return [];
   await executor.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:${siteId}:${start}`}))`);
   const range = sql`org_id = ${orgId} AND site_id = ${siteId} AND work_date BETWEEN ${start}::date AND ${end}::date`;
   const rule = settings.sharedCostRule;
   if (rule === 'none' || rule === 'percent_of_labor') {
-    const value = rule === 'none' ? sql`0::bigint` : sql`round(labor_cost_cents::numeric * ${settings.sharedPctBp} / 10000)::bigint`;
-    const takes = (alias: string, jobOptional: boolean) => sql`${sql.raw(alias)}.deleted_at IS NULL AND ${sql.raw(alias)}.hours > 0 AND ${liveJob(alias, jobOptional)}`;
-    const live = (alias: string, jobOptional: boolean) => (rule === 'none' ? sql`0::bigint` : sql`CASE WHEN ${takes(alias, jobOptional)} THEN ${value} ELSE 0::bigint END`);
+    const value =
+      rule === 'none'
+        ? sql`0::bigint`
+        : sql`round(labor_cost_cents::numeric * ${settings.sharedPctBp} / 10000)::bigint`;
+    const takes = (alias: string, jobOptional: boolean) =>
+      sql`${sql.raw(alias)}.deleted_at IS NULL AND ${sql.raw(alias)}.hours > 0 AND ${liveJob(alias, jobOptional)}`;
+    const live = (alias: string, jobOptional: boolean) =>
+      rule === 'none'
+        ? sql`0::bigint`
+        : sql`CASE WHEN ${takes(alias, jobOptional)} THEN ${value} ELSE 0::bigint END`;
     const moved: PoolMove[] = [];
     moved.push(
       ...(await rows<PoolMove>(
@@ -382,7 +450,12 @@ async function allocatePool(executor: Executor, orgId: string, siteId: string, s
 }
 
 /** Rebuilds `fact_days` for the given jobs, and for rows with no job of the given clients. */
-export const refreshFacts = scoped(async function refreshFacts(executor: Executor, orgId: string, jobIds: readonly string[], clientIds: readonly string[]): Promise<void> {
+export const refreshFacts = scoped(async function refreshFacts(
+  executor: Executor,
+  orgId: string,
+  jobIds: readonly string[],
+  clientIds: readonly string[],
+): Promise<void> {
   const insert = (where: SQL) => sql`
     INSERT INTO pulse.fact_days (org_id, work_date, site_id, client_id, job_id, job_type_id, vas_service_id, kind, amount_cents, units_good, units_scrap, hours)
     SELECT f.org_id, f.work_date, f.site_id, f.client_id, f.job_id, max(f.job_type_id::text)::uuid, f.vas_service_id, f.kind,
@@ -397,7 +470,9 @@ export const refreshFacts = scoped(async function refreshFacts(executor: Executo
   }
   if (clientIds.length > 0) {
     const ids = uuidArray(clientIds);
-    await executor.execute(sql`DELETE FROM pulse.fact_days WHERE org_id = ${orgId} AND job_id IS NULL AND client_id = ANY(${ids})`);
+    await executor.execute(
+      sql`DELETE FROM pulse.fact_days WHERE org_id = ${orgId} AND job_id IS NULL AND client_id = ANY(${ids})`,
+    );
     await executor.execute(insert(sql`f.job_id IS NULL AND f.client_id = ANY(${ids})`));
   }
 }, 1);
@@ -407,7 +482,12 @@ export const refreshFacts = scoped(async function refreshFacts(executor: Executo
  * `fact_days` and `job_stats` for everything that moved. When a save on one job moves another
  * job's share by $1.00 or more, that other job gets a `shared.moved` activity row.
  */
-export const finishWrite = scoped(async function finishWrite(executor: Executor, ctx: DomainContext, touched: Touched, options: { settings?: SettingsRow } = {}): Promise<void> {
+export const finishWrite = scoped(async function finishWrite(
+  executor: Executor,
+  ctx: DomainContext,
+  touched: Touched,
+  options: { settings?: SettingsRow } = {},
+): Promise<void> {
   const settings = options.settings ?? (await loadSettings(ctx.orgId, executor));
   const closed = await closedMonths(executor, ctx.orgId);
   const direct = new Set(touched.jobIds);
@@ -421,8 +501,17 @@ export const finishWrite = scoped(async function finishWrite(executor: Executor,
   const movedByJob = new Map<string, { before: bigint; after: bigint }>();
   const ordered = [...pools.values()].sort((a, b) => (a.siteId + a.start).localeCompare(b.siteId + b.start));
   for (const pool of ordered) {
-    if (settings.sharedCostRule === 'full') await refreshCompanyDays(executor, ctx.orgId, pool.siteId, pool.start, pool.end);
-    const moves = await allocatePool(executor, ctx.orgId, pool.siteId, pool.start, pool.end, settings, closed);
+    if (settings.sharedCostRule === 'full')
+      await refreshCompanyDays(executor, ctx.orgId, pool.siteId, pool.start, pool.end);
+    const moves = await allocatePool(
+      executor,
+      ctx.orgId,
+      pool.siteId,
+      pool.start,
+      pool.end,
+      settings,
+      closed,
+    );
     for (const move of moves) {
       touchJob(touched, move.job_id, move.client_id);
       if (!move.job_id) continue;
@@ -437,13 +526,28 @@ export const finishWrite = scoped(async function finishWrite(executor: Executor,
   await refreshFacts(executor, ctx.orgId, jobIds, [...touched.clientIds]);
   if (jobIds.length > 0) await recomputeJobs(executor, ctx, jobIds, { settings });
   const notes = [...movedByJob.entries()]
-    .filter(([jobId, move]) => direct.size > 0 && !direct.has(jobId) && (move.after - move.before >= BigInt(100) || move.before - move.after >= BigInt(100)))
-    .map(([jobId, move]) => ({ verb: 'shared.moved', entityType: 'job', entityId: jobId, jobId, before: { sharedCents: move.before }, after: { sharedCents: move.after } }));
+    .filter(
+      ([jobId, move]) =>
+        direct.size > 0 &&
+        !direct.has(jobId) &&
+        (move.after - move.before >= BigInt(100) || move.before - move.after >= BigInt(100)),
+    )
+    .map(([jobId, move]) => ({
+      verb: 'shared.moved',
+      entityType: 'job',
+      entityId: jobId,
+      jobId,
+      before: { sharedCents: move.before },
+      after: { sharedCents: move.after },
+    }));
   if (notes.length > 0) await logActivity(executor, { ...ctx, actorKind: 'system' }, notes);
 }, 1);
 
 /** Every (site, day) pool of the org that holds live direct or indirect rows in an open month. */
-async function allPoolDays(executor: Executor, orgId: string): Promise<{ site_id: string; work_date: string }[]> {
+async function allPoolDays(
+  executor: Executor,
+  orgId: string,
+): Promise<{ site_id: string; work_date: string }[]> {
   return rows<{ site_id: string; work_date: string }>(
     executor,
     sql`SELECT DISTINCT site_id, to_char(work_date, 'YYYY-MM-DD') AS work_date FROM (
@@ -459,21 +563,34 @@ async function allPoolDays(executor: Executor, orgId: string): Promise<{ site_id
  * Restamps every open month row of the org and rebuilds every rollup. Used when a setting that
  * feeds the math changes (default rate, shared cost rule, thresholds), by the seed and by tests.
  */
-export const recalcOrg = scoped(async function recalcOrg(executor: Executor, ctx: DomainContext, options: { restamp?: boolean } = {}): Promise<{ jobs: number }> {
+export const recalcOrg = scoped(async function recalcOrg(
+  executor: Executor,
+  ctx: DomainContext,
+  options: { restamp?: boolean } = {},
+): Promise<{ jobs: number }> {
   const settings = await loadSettings(ctx.orgId, executor);
   if (options.restamp !== false) {
     await restampProduction(executor, ctx.orgId, sql`true`);
     await restampIndirect(executor, ctx.orgId, sql`true`);
     await restampVas(executor, ctx.orgId, sql`true`);
     await restampUsage(executor, ctx.orgId, sql`true`);
-    const fixed = await rows<{ id: string }>(executor, sql`select id from pulse.jobs where org_id = ${ctx.orgId} and pricing_model = 'fixed' and deleted_at is null`);
+    const fixed = await rows<{ id: string }>(
+      executor,
+      sql`select id from pulse.jobs where org_id = ${ctx.orgId} and pricing_model = 'fixed' and deleted_at is null`,
+    );
     for (const job of fixed) await restampFixedJob(executor, ctx, job.id);
   }
   const touched = newTouched();
   for (const day of await allPoolDays(executor, ctx.orgId)) touchDay(touched, day.site_id, day.work_date);
-  const jobs = await rows<{ id: string }>(executor, sql`select id from pulse.jobs where org_id = ${ctx.orgId}`);
+  const jobs = await rows<{ id: string }>(
+    executor,
+    sql`select id from pulse.jobs where org_id = ${ctx.orgId}`,
+  );
   for (const job of jobs) touched.jobIds.add(job.id);
-  const clients = await rows<{ id: string }>(executor, sql`select id from pulse.clients where org_id = ${ctx.orgId}`);
+  const clients = await rows<{ id: string }>(
+    executor,
+    sql`select id from pulse.clients where org_id = ${ctx.orgId}`,
+  );
   for (const client of clients) touched.clientIds.add(client.id);
   await executor.execute(sql`DELETE FROM pulse.fact_days WHERE org_id = ${ctx.orgId}`);
   await finishWrite(executor, ctx, touched, { settings });

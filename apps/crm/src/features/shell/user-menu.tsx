@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { billingLink } from '@kitstak/billing/links';
 import {
+  Archive,
   Building2,
   CreditCard,
   Keyboard,
@@ -91,8 +92,12 @@ export function UserMenu() {
         <div className="flex items-center gap-3 px-2.5 pt-2 pb-3">
           <Avatar name={user.name} src={user.image} colorKey={user.id} size="lg" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-fg" title={user.name}>{user.name}</p>
-            <p className="truncate text-sm text-fg-muted" title={user.email} data-testid="account-email">{user.email}</p>
+            <p className="truncate font-semibold text-fg" title={user.name}>
+              {user.name}
+            </p>
+            <p className="truncate text-sm text-fg-muted" title={user.email} data-testid="account-email">
+              {user.email}
+            </p>
           </div>
         </div>
         <DropdownMenuItem
@@ -147,9 +152,7 @@ export function UserMenu() {
             <Building2 aria-hidden className="size-3.5 shrink-0" />
             <span className="truncate">{org.name}</span>
           </span>
-          <Badge>
-            {ROLE_LABEL[role] ?? role}
-          </Badge>
+          <Badge>{ROLE_LABEL[role] ?? role}</Badge>
         </DropdownMenuLabel>
         {canAdmin ? (
           <DropdownMenuItem
@@ -164,7 +167,9 @@ export function UserMenu() {
             icon={<CreditCard aria-hidden />}
             data-testid="user-menu-plan"
             onSelect={() =>
-              window.location.assign(billingLink(apps?.urls.portal ?? 'http://localhost:3300', { to: 'home' }, 'crm'))
+              window.location.assign(
+                billingLink(apps?.urls.portal ?? 'http://localhost:3300', { to: 'home' }, 'crm'),
+              )
             }
           >
             Plan and payment
@@ -178,6 +183,12 @@ export function UserMenu() {
             Members &amp; teams
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem
+          icon={<Archive aria-hidden />}
+          onSelect={() => router.push(routes.archive(org.slug))}
+        >
+          Archive
+        </DropdownMenuItem>
         <DropdownMenuItem icon={<Trash2 aria-hidden />} onSelect={() => router.push(routes.trash(org.slug))}>
           Trash
         </DropdownMenuItem>

@@ -4,7 +4,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 import { Page } from './page';
 
@@ -15,7 +21,16 @@ function headerClass(html: string): string {
 
 describe('Page frame', () => {
   const widths = ['default', 'narrow', 'full'] as const;
-  const html = Object.fromEntries(widths.map((width) => [width, renderToStaticMarkup(<Page title="Title" width={width}>body</Page>)]));
+  const html = Object.fromEntries(
+    widths.map((width) => [
+      width,
+      renderToStaticMarkup(
+        <Page title="Title" width={width}>
+          body
+        </Page>,
+      ),
+    ]),
+  );
 
   it('puts the header in the same frame for every width, so the title never jumps sideways', () => {
     expect(headerClass(html.default!)).toBe(headerClass(html.full!));

@@ -8,8 +8,12 @@ export function focusItemInView(itemId: string | null | undefined): boolean {
   const id = CSS.escape(itemId);
   const target =
     document.querySelector<HTMLElement>(`[data-card-id="${id}"]`) ??
-    document.querySelector<HTMLElement>(`[data-item-id="${id}"][tabindex], button[data-item-id="${id}"], a[data-item-id="${id}"]`) ??
-    document.querySelector<HTMLElement>(`[data-item-id="${id}"] [tabindex="0"], [data-item-id="${id}"] button`);
+    document.querySelector<HTMLElement>(
+      `[data-item-id="${id}"][tabindex], button[data-item-id="${id}"], a[data-item-id="${id}"]`,
+    ) ??
+    document.querySelector<HTMLElement>(
+      `[data-item-id="${id}"] [tabindex="0"], [data-item-id="${id}"] button`,
+    );
   if (!target) return false;
   target.focus({ preventScroll: false });
   return document.activeElement === target;

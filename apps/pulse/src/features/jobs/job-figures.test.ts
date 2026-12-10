@@ -18,8 +18,25 @@ const INPUT: ProjectionInput = {
   kind: 'one_time',
   pricingModel: 'per_unit',
   plannedUnits: 47000,
-  plan: { units: 47000, revenueCents: b(6110000), laborHours: 1097, laborCents: b(2468250), materialCents: b(1410000), otherCents: b(0), sharedCents: b(120000) },
-  actual: { unitsGood: 21069, hours: 765.5, revenueCents: b(2862700), laborCents: b(1722000), materialCents: b(1150000), otherCents: b(0), sharedCents: b(105719), uph: 27.523 },
+  plan: {
+    units: 47000,
+    revenueCents: b(6110000),
+    laborHours: 1097,
+    laborCents: b(2468250),
+    materialCents: b(1410000),
+    otherCents: b(0),
+    sharedCents: b(120000),
+  },
+  actual: {
+    unitsGood: 21069,
+    hours: 765.5,
+    revenueCents: b(2862700),
+    laborCents: b(1722000),
+    materialCents: b(1150000),
+    otherCents: b(0),
+    sharedCents: b(105719),
+    uph: 27.523,
+  },
   window: { days: 5, unitsGood: 5526, paceHours: '200.00', hours: '200.00', laborCostCents: b(450000) },
   evidenceDays: 12,
   targetPace: 46,
@@ -50,7 +67,8 @@ function build() {
     nextStepLabel: null,
     text: riskSentence(reason, { unitLabel: 'set' }),
   }));
-  const cost = INPUT.actual.laborCents + INPUT.actual.materialCents + INPUT.actual.otherCents + INPUT.actual.sharedCents;
+  const cost =
+    INPUT.actual.laborCents + INPUT.actual.materialCents + INPUT.actual.otherCents + INPUT.actual.sharedCents;
   const stats = {
     unitsGood: '21069.000',
     uph: '27.523',
@@ -78,8 +96,21 @@ describe('one job, one set of numbers', () => {
     const banner = reasons.find((reason) => reason.rule === 'L1')!.text;
     const home = formatMoney(stats.projectedProfitCents, { cents: false }).replace('-', '');
     const alert = liveJobAlert(
-      { params: { rule: 'L1', jobNumber: 'J-1012', jobName: 'Kit', unitLabel: 'set', reason: { lossCents: 1 } }, impactCents: b(-1) },
-      reasons.map((reason) => ({ rule: reason.rule, params: reason.params as Record<string, unknown>, impactCents: reason.impactCents })),
+      {
+        params: {
+          rule: 'L1',
+          jobNumber: 'J-1012',
+          jobName: 'Kit',
+          unitLabel: 'set',
+          reason: { lossCents: 1 },
+        },
+        impactCents: b(-1),
+      },
+      reasons.map((reason) => ({
+        rule: reason.rule,
+        params: reason.params as Record<string, unknown>,
+        impactCents: reason.impactCents,
+      })),
     );
     const alertBody = renderAlertWords('job_losing', alert.params, true).body;
     const alertStake = headlineMoney(alert.impactCents);
@@ -92,7 +123,9 @@ describe('one job, one set of numbers', () => {
 
   it('shows the same cost for one set by the finish, and names it as the finish figure', () => {
     const banner = reasons.find((reason) => reason.rule === 'L1')!.text;
-    expect(banner).toContain(`By the finish, each set costs ${formatMoney(figures.costPerUnitAtFinishCents!)}`);
+    expect(banner).toContain(
+      `By the finish, each set costs ${formatMoney(figures.costPerUnitAtFinishCents!)}`,
+    );
     // The card is the cost so far: a different number, and it is labeled so.
     expect(figures.costPerUnitSoFarCents).not.toBeNull();
   });
@@ -104,7 +137,9 @@ describe('one job, one set of numbers', () => {
     // Reason line: the last evidence days, and it says so.
     const paceReason = reasons.find((reason) => reason.rule === 'R4' || reason.rule === 'W3')!;
     expect(figures.paceRecent?.text).toBe('27.6');
-    expect(paceReason.text).toContain(`In the last 5 work days the crew made ${figures.paceRecent!.text} units per person per hour`);
+    expect(paceReason.text).toContain(
+      `In the last 5 work days the crew made ${figures.paceRecent!.text} units per person per hour`,
+    );
     // Slider: the pace for the rest of the job, at a 0.1 step, which keeps the same digits.
     const slider = Math.round(Number(stats.paceUph) / 0.1) * 0.1;
     expect(formatPace(slider)).toBe(formatPace(Number(stats.paceUph)));
@@ -120,19 +155,45 @@ describe('one job, one set of numbers', () => {
 
 describe('pace yardsticks', () => {
   it('names both yardsticks and explains when they disagree', () => {
-    const plan = { units: 30000, revenueCents: b(1800000), laborHours: 451.18, setupHours: 10, laborCents: b(1000000), materialCents: b(0), otherCents: b(0), sharedCents: b(0) };
+    const plan = {
+      units: 30000,
+      revenueCents: b(1800000),
+      laborHours: 451.18,
+      setupHours: 10,
+      laborCents: b(1000000),
+      materialCents: b(0),
+      otherCents: b(0),
+      sharedCents: b(0),
+    };
     const assumed = planPace(plan);
     expect(paceWords(assumed)).toBe('68');
-    const sticks = paceYardsticks({ uph: '45.706', targetPace: '44.000', planPace: assumed, planWord: 'quote' });
+    const sticks = paceYardsticks({
+      uph: '45.706',
+      targetPace: '44.000',
+      planPace: assumed,
+      planWord: 'quote',
+    });
     expect(sticks.againstTarget).toBe('against the target pace of 44');
     expect(sticks.againstPlan).toBe('against the 68 the quote assumed');
-    expect(sticks.conflict).toBe('The quote assumed 68 an hour. Your target pace is 44. The crew beats the target but not the quote.');
+    expect(sticks.conflict).toBe(
+      'The quote assumed 68 an hour. Your target pace is 44. The crew beats the target but not the quote.',
+    );
   });
   it('says nothing more when both agree', () => {
     expect(paceYardsticks({ uph: 50, targetPace: 44, planPace: 48, planWord: 'budget' }).conflict).toBeNull();
     expect(paceYardsticks({ uph: 40, targetPace: 44, planPace: 48, planWord: 'budget' }).conflict).toBeNull();
   });
   it('has no plan yardstick for a plan that only holds a price', () => {
-    expect(planPace({ units: 1000, revenueCents: b(125000), laborHours: 0, laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) })).toBeNull();
+    expect(
+      planPace({
+        units: 1000,
+        revenueCents: b(125000),
+        laborHours: 0,
+        laborCents: b(0),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      }),
+    ).toBeNull();
   });
 });

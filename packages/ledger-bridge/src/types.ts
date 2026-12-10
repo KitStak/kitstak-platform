@@ -8,7 +8,15 @@
  */
 
 /** Ledger roles, most to least powerful (SPEC 3.2). `none` means no access to Ledger. */
-export const LEDGER_ROLES = ['owner', 'admin', 'bookkeeper', 'approver', 'viewer', 'submitter', 'none'] as const;
+export const LEDGER_ROLES = [
+  'owner',
+  'admin',
+  'bookkeeper',
+  'approver',
+  'viewer',
+  'submitter',
+  'none',
+] as const;
 export type LedgerRole = (typeof LEDGER_ROLES)[number];
 
 export function isLedgerRole(value: unknown): value is LedgerRole {
@@ -67,7 +75,8 @@ export interface LedgerReader {
   readonly userId: string;
 }
 
-export type LedgerAvailability = { readonly available: true } | { readonly available: false; readonly reason: 'not_installed' | 'error' };
+export type LedgerAvailability =
+  { readonly available: true } | { readonly available: false; readonly reason: 'not_installed' | 'error' };
 
 /** The one list of status words, used by Ledger, CRM, Pulse and Portal (SPEC section 0). */
 export const LEDGER_STATUS_LABELS = {
@@ -84,3 +93,164 @@ export const LEDGER_STATUS_LABELS = {
   scheduled: 'Scheduled',
 } as const;
 export type LedgerStatus = keyof typeof LEDGER_STATUS_LABELS;
+
+/** A read that could not answer: Ledger is not here, the person has no Ledger role, or it failed. */
+export interface LedgerUnavailable {
+  readonly available: false;
+  readonly reason: 'not_installed' | 'no_access' | 'not_linked' | 'error';
+}
+
+/** One customer's money position (CRM Money tab, header line). */
+export interface CustomerBalance {
+  readonly available: true;
+  readonly coreCustomerId: string;
+  readonly moneyHidden: boolean;
+  /** Open invoices less open credit notes less money received and not yet applied. */
+  readonly balanceCents: string | null;
+  readonly pastDueCents: string | null;
+  readonly inDisputeCents: string | null;
+  readonly openCount: number;
+  readonly oldestOpen: {
+    readonly number: string;
+    readonly dueDate: string | null;
+    readonly daysPastDue: number;
+  } | null;
+  readonly promise: {
+    readonly date: string;
+    readonly amountCents: string | null;
+    readonly status: 'pending' | 'missed';
+  } | null;
+}
+
+export interface CustomerBalances {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly byCustomer: Readonly<Record<string, CustomerBalance>>;
+}
+
+export interface OpenInvoiceRow {
+  readonly id: string;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly dueDate: string | null;
+  readonly totalCents: string | null;
+  readonly balanceCents: string | null;
+  readonly status: 'sent' | 'partially_paid';
+  readonly daysPastDue: number;
+  /** Path inside Ledger; join with `ledgerUrls(base)` or the Ledger origin. */
+  readonly path: string;
+}
+
+export interface OpenInvoices {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly invoices: readonly OpenInvoiceRow[];
+}
+
+export interface InvoiceForSource {
+  readonly invoiceId: string;
+  readonly number: string | null;
+  readonly status: 'draft' | 'sent' | 'partially_paid' | 'paid' | 'void';
+  readonly issueDate: string;
+  readonly totalCents: string | null;
+  readonly moneyHidden: boolean;
+  readonly path: string;
+}
+
+/**
+ * What it cost to keep the doors open over a date range (Portal overhead answer, docs/integration/OVERHEAD.md 4):
+ * posted expense net (debit minus credit) on expense accounts in a company cost category, by entry date, sample
+ * entries left out; the same lines as `/reports/overhead`. `byCategory` lists every company category in order,
+ * zeros included. Amounts are null, and `moneyHidden` true, without `money:read`.
+ */
+export interface LedgerOverheadSummary {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly from: string;
+  readonly to: string;
+  readonly totalCents: number | null;
+  readonly byCategory: readonly { readonly category: string; readonly cents: number | null }[];
+  /** The Ledger report to open: `/reports/overhead`. */
+  readonly path: string;
+}
+
+/** Portal home tiles. AR fields follow `money:read`, AP fields follow `ap:read`. */
+export interface LedgerMoneyTiles {
+  readonly available: true;
+  readonly seesAr: boolean;
+  readonly seesAp: boolean;
+  readonly owedToYouCents: string | null;
+  readonly pastDueCents: string | null;
+  readonly pastDueCount: number | null;
+  readonly billsDueSoonCents: string | null;
+  readonly billsDueSoonCount: number | null;
+  readonly billsPastDueCents: string | null;
+  readonly billsPastDueCount: number | null;
+}
+
+export interface LedgerAttention {
+  readonly available: true;
+  readonly approvals: number;
+  readonly promisesMissed: number;
+  readonly syncProblems: number;
+  readonly total: number;
+}
+
+/**
+ * One customer with an invoice past due (CRM trigger "An account is past due by N days", SPEC 9.6).
+ * A system read for a scheduled scan: days and counts only, never an amount.
+ */
+export interface PastDueCustomer {
+  readonly coreCustomerId: string;
+  /** Days past due of the oldest open invoice. */
+  readonly daysPastDue: number;
+  readonly pastDueCount: number;
+}
+
+/** CRM account item id to core customer id, by Ledger's own pointer (`customersForCrmItems`). */
+export interface CrmItemCustomers {
+  readonly available: true;
+  readonly byItem: Readonly<Record<string, string>>;
+}
+
+export interface PastDueCustomers {
+  readonly available: true;
+  readonly customers: readonly PastDueCustomer[];
+}
+
+/** Counts behind the Portal guide steps (SPEC 10). */
+export interface LedgerSetupSignals {
+  readonly customers: number;
+  readonly sentInvoices: number;
+  readonly bills: number;
+  readonly bankImports: number;
+  readonly booksConnected: boolean;
+}
+
+/** One row of the Pulse feed (SPEC 9.4): revenue from invoice lines, cost from bill, expense and posted payroll lines. */
+export interface PulseFeedRow {
+  readonly kind: 'revenue' | 'cost';
+  /** `ledger:line:<id>` for a document line, `ledger:journal-line:<id>` for a payroll journal line; stable for the life of the line. */
+  readonly ref: string;
+  readonly jobId: string | null;
+  readonly clientCustomerId: string | null;
+  readonly entryDate: string;
+  readonly amountCents: string;
+  /** Pulse cost category for cost rows; null for revenue. */
+  readonly category: string | null;
+  /** `job`, `client`, or `company` (a cost line with no tag on a company category account). */
+  readonly scope: 'job' | 'client' | 'company';
+  readonly label: string;
+  /** WMS operation type of a line that came from a WMS bill, so Pulse's warehouse rule still applies. */
+  readonly serviceLabel: string | null;
+  readonly documentNumber: string | null;
+}
+
+export const LEDGER_EVENT_KINDS = [
+  'wms_bill_sent',
+  'wms_bill_changed',
+  'crew_hours_approved',
+  'pulse_month_changed',
+  'pm_program_changed',
+] as const;
+export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];

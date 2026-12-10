@@ -7,13 +7,20 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { Count, DashSection } from '@kitstak/ui/dashboard';
 import { Avatar, Skeleton, cn } from '@/components/ui';
-import { useBoardTemplates, useBoards, useFavorites, useHydrated, useNotifications, useUnreadCount } from '@/lib/hooks';
+import {
+  useBoardTemplates,
+  useBoards,
+  useFavorites,
+  useHydrated,
+  useNotifications,
+  useUnreadCount,
+} from '@/lib/hooks';
 import { describeNotification, notificationHref } from '@/features/notifications/describe';
 import { EntityIcon } from '@/features/shell/entity-icon';
 import { useCan, useOrg } from '@/features/shell/org-context';
 import { entityHref, routes } from '@/features/shell/routes';
 import { useShellStore } from '@/features/shell/store';
-import { formatRelativeTime, unusedTemplates } from './format';
+import { formatRelativeTime, homeTemplateOffers } from './format';
 
 /** Template center deep link (handled by WizardDeepLink in the app shell). */
 const templateCenterHref = routes.templates;
@@ -21,19 +28,23 @@ const templateCenterHref = routes.templates;
 const INBOX_PREVIEW = 4;
 const TEMPLATE_LIMIT = 4;
 
-/** Templates for boards this org does not have yet. */
+/** Templates for an org with no boards yet (none once a board exists). */
 function useTemplateOffers() {
   const templates = useBoardTemplates();
   const boards = useBoards();
   const list = useMemo(
-    () => unusedTemplates(templates.data ?? [], boards.data ?? []).slice(0, TEMPLATE_LIMIT),
+    () => homeTemplateOffers(templates.data ?? [], boards.data ?? []).slice(0, TEMPLATE_LIMIT),
     [boards.data, templates.data],
   );
   return { list, isPending: templates.isPending || boards.isPending };
 }
 
 /** Which rail cards have something to list. Every card is kept while its data loads. */
-export function useRailCards(): { readonly inbox: boolean; readonly favorites: boolean; readonly templates: boolean } {
+export function useRailCards(): {
+  readonly inbox: boolean;
+  readonly favorites: boolean;
+  readonly templates: boolean;
+} {
   const { org } = useOrg();
   const hydrated = useHydrated();
   const notifications = useNotifications('all');
@@ -98,9 +109,16 @@ export function InboxPreview() {
                   aria-label={description.label}
                   className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
-                  <Avatar name={description.actorName} src={entry.actor?.image} colorKey={entry.actor?.id} size="sm" />
+                  <Avatar
+                    name={description.actorName}
+                    src={entry.actor?.image}
+                    colorKey={entry.actor?.id}
+                    size="sm"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={cn('line-clamp-2 text-sm', entry.readAt ? 'text-fg-secondary' : 'text-fg')}>
+                    <span
+                      className={cn('line-clamp-2 text-sm', entry.readAt ? 'text-fg-secondary' : 'text-fg')}
+                    >
                       {description.segments.map((segment, index) =>
                         segment.strong ? (
                           <strong key={index} className="font-semibold">
@@ -130,7 +148,9 @@ export function FavoritesCard() {
   const { org } = useOrg();
   const favorites = useFavorites();
   const hydrated = useHydrated();
-  const list = (favorites.data ?? []).filter((favorite) => entityHref(org.slug, favorite.entityType, favorite.entityId));
+  const list = (favorites.data ?? []).filter((favorite) =>
+    entityHref(org.slug, favorite.entityType, favorite.entityId),
+  );
   return (
     <DashSection title="Favorites" flush>
       {!hydrated || favorites.isPending ? (
@@ -143,7 +163,10 @@ export function FavoritesCard() {
                 href={entityHref(org.slug, favorite.entityType, favorite.entityId) ?? '#'}
                 className="flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-base text-fg transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
               >
-                <EntityIcon type={favorite.entityType === 'dashboard' ? 'dashboard' : 'board'} boardKind={favorite.boardKind} />
+                <EntityIcon
+                  type={favorite.entityType === 'dashboard' ? 'dashboard' : 'board'}
+                  boardKind={favorite.boardKind}
+                />
                 <span className="truncate">{favorite.name}</span>
               </Link>
             </li>
@@ -160,7 +183,11 @@ export function TemplatesRail({ workspaceId }: { readonly workspaceId: string | 
   const hydrated = useHydrated();
   const requestCreate = useShellStore((state) => state.requestCreate);
   return (
-    <DashSection title="Start from a template" action={{ label: 'All templates', href: templateCenterHref(org.slug) }} flush>
+    <DashSection
+      title="Start from a template"
+      action={{ label: 'All templates', href: templateCenterHref(org.slug) }}
+      flush
+    >
       {!hydrated || isPending ? (
         <RowSkeletons rows={3} />
       ) : (
@@ -173,9 +200,16 @@ export function TemplatesRail({ workspaceId }: { readonly workspaceId: string | 
                 href={templateCenterHref(org.slug, template.id)}
                 data-testid="home-template"
                 onClick={(event) => {
-                  if (!workspaceId || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                  if (!workspaceId || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+                    return;
                   event.preventDefault();
-                  requestCreate({ kind: 'board', workspaceId, mode: 'templates', templateId: template.id, name: template.name });
+                  requestCreate({
+                    kind: 'board',
+                    workspaceId,
+                    mode: 'templates',
+                    templateId: template.id,
+                    name: template.name,
+                  });
                 }}
                 className="group flex h-full w-full items-start gap-3 rounded-lg border border-border-subtle bg-panel p-3 text-left transition-[border-color,background-color] duration-[var(--duration-fast)] hover:border-border-strong hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
@@ -183,7 +217,9 @@ export function TemplatesRail({ workspaceId }: { readonly workspaceId: string | 
                   <EntityIcon type="board" boardKind={template.kind} />
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-semibold text-fg underline-offset-2 group-hover:underline">{template.name}</span>
+                  <span className="truncate text-sm font-semibold text-fg underline-offset-2 group-hover:underline">
+                    {template.name}
+                  </span>
                   <span className="line-clamp-2 text-xs text-fg-muted">{template.description}</span>
                 </span>
               </Link>

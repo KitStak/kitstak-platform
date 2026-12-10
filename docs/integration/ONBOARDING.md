@@ -14,7 +14,7 @@ ready**. Live detection always beats a stale skip row.
   title (NO strikethrough), green check chip, right-aligned label `Done · detected`
   (plain `Done` for non-auto steps).
 - `skipped`: explicit org-level choice. UI: strikethrough title (strikethrough means
-  *skipped*, never *done*), dashed chip, `Undo skip` ghost action.
+  _skipped_, never _done_), dashed chip, `Undo skip` ghost action.
 - `locked`: a prerequisite is neither done NOR skipped (skipping a prerequisite
   **unlocks** its dependents; the destination screens carry their own empty states).
   UI: lock chip + `Unlocks after <prerequisite title>`.
@@ -46,6 +46,13 @@ Visibility rule: `visible = !dismissed && (!allDone || seenRow)`. An install/org
 already fully set up before this feature shipped never sees the guide or a surprise
 celebration.
 
+**WMS live warehouse:** once an order has shipped, the warehouse is past setup, so the WMS
+hides the finished guide and its "Your warehouse is ready" line:
+`visible = !dismissed && (!allDone || (seenRow && !shipped))`. Open steps still show.
+Help > Setup guide opens `/dashboard?guide=open`, which shows the guide whatever `visible` says:
+a complete guide as the finished checklist ("All set", every step ticked, a close button). For
+admins it also restores a dismissed, unfinished guide.
+
 **Portal exception:** the Portal's guide lives only in Organization settings
 (`/settings/organization#setup`), where it always shows, with no dismiss control and no
 confetti. The Portal home page (the app launcher) carries no setup card, so the Portal no
@@ -56,49 +63,49 @@ admins to that settings section when they finish. CRM and WMS keep the rule abov
 
 Portal is the contract; CRM/WMS echo it exactly where steps correspond:
 
-| key | title |
-| --- | --- |
-| profile | Tell us about your business |
-| invite_team | Invite your team |
-| crm_workspace | Create your CRM workspace |
-| crm_first_deal | Add your first deal |
-| wms_warehouse | Create your warehouse |
-| wms_locations (wms only) | Add storage locations |
-| wms_client (wms only) | Add your first client |
-| wms_catalog | Build your product catalog |
-| wms_first_order | Create your first order |
-| projects_first_project | Start your first project |
-| projects_assign_task | Give someone a task |
-| projects_connect | Connect work to a deal or order |
-| pulse_labor_rate | Set your labor cost per hour |
-| pulse_first_job | Add your first job |
-| pulse_first_entry | Log a day of work |
-| pulse_connect | Link a job to a deal or work order |
-| billing_plan (portal only) | Pick your plan |
+| key                        | title                              |
+| -------------------------- | ---------------------------------- |
+| profile                    | Tell us about your business        |
+| invite_team                | Invite your team                   |
+| crm_workspace              | Create your CRM workspace          |
+| crm_first_deal             | Add your first deal                |
+| wms_warehouse              | Create your warehouse              |
+| wms_locations (wms only)   | Add storage locations              |
+| wms_client (wms only)      | Add your first client              |
+| wms_catalog                | Build your product catalog         |
+| wms_first_order            | Create your first order            |
+| projects_first_project     | Start your first project           |
+| projects_assign_task       | Give someone a task                |
+| projects_connect           | Connect work to a deal or order    |
+| pulse_labor_rate           | Set your labor cost per hour       |
+| pulse_first_job            | Add your first job                 |
+| pulse_first_entry          | Log a day of work                  |
+| pulse_connect              | Link a job to a deal or work order |
+| billing_plan (portal only) | Pick your plan                     |
 
 The portal's WMS rows are a 3-step rollup of the WMS panel's 5. Projects and Pulse steps
 appear only when the org is licensed for that module, and always after the CRM and WMS
 steps. A skip of a `projects_*` or `pulse_*` step is stored under scope `portal` (the
 `core.onboarding_progress.scope` CHECK is still `portal | crm | wms`).
 
-| step | requires | Portal deep link (carries `?setup=<key>`) |
-| --- | --- | --- |
-| pulse_labor_rate | none | Pulse `/labor?tab=rates` |
-| pulse_first_job | none | Pulse `/jobs/new` |
-| pulse_first_entry | pulse_first_job | Pulse `/log` |
-| pulse_connect | pulse_first_job | Pulse `/jobs` |
+| step              | requires        | Portal deep link (carries `?setup=<key>`) |
+| ----------------- | --------------- | ----------------------------------------- |
+| pulse_labor_rate  | none            | Pulse `/labor?tab=rates`                  |
+| pulse_first_job   | none            | Pulse `/jobs/new`                         |
+| pulse_first_entry | pulse_first_job | Pulse `/log`                              |
+| pulse_connect     | pulse_first_job | Pulse `/jobs`                             |
 
 ## The plan step (`billing_plan`, portal only)
 
 Added with signup and billing (docs/billing/SPEC.md section 5.7). It is always the last step of
 the Portal guide, whatever the app order.
 
-| Billing state | Step status | Text | Button |
-| --- | --- | --- | --- |
-| Free trial running, no card | ready | Add a card any time before Dec 7. No charge until then. | Pick a plan |
-| Free trial over, nothing paid | ready | Your free trial has ended. Pick a plan to keep working. | Pick a plan |
-| A card is on file, or the plan is paid | done | Your plan is set. | none |
-| On a manual grant only, or no trial was ever started | not shown | | |
+| Billing state                                        | Step status | Text                                                    | Button      |
+| ---------------------------------------------------- | ----------- | ------------------------------------------------------- | ----------- |
+| Free trial running, no card                          | ready       | Add a card any time before Dec 7. No charge until then. | Pick a plan |
+| Free trial over, nothing paid                        | ready       | Your free trial has ended. Pick a plan to keep working. | Pick a plan |
+| A card is on file, or the plan is paid               | done        | Your plan is set.                                       | none        |
+| On a manual grant only, or no trial was ever started | not shown   |                                                         |             |
 
 - The button goes to the Portal picker, `/billing/plan`.
 - The state comes from the plan state in `@kitstak/billing` (`getPlanState`). Nothing is stored for

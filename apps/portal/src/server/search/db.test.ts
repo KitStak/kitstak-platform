@@ -21,7 +21,9 @@ function fakeDb() {
 }
 
 const ctx = { query: 'mahco', db: 'the pool' } as unknown as SearchContext;
-const rows: SearchResult[] = [{ id: '1', app: 'pulse', kind: 'customer', title: 'Mahco', subtitle: null, href: 'https://pulse.test/1' }];
+const rows: SearchResult[] = [
+  { id: '1', app: 'pulse', kind: 'customer', title: 'Mahco', subtitle: null, href: 'https://pulse.test/1' },
+];
 
 describe('timeLimited', () => {
   test('sets the time limit before the app reads anything', async () => {
@@ -33,7 +35,9 @@ describe('timeLimited', () => {
 
     await timeLimited(db, source)(ctx);
 
-    expect(JSON.stringify(statements[0])).toContain(`set local statement_timeout = ${SEARCH_STATEMENT_TIMEOUT_MS}`);
+    expect(JSON.stringify(statements[0])).toContain(
+      `set local statement_timeout = ${SEARCH_STATEMENT_TIMEOUT_MS}`,
+    );
     expect(source).toHaveBeenCalledOnce();
   });
 
@@ -74,7 +78,9 @@ describe('timeLimited', () => {
         return statement;
       }),
     };
-    const db = { transaction: async (run: (t: typeof tx) => Promise<unknown>) => run(tx) } as unknown as KitstakPgDatabase;
+    const db = {
+      transaction: async (run: (t: typeof tx) => Promise<unknown>) => run(tx),
+    } as unknown as KitstakPgDatabase;
     const source: SearchSource = async (c) => {
       const answers = await Promise.all(['a', 'b', 'c'].map((name) => c.db.execute(name as never)));
       expect(answers).toEqual(['a', 'b', 'c']);
@@ -94,7 +100,9 @@ describe('timeLimited', () => {
         return statement;
       }),
     };
-    const db = { transaction: async (run: (t: typeof tx) => Promise<unknown>) => run(tx) } as unknown as KitstakPgDatabase;
+    const db = {
+      transaction: async (run: (t: typeof tx) => Promise<unknown>) => run(tx),
+    } as unknown as KitstakPgDatabase;
     const source: SearchSource = async (c) => {
       const settled = await Promise.allSettled(['bad', 'good'].map((name) => c.db.execute(name as never)));
       expect(settled.map((s) => s.status)).toEqual(['rejected', 'fulfilled']);

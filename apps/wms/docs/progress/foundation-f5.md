@@ -19,6 +19,7 @@ Plan: `docs/BUILD_PLAN.md` § F5 (lines 1771-1899) + invariants 0.4. Status: **c
 - [x] verification: tsc clean on owned paths, eslint clean, vitest green for owned tests
 
 ## Handoff notes
+
 - Import: `import { ledger, stateMachines, orders, allocation, jobs, tasks, shipping, ... } from "@/server/domain"`. Every engine is `(tx, ctx, input)`; `ctx = { userId, source, scope? }` — pass `{ ...ctx.actor, scope: ctx.auth.scope }` from defineRoute to get 404-on-cross-scope.
 - **Ledger balance convention** (F8 `db:verify`): bucket on-hand = Σ uom_qty where `to_inventory_id` = bucket − Σ where `from_inventory_id` = bucket. Adjust/Count rows use `to` + signed qty; Allocation rows have from = to (net 0). `ledger.reconcileLedger(db)` implements every 0.4 #6 check — scripts/verify-ledger.ts can just call it and print issues.
 - **Allocation model**: allocation does not move stock; `inventory.allocated` = Σ active `inventory_allocations` (Allocated/Picked/Sorted/Packed/Loaded). Allocations travel with stock on pick/pack/sort/load (split when partial). Shipped allocations get status `Shipped`.

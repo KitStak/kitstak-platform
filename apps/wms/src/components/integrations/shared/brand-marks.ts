@@ -1,6 +1,6 @@
 /**
  * Distinct brand tiles for the integration hubs and grid cells. KitStaks draws these itself in each
- * brand's colour; no third-party trademark artwork ships (catalog policy in `lib/channel-catalog`).
+ * brand's colour, used where no official artwork has been supplied (see `BRAND_LOGOS` below).
  * Each tile has its own shape, so two brands never read the same at a glance (WooCommerce vs Walmart,
  * Amazon vs Amazon FBA). Unknown keys fall back to the catalog monogram.
  */
@@ -90,9 +90,12 @@ const BRAND_MARKS: Readonly<Record<string, string>> = {
     '#0B3D5C',
     `<path d="M10 28h28l-5 6H15z" stroke="none"/><path d="M16 26V16h10l6 10" fill="none" stroke-width="2.4" stroke-linejoin="round"/>`,
   ),
+  // Custom Carrier is KitStak's own (no third-party brand), so it wears the KitStak colours: a red
+  // cargo box and navy cab on the brand cream, which reads on both light and dark pages.
   'carrier:custom-carrier': tile(
-    '#475467',
-    `<path d="M9 18h18v12H9zM27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.6" stroke="none"/><circle cx="32" cy="32" r="2.6" stroke="none"/>`,
+    '#F4F1E9',
+    `<path d="M8 17h19v13H8z" fill="#C8102E" stroke="none"/><path d="M27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.8" stroke="none"/><circle cx="32" cy="32" r="2.8" stroke="none"/>`,
+    '#0A1628',
   ),
   'carrier:ehub': tile(
     '#00A0DF',
@@ -127,3 +130,53 @@ export function brandMarkSvg(kind: 'channel' | 'carrier', key: string, fallback:
 
 /** Keys with a dedicated tile (used by the unit test that keeps every catalog entry distinct). */
 export const BRAND_MARK_KEYS: readonly string[] = Object.keys(BRAND_MARKS);
+
+/**
+ * Official brand artwork under `public/logos/` (supplied by KitStak). Where present it takes
+ * the place of the drawn tile. `bleed` logos are already a full square tile; the rest are marks on a
+ * transparent background that sit on a white tile.
+ */
+const BRAND_LOGOS: Readonly<Record<string, { readonly src: string; readonly bleed?: boolean }>> = {
+  'channel:shopify': { src: '/logos/channels/shopify.svg' },
+  'channel:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+  'channel:amazon': { src: '/logos/channels/amazon.svg' },
+  'channel:amazon-fba': { src: '/logos/channels/amazon-fba.svg' },
+  'channel:woocommerce': { src: '/logos/channels/woocommerce.svg' },
+  'channel:tiktok': { src: '/logos/channels/tiktok.svg' },
+  'channel:magento': { src: '/logos/channels/magento.svg' },
+  'channel:walmart': { src: '/logos/channels/walmart.svg' },
+  'channel:loop-returns': { src: '/logos/channels/loop-returns.png', bleed: true },
+  'channel:quickbooks-online': { src: '/logos/channels/quickbooks-online.svg' },
+  'channel:cartrover': { src: '/logos/channels/cartrover.png' },
+  'channel:squarespace': { src: '/logos/channels/squarespace.svg' },
+  'channel:ebay': { src: '/logos/channels/ebay.svg' },
+  'channel:bigcommerce': { src: '/logos/channels/bigcommerce.svg' },
+  'channel:etsy': { src: '/logos/channels/etsy.svg' },
+  'carrier:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+  'carrier:ups': { src: '/logos/carriers/ups.svg' },
+  'carrier:fedex': { src: '/logos/carriers/fedex.svg' },
+  'carrier:stamps-com': { src: '/logos/carriers/stamps-com.svg', bleed: true },
+  'carrier:easypost': { src: '/logos/carriers/easypost.svg' },
+  'carrier:techship': { src: '/logos/carriers/techship.png' },
+  'carrier:ehub': { src: '/logos/carriers/ehub.png', bleed: true },
+  'carrier:shipium': { src: '/logos/carriers/shipium.png', bleed: true },
+  'carrier:eshipper': { src: '/logos/carriers/eshipper.svg' },
+  'carrier:buku': { src: '/logos/carriers/buku.png' },
+  'carrier:shippo': { src: '/logos/carriers/shippo.png' },
+  'carrier:idrive-logistics': { src: '/logos/carriers/idrive-logistics.png', bleed: true },
+  // KitStak Sandbox (the built-in test carrier, and sandbox stores in channel grids): the KitStak mark.
+  'carrier:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
+  'channel:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
+};
+
+/** Official logo asset for a catalog entry, or null when only the drawn tile exists. */
+export function brandLogoAsset(
+  kind: 'channel' | 'carrier',
+  key: string,
+): { readonly src: string; readonly bleed: boolean } | null {
+  const hit = BRAND_LOGOS[`${kind}:${key}`];
+  return hit ? { src: hit.src, bleed: hit.bleed === true } : null;
+}
+
+/** Keys with official artwork (the unit test checks each file exists under `public/`). */
+export const BRAND_LOGO_KEYS: readonly string[] = Object.keys(BRAND_LOGOS);

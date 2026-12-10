@@ -6,8 +6,10 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { verifyAddress } from '../address-verification';
+import { effectiveWeightOz, kitComponentWeights } from '../kit-weight';
 import { recordCreate, recordLine, recordLineCreate, recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import type { OrderLineRow, OrderRow } from '../facts';
 import { AppError } from '@/server/api/errors';
 import { next, peek } from '../sequences';
@@ -80,6 +82,7 @@ function lineValues(
 function totals(
   lines: readonly OrderLineInput[],
   products: ReadonlyMap<string, ProductRow>,
+  kitOz: ReadonlyMap<string, number> = new Map(),
 ): { totalQuantity: number; totalWeightOz: number; salesPrice: number } {
   let totalQuantity = 0;
   let totalWeightOz = 0;
@@ -87,7 +90,8 @@ function totals(
   for (const l of lines) {
     const p = products.get(l.productId);
     totalQuantity += l.quantity;
-    totalWeightOz += (p?.weightOz ?? 0) * l.quantity;
+    // A kit without its own weight weighs what its components weigh (F-52).
+    totalWeightOz += effectiveWeightOz(p, kitOz) * l.quantity;
     salesPrice += (l.unitPrice ?? p?.price ?? 0) * l.quantity;
   }
   return {
@@ -191,7 +195,7 @@ export async function createOrder(
         status: 'Open',
         orderDate: orderDate ?? new Date().toISOString(),
         customFields: customFields ?? {},
-        ...totals(lines, products),
+        ...totals(lines, products, await kitComponentWeights(tx, products.values())),
         shipAddress: check?.normalized.line1 ?? input.shipAddress,
         shipAddress2: check ? null : (input.shipAddress2 ?? null),
         shipState: check?.normalized.state ?? input.shipState,
@@ -244,12 +248,23 @@ async function replaceLines(
   tx: Tx,
   ctx: DomainCtx,
   order: OrderRow,
-  lines: NonNullable<ReturnType<typeof updateOrderSchema.parse>['lines']>,
+  submitted: NonNullable<ReturnType<typeof updateOrderSchema.parse>['lines']>,
 ): Promise<ReturnType<typeof totals>> {
-  const existing = await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
-  if (existing.some((l) => l.allocatedQuantity > 0 || l.pickedQuantity > 0)) {
+  let lines = submitted;
+  const current = await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
+  if (current.some((l) => l.allocatedQuantity > 0 || l.pickedQuantity > 0)) {
     throw new DomainError('INVALID_STATE', 'Deallocate the order before changing its lines.');
   }
+  // Component lines exploded from a Kit to Order line are rebuilt at the next allocation (F-01).
+  const children = current.filter((l) => l.kitParentLineId);
+  if (children.length > 0) {
+    const ids = children.map((l) => l.id);
+    await tx.delete(schema.orderLineShortages).where(inArray(schema.orderLineShortages.orderLineId, ids));
+    await tx.delete(schema.orderLines).where(inArray(schema.orderLines.id, ids));
+    const dropped = new Set(ids);
+    lines = lines.filter((l) => !l.id || !dropped.has(l.id));
+  }
+  const existing = current.filter((l) => !l.kitParentLineId);
   const products = await loadProducts(tx, order.clientId, [...lines, ...existing]);
   const keep = new Set(lines.flatMap((l) => (l.id ? [l.id] : [])));
   const byId = new Map(existing.map((l) => [l.id, l]));
@@ -291,7 +306,7 @@ async function replaceLines(
       await log(row, 0, line.quantity);
     }
   }
-  return totals(lines, products);
+  return totals(lines, products, await kitComponentWeights(tx, products.values()));
 }
 
 export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput): Promise<OrderRow> {
@@ -312,8 +327,29 @@ export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput)
   if (input.lines && !LINE_EDITABLE.includes(order.status)) {
     throw new DomainError('INVALID_STATE', `Lines can't be changed on an order in ${order.status} status.`);
   }
-  const lineTotals = input.lines ? await replaceLines(tx, ctx, order, input.lines) : null;
   const merged = { ...order, ...patch };
+  // F-06: a customer pickup never carries a carrier label (it would land on the End of Day manifest).
+  if (isCustomerPickup(merged) && !isCustomerPickup(order)) {
+    const label = (
+      await tx
+        .select({ id: schema.shipments.id })
+        .from(schema.shipments)
+        .where(
+          and(
+            eq(schema.shipments.orderId, order.id),
+            eq(schema.shipments.labelType, 'Shipping Label'),
+            eq(schema.shipments.labelStatus, 'Active'),
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (label)
+      throw new DomainError(
+        'INVALID_STATE',
+        `Order ${order.code} has an active shipping label. Void the label before making it a customer pickup.`,
+      );
+  }
+  const lineTotals = input.lines ? await replaceLines(tx, ctx, order, input.lines) : null;
   const addressChanged = ADDRESS_FIELDS.some((f) => f in patch && patch[f] !== order[f]);
   const check = addressChanged ? addressCheck(merged, merged.skipAddressVerification) : null;
   const after = (
@@ -338,7 +374,8 @@ export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput)
       .where(and(eq(schema.shipmentOrders.id, order.id), eq(schema.shipmentOrders.version, input.version)))
       .returning()
   )[0];
-  if (!after) throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
+  if (!after)
+    throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
   await recordUpdate(tx, ctx, {
     entityType: 'shipment_order',
     entityId: order.id,

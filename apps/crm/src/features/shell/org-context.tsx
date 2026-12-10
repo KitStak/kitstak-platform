@@ -9,6 +9,8 @@ export interface ShellUser {
   readonly name: string;
   readonly email: string;
   readonly image: string | null;
+  /** The IANA time zone saved on the account, for dates shown in the person's own day (F-69). */
+  readonly timeZone?: string | null;
 }
 
 export interface ShellOrg {

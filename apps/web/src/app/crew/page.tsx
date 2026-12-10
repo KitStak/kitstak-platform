@@ -19,7 +19,6 @@ import {
   SKILL_FEATURES,
   STACK_FEATURES,
 } from '@/components/crew/crew-content';
-import { LaborPlanCard } from '@/components/crew/labor-plan-card';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
@@ -42,7 +41,7 @@ import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 const IS_LIVE = isAppLive('crew');
 const PRIMARY = startLink('crew');
 const SECONDARY = IS_LIVE
-  ? { href: LINKS.crew, label: 'Sign in' }
+  ? { href: `${LINKS.portal}/login`, label: 'Sign in' }
   : { href: `#${CHAPTERS.people.id}`, label: HERO.howLabel };
 
 export const metadata: Metadata = {
@@ -70,7 +69,9 @@ export default function CrewPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('crew'), breadcrumbLd([{ name: 'KitStak Crew', path: ROUTES.crew }])]} />
+        <JsonLd
+          data={[softwareApplicationLd('crew'), breadcrumbLd([{ name: 'KitStak Crew', path: ROUTES.crew }])]}
+        />
         <ProductHero
           product={HERO.product}
           app="crew"
@@ -78,7 +79,7 @@ export default function CrewPage() {
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
-          visual={shot(CREW_SHOTS.hero)}
+          visual={shot(CREW_SHOTS.hero, true)}
           badge={availabilityLabel('crew') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}
@@ -97,12 +98,7 @@ export default function CrewPage() {
           tone="sunken"
         />
 
-        <Chapter
-          {...CHAPTERS.shifts}
-          features={SHIFT_FEATURES}
-          visual={shot(CREW_SHOTS.shifts)}
-          isStacked
-        />
+        <Chapter {...CHAPTERS.shifts} features={SHIFT_FEATURES} visual={shot(CREW_SHOTS.shifts)} isStacked />
 
         <Chapter
           {...CHAPTERS.clock}
@@ -126,7 +122,7 @@ export default function CrewPage() {
           isFlipped
         />
 
-        <Chapter {...CHAPTERS.planning} features={PLANNING_FEATURES} visual={<LaborPlanCard />} />
+        <Chapter {...CHAPTERS.planning} features={PLANNING_FEATURES} visual={shot(CREW_SHOTS.plan)} />
 
         <Chapter
           {...CHAPTERS.stack}
@@ -137,7 +133,12 @@ export default function CrewPage() {
 
         <PriceBand product="crew" included={PRICE_INCLUDED} />
         <Faq items={FAQ} title={FAQ_TITLE} />
-        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} note={CLOSING.note} />
+        <ClosingSection
+          title={CLOSING.title}
+          startHref={PRIMARY.href}
+          startLabel={PRIMARY.label}
+          note={CLOSING.note}
+        />
       </main>
       <Footer />
     </>

@@ -9,7 +9,13 @@ export function Logo({ product = 'Projects', app = 'projects', ...props }: LogoP
 }
 
 /** The Projects app mark (three staggered bars, brand pack `kitstak-icon-projects.svg`). */
-export function ProjectsMark({ size = 20, className }: { readonly size?: number; readonly className?: string }) {
+export function ProjectsMark({
+  size = 20,
+  className,
+}: {
+  readonly size?: number;
+  readonly className?: string;
+}) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 200 200" className={className}>
       <rect x="38" y="52" width="80" height="26" fill="#C8102E" />

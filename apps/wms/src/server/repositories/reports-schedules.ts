@@ -8,16 +8,19 @@
  * Storage: one `user_grid_prefs` row per owner under the key `report-schedules` (the JSON
  * holds `schedules[]`), so no schema change is needed. Runs as the owner, with the owner's
  * scope and permissions at delivery time: a schedule never shows data its owner cannot see.
+ * A schedule can be limited to one client (F-21): it then runs with the owner's scope narrowed
+ * to that client, so a client's daily report never carries another client's rows.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError, toAppError, validationError } from '@/server/api/errors';
 import { buildAuthContext, type AuthContext } from '@/server/auth/context';
 import { can } from '@/server/auth/permissions';
 import type { SessionUser } from '@/server/auth/session-store';
-import { backgroundTasks, userGridPrefs, users } from '@/server/db/schema';
+import { backgroundTasks, clients, userGridPrefs, users } from '@/server/db/schema';
+import { hasClient } from '@/server/auth/scope';
 import { buildXlsx } from '@/server/exports/xlsx';
 import { EXPORT_PAGE_SIZE, exportFileName, MAX_EXPORT_ROWS } from '@/server/exports/runner';
 import type { ExportRow } from '@/server/exports/types';
@@ -43,6 +46,7 @@ import {
 import { PO_RECEIVING_DEF, USER_PERFORMANCE_DEF } from '@/lib/grid-defs/reports/receiving';
 import { AGING_DEF, UTILIZATION_DEF } from '@/lib/grid-defs/reports/analysis';
 import { ORDER_LINES_DEF } from '@/lib/grid-defs/reports/order-lines';
+import { BILLING_LINES_DEF } from '@/lib/grid-defs/reports/billing';
 import { sendCompanyMail } from './company-mail';
 import { scheduledReportEmail } from '@/server/mail/templates';
 import { renderText } from '@kitstak/mail/layout';
@@ -60,6 +64,7 @@ import {
 import { listChangeLog, listMissingLog, listSerialTransactions, listTransactions } from './reports-logs';
 import { listPoReceiving, listUserPerformance } from './reports-receiving';
 import { listOrderLines } from './reports-order-lines';
+import { listBillingLines } from './reports-billing';
 import { dbAll } from '@/server/db/sql';
 
 export const SCHEDULES_PREFS_KEY = 'report-schedules';
@@ -97,6 +102,7 @@ export const SCHEDULABLE: ReadonlyMap<string, { readonly def: ReportDef; readonl
         [AGING_DEF, listAging],
         [UTILIZATION_DEF, listUtilization],
         [ORDER_LINES_DEF, listOrderLines],
+        [BILLING_LINES_DEF, listBillingLines],
       ] as const
     ).map(([def, list]) => [def.gridKey, { def, list: list as ReportLister }]),
   );
@@ -117,6 +123,8 @@ export const scheduleInputSchema = z.object({
     .max(20),
   columns: z.array(z.string().max(120)).max(200).optional(),
   active: z.boolean().default(true),
+  /** Only this client's rows (F-21). Empty = every client the owner can see. */
+  clientId: z.string().trim().max(64).nullish(),
 });
 export type ScheduleInput = z.input<typeof scheduleInputSchema>;
 export const schedulePatchSchema = scheduleInputSchema.partial().omit({ gridKey: true });
@@ -135,6 +143,9 @@ export interface ReportSchedule {
   readonly recipients: readonly string[];
   readonly columns?: readonly string[];
   readonly active: boolean;
+  /** Only this client's rows; absent or null = every client the owner can see. */
+  readonly clientId?: string | null;
+  readonly clientName?: string | null;
   readonly createdAt: string;
   readonly nextRunAt: string;
   readonly lastRunAt: string | null;
@@ -270,6 +281,25 @@ function reportOf(auth: AuthContext, gridKey: string): ReportDef {
   return entry.def;
 }
 
+/** The client a schedule is limited to: it must exist and be in the owner's scope. */
+async function resolveClient(
+  db: AppDb,
+  auth: AuthContext,
+  clientId: string | null | undefined,
+): Promise<{ clientId: string | null; clientName: string | null }> {
+  if (!clientId) return { clientId: null, clientName: null };
+  const row = (
+    await db
+      .select({ id: clients.id, name: clients.name })
+      .from(clients)
+      .where(eq(clients.id, clientId))
+      .limit(1)
+  )[0];
+  if (!row || !hasClient(auth.scope, row.id))
+    throw validationError('Pick a client you can see', { clientId: ['Unknown client'] });
+  return { clientId: row.id, clientName: row.name };
+}
+
 export async function createSchedule(
   db: AppDb,
   auth: AuthContext,
@@ -296,6 +326,7 @@ export async function createSchedule(
     recipients: [...new Set(input.recipients)],
     ...(input.columns?.length ? { columns: input.columns } : {}),
     active: input.active,
+    ...(await resolveClient(db, auth, input.clientId)),
     createdAt: now.toISOString(),
     lastRunAt: null,
     lastStatus: null,
@@ -329,9 +360,11 @@ export async function updateSchedule(
   const { own, i } = await ownIndex(db, auth, id);
   const cur = own[i] as ReportSchedule;
   if (patch.query !== undefined) validateQuery(patch.query);
+  const { clientId: patchClient, ...rest } = patch;
   const merged = {
     ...cur,
-    ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+    ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
+    ...(patchClient !== undefined ? await resolveClient(db, auth, patchClient) : {}),
   } as ReportSchedule;
   const next: ReportSchedule = {
     ...merged,
@@ -365,7 +398,11 @@ function csvOf(columns: readonly { key: string; label: string }[], rows: readonl
   return new TextEncoder().encode(`﻿${lines.join('\r\n')}\r\n`);
 }
 
-async function ownerAuth(db: AppDb, ownerId: string): Promise<AuthContext | null> {
+async function ownerAuth(
+  db: AppDb,
+  ownerId: string,
+  clientId: string | null = null,
+): Promise<AuthContext | null> {
   const u = (await db.select().from(users).where(eq(users.id, ownerId)).limit(1))[0];
   if (!u || !u.isActive) return null;
   const session: SessionUser = {
@@ -380,7 +417,7 @@ async function ownerAuth(db: AppDb, ownerId: string): Promise<AuthContext | null
     sessionVersion: u.sessionVersion ?? 0,
     sessionExpiresAt: '',
   } as SessionUser;
-  return await buildAuthContext(db, session);
+  return await buildAuthContext(db, session, { clientId });
 }
 
 export interface DeliveryResult {
@@ -407,7 +444,7 @@ export async function deliverSchedule(
   } = {},
 ): Promise<DeliveryResult> {
   const now = deps.now ?? new Date();
-  const auth = await ownerAuth(db, ownerId);
+  const auth = await ownerAuth(db, ownerId, s.clientId ?? null);
   if (!auth)
     return {
       taskId: null,
@@ -415,6 +452,19 @@ export async function deliverSchedule(
       mailed: false,
       status: 'error',
       message: "The schedule's owner is inactive",
+    };
+  // A client schedule must never fall back to every client: refuse when the owner lost that client.
+  if (
+    s.clientId &&
+    (auth.context.clientId !== s.clientId ||
+      !(await db.select({ id: clients.id }).from(clients).where(eq(clients.id, s.clientId)).limit(1))[0])
+  )
+    return {
+      taskId: null,
+      rows: 0,
+      mailed: false,
+      status: 'error',
+      message: `The owner can no longer see ${s.clientName ?? 'this client'}`,
     };
   const entry = SCHEDULABLE.get(s.gridKey);
   if (!entry) return { taskId: null, rows: 0, mailed: false, status: 'error', message: 'Unknown report' };
@@ -463,10 +513,16 @@ export async function deliverSchedule(
           .filter((c): c is (typeof all)[number] => Boolean(c))
       : [];
     const columns = picked.length ? picked : all;
-    const base = exportFileName(`${exportTitleOf(entry.def)} - ${s.name}`, now, s.timeZone);
+    const base = exportFileName(
+      `${exportTitleOf(entry.def)} - ${s.name}${s.clientId && s.clientName && !s.name.includes(s.clientName) ? ` - ${s.clientName}` : ''}`,
+      now,
+      s.timeZone,
+    );
     const name = s.format === 'csv' ? base.replace(/\.xlsx$/i, '') + '.csv' : base;
     const bytes =
-      s.format === 'csv' ? csvOf(columns, rows) : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
+      s.format === 'csv'
+        ? csvOf(columns, rows)
+        : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
     const file = await (deps.store ?? fileStore()).store(db, {
       name,
       bytes,
@@ -491,13 +547,19 @@ export async function deliverSchedule(
       cadence: cadenceLabel(s),
       downloadUrl: `${appUrl}/api/files/${file.id}`,
       reportUrl: `${appUrl}${entry.def.path.replace(/^\/api/, '')}${s.query ? `?${s.query}` : ''}`,
+      client: s.clientId ? s.clientName : null,
     });
     const text = renderText(content);
     const mail = deps.mail ?? sendCompanyMail;
+    const staff = await staffEmails(db);
     let mailed = false;
+    let held = 0;
     for (const to of s.recipients) {
       try {
-        mailed = (await mail(db, { to, subject: content.subject, text, content })).delivered || mailed;
+        const audience = staff.has(to.trim().toLowerCase()) ? 'team' : 'customer';
+        const result = await mail(db, { to, subject: content.subject, text, content, audience });
+        mailed = result.delivered || mailed;
+        if (result.held) held += 1;
       } catch (e: unknown) {
         log.warn('scheduled report mail failed', { to, err: e });
       }
@@ -507,7 +569,7 @@ export async function deliverSchedule(
       rows: rows.length,
       mailed,
       status: 'ok',
-      message: `${rows.length} rows sent to ${s.recipients.length} recipient${s.recipients.length === 1 ? '' : 's'}${mailed ? '' : ' (email delivery not set up: logged on the server)'}`,
+      message: `${rows.length} rows sent to ${s.recipients.length} recipient${s.recipients.length === 1 ? '' : 's'}${held > 0 ? ` (${held} held: customer email is turned off)` : mailed ? '' : ' (email delivery not set up: logged on the server)'}`,
     };
   } catch (error: unknown) {
     const appError = toAppError(error);
@@ -516,6 +578,18 @@ export async function deliverSchedule(
     await set({ status: 'error', errorMessage: message, finishedAt: now.toISOString() });
     return { taskId: task.id, rows: 0, mailed: false, status: 'error', message };
   }
+}
+
+/**
+ * Active warehouse staff (not client users). A report to one of them is team mail; to anyone else
+ * it is customer mail, held while customer email is turned off.
+ */
+async function staffEmails(db: AppDb): Promise<Set<string>> {
+  const rows = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(eq(users.isActive, true), ne(users.userType, 'Client')));
+  return new Set(rows.map((row) => row.email.trim().toLowerCase()));
 }
 
 async function recordRun(

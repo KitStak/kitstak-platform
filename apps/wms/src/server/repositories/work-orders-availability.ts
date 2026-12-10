@@ -12,8 +12,16 @@
  * count-lock predicate, kept identical to the foundation's `notCountLocked`) is shared with Projects
  * through `@kitstak/db/wms-free-stock`; plan codes still come from `countLockFor`.
  */
-import { freeStockSql, mapFreeStockRows, type FreeStockFilter, type FreeStockRow, type FreeStockSqlRow } from '@kitstak/db/wms-free-stock';
+import {
+  freeStockSql,
+  mapFreeStockRows,
+  type FreeStockFilter,
+  type FreeStockRow,
+  type FreeStockSqlRow,
+} from '@kitstak/db/wms-free-stock';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import * as schema from '@/server/db/schema';
 import { dbAll } from '@/server/db/sql';
 import { countLockFor } from '@/server/domain/ledger/count-locks';
 import type { Tx } from '@/server/domain/types';
@@ -124,4 +132,21 @@ export async function availabilityByKey(db: Tx): Promise<Map<string, ComponentAv
   return await aggregateAvailability(db, await freeStockRows(db), (r) =>
     availabilityKey(r.warehouseId, r.clientId, r.productId),
   );
+}
+
+/**
+ * Locations that hold stock allocated to open shipment orders (not yet picked), among
+ * `locationIds`. Work order sourcing uses these last so kitting leaves order stock alone (F-16).
+ */
+export async function locationsHeldForOrders(db: Tx, locationIds: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(locationIds)];
+  if (ids.length === 0) return new Set();
+  const a = schema.inventoryAllocations;
+  const i = schema.inventory;
+  const rows = await db
+    .selectDistinct({ locationId: i.locationId })
+    .from(a)
+    .innerJoin(i, eq(i.id, a.inventoryId))
+    .where(and(inArray(i.locationId, ids), isNotNull(a.orderLineId), eq(a.status, 'Allocated')));
+  return new Set(rows.map((r) => r.locationId));
 }

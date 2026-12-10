@@ -31,10 +31,18 @@ export interface WizardRailProps {
 export function WizardRail({ current, reachable, locked, complete = false, onSelect }: WizardRailProps) {
   return (
     <>
-      <nav aria-label="Import steps" className="hidden w-60 shrink-0 border-r border-border-subtle bg-sunken/60 px-3 py-5 md:block">
+      <nav
+        aria-label="Import steps"
+        className="hidden w-60 shrink-0 border-r border-border-subtle bg-sunken/60 px-3 py-5 md:block"
+      >
         <ol className="flex flex-col gap-0.5">
           {RAIL_STEPS.map((step, index) => {
-            const state = index < current || (complete && index === current) ? 'done' : index === current ? 'current' : 'upcoming';
+            const state =
+              index < current || (complete && index === current)
+                ? 'done'
+                : index === current
+                  ? 'current'
+                  : 'upcoming';
             const clickable = !locked && index !== current && index <= reachable;
             return (
               <li key={step.id} className="relative">
@@ -70,7 +78,11 @@ export function WizardRail({ current, reachable, locked, complete = false, onSel
                       state === 'upcoming' && 'bg-panel text-fg-muted ring-1 ring-border-default',
                     )}
                   >
-                    {state === 'done' ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : index + 1}
+                    {state === 'done' ? (
+                      <Check aria-hidden className="size-3.5" strokeWidth={3} />
+                    ) : (
+                      index + 1
+                    )}
                   </span>
                   <span className="min-w-0">
                     <span
@@ -101,7 +113,11 @@ export function WizardRail({ current, reachable, locked, complete = false, onSel
               key={step.id}
               className={cn(
                 'h-1.5 rounded-full transition-all duration-[var(--duration-normal)]',
-                index === current ? 'w-4 bg-primary' : index < current ? 'w-1.5 bg-primary/60' : 'w-1.5 bg-border-default',
+                index === current
+                  ? 'w-4 bg-primary'
+                  : index < current
+                    ? 'w-1.5 bg-primary/60'
+                    : 'w-1.5 bg-border-default',
               )}
             />
           ))}

@@ -8,7 +8,18 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { FolderPlus, PartyPopper } from 'lucide-react';
-import { Count, DashColumns, DashSection, DashboardFrame, DashboardHeader, EmptyNote, Pill, StatRow, StatTile, type DashAction } from '@kitstak/ui/dashboard';
+import {
+  Count,
+  DashColumns,
+  DashSection,
+  DashboardFrame,
+  DashboardHeader,
+  EmptyNote,
+  Pill,
+  StatRow,
+  StatTile,
+  type DashAction,
+} from '@kitstak/ui/dashboard';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@/components/ui';
 import { TaskRow } from '@/components/pm';
 import type { InboxPage } from '@/lib/hooks/use-data';
@@ -23,14 +34,16 @@ import { CustomersCard } from './customers-card';
 import { ProgramsTodayCard } from './programs-today-card';
 import { GettingStartedCard } from './getting-started';
 import { GoalsSnapshot, InboxPreview, RecentProjects } from './home-rail';
-import { useGreeting } from '@kitstak/ui/text';
+import { useGreeting, useTodayLabel } from '@kitstak/ui/text';
 import { homeBuckets, homeStats } from './home-model';
 
 type Bucket = 'today' | 'overdue' | 'week';
 
-const BUCKET_LABEL: Readonly<Record<Bucket, string>> = { today: 'Today', overdue: 'Overdue', week: 'This week' };
-
-const DATE = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const BUCKET_LABEL: Readonly<Record<Bucket, string>> = {
+  today: 'Today',
+  overdue: 'Overdue',
+  week: 'This week',
+};
 
 /** The My work filter that shows the same tasks as each Home tab. */
 const BUCKET_WHEN = { today: 'today', overdue: 'overdue', week: 'upcoming' } as const;
@@ -46,6 +59,7 @@ export function HomeView({
   createdTaskCount,
   gettingStartedDismissed,
   forceGettingStarted,
+  timeZone = null,
 }: {
   readonly initialTasks: TaskSummary[];
   readonly initialProjects: ProjectSummary[];
@@ -54,6 +68,8 @@ export function HomeView({
   readonly createdTaskCount: number;
   readonly gettingStartedDismissed: boolean;
   readonly forceGettingStarted: boolean;
+  /** The IANA time zone saved on the account; the browser's zone when null (F-69). */
+  readonly timeZone?: string | null;
 }) {
   const router = useRouter();
   const { user, org, can } = useShell();
@@ -66,22 +82,41 @@ export function HomeView({
   const today = todayIso();
   const firstName = user.name.trim().split(/\s+/)[0] || 'there';
   const greeting = useGreeting();
+  // Decided in the browser only, never by the UTC server (F-69).
+  const dateLine = useTodayLabel(timeZone);
   const list = useMemo(() => tasks.data ?? [], [tasks.data]);
 
   // Tasks you finish while looking at Home stay in place (struck through) until you leave.
   const keepDone = useMemo(
-    () => new Set(list.filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt >= sessionStart).map((t) => t.id)),
+    () =>
+      new Set(
+        list
+          .filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt >= sessionStart)
+          .map((t) => t.id),
+      ),
     [list, sessionStart],
   );
   const buckets = useMemo(() => homeBuckets(list, today, keepDone), [list, today, keepDone]);
   const stats = useMemo(() => homeStats(list, today), [list, today]);
   // Same rule as Dashboards: the big number counts tasks; subtasks are listed beside it.
-  const openSubtasks = useMemo(() => homeStats(list.filter((task) => task.parentTaskId !== null), today).open, [list, today]);
-  const projectNames = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
+  const openSubtasks = useMemo(
+    () =>
+      homeStats(
+        list.filter((task) => task.parentTaskId !== null),
+        today,
+      ).open,
+    [list, today],
+  );
+  const projectNames = useMemo(
+    () => new Map((projects.data ?? []).map((p) => [p.id, p.name])),
+    [projects.data],
+  );
   const [bucketChoice, setBucket] = useState<Bucket | null>(null);
-  const bucket: Bucket = bucketChoice ?? (buckets.today.length ? 'today' : buckets.overdue.length ? 'overdue' : 'week');
+  const bucket: Bucket =
+    bucketChoice ?? (buckets.today.length ? 'today' : buckets.overdue.length ? 'overdue' : 'week');
   const shown = buckets[bucket];
-  const allDoneToday = bucket === 'today' && buckets.today.length > 0 && buckets.today.every((t) => keepDone.has(t.id));
+  const allDoneToday =
+    bucket === 'today' && buckets.today.length > 0 && buckets.today.every((t) => keepDone.has(t.id));
   // Tabs with nothing in them are not drawn, and a strip of one tab becomes the section's description.
   const tabs = (['today', 'overdue', 'week'] as const)
     .map((value) => ({ value, count: buckets[value].length }))
@@ -98,12 +133,13 @@ export function HomeView({
       <DashboardFrame app="projects">
         <DashboardHeader
           eyebrow={
-            <span suppressHydrationWarning>
-              {DATE.format(new Date())} · {org.name}
-            </span>
+            <span data-testid="home-date-line">{dateLine ? `${dateLine} · ${org.name}` : org.name}</span>
           }
           title={
-            <span className={cn('transition-opacity', greeting ? 'opacity-100' : 'opacity-0')} data-testid="home-greeting">
+            <span
+              className={cn('transition-opacity', greeting ? 'opacity-100' : 'opacity-0')}
+              data-testid="home-greeting"
+            >
               {greeting ?? 'Good morning'}, {firstName}
             </span>
           }
@@ -134,7 +170,14 @@ export function HomeView({
                 data-testid="home-stat"
               />
             ) : null}
-            {stats.doneThisWeek > 0 ? <StatTile label="Done by me this week" value={stats.doneThisWeek} href={routes.myWork('done')} data-testid="home-stat" /> : null}
+            {stats.doneThisWeek > 0 ? (
+              <StatTile
+                label="Done by me this week"
+                value={stats.doneThisWeek}
+                href={routes.myWork('done')}
+                data-testid="home-stat"
+              />
+            ) : null}
           </StatRow>
         ) : null}
 
@@ -160,8 +203,17 @@ export function HomeView({
                     <Tabs value={bucket} onValueChange={(value) => setBucket(value as Bucket)}>
                       <TabsList aria-label="When it’s due" className="gap-5 border-b-0">
                         {tabs.map((tab) => (
-                          <TabsTrigger key={tab.value} value={tab.value} data-testid={`home-tab-${tab.value}`}>
-                            {BUCKET_LABEL[tab.value]} <Count value={tab.count} tone={tab.value === 'overdue' ? 'critical' : undefined} label="tasks" />
+                          <TabsTrigger
+                            key={tab.value}
+                            value={tab.value}
+                            data-testid={`home-tab-${tab.value}`}
+                          >
+                            {BUCKET_LABEL[tab.value]}{' '}
+                            <Count
+                              value={tab.count}
+                              tone={tab.value === 'overdue' ? 'critical' : undefined}
+                              label="tasks"
+                            />
                           </TabsTrigger>
                         ))}
                       </TabsList>
@@ -170,7 +222,9 @@ export function HomeView({
                 }
               >
                 {list.length === 0 ? (
-                  <EmptyNote action={{ label: 'New task', onClick: () => openQuickAdd() }}>Nothing is assigned to you yet. Add a task, or find work in a project.</EmptyNote>
+                  <EmptyNote action={{ label: 'New task', onClick: () => openQuickAdd() }}>
+                    Nothing is assigned to you yet. Add a task, or find work in a project.
+                  </EmptyNote>
                 ) : shown.length === 0 ? (
                   <BucketEmpty bucket={bucket} />
                 ) : (
@@ -208,9 +262,18 @@ export function HomeView({
 }
 
 const BUCKET_EMPTY: Readonly<Record<Bucket, { readonly text: string; readonly action: DashAction }>> = {
-  today: { text: 'Nothing is due today. Plan something for today, or pull in work that is coming up.', action: { label: 'See the next 7 days', href: routes.myWork('upcoming') } },
-  overdue: { text: 'Nothing is overdue. You’re on top of things.', action: { label: 'See what is due today', href: routes.myWork('today') } },
-  week: { text: 'Nothing is due in the next 7 days. Tasks with a due date this week show up here.', action: { label: 'See all your work', href: routes.myWork() } },
+  today: {
+    text: 'Nothing is due today. Plan something for today, or pull in work that is coming up.',
+    action: { label: 'See the next 7 days', href: routes.myWork('upcoming') },
+  },
+  overdue: {
+    text: 'Nothing is overdue. You’re on top of things.',
+    action: { label: 'See what is due today', href: routes.myWork('today') },
+  },
+  week: {
+    text: 'Nothing is due in the next 7 days. Tasks with a due date this week show up here.',
+    action: { label: 'See all your work', href: routes.myWork() },
+  },
 };
 
 function BucketEmpty({ bucket }: { readonly bucket: Bucket }) {

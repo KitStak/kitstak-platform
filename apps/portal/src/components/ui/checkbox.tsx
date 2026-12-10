@@ -41,7 +41,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
   if (!label) return box;
   // One label around the box and the words: the whole row is the tap target, 44 px tall on touch screens.
   return (
-    <label htmlFor={inputId} className="flex cursor-pointer items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:items-center">
+    <label
+      htmlFor={inputId}
+      className="flex cursor-pointer items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+    >
       <span className="flex h-5 items-center">{box}</span>
       <span className="text-base text-fg">
         {label}

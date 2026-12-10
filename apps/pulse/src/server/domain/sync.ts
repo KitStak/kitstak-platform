@@ -4,8 +4,9 @@
  * twice:
  *
  *  - Each pulled stream row carries a `source_ref` that names the thing it came from
- *    (`wms:built:<workOrderId>:<date>`, `wms:bill:<reportId>:<operation>`,
- *    `wms:vas:<recordId>`, `pm:<projectId>:<date>`). A run looks the ref up first and only adds
+ *    (`wms:built:<workOrderId>:<date>`, `wms:bill:<reportId>:<operation>`, `wms:billrev:<reportId>:<operation>`,
+ *    `wms:vas:<recordId>`, `wms:shipped:<clientId>:<date>`, `wms:label:<clientId>:<date>`,
+ *    `pm:<projectId>:<date>`). A run looks the ref up first and only adds
  *    what is missing.
  *  - Warehouse extra services and contract rates are in `wms-services.ts`.
  *  - A day a person already typed is adopted (it gets the ref), not added a second time.
@@ -23,25 +24,50 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
 import { orgModuleFlags } from '@/server/entitlements';
-import { integrationAvailability } from '@/server/integrations/detect';
+import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
-import { listBilledRevenue, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
+import {
+  listBilledRevenue,
+  listBillWorkOrderLines,
+  listShippedByDay,
+  listWorkOrders,
+  workOrderBuildsByDay,
+} from '@/server/integrations/wms';
 import { logSoftFail } from '@/server/integrations/log';
 import { isDomainError } from '@/server/errors';
 import type { LinkTargetType } from '@/lib/constants';
-import type { AppConnectionDTO, ConnectedAppsDTO, LinkedJobDTO, SiblingApp, SyncResultDTO, SyncRunDTO } from '@/features/integrations/types';
-import { inTx, monthStart, rows, type DomainContext } from './_shared';
+import type {
+  AppConnectionDTO,
+  ConnectedAppsDTO,
+  LinkedJobDTO,
+  SiblingApp,
+  SyncResultDTO,
+  SyncRunDTO,
+} from '@/features/integrations/types';
+import { inTx, monthStart, rows, uuidArray, type DomainContext } from './_shared';
 import { requirePulse } from './access';
 import { logActivity } from './activity';
-import { deleteRevenue, saveRevenue } from './entries';
+import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
 import { recomputeJobs } from './job-stats';
 import { setJobStatus } from './jobs';
 import { pullWmsUsage } from './ledger';
 import { deleteProductionEntries, saveProductionEntry } from './production';
-import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, restampProduction, touchDay, touchJob } from './recalc';
+import {
+  assertOpen,
+  closedMonths,
+  finishWrite,
+  newTouched,
+  restampFixedJob,
+  restampProduction,
+  touchDay,
+  touchJob,
+} from './recalc';
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
+import { crewSyncIfStale } from './sync-crew';
+import { ledgerSyncIfStale } from './sync-ledger';
+import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
 const SOURCES: readonly SiblingApp[] = ['crm', 'wms', 'projects'];
@@ -78,6 +104,7 @@ interface LinkRow {
   site_id: string;
   timezone: string;
   pricing_model: string;
+  revenue_source: string;
   default_labor_class_id: string | null;
   wms_shortage: boolean;
   target_type: LinkTargetType;
@@ -94,22 +121,35 @@ async function linkRows(ctx: DomainContext, types: readonly LinkTargetType[]): P
   return rows<LinkRow>(
     db,
     sql`SELECT l.id AS link_id, j.id AS job_id, j.number AS job_number, j.name AS job_name, j.status AS job_status, j.client_id, j.site_id, s.timezone,
-               j.pricing_model, j.default_labor_class_id, j.wms_shortage, l.target_type, l.target_id, l.imports_time,
+               j.pricing_model, j.revenue_source, j.default_labor_class_id, j.wms_shortage, l.target_type, l.target_id, l.imports_time,
                l.cached_title, l.cached_status, l.cached_url, l.meta, l.created_at::text AS created_at
           FROM pulse.job_links l
           JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
           JOIN pulse.sites s ON s.id = j.site_id
-         WHERE l.org_id = ${ctx.orgId} AND l.target_type IN (${sql.join(types.map((type) => sql`${type}`), sql`, `)})
+         WHERE l.org_id = ${ctx.orgId} AND l.target_type IN (${sql.join(
+           types.map((type) => sql`${type}`),
+           sql`, `,
+         )})
          ORDER BY l.created_at`,
   );
 }
 
 /** Writes the fresh copy of a record onto its link when anything changed. Returns true when it did. */
-async function refreshLink(ctx: DomainContext, link: LinkRow, fresh: { title: string | null; status: string | null; path: string | null; meta?: Record<string, unknown> }): Promise<boolean> {
+async function refreshLink(
+  ctx: DomainContext,
+  link: LinkRow,
+  fresh: { title: string | null; status: string | null; path: string | null; meta?: Record<string, unknown> },
+): Promise<boolean> {
   const meta = { ...(link.meta ?? {}), ...(fresh.meta ?? {}) };
-  const same = link.cached_title === fresh.title && link.cached_status === fresh.status && link.cached_url === fresh.path && JSON.stringify(link.meta ?? {}) === JSON.stringify(meta);
+  const same =
+    link.cached_title === fresh.title &&
+    link.cached_status === fresh.status &&
+    link.cached_url === fresh.path &&
+    JSON.stringify(link.meta ?? {}) === JSON.stringify(meta);
   if (same) {
-    await db.execute(sql`UPDATE pulse.job_links SET cached_at = now() WHERE id = ${link.link_id} AND org_id = ${ctx.orgId}`);
+    await db.execute(
+      sql`UPDATE pulse.job_links SET cached_at = now() WHERE id = ${link.link_id} AND org_id = ${ctx.orgId}`,
+    );
     return false;
   }
   await db.execute(
@@ -136,7 +176,8 @@ interface EntryRow {
 
 const ENTRY_COLUMNS = sql`e.id, e.job_id, e.site_id, e.work_date::text AS work_date, e.units_good::text AS units_good, e.hours::text AS hours, e.headcount::text AS headcount, e.source, e.source_ref, e.meta`;
 
-const lockedFields = (row: EntryRow): string[] => (Array.isArray(row.meta?.locked_fields) ? (row.meta?.locked_fields as string[]) : []);
+const lockedFields = (row: EntryRow): string[] =>
+  Array.isArray(row.meta?.locked_fields) ? (row.meta?.locked_fields as string[]) : [];
 const sameNumber = (a: string | null, b: string | null): boolean => Number(a ?? 0) === Number(b ?? 0);
 
 /**
@@ -144,10 +185,23 @@ const sameNumber = (a: string | null, b: string | null): boolean => Number(a ?? 
  * refreshes the rollups, like every other stream write. Does not mark the fields as changed by
  * a person, so the next pull may update them again.
  */
-async function updatePulledEntry(ctx: DomainContext, link: LinkRow, row: EntryRow, patch: { unitsGood?: string; hours?: string; headcount?: string; sourceRef?: string; adoptedFrom?: SiblingApp }): Promise<void> {
+async function updatePulledEntry(
+  ctx: DomainContext,
+  link: LinkRow,
+  row: EntryRow,
+  patch: {
+    unitsGood?: string;
+    hours?: string;
+    headcount?: string;
+    sourceRef?: string;
+    adoptedFrom?: SiblingApp;
+  },
+): Promise<void> {
   await inTx(async (tx) => {
     await assertOpen(tx, ctx.orgId, [row.work_date]);
-    const meta = patch.adoptedFrom ? { ...(row.meta ?? {}), adopted_from: patch.adoptedFrom } : (row.meta ?? {});
+    const meta = patch.adoptedFrom
+      ? { ...(row.meta ?? {}), adopted_from: patch.adoptedFrom }
+      : (row.meta ?? {});
     await tx.execute(
       sql`UPDATE pulse.production_entries
              SET units_good = COALESCE(${patch.unitsGood ?? null}::numeric, units_good),
@@ -165,7 +219,11 @@ async function updatePulledEntry(ctx: DomainContext, link: LinkRow, row: EntryRo
       jobId: row.job_id,
       clientId: link.client_id,
       before: { unitsGood: row.units_good, hours: row.hours, headcount: row.headcount },
-      after: { unitsGood: patch.unitsGood ?? row.units_good, hours: patch.hours ?? row.hours, headcount: patch.headcount ?? row.headcount },
+      after: {
+        unitsGood: patch.unitsGood ?? row.units_good,
+        hours: patch.hours ?? row.hours,
+        headcount: patch.headcount ?? row.headcount,
+      },
       meta: { workDate: row.work_date, sourceRef: patch.sourceRef ?? row.source_ref },
     });
     await restampProduction(tx, ctx.orgId, sql`src.id = ${row.id}`);
@@ -178,7 +236,10 @@ async function updatePulledEntry(ctx: DomainContext, link: LinkRow, row: EntryRo
 }
 
 async function entryByRef(ctx: DomainContext, ref: string): Promise<EntryRow | undefined> {
-  const [row] = await rows<EntryRow>(db, sql`SELECT ${ENTRY_COLUMNS} FROM pulse.production_entries e WHERE e.org_id = ${ctx.orgId} AND e.source_ref = ${ref} AND e.deleted_at IS NULL LIMIT 1`);
+  const [row] = await rows<EntryRow>(
+    db,
+    sql`SELECT ${ENTRY_COLUMNS} FROM pulse.production_entries e WHERE e.org_id = ${ctx.orgId} AND e.source_ref = ${ref} AND e.deleted_at IS NULL LIMIT 1`,
+  );
   return row;
 }
 
@@ -197,18 +258,45 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
   for (const link of links) {
     const order = orderById.get(link.target_id);
     if (!order) continue;
-    const title = `${order.code}${order.note ? ` ${order.note}` : order.kitName ? ` ${order.kitName}` : ''}`.slice(0, 200);
-    if (await refreshLink(ctx, link, { title, status: order.status, path: order.path, meta: { requestedQty: order.requestedQty, finishedQty: order.finishedQty } })) tally.updated += 1;
+    const title =
+      `${order.code}${order.note ? ` ${order.note}` : order.kitName ? ` ${order.kitName}` : ''}`.slice(
+        0,
+        200,
+      );
+    if (
+      await refreshLink(ctx, link, {
+        title,
+        status: order.status,
+        path: order.path,
+        meta: { requestedQty: order.requestedQty, finishedQty: order.finishedQty },
+      })
+    )
+      tally.updated += 1;
     const shortage = order.status === 'Shortage';
     if (shortage !== link.wms_shortage) {
       await inTx(async (tx) => {
-        await tx.execute(sql`UPDATE pulse.jobs SET wms_shortage = ${shortage}, updated_at = now() WHERE id = ${link.job_id} AND org_id = ${ctx.orgId}`);
-        await logActivity(tx, ctx, { verb: 'sync.updated', entityType: 'job', entityId: link.job_id, jobId: link.job_id, clientId: link.client_id, field: 'wmsShortage', before: link.wms_shortage, after: shortage });
+        await tx.execute(
+          sql`UPDATE pulse.jobs SET wms_shortage = ${shortage}, updated_at = now() WHERE id = ${link.job_id} AND org_id = ${ctx.orgId}`,
+        );
+        await logActivity(tx, ctx, {
+          verb: 'sync.updated',
+          entityType: 'job',
+          entityId: link.job_id,
+          jobId: link.job_id,
+          clientId: link.client_id,
+          field: 'wmsShortage',
+          before: link.wms_shortage,
+          after: shortage,
+        });
         await recomputeJobs(tx, ctx, [link.job_id]);
       });
       tally.updated += 1;
     }
-    if (order.status === 'Completed' && (link.job_status === 'active' || link.job_status === 'planned') && !(order.actualFinish && closed.has(monthStart(order.actualFinish)))) {
+    if (
+      order.status === 'Completed' &&
+      (link.job_status === 'active' || link.job_status === 'planned') &&
+      !(order.actualFinish && closed.has(monthStart(order.actualFinish)))
+    ) {
       try {
         await setJobStatus(ctx, link.job_id, 'completed', { completedDate: order.actualFinish });
         tally.updated += 1;
@@ -220,10 +308,16 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
 
   // 2. Kits built per day. A day a person already typed is adopted, never added a second time.
   const byZone = new Map<string, LinkRow[]>();
-  for (const link of links) if (orderById.has(link.target_id)) byZone.set(link.timezone, [...(byZone.get(link.timezone) ?? []), link]);
+  for (const link of links)
+    if (orderById.has(link.target_id))
+      byZone.set(link.timezone, [...(byZone.get(link.timezone) ?? []), link]);
   let buildDays = 0;
   for (const [timezone, zoneLinks] of byZone) {
-    const builds = await workOrderBuildsByDay(ctx, [...new Set(zoneLinks.map((link) => link.target_id))], timezone);
+    const builds = await workOrderBuildsByDay(
+      ctx,
+      [...new Set(zoneLinks.map((link) => link.target_id))],
+      timezone,
+    );
     buildDays += builds.length;
     for (const build of builds) {
       // One work order feeds one job: the oldest link wins.
@@ -238,7 +332,11 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
       try {
         const existing = await entryByRef(ctx, ref);
         if (existing) {
-          if (!sameNumber(existing.units_good, units) && existing.source === 'wms' && !lockedFields(existing).includes('unitsGood')) {
+          if (
+            !sameNumber(existing.units_good, units) &&
+            existing.source === 'wms' &&
+            !lockedFields(existing).includes('unitsGood')
+          ) {
             await updatePulledEntry(ctx, link, existing, { unitsGood: units });
             tally.updated += 1;
           }
@@ -252,11 +350,26 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
                ORDER BY e.created_at LIMIT 1`,
         );
         if (typed) {
-          await updatePulledEntry(ctx, link, typed, { sourceRef: ref, adoptedFrom: 'wms', unitsGood: Number(typed.units_good) === 0 ? units : undefined });
+          await updatePulledEntry(ctx, link, typed, {
+            sourceRef: ref,
+            adoptedFrom: 'wms',
+            unitsGood: Number(typed.units_good) === 0 ? units : undefined,
+          });
           tally.updated += 1;
           continue;
         }
-        await saveProductionEntry(ctx, { jobId: link.job_id, workDate: build.workDate, shift: 'day', laborClassId: link.default_labor_class_id, unitsGood: units, hours: '0', hoursConfirmed: false, note: 'Built in the warehouse. Add people and hours.', source: 'wms', sourceRef: ref });
+        await saveProductionEntry(ctx, {
+          jobId: link.job_id,
+          workDate: build.workDate,
+          shift: 'day',
+          laborClassId: link.default_labor_class_id,
+          unitsGood: units,
+          hours: '0',
+          hoursConfirmed: false,
+          note: 'Built in the warehouse. Add people and hours.',
+          source: 'wms',
+          sourceRef: ref,
+        });
         tally.created += 1;
       } catch (error) {
         if (isClosedMonth(error)) tally.skippedClosed += 1;
@@ -283,72 +396,19 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
     }
   }
 
-  // 4. Warehouse bills as "billed" memo rows per client, per bill and kind of work. Never profit.
-  if (settings.wmsSyncBilling) {
-    const lines = await listBilledRevenue(ctx);
-    tally.counts.billLines = lines.length;
-    if (lines.length > 0) {
-      const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
-      const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
-      const existing = await rows<{ id: string; source_ref: string; amount_cents: string; approved: boolean; revenue_date: string }>(
-        db,
-        sql`SELECT id, source_ref, amount_cents::text AS amount_cents, approved, revenue_date::text AS revenue_date FROM pulse.revenue_entries
-             WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:bill:%' AND deleted_at IS NULL`,
-      );
-      const byRef = new Map(existing.map((row) => [row.source_ref, row]));
-      const seen = new Set<string>();
-      for (const line of lines) {
-        seen.add(line.ref);
-        const clientId = clientByCustomer.get(line.clientId);
-        if (!clientId) {
-          tally.skipped += 1;
-          continue;
-        }
-        const have = byRef.get(line.ref);
-        if (have && Number(have.amount_cents) === line.amountCents && have.approved === line.approved) continue;
-        if (closed.has(monthStart(line.periodEnd))) {
-          tally.skippedClosed += 1;
-          continue;
-        }
-        try {
-          await saveRevenue(ctx, {
-            id: have?.id ?? null,
-            clientId,
-            revenueDate: line.periodEnd,
-            kind: 'invoice',
-            description: `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: ${line.operation}`,
-            amountCents: line.amountCents,
-            invoiceNumber: line.billNumber,
-            serviceLabel: line.operation,
-            approved: line.approved,
-            source: 'wms',
-            sourceRef: line.ref,
-          });
-          if (have) tally.updated += 1;
-          else tally.created += 1;
-        } catch (error) {
-          if (isClosedMonth(error)) tally.skippedClosed += 1;
-          else tally.skipped += 1;
-        }
-      }
-      // A bill the warehouse canceled or recalculated away is taken out again (open months only).
-      for (const row of existing) {
-        if (seen.has(row.source_ref) || closed.has(monthStart(row.revenue_date))) continue;
-        try {
-          await deleteRevenue(ctx, row.id);
-          tally.updated += 1;
-        } catch {
-          tally.skipped += 1;
-        }
-      }
-    }
-  }
+  // 4. Warehouse bills: "billed" memo rows per client, per bill and kind of work (never profit),
+  //    and the revenue of jobs that earn from their client's warehouse bill (SPEC 4.8).
+  await syncWarehouseBills(ctx, settings, closed, tally);
 
   // 5. The warehouse contract's work order rates set the price of each linked job, unless the
   //    workspace turned that off ("Let warehouse contract rates set job prices", Connected apps).
   try {
     const priced = settings.wmsContractPrices
-      ? await applyWmsContractPrices(ctx, links.filter((link) => orderById.has(link.target_id)))
+      ? // A job that earns from the warehouse bill has no price of its own to set (SPEC 4.8).
+        await applyWmsContractPrices(
+          ctx,
+          links.filter((link) => orderById.has(link.target_id) && link.revenue_source !== 'wms_bill'),
+        )
       : { updated: 0, skipped: 0, skippedClosed: 0, jobs: 0, notApplied: 0, typed: 0, warehouseBill: 0 };
     tally.updated += priced.updated;
     tally.skipped += priced.skipped;
@@ -381,6 +441,429 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
     tally.skipped += 1;
     logSoftFail(ctx.orgId, 'sync.wmsServices', error);
   }
+
+  // 7. Outbound orders shipped for each warehouse client with a job: units per day and label cost.
+  try {
+    await syncShipments(ctx, closed, tally);
+  } catch (error) {
+    tally.skipped += 1;
+    logSoftFail(ctx.orgId, 'sync.wmsShipments', error);
+  }
+}
+
+/** How far back the shipped orders are read on every sync. Older days sit in months that are usually closed. */
+const SHIPPED_DAYS_BACK = 120;
+
+/** Says the shipped units of this job and day come from the warehouse (`wms:shipped:<clientId>:<date>`). */
+const shippedRef = (customerId: string, date: string): string => `wms:shipped:${customerId}:${date}`;
+/** Says the carrier label cost of this job and day comes from the warehouse (`wms:label:<clientId>:<date>`). */
+const labelRef = (customerId: string, date: string): string => `wms:label:${customerId}:${date}`;
+
+/**
+ * Step 7 of the warehouse sync (SPEC 8.3, fix F-65): what the warehouse shipped for each warehouse
+ * client that has a job in Pulse (a `wms_client` link, any revenue source). One job per warehouse
+ * client takes it: the job that earns from the bill, else the job with the oldest link.
+ *
+ *  - Units shipped per day become a production row (`source = 'wms'`, `wms:shipped:<clientId>:<date>`,
+ *    hours to add), adopted from a row a person typed for that job and day like kit built rows. Left
+ *    out for a job whose units come from a work order or a program, so units are never counted twice.
+ *  - The carrier's charge for the labels the warehouse paid for becomes one job cost per day
+ *    (`freight`, `wms:label:<clientId>:<date>`). Shipping the recipient or a third party pays for is
+ *    not a cost here (`listShippedByDay`). A day whose cost went away is taken out again.
+ *  - Closed months are skipped and counted. Nothing is written or removed after a failed read.
+ */
+async function syncShipments(ctx: DomainContext, closed: ReadonlySet<string>, tally: Tally): Promise<void> {
+  const links = (await linkRows(ctx, ['wms_client'])).filter((link) =>
+    ['planned', 'active', 'on_hold'].includes(link.job_status),
+  );
+  if (links.length === 0) return;
+  const flags = await rows<{ id: string; program_job: boolean; work_order: boolean }>(
+    db,
+    sql`SELECT j.id, j.program_job, EXISTS (SELECT 1 FROM pulse.job_links w WHERE w.job_id = j.id AND w.target_type = 'wms_work_order') AS work_order
+          FROM pulse.jobs j WHERE j.org_id = ${ctx.orgId} AND j.id = ANY(${uuidArray([...new Set(links.map((link) => link.job_id))])})`,
+  );
+  const flagOf = new Map(flags.map((row) => [row.id, row]));
+  // One job per warehouse client: the bill job first, then the oldest link (links come oldest first).
+  const jobOf = new Map<string, LinkRow>();
+  for (const link of links) {
+    const have = jobOf.get(link.target_id);
+    if (!have || (have.revenue_source !== 'wms_bill' && link.revenue_source === 'wms_bill'))
+      jobOf.set(link.target_id, link);
+  }
+  const from = new Date(Date.now() - SHIPPED_DAYS_BACK * 86_400_000).toISOString().slice(0, 10);
+  const days = await listShippedByDay(ctx, [...jobOf.keys()], from);
+  if (days === null) {
+    tally.skipped += 1;
+    return;
+  }
+  tally.counts.shippedDays = days.length;
+  const seenCost = new Set<string>();
+  for (const shipped of days) {
+    const link = jobOf.get(shipped.clientId);
+    if (!link) continue;
+    const isClosed = closed.has(monthStart(shipped.workDate));
+    const flag = flagOf.get(link.job_id);
+    // Units: never for a job that takes its units from a work order or a program.
+    if (
+      Number(shipped.units) > 0 &&
+      !flag?.work_order &&
+      !(flag?.program_job && link.revenue_source !== 'wms_bill')
+    ) {
+      const ref = shippedRef(shipped.clientId, shipped.workDate);
+      try {
+        const existing = await entryByRef(ctx, ref);
+        if (isClosed) {
+          if (!existing || !sameNumber(existing.units_good, shipped.units)) tally.skippedClosed += 1;
+        } else if (existing) {
+          if (
+            !sameNumber(existing.units_good, shipped.units) &&
+            existing.source === 'wms' &&
+            !lockedFields(existing).includes('unitsGood')
+          ) {
+            await updatePulledEntry(ctx, link, existing, { unitsGood: shipped.units });
+            tally.updated += 1;
+          }
+        } else {
+          const [typed] = await rows<EntryRow>(
+            db,
+            sql`SELECT ${ENTRY_COLUMNS} FROM pulse.production_entries e
+                 WHERE e.org_id = ${ctx.orgId} AND e.job_id = ${link.job_id} AND e.work_date = ${shipped.workDate}::date AND e.shift = 'day'
+                   AND e.source_ref IS NULL AND e.deleted_at IS NULL
+                 ORDER BY e.created_at LIMIT 1`,
+          );
+          if (typed) {
+            await updatePulledEntry(ctx, link, typed, {
+              sourceRef: ref,
+              adoptedFrom: 'wms',
+              unitsGood: Number(typed.units_good) === 0 ? shipped.units : undefined,
+            });
+            tally.updated += 1;
+          } else {
+            await saveProductionEntry(ctx, {
+              jobId: link.job_id,
+              workDate: shipped.workDate,
+              shift: 'day',
+              laborClassId: link.default_labor_class_id,
+              unitsGood: shipped.units,
+              hours: '0',
+              hoursConfirmed: false,
+              note: 'Shipped from the warehouse. Add people and hours.',
+              source: 'wms',
+              sourceRef: ref,
+            });
+            tally.created += 1;
+          }
+        }
+      } catch (error) {
+        if (isClosedMonth(error)) tally.skippedClosed += 1;
+        else tally.skipped += 1;
+      }
+    }
+    // Carrier labels the warehouse paid for.
+    if (shipped.labelCents > 0) {
+      const ref = labelRef(shipped.clientId, shipped.workDate);
+      seenCost.add(ref);
+      const [have] = await rows<{
+        id: string;
+        job_id: string | null;
+        amount_cents: string;
+        cost_date: string;
+      }>(
+        db,
+        sql`SELECT id, job_id, amount_cents::text AS amount_cents, cost_date::text AS cost_date FROM pulse.cost_entries
+             WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref = ${ref} AND deleted_at IS NULL LIMIT 1`,
+      );
+      if (have && Number(have.amount_cents) === shipped.labelCents && have.job_id === link.job_id) continue;
+      if (isClosed) {
+        tally.skippedClosed += 1;
+        continue;
+      }
+      try {
+        await saveCost(ctx, {
+          id: have?.id ?? null,
+          jobId: link.job_id,
+          costDate: shipped.workDate,
+          category: 'freight',
+          amountCents: shipped.labelCents,
+          vendor: 'Carrier labels',
+          reference: `${shipped.orders} ${shipped.orders === 1 ? 'order' : 'orders'} shipped`,
+          note: 'Carrier labels the warehouse paid for, from the warehouse. Shipping the recipient or a third party pays for is left out.',
+          source: 'wms',
+          sourceRef: ref,
+        });
+        if (have) tally.updated += 1;
+        else tally.created += 1;
+      } catch (error) {
+        if (isClosedMonth(error)) tally.skippedClosed += 1;
+        else tally.skipped += 1;
+      }
+    }
+  }
+  tally.counts.labelCostDays = seenCost.size;
+  // A label cost the warehouse no longer has (a voided label, a day read again) goes, in open months only.
+  const gone = await rows<{ id: string; source_ref: string; cost_date: string }>(
+    db,
+    sql`SELECT id, source_ref, cost_date::text AS cost_date FROM pulse.cost_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:label:%' AND deleted_at IS NULL AND cost_date >= ${from}::date`,
+  );
+  for (const row of gone) {
+    // Only for the warehouse clients read now: a client with no open job keeps what it had.
+    if (
+      seenCost.has(row.source_ref) ||
+      !jobOf.has(row.source_ref.split(':')[2] ?? '') ||
+      closed.has(monthStart(row.cost_date))
+    )
+      continue;
+    try {
+      await deleteCost(ctx, row.id);
+      tally.updated += 1;
+    } catch {
+      tally.skipped += 1;
+    }
+  }
+}
+
+interface BillRow {
+  id: string;
+  source_ref: string;
+  job_id: string | null;
+  client_id: string;
+  amount_cents: string;
+  approved: boolean;
+  revenue_date: string;
+}
+
+/** One warehouse bill row Pulse wants: a billed memo row (`invoice`) or a bill job's revenue (`fee`). */
+interface WantBillRow {
+  ref: string;
+  kind: 'invoice' | 'fee';
+  jobId: string | null;
+  clientId: string;
+  date: string;
+  description: string;
+  billNumber: string | null;
+  operation: string;
+  amountCents: number;
+  approved: boolean;
+}
+
+/**
+ * Step 4 of the warehouse sync. Never counts a bill twice:
+ *
+ *  - Memo rows (`kind = 'invoice'`, `wms:bill:<reportId>:<operation>`) are written per client
+ *    while warehouse bills are the billed source (`wms_sync_billing`, and billing does not come
+ *    from KitStak Ledger). They never count as profit.
+ *  - A warehouse client with a `wms_bill` job (SPEC 4.8): each summary line of its bills is also a
+ *    revenue row on that job (`kind = 'fee'`, `wms:billrev:<reportId>:<operation>`), approved and
+ *    draft alike; a draft row is "Not approved yet" and changes with the bill. Its memo rows sit on
+ *    the job, so billed and not billed yet are told per job, and they are written even when
+ *    `wms_sync_billing` is off (an approved line is billed), unless Ledger is the billed source.
+ *  - Work Order and VAS detail lines that name a work order another live Pulse job earns from (its
+ *    own price) are left out of the bill job's revenue, and their memo goes to that job
+ *    (`wms:bill:<reportId>:wo:<workOrderId>`), so that work earns once.
+ *  - A line in a closed month is counted as skipped. Rows a bill no longer has are removed, in open
+ *    months only, and only after the bills were read.
+ */
+async function syncWarehouseBills(
+  ctx: DomainContext,
+  settings: Awaited<ReturnType<typeof loadSettings>>,
+  closed: ReadonlySet<string>,
+  tally: Tally,
+): Promise<void> {
+  const memoAll = settings.wmsSyncBilling && settings.billedSource !== 'ledger';
+  const memoBill = settings.billedSource !== 'ledger';
+  const billJobs = await rows<{ job_id: string; client_id: string; customer: string }>(
+    db,
+    sql`SELECT j.id AS job_id, j.client_id, l.target_id AS customer
+          FROM pulse.jobs j JOIN pulse.job_links l ON l.org_id = j.org_id AND l.job_id = j.id AND l.target_type = 'wms_client'
+         WHERE j.org_id = ${ctx.orgId} AND j.revenue_source = 'wms_bill' AND j.deleted_at IS NULL
+         ORDER BY j.created_at`,
+  );
+  tally.counts.billJobs = billJobs.length;
+  if (!memoAll && billJobs.length === 0) return;
+  const billByCustomer = new Map<string, { jobId: string; clientId: string }>();
+  for (const row of billJobs)
+    if (!billByCustomer.has(row.customer))
+      billByCustomer.set(row.customer, { jobId: row.job_id, clientId: row.client_id });
+
+  const lines = await listBilledRevenue(ctx);
+  tally.counts.billLines = lines.length;
+  // An empty answer may be a failed read: nothing is removed on it.
+  if (lines.length === 0) return;
+
+  // Work orders of a bill client that another live job earns from with its own price.
+  const billClientIds = [...new Set(billJobs.map((row) => row.client_id))];
+  const woLinks =
+    billClientIds.length > 0
+      ? await rows<{ target_id: string; job_id: string }>(
+          db,
+          sql`SELECT l.target_id, l.job_id FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id
+               WHERE l.org_id = ${ctx.orgId} AND l.target_type = 'wms_work_order' AND j.deleted_at IS NULL AND j.revenue_source = 'pulse'
+                 AND j.client_id = ANY(${uuidArray(billClientIds)})
+               ORDER BY l.created_at`,
+        )
+      : [];
+  const jobByOrder = new Map<string, string>();
+  for (const link of woLinks)
+    if (!jobByOrder.has(link.target_id)) jobByOrder.set(link.target_id, link.job_id);
+  const orders = jobByOrder.size > 0 ? await listWorkOrders(ctx, { ids: [...jobByOrder.keys()] }) : [];
+  const orderByCode = new Map(
+    orders.filter((order) => jobByOrder.has(order.id)).map((order) => [order.code, order]),
+  );
+  const billReports = [
+    ...new Set(lines.filter((line) => billByCustomer.has(line.clientId)).map((line) => line.reportId)),
+  ];
+  const detail =
+    orderByCode.size > 0 ? await listBillWorkOrderLines(ctx, billReports, [...orderByCode.keys()]) : [];
+  // Without the detail lines (or the work orders: none found at all reads as a failed read) a bill
+  // job could count a work order twice, so its rows wait for a good read.
+  const billReadable = detail !== null && (jobByOrder.size === 0 || orders.length > 0);
+  if (!billReadable) tally.skipped += 1;
+  const detailByLine = new Map<string, { workOrderId: string; code: string; amountCents: number }[]>();
+  for (const item of detail ?? []) {
+    const order = orderByCode.get(item.code);
+    if (!order || item.amountCents === 0) continue;
+    const key = `${item.reportId}|${item.operation}`;
+    detailByLine.set(key, [
+      ...(detailByLine.get(key) ?? []),
+      { workOrderId: order.id, code: order.code, amountCents: item.amountCents },
+    ]);
+  }
+
+  const clients = await rows<{ id: string; core_customer_id: string }>(
+    db,
+    sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+  );
+  const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
+  const want = new Map<string, WantBillRow>();
+  const billClients = new Set<string>();
+  for (const line of lines) {
+    const billCustomer = billByCustomer.has(line.clientId);
+    // A bill job's client waits for a good read of the detail lines: nothing of it is written now.
+    if (billCustomer && !billReadable) continue;
+    const bill = billByCustomer.get(line.clientId);
+    const clientId = bill?.clientId ?? clientByCustomer.get(line.clientId);
+    if (!clientId) {
+      tally.skipped += 1;
+      continue;
+    }
+    const words = `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: ${line.operation}`;
+    const base = {
+      clientId,
+      date: line.periodEnd,
+      billNumber: line.billNumber,
+      operation: line.operation,
+      approved: line.approved,
+    };
+    if (!bill) {
+      if (memoAll)
+        want.set(line.ref, {
+          ...base,
+          ref: line.ref,
+          kind: 'invoice',
+          jobId: null,
+          description: words,
+          amountCents: line.amountCents,
+        });
+      continue;
+    }
+    billClients.add(clientId);
+    const excluded = detailByLine.get(`${line.reportId}|${line.operation}`) ?? [];
+    const rest = line.amountCents - excluded.reduce((sum, item) => sum + item.amountCents, 0);
+    const revenueRef = billRevenueRef(line.reportId, line.operationSlug);
+    want.set(revenueRef, {
+      ...base,
+      ref: revenueRef,
+      kind: 'fee',
+      jobId: bill.jobId,
+      description: words,
+      amountCents: rest,
+    });
+    if (!memoBill) continue;
+    want.set(line.ref, {
+      ...base,
+      ref: line.ref,
+      kind: 'invoice',
+      jobId: bill.jobId,
+      description: words,
+      amountCents: rest,
+    });
+    for (const item of excluded) {
+      const ref = `wms:bill:${line.reportId}:wo:${item.workOrderId}`;
+      const have = want.get(ref);
+      want.set(ref, {
+        ...base,
+        ref,
+        kind: 'invoice',
+        jobId: jobByOrder.get(item.workOrderId) ?? null,
+        description: `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: work order ${item.code}`,
+        operation: 'Work Order',
+        amountCents: (have?.amountCents ?? 0) + item.amountCents,
+      });
+    }
+  }
+  tally.counts.billRevenueLines = [...want.values()].filter((row) => row.kind === 'fee').length;
+
+  const existing = await rows<BillRow>(
+    db,
+    sql`SELECT id, source_ref, job_id, client_id, amount_cents::text AS amount_cents, approved, revenue_date::text AS revenue_date FROM pulse.revenue_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'wms' AND (source_ref LIKE 'wms:bill:%' OR source_ref LIKE ${`${BILL_REVENUE_PREFIX}%`}) AND deleted_at IS NULL`,
+  );
+  const byRef = new Map(existing.map((row) => [row.source_ref, row]));
+  for (const row of want.values()) {
+    const have = byRef.get(row.ref);
+    if (
+      have &&
+      Number(have.amount_cents) === row.amountCents &&
+      have.approved === row.approved &&
+      have.job_id === row.jobId &&
+      have.client_id === row.clientId
+    )
+      continue;
+    if (closed.has(monthStart(row.date)) || (have && closed.has(monthStart(have.revenue_date)))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    try {
+      await saveRevenue(ctx, {
+        id: have?.id ?? null,
+        jobId: row.jobId,
+        clientId: row.jobId ? null : row.clientId,
+        revenueDate: row.date,
+        kind: row.kind,
+        description: row.description,
+        amountCents: row.amountCents,
+        invoiceNumber: row.billNumber,
+        serviceLabel: row.operation,
+        approved: row.approved,
+        note:
+          row.kind === 'fee' && !row.approved
+            ? 'Not approved yet: a draft line of the warehouse bill. It changes with the bill.'
+            : null,
+        source: 'wms',
+        sourceRef: row.ref,
+      });
+      if (have) tally.updated += 1;
+      else tally.created += 1;
+    } catch (error) {
+      if (isClosedMonth(error)) tally.skippedClosed += 1;
+      else tally.skipped += 1;
+    }
+  }
+  // A bill the warehouse canceled or recalculated away is taken out again (open months only). Memo
+  // rows go only where this run wrote memo rows: every client, or the bill job clients.
+  for (const row of existing) {
+    if (want.has(row.source_ref) || closed.has(monthStart(row.revenue_date))) continue;
+    const memo = !row.source_ref.startsWith(BILL_REVENUE_PREFIX);
+    if (memo && !(memoAll || (memoBill && billClients.has(row.client_id)))) continue;
+    if (!memo && !billReadable) continue;
+    try {
+      await deleteRevenue(ctx, row.id);
+      tally.updated += 1;
+    } catch {
+      tally.skipped += 1;
+    }
+  }
 }
 
 /* -------------------------------------------------------------------- CRM */
@@ -388,8 +871,14 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
 async function syncCrm(ctx: DomainContext, tally: Tally): Promise<void> {
   const links = await linkRows(ctx, ['crm_deal', 'crm_account']);
   const [deals, accounts, won] = await Promise.all([
-    getDeals(ctx, links.filter((link) => link.target_type === 'crm_deal').map((link) => link.target_id)),
-    getAccounts(ctx, links.filter((link) => link.target_type === 'crm_account').map((link) => link.target_id)),
+    getDeals(
+      ctx,
+      links.filter((link) => link.target_type === 'crm_deal').map((link) => link.target_id),
+    ),
+    getAccounts(
+      ctx,
+      links.filter((link) => link.target_type === 'crm_account').map((link) => link.target_id),
+    ),
     listWonDeals(ctx, { limit: 500 }),
   ]);
   for (const link of links) {
@@ -397,13 +886,44 @@ async function syncCrm(ctx: DomainContext, tally: Tally): Promise<void> {
       const deal = deals.find((item) => item.id === link.target_id);
       if (!deal) continue;
       // The deal value rides on the link, so the job can say when CRM and the quote disagree.
-      if (await refreshLink(ctx, link, { title: deal.name, status: deal.stage, path: deal.path, meta: { dealValueCents: deal.valueCents, currency: deal.currency, won: deal.won, closeDate: deal.closeDate } })) tally.updated += 1;
+      if (
+        await refreshLink(ctx, link, {
+          title: deal.name,
+          status: deal.stage,
+          path: deal.path,
+          meta: {
+            dealValueCents: deal.valueCents,
+            currency: deal.currency,
+            won: deal.won,
+            closeDate: deal.closeDate,
+          },
+        })
+      )
+        tally.updated += 1;
     } else {
       const account = accounts.find((item) => item.id === link.target_id);
-      if (account && (await refreshLink(ctx, link, { title: account.name, status: account.health, path: account.path }))) tally.updated += 1;
+      if (
+        account &&
+        (await refreshLink(ctx, link, { title: account.name, status: account.health, path: account.path }))
+      )
+        tally.updated += 1;
     }
   }
-  const linkedDeals = new Set(links.filter((link) => link.target_type === 'crm_deal').map((link) => link.target_id));
+  const linkedDeals = new Set(
+    links.filter((link) => link.target_type === 'crm_deal').map((link) => link.target_id),
+  );
+  // A deal linked from the CRM to a job that already existed (`core.record_links`, F-11) has its job too.
+  if (await tableExists('core.record_links')) {
+    const edges = await rows<{ deal_id: string }>(
+      db,
+      sql`SELECT CASE WHEN r.from_type = 'crm_deal' THEN r.from_id ELSE r.to_id END AS deal_id
+            FROM core.record_links r JOIN pulse.jobs j ON j.org_id = r.org_id AND j.deleted_at IS NULL
+                 AND j.id::text = CASE WHEN r.from_type = 'crm_deal' THEN r.to_id ELSE r.from_id END
+           WHERE r.org_id = ${ctx.orgId}
+             AND ((r.from_type = 'crm_deal' AND r.to_type = 'pulse_job') OR (r.from_type = 'pulse_job' AND r.to_type = 'crm_deal'))`,
+    );
+    for (const edge of edges) linkedDeals.add(edge.deal_id);
+  }
   tally.counts.wonDeals = won.length;
   tally.counts.wonDealsWithJob = won.filter((deal) => linkedDeals.has(deal.id)).length;
   tally.counts.wonDealsNoJob = won.filter((deal) => !linkedDeals.has(deal.id)).length;
@@ -412,8 +932,18 @@ async function syncCrm(ctx: DomainContext, tally: Tally): Promise<void> {
 
 /* --------------------------------------------------------------- Projects */
 
-const PROJECT_HEALTH: Readonly<Record<string, string>> = { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' };
-const PROJECT_STATUS: Readonly<Record<string, string>> = { planning: 'Planning', active: 'Active', on_hold: 'On hold', completed: 'Completed', archived: 'Archived' };
+const PROJECT_HEALTH: Readonly<Record<string, string>> = {
+  on_track: 'On track',
+  at_risk: 'At risk',
+  off_track: 'Off track',
+};
+const PROJECT_STATUS: Readonly<Record<string, string>> = {
+  planning: 'Planning',
+  active: 'Active',
+  on_hold: 'On hold',
+  completed: 'Completed',
+  archived: 'Archived',
+};
 
 /** The Projects run: linked projects (copies and logged time), then programs (docs/programs/SPEC.md 6.1). */
 async function syncProjects(ctx: DomainContext, tally: Tally): Promise<void> {
@@ -424,13 +954,27 @@ async function syncProjects(ctx: DomainContext, tally: Tally): Promise<void> {
 async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void> {
   const settings = await loadSettings(ctx.orgId);
   const links = await linkRows(ctx, ['pm_project']);
-  const projects = await getProjects(ctx, links.map((link) => link.target_id));
+  const projects = await getProjects(
+    ctx,
+    links.map((link) => link.target_id),
+  );
   const projectById = new Map(projects.map((project) => [project.id, project]));
   for (const link of links) {
     const project = projectById.get(link.target_id);
     if (!project) continue;
-    const status = project.status === 'active' ? (PROJECT_HEALTH[project.health] ?? 'Active') : (PROJECT_STATUS[project.status] ?? project.status);
-    if (await refreshLink(ctx, link, { title: project.name, status, path: project.path, meta: { key: project.key, percentDone: project.percentDone, dueDate: project.dueDate } })) tally.updated += 1;
+    const status =
+      project.status === 'active'
+        ? (PROJECT_HEALTH[project.health] ?? 'Active')
+        : (PROJECT_STATUS[project.status] ?? project.status);
+    if (
+      await refreshLink(ctx, link, {
+        title: project.name,
+        status,
+        path: project.path,
+        meta: { key: project.key, percentDone: project.percentDone, dueDate: project.dueDate },
+      })
+    )
+      tally.updated += 1;
   }
   tally.counts.linkedProjects = projectById.size;
 
@@ -450,7 +994,12 @@ async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void>
   const seenRefs: string[] = [];
   for (const [timezone, zoneLinks] of byZone) {
     // Strict read: rows are taken away below when their time is gone, so a failed read must not look like "no time".
-    const time = await projectTimeByDay(ctx, zoneLinks.map((link) => link.target_id), timezone, { throwOnError: true });
+    const time = await projectTimeByDay(
+      ctx,
+      zoneLinks.map((link) => link.target_id),
+      timezone,
+      { throwOnError: true },
+    );
     days += time.length;
     seenRefs.push(...time.map((day) => `pm:${day.projectId}:${day.workDate}`));
     for (const day of time) {
@@ -468,8 +1017,12 @@ async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void>
       try {
         if (existing) {
           const locked = lockedFields(existing);
-          const newHours = !sameNumber(existing.hours, hours) && !locked.includes('hours') ? hours : undefined;
-          const newPeople = !sameNumber(existing.headcount, headcount) && !locked.includes('headcount') ? headcount : undefined;
+          const newHours =
+            !sameNumber(existing.hours, hours) && !locked.includes('hours') ? hours : undefined;
+          const newPeople =
+            !sameNumber(existing.headcount, headcount) && !locked.includes('headcount')
+              ? headcount
+              : undefined;
           if (existing.source === 'projects' && (newHours || newPeople)) {
             await updatePulledEntry(ctx, link, existing, { hours: newHours, headcount: newPeople });
             tally.updated += 1;
@@ -477,7 +1030,19 @@ async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void>
           continue;
         }
         // Its own shift keeps project time apart from the units a person types for the same day.
-        await saveProductionEntry(ctx, { jobId: link.job_id, workDate: day.workDate, shift: 'projects', laborClassId: link.default_labor_class_id, unitsGood: '0', headcount, hours, hoursConfirmed: true, note: 'Time logged in KitStak Projects.', source: 'projects', sourceRef: ref });
+        await saveProductionEntry(ctx, {
+          jobId: link.job_id,
+          workDate: day.workDate,
+          shift: 'projects',
+          laborClassId: link.default_labor_class_id,
+          unitsGood: '0',
+          headcount,
+          hours,
+          hoursConfirmed: true,
+          note: 'Time logged in KitStak Projects.',
+          source: 'projects',
+          sourceRef: ref,
+        });
         tally.created += 1;
       } catch (error) {
         if (isClosedMonth(error)) tally.skippedClosed += 1;
@@ -494,20 +1059,34 @@ async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void>
  * never counted for time nobody logged. Only rows the sync wrote (`source = 'projects'`) and only
  * in open months; a row a person changed the hours on is theirs and stays.
  */
-async function removeGoneProjectTime(ctx: DomainContext, projectIds: readonly string[], seen: ReadonlySet<string>, closed: ReadonlySet<string>, tally: Tally): Promise<void> {
+async function removeGoneProjectTime(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+  seen: ReadonlySet<string>,
+  closed: ReadonlySet<string>,
+  tally: Tally,
+): Promise<void> {
   if (projectIds.length === 0) return;
   const pulled = await rows<EntryRow>(
     db,
     sql`SELECT ${ENTRY_COLUMNS} FROM pulse.production_entries e
          WHERE e.org_id = ${ctx.orgId} AND e.source = 'projects' AND e.deleted_at IS NULL
-           AND split_part(e.source_ref, ':', 1) = 'pm' AND split_part(e.source_ref, ':', 2) IN (${sql.join(projectIds.map((id) => sql`${id}`), sql`, `)})`,
+           AND split_part(e.source_ref, ':', 1) = 'pm' AND split_part(e.source_ref, ':', 2) IN (${sql.join(
+             projectIds.map((id) => sql`${id}`),
+             sql`, `,
+           )})`,
   );
-  const gone = pulled.filter((row) => row.source_ref && !seen.has(row.source_ref) && !lockedFields(row).includes('hours'));
+  const gone = pulled.filter(
+    (row) => row.source_ref && !seen.has(row.source_ref) && !lockedFields(row).includes('hours'),
+  );
   const open = gone.filter((row) => !closed.has(monthStart(row.work_date)));
   tally.skippedClosed += gone.length - open.length;
   if (open.length === 0) return;
   try {
-    await deleteProductionEntries(ctx, open.map((row) => row.id));
+    await deleteProductionEntries(
+      ctx,
+      open.map((row) => row.id),
+    );
     tally.updated += open.length;
   } catch (error) {
     if (isClosedMonth(error)) tally.skippedClosed += open.length;
@@ -517,9 +1096,17 @@ async function removeGoneProjectTime(ctx: DomainContext, projectIds: readonly st
 
 /* ------------------------------------------------------------ run and state */
 
-const WORK: Readonly<Record<SiblingApp, (ctx: DomainContext, tally: Tally) => Promise<void>>> = { crm: syncCrm, wms: syncWms, projects: syncProjects };
+const WORK: Readonly<Record<SiblingApp, (ctx: DomainContext, tally: Tally) => Promise<void>>> = {
+  crm: syncCrm,
+  wms: syncWms,
+  projects: syncProjects,
+};
 
-const APP_WORDS: Readonly<Record<SiblingApp, string>> = { crm: 'CRM', wms: 'the warehouse', projects: 'Projects' };
+const APP_WORDS: Readonly<Record<SiblingApp, string>> = {
+  crm: 'CRM',
+  wms: 'the warehouse',
+  projects: 'Projects',
+};
 
 function resultMessage(source: SiblingApp, tally: Tally): string {
   const parts: string[] = [];
@@ -527,7 +1114,9 @@ function resultMessage(source: SiblingApp, tally: Tally): string {
   if (tally.updated > 0) parts.push(`${tally.updated} updated`);
   if (tally.skippedClosed > 0) parts.push(`${tally.skippedClosed} left out because the month is closed`);
   if (tally.skipped > 0) parts.push(`${tally.skipped} skipped`);
-  return parts.length === 0 ? `Everything from ${APP_WORDS[source]} is already up to date.` : `Synced with ${APP_WORDS[source]}: ${parts.join(', ')}.`;
+  return parts.length === 0
+    ? `Everything from ${APP_WORDS[source]} is already up to date.`
+    : `Synced with ${APP_WORDS[source]}: ${parts.join(', ')}.`;
 }
 
 /**
@@ -539,7 +1128,12 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
   let leased = false;
   try {
     const available = await integrationAvailability(ctx);
-    if (!available[source]) return { ...none, status: 'skipped', message: `${APP_WORDS[source][0]?.toUpperCase()}${APP_WORDS[source].slice(1)} is not connected for this workspace.` };
+    if (!available[source])
+      return {
+        ...none,
+        status: 'skipped',
+        message: `${APP_WORDS[source][0]?.toUpperCase()}${APP_WORDS[source].slice(1)} is not connected for this workspace.`,
+      };
     const [lease] = await rows<{ org_id: string }>(
       db,
       sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, ${source}, now() + make_interval(mins => ${LEASE_MINUTES}))
@@ -547,18 +1141,24 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
             WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
           RETURNING org_id`,
     );
-    if (!lease) return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+    if (!lease)
+      return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
     leased = true;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
-  const [run] = await rows<{ id: string }>(db, sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, ${source}, 'running', ${trigger}) RETURNING id`);
+  const [run] = await rows<{ id: string }>(
+    db,
+    sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, ${source}, 'running', ${trigger}) RETURNING id`,
+  );
   const tally = newTally();
   let failure: string | null = null;
   try {
     await WORK[source](asIntegration(ctx), tally);
   } catch (error) {
-    failure = isDomainError(error) ? error.message : 'Something went wrong while reading the other app. Nothing was half written. Try again.';
+    failure = isDomainError(error)
+      ? error.message
+      : 'Something went wrong while reading the other app. Nothing was half written. Try again.';
     console.error('[pulse] sync failed', { orgId: ctx.orgId, source, error });
   }
   const status = failure ? 'failed' : 'ok';
@@ -579,11 +1179,22 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
   } catch (error) {
     if (leased) console.error('[pulse] sync state not saved', { orgId: ctx.orgId, source, error });
   }
-  return { source, status, created: tally.created, updated: tally.updated, skipped: tally.skipped, skippedClosed: tally.skippedClosed, message: failure ?? resultMessage(source, tally) };
+  return {
+    source,
+    status,
+    created: tally.created,
+    updated: tally.updated,
+    skipped: tally.skipped,
+    skippedClosed: tally.skippedClosed,
+    message: failure ?? resultMessage(source, tally),
+  };
 }
 
 /** "Sync now": a manager pulls one app, or all the connected ones. */
-export const runSync = scoped(async function runSync(ctx: DomainContext, source: SiblingApp | 'all'): Promise<SyncResultDTO[]> {
+export const runSync = scoped(async function runSync(
+  ctx: DomainContext,
+  source: SiblingApp | 'all',
+): Promise<SyncResultDTO[]> {
   await requirePulse(ctx, 'job:manage');
   const results: SyncResultDTO[] = [];
   for (const app of source === 'all' ? SOURCES : [source]) results.push(await runOne(ctx, app, 'manual'));
@@ -595,7 +1206,10 @@ export const runSync = scoped(async function runSync(ctx: DomainContext, source:
  * first answers any change notes the sibling apps left in `bridge_events`. Never throws. Call it
  * from `after()` on a page load, and from the cron tick.
  */
-export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext, trigger: 'page' | 'cron' = 'page'): Promise<void> {
+export const syncIfStale = scoped(async function syncIfStale(
+  ctx: DomainContext,
+  trigger: 'page' | 'cron' = 'page',
+): Promise<void> {
   try {
     const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(
@@ -605,7 +1219,12 @@ export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext,
     const fresh = new Set(state.filter((row) => !row.stale).map((row) => row.source));
     const available = await integrationAvailability(ctx);
     // A note nobody can act on (an app that is not connected, a kind Pulse does not know) is done.
-    const nothingToDo = [...claimed.unknown, ...SOURCES.filter((source) => !available[source]).flatMap((source) => claimed.bySource.get(source) ?? [])];
+    const nothingToDo = [
+      ...claimed.unknown,
+      ...SOURCES.filter((source) => !available[source]).flatMap(
+        (source) => claimed.bySource.get(source) ?? [],
+      ),
+    ];
     await finishBridgeEvents(ctx, nothingToDo, { outcome: 'done' });
     for (const source of SOURCES) {
       if (!available[source]) continue;
@@ -613,16 +1232,29 @@ export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext,
       if (events.length > 0) {
         const result = await runOne(ctx, source, 'event');
         if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
-        else if (result.status === 'failed') await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });
+        else if (result.status === 'failed')
+          await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });
         else await finishBridgeEvents(ctx, events, { outcome: 'busy' });
       } else if (!fresh.has(source)) await runOne(ctx, source, trigger);
     }
+    // Approved Crew hours (docs/crew/SPEC.md 8.2): its own lease and its own ten minutes.
+    await crewSyncIfStale(ctx, trigger);
+    // KitStak Ledger invoices, bills and expenses (docs/ledger/SPEC.md 9.4): its own lease, its own notes.
+    await ledgerSyncIfStale(ctx, trigger);
   } catch (error) {
-    console.error('[pulse] background sync skipped', { orgId: ctx.orgId, error: error instanceof Error ? error.message : String(error) });
+    console.error('[pulse] background sync skipped', {
+      orgId: ctx.orgId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 });
 
-const EVENT_SOURCE: Readonly<Record<string, SiblingApp>> = { wms_work_order_changed: 'wms', crm_deal_stage_changed: 'crm', pm_time_logged: 'projects', pm_program_changed: 'projects' };
+const EVENT_SOURCE: Readonly<Record<string, SiblingApp>> = {
+  wms_work_order_changed: 'wms',
+  crm_deal_stage_changed: 'crm',
+  pm_time_logged: 'projects',
+  pm_program_changed: 'projects',
+};
 
 /** A note is tried this many times, then parked with its last error. */
 export const BRIDGE_EVENT_MAX_ATTEMPTS = 5;
@@ -641,7 +1273,9 @@ interface ClaimedEvents {
  * can be taken again. A note that already used its five tries is parked: `processed_at` is set
  * and `last_error` says why, so it stops blocking newer notes for the same record.
  */
-export const claimBridgeEvents = scoped(async function claimBridgeEvents(ctx: DomainContext): Promise<ClaimedEvents> {
+export const claimBridgeEvents = scoped(async function claimBridgeEvents(
+  ctx: DomainContext,
+): Promise<ClaimedEvents> {
   const out: ClaimedEvents = { bySource: new Map(), unknown: [] };
   try {
     await db.execute(
@@ -653,7 +1287,7 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(ctx: Do
       db,
       sql`UPDATE pulse.bridge_events SET claimed_at = now(), attempts = attempts + 1, updated_at = now()
            WHERE id IN (SELECT id FROM pulse.bridge_events
-                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS}
+                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS} AND kind <> 'ledger_doc_changed'
                            AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
                          ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
        RETURNING id::text AS id, kind`,
@@ -664,7 +1298,10 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(ctx: Do
       else out.unknown.push(event.id);
     }
   } catch (error) {
-    console.error('[pulse] change notes not claimed', { orgId: ctx.orgId, message: error instanceof Error ? error.message : String(error) });
+    console.error('[pulse] change notes not claimed', {
+      orgId: ctx.orgId,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
   return out;
 });
@@ -675,14 +1312,25 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(ctx: Do
  * another sync held the app, so the lease and the try are given back and the next page load
  * takes the note again.
  */
-export const finishBridgeEvents = scoped(async function finishBridgeEvents(ctx: DomainContext, ids: readonly string[], result: { outcome: 'done' | 'busy' } | { outcome: 'failed'; error: string }): Promise<void> {
+export const finishBridgeEvents = scoped(async function finishBridgeEvents(
+  ctx: DomainContext,
+  ids: readonly string[],
+  result: { outcome: 'done' | 'busy' } | { outcome: 'failed'; error: string },
+): Promise<void> {
   if (ids.length === 0) return;
-  const list = sql`ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[]`;
+  const list = sql`ARRAY[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::uuid[]`;
   try {
     if (result.outcome === 'done') {
-      await db.execute(sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = NULL, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`);
+      await db.execute(
+        sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = NULL, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`,
+      );
     } else if (result.outcome === 'busy') {
-      await db.execute(sql`UPDATE pulse.bridge_events SET claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`);
+      await db.execute(
+        sql`UPDATE pulse.bridge_events SET claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`,
+      );
     } else if (result.outcome === 'failed') {
       await db.execute(
         sql`UPDATE pulse.bridge_events SET last_error = ${result.error.slice(0, 500)},
@@ -691,7 +1339,11 @@ export const finishBridgeEvents = scoped(async function finishBridgeEvents(ctx: 
       );
     }
   } catch (error) {
-    console.error('[pulse] change notes not settled', { orgId: ctx.orgId, outcome: result.outcome, message: error instanceof Error ? error.message : String(error) });
+    console.error('[pulse] change notes not settled', {
+      orgId: ctx.orgId,
+      outcome: result.outcome,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 });
 
@@ -712,11 +1364,25 @@ function toRun(row: Record<string, unknown>): SyncRunDTO {
 }
 
 /** The Connected apps page: each sibling app's state, when it last synced and what it saw. */
-export const getConnectedApps = scoped(async function getConnectedApps(ctx: DomainContext): Promise<ConnectedAppsDTO> {
+export const getConnectedApps = scoped(async function getConnectedApps(
+  ctx: DomainContext,
+): Promise<ConnectedAppsDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const [modules, available, settings] = await Promise.all([orgModuleFlags(ctx.orgId), integrationAvailability(ctx), loadSettings(ctx.orgId)]);
+  const [modules, available, settings] = await Promise.all([
+    orgModuleFlags(ctx.orgId),
+    integrationAvailability(ctx),
+    loadSettings(ctx.orgId),
+  ]);
   const [state, runs, linked] = await Promise.all([
-    rows<{ source: SiblingApp; last_ok_at: string | null; last_run_at: string | null; last_status: string | null; last_error: string | null; counts: Record<string, number> | null; running: boolean }>(
+    rows<{
+      source: SiblingApp;
+      last_ok_at: string | null;
+      last_run_at: string | null;
+      last_status: string | null;
+      last_error: string | null;
+      counts: Record<string, number> | null;
+      running: boolean;
+    }>(
       db,
       sql`SELECT source, to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, to_char(last_run_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_run_at,
                  last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > now()) AS running
@@ -754,14 +1420,34 @@ export const getConnectedApps = scoped(async function getConnectedApps(ctx: Doma
   return {
     apps,
     canManage: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
-    switches: { wmsSyncMaterials: settings.wmsSyncMaterials, wmsSyncBilling: settings.wmsSyncBilling, wmsContractPrices: settings.wmsContractPrices, crmSuggestJobs: settings.crmSuggestJobs, projectsTimeImport: settings.projectsTimeImport },
+    switches: {
+      wmsSyncMaterials: settings.wmsSyncMaterials,
+      wmsSyncBilling: settings.wmsSyncBilling,
+      wmsContractPrices: settings.wmsContractPrices,
+      crmSuggestJobs: settings.crmSuggestJobs,
+      projectsTimeImport: settings.projectsTimeImport,
+    },
   };
 });
 
 /** Every link between a job and a sibling record, newest first. */
-export const listLinkedJobs = scoped(async function listLinkedJobs(ctx: DomainContext, options: { limit?: number } = {}): Promise<LinkedJobDTO[]> {
+export const listLinkedJobs = scoped(async function listLinkedJobs(
+  ctx: DomainContext,
+  options: { limit?: number } = {},
+): Promise<LinkedJobDTO[]> {
   await requirePulse(ctx, 'pulse:read');
-  const found = await rows<{ link_id: string; job_id: string; number: string; name: string; target_type: LinkTargetType; target_id: string; imports_time: boolean; cached_title: string | null; cached_status: string | null; cached_url: string | null }>(
+  const found = await rows<{
+    link_id: string;
+    job_id: string;
+    number: string;
+    name: string;
+    target_type: LinkTargetType;
+    target_id: string;
+    imports_time: boolean;
+    cached_title: string | null;
+    cached_status: string | null;
+    cached_url: string | null;
+  }>(
     db,
     sql`SELECT l.id AS link_id, j.id AS job_id, j.number, j.name, l.target_type, l.target_id, l.imports_time, l.cached_title, l.cached_status, l.cached_url
           FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
@@ -784,7 +1470,11 @@ export const listLinkedJobs = scoped(async function listLinkedJobs(ctx: DomainCo
 });
 
 /** Turns "count this project's time as labor hours" on or off for one link. */
-export const setLinkImportsTime = scoped(async function setLinkImportsTime(ctx: DomainContext, linkId: string, importsTime: boolean): Promise<void> {
+export const setLinkImportsTime = scoped(async function setLinkImportsTime(
+  ctx: DomainContext,
+  linkId: string,
+  importsTime: boolean,
+): Promise<void> {
   await requirePulse(ctx, 'job:manage');
   await inTx(async (tx) => {
     const [row] = await rows<{ id: string; job_id: string; imports_time: boolean }>(
@@ -792,6 +1482,14 @@ export const setLinkImportsTime = scoped(async function setLinkImportsTime(ctx: 
       sql`UPDATE pulse.job_links SET imports_time = ${importsTime}, updated_at = now() WHERE id = ${linkId} AND org_id = ${ctx.orgId} AND target_type = 'pm_project' RETURNING id, job_id, NOT imports_time AS imports_time`,
     );
     if (!row) return;
-    await logActivity(tx, ctx, { verb: 'link.changed', entityType: 'link', entityId: row.id, jobId: row.job_id, field: 'importsTime', before: !importsTime, after: importsTime });
+    await logActivity(tx, ctx, {
+      verb: 'link.changed',
+      entityType: 'link',
+      entityId: row.id,
+      jobId: row.job_id,
+      field: 'importsTime',
+      before: !importsTime,
+      after: importsTime,
+    });
   });
 });

@@ -20,8 +20,10 @@ import * as s from '@/server/db/schema';
 import {
   CUSTOM_ENTITIES,
   CUSTOM_SLOT_LABELS,
+  includedPieces,
+  isScheduledPeriod,
+  LABEL_COST,
   minMaxAdjust,
-  periodEnd,
   priceQuantity,
   splitOneTime,
   type CalculationType,
@@ -31,6 +33,9 @@ import {
 import { logCreate, logUpdate } from './clients-shared';
 import { logContractEvent } from './billing';
 import { dbAll, dbGet, inSavepoint } from '@/server/db/sql';
+import { isValidTimeZone, localMidnightUtc } from '@/server/scheduler/timezone';
+import { feeTakesPickups, pickupSqlText } from '@/lib/customer-pickup';
+import { autoVasActivity } from './billing-auto-activity';
 
 /** One unit of billable activity before pricing. */
 export interface Activity {
@@ -42,6 +47,8 @@ export interface Activity {
   readonly facts: Facts;
   /** Split month storage: true when the alternate rate applies. */
   readonly alternate?: boolean;
+  /** The activity's own cost (a label's carrier cost), for pass-through fees. */
+  readonly cost?: number;
 }
 
 export interface EngineFee {
@@ -63,6 +70,10 @@ export interface EngineFee {
   readonly tiers: readonly { fromQty: number | null; toQty: number | null; rate: number }[];
   /** Recurring only: bill in the first period that charges it, never again. */
   readonly chargeOneTime?: boolean;
+  /** One-time fees: the day it is due (YYYY-MM-DD); null = the next bill. */
+  readonly chargeOn?: string | null;
+  /** Label Cost pass-through: percent added to each label's carrier cost. */
+  readonly markupPct?: number | null;
   /** How the period quantity is priced against the tiers (default graduated). */
   readonly pricingMode?: PricingMode;
 }
@@ -99,12 +110,53 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 const r4 = (n: number): number => Math.round(n * 10_000) / 10_000;
 const isoStart = (day: string): string => `${day}T00:00:00.000Z`;
 
-interface Scope {
+/**
+ * What a collector reads. `from` / `to` are the UTC instants of warehouse-local midnight on the
+ * period's first day and on the day after its last day, so an activity at 7 PM in Chicago on 11/30
+ * (01:00 UTC on 12/01) belongs to 11/30. `localDay` turns an activity timestamp into its
+ * warehouse-local calendar day.
+ */
+export interface Scope {
   readonly clientId: string;
   readonly warehouseId: string;
   readonly from: string;
   readonly to: string;
+  /** First local day of the period (YYYY-MM-DD). */
+  readonly startDay: string;
+  /** The day after the period's last day (YYYY-MM-DD, exclusive). */
+  readonly endDay?: string;
+  readonly localDay: (iso: unknown) => string;
 }
+
+/** Warehouse-local calendar day (YYYY-MM-DD) of an ISO timestamp. Unparseable values keep their first 10 characters. */
+export function localDayIn(timeZone: string): (iso: unknown) => string {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: isValidTimeZone(timeZone) ? timeZone : 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return (iso) => {
+    const raw = String(iso ?? '');
+    const t = Date.parse(raw);
+    return Number.isNaN(t) ? raw.slice(0, 10) : fmt.format(t);
+  };
+}
+
+/** The activity window of a [start, end) period of local days in `timeZone`. */
+export function activityWindow(
+  period: Period,
+  timeZone: string,
+): { readonly from: string; readonly to: string } {
+  const tz = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  return {
+    from: localMidnightUtc(period.start, tz).toISOString(),
+    to: localMidnightUtc(period.end, tz).toISOString(),
+  };
+}
+
+/** Rewrites each row's `at` to its warehouse-local day so activity dates match the period. */
+const localized = (sc: Scope, rows: Raw[]): Raw[] => rows.map((r) => ({ ...r, at: sc.localDay(r.at) }));
 
 /* ---------------- facts ---------------- */
 
@@ -126,7 +178,7 @@ const LOCATION_FACTS =
 
 /** Shipment order + carrier facts; needs the order aliased `so`. */
 const SO_FACTS =
-  sql.raw(`so.carrier AS carrier, so.rate AS "carrierRate", so.shipping_charges_billing_type AS "carrierBillingType",
+  sql.raw(`so.carrier AS carrier, ${pickupSqlText('so')} AS "isCustomerPickup", so.rate AS "carrierRate", so.shipping_charges_billing_type AS "carrierBillingType",
   so.shipping_service AS "shipmentMethod", (SELECT sp.code FROM shipment_packages sp WHERE sp.id = so.shipment_package_id) AS "shipmentPackageType",
   (SELECT COALESCE(SUM(x.shipping_cost), 0) FROM shipments x WHERE x.order_id = so.id AND x.label_status <> 'Voided') AS "labelCost",
   (SELECT COUNT(*) FROM order_lines ol WHERE ol.order_id = so.id) AS "nofLines",
@@ -195,6 +247,7 @@ const FACT_KEYS = [
   'shipState',
   'isGift',
   'isPrime',
+  'isCustomerPickup',
   'lineNote1',
   'lineNote2',
   'lineNote3',
@@ -222,6 +275,7 @@ const BOOL_FACTS = new Set([
   'onlySingleSku',
   'isGift',
   'isPrime',
+  'isCustomerPickup',
   'isKitComponent',
 ]);
 const CUSTOM_COLUMNS: Readonly<Record<(typeof CUSTOM_ENTITIES)[number]['entity'], string>> = {
@@ -278,9 +332,11 @@ const str = (v: unknown): string | null => (v === null || v === undefined || v =
 /* ---------------- collectors ---------------- */
 
 async function receipts(db: AppDb, sc: Scope, types: readonly string[]): Promise<Raw[]> {
-  return await dbAll<Raw>(
-    db,
-    sql`SELECT r.id, r.received_at AS at, r.uom_quantity AS qty, r.quantity AS "packQty", r.product_id AS "productId", r.purchase_order_id AS "poId",
+  return localized(
+    sc,
+    await dbAll<Raw>(
+      db,
+      sql`SELECT r.id, r.received_at AS at, r.uom_quantity AS qty, r.quantity AS "packQty", r.product_id AS "productId", r.purchase_order_id AS "poId",
       r.purchase_order_line_id AS "poLineId", r.return_order_id AS "rmaId", r.shipment_order_id AS "soId", r.lp_id AS "lpId", r.damage_reason AS damage,
       (SELECT po.code FROM purchase_orders po WHERE po.id = r.purchase_order_id) AS "poCode",
       (SELECT ro.rma_code FROM return_orders ro WHERE ro.id = r.return_order_id) AS "rmaCode",
@@ -297,6 +353,7 @@ async function receipts(db: AppDb, sc: Scope, types: readonly string[]): Promise
         sql`, `,
       )})
     ORDER BY r.received_at, r.master_id`,
+    ),
   );
 }
 
@@ -398,7 +455,8 @@ async function returnActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Act
 
 async function taskActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
   const type = fee.feeBy === 'Per Picking' ? 'Picking' : 'Packing';
-  const rows = (
+  const rows = localized(
+    sc,
     await dbAll<Raw>(
       db,
       sql`SELECT t.id, t.finished_at AS at, t.actual_qty AS qty, t.product_id AS "productId", t.order_id AS "orderId",
@@ -412,7 +470,7 @@ async function taskActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activ
     WHERE t.client_id = ${sc.clientId} AND t.warehouse_id = ${sc.warehouseId} AND t.task_type = ${type} AND t.status = 'Completed'
       AND t.finished_at >= ${sc.from} AND t.finished_at < ${sc.to} AND t.actual_qty > 0
     ORDER BY t.finished_at, t.task_no`,
-    )
+    ),
   ).filter((r) => matches(fee, r));
   switch (fee.chargeBy) {
     case 'SO':
@@ -436,19 +494,29 @@ async function taskActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activ
 }
 
 async function shipmentActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
+  const rows = await shipmentRows(db, sc, fee);
+  // F-06: a customer pickup is not a carrier shipment. Shipment fees skip pickup orders unless the
+  // fee asks for them (Charge If "SO - Is Customer Pickup"), so a pickup is never billed the order fee.
+  if (feeTakesPickups(fee.conditions)) return rows;
+  return rows.filter((a) => a.facts.isCustomerPickup !== true);
+}
+
+async function shipmentRows(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
   if (fee.feeBy === 'Per SO') {
-    const rows = (
+    const rows = localized(
+      sc,
       await dbAll<Raw>(
         db,
         sql`SELECT so.id, so.shipped_at AS at, so.code AS "soCode", ${SO_FACTS} FROM shipment_orders so
       WHERE so.client_id = ${sc.clientId} AND so.warehouse_id = ${sc.warehouseId} AND so.shipped_at >= ${sc.from} AND so.shipped_at < ${sc.to} AND so.deleted_at IS NULL
       ORDER BY so.shipped_at`,
-      )
+      ),
     ).filter((r) => matches(fee, r));
     return rows.map((r) => act(r, 1, r.soCode));
   }
   if (fee.feeBy === 'Per Product') {
-    const rows = (
+    const rows = localized(
+      sc,
       await dbAll<Raw>(
         db,
         sql`SELECT si.id, so.shipped_at AS at, si.quantity AS qty, si.product_id AS "productId", so.id AS "orderId", so.code AS "soCode",
@@ -458,7 +526,7 @@ async function shipmentActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<A
         LEFT JOIN order_lines ol ON ol.id = si.order_line_id
       WHERE sh.client_id = ${sc.clientId} AND sh.warehouse_id = ${sc.warehouseId} AND so.shipped_at >= ${sc.from} AND so.shipped_at < ${sc.to} AND sh.label_status <> 'Voided'
       ORDER BY so.shipped_at`,
-      )
+      ),
     ).filter((r) => matches(fee, r));
     if (fee.chargeBy === 'SKU')
       return distinct(
@@ -484,24 +552,48 @@ async function shipmentActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<A
       ),
     );
   }
-  const rows = (
+  const rows = localized(
+    sc,
     await dbAll<Raw>(
       db,
       sql`SELECT sh.id, COALESCE(so.shipped_at, sh.label_created_at) AS at, so.code AS "soCode", sh.tracking_number AS tracking, sh.shipment_package_id AS pkg,
-      ${SO_FACTS}
+      sh.shipping_cost AS "shipCost", ${SO_FACTS}
     FROM shipments sh JOIN shipment_orders so ON so.id = sh.order_id
     WHERE sh.client_id = ${sc.clientId} AND sh.warehouse_id = ${sc.warehouseId} AND sh.label_status <> 'Voided' AND sh.label_type = 'Shipping Label'
       AND COALESCE(so.shipped_at, sh.label_created_at) >= ${sc.from} AND COALESCE(so.shipped_at, sh.label_created_at) < ${sc.to}
     ORDER BY at`,
-    )
+    ),
   ).filter((r) => matches(fee, r));
 
   const list = fee.feeBy === 'Shipment Package' ? rows.filter((r) => r.pkg) : rows;
-  return list.map((r) => ({ ...act(r, 1, r.soCode), lpNumber: str(r.tracking) }));
+  return list.map((r) => ({ ...act(r, 1, r.soCode), lpNumber: str(r.tracking), cost: num(r.shipCost) }));
+}
+
+/**
+ * Kit builds: one activity per build (a Kitting receipt) in the period, dated by the build, so a
+ * work order built over several days or periods bills each build where it happened. Builds that
+ * were undone (cancelled receipts) are not billed.
+ */
+async function buildActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
+  const rows = localized(
+    sc,
+    await dbAll<Raw>(
+      db,
+      sql`SELECT r.id, r.received_at AS at, r.uom_quantity AS qty, wo.code AS "woCode",
+      (SELECT lp.number FROM license_plates lp WHERE lp.id = r.lp_id) AS "lpNumber", ${PRODUCT_FACTS}
+    FROM receipts r JOIN products p ON p.id = r.product_id LEFT JOIN work_orders wo ON wo.id = r.work_order_id
+    WHERE r.client_id = ${sc.clientId} AND r.warehouse_id = ${sc.warehouseId} AND r.type = 'Kitting' AND r.cancelled_at IS NULL
+      AND r.received_at >= ${sc.from} AND r.received_at < ${sc.to}
+    ORDER BY r.received_at, r.master_id`,
+    ),
+  ).filter((r) => matches(fee, r));
+  return rows.map((r) => act(r, fee.chargeBy === 'Build' ? 1 : num(r.qty), r.woCode));
 }
 
 async function workOrderActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
-  const rows = (
+  if (fee.feeBy === 'Per Build') return await buildActivity(db, sc, fee);
+  const rows = localized(
+    sc,
     await dbAll<Raw>(
       db,
       sql`SELECT wo.id, wo.actual_finish_at AS at, wo.code AS "woCode", wo.processed_qty AS qty,
@@ -510,7 +602,7 @@ async function workOrderActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<
     WHERE wo.client_id = ${sc.clientId} AND wo.warehouse_id = ${sc.warehouseId} AND wo.status = 'Completed'
       AND wo.actual_finish_at >= ${sc.from} AND wo.actual_finish_at < ${sc.to}
     ORDER BY wo.actual_finish_at`,
-    )
+    ),
   ).filter((r) => matches(fee, r));
   if (fee.feeBy === 'Per Kit') return rows.map((r) => act(r, num(r.qty), r.woCode));
   if (fee.feeBy === 'Per Component') return rows.map((r) => act(r, num(r.qty) * num(r.perKit), r.woCode));
@@ -519,26 +611,34 @@ async function workOrderActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<
 
 async function vasActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
   if (!fee.vasTypeId) return [];
-  const rows = await dbAll<Raw>(
-    db,
-    sql`SELECT v.id, v.operation_at AS at, v.value AS qty, v.calculation_type AS calc, v.reference_number AS ref, v.note,
+  const rows = localized(
+    sc,
+    await dbAll<Raw>(
+      db,
+      sql`SELECT v.id, v.operation_at AS at, v.value AS qty, v.calculation_type AS calc, v.reference_number AS ref, v.note,
       (SELECT lv.name FROM lookup_values lv WHERE lv.id = v.vas_type_id) AS "vasType"
     FROM vas_operations v WHERE v.client_id = ${sc.clientId} AND v.warehouse_id = ${sc.warehouseId} AND v.vas_type_id = ${fee.vasTypeId}
       AND v.operation_at >= ${sc.from} AND v.operation_at < ${sc.to} ORDER BY v.operation_at`,
+    ),
   );
-  return rows.map((r) => ({
-    ...act(r, num(r.qty), r.ref ?? r.vasType),
-    facts: { totalPrice: r.calc === 'Total Price' },
-  }));
+  return [
+    ...rows.map((r) => ({
+      ...act(r, num(r.qty), r.ref ?? r.vasType),
+      facts: { totalPrice: r.calc === 'Total Price' },
+    })),
+    // F-06: customer pickups and extra restocked return units, emitted without a hand-logged operation.
+    ...(await autoVasActivity(db, sc, fee)),
+  ];
 }
 
 /* ---------------- storage ---------------- */
 
 async function storageRows(db: AppDb, sc: Scope, fee: EngineFee): Promise<Raw[]> {
   return (
-    await dbAll<Raw>(
-      db,
-      sql`SELECT sn.snapshot_at AS at, substr(sn.snapshot_at, 1, 10) AS d, sn.location_id AS "locationId", sn.lp_id AS "lpId", sn.parent_lp_id AS "parentLpId",
+    (
+      await dbAll<Raw>(
+        db,
+        sql`SELECT sn.snapshot_at AS at, sn.location_id AS "locationId", sn.lp_id AS "lpId", sn.parent_lp_id AS "parentLpId",
       sn.uom_qty AS qty, sn.damage_reason AS damage, l.code AS "locationCode",
       (SELECT lp.number FROM license_plates lp WHERE lp.id = sn.lp_id) AS "lpNumber",
       (SELECT lp.number FROM license_plates lp WHERE lp.id = sn.parent_lp_id) AS "parentLpNumber",
@@ -548,8 +648,12 @@ async function storageRows(db: AppDb, sc: Scope, fee: EngineFee): Promise<Raw[]>
     FROM inventory_snapshots sn JOIN products p ON p.id = sn.product_id LEFT JOIN locations l ON l.id = sn.location_id
     WHERE sn.client_id = ${sc.clientId} AND sn.warehouse_id = ${sc.warehouseId} AND sn.snapshot_at >= ${sc.from} AND sn.snapshot_at < ${sc.to} AND sn.uom_qty > 0
     ORDER BY sn.snapshot_at`,
+      )
     )
-  ).filter((r) => matches(fee, { ...r, damage: r.damage }));
+      // A snapshot counts on its warehouse-local day (the nightly run is at 00:02 local time).
+      .map((r): Raw => ({ ...r, d: sc.localDay(r.at) }))
+      .filter((r) => matches(fee, { ...r, damage: r.damage }))
+  );
 }
 
 function storageKey(fee: EngineFee, r: Raw): string | null {
@@ -639,6 +743,11 @@ export async function storageActivity(db: AppDb, sc: Scope, fee: EngineFee): Pro
     }
     case 'Distinct Period Count':
       return keyed(rows, days[days.length - 1]!);
+    case 'On Bill Day': {
+      // The snapshot taken on the period's first day (the bill day); the earliest one if that day has none.
+      const d = byDay.has(sc.startDay) ? sc.startDay : days[0]!;
+      return keyed(byDay.get(d) ?? [], d);
+    }
     case 'Split Month Storage': {
       const first = new Map<string, Raw>();
       for (const r of rows) {
@@ -691,6 +800,15 @@ export async function alreadyCharged(db: AppDb, feeId: string, exceptReportId?: 
   );
 }
 
+/**
+ * A dated one-time fee is due on the first bill whose period reaches its day: a period that ends
+ * before the day skips it. A day already passed (a fee added after its period was billed) bills on
+ * the next bill, so the charge is never lost.
+ */
+export function oneTimeDueLater(fee: Pick<EngineFee, 'chargeOn'>, sc: Pick<Scope, 'endDay'>): boolean {
+  return Boolean(fee.chargeOn && sc.endDay && fee.chargeOn >= sc.endDay);
+}
+
 export async function collect(
   db: AppDb,
   sc: Scope,
@@ -700,11 +818,13 @@ export async function collect(
 ): Promise<Activity[]> {
   switch (fee.operationType) {
     case 'Recurring':
+      if (fee.chargeOneTime && oneTimeDueLater(fee, sc)) return [];
       if (fee.chargeOneTime && (await alreadyCharged(db, fee.id, opts.exceptReportId))) return [];
       return [
         {
           quantity: 1,
-          activityDate: sc.from.slice(0, 10),
+          activityDate:
+            fee.chargeOneTime && fee.chargeOn && fee.chargeOn > sc.startDay ? fee.chargeOn : sc.startDay,
           referenceNumber: contractName,
           sku: null,
           lpNumber: null,
@@ -730,8 +850,15 @@ export async function collect(
   }
 }
 
-/** Prices one fee's activity: consolidated lines (per tier part) plus detailed lines. */
-export function priceFee(fee: EngineFee, activity: readonly Activity[]): { lines: LineOut[]; total: number } {
+/**
+ * Prices one fee's activity: consolidated lines (per tier part) plus detailed lines. `emptyNote`
+ * replaces "No activity in this period" on a fee with nothing to charge (a one-time fee not due yet).
+ */
+export function priceFee(
+  fee: EngineFee,
+  activity: readonly Activity[],
+  opts: { readonly emptyNote?: string } = {},
+): { lines: LineOut[]; total: number } {
   const base = {
     feeId: fee.id,
     feeName: fee.name,
@@ -790,6 +917,61 @@ export function priceFee(fee: EngineFee, activity: readonly Activity[]): { lines
       total: r2(total),
       note: 'Total-price VAS operations billed at their own value',
     });
+  } else if (fee.chargeBy === LABEL_COST) {
+    // Pass-through: each label bills its own carrier cost, plus the fee's markup.
+    const markup = Math.max(0, fee.markupPct ?? 0);
+    const markupText = markup ? ` + ${markup}%` : '';
+    let total = 0;
+    for (const a of activity) {
+      const cost = r2(a.cost ?? 0);
+      const amount = r2(cost * (1 + markup / 100));
+      total = r2(total + amount);
+      lines.push({
+        ...detail({ ...a, quantity: 1 }, amount, amount),
+        note: `Label cost ${cost.toFixed(2)}${markupText}`,
+      });
+    }
+    consolidated.push({
+      fromQty: null,
+      toQty: null,
+      unitPrice: activity.length ? total / activity.length : 0,
+      quantity: activity.length,
+      total,
+      note: activity.length
+        ? `Carrier label cost passed through${markup ? ` with ${markup}% markup` : ''}`
+        : (opts.emptyNote ?? 'No activity in this period'),
+    });
+  } else if (fee.pricingMode === 'additionalPiece') {
+    // The first pieces of each order are included; every piece after them is charged at the rate.
+    const rate = fee.tiers[0]?.rate ?? fee.standardRate ?? 0;
+    const included = includedPieces(fee.tiers.length ? fee.tiers : [{ fromQty: 2 }]);
+    const seen = new Map<string, number>();
+    let billable = 0;
+    let pieces = 0;
+    activity.forEach((a, i) => {
+      const order = a.referenceNumber ?? `#${i}`;
+      const before = seen.get(order) ?? 0;
+      seen.set(order, r4(before + a.quantity));
+      const free = Math.min(a.quantity, Math.max(0, included - before));
+      const charged = r4(a.quantity - free);
+      billable = r4(billable + charged);
+      pieces = r4(pieces + a.quantity);
+      lines.push({
+        ...detail(a, a.quantity ? (charged * rate) / a.quantity : 0, r2(charged * rate)),
+        note: free > 0 ? `${r4(free)} included` : null,
+      });
+    });
+    const orders = seen.size;
+    consolidated.push({
+      fromQty: null,
+      toQty: null,
+      unitPrice: rate,
+      quantity: billable,
+      total: r2(billable * rate),
+      note: activity.length
+        ? `First ${included} per order included: ${pieces} in ${orders} order${orders === 1 ? '' : 's'}, ${billable} additional`
+        : (opts.emptyNote ?? 'No activity in this period'),
+    });
   } else if (fee.calculationType === 'Split Month Storage') {
     const std = fee.standardRate ?? 0;
     const alt = fee.alternateRate ?? 0;
@@ -841,7 +1023,12 @@ export function priceFee(fee: EngineFee, activity: readonly Activity[]): { lines
         unitPrice: p.rate,
         quantity: p.quantity,
         total: p.amount,
-        note: mode === 'tierBase' && tiers.length > 1 ? "Tier base: all units at this tier's rate" : null,
+        note:
+          mode === 'tierBase' && tiers.length > 1
+            ? "Tier base: all units at this tier's rate"
+            : fee.operationType === 'Recurring' && fee.chargeOneTime
+              ? 'One-time fee'
+              : null,
       });
     if (mode === 'tierBase') {
       // Volume pricing: every activity carries the rate of the tier the period total lands in.
@@ -867,9 +1054,10 @@ export function priceFee(fee: EngineFee, activity: readonly Activity[]): { lines
         note:
           qty > 0
             ? `Below the charge-from quantity (${tiers[0]?.fromQty ?? 1})`
-            : fee.operationType === 'Recurring' && fee.chargeOneTime
-              ? 'One-time fee already billed'
-              : 'No activity in this period',
+            : (opts.emptyNote ??
+              (fee.operationType === 'Recurring' && fee.chargeOneTime
+                ? 'One-time fee already billed'
+                : 'No activity in this period')),
       });
   }
 
@@ -925,6 +1113,8 @@ export async function loadEngineFees(db: AppDb, contractId: string): Promise<Eng
     chargeOneTime:
       f.operationType === 'Recurring' &&
       (Boolean(f.chargeOneTime) || splitOneTime(f.conditions).chargeOneTime),
+    chargeOn: f.chargeOn ?? null,
+    markupPct: f.markupPct ?? null,
     tiers: tiers
       .filter((t) => t.feeId === f.id)
       .sort((a, b) => (a.fromQty ?? 0) - (b.fromQty ?? 0))
@@ -952,6 +1142,10 @@ export interface CalcResult {
   readonly status: 'Successful' | 'Failed';
   readonly totalPrice: number;
   readonly errorMessage: string | null;
+  /** True when no fee other than Recurring found any activity in the period. */
+  readonly noActivity: boolean;
+  /** The warehouse time zone the period's days were read in. */
+  readonly timeZone: string;
 }
 
 /**
@@ -1042,14 +1236,26 @@ export async function calculateContract(
       .where(eq(s.clients.id, contract.clientId))
       .limit(1)
   )[0];
+  // Periods are warehouse-local days: activity is read between local midnights, never UTC ones.
+  const storedZone = (
+    await tx
+      .select({ tz: s.warehouses.timezone })
+      .from(s.warehouses)
+      .where(eq(s.warehouses.id, contract.warehouseId))
+      .limit(1)
+  )[0]?.tz;
+  const timeZone = storedZone && isValidTimeZone(storedZone) ? storedZone : 'UTC';
   const sc: Scope = {
     clientId: contract.clientId,
     warehouseId: contract.warehouseId,
-    from: isoStart(period.start),
-    to: isoStart(period.end),
+    ...activityWindow(period, timeZone),
+    startDay: period.start,
+    endDay: period.end,
+    localDay: localDayIn(timeZone),
   };
   let lines: LineOut[] = [];
   let total = 0;
+  let activityCount = 0;
   let error: string | null = null;
   try {
     // A savepoint: a failing collector query must not abort the enclosing transaction (Postgres).
@@ -1057,10 +1263,14 @@ export async function calculateContract(
       const fees = await loadEngineFees(sp, contractId);
       if (fees.length === 0) throw new Error('The contract has no fees');
       for (const fee of fees) {
-        const priced = priceFee(
-          fee,
-          await collect(sp, sc, fee, contract.name, { exceptReportId: opts.replaceReportId }),
-        );
+        const activity = await collect(sp, sc, fee, contract.name, { exceptReportId: opts.replaceReportId });
+        // Recurring fees always produce a line, so they never count as activity.
+        if (fee.operationType !== 'Recurring') activityCount += activity.length;
+        const emptyNote =
+          fee.chargeOneTime && fee.chargeOn && oneTimeDueLater(fee, sc)
+            ? `One-time fee due ${usDate(fee.chargeOn)}`
+            : undefined;
+        const priced = priceFee(fee, activity, { emptyNote });
         lines = [...lines, ...priced.lines];
         total = r2(total + priced.total);
       }
@@ -1070,14 +1280,16 @@ export async function calculateContract(
     lines = [];
     total = 0;
   }
-  const periodEndIso = new Date(Date.parse(sc.to) - 1).toISOString();
+  // The stored period stays a pair of day labels (first day 00:00, last day 23:59:59.999) whatever the zone.
+  const periodStartIso = isoStart(period.start);
+  const periodEndIso = new Date(Date.parse(isoStart(period.end)) - 1).toISOString();
   await ensureBillGuards(tx);
   // Last line of defence on every write path (Calculate, scheduler, a stale dry run): one live bill per contract period.
   if (!error) {
     const clash = await overlappingBill(
       tx,
       contractId,
-      sc.from.slice(0, 10),
+      period.start,
       periodEndIso.slice(0, 10),
       opts.replaceReportId,
     );
@@ -1104,7 +1316,7 @@ export async function calculateContract(
   const values = {
     calcStatus: error ? ('Failed' as const) : ('Successful' as const),
     calculatedAt: now.toISOString(),
-    periodStart: sc.from,
+    periodStart: periodStartIso,
     periodEnd: periodEndIso,
     billStatus: 'Draft' as const,
     totalPrice: total,
@@ -1141,7 +1353,7 @@ export async function calculateContract(
   }
   const prevCalc = contract.lastCalculatedAt;
   // Only a full, contract-aligned period advances the schedule; custom / to-date previews do not.
-  const fullPeriod = periodEnd(period.start, contract.frequency) === period.end;
+  const fullPeriod = isScheduledPeriod(contract, period);
   const nextStart =
     fullPeriod && period.end > (contract.nextPeriodStart ?? '') ? period.end : contract.nextPeriodStart;
   // A failed run neither stamps Last calculation nor advances the schedule.
@@ -1174,5 +1386,7 @@ export async function calculateContract(
     status: error ? 'Failed' : 'Successful',
     totalPrice: total,
     errorMessage: error,
+    noActivity: !error && activityCount === 0,
+    timeZone,
   };
 }

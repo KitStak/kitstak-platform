@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildCycleReport, cycleDaysLeft, cycleState, nextCycleDates, type CycleMember } from './cycle-math';
 
-const at = (day: string, hour = 10) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).toISOString();
+const at = (day: string, hour = 10) =>
+  new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).toISOString();
 
 describe('cycle state and dates', () => {
   it('reads the state from the dates', () => {
@@ -17,7 +18,10 @@ describe('cycle state and dates', () => {
     expect(cycleDaysLeft('2026-11-15', '2026-11-20')).toBe(0);
   });
   it('plans the next cycle with the same length', () => {
-    expect(nextCycleDates({ startDate: '2026-11-02', endDate: '2026-11-15' })).toEqual({ startDate: '2026-11-16', endDate: '2026-11-29' });
+    expect(nextCycleDates({ startDate: '2026-11-02', endDate: '2026-11-15' })).toEqual({
+      startDate: '2026-11-16',
+      endDate: '2026-11-29',
+    });
   });
 });
 
@@ -45,13 +49,30 @@ describe('buildCycleReport', () => {
 
   it('draws the burndown and ideal line', () => {
     expect(report.days).toHaveLength(5);
-    expect(report.days[0]).toMatchObject({ date: '2026-11-02', scope: 3, done: 0, remaining: 3, ideal: 3, future: false });
+    expect(report.days[0]).toMatchObject({
+      date: '2026-11-02',
+      scope: 3,
+      done: 0,
+      remaining: 3,
+      ideal: 3,
+      future: false,
+    });
     expect(report.days[1]).toMatchObject({ scope: 2, done: 1, remaining: 1, removed: 1 });
     expect(report.days[2]).toMatchObject({ scope: 3, done: 1, added: 1 });
     expect(report.days[4]).toMatchObject({ ideal: 0, future: true });
   });
   it('sums scope changes and totals', () => {
-    expect(report).toMatchObject({ plannedScope: 3, scope: 3, done: 1, remaining: 2, addedAfterStart: 1, removedAfterStart: 1, points: 5, donePoints: 3, percent: 33 });
+    expect(report).toMatchObject({
+      plannedScope: 3,
+      scope: 3,
+      done: 1,
+      remaining: 2,
+      addedAfterStart: 1,
+      removedAfterStart: 1,
+      points: 5,
+      donePoints: 3,
+      percent: 33,
+    });
   });
   it('keeps rolled-over tasks in scope until the end', () => {
     const rolled = buildCycleReport({

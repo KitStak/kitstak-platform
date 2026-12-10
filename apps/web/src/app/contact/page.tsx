@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SITE_CARD } from '@/lib/og-image';
 import { JsonLd } from '@/components/json-ld';
 import { breadcrumbLd } from '@/lib/seo';
 import Link from 'next/link';
@@ -12,10 +13,14 @@ import { PageEffects } from '@/components/page-effects';
 import { ROUTES, START_LABEL, startFreeHref } from '@/components/site-links';
 import { StakMark } from '@/components/stak-mark';
 
+const DESCRIPTION =
+  'Talk to the founder, book a walkthrough of the CRM, the WMS, Projects or Pulse, or ask about pricing and bundles.';
+
 export const metadata: Metadata = {
   title: 'Contact KitStak - talk to the founder',
-  description: 'Talk to the founder, book a walkthrough of the CRM, the WMS, Projects or Pulse, or ask about pricing and bundles.',
+  description: DESCRIPTION,
   alternates: { canonical: '/contact' },
+  openGraph: { title: 'Contact KitStak', description: DESCRIPTION, url: '/contact', images: [SITE_CARD] },
 };
 
 const PATHS = [
@@ -54,8 +59,8 @@ export default function ContactPage() {
                 Talk to the founder.
               </h1>
               <p className={styles.lead}>
-                Skip the sales team. Ask your question and get an answer from the person responsible for every product,
-                start to finish.
+                Skip the sales team. Ask your question and get an answer from the person responsible for every
+                product, start to finish.
               </p>
               <ul className={styles.promises}>
                 <li>Twenty minutes, your operation, no slides</li>
@@ -82,7 +87,10 @@ export default function ContactPage() {
                   <h3>{path.title}</h3>
                   <p>{path.body}</p>
                   <Link href={path.href} className="text-link">
-                    {path.label} <span className="btn-arrow" aria-hidden>→</span>
+                    {path.label}{' '}
+                    <span className="btn-arrow" aria-hidden>
+                      →
+                    </span>
                   </Link>
                 </li>
               ))}

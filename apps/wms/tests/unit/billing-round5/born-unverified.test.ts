@@ -22,9 +22,13 @@ vi.mock('@/server/api/db', () => {
 });
 
 const { buildAuthContext } = await import('@/server/auth/context');
-const { mailboxProven, syncCoreUser, upsertCoreIdentity, verifyCredentialPassword, PASSWORD_IS_THEIRS_MESSAGE } = await import(
-  '@/server/auth/credentials'
-);
+const {
+  mailboxProven,
+  syncCoreUser,
+  upsertCoreIdentity,
+  verifyCredentialPassword,
+  PASSWORD_IS_THEIRS_MESSAGE,
+} = await import('@/server/auth/credentials');
 const { createUser, resetUserPassword, updateUser } = await import('@/server/repositories/users');
 
 const ACTOR = { userId: null, source: 'test' } as const;
@@ -70,7 +74,13 @@ function saveInput(email: string, password: string, roleId: string, version?: nu
 }
 
 async function coreUser(db: SeededDb['db'], id: string) {
-  return (await db.select({ email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, id)).limit(1))[0];
+  return (
+    await db
+      .select({ email: user.email, emailVerified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1)
+  )[0];
 }
 
 async function hasCredential(db: SeededDb['db'], userId: string): Promise<boolean> {
@@ -105,7 +115,10 @@ describe('round 5: an account made in the WMS is born unverified', () => {
       isApiUser: false,
       allClients: true,
     });
-    expect(await coreUser(current.db, id)).toEqual({ email: 'stranger@elsewhere.example', emailVerified: false });
+    expect(await coreUser(current.db, id)).toEqual({
+      email: 'stranger@elsewhere.example',
+      emailVerified: false,
+    });
     expect(await mailboxProven(current.db, id)).toBe(false);
   });
 
@@ -129,7 +142,12 @@ describe('round 5: an account made in the WMS is born unverified', () => {
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'r5-a', []);
-    const made = await createUser(current.db, auth, ACTOR, saveInput('bookkeeper@victim.example', ADMIN_TYPED, 'role-r5-a'));
+    const made = await createUser(
+      current.db,
+      auth,
+      ACTOR,
+      saveInput('bookkeeper@victim.example', ADMIN_TYPED, 'role-r5-a'),
+    );
     expect((await coreUser(current.db, made.id))?.emailVerified).toBe(false);
   });
 
@@ -159,9 +177,21 @@ describe('round 5: the verified flag never moves to a new address', () => {
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'r5-b', []);
     await proveMailbox(current.db, current.ids.operator);
-    const [before] = await current.db.select({ version: users.version }).from(users).where(eq(users.id, current.ids.operator));
-    await updateUser(current.db, auth, ACTOR, current.ids.operator, saveInput('invited@victim.example', '', 'role-r5-b', before?.version));
-    expect(await coreUser(current.db, current.ids.operator)).toEqual({ email: 'invited@victim.example', emailVerified: false });
+    const [before] = await current.db
+      .select({ version: users.version })
+      .from(users)
+      .where(eq(users.id, current.ids.operator));
+    await updateUser(
+      current.db,
+      auth,
+      ACTOR,
+      current.ids.operator,
+      saveInput('invited@victim.example', '', 'role-r5-b', before?.version),
+    );
+    expect(await coreUser(current.db, current.ids.operator)).toEqual({
+      email: 'invited@victim.example',
+      emailVerified: false,
+    });
   });
 
   it('an edit that keeps the email keeps the flag', async () => {
@@ -169,8 +199,17 @@ describe('round 5: the verified flag never moves to a new address', () => {
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'r5-c', []);
     await proveMailbox(current.db, current.ids.operator);
-    const [before] = await current.db.select({ version: users.version }).from(users).where(eq(users.id, current.ids.operator));
-    await updateUser(current.db, auth, ACTOR, current.ids.operator, saveInput('OP@kitstak.io', '', 'role-r5-c', before?.version));
+    const [before] = await current.db
+      .select({ version: users.version })
+      .from(users)
+      .where(eq(users.id, current.ids.operator));
+    await updateUser(
+      current.db,
+      auth,
+      ACTOR,
+      current.ids.operator,
+      saveInput('OP@kitstak.io', '', 'role-r5-c', before?.version),
+    );
     expect((await coreUser(current.db, current.ids.operator))?.emailVerified).toBe(true);
   });
 
@@ -179,8 +218,14 @@ describe('round 5: the verified flag never moves to a new address', () => {
     await proveMailbox(current.db, current.ids.operator);
     await syncCoreUser(current.db, current.ids.operator, { name: 'Op' });
     expect((await coreUser(current.db, current.ids.operator))?.emailVerified).toBe(true);
-    await syncCoreUser(current.db, current.ids.operator, { email: 'someone-else@victim.example', name: 'Op' });
-    expect(await coreUser(current.db, current.ids.operator)).toEqual({ email: 'someone-else@victim.example', emailVerified: false });
+    await syncCoreUser(current.db, current.ids.operator, {
+      email: 'someone-else@victim.example',
+      name: 'Op',
+    });
+    expect(await coreUser(current.db, current.ids.operator)).toEqual({
+      email: 'someone-else@victim.example',
+      emailVerified: false,
+    });
   });
 });
 
@@ -193,12 +238,18 @@ describe('round 5: a proven mailbox is never handed a password by a warehouse ad
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
     const first = await resetUserPassword(current.db, auth, ACTOR, current.ids.operator);
-    expect(await verifyCredentialPassword(current.db, current.ids.operator, first.temporaryPassword)).toBe(true);
+    expect(await verifyCredentialPassword(current.db, current.ids.operator, first.temporaryPassword)).toBe(
+      true,
+    );
 
     await proveMailbox(current.db, current.ids.operator);
-    await expect(resetUserPassword(current.db, auth, ACTOR, current.ids.operator)).rejects.toThrow(PASSWORD_IS_THEIRS_MESSAGE);
+    await expect(resetUserPassword(current.db, auth, ACTOR, current.ids.operator)).rejects.toThrow(
+      PASSWORD_IS_THEIRS_MESSAGE,
+    );
     // Nothing changed: the password from before still is the password.
-    expect(await verifyCredentialPassword(current.db, current.ids.operator, first.temporaryPassword)).toBe(true);
+    expect(await verifyCredentialPassword(current.db, current.ids.operator, first.temporaryPassword)).toBe(
+      true,
+    );
   });
 
   it('an admin edit with a new password is refused once the mailbox is proven', async () => {
@@ -206,9 +257,18 @@ describe('round 5: a proven mailbox is never handed a password by a warehouse ad
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'r5-d', []);
     await proveMailbox(current.db, current.ids.operator);
-    const [before] = await current.db.select({ version: users.version }).from(users).where(eq(users.id, current.ids.operator));
+    const [before] = await current.db
+      .select({ version: users.version })
+      .from(users)
+      .where(eq(users.id, current.ids.operator));
     await expect(
-      updateUser(current.db, auth, ACTOR, current.ids.operator, saveInput('op@kitstak.io', ADMIN_TYPED, 'role-r5-d', before?.version)),
+      updateUser(
+        current.db,
+        auth,
+        ACTOR,
+        current.ids.operator,
+        saveInput('op@kitstak.io', ADMIN_TYPED, 'role-r5-d', before?.version),
+      ),
     ).rejects.toThrow(/only they can change their password/);
     expect(await verifyCredentialPassword(current.db, current.ids.operator, ADMIN_TYPED)).toBe(false);
   });

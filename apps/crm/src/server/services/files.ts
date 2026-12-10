@@ -69,7 +69,8 @@ export function toFileDto(row: FileRow): FileDto {
     columnKey: row.columnKey,
     uploadedBy: row.uploadedBy,
     createdAt: row.createdAt.toISOString(),
-    url: `/api/v1/files/${row.id}`,
+    // Org in the path: an <img> or a new tab cannot send the x-org-id header.
+    url: `/api/v1/orgs/${row.orgId}/files/${row.id}`,
   };
 }
 

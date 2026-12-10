@@ -126,15 +126,15 @@ export function QuoteSummary({ quote }: QuoteSummaryProps) {
         {quote.periodMonths === 12 ? (
           <p className={styles.monthly}>
             That is{' '}
-            <span data-testid="quote-monthly-equivalent">{formatMoney(quote.monthlyEquivalentCents)}</span> per
-            month.
+            <span data-testid="quote-monthly-equivalent">{formatMoney(quote.monthlyEquivalentCents)}</span>{' '}
+            per month.
           </p>
         ) : null}
       </div>
       {saved ? (
         <p className={styles.saved}>{saved}</p>
       ) : quote.lines.length === 1 ? (
-        <p className={styles.saved}>Add a second app and save {BUNDLE_OFF} on both.</p>
+        <p className={styles.saved}>Add a second app and save {BUNDLE_OFF} on the smaller one.</p>
       ) : null}
       {quote.pulseSeatNote ? (
         <p className={styles.overSeats}>
@@ -169,7 +169,8 @@ interface StepperProps {
 export function Stepper({ label, value, min = 1, max, onChange, testId }: StepperProps) {
   // What is in the field while a person types. Null means "show the real value".
   const [draft, setDraft] = useState<string | null>(null);
-  const clamp = (next: number) => Math.min(Math.max(Number.isFinite(next) ? Math.round(next) : min, min), max);
+  const clamp = (next: number) =>
+    Math.min(Math.max(Number.isFinite(next) ? Math.round(next) : min, min), max);
   const step = (by: number) => {
     setDraft(null);
     onChange(clamp(value + by));

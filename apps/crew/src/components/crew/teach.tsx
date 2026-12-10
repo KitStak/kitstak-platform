@@ -31,12 +31,27 @@ export function Teach({
   readonly testId?: string;
 }) {
   return (
-    <div data-testid={testId} className={cn('flex flex-col items-center text-center', size === 'sm' ? 'gap-3 px-4 py-8' : 'gap-4 px-6 py-12 sm:py-16', className)}>
-      <span aria-hidden className={cn('flex items-center justify-center rounded-2xl bg-primary-subtle text-primary-text ring-1 ring-[color:var(--border-subtle)]', size === 'sm' ? 'size-12' : 'size-16')}>
+    <div
+      data-testid={testId}
+      className={cn(
+        'flex flex-col items-center text-center',
+        size === 'sm' ? 'gap-3 px-4 py-8' : 'gap-4 px-6 py-12 sm:py-16',
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'flex items-center justify-center rounded-2xl bg-primary-subtle text-primary-text ring-1 ring-[color:var(--border-subtle)]',
+          size === 'sm' ? 'size-12' : 'size-16',
+        )}
+      >
         <Icon className={size === 'sm' ? 'size-6' : 'size-8'} strokeWidth={1.75} />
       </span>
       <div className="flex max-w-xl flex-col gap-1.5">
-        <h2 className={cn('font-semibold tracking-[-0.01em] text-fg', size === 'sm' ? 'text-md' : 'text-lg')}>{title}</h2>
+        <h2 className={cn('font-semibold tracking-[-0.01em] text-fg', size === 'sm' ? 'text-md' : 'text-lg')}>
+          {title}
+        </h2>
         <p className="text-base text-fg-secondary">{why}</p>
       </div>
       {points?.length ? (
@@ -49,19 +64,32 @@ export function Teach({
           ))}
         </ul>
       ) : null}
-      {actions ? <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{actions}</div>
+      ) : null}
       {footnote ? <p className="max-w-md text-xs text-fg-muted">{footnote}</p> : null}
     </div>
   );
 }
 
 /** A plain numbered step (first run checklist, wizards explained in words). */
-export function StepList({ steps }: { readonly steps: readonly { readonly title: string; readonly detail: ReactNode; readonly action?: ReactNode }[] }) {
+export function StepList({
+  steps,
+}: {
+  readonly steps: readonly {
+    readonly title: string;
+    readonly detail: ReactNode;
+    readonly action?: ReactNode;
+  }[];
+}) {
   return (
     <ol className="flex flex-col divide-y divide-border-subtle">
       {steps.map((step, index) => (
         <li key={step.title} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-          <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-fg-secondary tabular-nums">
+          <span
+            aria-hidden
+            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-fg-secondary tabular-nums"
+          >
             {index + 1}
           </span>
           <div className="min-w-0 flex-1">

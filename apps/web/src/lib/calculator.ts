@@ -28,7 +28,11 @@ export function selectionFromSearch(search: string, base: PlanSelection): PlanSe
   const stack = startableStack(parseStack(params.get('stack')));
   const billing = params.get('billing');
   const interval: BillingInterval =
-    billing === 'yearly' || billing === 'annual' ? 'yearly' : billing === 'monthly' ? 'monthly' : base.interval;
+    billing === 'yearly' || billing === 'annual'
+      ? 'yearly'
+      : billing === 'monthly'
+        ? 'monthly'
+        : base.interval;
   const whole = (name: string, fallback: number) => {
     const raw = params.get(name);
     return raw !== null && /^\d{1,6}$/.test(raw) ? Math.max(Number(raw), 1) : fallback;

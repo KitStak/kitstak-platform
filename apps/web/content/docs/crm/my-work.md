@@ -13,14 +13,14 @@ Select **My work** in the top bar, or press `G` then `M`. Home shows a short ver
 
 ## How the list is grouped
 
-| Group | What it holds |
-| --- | --- |
-| **Past dates** | Items whose date has passed |
-| **Today** | Items due today |
-| **This week** | Items due later this week |
-| **Next week** | Items due next week |
-| **Later** | Items due after next week |
-| **Without a date** | Assigned items with no date |
+| Group                    | What it holds                                    |
+| ------------------------ | ------------------------------------------------ |
+| **Past dates**           | Items whose date has passed                      |
+| **Today**                | Items due today                                  |
+| **This week**            | Items due later this week                        |
+| **Next week**            | Items due next week                              |
+| **Later**                | Items due after next week                        |
+| **Without a date**       | Assigned items with no date                      |
 | **Other assigned items** | Contacts, accounts and boards without a due date |
 
 Each row shows the **Item**, its **Board**, its **Status** and its **Date**. Select the item to open it.
@@ -43,11 +43,11 @@ You need edit access to the item’s board to change it.
 
 ## Empty states
 
-| Message | Meaning |
-| --- | --- |
-| **Nothing assigned to you yet** | You are not in a People column on any item |
-| **You're all done** | Nothing with a due date is assigned to you right now |
-| **No items match** | Try a different search or board |
+| Message                         | Meaning                                              |
+| ------------------------------- | ---------------------------------------------------- |
+| **Nothing assigned to you yet** | You are not in a People column on any item           |
+| **You're all done**             | Nothing with a due date is assigned to you right now |
+| **No items match**              | Try a different search or board                      |
 
 ## Related pages
 

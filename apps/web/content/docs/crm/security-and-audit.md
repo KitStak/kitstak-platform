@@ -25,10 +25,10 @@ Sessions are account-wide: signing one out ends it in every organization that pe
 
 **Sign-in & passwords** applies to every member who signs in with email and password.
 
-| Setting | Policy |
-| --- | --- |
+| Setting                   | Policy                                                                  |
+| ------------------------- | ----------------------------------------------------------------------- |
 | **Password requirements** | 10 to 72 characters. Resetting a password signs out every other session |
-| **Session length** | Two weeks, refreshed every 24 hours of activity |
+| **Session length**        | Two weeks, refreshed every 24 hours of activity                         |
 
 ## Allow only some email domains
 

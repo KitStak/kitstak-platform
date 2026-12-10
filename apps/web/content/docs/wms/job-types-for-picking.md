@@ -23,29 +23,29 @@ A job type is the recipe for a picking job. It decides which orders a job accept
 
 ## General step
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Job type name** | The name shown when you pick a job type. | Yes |
-| **Warehouse** | The warehouse the type belongs to. It can't change after creation. | Yes |
-| **Operation type** | **Picking**, **Count**, **Replenishment** or **Work Order**. | Yes |
-| **Allocation algorithm** | The algorithm that reserves stock for jobs of this type. | Yes, for Picking and Work Order |
-| **Description** | Shown under the name in job type lists. | Yes |
+| Field                    | What it does                                                       | Required                        |
+| ------------------------ | ------------------------------------------------------------------ | ------------------------------- |
+| **Job type name**        | The name shown when you pick a job type.                           | Yes                             |
+| **Warehouse**            | The warehouse the type belongs to. It can't change after creation. | Yes                             |
+| **Operation type**       | **Picking**, **Count**, **Replenishment** or **Work Order**.       | Yes                             |
+| **Allocation algorithm** | The algorithm that reserves stock for jobs of this type.           | Yes, for Picking and Work Order |
+| **Description**          | Shown under the name in job type lists.                            | Yes                             |
 
 ## Templates
 
 A template presets the order scope, flags and batch size on the next step. You can still change every setting.
 
-| Template | What it sets up |
-| --- | --- |
-| **Custom** | Proceed without using a template. |
-| **Single Item Order** | One unit per order: pick in a batch, pack straight from the cart. Batches of 1 to 50 orders. |
-| **Multi-Item Orders** | Several items per order: pick to totes and sort before packing. Batches of 1 to 20 orders. |
-| **Identical Item Orders** | Orders with the same lines are batched together. Batches of 2 to 100 orders. |
-| **Pre-Cartonization** | Cartons are suggested before picking; pick straight into the box. |
-| **Single SKU Cluster Pick** | One SKU per cluster, consolidated pick across orders. |
-| **Putwall Process** | Pick in bulk, then sort orders into putwall cells. |
-| **Retailer Compliance** | B2B retailer orders with compliance labels and a loading step. |
-| **Identical Kit to Order** | Kits with identical components picked and assembled together. |
+| Template                    | What it sets up                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| **Custom**                  | Proceed without using a template.                                                            |
+| **Single Item Order**       | One unit per order: pick in a batch, pack straight from the cart. Batches of 1 to 50 orders. |
+| **Multi-Item Orders**       | Several items per order: pick to totes and sort before packing. Batches of 1 to 20 orders.   |
+| **Identical Item Orders**   | Orders with the same lines are batched together. Batches of 2 to 100 orders.                 |
+| **Pre-Cartonization**       | Cartons are suggested before picking; pick straight into the box.                            |
+| **Single SKU Cluster Pick** | One SKU per cluster, consolidated pick across orders.                                        |
+| **Putwall Process**         | Pick in bulk, then sort orders into putwall cells.                                           |
+| **Retailer Compliance**     | B2B retailer orders with compliance labels and a loading step.                               |
+| **Identical Kit to Order**  | Kits with identical components picked and assembled together.                                |
 
 ## Settings step
 
@@ -53,18 +53,18 @@ A template presets the order scope, flags and batch size on the next step. You c
 
 **Picking flow** has ten Yes or No flags:
 
-| Flag | What it does |
-| --- | --- |
-| **Override for last job** | Orders that arrive while the last job of this type is open are added to it. |
-| **Only pick** | Jobs stop after picking: no packing tasks are created. |
-| **Only pack** | Picking is done outside the system; jobs only contain packing tasks. |
-| **Create loading task** | Adds a loading task per order after packing. |
-| **Disable full LP picking** | Pickers must scan items, even when a whole LP is allocated. |
-| **Auto complete picking tasks** | Picking tasks complete automatically when the order is packed. |
-| **Create sorting task** | Adds a sorting step between picking and packing. |
-| **One by one sorting** | Each unit is scanned during sorting. Needs **Create sorting task**. |
-| **Disable tote scanning** | Pickers do not have to scan a tote before picking. Needs **Create sorting task**. |
-| **Enable picker self-assign** | Pickers can assign pool jobs to themselves. |
+| Flag                            | What it does                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| **Override for last job**       | Orders that arrive while the last job of this type is open are added to it.       |
+| **Only pick**                   | Jobs stop after picking: no packing tasks are created.                            |
+| **Only pack**                   | Picking is done outside the system; jobs only contain packing tasks.              |
+| **Create loading task**         | Adds a loading task per order after packing.                                      |
+| **Disable full LP picking**     | Pickers must scan items, even when a whole LP is allocated.                       |
+| **Auto complete picking tasks** | Picking tasks complete automatically when the order is packed.                    |
+| **Create sorting task**         | Adds a sorting step between picking and packing.                                  |
+| **One by one sorting**          | Each unit is scanned during sorting. Needs **Create sorting task**.               |
+| **Disable tote scanning**       | Pickers do not have to scan a tote before picking. Needs **Create sorting task**. |
+| **Enable picker self-assign**   | Pickers can assign pool jobs to themselves.                                       |
 
 **Batch size** sets how many orders (or items) one job may hold. Choose **Number of orders** or **Number of items**, then the min and max. When you create a job by hand, the batch size you enter must stay in this range.
 

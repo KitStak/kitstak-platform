@@ -6,7 +6,17 @@
 import { Plus } from 'lucide-react';
 import { createVendorAction, setVendorArchivedAction, updateVendorAction } from '@/server/actions/parties';
 import { ArchiveButton } from '@/features/setup/archive-button';
-import { FormDialog, bool, idOrNull, list, outcomeOf, str, type FormField, type FormOption, type FormValues } from '@/features/setup/form-dialog';
+import {
+  FormDialog,
+  bool,
+  idOrNull,
+  list,
+  outcomeOf,
+  str,
+  type FormField,
+  type FormOption,
+  type FormValues,
+} from '@/features/setup/form-dialog';
 import { VENDOR_KINDS, VENDOR_KIND_LABELS, isVendorKind, type VendorKind } from '@/lib/vendor-kinds';
 
 export interface VendorFormValues {
@@ -17,7 +27,13 @@ export interface VendorFormValues {
   readonly ledgerKinds: readonly VendorKind[];
   readonly email: string | null;
   readonly phone: string | null;
-  readonly address: { readonly line1?: string; readonly city?: string; readonly region?: string; readonly postalCode?: string; readonly country?: string } | null;
+  readonly address: {
+    readonly line1?: string;
+    readonly city?: string;
+    readonly region?: string;
+    readonly postalCode?: string;
+    readonly country?: string;
+  } | null;
   readonly notes: string | null;
   readonly termsId: string | null;
   readonly defaultAccountId: string | null;
@@ -25,7 +41,11 @@ export interface VendorFormValues {
   readonly w9OnFile: boolean;
 }
 
-function fields(vendor: VendorFormValues | null, terms: readonly FormOption[], accounts: readonly FormOption[]): FormField[] {
+function fields(
+  vendor: VendorFormValues | null,
+  terms: readonly FormOption[],
+  accounts: readonly FormOption[],
+): FormField[] {
   return [
     { kind: 'text', name: 'name', label: 'Name', required: true },
     { kind: 'text', name: 'email', label: 'Email', inputMode: 'email' },
@@ -37,12 +57,21 @@ function fields(vendor: VendorFormValues | null, terms: readonly FormOption[], a
       options: VENDOR_KINDS.map((kind) => ({
         value: kind,
         label: VENDOR_KIND_LABELS[kind],
-        note: vendor && vendor.kinds.includes(kind) && !vendor.ledgerKinds.includes(kind) ? 'Added in another app' : undefined,
+        note:
+          vendor && vendor.kinds.includes(kind) && !vendor.ledgerKinds.includes(kind)
+            ? 'Added in another app'
+            : undefined,
       })),
     },
     { kind: 'text', name: 'phone', label: 'Phone', inputMode: 'tel' },
     { kind: 'select', name: 'termsId', label: 'Terms', options: terms, emptyLabel: 'Workspace default' },
-    { kind: 'select', name: 'defaultAccountId', label: 'Default account for their bills', options: accounts, emptyLabel: 'Pick on each bill' },
+    {
+      kind: 'select',
+      name: 'defaultAccountId',
+      label: 'Default account for their bills',
+      options: accounts,
+      emptyLabel: 'Pick on each bill',
+    },
     { kind: 'heading', name: 'h-address', label: 'Address' },
     { kind: 'text', name: 'line1', label: 'Street' },
     { kind: 'text', name: 'city', label: 'City' },
@@ -50,8 +79,18 @@ function fields(vendor: VendorFormValues | null, terms: readonly FormOption[], a
     { kind: 'text', name: 'postalCode', label: 'Postal code' },
     { kind: 'text', name: 'country', label: 'Country' },
     { kind: 'heading', name: 'h-1099', label: 'Year end' },
-    { kind: 'switch', name: 'tracks1099', label: 'Track payments for 1099', hint: 'Payments to this vendor show on the 1099 totals report.' },
-    { kind: 'switch', name: 'w9OnFile', label: 'W 9 on file', hint: 'Ledger keeps no tax id, only that you have the form.' },
+    {
+      kind: 'switch',
+      name: 'tracks1099',
+      label: 'Track payments for 1099',
+      hint: 'Payments to this vendor show on the 1099 totals report.',
+    },
+    {
+      kind: 'switch',
+      name: 'w9OnFile',
+      label: 'W 9 on file',
+      hint: 'Ledger keeps no tax id, only that you have the form.',
+    },
     { kind: 'textarea', name: 'notes', label: 'Notes' },
   ];
 }
@@ -81,7 +120,13 @@ function inputOf(values: FormValues) {
     kinds: list(values, 'kinds').filter(isVendorKind),
     email: str(values, 'email') || null,
     phone: str(values, 'phone') || null,
-    address: { line1: str(values, 'line1'), city: str(values, 'city'), region: str(values, 'region'), postalCode: str(values, 'postalCode'), country: str(values, 'country') },
+    address: {
+      line1: str(values, 'line1'),
+      city: str(values, 'city'),
+      region: str(values, 'region'),
+      postalCode: str(values, 'postalCode'),
+      country: str(values, 'country'),
+    },
     notes: str(values, 'notes') || null,
     termsId: idOrNull(values, 'termsId'),
     defaultAccountId: idOrNull(values, 'defaultAccountId'),
@@ -90,11 +135,23 @@ function inputOf(values: FormValues) {
   };
 }
 
-export function VendorForm({ vendor, terms, accounts }: { readonly vendor: VendorFormValues | null; readonly terms: readonly FormOption[]; readonly accounts: readonly FormOption[] }) {
+export function VendorForm({
+  vendor,
+  terms,
+  accounts,
+}: {
+  readonly vendor: VendorFormValues | null;
+  readonly terms: readonly FormOption[];
+  readonly accounts: readonly FormOption[];
+}) {
   return (
     <FormDialog
       title={vendor ? `Edit ${vendor.name}` : 'Add a vendor'}
-      description={vendor ? undefined : 'Vendors are shared with Crew and later the warehouse, so a vendor added once shows everywhere.'}
+      description={
+        vendor
+          ? undefined
+          : 'Vendors are shared with Crew and later the warehouse, so a vendor added once shows everywhere.'
+      }
       triggerLabel={vendor ? 'Edit' : 'Add a vendor'}
       triggerVariant={vendor ? 'secondary' : 'primary'}
       triggerIcon={vendor ? undefined : <Plus aria-hidden className="size-4" />}
@@ -107,7 +164,12 @@ export function VendorForm({ vendor, terms, accounts }: { readonly vendor: Vendo
         const input = inputOf(values);
         if (!vendor) return outcomeOf(await createVendorAction(input));
         const removed = vendor.kinds.filter((kind) => !input.kinds.includes(kind));
-        const result = await updateVendorAction({ ...input, id: vendor.id, version: vendor.version, confirmRemoveKinds: confirmed ? removed : undefined });
+        const result = await updateVendorAction({
+          ...input,
+          id: vendor.id,
+          version: vendor.version,
+          confirmRemoveKinds: confirmed ? removed : undefined,
+        });
         return outcomeOf(result, 'kinds');
       }}
     />
@@ -115,15 +177,35 @@ export function VendorForm({ vendor, terms, accounts }: { readonly vendor: Vendo
 }
 
 /** Archive or bring back a vendor; a temp agency warns that Crew uses it, and the server needs that yes too. */
-export function VendorArchiveButton({ id, name, archived, isTempAgency }: { readonly id: string; readonly name: string; readonly archived: boolean; readonly isTempAgency: boolean }) {
+export function VendorArchiveButton({
+  id,
+  name,
+  archived,
+  isTempAgency,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly archived: boolean;
+  readonly isTempAgency: boolean;
+}) {
   return (
     <ArchiveButton
       name={name}
       archived={archived}
       size="md"
       testId="vendor-archive"
-      warning={isTempAgency ? `${name} is a temp agency, and Crew uses it. Archiving hides it from Crew too.` : undefined}
-      onToggle={(archive) => setVendorArchivedAction({ id, archived: archive, confirmCrew: archive && isTempAgency ? true : undefined })}
+      warning={
+        isTempAgency
+          ? `${name} is a temp agency, and Crew uses it. Archiving hides it from Crew too.`
+          : undefined
+      }
+      onToggle={(archive) =>
+        setVendorArchivedAction({
+          id,
+          archived: archive,
+          confirmCrew: archive && isTempAgency ? true : undefined,
+        })
+      }
     />
   );
 }

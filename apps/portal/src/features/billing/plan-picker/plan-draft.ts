@@ -23,7 +23,12 @@ export function readPlanDraft(key: string, base: string, now: number = Date.now(
     const raw = window.localStorage.getItem(PREFIX + key);
     if (!raw) return null;
     const stored = JSON.parse(raw) as Partial<StoredDraft> | null;
-    if (!stored || stored.base !== base || typeof stored.savedAt !== 'number' || now - stored.savedAt > MAX_AGE_MS) {
+    if (
+      !stored ||
+      stored.base !== base ||
+      typeof stored.savedAt !== 'number' ||
+      now - stored.savedAt > MAX_AGE_MS
+    ) {
       window.localStorage.removeItem(PREFIX + key);
       return null;
     }
@@ -34,7 +39,12 @@ export function readPlanDraft(key: string, base: string, now: number = Date.now(
   }
 }
 
-export function writePlanDraft(key: string, base: string, selection: PlanSelection, now: number = Date.now()): void {
+export function writePlanDraft(
+  key: string,
+  base: string,
+  selection: PlanSelection,
+  now: number = Date.now(),
+): void {
   try {
     const stored: StoredDraft = { base, savedAt: now, selection };
     window.localStorage.setItem(PREFIX + key, JSON.stringify(stored));

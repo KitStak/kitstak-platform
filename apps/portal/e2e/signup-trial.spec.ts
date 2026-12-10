@@ -4,7 +4,9 @@ import { CART_CRM_WMS, entitlementsOf, handoffLink, newPerson, orgIdOf, totalOf 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 test.describe('signup to free trial', () => {
-  test('a handoff link prefills the form, the picker shows $395.20, and the trial starts with no card', async ({ page }) => {
+  test('a handoff link prefills the form, the picker shows $1,525.00, and the trial starts with no card', async ({
+    page,
+  }) => {
     const person = newPerson('trial');
     const started = Date.now();
 
@@ -28,7 +30,9 @@ test.describe('signup to free trial', () => {
     expect(page.url()).not.toContain(encodeURIComponent(person.email));
 
     // Four fields, all required, each with the browser hint a password manager needs.
-    const fields = page.getByTestId('signup-form').locator('input:not([type="hidden"]):not([type="checkbox"])');
+    const fields = page
+      .getByTestId('signup-form')
+      .locator('input:not([type="hidden"]):not([type="checkbox"])');
     await expect(fields).toHaveCount(4);
     await expect(page.getByTestId('signup-name')).toHaveAttribute('autocomplete', 'name');
     await expect(page.getByTestId('signup-email')).toHaveAttribute('autocomplete', 'email');
@@ -38,7 +42,8 @@ test.describe('signup to free trial', () => {
 
     // The cart shows before the account exists, with the same total as everywhere else.
     await expect(page.getByTestId('signup-plan-summary').first()).toContainText(totalOf(CART_CRM_WMS));
-    await expect(page.getByText('14 days free. No card needed.').first()).toBeVisible();
+    // The cart has the WMS, so the trial is 30 days, not 14.
+    await expect(page.getByText('30 days free. No card needed.').first()).toBeVisible();
 
     await page.getByTestId('signup-password').fill(person.password);
     await page.getByTestId('signup-submit').click();
@@ -53,26 +58,34 @@ test.describe('signup to free trial', () => {
     await expect(page.getByTestId('plan-product-pulse')).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('plan-seats')).toHaveValue('5');
     await expect(page.getByTestId('plan-warehouses')).toHaveValue('1');
-    await expect(page.getByTestId('quote-line-crm').first()).toContainText('CRM: 5 users x $29 = $145 per month');
-    await expect(page.getByTestId('quote-line-wms').first()).toContainText('WMS: 1 warehouse x $349 = $349 per month');
-    await expect(page.getByTestId('quote-list').first()).toHaveText('$494.00');
-    await expect(page.getByTestId('quote-bundle-discount').first()).toHaveText('-$98.80');
-    await expect(page.getByTestId('quote-total').first()).toHaveText('$395.20');
+    await expect(page.getByTestId('plan-picker')).toContainText('Try them free for 30 days. No card needed.');
+    await expect(page.getByTestId('quote-line-crm').first()).toContainText(
+      'CRM: 5 users x $49 = $245 per month',
+    );
+    await expect(page.getByTestId('quote-line-wms').first()).toContainText(
+      'WMS: 1 warehouse x $1,329 = $1,329 per month',
+    );
+    // List $245 + $1,329 = $1,574. The WMS is the largest app, so only CRM gets 20% off: $49.
+    await expect(page.getByTestId('quote-list').first()).toHaveText('$1,574.00');
+    await expect(page.getByTestId('quote-bundle-discount').first()).toHaveText('-$49.00');
+    await expect(page.getByTestId('quote-total').first()).toHaveText('$1,525.00');
     await expect(page.getByTestId('plan-picker')).toContainText('No charge today.');
     await expect(page.getByTestId('plan-picker')).toContainText('Cancel any time in Billing.');
     await expect(page.getByTestId('plan-picker')).toContainText('Your data stays yours.');
 
     // The total follows every change at once, with no page load.
+    // A sixth seat adds one CRM seat at its bundle price: $1,525 + $39.20 = $1,564.20.
     await page.getByTestId('plan-seats-inc').click();
-    await expect(page.getByTestId('quote-total').first()).toHaveText('$418.40');
+    await expect(page.getByTestId('quote-total').first()).toHaveText('$1,564.20');
     await page.getByTestId('plan-seats-dec').click();
-    await expect(page.getByTestId('quote-total').first()).toHaveText('$395.20');
+    await expect(page.getByTestId('quote-total').first()).toHaveText('$1,525.00');
+    // Yearly: WMS $13,555.80 (1,329 x 12 x 0.85) + CRM 5 x $399.84 = $1,999.20. $15,555, or $1,296.25 a month.
     await page.getByTestId('plan-interval-yearly').click();
-    await expect(page.getByTestId('quote-total').first()).toHaveText('$4,031.04');
-    await expect(page.getByTestId('quote-monthly-equivalent').first()).toHaveText('$335.92');
+    await expect(page.getByTestId('quote-total').first()).toHaveText('$15,555.00');
+    await expect(page.getByTestId('quote-monthly-equivalent').first()).toHaveText('$1,296.25');
     await expect(page.getByTestId('quote-yearly-discount').first()).toBeVisible();
     await page.getByTestId('plan-interval-monthly').click();
-    await expect(page.getByTestId('quote-total').first()).toHaveText('$395.20');
+    await expect(page.getByTestId('quote-total').first()).toHaveText('$1,525.00');
 
     await expect(page.getByTestId('plan-submit')).toHaveText(/Start my free trial/);
     await page.getByTestId('plan-submit').click();
@@ -88,7 +101,7 @@ test.describe('signup to free trial', () => {
     // The first run of a dev server compiles each route, so the hard limit here is generous.
     expect(Date.now() - started).toBeLessThan(170_000);
 
-    // The database has two trial rows that end 14 days out, and nothing was charged.
+    // The database has two trial rows that end 30 days out (the cart has the WMS), and nothing was charged.
     const orgId = await orgIdOf(person.email);
     const rows = await entitlementsOf(orgId);
     expect(rows.map((row) => [row.module, row.status, row.source])).toEqual([
@@ -97,8 +110,8 @@ test.describe('signup to free trial', () => {
     ]);
     for (const row of rows) {
       const days = (new Date(row.current_period_end as Date).getTime() - Date.now()) / DAY_MS;
-      expect(days).toBeGreaterThan(13.9);
-      expect(days).toBeLessThanOrEqual(14);
+      expect(days).toBeGreaterThan(29.9);
+      expect(days).toBeLessThanOrEqual(30);
     }
 
     // The welcome wizard already has the answers from the site, so it opens on its last screen.
@@ -122,7 +135,7 @@ test.describe('signup to free trial', () => {
     // First session: nobody is asked to pick a plan a minute into a "no card needed" trial. The
     // tiles say the trial is running. The banner starts on the second day.
     await expect(page.getByTestId('plan-notice-trial')).toHaveCount(0);
-    await expect(page.getByTestId('tile-plan-crm')).toHaveText('14 days left in your free trial');
-    await expect(page.getByTestId('tile-plan-wms')).toHaveText('14 days left in your free trial');
+    await expect(page.getByTestId('tile-plan-crm')).toHaveText('30 days left in your free trial');
+    await expect(page.getByTestId('tile-plan-wms')).toHaveText('30 days left in your free trial');
   });
 });

@@ -34,18 +34,28 @@ export function uploadForParse(
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress?.(Math.min(1, event.loaded / event.total));
     };
-    xhr.onerror = () => reject(new ApiClientError('NETWORK_ERROR', 'Network error. Check your connection and try again.', 0));
+    xhr.onerror = () =>
+      reject(new ApiClientError('NETWORK_ERROR', 'Network error. Check your connection and try again.', 0));
     xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
     xhr.onload = () => {
       let envelope: ApiEnvelope<ParseFileResult>;
       try {
         envelope = JSON.parse(xhr.responseText) as ApiEnvelope<ParseFileResult>;
       } catch {
-        reject(new ApiClientError('INVALID_RESPONSE', "The server sent back something unexpected. Try uploading the file again.", xhr.status));
+        reject(
+          new ApiClientError(
+            'INVALID_RESPONSE',
+            'The server sent back something unexpected. Try uploading the file again.',
+            xhr.status,
+          ),
+        );
         return;
       }
       if (envelope.ok) resolve(envelope.data);
-      else reject(new ApiClientError(envelope.error.code, envelope.error.message, xhr.status, envelope.error.details));
+      else
+        reject(
+          new ApiClientError(envelope.error.code, envelope.error.message, xhr.status, envelope.error.details),
+        );
     };
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     const form = new FormData();
@@ -85,7 +95,10 @@ function fileNameFrom(header: string | null, fallback: string): string {
   return /filename="([^"]+)"/i.exec(header)?.[1] ?? fallback;
 }
 
-export async function requestExport(orgId: string, input: Partial<ExportInput> & Pick<ExportInput, 'boardId' | 'format'>): Promise<DownloadedExport> {
+export async function requestExport(
+  orgId: string,
+  input: Partial<ExportInput> & Pick<ExportInput, 'boardId' | 'format'>,
+): Promise<DownloadedExport> {
   let response: Response;
   try {
     response = await fetch(buildApiUrl('/exports'), {

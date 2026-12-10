@@ -26,13 +26,13 @@ You can also start from a client: open the client and select **New billing form*
 
 ## Fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Billing form name** | Up to 100 characters. Two billing forms of the same client can't share a name. | Yes |
-| **Client** | Only active clients are listed. | Yes |
-| **Warehouse** | Only this warehouse's activity is billed. You must have access to it. | Yes |
-| **Calc. start date** | The first billing period starts on this day. Later periods follow from it. | Yes |
-| **Billing frequency** | **Monthly**, **Weekly**, **Daily**, **Every 2 months**, **Twice a month** or **Every 2 weeks**. | Yes |
+| Field                 | What it does                                                                                    | Required |
+| --------------------- | ----------------------------------------------------------------------------------------------- | -------- |
+| **Billing form name** | Up to 100 characters. Two billing forms of the same client can't share a name.                  | Yes      |
+| **Client**            | Only active clients are listed.                                                                 | Yes      |
+| **Warehouse**         | Only this warehouse's activity is billed. You must have access to it.                           | Yes      |
+| **Calc. start date**  | The first billing period starts on this day. Later periods follow from it.                      | Yes      |
+| **Billing frequency** | **Monthly**, **Weekly**, **Daily**, **Every 2 months**, **Twice a month** or **Every 2 weeks**. | Yes      |
 
 **Twice a month** periods run from the 1st to the 15th and from the 16th to the end of the month. The other frequencies step forward from the start date, so a monthly form that starts on the 10th bills the 10th to the 9th.
 
@@ -42,14 +42,14 @@ You can also start from a client: open the client and select **New billing form*
 
 The header shows the billing form name, its approval status (**Draft** or **Approved**), the client, warehouse and currency. Select the pencil to open **Edit billing form** and change the name or, while there are no bills, the other fields.
 
-| Item | What it shows |
-| --- | --- |
-| **Calc. start date** | The start date. |
-| **Billing period** | The frequency. |
-| **Next auto-run** | When the scheduler bills next and which period. **Off until approved** for a draft. |
-| **Last calculation** | When it was last calculated, or **Never**. |
-| **Fees** | The number of fees. |
-| **Last bill** | The last bill number and total. Select it to open the bill. |
+| Item                 | What it shows                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| **Calc. start date** | The start date.                                                                     |
+| **Billing period**   | The frequency.                                                                      |
+| **Next auto-run**    | When the scheduler bills next and which period. **Off until approved** for a draft. |
+| **Last calculation** | When it was last calculated, or **Never**.                                          |
+| **Fees**             | The number of fees.                                                                 |
+| **Last bill**        | The last bill number and total. Select it to open the bill.                         |
 
 Below are the fees, a **Summary** table of every fee and the recent bills. **Open in billing report** lists every bill of this form. **Print** opens a printable summary of the billing form and its fees. **Show change log** opens its history.
 
@@ -69,15 +69,15 @@ Only one billing form per client and warehouse can be approved. If another one a
 
 ## The 3PL Billing list
 
-| Column | What it shows |
-| --- | --- |
-| **Billing name** | Select it to open the form. |
-| **Client**, **Warehouse** | Who and where. |
-| **Approval status** | **Draft** or **Approved**. |
-| **Start date**, **Period** | Calc. start date and frequency. |
-| **Fees**, **Bills** | How many of each. |
+| Column                                | What it shows                       |
+| ------------------------------------- | ----------------------------------- |
+| **Billing name**                      | Select it to open the form.         |
+| **Client**, **Warehouse**             | Who and where.                      |
+| **Approval status**                   | **Draft** or **Approved**.          |
+| **Start date**, **Period**            | Calc. start date and frequency.     |
+| **Fees**, **Bills**                   | How many of each.                   |
 | **Last calculation**, **Next period** | Last run and the next period start. |
-| **Created by**, **Create date** | Who created it and when. |
+| **Created by**, **Create date**       | Who created it and when.            |
 
 Select rows to use **Duplicate**, **Calculate**, **Approve**, **Cancel approval** or **Delete** on many forms at once. **Export as Excel** exports the list.
 

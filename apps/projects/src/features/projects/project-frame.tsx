@@ -1,32 +1,60 @@
 'use client';
-/** Project header (icon, name, health, star, members, share) and the view tab strip. */
+/** Project header (icon, name, health, star, members, share) and the tab strip with its view switcher. */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, CalendarDays, GanttChart, Inbox, KanbanSquare, LayoutDashboard, List, Repeat, Settings2, Star, Table2, Users, Activity, Paperclip } from 'lucide-react';
-import { AvatarGroup, Button, CountBadge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, ProgressBar, cn, toast } from '@/components/ui';
+import {
+  ArrowRight,
+  ChevronDown,
+  Inbox,
+  LayoutDashboard,
+  Repeat,
+  Settings2,
+  Star,
+  Users,
+  Activity,
+  Paperclip,
+} from 'lucide-react';
+import {
+  AvatarGroup,
+  Button,
+  CountBadge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  IconButton,
+  ProgressBar,
+  cn,
+  toast,
+} from '@/components/ui';
 import { EntityIcon } from '@/components/pm';
 import { cycleDaysLeft } from '@/lib/cycle-math';
 import { formatRange, todayIso } from '@/lib/dates';
 import { useCycles, useTriage } from '@/lib/hooks/use-data';
 import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
-import { PROJECT_TABS, routes, type ProjectTab } from '@/lib/routes';
+import type { ViewType } from '@/lib/constants';
+import { routes } from '@/lib/routes';
 import { starProjectAction } from '@/server/actions/projects';
 import { ProjectHealthBadge } from './health';
 import { useCustomer360 } from '@/features/integrations/customer-360-strip';
+import { headerShowsMembers } from './frame-chrome';
 import { useCurrentProject } from './project-context';
+import { VIEW_LABELS, frameLocation, frameTabs, type FrameTab } from './project-tabs-model';
+import { VIEW_ICONS, ViewSwitcher, tabClass, useLastView } from './view-switcher';
 
-const TAB_META: Readonly<Record<ProjectTab | 'cycles' | 'triage', { label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }> }>> = {
+type PageTab = Exclude<FrameTab, 'views'>;
+
+const TAB_META: Readonly<
+  Record<
+    PageTab,
+    { label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }> }
+  >
+> = {
   overview: { label: 'Overview', icon: LayoutDashboard },
-  board: { label: 'Board', icon: KanbanSquare },
-  list: { label: 'List', icon: List },
-  table: { label: 'Table', icon: Table2 },
-  timeline: { label: 'Timeline', icon: GanttChart },
-  calendar: { label: 'Calendar', icon: CalendarDays },
-  workload: { label: 'Workload', icon: Users },
   cycles: { label: 'Cycles', icon: Repeat },
   triage: { label: 'Triage', icon: Inbox },
   files: { label: 'Files', icon: Paperclip },
@@ -34,21 +62,10 @@ const TAB_META: Readonly<Record<ProjectTab | 'cycles' | 'triage', { label: strin
   settings: { label: 'Settings', icon: Settings2 },
 };
 
-/** Planning pages shown as tabs next to the views (not saved-view types). */
-type PlanningTab = 'cycles' | 'triage';
-type FrameTab = ProjectTab | PlanningTab;
-
 function frameSegment(pathname: string, key: string): string {
   const base = routes.project(key);
   if (pathname === base) return '';
   return pathname.slice(base.length + 1).split('/')[0] ?? '';
-}
-
-function activeTab(pathname: string, key: string): FrameTab | null {
-  const segment = frameSegment(pathname, key);
-  if (segment === '') return 'overview';
-  if (segment === 'cycles' || segment === 'triage') return segment;
-  return (PROJECT_TABS as readonly string[]).includes(segment) ? (segment as ProjectTab) : null;
 }
 
 /** Slim strip over Board and List: the current cycle at a glance. */
@@ -60,7 +77,10 @@ function CycleStrip({ projectKey }: { readonly projectKey: string }) {
   const percent = current.taskCount ? Math.round((current.doneCount / current.taskCount) * 100) : 0;
   const left = cycleDaysLeft(current.endDate, todayIso());
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle bg-sunken/50 px-6 py-1.5 text-xs text-fg-secondary" data-testid="cycle-strip">
+    <div
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle bg-sunken/50 px-6 py-1.5 text-xs text-fg-secondary"
+      data-testid="cycle-strip"
+    >
       <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
         <Repeat aria-hidden className="size-3.5 text-primary-text" />
         {name}
@@ -68,13 +88,24 @@ function CycleStrip({ projectKey }: { readonly projectKey: string }) {
       <span>{formatRange(current.startDate, current.endDate)}</span>
       <span>{left === 1 ? 'Last day' : `${left} days left`}</span>
       <span className="inline-flex items-center gap-2">
-        <ProgressBar value={percent} size="sm" label={`${name} progress`} tone={percent >= 100 ? 'success' : 'primary'} className="w-24" />
+        <ProgressBar
+          value={percent}
+          size="sm"
+          label={`${name} progress`}
+          tone={percent >= 100 ? 'success' : 'primary'}
+          className="w-24"
+        />
         <span className="tabular-nums">
           {current.doneCount} of {current.taskCount} done
         </span>
       </span>
-      {current.goal ? <span className="hidden min-w-0 max-w-md truncate text-fg-muted lg:inline">Goal: {current.goal}</span> : null}
-      <Link href={routes.projectCycles(projectKey, current.id)} className="ml-auto inline-flex items-center gap-1 font-medium text-fg-link hover:underline">
+      {current.goal ? (
+        <span className="hidden min-w-0 max-w-md truncate text-fg-muted lg:inline">Goal: {current.goal}</span>
+      ) : null}
+      <Link
+        href={routes.projectCycles(projectKey, current.id)}
+        className="ml-auto inline-flex items-center gap-1 font-medium text-fg-link hover:underline"
+      >
         Open cycle
         <ArrowRight aria-hidden className="size-3" />
       </Link>
@@ -82,11 +113,21 @@ function CycleStrip({ projectKey }: { readonly projectKey: string }) {
   );
 }
 
-function tabHref(projectKey: string, t: FrameTab): string {
-  return t === 'cycles' ? routes.projectCycles(projectKey) : t === 'triage' ? routes.projectTriage(projectKey) : routes.projectTab(projectKey, t);
+function tabHref(projectKey: string, t: FrameTab, view: ViewType): string {
+  return t === 'cycles'
+    ? routes.projectCycles(projectKey)
+    : t === 'triage'
+      ? routes.projectTriage(projectKey)
+      : routes.projectTab(projectKey, t === 'views' ? view : t);
 }
 
-const tabClass = 'relative flex h-10 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap outline-none';
+/** A tab's icon and words; the views tab shows the view it opens. */
+function tabMeta(
+  t: FrameTab,
+  view: ViewType,
+): { label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }> } {
+  return t === 'views' ? { label: VIEW_LABELS[view], icon: VIEW_ICONS[view] } : TAB_META[t];
+}
 /** Room kept for the "More" button when some tabs do not fit. */
 const MORE_ROOM = 92;
 
@@ -94,7 +135,21 @@ const MORE_ROOM = 92;
  * The view tab strip. Tabs that do not fit the width fold into a "More" menu (never cut at the
  * edge); the active tab always stays visible. Widths come from an invisible measuring copy.
  */
-function ProjectTabs({ tabs, active, projectKey, triageCount }: { readonly tabs: readonly FrameTab[]; readonly active: FrameTab | null; readonly projectKey: string; readonly triageCount: number }) {
+function ProjectTabs({
+  tabs,
+  active,
+  activeView,
+  view,
+  projectKey,
+  triageCount,
+}: {
+  readonly tabs: readonly FrameTab[];
+  readonly active: FrameTab | null;
+  readonly activeView: ViewType | null;
+  readonly view: ViewType;
+  readonly projectKey: string;
+  readonly triageCount: number;
+}) {
   const router = useRouter();
   const navRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -133,20 +188,28 @@ function ProjectTabs({ tabs, active, projectKey, triageCount }: { readonly tabs:
   const overflow = tabs.filter((t) => !shown.includes(t));
 
   const renderInner = (t: FrameTab) => {
-    const meta = TAB_META[t];
+    const meta = tabMeta(t, view);
     const Icon = meta.icon;
     return (
       <>
         <Icon aria-hidden className="size-4" />
         {meta.label}
-        {t === 'triage' && triageCount > 0 ? <CountBadge count={triageCount} tone="neutral" label={`${triageCount} waiting`} /> : null}
+        {t === 'triage' && triageCount > 0 ? (
+          <CountBadge count={triageCount} tone="neutral" label={`${triageCount} waiting`} />
+        ) : null}
+        {/* Room for the switcher's arrow. */}
+        {t === 'views' ? <ChevronDown aria-hidden className="size-3.5" /> : null}
       </>
     );
   };
 
   return (
     <nav ref={navRef} aria-label="Project views" className="relative mt-2 flex gap-1 overflow-hidden px-4">
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-1">
+      <div
+        ref={measureRef}
+        aria-hidden
+        className="pointer-events-none invisible absolute top-0 left-0 flex gap-1"
+      >
         {tabs.map((t) => (
           <span key={t} className={tabClass}>
             {renderInner(t)}
@@ -154,11 +217,21 @@ function ProjectTabs({ tabs, active, projectKey, triageCount }: { readonly tabs:
         ))}
       </div>
       {shown.map((t) => {
+        if (t === 'views')
+          return (
+            <ViewSwitcher
+              key={t}
+              projectKey={projectKey}
+              active={activeView}
+              view={view}
+              onPick={(next) => router.push(routes.projectTab(projectKey, next))}
+            />
+          );
         const isActive = active === t;
         return (
           <Link
             key={t}
-            href={tabHref(projectKey, t)}
+            href={tabHref(projectKey, t, view)}
             // Tab pages are thin client views over the shared task cache: prefetch them fully
             // so switching tabs only re-renders (no loading skeleton, no server round trip).
             prefetch
@@ -171,25 +244,46 @@ function ProjectTabs({ tabs, active, projectKey, triageCount }: { readonly tabs:
             )}
           >
             {renderInner(t)}
-            <span aria-hidden className={cn('absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-opacity', isActive ? 'opacity-100' : 'opacity-0')} />
+            <span
+              aria-hidden
+              className={cn(
+                'absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-opacity',
+                isActive ? 'opacity-100' : 'opacity-0',
+              )}
+            />
           </Link>
         );
       })}
       {overflow.length ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={cn(tabClass, 'text-fg-secondary hover:text-fg focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:text-fg')} data-testid="project-tab-more">
+            <button
+              type="button"
+              className={cn(
+                tabClass,
+                'text-fg-secondary hover:text-fg focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:text-fg',
+              )}
+              data-testid="project-tab-more"
+            >
               More
               <ChevronDown aria-hidden className="size-3.5" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             {overflow.map((t) => {
-              const Icon = TAB_META[t].icon;
+              const meta = tabMeta(t, view);
+              const Icon = meta.icon;
               return (
-                <DropdownMenuItem key={t} icon={<Icon aria-hidden className="size-4" />} onSelect={() => router.push(tabHref(projectKey, t))} data-testid={`project-tab-more-${t}`}>
-                  {TAB_META[t].label}
-                  {t === 'triage' && triageCount > 0 ? <span className="ml-auto text-2xs text-fg-muted tabular-nums">{triageCount}</span> : null}
+                <DropdownMenuItem
+                  key={t}
+                  icon={<Icon aria-hidden className="size-4" />}
+                  onSelect={() => router.push(tabHref(projectKey, t, view))}
+                  data-testid={`project-tab-more-${t}`}
+                >
+                  {meta.label}
+                  {t === 'triage' && triageCount > 0 ? (
+                    <span className="ml-auto text-2xs text-fg-muted tabular-nums">{triageCount}</span>
+                  ) : null}
                 </DropdownMenuItem>
               );
             })}
@@ -204,7 +298,8 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
   const { project, capabilities } = useCurrentProject();
   const pathname = usePathname() ?? '';
   const queryClient = useQueryClient();
-  const tab = activeTab(pathname, project.key);
+  const { tab, view: activeView } = frameLocation(frameSegment(pathname, project.key));
+  const view = useLastView(project.key, activeView);
   // The full task page (/p/OPS/42) is a focused document: no project header or tabs, the task
   // shows its own breadcrumb back to the project.
   const taskPage = /^\d+$/.test(frameSegment(pathname, project.key));
@@ -223,8 +318,7 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
     void queryClient.invalidateQueries({ queryKey: qk.projects() });
   };
 
-  const viewTabs = PROJECT_TABS.filter((t) => t !== 'settings');
-  const tabs: FrameTab[] = [...viewTabs.slice(0, viewTabs.indexOf('workload') + 1), 'cycles', 'triage', ...viewTabs.slice(viewTabs.indexOf('workload') + 1), ...(capabilities['project:update'] ? (['settings'] as const) : [])];
+  const tabs = frameTabs(capabilities['project:update']);
 
   if (taskPage) {
     return (
@@ -244,30 +338,59 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
           <div className="min-w-0 flex-1 basis-[calc(100%-56px)] max-sm:basis-full sm:basis-0">
             {/* Phones: one line, the title and the health chip. Details live on Overview. */}
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold tracking-[-0.01em] text-fg max-sm:text-lg max-sm:leading-snug" title={project.name}>{project.name}</h1>
+              <h1
+                className="min-w-0 truncate text-xl font-semibold tracking-[-0.01em] text-fg max-sm:text-lg max-sm:leading-snug"
+                title={project.name}
+              >
+                {project.name}
+              </h1>
               <IconButton
                 label={project.starred ? 'Remove star' : 'Star this project'}
                 icon={<Star aria-hidden className={cn(project.starred && 'fill-warning text-warning')} />}
                 size="sm"
                 onClick={() => void toggleStar()}
               />
-              <ProjectHealthBadge project={project} canEdit={capabilities['project:update']} risks={customer.data?.risks ?? []} />
+              <ProjectHealthBadge
+                project={project}
+                canEdit={capabilities['project:update']}
+                risks={customer.data?.risks ?? []}
+              />
             </div>
             <p className="truncate text-xs text-fg-muted max-sm:hidden">
               <span className="font-key">{project.key}</span>
               {/* Overview draws the progress and the latest update below; the other tabs get them here. */}
-              {tab !== 'overview' && project.progress.total > 0 ? ` · ${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done` : ''}
+              {tab !== 'overview' && project.progress.total > 0
+                ? ` · ${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done`
+                : ''}
               {tab !== 'overview' && project.healthNote ? ` · ${project.healthNote}` : ''}
             </p>
             {/* Phones: the key on its own line. Overview shows progress and the latest update right below. */}
-            <div className={cn('text-xs text-fg-muted sm:hidden', tab !== 'overview' && 'hidden')} data-testid="project-phone-meta">
+            <div
+              className={cn('text-xs text-fg-muted sm:hidden', tab !== 'overview' && 'hidden')}
+              data-testid="project-phone-meta"
+            >
               <p className="font-key">{project.key}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 max-sm:hidden">
-            <AvatarGroup className="hidden -space-x-1 sm:flex" people={project.members.map((m) => ({ id: m.userId, name: m.person.name, src: m.person.image }))} max={4} size="md" />
+            {/* Overview lists the members in its People panel, so the avatars are not drawn twice. */}
+            {headerShowsMembers(tab) ? (
+              <AvatarGroup
+                className="hidden -space-x-1 sm:flex"
+                people={project.members.map((m) => ({
+                  id: m.userId,
+                  name: m.person.name,
+                  src: m.person.image,
+                }))}
+                max={4}
+                size="md"
+              />
+            ) : null}
             {capabilities['project:update'] ? (
-              <Link href={`${routes.projectTab(project.key, 'settings')}?section=members`} className="hidden sm:block">
+              <Link
+                href={`${routes.projectTab(project.key, 'settings')}?section=members`}
+                className="hidden sm:block"
+              >
                 <Button variant="secondary" size="sm" leadingIcon={<Users aria-hidden />}>
                   Share
                 </Button>
@@ -275,13 +398,19 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
             ) : null}
           </div>
         </div>
-        <ProjectTabs tabs={tabs} active={tab} projectKey={project.key} triageCount={triageCount} />
+        <ProjectTabs
+          tabs={tabs}
+          active={tab}
+          activeView={activeView}
+          view={view}
+          projectKey={project.key}
+          triageCount={triageCount}
+        />
         {/* No Add button here and no floating one on phones: the top bar's New task is always on screen and
             adds to the open project. */}
-        {tab === 'board' || tab === 'list' ? <CycleStrip projectKey={project.key} /> : null}
+        {activeView === 'board' || activeView === 'list' ? <CycleStrip projectKey={project.key} /> : null}
       </header>
       <div className="min-h-0 flex-1 overflow-auto">{children}</div>
     </div>
   );
 }
-

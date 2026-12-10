@@ -87,12 +87,20 @@ function toGrid(widget: DashboardWidgetDto): GridItem {
 }
 
 function limitsOf(widget: DashboardWidgetDto | undefined, cols: number) {
-  const limits = widget ? widgetDefinition(widgetKindOf(widget.type, widget.config)).limits : { minW: 1, minH: 1 };
+  const limits = widget
+    ? widgetDefinition(widgetKindOf(widget.type, widget.config)).limits
+    : { minW: 1, minH: 1 };
   return cols >= 12 ? limits : { ...limits, minW: Math.max(1, Math.ceil(limits.minW / (12 / cols))) };
 }
 
 function boxStyle(box: Box) {
-  return { transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height, left: 0, top: 0 };
+  return {
+    transform: `translate(${box.left}px, ${box.top}px)`,
+    width: box.width,
+    height: box.height,
+    left: 0,
+    top: 0,
+  };
 }
 
 function useViewportWidth(): number {
@@ -163,7 +171,10 @@ const GridSlot = memo(function GridSlot({
     () => (canMove ? (event: ReactPointerEvent<HTMLElement>) => begin(id, 'resize', event) : undefined),
     [begin, canMove, id],
   );
-  const slot = useMemo<GridSlotProps>(() => ({ dragging: active, handleProps, onResizeStart }), [active, handleProps, onResizeStart]);
+  const slot = useMemo<GridSlotProps>(
+    () => ({ dragging: active, handleProps, onResizeStart }),
+    [active, handleProps, onResizeStart],
+  );
   const content = useMemo(() => renderWidget(widget, slot), [renderWidget, widget, slot]);
   const ref = useCallback((node: HTMLDivElement | null) => register(id, node), [id, register]);
   return (
@@ -281,7 +292,14 @@ export function DashboardGrid({ widgets, canMove, onCommit, renderWidget }: Dash
       const span = toSpan(state.origin.width + state.dx, state.origin.height + state.dy, gridWidth, columns);
       key = `${span.w}:${span.h}`;
       if (key === state.lastKey) return;
-      next = resizeItem(current, state.id, Math.min(span.w, columns - item.x), span.h, limitsOf(widgetsById.get(state.id), columns), columns);
+      next = resizeItem(
+        current,
+        state.id,
+        Math.min(span.w, columns - item.x),
+        span.h,
+        limitsOf(widgetsById.get(state.id), columns),
+        columns,
+      );
     }
     state.lastKey = key;
     previewRef.current = next;
@@ -356,19 +374,33 @@ export function DashboardGrid({ widgets, canMove, onCommit, renderWidget }: Dash
     (id: string, event: KeyboardEvent<HTMLElement>) => {
       const { editable: canEdit, base: current, cols: columns, byId: widgetsById } = latest.current;
       if (event.target !== event.currentTarget || !canEdit) return;
-      const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const deltas: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
       const delta = deltas[event.key];
       const item = current.find((entry) => entry.id === id);
       if (!delta || !item) return;
       event.preventDefault();
       const next = event.shiftKey
-        ? resizeItem(current, id, item.w + delta[0], item.h + delta[1], limitsOf(widgetsById.get(id), columns), columns)
+        ? resizeItem(
+            current,
+            id,
+            item.w + delta[0],
+            item.h + delta[1],
+            limitsOf(widgetsById.get(id), columns),
+            columns,
+          )
         : moveItem(current, id, item.x + delta[0], item.y + delta[1] * (delta[1] > 0 ? item.h : 1), columns);
       commit(next);
       const moved = next.find((entry) => entry.id === id);
       if (moved) {
         setAnnouncement(
-          event.shiftKey ? `Resized to ${moved.w} columns by ${moved.h} rows` : `Moved to column ${moved.x + 1}, row ${moved.y + 1}`,
+          event.shiftKey
+            ? `Resized to ${moved.w} columns by ${moved.h} rows`
+            : `Moved to column ${moved.x + 1}, row ${moved.y + 1}`,
         );
       }
     },
@@ -378,12 +410,20 @@ export function DashboardGrid({ widgets, canMove, onCommit, renderWidget }: Dash
   if (cols === 1) {
     const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
     return (
-      <div ref={containerRef} className="flex flex-col gap-3" data-testid="dashboard-grid" data-layout="stacked" data-columns={1}>
+      <div
+        ref={containerRef}
+        className="flex flex-col gap-3"
+        data-testid="dashboard-grid"
+        data-layout="stacked"
+        data-columns={1}
+      >
         {ordered.map((widget) => {
           const kind = widgetKindOf(widget.type, widget.config);
           const chromeless = widgetDefinition(kind).chromeless;
           const rows = Math.min(widget.h, 10);
-          const height = chromeless ? 64 : Math.max(rows * ROW_HEIGHT + (rows - 1) * 12, kind === 'numbers' ? 168 : 240);
+          const height = chromeless
+            ? 64
+            : Math.max(rows * ROW_HEIGHT + (rows - 1) * 12, kind === 'numbers' ? 168 : 240);
           return (
             <div key={widget.id} style={{ height }} data-widget-slot={widget.id}>
               {renderWidget(widget, { dragging: false })}
@@ -409,7 +449,9 @@ export function DashboardGrid({ widgets, canMove, onCommit, renderWidget }: Dash
       data-dragging={active ? 'true' : undefined}
     >
       <p id="dashboard-grid-help" className="sr-only">
-        {editable ? 'Drag the widget header to move it. With the header focused, use arrow keys to move and Shift with arrow keys to resize.' : ''}
+        {editable
+          ? 'Drag the widget header to move it. With the header focused, use arrow keys to move and Shift with arrow keys to resize.'
+          : ''}
       </p>
       <p className="sr-only" aria-live="polite">
         {announcement}

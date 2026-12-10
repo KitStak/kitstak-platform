@@ -29,7 +29,11 @@ const num = (value: unknown): number => {
 
 function money(amount: number, currency: string | null): string {
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 0 }).format(amount);
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency || 'USD',
+      maximumFractionDigits: 0,
+    }).format(amount);
   } catch {
     return `$${Math.round(amount).toLocaleString('en-US')}`;
   }
@@ -42,22 +46,37 @@ function shortDate(value: string | null | undefined): string | null {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function fact(label: string, value: string | null | undefined, tone?: RecordDetailFact['tone']): RecordDetailFact | null {
+function fact(
+  label: string,
+  value: string | null | undefined,
+  tone?: RecordDetailFact['tone'],
+): RecordDetailFact | null {
   return value ? { label, value, ...(tone ? { tone } : {}) } : null;
 }
 
-const facts = (...entries: (RecordDetailFact | null)[]): RecordDetailFact[] => entries.filter((entry): entry is RecordDetailFact => entry !== null);
+const facts = (...entries: (RecordDetailFact | null)[]): RecordDetailFact[] =>
+  entries.filter((entry): entry is RecordDetailFact => entry !== null);
 
 async function isLinked(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<boolean> {
   const rows = await db
     .select({ id: integrationLinks.id })
     .from(integrationLinks)
-    .where(and(eq(integrationLinks.orgId, ctx.orgId), eq(integrationLinks.targetType, type), eq(integrationLinks.targetId, id)))
+    .where(
+      and(
+        eq(integrationLinks.orgId, ctx.orgId),
+        eq(integrationLinks.targetType, type),
+        eq(integrationLinks.targetId, id),
+      ),
+    )
     .limit(1);
   return rows.length > 0;
 }
 
-async function crmDetail(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<RecordDetail | null> {
+async function crmDetail(
+  ctx: DomainContext,
+  type: IntegrationTargetType,
+  id: string,
+): Promise<RecordDetail | null> {
   if (!UUID.test(id)) return null;
   const result = await db.execute<{
     id: string;
@@ -124,19 +143,45 @@ async function crmDetail(ctx: DomainContext, type: IntegrationTargetType, id: st
   };
 }
 
-type LineRow = { label: string; sku: string | null; a: number | string | null; b: number | string | null; c: number | string | null };
+type LineRow = {
+  label: string;
+  sku: string | null;
+  a: number | string | null;
+  b: number | string | null;
+  c: number | string | null;
+};
 
-function lineOf(row: LineRow, parts: (row: LineRow) => { value: string; tone?: RecordDetailLine['tone'] }): RecordDetailLine {
+function lineOf(
+  row: LineRow,
+  parts: (row: LineRow) => { value: string; tone?: RecordDetailLine['tone'] },
+): RecordDetailLine {
   const { value, tone } = parts(row);
   return { label: row.label, sku: row.sku, value, ...(tone ? { tone } : {}) };
 }
 
-async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'crm_item' | 'crm_account' | 'core_customer'>, id: string): Promise<RecordDetail | null> {
+async function wmsDetail(
+  schema: string,
+  type: Exclude<
+    IntegrationTargetType,
+    'crm_item' | 'crm_account' | 'core_customer' | 'ledger_invoice' | 'ledger_close_task'
+  >,
+  id: string,
+): Promise<RecordDetail | null> {
   /** A table in the request org's own warehouse schema. */
   const t = (table: string) => wmsTable(schema, table);
   const base = { type, id, app: 'wms' as const, url: wmsUrl(type, id), checkedAt: new Date().toISOString() };
   if (type === 'wms_order') {
-    const head = await db.execute<{ code: string; status: string; customer: string | null; carrier: string | null; tracking: string | null; expected: string | null; shipped: string | null; qty: number; updated_at: string | null }>(sql`
+    const head = await db.execute<{
+      code: string;
+      status: string;
+      customer: string | null;
+      carrier: string | null;
+      tracking: string | null;
+      expected: string | null;
+      shipped: string | null;
+      qty: number;
+      updated_at: string | null;
+    }>(sql`
       select code, status, coalesce(nullif(customer_name, ''), nullif(company_name, ''), store_name) as customer, carrier,
              tracking_number as tracking, expected_ship_date as expected, shipped_at as shipped, total_quantity as qty, updated_at
       from ${t('shipment_orders')} where id = ${id} limit 1`);
@@ -163,7 +208,8 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
           const ordered = num(l.a);
           const shipped = num(l.c);
           const picked = num(l.b);
-          if (shipped >= ordered && ordered > 0) return { value: `${shipped} of ${ordered} shipped`, tone: 'success' };
+          if (shipped >= ordered && ordered > 0)
+            return { value: `${shipped} of ${ordered} shipped`, tone: 'success' };
           return { value: `${picked} of ${ordered} picked` };
         }),
       ),
@@ -173,7 +219,16 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
     };
   }
   if (type === 'wms_receipt') {
-    const head = await db.execute<{ code: string; status: string; vendor: string | null; expected: string | null; received_at: string | null; total: number; received: number; updated_at: string | null }>(sql`
+    const head = await db.execute<{
+      code: string;
+      status: string;
+      vendor: string | null;
+      expected: string | null;
+      received_at: string | null;
+      total: number;
+      received: number;
+      updated_at: string | null;
+    }>(sql`
       select code, status, vendor_name as vendor, coalesce(expected_date, planned_arrival_date) as expected, received_at,
              total_quantity as total, received_quantity as received, updated_at
       from ${t('purchase_orders')} where id = ${id} limit 1`);
@@ -195,7 +250,11 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
       title: `${row.code}${row.vendor ? ` · ${row.vendor}` : ''}`,
       status: row.status,
       facts: facts(
-        fact('Received', `${num(row.received)} of ${num(row.total)} units`, num(row.received) >= num(row.total) && num(row.total) > 0 ? 'success' : undefined),
+        fact(
+          'Received',
+          `${num(row.received)} of ${num(row.total)} units`,
+          num(row.received) >= num(row.total) && num(row.total) > 0 ? 'success' : undefined,
+        ),
         issues > 0 ? fact('Discrepancies', `${issues} ${issues === 1 ? 'line' : 'lines'}`, 'danger') : null,
         fact('Expected', shortDate(row.expected)),
         fact('Received on', shortDate(row.received_at)),
@@ -206,8 +265,10 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
           const received = num(l.b);
           const damaged = num(l.c);
           if (damaged > 0) return { value: `${received} of ${ordered}, ${damaged} damaged`, tone: 'danger' };
-          if (received > 0 && received !== ordered) return { value: `${received} of ${ordered} received`, tone: 'warning' };
-          if (received >= ordered && ordered > 0) return { value: `${received} of ${ordered} received`, tone: 'success' };
+          if (received > 0 && received !== ordered)
+            return { value: `${received} of ${ordered} received`, tone: 'warning' };
+          if (received >= ordered && ordered > 0)
+            return { value: `${received} of ${ordered} received`, tone: 'success' };
           return { value: `${received} of ${ordered} received` };
         }),
       ),
@@ -217,7 +278,17 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
     };
   }
   if (type === 'wms_work_order') {
-    const head = await db.execute<{ code: string; status: string; kind: string | null; requested: number; processed: number; kit: string | null; start: string | null; finish: string | null; updated_at: string | null }>(sql`
+    const head = await db.execute<{
+      code: string;
+      status: string;
+      kind: string | null;
+      requested: number;
+      processed: number;
+      kit: string | null;
+      start: string | null;
+      finish: string | null;
+      updated_at: string | null;
+    }>(sql`
       select w.code, w.status, w.type as kind, w.requested_qty as requested, w.processed_qty as processed, p.name as kit,
              w.planned_start_at as start, w.planned_finish_at as finish, w.updated_at
       from ${t('work_orders')} w left join ${t('products')} p on p.id = w.kit_product_id where w.id = ${id} limit 1`);
@@ -237,7 +308,11 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
       title: `${row.code}${row.kit ? ` · ${row.kit}` : row.kind ? ` · ${row.kind}` : ''}`,
       status: row.status,
       facts: facts(
-        fact('Built', `${num(row.processed)} of ${num(row.requested)}`, num(row.processed) >= num(row.requested) && num(row.requested) > 0 ? 'success' : undefined),
+        fact(
+          'Built',
+          `${num(row.processed)} of ${num(row.requested)}`,
+          num(row.processed) >= num(row.requested) && num(row.requested) > 0 ? 'success' : undefined,
+        ),
         fact('Planned start', shortDate(row.start)),
         fact('Planned finish', shortDate(row.finish)),
       ),
@@ -248,11 +323,20 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
     };
   }
   // wms_count
-  const head = await db.execute<{ code: string; status: string; description: string | null; scheduled: string | null; kind: string | null; updated_at: string | null }>(sql`
+  const head = await db.execute<{
+    code: string;
+    status: string;
+    description: string | null;
+    scheduled: string | null;
+    kind: string | null;
+    updated_at: string | null;
+  }>(sql`
     select code, status, description, scheduled_at as scheduled, count_type as kind, updated_at from ${t('count_plans')} where id = ${id} limit 1`);
   const row = head.rows[0];
   if (!row) return null;
-  const lines = await db.execute<LineRow & { total: number; counted: number; off: number; expected_sum: number; variance_sum: number }>(sql`
+  const lines = await db.execute<
+    LineRow & { total: number; counted: number; off: number; expected_sum: number; variance_sum: number }
+  >(sql`
     select coalesce(p.name, loc.code, 'Line') as label, coalesce(p.sku, loc.code) as sku, l.initial_stock_qty as a, l.counted_qty as b, null::int as c,
            count(*) over()::int as total,
            (count(*) filter (where l.counted_qty is not null) over())::int as counted,
@@ -267,7 +351,8 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
     limit ${MAX_LINES}`);
   const first = lines.rows[0];
   const total = first?.total ?? 0;
-  const variancePct = first && num(first.expected_sum) > 0 ? (num(first.variance_sum) / num(first.expected_sum)) * 100 : 0;
+  const variancePct =
+    first && num(first.expected_sum) > 0 ? (num(first.variance_sum) / num(first.expected_sum)) * 100 : 0;
   return {
     ...base,
     kindLabel: 'WMS cycle count',
@@ -275,7 +360,13 @@ async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'c
     status: row.status,
     facts: facts(
       fact('Counted', `${num(first?.counted)} of ${total} lines`),
-      first && num(first.off) > 0 ? fact('Variance', `${variancePct.toFixed(variancePct < 1 ? 2 : 1)}% on ${num(first.off)} ${num(first.off) === 1 ? 'line' : 'lines'}`, variancePct >= 5 ? 'danger' : 'warning') : null,
+      first && num(first.off) > 0
+        ? fact(
+            'Variance',
+            `${variancePct.toFixed(variancePct < 1 ? 2 : 1)}% on ${num(first.off)} ${num(first.off) === 1 ? 'line' : 'lines'}`,
+            variancePct >= 5 ? 'danger' : 'warning',
+          )
+        : null,
       fact('Scheduled', shortDate(row.scheduled)),
     ),
     lines: lines.rows.map((line) =>
@@ -308,12 +399,19 @@ function tidy(detail: RecordDetail | null): RecordDetail | null {
   };
 }
 
-export async function getRecordDetail(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<RecordDetail | null> {
+export async function getRecordDetail(
+  ctx: DomainContext,
+  type: IntegrationTargetType,
+  id: string,
+): Promise<RecordDetail | null> {
   if (type === 'core_customer' || !id || id.length > 100) return null;
   try {
     if (!(await isLinked(ctx, type, id))) return null;
     const availability = await integrationAvailability(ctx);
-    if (type === 'crm_item' || type === 'crm_account') return availability.crm ? tidy(await crmDetail(ctx, type, id)) : null;
+    if (type === 'crm_item' || type === 'crm_account')
+      return availability.crm ? tidy(await crmDetail(ctx, type, id)) : null;
+    // Ledger links carry no detail here: Projects shows nothing with money (docs/ledger/SPEC.md 9.5).
+    if (type === 'ledger_invoice' || type === 'ledger_close_task') return null;
     if (!availability.wms) return null;
     const schema = await wmsSchemaFor(ctx);
     return schema ? tidy(await wmsDetail(schema, type, id)) : null;

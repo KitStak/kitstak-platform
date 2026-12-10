@@ -26,12 +26,7 @@ export const SETUP_GUIDE_ROW_KEY = 'guide' as const;
 /** @deprecated alias kept for existing imports; prefer SETUP_GUIDE_ROW_KEY. */
 export const SETUP_GUIDE_DISMISS_KEY = SETUP_GUIDE_ROW_KEY;
 
-export const SETUP_STEP_KEYS = [
-  'crm_workspace',
-  'crm_first_deal',
-  'invite_team',
-  'crm_dashboard',
-] as const;
+export const SETUP_STEP_KEYS = ['crm_workspace', 'crm_first_deal', 'invite_team', 'crm_dashboard'] as const;
 export type SetupStepKey = (typeof SETUP_STEP_KEYS)[number];
 
 export type SetupStepAction = 'templates' | 'pipeline' | 'invite' | 'dashboards';
@@ -168,15 +163,11 @@ export function buildSetupGuide(
   rows: readonly SetupProgressRow[],
 ): SetupGuideDto {
   const skipped = new Set(
-    rows
-      .filter((row) => row.status === 'skipped' && isSetupStepKey(row.stepKey))
-      .map((row) => row.stepKey),
+    rows.filter((row) => row.status === 'skipped' && isSetupStepKey(row.stepKey)).map((row) => row.stepKey),
   );
   // Contract: done = live-detected OR stored 'completed' (another app may record it).
   const storedDone = new Set(
-    rows
-      .filter((row) => row.status === 'completed' && isSetupStepKey(row.stepKey))
-      .map((row) => row.stepKey),
+    rows.filter((row) => row.status === 'completed' && isSetupStepKey(row.stepKey)).map((row) => row.stepKey),
   );
   const guideRow = rows.find((row) => row.stepKey === SETUP_GUIDE_ROW_KEY);
   const dismissed = guideRow?.status === 'dismissed';
@@ -190,9 +181,7 @@ export function buildSetupGuide(
   const steps: SetupGuideStepDto[] = SETUP_GUIDE_STEPS.map((definition) => {
     const done = doneKey(definition.key);
     const blockedBy =
-      definition.requires !== undefined && !settledKey(definition.requires)
-        ? definition.requires
-        : null;
+      definition.requires !== undefined && !settledKey(definition.requires) ? definition.requires : null;
     const status: SetupStepStatus = done
       ? 'done'
       : skipped.has(definition.key)

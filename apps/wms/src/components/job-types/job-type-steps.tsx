@@ -5,6 +5,7 @@
  * Conditions (order / location / SKU / LP / product), Grouping.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { UseFormReturn } from 'react-hook-form';
 import type { z } from 'zod';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -78,6 +79,9 @@ function setSettings(form: Form, next: JobTypeSettings | JobTypeSettingsInput): 
 
 /* ---------------------------------------------------------------- general */
 
+/** Allocation algorithms live under Automation, not Settings; the empty dropdown links there. */
+const ALLOCATION_ALGORITHMS_HREF = '/automation/algorithms/allocation';
+
 export function GeneralStep({ form, isEdit }: { readonly form: Form; readonly isEdit: boolean }) {
   const op = form.watch('operationType');
   const warehouseId = form.watch('warehouseId');
@@ -88,6 +92,7 @@ export function GeneralStep({ form, isEdit }: { readonly form: Form; readonly is
   );
   const algos = React.useMemo(() => algorithms.data?.data ?? [], [algorithms.data]);
   const needsAlgo = op === 'Picking' || op === 'Work Order';
+  const noAlgos = Boolean(warehouseId) && algos.length === 0 && !algorithms.isPending;
   // Logiwa auto-selects the warehouse's default algorithm.
   React.useEffect(() => {
     if (!needsAlgo || !warehouseId || algos.length === 0 || form.getValues('allocationAlgorithmId')) return;
@@ -167,7 +172,7 @@ export function GeneralStep({ form, isEdit }: { readonly form: Form; readonly is
             description={
               !warehouseId
                 ? 'Choose a warehouse first.'
-                : algos.length === 0 && !algorithms.isPending
+                : noAlgos
                   ? 'This warehouse has no active allocation algorithm.'
                   : undefined
             }
@@ -187,6 +192,15 @@ export function GeneralStep({ form, isEdit }: { readonly form: Form; readonly is
           </FormField>
         )}
       </div>
+      {needsAlgo && noAlgos ? (
+        <Callout variant="attention" title="Set up an allocation algorithm first">
+          {op} job types need one, and this warehouse has none. Create it in{' '}
+          <Link href={ALLOCATION_ALGORITHMS_HREF} className="font-medium text-primary hover:underline">
+            Automation › Algorithms › Allocation algorithms
+          </Link>
+          , then come back to pick it here.
+        </Callout>
+      ) : null}
       <FormField<JF> name="description" label="Description" required>
         {(c) => (
           <Textarea

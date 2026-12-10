@@ -64,7 +64,8 @@ const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d*))?$/;
 export function toScaled(value: Decimal, scale: number): bigint {
   const text = typeof value === 'number' ? numberToPlain(value) : value.trim();
   const match = DECIMAL_TEXT.exec(text);
-  if (!match || (match[2] === '' && (match[3] ?? '') === '')) throw new RangeError(`Not a decimal number: "${value}"`);
+  if (!match || (match[2] === '' && (match[3] ?? '') === ''))
+    throw new RangeError(`Not a decimal number: "${value}"`);
   const negative = match[1] === '-';
   const whole = match[2] || '0';
   const fraction = match[3] ?? '';
@@ -83,7 +84,10 @@ function numberToPlain(value: number): string {
 
 /** Line amount (4.2): `divRound(qty x 1000 x price x 10000, 100000)`. */
 export function mulQuantityPrice(quantity: Decimal, unitPrice: Decimal): Cents {
-  return divRound(toScaled(quantity, QUANTITY_SCALE) * toScaled(unitPrice, PRICE_SCALE), pow10(QUANTITY_SCALE + PRICE_SCALE - 2));
+  return divRound(
+    toScaled(quantity, QUANTITY_SCALE) * toScaled(unitPrice, PRICE_SCALE),
+    pow10(QUANTITY_SCALE + PRICE_SCALE - 2),
+  );
 }
 
 /** Line tax (4.2): `divRound(line_cents x rate_millionths, 1000000)`, rounded per line. */

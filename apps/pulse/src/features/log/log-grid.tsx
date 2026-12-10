@@ -66,6 +66,7 @@ import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
 import type {
   LaborClassDTO,
+  LogCrewHoursDTO,
   LogGridDTO,
   LogGridRowDTO,
   LogGridTaskDTO,
@@ -82,6 +83,7 @@ import {
   LINE_FIELDS,
   applyField,
   crewQuestion,
+  extraCells,
   freeSlot,
   lineSlot,
   missingLaborWords,
@@ -104,7 +106,8 @@ import {
   type RowReadout,
 } from './log-math';
 
-type LineStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'stale';
+/** `suggested`: filled from the Crew time clock and not saved; it is written only when the person saves it. */
+type LineStatus = 'idle' | 'dirty' | 'suggested' | 'saving' | 'saved' | 'error' | 'stale';
 
 interface Line {
   readonly key: string;
@@ -165,7 +168,10 @@ function lineFromEntry(entry: ProductionEntryDTO, key = `e:${entry.id}`): Line {
 }
 
 const busy = (line: Line): boolean =>
-  line.status === 'dirty' || line.status === 'saving' || line.status === 'error';
+  line.status === 'dirty' ||
+  line.status === 'suggested' ||
+  line.status === 'saving' ||
+  line.status === 'error';
 
 /**
  * A line Projects owns: a build day or program time. Pulse refuses any change to it, so the grid
@@ -175,12 +181,21 @@ const fromProjects = (line: Line): boolean => Boolean(line.entry?.fromProjects);
 
 /** The spot a line takes on the day (see `lineSlot`). */
 const slotOf = (line: Line, row: LogGridRowDTO | undefined): string =>
-  lineSlot(line.shift, line.values.laborClassId, line.values.pmTaskId ?? null, row?.defaultLaborClassId ?? null);
+  lineSlot(
+    line.shift,
+    line.values.laborClassId,
+    line.values.pmTaskId ?? null,
+    row?.defaultLaborClassId ?? null,
+  );
 
 /** The tasks a new line of a job may take, most likely first. A job with no project has none. */
 const taskChoices = (row: LogGridRowDTO): (string | null)[] =>
   row.hasProject
-    ? [row.lastTaskId ?? null, null, ...row.tasks.filter((task) => !task.gone && !task.done).map((task) => task.id)]
+    ? [
+        row.lastTaskId ?? null,
+        null,
+        ...row.tasks.filter((task) => !task.gone && !task.done).map((task) => task.id),
+      ]
     : [null];
 
 /** The line that carries the units comes first, then the job's own labor class, then the rest as logged. */
@@ -200,7 +215,11 @@ const newer = (mine: ProductionEntryDTO | null, fresh: ProductionEntryDTO): Prod
  * whose save is on its way: a new line can show up in a refresh before its save answers, and it
  * is the same line, not a second one.
  */
-function mergeLines(previous: readonly Line[], grid: LogGridDTO, sending: ReadonlySet<string> = new Set()): Line[] {
+function mergeLines(
+  previous: readonly Line[],
+  grid: LogGridDTO,
+  sending: ReadonlySet<string> = new Set(),
+): Line[] {
   const out: Line[] = [];
   for (const row of grid.rows) {
     const mine = previous.filter((line) => line.jobId === row.jobId);
@@ -272,7 +291,12 @@ function seenLines(lines: readonly Line[], jobId: string): string[] {
 
 interface SaveResponse {
   data?: { entry: ProductionEntryDTO; created: boolean };
-  error?: { code: string; message: string; fresh?: ProductionEntryDTO | null; fields?: Record<string, string> };
+  error?: {
+    code: string;
+    message: string;
+    fresh?: ProductionEntryDTO | null;
+    fields?: Record<string, string>;
+  };
 }
 
 const SERVER_FIELD_LABELS: Record<string, string> = {
@@ -451,7 +475,10 @@ const TaskStrip = memo(function TaskStrip({
         .map((task) => {
           // Long Projects titles are cut so the list stays inside the screen.
           const title = task.title.length > 56 ? `${task.title.slice(0, 55).trimEnd()}...` : task.title;
-          return { value: task.id, label: `${title}${task.gone ? ' (removed in Projects)' : task.done ? ' (done)' : ''}` };
+          return {
+            value: task.id,
+            label: `${title}${task.gone ? ' (removed in Projects)' : task.done ? ' (done)' : ''}`,
+          };
         }),
     ],
     [tasks, value],
@@ -486,7 +513,9 @@ const TaskStrip = memo(function TaskStrip({
           className={cellInput}
         />
       </label>
-      {!value ? <span className="pb-2 text-xs text-fg-muted xl:pb-1.5">Pick the task these hours were for.</span> : null}
+      {!value ? (
+        <span className="pb-2 text-xs text-fg-muted xl:pb-1.5">Pick the task these hours were for.</span>
+      ) : null}
     </div>
   );
 });
@@ -570,7 +599,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       if (pending) clearTimeout(pending);
       timers.current.delete(key);
       const line = linesRef.current.find((item) => item.key === key);
-      if (!line || line.status === 'saving' || sending.current.has(key) || !canEdit || fromProjects(line)) return;
+      if (!line || line.status === 'saving' || sending.current.has(key) || !canEdit || fromProjects(line))
+        return;
       // Checked first: a bad "hours each" leaves the labor hours as they were, so the row can look unchanged.
       const problem = lineProblem(line.values);
       if (problem) {
@@ -578,7 +608,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
         return;
       }
       if (sameValues(line.values, line.saved) && line.status !== 'error') {
-        if (line.status === 'dirty') update(key, (item) => ({ ...item, status: 'idle', message: null }));
+        if (line.status === 'dirty' || line.status === 'suggested')
+          update(key, (item) => ({ ...item, status: 'idle', message: null }));
         return;
       }
       if (!line.entry && isBlank(line.values)) {
@@ -593,10 +624,13 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       // One line for each labor class and task: a second one would write over the first.
       const row = rowById.get(line.jobId);
       const twin = linesRef.current.find(
-        (other) => other.key !== key && other.jobId === line.jobId && slotOf(other, row) === slotOf(line, row),
+        (other) =>
+          other.key !== key && other.jobId === line.jobId && slotOf(other, row) === slotOf(line, row),
       );
       if (twin) {
-        const name = classById.get(line.values.laborClassId ?? row?.defaultLaborClassId ?? '')?.name ?? 'that labor class';
+        const name =
+          classById.get(line.values.laborClassId ?? row?.defaultLaborClassId ?? '')?.name ??
+          'that labor class';
         const what = line.values.pmTaskId ? `${name} on this task` : name;
         const other = row?.hasProject ? 'another task or labor class' : 'another labor class';
         update(key, (item) => ({
@@ -786,6 +820,9 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     );
   }, [filter, grid.rows, onlyJobs]);
 
+  // With every shown job fed, Scrap, Rework and Overtime have no header either (F-27).
+  const allFed = filtered.length > 0 && filtered.every((row) => Boolean(row.unitsFrom));
+
   const visibleLines = useMemo(
     () => filtered.flatMap((row) => lines.filter((line) => line.jobId === row.jobId)),
     [filtered, lines],
@@ -806,7 +843,14 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       const order = visibleLines.map((line) => line.key);
       let r = order.indexOf(key) + rows;
       const fields = LINE_FIELDS as readonly string[];
-      const c = (field === 'setup' ? fields.indexOf('overtime') : fields.indexOf(field)) + cols;
+      let c = (field === 'setup' ? fields.indexOf('overtime') : fields.indexOf(field)) + cols;
+      // Sideways, step over a cell a row hides (Scrap, Rework or Overtime on a fed job).
+      if (rows === 0) {
+        for (let target = LINE_FIELDS[c]; target; c += cols, target = LINE_FIELDS[c]) {
+          if (focusCell(order[r]!, target)) return true;
+        }
+        return false;
+      }
       const target = LINE_FIELDS[c];
       if (!target) return false;
       while (r >= 0 && r < order.length) {
@@ -950,7 +994,10 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
           .filter((line) => {
             // Lines from Projects take no paste: the server refuses them, and with them the whole block.
             if (fromProjects(line)) return false;
-            if (linesRef.current.filter((other) => other.jobId === line.jobId && !fromProjects(other))[0]?.key === line.key)
+            if (
+              linesRef.current.filter((other) => other.jobId === line.jobId && !fromProjects(other))[0]
+                ?.key === line.key
+            )
               return true;
             if (!line.entry) return false;
             // A column of units goes one job down each row: extra crew lines have no units cells to fill.
@@ -1015,7 +1062,10 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
         if (move(key, field, 0, 1)) event.preventDefault();
       } else if (event.key === 'Escape') {
         const line = linesRef.current.find((item) => item.key === key);
-        if (line && (!sameValues(line.values, line.saved) || line.status === 'error' || line.status === 'dirty')) {
+        if (
+          line &&
+          (!sameValues(line.values, line.saved) || line.status === 'error' || line.status === 'dirty')
+        ) {
           event.preventDefault();
           const pending = timers.current.get(key);
           if (pending) clearTimeout(pending);
@@ -1050,12 +1100,17 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
         taken: new Set(jobLines.map((line) => slotOf(line, row))),
         shift: 'day',
         defaultClassId: row.defaultLaborClassId,
-        classIds: [base?.values.laborClassId ?? row.defaultLaborClassId, ...liveClasses.map((item) => item.id)],
+        classIds: [
+          base?.values.laborClassId ?? row.defaultLaborClassId,
+          ...liveClasses.map((item) => item.id),
+        ],
         taskIds: taskChoices(row),
       });
       if (!slot) {
         toast.info(
-          row.hasProject ? 'Every labor class and task already has a line' : 'Every labor class already has a line',
+          row.hasProject
+            ? 'Every labor class and task already has a line'
+            : 'Every labor class already has a line',
           'Add a labor class under Labor, Rates, then come back.',
         );
         return;
@@ -1119,6 +1174,85 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     },
     [bulkApply, grid.shiftHours, setLines],
   );
+
+  /**
+   * "Use these hours" (docs/crew/SPEC.md 8.2): puts the Crew time clock's people and labor hours on the
+   * job's lines. Nothing is saved: the lines wait as "From Crew, not saved" until the person saves them.
+   */
+  const fillFromCrew = useCallback(
+    (row: LogGridRowDTO, suggestions: readonly LogCrewHoursDTO[]) => {
+      const current = linesRef.current.filter(
+        (line) => line.jobId === row.jobId && !fromProjects(line) && !line.entry?.locked,
+      );
+      const filled: { key: string; values: LineValues }[] = [];
+      const added: Line[] = [];
+      suggestions.forEach((item, index) => {
+        const fill = (base: LineValues): LineValues =>
+          applyField(
+            applyField({ ...base, laborClassId: item.laborClassId }, 'people', String(item.people)),
+            'hours',
+            tidy(item.laborHours),
+          );
+        const match =
+          current.find((line) => line.values.laborClassId === item.laborClassId) ??
+          (index === 0 ? current.find((line) => !line.entry && isBlank(line.values)) : undefined);
+        if (match) filled.push({ key: match.key, values: fill(match.values) });
+        else {
+          const line = draftLine(row, item.laborClassId);
+          added.push({ ...line, values: fill(line.values), status: 'suggested' });
+        }
+      });
+      const byKey = new Map(filled.map((item) => [item.key, item.values]));
+      setLines((previous) => {
+        const next = previous.map((line) =>
+          byKey.has(line.key)
+            ? { ...line, values: byKey.get(line.key)!, status: 'suggested' as const, message: null }
+            : line,
+        );
+        if (added.length === 0) return next;
+        const last = next.map((item) => item.jobId).lastIndexOf(row.jobId);
+        return [...next.slice(0, last + 1), ...added, ...next.slice(last + 1)];
+      });
+      toast.success(
+        `Crew hours are on ${row.jobNumber}`,
+        'Check the numbers, then press Save. Nothing is saved until you do.',
+      );
+    },
+    [setLines],
+  );
+
+  const saveCrewLines = useCallback(
+    (jobId: string) => {
+      for (const line of linesRef.current)
+        if (line.jobId === jobId && line.status === 'suggested') void saveLine(line.key);
+    },
+    [saveLine],
+  );
+
+  const dropCrewLines = useCallback(
+    (jobId: string) => {
+      setLines((previous) => {
+        // A new line Crew added goes away; a line that was there before gets back what it had.
+        const others = previous.filter(
+          (line) => line.jobId === jobId && (line.entry || line.status !== 'suggested'),
+        );
+        let keptOne = others.length > 0;
+        return previous.flatMap((line) => {
+          if (line.jobId !== jobId || line.status !== 'suggested') return [line];
+          if (!line.entry && keptOne) return [];
+          keptOne = true;
+          return [{ ...line, values: line.saved, status: 'idle' as const, message: null }];
+        });
+      });
+    },
+    [setLines],
+  );
+
+  const crewByJob = useMemo(() => {
+    const map = new Map<string, LogCrewHoursDTO[]>();
+    for (const item of grid.crewHours ?? []) map.set(item.jobId, [...(map.get(item.jobId) ?? []), item]);
+    return map;
+  }, [grid.crewHours]);
 
   const clearLine = useCallback(
     async (line: Line) => {
@@ -1217,9 +1351,7 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
           jobs += 1;
           // The biggest crew goes first, so the main line (the one that holds the units) keeps its
           // labor class and a helper such as a line lead lands on a line of its own.
-          const crewLines = [...previous.lines].sort(
-            (a, b) => Number(b.hours) - Number(a.hours),
-          );
+          const crewLines = [...previous.lines].sort((a, b) => Number(b.hours) - Number(a.hours));
           const wanted = new Set(crewLines.map((item) => item.laborClassId));
           crewLines.forEach((crewLine, index) => {
             const fill = (base: LineValues): LineValues =>
@@ -1288,7 +1420,11 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       jobs: grid.rows.length,
       money: seesMoney ? moneyReadout(entries) : null,
       unsaved: lines.filter(
-        (line) => line.status === 'dirty' || line.status === 'saving' || line.status === 'error',
+        (line) =>
+          line.status === 'dirty' ||
+          line.status === 'suggested' ||
+          line.status === 'saving' ||
+          line.status === 'error',
       ).length,
       stuck: lines.filter((line) => line.status === 'error').length,
     };
@@ -1309,13 +1445,13 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       >
         <span>Job</span>
         <span className="pr-2 text-right">Units good</span>
-        <span className="pr-2 text-right">Scrap</span>
-        <span className="pr-2 text-right">Rework</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Scrap'}</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Rework'}</span>
         <span className="pl-2">Labor class</span>
         <span className="pr-2 text-right">People</span>
         <span className="pr-2 text-right">Hours each</span>
         <span className="pr-2 text-right">Labor hours</span>
-        <span className="pr-2 text-right">Overtime</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Overtime'}</span>
         <span className="pl-2">Note</span>
         <span className="pl-1">Today</span>
         <span className="sr-only">Saved</span>
@@ -1348,7 +1484,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                 const menuDisabled = !canEdit || Boolean(line.entry?.locked);
                 const disabled = menuDisabled || Boolean(origin);
                 // The first line from Projects on a job says where its lines come from, once.
-                const firstFromProjects = Boolean(origin) && jobLines.find((item) => fromProjects(item))?.key === line.key;
+                const firstFromProjects =
+                  Boolean(origin) && jobLines.find((item) => fromProjects(item))?.key === line.key;
                 const originHref = origin ? projectsHref(origin.path) : null;
                 const label = (field: LineField | 'setup') =>
                   `${FIELD_LABELS[field]} for ${row.jobNumber}${first ? '' : `, ${classById.get(line.values.laborClassId ?? '')?.name ?? 'crew line'}`}`;
@@ -1357,9 +1494,13 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                   (parseTyped(line.values.unitsGood) ?? 0) > 0 ||
                   (parseTyped(line.values.unitsScrap) ?? 0) > 0 ||
                   (parseTyped(line.values.unitsRework) ?? 0) > 0;
+                // On a job Projects feeds, units are not typed: the cells say where they come from (F-27).
+                const unitsLocked = !origin && Boolean(row.unitsFrom);
+                const extras = extraCells(Boolean(row.unitsFrom), line.values, line.saved);
+                const blank = <span className="hidden xl:block" />;
                 const input = (
                   field: LineField,
-                  extra?: { placeholder?: string; className?: string; text?: boolean },
+                  extra?: { placeholder?: string; className?: string; text?: boolean; locked?: boolean },
                 ) => (
                   <label className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-xs text-fg-muted xl:sr-only">{FIELD_LABELS[field]}</span>
@@ -1370,7 +1511,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                       aria-invalid={line.status === 'error' || undefined}
                       inputMode={extra?.text ? 'text' : 'decimal'}
                       autoComplete="off"
-                      disabled={disabled}
+                      disabled={disabled || Boolean(extra?.locked)}
+                      title={extra?.locked ? (row.unitsFrom ?? undefined) : undefined}
                       value={line.values[field]}
                       placeholder={extra?.placeholder}
                       onChange={(event) => setField(line.key, field, event.target.value)}
@@ -1428,12 +1570,12 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                       )}
                     </div>
                     {showUnits ? (
-                      input('unitsGood', { placeholder: '0' })
+                      input('unitsGood', { placeholder: unitsLocked ? 'Synced' : '0', locked: unitsLocked })
                     ) : (
                       <span className="hidden xl:block" />
                     )}
-                    {showUnits ? input('unitsScrap') : <span className="hidden xl:block" />}
-                    {showUnits ? input('unitsRework') : <span className="hidden xl:block" />}
+                    {showUnits && extras.scrap ? input('unitsScrap', { locked: unitsLocked }) : blank}
+                    {showUnits && extras.rework ? input('unitsRework', { locked: unitsLocked }) : blank}
                     <label className="flex min-w-0 flex-col gap-1 md:col-span-2 xl:col-span-1">
                       <span className="text-xs text-fg-muted xl:sr-only">Labor class</span>
                       <ClassSelect
@@ -1442,7 +1584,13 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                         value={line.values.laborClassId}
                         laborClasses={laborClasses}
                         taken={lines
-                          .filter((other) => other.key !== line.key && other.jobId === line.jobId && other.shift === line.shift && (other.values.pmTaskId ?? null) === (line.values.pmTaskId ?? null))
+                          .filter(
+                            (other) =>
+                              other.key !== line.key &&
+                              other.jobId === line.jobId &&
+                              other.shift === line.shift &&
+                              (other.values.pmTaskId ?? null) === (line.values.pmTaskId ?? null),
+                          )
                           .map((other) => other.values.laborClassId ?? row.defaultLaborClassId ?? '')
                           .join(',')}
                         lineKey={line.key}
@@ -1453,16 +1601,21 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                     {/* No grey number here: a placeholder that looks like 8 reads as 8 hours typed in. */}
                     {input('hoursEach')}
                     {input('hours', { className: 'font-medium' })}
-                    {input('overtime')}
+                    {extras.overtime ? input('overtime') : blank}
                     <div
-                      className={cn('col-span-1 xl:col-span-1', first ? 'sm:col-span-3 md:col-span-4' : 'sm:col-span-2')}
+                      className={cn(
+                        'col-span-1 xl:col-span-1',
+                        first ? 'sm:col-span-3 md:col-span-4' : 'sm:col-span-2',
+                      )}
                     >
                       {input('note', { text: true, placeholder: 'Add a note' })}
                     </div>
                     <div
                       className={cn(
                         'min-w-0 xl:col-span-1',
-                        first ? 'col-span-full sm:col-span-3 md:col-span-4 md:self-end xl:self-center xl:pl-1' : 'hidden xl:block',
+                        first
+                          ? 'col-span-full sm:col-span-3 md:col-span-4 md:self-end xl:self-center xl:pl-1'
+                          : 'hidden xl:block',
                       )}
                     >
                       {first ? (
@@ -1579,6 +1732,15 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                         </p>
                       </div>
                     ) : null}
+                    {first && row.unitsFrom && !jobLines.some((item) => fromProjects(item)) ? (
+                      <p
+                        data-testid={`log-units-from-${row.jobNumber}`}
+                        className="col-span-full flex items-start gap-1.5 text-xs text-fg-muted xl:pl-[204px]"
+                      >
+                        <Repeat aria-hidden className="mt-px size-3.5 shrink-0" />
+                        <span>{row.unitsFrom} Type your crew’s hours here.</span>
+                      </p>
+                    ) : null}
                     {firstFromProjects && origin ? (
                       <p
                         data-testid={`log-projects-note-${row.jobNumber}`}
@@ -1629,6 +1791,16 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                   </div>
                 );
               })}
+              {canEdit && crewByJob.has(row.jobId) ? (
+                <CrewChip
+                  jobNumber={row.jobNumber}
+                  suggestions={crewByJob.get(row.jobId)!}
+                  waiting={jobLines.some((line) => line.status === 'suggested')}
+                  onUse={() => fillFromCrew(row, crewByJob.get(row.jobId)!)}
+                  onSave={() => saveCrewLines(row.jobId)}
+                  onDrop={() => dropCrewLines(row.jobId)}
+                />
+              ) : null}
             </li>
           );
         })}
@@ -1636,6 +1808,57 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     </div>
   );
 });
+
+/** "Crew: 46.50 labor hours, 6 people" under a job, with Use these hours, then Save. */
+function CrewChip({
+  jobNumber,
+  suggestions,
+  waiting,
+  onUse,
+  onSave,
+  onDrop,
+}: {
+  readonly jobNumber: string;
+  readonly suggestions: readonly LogCrewHoursDTO[];
+  readonly waiting: boolean;
+  readonly onUse: () => void;
+  readonly onSave: () => void;
+  readonly onDrop: () => void;
+}) {
+  const hours =
+    suggestions.reduce((total, item) => total + Math.round(Number(item.laborHours) * 100), 0) / 100;
+  const people = suggestions.reduce((total, item) => total + item.people, 0);
+  const still = suggestions.reduce((total, item) => total + item.stillWorking, 0);
+  const button =
+    'rounded-sm font-medium text-fg underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  return (
+    <p
+      data-testid={`crew-chip-${jobNumber}`}
+      className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-sunken px-2 py-1 text-xs text-fg-secondary xl:ml-[204px]"
+    >
+      <Users aria-hidden className="size-3.5 shrink-0" />
+      <span>
+        Crew: {hours.toFixed(2)} labor hours, {people} {people === 1 ? 'person' : 'people'}
+        {still > 0 ? `, ${still} still clocked in` : ''}
+      </span>
+      {waiting ? (
+        <>
+          <span className="text-warning-text">From Crew, not saved yet.</span>
+          <button type="button" className={button} onClick={onSave}>
+            Save
+          </button>
+          <button type="button" className={button} onClick={onDrop}>
+            Put it back
+          </button>
+        </>
+      ) : (
+        <button type="button" className={button} onClick={onUse}>
+          Use these hours
+        </button>
+      )}
+    </p>
+  );
+}
 
 /** "4,576 kits": the job's own unit word, which is already plural. */
 function units(value: number, unitLabel: string): string {
@@ -1660,6 +1883,11 @@ function LineState({
       {line.status === 'saving' ? (
         <span className="flex items-center gap-1 text-fg-muted">
           <Loader2 aria-hidden className="size-3.5 animate-spin" /> <span className="xl:sr-only">Saving</span>
+        </span>
+      ) : line.status === 'suggested' ? (
+        <span className="flex items-center gap-1 text-warning-text">
+          <CircleDashed aria-hidden className="size-3.5" />{' '}
+          <span className="xl:sr-only">From Crew, not saved</span>
         </span>
       ) : line.status === 'dirty' ? (
         <span className="flex items-center gap-1 text-fg-muted">
@@ -1714,7 +1942,9 @@ function Readout({
   if (!hasWork) {
     return (
       <p className="text-xs text-fg-muted">
-        {readout.targetUph ? `Target pace ${formatPace(readout.targetUph, { empty: '', withWords: true })}` : 'No target pace yet'}
+        {readout.targetUph
+          ? `Target pace ${formatPace(readout.targetUph, { empty: '', withWords: true })}`
+          : 'No target pace yet'}
         {readout.goalUnits ? `. Goal ${units(readout.goalUnits, row.unitLabel)}` : ''}
       </p>
     );
@@ -1726,7 +1956,8 @@ function Readout({
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {missingHours ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-medium text-warning-text">
-              <AlertTriangle aria-hidden className="size-3" /> {missingLaborWords(lines.map((line) => line.values))}
+              <AlertTriangle aria-hidden className="size-3" />{' '}
+              {missingLaborWords(lines.map((line) => line.values))}
             </span>
           ) : readout.uph === null ? (
             <span className="text-xs text-fg-muted">
@@ -1914,8 +2145,18 @@ function HowWeGotThis({
             />
             <Step
               label="Margin today"
-              value={money.jobsNoHours > 0 ? 'No margin yet' : money.marginBp === null ? 'No revenue yet' : formatPercentBp(money.marginBp)}
-              hint={money.jobsNoHours > 0 ? 'There are units and no labor hours, so the labor cost is not in yet' : 'Profit divided by earned'}
+              value={
+                money.jobsNoHours > 0
+                  ? 'No margin yet'
+                  : money.marginBp === null
+                    ? 'No revenue yet'
+                    : formatPercentBp(money.marginBp)
+              }
+              hint={
+                money.jobsNoHours > 0
+                  ? 'There are units and no labor hours, so the labor cost is not in yet'
+                  : 'Profit divided by earned'
+              }
               strong
             />
           </dl>

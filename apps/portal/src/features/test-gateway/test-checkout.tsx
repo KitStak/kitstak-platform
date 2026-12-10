@@ -8,7 +8,11 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CircleAlert, CircleCheck, Landmark, Lock } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ui';
-import { testApplyPromoAction, testCancelCheckoutAction, testCompleteCheckoutAction } from '@/server/billing-actions';
+import {
+  testApplyPromoAction,
+  testCancelCheckoutAction,
+  testCompleteCheckoutAction,
+} from '@/server/billing-actions';
 import { CardFields, parseExpiry, type CardValues, type TestCardChoice } from './card-fields';
 
 export interface TestCheckoutProps {
@@ -24,7 +28,15 @@ export interface TestCheckoutProps {
   readonly defaultName: string;
 }
 
-export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPromo, startAtBank, defaultName }: TestCheckoutProps) {
+export function TestCheckout({
+  sessionId,
+  cards,
+  payLabel,
+  promoCode,
+  appliedPromo,
+  startAtBank,
+  defaultName,
+}: TestCheckoutProps) {
   const router = useRouter();
   const [card, setCard] = useState<CardValues>({ cardNumber: '', expiry: '', cvc: '' });
   const [name, setName] = useState(defaultName);
@@ -115,7 +127,11 @@ export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPro
 
   if (step === 'bank') {
     return (
-      <div className="flex flex-col items-center gap-4 py-4 text-center" role="group" aria-labelledby="test-bank-heading">
+      <div
+        className="flex flex-col items-center gap-4 py-4 text-center"
+        role="group"
+        aria-labelledby="test-bank-heading"
+      >
         <span className="inline-flex size-12 items-center justify-center rounded-full bg-info-subtle text-info-text">
           <Landmark aria-hidden className="size-6" />
         </span>
@@ -123,13 +139,28 @@ export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPro
           <h2 id="test-bank-heading" className="text-lg font-semibold text-fg">
             Your bank wants to check this payment
           </h2>
-          <p className="mt-1 text-sm text-fg-secondary">This is a pretend bank step. Pick what the bank says.</p>
+          <p className="mt-1 text-sm text-fg-secondary">
+            This is a pretend bank step. Pick what the bank says.
+          </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button size="xl" data-testid="test-3ds-approve" loading={busy === 'approve'} disabled={busy !== null && busy !== 'approve'} onClick={() => send('approve')}>
+          <Button
+            size="xl"
+            data-testid="test-3ds-approve"
+            loading={busy === 'approve'}
+            disabled={busy !== null && busy !== 'approve'}
+            onClick={() => send('approve')}
+          >
             Approve
           </Button>
-          <Button size="xl" variant="secondary" data-testid="test-3ds-fail" loading={busy === 'fail'} disabled={busy !== null && busy !== 'fail'} onClick={() => send('fail')}>
+          <Button
+            size="xl"
+            variant="secondary"
+            data-testid="test-3ds-fail"
+            loading={busy === 'fail'}
+            disabled={busy !== null && busy !== 'fail'}
+            onClick={() => send('fail')}
+          >
             Fail
           </Button>
         </div>
@@ -144,18 +175,48 @@ export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPro
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      <CardFields cards={cards} values={card} onChange={(next) => { setCard(next); setError(null); }} disabled={busy !== null} />
+      <CardFields
+        cards={cards}
+        values={card}
+        onChange={(next) => {
+          setCard(next);
+          setError(null);
+        }}
+        disabled={busy !== null}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name on card">
-          {({ inputId }) => <Input id={inputId} size="lg" autoComplete="cc-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />}
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              size="lg"
+              autoComplete="cc-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={120}
+            />
+          )}
         </Field>
         <Field label="ZIP or postal code">
           {({ inputId }) => (
-            <Input id={inputId} size="lg" autoComplete="postal-code" value={postalCode} onChange={(event) => setPostalCode(event.target.value)} maxLength={20} />
+            <Input
+              id={inputId}
+              size="lg"
+              autoComplete="postal-code"
+              value={postalCode}
+              onChange={(event) => setPostalCode(event.target.value)}
+              maxLength={20}
+            />
           )}
         </Field>
       </div>
-      <Field label="Promo code" error={promoError} hint={appliedPromo ? undefined : `Optional. In test mode, ${promoCode} gives 10% off your first charge.`}>
+      <Field
+        label="Promo code"
+        error={promoError}
+        hint={
+          appliedPromo ? undefined : `Optional. In test mode, ${promoCode} gives 10% off your first charge.`
+        }
+      >
         {({ inputId, describedBy, invalid }) => (
           <div className="flex gap-2">
             <Input
@@ -166,7 +227,11 @@ export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPro
               autoCapitalize="characters"
               spellCheck={false}
               value={promo}
-              onChange={(event) => { setPromo(event.target.value.toUpperCase()); setPromoError(null); setError(null); }}
+              onChange={(event) => {
+                setPromo(event.target.value.toUpperCase());
+                setPromoError(null);
+                setError(null);
+              }}
               onBlur={() => void applyPromo()}
               onKeyDown={(event) => {
                 // Enter in this field checks the code. It never pays.
@@ -195,23 +260,49 @@ export function TestCheckout({ sessionId, cards, payLabel, promoCode, appliedPro
         )}
       </Field>
       {appliedPromo && promo.trim() === appliedPromo.code ? (
-        <p role="status" data-testid="test-promo-applied" className="flex items-start gap-2 rounded-lg bg-success-subtle px-3 py-2 text-sm font-medium text-success-text">
+        <p
+          role="status"
+          data-testid="test-promo-applied"
+          className="flex items-start gap-2 rounded-lg bg-success-subtle px-3 py-2 text-sm font-medium text-success-text"
+        >
           <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
           {appliedPromo.line}
         </p>
       ) : null}
 
       {error ? (
-        <p role="alert" data-testid="test-error" className="flex items-start gap-1.5 rounded-lg border border-danger/25 bg-danger-subtle px-3 py-2.5 text-sm font-medium text-danger-text">
+        <p
+          role="alert"
+          data-testid="test-error"
+          className="flex items-start gap-1.5 rounded-lg border border-danger/25 bg-danger-subtle px-3 py-2.5 text-sm font-medium text-danger-text"
+        >
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
       ) : null}
 
-      <Button type="submit" size="xl" fullWidth data-testid="test-pay" loading={busy === 'pay'} disabled={promoBusy || (busy !== null && busy !== 'pay')} leadingIcon={<Lock aria-hidden />}>
+      <Button
+        type="submit"
+        size="xl"
+        fullWidth
+        data-testid="test-pay"
+        loading={busy === 'pay'}
+        disabled={promoBusy || (busy !== null && busy !== 'pay')}
+        leadingIcon={<Lock aria-hidden />}
+      >
         {payLabel}
       </Button>
-      <Button type="button" variant="ghost" size="xl" fullWidth data-testid="test-back" loading={busy === 'back'} disabled={busy !== null && busy !== 'back'} leadingIcon={<ArrowLeft aria-hidden />} onClick={back}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xl"
+        fullWidth
+        data-testid="test-back"
+        loading={busy === 'back'}
+        disabled={busy !== null && busy !== 'back'}
+        leadingIcon={<ArrowLeft aria-hidden />}
+        onClick={back}
+      >
         Back. Do not pay.
       </Button>
     </form>

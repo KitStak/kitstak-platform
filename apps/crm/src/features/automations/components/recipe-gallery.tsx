@@ -42,7 +42,12 @@ export function RecipeGallery({ term, columns, canEdit, onUse }: RecipeGalleryPr
     () =>
       recipes.map((recipe) => {
         const parts = draftParts(recipeDraft(recipe), resolver);
-        return { recipe, parts, text: partsToText(parts, term), missing: missingColumnTypes(recipe, columns) };
+        return {
+          recipe,
+          parts,
+          text: partsToText(parts, term),
+          missing: missingColumnTypes(recipe, columns),
+        };
       }),
     [recipes, resolver, columns, term],
   );
@@ -149,15 +154,9 @@ export function RecipeGallery({ term, columns, canEdit, onUse }: RecipeGalleryPr
                 >
                   <span className="flex min-h-5 items-center gap-2">
                     {/* Redundant when the gallery is already filtered to this one category. */}
-                    {singleCategory ? null : (
-                      <Badge tone="neutral">
-                        {category?.label}
-                      </Badge>
-                    )}
+                    {singleCategory ? null : <Badge tone="neutral">{category?.label}</Badge>}
                     {needs.length > 0 ? (
-                      <Badge tone="warning">
-                        Needs a {needs.join(' and ')} column
-                      </Badge>
+                      <Badge tone="warning">Needs a {needs.join(' and ')} column</Badge>
                     ) : null}
                     <span className="ml-auto flex shrink-0 translate-x-1 items-center gap-1 text-sm font-semibold text-primary-text opacity-0 transition-[opacity,transform] duration-[var(--duration-fast)] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 max-md:translate-x-0 max-md:opacity-100">
                       Add to board

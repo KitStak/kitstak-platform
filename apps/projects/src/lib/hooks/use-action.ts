@@ -19,12 +19,19 @@ export interface ServerActionOptions<T> {
   /** Query keys to invalidate after success. */
   readonly invalidate?: readonly QueryKey[];
   readonly onSuccess?: (data: T) => void | Promise<void>;
-  readonly onError?: (error: { code: string; message: string; fields?: Readonly<Record<string, string>> }) => void;
+  readonly onError?: (error: {
+    code: string;
+    message: string;
+    fields?: Readonly<Record<string, string>>;
+  }) => void;
   /** Suppress the error toast (caller renders field errors itself). */
   readonly silentError?: boolean;
 }
 
-export function useServerAction<I, T>(action: (input: I) => Promise<ActionResult<T>>, options: ServerActionOptions<T> = {}) {
+export function useServerAction<I, T>(
+  action: (input: I) => Promise<ActionResult<T>>,
+  options: ServerActionOptions<T> = {},
+) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [, startTransition] = useTransition();
@@ -45,18 +52,27 @@ export function useServerAction<I, T>(action: (input: I) => Promise<ActionResult
         if (!result.ok) {
           setFieldErrors(result.error.fields ?? {});
           options.onError?.(result.error);
-          if (!options.silentError) toast.error(options.errorTitle ?? "Couldn't save your change", result.error.message);
+          if (!options.silentError)
+            toast.error(options.errorTitle ?? "Couldn't save your change", result.error.message);
           return undefined;
         }
         for (const key of options.invalidate ?? []) await queryClient.invalidateQueries({ queryKey: key });
         if (options.successMessage) {
-          toast.success(typeof options.successMessage === 'function' ? options.successMessage(result.data) : options.successMessage);
+          toast.success(
+            typeof options.successMessage === 'function'
+              ? options.successMessage(result.data)
+              : options.successMessage,
+          );
         }
         await options.onSuccess?.(result.data);
         startTransition(() => {});
         return result.data;
       } catch {
-        if (!options.silentError) toast.error(options.errorTitle ?? "Couldn't save your change", 'Check your connection and try again.');
+        if (!options.silentError)
+          toast.error(
+            options.errorTitle ?? "Couldn't save your change",
+            'Check your connection and try again.',
+          );
         return undefined;
       } finally {
         setPending(false);
@@ -72,7 +88,10 @@ export function useServerAction<I, T>(action: (input: I) => Promise<ActionResult
 export async function unwrap<T>(promise: Promise<ActionResult<T>>): Promise<T> {
   const result = await promise;
   if (!result.ok) {
-    const error = new Error(result.error.message) as Error & { code?: string; fields?: Readonly<Record<string, string>> };
+    const error = new Error(result.error.message) as Error & {
+      code?: string;
+      fields?: Readonly<Record<string, string>>;
+    };
     error.code = result.error.code;
     error.fields = result.error.fields;
     throw error;

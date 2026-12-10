@@ -34,21 +34,24 @@ describe('returnFocusTarget', () => {
   });
 
   it('goes to the menu button when the dialog opened from a menu row', () => {
-    main().innerHTML = '<button id="more">More</button><div role="menu" aria-labelledby="more"><div role="menuitem" tabindex="-1">Edit</div></div>';
+    main().innerHTML =
+      '<button id="more">More</button><div role="menu" aria-labelledby="more"><div role="menuitem" tabindex="-1">Edit</div></div>';
     const opener = rememberOpener(document.querySelector('[role="menuitem"]'));
     document.querySelector('[role="menu"]')?.remove();
     expect(returnFocusTarget(opener)?.id).toBe('more');
   });
 
   it('goes to the next control in the same list when the row it sat on was deleted', () => {
-    main().innerHTML = '<ul id="days"><li id="a"><button>Delete day A</button></li><li id="b"><button>Edit day B</button></li></ul>';
+    main().innerHTML =
+      '<ul id="days"><li id="a"><button>Delete day A</button></li><li id="b"><button>Edit day B</button></li></ul>';
     const opener = rememberOpener(document.querySelector('#a button'));
     document.getElementById('a')?.remove();
     expect(returnFocusTarget(opener)?.textContent).toBe('Edit day B');
   });
 
   it('prefers the same kind of control on the next row over the first control there', () => {
-    main().innerHTML = '<table><tbody id="days"><tr id="a"><td><span tabindex="0">Mike</span><button data-testid="work-delete-2026-11-12">Delete</button></td></tr><tr><td><span tabindex="0">Mike</span><button data-testid="work-edit-2026-11-11">Edit</button><button data-testid="work-delete-2026-11-11">Delete next</button></td></tr></tbody></table>';
+    main().innerHTML =
+      '<table><tbody id="days"><tr id="a"><td><span tabindex="0">Mike</span><button data-testid="work-delete-2026-11-12">Delete</button></td></tr><tr><td><span tabindex="0">Mike</span><button data-testid="work-edit-2026-11-11">Edit</button><button data-testid="work-delete-2026-11-11">Delete next</button></td></tr></tbody></table>';
     const opener = rememberOpener(document.querySelector('[data-testid="work-delete-2026-11-12"]'));
     document.getElementById('a')?.remove();
     expect(returnFocusTarget(opener)?.textContent).toBe('Delete next');

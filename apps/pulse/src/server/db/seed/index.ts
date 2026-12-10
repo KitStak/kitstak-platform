@@ -42,13 +42,17 @@ async function main(): Promise<void> {
     await ensurePulseOwner(ctx);
     const started = Date.now();
     const summary = await seed(ctx);
-    process.stdout.write(`db:seed: ${name} for ${org} as ${ctx.userName} in ${Date.now() - started} ms${name === 'rich' ? '' : ` ${JSON.stringify(summary)}`}\n`);
+    process.stdout.write(
+      `db:seed: ${name} for ${org} as ${ctx.userName} in ${Date.now() - started} ms${name === 'rich' ? '' : ` ${JSON.stringify(summary)}`}\n`,
+    );
   }
 }
 
 main()
   .catch((error: unknown) => {
-    process.stderr.write(`db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    process.stderr.write(
+      `db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     process.exitCode = 1;
   })
   .finally(() => closeSeed());

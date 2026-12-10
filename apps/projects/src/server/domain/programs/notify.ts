@@ -9,10 +9,16 @@ import type { Executor } from '@/server/db';
 import { projectMembers } from '@/server/db/schema';
 
 export async function programOwners(executor: Executor, programId: string): Promise<string[]> {
-  const rows = await executor.select({ userId: projectMembers.userId }).from(projectMembers).where(and(eq(projectMembers.projectId, programId), eq(projectMembers.role, 'owner')));
+  const rows = await executor
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, programId), eq(projectMembers.role, 'owner')));
   return rows.map((row) => row.userId);
 }
 
-export function buildRecipient(input: { readonly assigneeId: string | null; readonly ownerId: string | null }): string | null {
+export function buildRecipient(input: {
+  readonly assigneeId: string | null;
+  readonly ownerId: string | null;
+}): string | null {
   return input.assigneeId ?? input.ownerId;
 }

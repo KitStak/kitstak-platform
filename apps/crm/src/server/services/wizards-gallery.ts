@@ -87,19 +87,49 @@ interface GalleryMeta {
 
 const META: Readonly<Record<string, GalleryMeta>> = {
   blank: { category: 'blank', accent: 'gray', tags: ['any workflow', 'custom process'] },
-  'crm-leads': { category: 'crm', accent: 'orange', tags: ['inbound', 'qualification', 'lead score'], popular: true },
+  'crm-leads': {
+    category: 'crm',
+    accent: 'orange',
+    tags: ['inbound', 'qualification', 'lead score'],
+    popular: true,
+  },
   'crm-contacts': { category: 'crm', accent: 'sky', tags: ['people', 'relationships'] },
   'crm-accounts': { category: 'crm', accent: 'indigo', tags: ['companies', 'customers', 'arr'] },
-  'crm-deals': { category: 'crm', accent: 'green', tags: ['pipeline', 'forecast', 'opportunities'], popular: true },
+  'crm-deals': {
+    category: 'crm',
+    accent: 'green',
+    tags: ['pipeline', 'forecast', 'opportunities'],
+    popular: true,
+  },
   'crm-activities': { category: 'crm', accent: 'pink', tags: ['calls', 'meetings', 'emails'] },
-  'sales-quotes': { category: 'sales', accent: 'purple', tags: ['proposals', 'cpq', 'contracts'], popular: true },
+  'sales-quotes': {
+    category: 'sales',
+    accent: 'purple',
+    tags: ['proposals', 'cpq', 'contracts'],
+    popular: true,
+  },
   'sales-partners': { category: 'sales', accent: 'teal', tags: ['channel', 'resellers', 'alliances'] },
-  'cs-onboarding': { category: 'customer-success', accent: 'orange', tags: ['implementation', 'kickoff'], popular: true },
+  'cs-onboarding': {
+    category: 'customer-success',
+    accent: 'orange',
+    tags: ['implementation', 'kickoff'],
+    popular: true,
+  },
   'cs-renewals': { category: 'customer-success', accent: 'blue', tags: ['churn', 'expansion', 'arr'] },
   'cs-tickets': { category: 'customer-success', accent: 'red', tags: ['support', 'helpdesk', 'sla'] },
-  'mkt-campaigns': { category: 'marketing', accent: 'pink', tags: ['budget', 'channels', 'pipeline'], popular: true },
+  'mkt-campaigns': {
+    category: 'marketing',
+    accent: 'pink',
+    tags: ['budget', 'channels', 'pipeline'],
+    popular: true,
+  },
   'mkt-events': { category: 'marketing', accent: 'purple', tags: ['webinars', 'conferences'] },
-  'proj-tracker': { category: 'projects', accent: 'blue', tags: ['tasks', 'gantt', 'planning'], popular: true },
+  'proj-tracker': {
+    category: 'projects',
+    accent: 'blue',
+    tags: ['tasks', 'gantt', 'planning'],
+    popular: true,
+  },
   'ops-vendors': { category: 'operations', accent: 'brown', tags: ['procurement', 'suppliers', 'contracts'] },
   'ops-requests': { category: 'operations', accent: 'sky', tags: ['intake', 'forms', 'service desk'] },
   'hr-recruiting': { category: 'hr', accent: 'green', tags: ['hiring', 'candidates', 'ats'] },
@@ -121,7 +151,10 @@ function readLabels(settings: Record<string, unknown> | undefined): GalleryLabel
 }
 
 /** Template labels, or the status column's registry defaults (Working on it / Done / Stuck) the board gets on create. */
-function labelsFor(type: ColumnType, settings: Record<string, unknown> | undefined): GalleryLabel[] | undefined {
+function labelsFor(
+  type: ColumnType,
+  settings: Record<string, unknown> | undefined,
+): GalleryLabel[] | undefined {
   const own = readLabels(settings);
   if (own?.length || type !== 'status') return own;
   return readLabels(getColumnTypeDefinition('status').defaultSettings() as Record<string, unknown>);
@@ -139,7 +172,9 @@ export function toGalleryBoard(template: BoardTemplate): GalleryBoard {
         key: column.key,
         title: column.title,
         type: column.type,
-        ...(labelsFor(column.type, column.settings) ? { labels: labelsFor(column.type, column.settings) } : {}),
+        ...(labelsFor(column.type, column.settings)
+          ? { labels: labelsFor(column.type, column.settings) }
+          : {}),
         ...(typeof column.settings?.currency === 'string' ? { currency: column.settings.currency } : {}),
         ...(typeof column.settings?.unit === 'string' ? { unit: column.settings.unit } : {}),
       })),

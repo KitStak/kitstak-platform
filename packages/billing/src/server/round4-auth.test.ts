@@ -14,7 +14,13 @@
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createAuth } from '@kitstak/auth';
-import { appEntryUrl, portalForgotPasswordUrl, portalSignInUrl, safeAppPath, staysOnLocalSignIn } from '@kitstak/auth/front-door';
+import {
+  appEntryUrl,
+  portalForgotPasswordUrl,
+  portalSignInUrl,
+  safeAppPath,
+  staysOnLocalSignIn,
+} from '@kitstak/auth/front-door';
 import type { RawSqlExecutor } from '@kitstak/auth/password-policy';
 import {
   blockSignIn,
@@ -45,6 +51,10 @@ const orgs: TestOrg[] = [];
 const loose: string[] = [];
 
 afterAll(async () => {
+  if (!available) {
+    await pool.end().catch(() => undefined);
+    return;
+  }
   for (const org of orgs) await removeTestOrg(pool, org);
   if (loose.length > 0) await pool.query(`delete from core."user" where id = any($1::uuid[])`, [loose]);
   await pool.query(`delete from core.rate_limit where key like '%kitstak-test.example%'`);
@@ -70,10 +80,17 @@ describe('the organization a new session starts in', () => {
     expect(pickDefaultOrg(rows, 'not-a-member-any-more')).toBe('z');
   });
   it('is the one they joined first when they own none', () => {
-    expect(pickDefaultOrg(rows.filter((row) => row.orgId !== 'z'), null)).toBe('a');
+    expect(
+      pickDefaultOrg(
+        rows.filter((row) => row.orgId !== 'z'),
+        null,
+      ),
+    ).toBe('a');
   });
   it('never counts a deactivated membership, and is null for a person in no organization', () => {
-    expect(pickDefaultOrg([{ orgId: 'z', role: 'deactivated:owner', orgName: 'Zeta', joinedAt: at(1) }], 'z')).toBeNull();
+    expect(
+      pickDefaultOrg([{ orgId: 'z', role: 'deactivated:owner', orgName: 'Zeta', joinedAt: at(1) }], 'z'),
+    ).toBeNull();
     expect(pickDefaultOrg([], null)).toBeNull();
   });
 });
@@ -82,22 +99,36 @@ describe('links that name their organization', () => {
   const ORG = '8e75ae62-ce76-4fbf-9b6f-7087f95dc7c3';
 
   it('billingLink adds org=<id> and keeps every other part', () => {
-    expect(billingLink('https://portal.kitstak.io/', { to: 'fix_payment' }, undefined, ORG)).toBe(`https://portal.kitstak.io/billing?fix=payment&org=${ORG}`);
-    expect(billingLink('https://portal.kitstak.io', { to: 'add', product: 'wms' }, 'wms', ORG)).toBe(`https://portal.kitstak.io/billing/plan?add=wms&from=wms&org=${ORG}`);
-    expect(billingLink('https://portal.kitstak.io', { to: 'home' })).toBe('https://portal.kitstak.io/billing');
+    expect(billingLink('https://portal.kitstak.io/', { to: 'fix_payment' }, undefined, ORG)).toBe(
+      `https://portal.kitstak.io/billing?fix=payment&org=${ORG}`,
+    );
+    expect(billingLink('https://portal.kitstak.io', { to: 'add', product: 'wms' }, 'wms', ORG)).toBe(
+      `https://portal.kitstak.io/billing/plan?add=wms&from=wms&org=${ORG}`,
+    );
+    expect(billingLink('https://portal.kitstak.io', { to: 'home' })).toBe(
+      'https://portal.kitstak.io/billing',
+    );
   });
   it('only an organization id ever goes into a link', () => {
     expect(orgParamValue(ORG.toUpperCase())).toBe(ORG);
     for (const bad of ['northwind', `${ORG}&x=1`, '', null, undefined, "'; drop table"]) {
       expect(orgParamValue(bad)).toBeNull();
-      expect(billingLink('https://p.example', { to: 'home' }, undefined, bad)).toBe('https://p.example/billing');
+      expect(billingLink('https://p.example', { to: 'home' }, undefined, bad)).toBe(
+        'https://p.example/billing',
+      );
     }
-    expect(withOrgParam('https://p.example/billing/invoices/in_1', ORG)).toBe(`https://p.example/billing/invoices/in_1?${ORG_PARAM}=${ORG}`);
+    expect(withOrgParam('https://p.example/billing/invoices/in_1', ORG)).toBe(
+      `https://p.example/billing/invoices/in_1?${ORG_PARAM}=${ORG}`,
+    );
     expect(withOrgParam('https://p.example/x?a=1#top', ORG)).toBe(`https://p.example/x?a=1&org=${ORG}#top`);
     expect(withOrgParam('https://p.example/x', 'nope')).toBe('https://p.example/x');
   });
   it('the outbox writes the organization into every payload that has a portal address', () => {
-    expect(payloadWithOrg({ orgName: 'A', portalUrl: 'https://p.example' }, ORG)).toEqual({ orgName: 'A', portalUrl: 'https://p.example', orgId: ORG });
+    expect(payloadWithOrg({ orgName: 'A', portalUrl: 'https://p.example' }, ORG)).toEqual({
+      orgName: 'A',
+      portalUrl: 'https://p.example',
+      orgId: ORG,
+    });
     // Codes belong to no organization and carry no portal address.
     expect(payloadWithOrg({ code: '123456', minutes: 10 }, null)).toEqual({ code: '123456', minutes: 10 });
     expect(payloadWithOrg({ code: '123456', minutes: 10 }, ORG)).toEqual({ code: '123456', minutes: 10 });
@@ -110,9 +141,12 @@ describe('links that name their organization', () => {
       if (typeof sample.portalUrl !== 'string' || template === 'invitation') continue;
       const rendered = renderEmail(template, payloadWithOrg(sample, ORG) as never);
       const portal = sample.portalUrl.replace(/\/+$/, '');
-      const links = [...rendered.text.matchAll(/https?:\/\/[^\s)>"]+/g)].map((match) => match[0]).filter((link) => link.startsWith(portal));
+      const links = [...rendered.text.matchAll(/https?:\/\/[^\s)>"]+/g)]
+        .map((match) => match[0])
+        .filter((link) => link.startsWith(portal));
       expect(links.length, `${template} has a link to the Portal`).toBeGreaterThan(0);
-      for (const link of links) expect(new URL(link).searchParams.get(ORG_PARAM), `${template}: ${link}`).toBe(ORG);
+      for (const link of links)
+        expect(new URL(link).searchParams.get(ORG_PARAM), `${template}: ${link}`).toBe(ORG);
       checked += 1;
     }
     expect(checked).toBeGreaterThanOrEqual(10);
@@ -127,15 +161,30 @@ describe('the one front door', () => {
     expect(portalSignInUrl({ portalUrl, appUrl, next: '/northwind/deals?view=board' })).toBe(
       `https://portal.kitstak.io/login?next=${encodeURIComponent('https://crm.kitstak.io/northwind/deals?view=board')}`,
     );
-    expect(portalSignInUrl({ portalUrl, appUrl })).toBe(`https://portal.kitstak.io/login?next=${encodeURIComponent('https://crm.kitstak.io/')}`);
-    expect(portalSignInUrl({ portalUrl, appUrl, next: '/x', notice: 'signed-out' })).toContain('&notice=signed-out');
+    expect(portalSignInUrl({ portalUrl, appUrl })).toBe(
+      `https://portal.kitstak.io/login?next=${encodeURIComponent('https://crm.kitstak.io/')}`,
+    );
+    expect(portalSignInUrl({ portalUrl, appUrl, next: '/x', notice: 'signed-out' })).toContain(
+      '&notice=signed-out',
+    );
     // A notice the Portal does not know is dropped.
     expect(portalSignInUrl({ portalUrl, appUrl, next: '/x', notice: '<script>' })).not.toContain('notice');
     expect(portalForgotPasswordUrl(portalUrl, appUrl)).toBe('https://portal.kitstak.io/forgot-password');
   });
   it('a path that could be read as another site is never carried', () => {
-    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', '/a\tb', '/a b', '', null]) expect(safeAppPath(bad)).toBeNull();
-    expect(portalSignInUrl({ portalUrl, appUrl, next: '//evil.example/x' })).toBe(`https://portal.kitstak.io/login?next=${encodeURIComponent('https://crm.kitstak.io/')}`);
+    for (const bad of [
+      '//evil.example',
+      '/\\evil.example',
+      'https://evil.example',
+      '/a\tb',
+      '/a b',
+      '',
+      null,
+    ])
+      expect(safeAppPath(bad)).toBeNull();
+    expect(portalSignInUrl({ portalUrl, appUrl, next: '//evil.example/x' })).toBe(
+      `https://portal.kitstak.io/login?next=${encodeURIComponent('https://crm.kitstak.io/')}`,
+    );
   });
   it('an app with no Portal address, or the Portal itself, keeps its own form', () => {
     expect(portalSignInUrl({ portalUrl: undefined, appUrl })).toBeNull();
@@ -166,7 +215,12 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
     secret: SECRET,
     baseURL: ORIGIN,
     trustedOrigins: [ORIGIN],
-    organization: billingOrganizationOptions({ db, portalUrl: ORIGIN, allowAll: () => true, inviteSecret: SECRET }),
+    organization: billingOrganizationOptions({
+      db,
+      portalUrl: ORIGIN,
+      allowAll: () => true,
+      inviteSecret: SECRET,
+    }),
     extraPlugins: [
       emailOTP({
         otpLength: 6,
@@ -181,27 +235,51 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
 
   let caller = 0;
   /** Calls a real endpoint. Each call comes from its own address, so the per address limits never mix tests. */
-  async function call(path: string, body: unknown, cookie?: string): Promise<{ status: number; json: Record<string, unknown>; cookie: string | null }> {
+  async function call(
+    path: string,
+    body: unknown,
+    cookie?: string,
+  ): Promise<{ status: number; json: Record<string, unknown>; cookie: string | null }> {
     caller += 1;
     const response = await auth.handler(
       new Request(`${ORIGIN}/api/auth${path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-forwarded-for': `198.51.100.${(caller % 250) + 1}`, ...(cookie ? { cookie } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'x-forwarded-for': `198.51.100.${(caller % 250) + 1}`,
+          ...(cookie ? { cookie } : {}),
+        },
         body: JSON.stringify(body),
       }),
     );
     const text = await response.text();
-    const setCookie = response.headers.getSetCookie().find((line) => line.startsWith('kitstak.session_token=')) ?? null;
-    return { status: response.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {}, cookie: setCookie ? (setCookie.split(';')[0] ?? null) : null };
+    const setCookie =
+      response.headers.getSetCookie().find((line) => line.startsWith('kitstak.session_token=')) ?? null;
+    return {
+      status: response.status,
+      json: text ? (JSON.parse(text) as Record<string, unknown>) : {},
+      cookie: setCookie ? (setCookie.split(';')[0] ?? null) : null,
+    };
   }
 
-  async function getSession(cookie: string): Promise<{ user?: { id?: string }; session?: { activeOrganizationId?: string | null } } | null> {
-    const response = await auth.handler(new Request(`${ORIGIN}/api/auth/get-session`, { headers: { cookie, origin: ORIGIN } }));
-    return (await response.json()) as { user?: { id?: string }; session?: { activeOrganizationId?: string | null } } | null;
+  async function getSession(
+    cookie: string,
+  ): Promise<{ user?: { id?: string }; session?: { activeOrganizationId?: string | null } } | null> {
+    const response = await auth.handler(
+      new Request(`${ORIGIN}/api/auth/get-session`, { headers: { cookie, origin: ORIGIN } }),
+    );
+    return (await response.json()) as {
+      user?: { id?: string };
+      session?: { activeOrganizationId?: string | null };
+    } | null;
   }
 
   /** A person with a real password, made through the real sign up. Not in any organization. */
-  async function signedUp(label: string, verified = true): Promise<{ id: string; email: string; cookie: string }> {
+  async function signedUp(
+    label: string,
+    verified = true,
+  ): Promise<{ id: string; email: string; cookie: string }> {
     const email = `r4-${label}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@kitstak-test.example`;
     const made = await call('/sign-up/email', { name: `Round Four ${label}`, email, password: PASSWORD });
     expect(made.status, `sign up ${label}`).toBe(200);
@@ -211,10 +289,14 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
     return { id, email, cookie: made.cookie ?? '' };
   }
 
-  const count = async (query: string, params: unknown[]): Promise<number> => Number((await pool.query<{ n: string }>(query, params)).rows[0]?.n ?? 0);
-  const sessions = (userId: string) => count(`select count(*)::text as n from core.session where user_id = $1`, [userId]);
-  const accounts = (userId: string) => count(`select count(*)::text as n from core.account where user_id = $1`, [userId]);
-  const codesFor = (email: string, type: string) => mailed.filter((mail) => mail.email === email && mail.type === type);
+  const count = async (query: string, params: unknown[]): Promise<number> =>
+    Number((await pool.query<{ n: string }>(query, params)).rows[0]?.n ?? 0);
+  const sessions = (userId: string) =>
+    count(`select count(*)::text as n from core.session where user_id = $1`, [userId]);
+  const accounts = (userId: string) =>
+    count(`select count(*)::text as n from core.account where user_id = $1`, [userId]);
+  const codesFor = (email: string, type: string) =>
+    mailed.filter((mail) => mail.email === email && mail.type === type);
 
   describe('a switched off person', () => {
     it('blockSignIn writes the fact and ends every session; unblockSignIn takes it away', async () => {
@@ -242,8 +324,14 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       await blockSignIn(raw, { userId: person.id });
       expect(await accounts(person.id)).toBe(1);
       const refused = await call('/sign-in/email', { email: person.email, password: PASSWORD });
-      const unknown = await call('/sign-in/email', { email: 'nobody-r4@kitstak-test.example', password: PASSWORD });
-      expect([refused.status, refused.json]).toEqual([401, { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' }]);
+      const unknown = await call('/sign-in/email', {
+        email: 'nobody-r4@kitstak-test.example',
+        password: PASSWORD,
+      });
+      expect([refused.status, refused.json]).toEqual([
+        401,
+        { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' },
+      ]);
       expect([unknown.status, unknown.json.code]).toEqual([401, 'INVALID_EMAIL_OR_PASSWORD']);
       expect(await sessions(person.id)).toBe(0);
       // Switched on again: the same password signs in.
@@ -257,7 +345,9 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       const person = await signedUp('hook');
       await blockSignIn(raw, { userId: person.id });
       const context = await auth.$context;
-      await expect(context.internalAdapter.createSession(person.id)).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
+      await expect(context.internalAdapter.createSession(person.id)).rejects.toMatchObject({
+        status: 'UNAUTHORIZED',
+      });
       expect(await sessions(person.id)).toBe(0);
     });
 
@@ -267,8 +357,21 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       await blockSignIn(raw, { userId: person.id });
       const context = await auth.$context;
       const hash = await context.password.hash(PASSWORD);
-      await expect(context.internalAdapter.createAccount({ userId: person.id, providerId: 'credential', accountId: person.id, password: hash })).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
-      await expect(context.internalAdapter.linkAccount({ userId: person.id, providerId: 'google', accountId: 'google-sub-1' })).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
+      await expect(
+        context.internalAdapter.createAccount({
+          userId: person.id,
+          providerId: 'credential',
+          accountId: person.id,
+          password: hash,
+        }),
+      ).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
+      await expect(
+        context.internalAdapter.linkAccount({
+          userId: person.id,
+          providerId: 'google',
+          accountId: 'google-sub-1',
+        }),
+      ).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
       expect(await accounts(person.id)).toBe(0);
     });
 
@@ -282,7 +385,10 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
         expect([blocked.status, blocked.json], path).toEqual([unknown.status, unknown.json]);
         expect(blocked.json).toEqual({ success: true });
       }
-      const verify = await call('/email-otp/send-verification-otp', { email: person.email, type: 'forget-password' });
+      const verify = await call('/email-otp/send-verification-otp', {
+        email: person.email,
+        type: 'forget-password',
+      });
       expect(verify.json).toEqual({ success: true });
       expect(codesFor(person.email, 'forget-password')).toHaveLength(0);
       // The same person, switched on: the code is mailed.
@@ -299,12 +405,22 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       // Switched off the way the WMS does it: the block row and no password row.
       await pool.query(`delete from core.account where user_id = $1`, [person.id]);
       await blockSignIn(raw, { userId: person.id });
-      const refused = await call('/email-otp/reset-password', { email: person.email, otp: code, password: `New-${PASSWORD}` });
-      const unknown = await call('/email-otp/reset-password', { email: 'nobody-r4@kitstak-test.example', otp: '123456', password: `New-${PASSWORD}` });
+      const refused = await call('/email-otp/reset-password', {
+        email: person.email,
+        otp: code,
+        password: `New-${PASSWORD}`,
+      });
+      const unknown = await call('/email-otp/reset-password', {
+        email: 'nobody-r4@kitstak-test.example',
+        otp: '123456',
+        password: `New-${PASSWORD}`,
+      });
       expect([refused.status, refused.json.code]).toEqual([400, 'INVALID_OTP']);
       expect([unknown.status, unknown.json.code]).toEqual([400, 'INVALID_OTP']);
       expect(await accounts(person.id), 'no password row came back').toBe(0);
-      expect((await call('/sign-in/email', { email: person.email, password: `New-${PASSWORD}` })).status).toBe(401);
+      expect(
+        (await call('/sign-in/email', { email: person.email, password: `New-${PASSWORD}` })).status,
+      ).toBe(401);
     });
 
     it('door: sign in with a code. No code is mailed and none is taken', async () => {
@@ -336,7 +452,9 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
         expect(await getSession(signedIn.cookie ?? '')).toMatchObject({ user: { id: person.id } });
       }
       expect(await accounts(person.id)).toBe(0);
-      expect((await pool.query(`select email_verified from core."user" where id = $1`, [person.id])).rows).toEqual([{ email_verified: true }]);
+      expect(
+        (await pool.query(`select email_verified from core."user" where id = $1`, [person.id])).rows,
+      ).toEqual([{ email_verified: true }]);
       // Having no password row is not being switched off.
       expect(await isSignInBlocked(raw, person.id)).toBe(false);
     });
@@ -352,7 +470,11 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       const response = await auth.handler(
         new Request(`${ORIGIN}/api/auth/sign-in/email`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-forwarded-for': '198.51.100.251' },
+          headers: {
+            'content-type': 'application/json',
+            origin: ORIGIN,
+            'x-forwarded-for': '198.51.100.251',
+          },
           body: JSON.stringify({ email: person.email, password: PASSWORD }),
         }),
       );
@@ -368,7 +490,10 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
     async function memberOf(person: { id: string }, role: string): Promise<TestOrg> {
       const org = await createTestOrg(pool);
       orgs.push(org);
-      await pool.query(`insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, $3, now())`, [org.orgId, person.id, role]);
+      await pool.query(
+        `insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, $3, now())`,
+        [org.orgId, person.id, role],
+      );
       return org;
     }
 
@@ -376,21 +501,36 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       const person = await signedUp('orgs');
       const asMember = await memberOf(person, 'member');
       const asOwner = await memberOf(person, 'owner');
-      await pool.query(`update core.organization set name = 'AAA First By Name ' || id where id = $1`, [asMember.orgId]);
+      await pool.query(`update core.organization set name = 'AAA First By Name ' || id where id = $1`, [
+        asMember.orgId,
+      ]);
       expect(await defaultOrgIdFor(raw, person.id)).toBe(asOwner.orgId);
 
       const first = await call('/sign-in/email', { email: person.email, password: PASSWORD });
       expect((await getSession(first.cookie ?? ''))?.session?.activeOrganizationId).toBe(asOwner.orgId);
 
       // Picking the other one is remembered for the next sign in.
-      const picked = await call('/organization/set-active', { organizationId: asMember.orgId }, first.cookie ?? '');
+      const picked = await call(
+        '/organization/set-active',
+        { organizationId: asMember.orgId },
+        first.cookie ?? '',
+      );
       expect(picked.status).toBe(200);
-      await expect.poll(async () => (await pool.query(`select org_id from core.user_last_org where user_id = $1`, [person.id])).rows[0]?.org_id).toBe(asMember.orgId);
+      await expect
+        .poll(
+          async () =>
+            (await pool.query(`select org_id from core.user_last_org where user_id = $1`, [person.id]))
+              .rows[0]?.org_id,
+        )
+        .toBe(asMember.orgId);
       const second = await call('/sign-in/email', { email: person.email, password: PASSWORD });
       expect((await getSession(second.cookie ?? ''))?.session?.activeOrganizationId).toBe(asMember.orgId);
 
       // Removed from that organization: the next session is back in the one they own.
-      await pool.query(`delete from core.member where organization_id = $1 and user_id = $2`, [asMember.orgId, person.id]);
+      await pool.query(`delete from core.member where organization_id = $1 and user_id = $2`, [
+        asMember.orgId,
+        person.id,
+      ]);
       const third = await call('/sign-in/email', { email: person.email, password: PASSWORD });
       expect((await getSession(third.cookie ?? ''))?.session?.activeOrganizationId).toBe(asOwner.orgId);
     });
@@ -407,7 +547,9 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
   describe('accepting an invite needs a proven mailbox', () => {
     async function ownerCookie(owner: TestPerson, orgId: string): Promise<string> {
       const context = await auth.$context;
-      const session = await context.internalAdapter.createSession(owner.id, false, { activeOrganizationId: orgId });
+      const session = await context.internalAdapter.createSession(owner.id, false, {
+        activeOrganizationId: orgId,
+      });
       const { createHmac } = await import('node:crypto');
       return `kitstak.session_token=${encodeURIComponent(`${session.token}.${createHmac('sha256', SECRET).update(session.token).digest('base64')}`)}`;
     }
@@ -418,7 +560,11 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       const cookie = await ownerCookie(org.owner, org.orgId);
       for (const role of ['billing', 'member'] as const) {
         const taker = await signedUp(`take-${role}`, false);
-        const invite = await call('/organization/invite-member', { email: taker.email, role, organizationId: org.orgId }, cookie);
+        const invite = await call(
+          '/organization/invite-member',
+          { email: taker.email, role, organizationId: org.orgId },
+          cookie,
+        );
         expect(invite.status, `owner invites a ${role}`).toBe(200);
         const invitationId = invite.json.id as string;
 
@@ -426,16 +572,33 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
         const refused = await call('/organization/accept-invitation', { invitationId }, taker.cookie);
         expect([refused.status, refused.json]).toEqual([
           403,
-          { code: 'INVITE_NEEDS_PROVEN_MAILBOX', message: 'Open the link in your invite email to join. That shows the email is yours.' },
+          {
+            code: 'INVITE_NEEDS_PROVEN_MAILBOX',
+            message: 'Open the link in your invite email to join. That shows the email is yours.',
+          },
         ]);
-        expect(await count(`select count(*)::text as n from core.member where organization_id = $1 and user_id = $2`, [org.orgId, taker.id])).toBe(0);
-        expect((await pool.query(`select status from core.invitation where id = $1`, [invitationId])).rows).toEqual([{ status: 'pending' }]);
+        expect(
+          await count(
+            `select count(*)::text as n from core.member where organization_id = $1 and user_id = $2`,
+            [org.orgId, taker.id],
+          ),
+        ).toBe(0);
+        expect(
+          (await pool.query(`select status from core.invitation where id = $1`, [invitationId])).rows,
+        ).toEqual([{ status: 'pending' }]);
 
         // Proven (the emailed code, or the proof in the invite link, which marks it the same way): in.
         await pool.query(`update core."user" set email_verified = true where id = $1`, [taker.id]);
         const accepted = await call('/organization/accept-invitation', { invitationId }, taker.cookie);
         expect(accepted.status, `the proven person joins as ${role}`).toBe(200);
-        expect((await pool.query(`select role from core.member where organization_id = $1 and user_id = $2`, [org.orgId, taker.id])).rows).toEqual([{ role }]);
+        expect(
+          (
+            await pool.query(`select role from core.member where organization_id = $1 and user_id = $2`, [
+              org.orgId,
+              taker.id,
+            ])
+          ).rows,
+        ).toEqual([{ role }]);
       }
       await pool.query(`delete from core.billing_emails where org_id = $1`, [org.orgId]);
     });
@@ -448,4 +611,3 @@ describe.skipIf(available)('a real auth instance (database)', () => {
     expect(available).toBe(false);
   });
 });
-

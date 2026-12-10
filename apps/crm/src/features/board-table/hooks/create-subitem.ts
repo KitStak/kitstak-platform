@@ -3,21 +3,25 @@
  * parent's count bumps, and both are swapped for (or rolled back from) the server result.
  */
 import type { QueryClient } from '@tanstack/react-query';
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankAfter } from '@kitstak/db/rank';
 import type { KitstakApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { patchItemInCaches, toastError } from '@/lib/hooks/cache';
 import type { ItemDto } from '@/server/services/contracts/dto';
 
 /** Placeholder subitem appended after the parent's current last subitem. */
-export function tempSubitem(parent: ItemDto, name: string, siblings: readonly ItemDto[], now = new Date()): ItemDto {
-  const last = [...siblings].map((item) => item.position).sort().at(-1) ?? null;
-  let position: string;
-  try {
-    position = generateKeyBetween(last, null);
-  } catch {
-    position = `${last ?? 'a0'}z`;
-  }
+export function tempSubitem(
+  parent: ItemDto,
+  name: string,
+  siblings: readonly ItemDto[],
+  now = new Date(),
+): ItemDto {
+  const last =
+    [...siblings]
+      .map((item) => item.position)
+      .sort()
+      .at(-1) ?? null;
+  const position = rankAfter(last);
   const stamp = now.toISOString();
   return {
     id: `temp-${Math.random().toString(36).slice(2, 10)}`,

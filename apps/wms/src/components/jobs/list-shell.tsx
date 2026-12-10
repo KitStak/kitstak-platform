@@ -158,15 +158,9 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
   });
   useDefaultFilters(props.defaultFilters, g);
 
-  // Selection survives paging: remember every row seen so bulk menus know their facts.
-  const [seen, setSeen] = React.useState<ReadonlyMap<string, T>>(new Map());
-  React.useEffect(() => {
-    if (g.rows.length > 0) setSeen((prev) => new Map([...prev, ...g.rows.map((r) => [r.id, r] as const)]));
-  }, [g.rows]);
-  const current = new Map(g.rows.map((r) => [r.id, r] as const));
-  const selected = g.selectedIds
-    .map((id) => current.get(id) ?? seen.get(id))
-    .filter((r): r is T => Boolean(r));
+  // Selection survives paging, and "Select all N matching" resolves every matching row, so bulk
+  // actions run on the whole set and not just the page on screen (F-13).
+  const selected = g.selectedRows;
   const refresh = React.useCallback(
     (opts?: { readonly keepSelection?: boolean }) => {
       g.refetch();
@@ -223,7 +217,9 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
         trailing={
           // Bulk actions show once rows are selected; they stay mounted so an open dialog survives the refresh.
           props.trailing ? (
-            <span className={selected.length > 0 ? 'contents' : 'hidden'}>{props.trailing(ctx)}</span>
+            <span className={selected.length > 0 || g.allMatchingPending ? 'contents' : 'hidden'}>
+              {props.trailing(ctx)}
+            </span>
           ) : null
         }
       />

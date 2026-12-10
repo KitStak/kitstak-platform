@@ -9,15 +9,15 @@ The board toolbar sits above every view, on the same row as the view tabs when t
 
 ## The toolbar
 
-| Control | What it does |
-| --- | --- |
-| **Search** | Finds items by text in this view |
-| **Person** | Shows only items assigned to one person |
-| **Filter** | Quick filters and advanced rules |
-| **Sort** | Orders items by one or more columns (table) |
-| **Hide** | Shows or hides columns (table) |
-| **Group by** | Regroups items by a column (table) |
-| **More view options** | Row height, export and view tools |
+| Control               | What it does                                |
+| --------------------- | ------------------------------------------- |
+| **Search**            | Finds items by text in this view            |
+| **Person**            | Shows only items assigned to one person     |
+| **Filter**            | Quick filters and advanced rules            |
+| **Sort**              | Orders items by one or more columns (table) |
+| **Hide**              | Shows or hides columns (table)              |
+| **Group by**          | Regroups items by a column (table)          |
+| **More view options** | Row height, export and view tools           |
 
 The button to add items, such as **New deal**, is in the board header. Its arrow opens **New group of items** and **Import items**.
 
@@ -53,13 +53,13 @@ If the board has none of those columns, the tab says **No quick filters for this
 4. Select **Add group** to add a **Condition group**, a set of rules with its own **And** or **Or**.
 5. Select **Remove rule** or **Remove condition group** to take one out.
 
-| Column type | Conditions |
-| --- | --- |
-| Status, Dropdown, People | **is**, **is not**, **is empty**, **is not empty** |
+| Column type                                  | Conditions                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Status, Dropdown, People                     | **is**, **is not**, **is empty**, **is not empty**                                                                                        |
 | Numbers, Currency, Rating, Progress, Formula | **equals**, **doesn't equal**, **greater than**, **at least**, **less than**, **at most**, **is between**, **is empty**, **is not empty** |
-| Date, Timeline, Last updated, Creation log | **is** (a relative date), **is before**, **is after**, **is between**, **is empty**, **is not empty** |
-| Checkbox | **is** **Checked** or **Unchecked** |
-| Text and other types | **contains**, **doesn't contain**, **is**, **is not**, **is empty**, **is not empty** |
+| Date, Timeline, Last updated, Creation log   | **is** (a relative date), **is before**, **is after**, **is between**, **is empty**, **is not empty**                                     |
+| Checkbox                                     | **is** **Checked** or **Unchecked**                                                                                                       |
+| Text and other types                         | **contains**, **doesn't contain**, **is**, **is not**, **is empty**, **is not empty**                                                     |
 
 Relative dates are **Overdue**, **Today**, **Yesterday**, **Tomorrow**, **This week**, **Last week**, **Next week**, **This month**, **Last month**, **Next month**, **Past 7 days**, **Next 7 days**, **Past 30 days** and **Next 30 days**.
 

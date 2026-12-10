@@ -34,7 +34,14 @@ import {
 } from './api';
 import { InviteeList } from './components/invitee-list';
 import { GuardedDialog, InlineError, preventEscape } from './components/primitives';
-import { expiresIn, grantableRoles, inviteLink, roleLabel, type InviteRole, type Invitee } from './model/invites';
+import {
+  expiresIn,
+  grantableRoles,
+  inviteLink,
+  roleLabel,
+  type InviteRole,
+  type Invitee,
+} from './model/invites';
 
 export interface InviteMembersDialogProps {
   readonly open: boolean;
@@ -42,7 +49,8 @@ export interface InviteMembersDialogProps {
 }
 
 /** Focus ring only for keyboard focus, rounded like the design-system controls. */
-const TAB_FOCUS = 'rounded-t-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus';
+const TAB_FOCUS =
+  'rounded-t-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus';
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -95,11 +103,17 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
         onSuccess: (results) => {
           const failed = results.filter((result) => !result.ok);
           const sent = results.length - failed.length;
-          setRowErrors(Object.fromEntries(failed.map((result) => [result.email, result.ok ? '' : result.message])));
-          setInvitees((current) => current.filter((invitee) => failed.some((result) => result.email === invitee.email)));
+          setRowErrors(
+            Object.fromEntries(failed.map((result) => [result.email, result.ok ? '' : result.message])),
+          );
+          setInvitees((current) =>
+            current.filter((invitee) => failed.some((result) => result.email === invitee.email)),
+          );
           if (sent > 0) {
             // No invitation email goes out yet: sharing the link is the way people join.
-            const created = results.filter((result): result is Extract<typeof result, { ok: true }> => result.ok);
+            const created = results.filter(
+              (result): result is Extract<typeof result, { ok: true }> => result.ok,
+            );
             const first = created[0]?.invitation;
             const summary = failed.length
               ? `${failed.length} couldn’t be created. See the list for details.`
@@ -112,9 +126,19 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
                 undoLabel: 'Copy invite link',
                 duration: 10_000,
                 onUndo: async () => {
-                  const ok = await copyText(inviteLink(window.location.origin, first.id, process.env.NEXT_PUBLIC_PORTAL_URL));
-                  if (ok) toast.success('Invite link copied', `Send it to ${first.email}. They sign in with that email to join.`);
-                  else toast.error('Couldn’t copy the link', 'Your browser blocked clipboard access. Copy it from Pending.');
+                  const ok = await copyText(
+                    inviteLink(window.location.origin, first.id, process.env.NEXT_PUBLIC_PORTAL_URL),
+                  );
+                  if (ok)
+                    toast.success(
+                      'Invite link copied',
+                      `Send it to ${first.email}. They sign in with that email to join.`,
+                    );
+                  else
+                    toast.error(
+                      'Couldn’t copy the link',
+                      'Your browser blocked clipboard access. Copy it from Pending.',
+                    );
                 },
               });
             } else {
@@ -122,7 +146,10 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
             }
           }
           if (failed.length && sent === 0)
-            setError({ message: 'None of the invitations could be sent. Check the details below.', retryable: false });
+            setError({
+              message: 'None of the invitations could be sent. Check the details below.',
+              retryable: false,
+            });
           if (!failed.length) setTab('pending');
         },
         onError: (cause) => {
@@ -136,7 +163,12 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
   const pendingCount = invitations.data?.length ?? 0;
 
   return (
-    <GuardedDialog open={open} onOpenChange={(next) => !next && onClose()} dirty={invitees.length > 0 && !bulk.isPending} locked={bulk.isPending}>
+    <GuardedDialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      dirty={invitees.length > 0 && !bulk.isPending}
+      locked={bulk.isPending}
+    >
       {(requestClose) => (
         <DialogContent size="md" data-testid="invite-dialog" onEscapeKeyDown={preventEscape}>
           <DialogHeader
@@ -157,12 +189,21 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
               </span>
             }
           />
-          <Tabs value={tab} onValueChange={(value) => setTab(value as 'invite' | 'pending')} className="flex min-h-0 flex-1 flex-col">
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as 'invite' | 'pending')}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             <TabsList className="mx-6" aria-label="Invite sections">
               <TabsTrigger value="invite" className={TAB_FOCUS}>
                 Invite
               </TabsTrigger>
-              <TabsTrigger value="pending" data-testid="pending-tab" disabled={!canSeeMembers} className={TAB_FOCUS}>
+              <TabsTrigger
+                value="pending"
+                data-testid="pending-tab"
+                disabled={!canSeeMembers}
+                className={TAB_FOCUS}
+              >
                 Pending
                 <CountBadge count={pendingCount} label="invitations" />
               </TabsTrigger>
@@ -170,7 +211,9 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
             <TabsContent value="invite" className="flex min-h-0 flex-1 flex-col outline-none">
               <DialogBody className="flex min-h-[300px] flex-col gap-4 pt-4 pb-4">
                 {!canInvite ? (
-                  <InlineError>Your role can’t invite people. Ask an admin to send the invitation.</InlineError>
+                  <InlineError>
+                    Your role can’t invite people. Ask an admin to send the invitation.
+                  </InlineError>
                 ) : (
                   <>
                     <InviteeList
@@ -200,7 +243,10 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
                           size="lg"
                           value={teamId}
                           onValueChange={setTeamId}
-                          options={[{ value: 'none', label: 'No team' }, ...teams.data.map((team) => ({ value: team.id, label: team.name }))]}
+                          options={[
+                            { value: 'none', label: 'No team' },
+                            ...teams.data.map((team) => ({ value: team.id, label: team.name })),
+                          ]}
                           disabled={bulk.isPending}
                         />
                       </div>
@@ -253,7 +299,11 @@ export function InviteMembersDialog({ open, onClose }: InviteMembersDialogProps)
                 <Button variant="ghost" onClick={requestClose}>
                   Close
                 </Button>
-                <Button variant="secondary" leadingIcon={<UserPlus aria-hidden />} onClick={() => setTab('invite')}>
+                <Button
+                  variant="secondary"
+                  leadingIcon={<UserPlus aria-hidden />}
+                  onClick={() => setTab('invite')}
+                >
                   Invite more
                 </Button>
               </DialogFooter>
@@ -283,7 +333,12 @@ function PendingInvitations({
   const revoke = useRevokeInvite(orgId);
   const [copied, setCopied] = useState<string | null>(null);
 
-  if (loading) return <div aria-busy="true"><SkeletonRows rows={3} /></div>;
+  if (loading)
+    return (
+      <div aria-busy="true">
+        <SkeletonRows rows={3} />
+      </div>
+    );
   if (error) return <InlineError onRetry={onRetry}>Pending invitations couldn’t load.</InlineError>;
   if (!invitations.length) {
     return (
@@ -300,10 +355,15 @@ function PendingInvitations({
   }
 
   const copy = async (invitation: InvitationDto) => {
-    const ok = await copyText(inviteLink(window.location.origin, invitation.id, process.env.NEXT_PUBLIC_PORTAL_URL));
+    const ok = await copyText(
+      inviteLink(window.location.origin, invitation.id, process.env.NEXT_PUBLIC_PORTAL_URL),
+    );
     if (ok) {
       setCopied(invitation.id);
-      toast.success('Invite link copied', `Send it to ${invitation.email}. They sign in with that email to join.`);
+      toast.success(
+        'Invite link copied',
+        `Send it to ${invitation.email}. They sign in with that email to join.`,
+      );
       window.setTimeout(() => setCopied((current) => (current === invitation.id ? null : current)), 2000);
     } else toast.error('Couldn’t copy the link', 'Your browser blocked clipboard access.');
   };
@@ -314,7 +374,13 @@ function PendingInvitations({
         toast.undo(`Invitation to ${invitation.email} revoked`, {
           onUndo: async () => {
             const [result] = await sendInvitations(orgId, {
-              invitations: [{ email: invitation.email, role: invitation.role === 'owner' ? 'admin' : invitation.role, ...(invitation.teamId ? { teamId: invitation.teamId } : {}) }],
+              invitations: [
+                {
+                  email: invitation.email,
+                  role: invitation.role === 'owner' ? 'admin' : invitation.role,
+                  ...(invitation.teamId ? { teamId: invitation.teamId } : {}),
+                },
+              ],
             });
             if (!result?.ok) throw new Error(result && !result.ok ? result.message : 'Please try again.');
             onRetry();
@@ -322,40 +388,59 @@ function PendingInvitations({
           },
         }),
       onError: (cause) =>
-        toast.error('Couldn’t revoke the invitation', cause instanceof Error ? cause.message : 'Please try again.'),
+        toast.error(
+          'Couldn’t revoke the invitation',
+          cause instanceof Error ? cause.message : 'Please try again.',
+        ),
     });
   };
 
   return (
     <div className="flex flex-col gap-2">
-    <p className="text-sm text-fg-secondary" data-testid="pending-share-note">
-      Copy each link and send it to the person. They join by signing in with the invited email.
-    </p>
-    <ul aria-label="Pending invitations" className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle" data-testid="pending-invitations">
-      {invitations.map((invitation) => (
-        <li key={invitation.id} className="flex items-center gap-3 px-3 py-2.5" data-testid="pending-invitation">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base text-fg">{invitation.email}</p>
-            <p className="text-xs text-fg-muted">
-              {roleLabel(invitation.role)} · {expiresIn(invitation.expiresAt)}
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={copied === invitation.id ? 'Link copied' : `Copy invite link for ${invitation.email}`}
-            leadingIcon={copied === invitation.id ? <Check aria-hidden className="text-success" /> : <Copy aria-hidden />}
-            onClick={() => void copy(invitation)}
-            data-testid="pending-copy-link"
+      <p className="text-sm text-fg-secondary" data-testid="pending-share-note">
+        Copy each link and send it to the person. They join by signing in with the invited email.
+      </p>
+      <ul
+        aria-label="Pending invitations"
+        className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle"
+        data-testid="pending-invitations"
+      >
+        {invitations.map((invitation) => (
+          <li
+            key={invitation.id}
+            className="flex items-center gap-3 px-3 py-2.5"
+            data-testid="pending-invitation"
           >
-            {copied === invitation.id ? 'Copied' : 'Copy link'}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => revokeOne(invitation)}>
-            Revoke
-          </Button>
-        </li>
-      ))}
-    </ul>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base text-fg">{invitation.email}</p>
+              <p className="text-xs text-fg-muted">
+                {roleLabel(invitation.role)} · {expiresIn(invitation.expiresAt)}
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={
+                copied === invitation.id ? 'Link copied' : `Copy invite link for ${invitation.email}`
+              }
+              leadingIcon={
+                copied === invitation.id ? (
+                  <Check aria-hidden className="text-success" />
+                ) : (
+                  <Copy aria-hidden />
+                )
+              }
+              onClick={() => void copy(invitation)}
+              data-testid="pending-copy-link"
+            >
+              {copied === invitation.id ? 'Copied' : 'Copy link'}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => revokeOne(invitation)}>
+              Revoke
+            </Button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

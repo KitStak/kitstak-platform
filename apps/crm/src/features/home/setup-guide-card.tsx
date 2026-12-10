@@ -4,14 +4,16 @@
  * (docs/integration/ONBOARDING.md). Step completion is derived server-side from real
  * data (boards, deals, members, dashboards) — the card never asks anyone to tick boxes.
  * Progress is a circular ring (settled / total); the celebration fires ONLY when every
- * step is genuinely done, while all-settled-with-skips gets a quiet "wrapped up" row.
+ * step is genuinely done, and only once per viewer and browser (as in WMS), while
+ * all-settled-with-skips gets a quiet "wrapped up" row.
  * Owners/admins can skip steps or dismiss the guide; viewers get a read-only card.
  *
  * Look (docs/design/UI-CLEANUP.md): the current step is a plain row marked by its number and
  * the words "Next step", never a tinted band, and its action is an outline button so the
  * page keeps one crimson button ("New board"). Done steps carry a positive Pill.
  */
-import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Pill } from '@kitstak/ui/dashboard';
 import { Check, EllipsisVertical, Lock, PartyPopper, RotateCcw, X } from 'lucide-react';
 import {
@@ -33,6 +35,7 @@ import { useOpenWizard } from '@/features/wizards/use-open-wizard';
 import { useHydrated } from '@/lib/hooks';
 import type { SetupGuideStepDto, SetupStepKey } from '@/server/services/setup-guide-model';
 import { ConfettiBurst } from './confetti-burst';
+import { GUIDE_PARAM, claimCelebration, guideMode } from './format';
 import { ProgressRing } from './progress-ring';
 import { useSetupGuide, useSetupGuideAction } from './use-setup-guide';
 
@@ -43,8 +46,7 @@ const CTA_LABELS: Readonly<Record<SetupStepKey, string>> = {
   crm_dashboard: 'New dashboard',
 };
 
-const DASHBOARD_DISABLED_REASON =
-  'Your workspaces are still loading. Try again in a moment.';
+const DASHBOARD_DISABLED_REASON = 'Your workspaces are still loading. Try again in a moment.';
 
 /** In-context arrival (contract): navigating CTAs carry ?setup=<step_key>. */
 function withSetupParam(href: string, key: SetupStepKey): string {
@@ -140,7 +142,10 @@ function StepCta({
   // tooltip reachable by mouse and keyboard so the reason is always discoverable.
   return (
     <Tooltip content={DASHBOARD_DISABLED_REASON}>
-      <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         {button}
       </span>
     </Tooltip>
@@ -187,15 +192,38 @@ function Celebration({
   );
 }
 
+/** True the first time this viewer sees the finished guide in this browser, false after that. */
+function useCelebrateOnce(allDone: boolean, viewerId: string): boolean {
+  const [show, setShow] = useState(false);
+  const decided = useRef(false);
+  useEffect(() => {
+    if (!allDone || decided.current) return;
+    decided.current = true;
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      // Storage is blocked: claimCelebration shows the line.
+    }
+    if (claimCelebration(storage, viewerId)) setShow(true);
+  }, [allDone, viewerId]);
+  return show;
+}
+
 export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string | null }) {
   const router = useRouter();
-  const { org } = useOrg();
+  const { org, user } = useOrg();
   const canManage = useCan('org:update');
   const guide = useSetupGuide(org.id);
   const hydrated = useHydrated();
   const action = useSetupGuideAction(org.id);
   const openers = useOpenWizard();
   const requestCreate = useShellStore((state) => state.requestCreate);
+  const celebrate = useCelebrateOnce(Boolean(guide.data?.visible && guide.data.allDone), user.id);
+  // Help > Setup guide opens Home with ?guide=open: the guide shows even when it is complete.
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const requested = searchParams.get(GUIDE_PARAM) === 'open';
 
   if (!hydrated || guide.isPending) {
     return (
@@ -211,12 +239,23 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
   // Auxiliary card: a failed guide fetch must never degrade the home page (the
   // retryable sections below surface connectivity problems already).
   if (guide.isError || !guide.data) return null;
-  const { steps, doneCount, skippedCount, totalCount, percent, allDone, allSettled, remainingMinutes, visible } =
-    guide.data;
-  if (!visible) return null;
-
-  // Celebration ONLY when every step is genuinely done — skips never celebrate.
-  if (allDone) {
+  const {
+    steps,
+    doneCount,
+    skippedCount,
+    totalCount,
+    percent,
+    allDone,
+    allSettled,
+    remainingMinutes,
+    visible,
+  } = guide.data;
+  // Celebration ONLY when every step is genuinely done (skips never celebrate), and only once
+  // per viewer and browser: after that a set-up org's Home has no setup card at all (F-39).
+  // Opened from Help, a complete guide shows as the finished checklist instead.
+  const mode = guideMode({ visible, allDone, celebrate, requested });
+  if (mode === 'hidden') return null;
+  if (mode === 'celebrate') {
     return (
       <CardShell>
         <Celebration
@@ -248,9 +287,13 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
         <ProgressRing percent={percent} />
         <div className="min-w-0 flex-1">
           <h2 id="home-setup-guide" className="text-md font-semibold text-fg">
-            Getting started
+            {mode === 'finished' ? 'All set' : 'Getting started'}
           </h2>
-          {allSettled ? (
+          {mode === 'finished' ? (
+            <p className="text-xs text-fg-muted" data-testid="setup-guide-finished">
+              All {totalCount} steps are done.
+            </p>
+          ) : allSettled ? (
             <p className="text-xs text-fg-muted" data-testid="setup-guide-wrapped-up">
               Wrapped up: {skippedCount} skipped. Undo a skip below to pick it back up.
             </p>
@@ -262,10 +305,26 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
             </p>
           )}
         </div>
-        {canManage ? (
+        {mode === 'finished' ? (
+          <IconButton
+            label="Close setup guide"
+            icon={<X aria-hidden />}
+            data-testid="setup-guide-close"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete(GUIDE_PARAM);
+              const query = next.toString();
+              router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+            }}
+          />
+        ) : canManage ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton label="Setup guide options" icon={<EllipsisVertical aria-hidden />} data-testid="setup-guide-menu" />
+              <IconButton
+                label="Setup guide options"
+                icon={<EllipsisVertical aria-hidden />}
+                data-testid="setup-guide-menu"
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem

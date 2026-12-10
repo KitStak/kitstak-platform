@@ -10,7 +10,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { dealFacts, type CrmDealFacts } from '@kitstak/db/crm-deal-facts';
-import { safeTimezone } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, safeTimezone } from '@kitstak/db/programs';
 import { addDays, monthOf, shiftMonth, startOfWeek } from '@kitstak/programs-engine/calendar';
 import { fromScaled, quantityToScaled, ZERO, type Cents } from '@kitstak/programs-engine/money';
 import { cardSummary, versionFor } from '@kitstak/programs-engine/price';
@@ -116,7 +116,14 @@ export function programUrl(urls: BridgeUrls, key: string): string {
 }
 
 /** The new program wizard, started from a CRM record (Step 0 is skipped, 5.4). */
-export function newProgramUrl(urls: BridgeUrls, from: { readonly crmItem?: string | null; readonly name?: string | null; readonly customer?: string | null }): string {
+export function newProgramUrl(
+  urls: BridgeUrls,
+  from: {
+    readonly crmItem?: string | null;
+    readonly name?: string | null;
+    readonly customer?: string | null;
+  },
+): string {
   const params = new URLSearchParams();
   if (from.crmItem) params.set('crmItem', from.crmItem);
   if (from.name) params.set('name', from.name);
@@ -150,10 +157,19 @@ async function hasTable(db: BridgeExecutor, name: string): Promise<boolean> {
   return row?.ok === true;
 }
 
-const VIA_RANK: Readonly<Record<BridgeProgramLinkVia, number>> = { record_link: 0, integration_link: 1, deal_pointer: 2, customer_pointer: 3 };
+const VIA_RANK: Readonly<Record<BridgeProgramLinkVia, number>> = {
+  record_link: 0,
+  integration_link: 1,
+  deal_pointer: 2,
+  customer_pointer: 3,
+};
 
 /** Program ids linked to the targets, with the strongest way each one is linked. */
-async function linkedProgramIds(db: BridgeExecutor, orgId: string, targets: readonly BridgeTarget[]): Promise<Map<string, BridgeProgramLinkVia>> {
+async function linkedProgramIds(
+  db: BridgeExecutor,
+  orgId: string,
+  targets: readonly BridgeTarget[],
+): Promise<Map<string, BridgeProgramLinkVia>> {
   const via = new Map<string, BridgeProgramLinkVia>();
   const note = (id: string, how: BridgeProgramLinkVia) => {
     if (!isUuid(id)) return;
@@ -167,7 +183,10 @@ async function linkedProgramIds(db: BridgeExecutor, orgId: string, targets: read
   if (edges.length > 0 && (await hasTable(db, 'core.record_links'))) {
     const match = (side: 'from' | 'to') =>
       sql.join(
-        edges.map((edge) => sql`(${sql.raw(`${side}_type`)} = ${edge.type} and ${sql.raw(`${side}_id`)} = ${edge.id})`),
+        edges.map(
+          (edge) =>
+            sql`(${sql.raw(`${side}_type`)} = ${edge.type} and ${sql.raw(`${side}_id`)} = ${edge.id})`,
+        ),
         sql` or `,
       );
     const rows = await query<{ id: string }>(
@@ -188,7 +207,9 @@ async function linkedProgramIds(db: BridgeExecutor, orgId: string, targets: read
            )})`,
   );
   for (const row of legacy) note(row.id, 'integration_link');
-  const crmIds = targets.filter((t) => (t.type === 'crm_item' || t.type === 'crm_account') && isUuid(t.id)).map((t) => t.id);
+  const crmIds = targets
+    .filter((t) => (t.type === 'crm_item' || t.type === 'crm_account') && isUuid(t.id))
+    .map((t) => t.id);
   const customerIds = targets.filter((t) => t.type === 'core_customer' && isUuid(t.id)).map((t) => t.id);
   if (crmIds.length > 0 || customerIds.length > 0) {
     const pointers = await query<{ id: string; deal: boolean }>(
@@ -225,7 +246,12 @@ interface ProgramRow {
   account_name: string | null;
 }
 
-async function loadPrograms(db: BridgeExecutor, actor: BridgeActor, role: OrgRole, where: SQL): Promise<ProgramRow[]> {
+async function loadPrograms(
+  db: BridgeExecutor,
+  actor: BridgeActor,
+  role: OrgRole,
+  where: SQL,
+): Promise<ProgramRow[]> {
   const hasLinks = await hasTable(db, 'core.record_links');
   const hasCustomers = await hasTable(db, 'core.customers');
   return query<ProgramRow>(
@@ -265,7 +291,8 @@ function moneyHiddenFor(role: OrgRole, row: ProgramRow, userId: string): boolean
   });
 }
 
-const zone = (row: Pick<ProgramRow, 'timezone' | 'org_timezone'>) => safeTimezone(row.timezone ?? row.org_timezone);
+const zone = (row: Pick<ProgramRow, 'timezone' | 'org_timezone'>) =>
+  safeTimezone(row.timezone ?? row.org_timezone);
 const cents = (value: Cents, hidden: boolean): string | null => (hidden ? null : value.toString());
 
 /**
@@ -273,7 +300,14 @@ const cents = (value: Cents, hidden: boolean): string | null => (hidden ? null :
  * plus this month's forecast, plus this month's forecast times the months left in the term.
  * Months count from the program's start month. Null when the deal has no term.
  */
-async function onTrackFor(db: BridgeExecutor, programId: string, startDate: string | null, month: IsoMonth, forecast: Cents, termMonths: number | null): Promise<Cents | null> {
+async function onTrackFor(
+  db: BridgeExecutor,
+  programId: string,
+  startDate: string | null,
+  month: IsoMonth,
+  forecast: Cents,
+  termMonths: number | null,
+): Promise<Cents | null> {
   if (!termMonths || termMonths < 1 || !startDate) return null;
   const first = monthOf(startDate);
   const last = shiftMonth(first, termMonths - 1);
@@ -281,7 +315,10 @@ async function onTrackFor(db: BridgeExecutor, programId: string, startDate: stri
     const past = await storedMonthsCents(db, programId, first, last);
     return [...past.values()].reduce((sum, value) => sum + value, ZERO);
   }
-  const before = month > first ? await storedMonthsCents(db, programId, first, shiftMonth(month, -1)) : new Map<IsoMonth, Cents>();
+  const before =
+    month > first
+      ? await storedMonthsCents(db, programId, first, shiftMonth(month, -1))
+      : new Map<IsoMonth, Cents>();
   const past = [...before.values()].reduce((sum, value) => sum + value, ZERO);
   let left = 0;
   for (let m = shiftMonth(month, 1); m <= last; m = shiftMonth(m, 1)) left += 1;
@@ -324,20 +361,38 @@ export async function listLinkedPrograms(
     for (const row of rows) {
       const hidden = moneyHiddenFor(role, row, actor.userId);
       const today = todayIn(zone(row), now);
-      const stats = await programMonthStats(db, actor.orgId, { id: row.id, monthlyTargetCents: row.monthly_target_cents ? BigInt(row.monthly_target_cents) : null }, today, options.month);
+      const stats = await programMonthStats(
+        db,
+        actor.orgId,
+        {
+          id: row.id,
+          monthlyTargetCents: row.monthly_target_cents ? BigInt(row.monthly_target_cents) : null,
+        },
+        today,
+        options.month,
+      );
       const [todayRow] = await query<{ builds: number | string; done: number | string }>(
         db,
         sql`select count(*)::int as builds, count(*) filter (where s.category = 'done')::int as done
               from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
              where b.org_id = ${actor.orgId}::uuid and b.container_id = ${row.id}::uuid and b.build_date = ${today}::date`,
       );
-      const status = (row.status in BRIDGE_PROGRAM_STATUS_LABELS ? row.status : 'active') as BridgeProgramStatus;
+      const status = (
+        row.status in BRIDGE_PROGRAM_STATUS_LABELS ? row.status : 'active'
+      ) as BridgeProgramStatus;
       const unit = { singular: row.unit_singular ?? 'kit', plural: row.unit_plural ?? 'kits' };
       let dealBlock: BridgeProgram['deal'] = null;
       if (deal && deal.valueCents !== null && !hidden) {
         // A deal with no term column counts 12 months, the engine's rule (`monthlyFromDeal`).
         const term = deal.rates.termMonths ?? 12;
-        const onTrack = await onTrackFor(db, row.id, row.start_date, stats.month, stats.forecast.forecastCents, term);
+        const onTrack = await onTrackFor(
+          db,
+          row.id,
+          row.start_date,
+          stats.month,
+          stats.forecast.forecastCents,
+          term,
+        );
         dealBlock = {
           valueCents: deal.valueCents.toString(),
           termMonths: term,
@@ -363,7 +418,8 @@ export async function listLinkedPrograms(
           forecastCents: cents(stats.forecast.forecastCents, hidden),
           forecastMethod: stats.forecast.method,
           targetBp: hidden ? null : stats.forecast.targetBp,
-          targetCents: hidden || !row.monthly_target_cents ? null : BigInt(row.monthly_target_cents).toString(),
+          targetCents:
+            hidden || !row.monthly_target_cents ? null : BigInt(row.monthly_target_cents).toString(),
         },
         today: { date: today, builds: Number(todayRow?.builds ?? 0), done: Number(todayRow?.done ?? 0) },
         cardSummary: hidden ? null : cardSummary(versionFor(stats.versions, today), unit.singular),
@@ -372,7 +428,11 @@ export async function listLinkedPrograms(
         linkVia: via.get(row.id) ?? 'record_link',
       });
     }
-    return { available: true, moneyHidden: programs.length > 0 ? programs.every((p) => p.moneyHidden) : roleHidden, programs };
+    return {
+      available: true,
+      moneyHidden: programs.length > 0 ? programs.every((p) => p.moneyHidden) : roleHidden,
+      programs,
+    };
   } catch (error) {
     console.warn('[pm-bridge] listLinkedPrograms failed', error);
     return NOT_INSTALLED;
@@ -380,7 +440,11 @@ export async function listLinkedPrograms(
 }
 
 /** How many programs the actor can see linked to the targets (tab badges). Zero when Programs is not installed. */
-export async function countLinkedPrograms(db: BridgeExecutor, actor: BridgeActor, targets: readonly BridgeTarget[]): Promise<number> {
+export async function countLinkedPrograms(
+  db: BridgeExecutor,
+  actor: BridgeActor,
+  targets: readonly BridgeTarget[],
+): Promise<number> {
   try {
     if (!isUuid(actor.orgId) || !isUuid(actor.userId)) return 0;
     if (!(await pmAvailability(db)).programs) return 0;
@@ -476,14 +540,16 @@ export async function listProgramsForKit(
                   and b.build_date between ${weekFrom}::date and ${weekTo}::date) as planned,
               (select coalesce(sum(o.qty), 0)::text from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
                  join pm.builds b on b.task_id = o.build_id
-                where b.variant_id = ${row.variant_id}::uuid and o.deleted_at is null
+                where b.variant_id = ${row.variant_id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
                   and o.work_date between ${`${month}-01`}::date and ${today}::date) as built,
               (select min(b.build_date)::text from pm.builds b
                  join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
                 where b.variant_id = ${row.variant_id}::uuid and s.category not in ('done', 'cancelled')
                   and b.build_date >= ${today}::date) as next`,
       );
-      const status = (row.status in BRIDGE_PROGRAM_STATUS_LABELS ? row.status : 'active') as BridgeProgramStatus;
+      const status = (
+        row.status in BRIDGE_PROGRAM_STATUS_LABELS ? row.status : 'active'
+      ) as BridgeProgramStatus;
       programs.push({
         key: row.key,
         name: row.name,

@@ -11,7 +11,7 @@ edges are, and how it would fit the apps that already exist, so a later spec sta
 **Ledger is the money app.** Invoices and collections, vendor bills and payments, expenses, bank reconciliation and month-end close, for
 kitting, 3PL and contract packaging shops.
 
-Working tagline (draft): *Bill it. Pay it. Close it.*
+Working tagline (draft): _Bill it. Pay it. Close it._
 
 ## 2. Why it belongs in the suite
 
@@ -28,14 +28,14 @@ once, for every app.
 
 ## 3. Scope
 
-| Area | What it covers |
-|---|---|
-| **Invoices** | Draft from WMS bill lines, Pulse work not billed yet, Programs price cards, or by hand. Line items, taxes, terms, credits, recurring invoices (monthly storage), PDF and email through `@kitstak/mail`. |
-| **Collections** | Aging (current, 1 to 30, 31 to 60, 61 to 90, over 90), reminders on a schedule, a promise to pay with a date, disputes on a line, partial payments, write offs. Online card and ACH pay links. |
-| **Vendor bills and payments** | Bills from suppliers (boxes, film, labels), temp agencies, freight carriers, rent and utilities. Approve, schedule and record payment. Match a bill to what was received when that applies. |
-| **Expenses** | Card spend and reimbursements with receipt photos, a category and, when it applies, a job or client so it can count in Pulse. |
-| **Reconciliation** | Bank and card feeds, match payments and deposits to invoices and bills, flag what does not match. |
-| **Month-end close** | A close checklist, accruals for work done and not billed yet, lock the month, and one close shared with Pulse (see 5.3). |
+| Area                          | What it covers                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Invoices**                  | Draft from WMS bill lines, Pulse work not billed yet, Programs price cards, or by hand. Line items, taxes, terms, credits, recurring invoices (monthly storage), PDF and email through `@kitstak/mail`. |
+| **Collections**               | Aging (current, 1 to 30, 31 to 60, 61 to 90, over 90), reminders on a schedule, a promise to pay with a date, disputes on a line, partial payments, write offs. Online card and ACH pay links.          |
+| **Vendor bills and payments** | Bills from suppliers (boxes, film, labels), temp agencies, freight carriers, rent and utilities. Approve, schedule and record payment. Match a bill to what was received when that applies.             |
+| **Expenses**                  | Card spend and reimbursements with receipt photos, a category and, when it applies, a job or client so it can count in Pulse.                                                                           |
+| **Reconciliation**            | Bank and card feeds, match payments and deposits to invoices and bills, flag what does not match.                                                                                                       |
+| **Month-end close**           | A close checklist, accruals for work done and not billed yet, lock the month, and one close shared with Pulse (see 5.3).                                                                                |
 
 ### 3.1 Not in Ledger (first pass)
 
@@ -50,11 +50,11 @@ once, for every app.
 
 This decides most of the build and is the first open question (section 9).
 
-| Option | What it means | Cost |
-|---|---|---|
-| **A. Sync out** | Ledger owns invoicing, collections, bills and expenses, and pushes the entries to QuickBooks Online or Xero. Reconciliation and close checks run against the synced books. | Smaller build, no accounting trust bar to clear. Two tools for the shop. |
-| **B. Books of record** | Ledger holds a real double entry general ledger, chart of accounts and financial statements. | Much larger: audit trail, period locks, opening balances, accountant access, bank feeds, migration from QuickBooks. |
-| **C. A, then B** | Ship option A. Keep the data model double entry from day one, so B is a later switch and not a rewrite. | Recommended starting point. |
+| Option                 | What it means                                                                                                                                                              | Cost                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **A. Sync out**        | Ledger owns invoicing, collections, bills and expenses, and pushes the entries to QuickBooks Online or Xero. Reconciliation and close checks run against the synced books. | Smaller build, no accounting trust bar to clear. Two tools for the shop.                                            |
+| **B. Books of record** | Ledger holds a real double entry general ledger, chart of accounts and financial statements.                                                                               | Much larger: audit trail, period locks, opening balances, accountant access, bank feeds, migration from QuickBooks. |
+| **C. A, then B**       | Ship option A. Keep the data model double entry from day one, so B is a later switch and not a rewrite.                                                                    | Recommended starting point.                                                                                         |
 
 Under every option, money follows the suite rules: whole cents as `bigint`, unit prices to 4 decimals, dates of work as plain `YYYY-MM-DD`
 (`docs/programs/SPEC.md` conventions, Pulse 4.2).
@@ -63,22 +63,22 @@ Under every option, money follows the suite rules: whole cents as `bigint`, unit
 
 ### 5.1 Flows in
 
-| From | What comes across | Notes |
-|---|---|---|
-| **WMS** 3PL Billing | Approved bill lines per client and period | Becomes a draft invoice. The WMS approve step stays the source of truth for the line amounts. |
-| **Pulse** | Work done and not billed yet per job and client | Ready to bill turns into "Create invoice" instead of a CSV. |
-| **Projects** Programs | Price card lines and runs | Program runs can invoice on a cadence (weekly, monthly). |
-| **CRM** | Account, billing contact, payment terms from the won deal | Uses `core.customers`, so no customer is typed twice. |
-| **Crew** | Approved hours per agency and week | Lets Ledger check a temp agency bill against the hours Crew recorded (see the Crew reference). |
+| From                  | What comes across                                         | Notes                                                                                          |
+| --------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **WMS** 3PL Billing   | Approved bill lines per client and period                 | Becomes a draft invoice. The WMS approve step stays the source of truth for the line amounts.  |
+| **Pulse**             | Work done and not billed yet per job and client           | Ready to bill turns into "Create invoice" instead of a CSV.                                    |
+| **Projects** Programs | Price card lines and runs                                 | Program runs can invoice on a cadence (weekly, monthly).                                       |
+| **CRM**               | Account, billing contact, payment terms from the won deal | Uses `core.customers`, so no customer is typed twice.                                          |
+| **Crew**              | Approved hours per agency and week                        | Lets Ledger check a temp agency bill against the hours Crew recorded (see the Crew reference). |
 
 ### 5.2 Flows out
 
-| To | What goes across |
-|---|---|
-| **Pulse** | Invoice rows replace typed or imported `revenue_entries` of kind `invoice` (billed memo, still never in profit). Vendor bills and expenses tagged to a job or client become `cost_entries` at job, client or company scope (Pulse 4.7). |
-| **CRM** | Balance, oldest open invoice and days past due on the account. A collections board or automation can start from it. |
-| **Projects** | Collections follow ups and close checklist items as tasks with an owner and a due date. |
-| **Portal** | A "Money owed to you" and "Bills due" tile on the launcher home. |
+| To           | What goes across                                                                                                                                                                                                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pulse**    | Invoice rows replace typed or imported `revenue_entries` of kind `invoice` (billed memo, still never in profit). Vendor bills and expenses tagged to a job or client become `cost_entries` at job, client or company scope (Pulse 4.7). |
+| **CRM**      | Balance, oldest open invoice and days past due on the account. A collections board or automation can start from it.                                                                                                                     |
+| **Projects** | Collections follow ups and close checklist items as tasks with an owner and a due date.                                                                                                                                                 |
+| **Portal**   | A "Money owed to you" and "Bills due" tile on the launcher home.                                                                                                                                                                        |
 
 ### 5.3 One month close, not two
 
@@ -99,14 +99,14 @@ numbers sit side by side, and the gap between them is the accrual Ledger books a
 
 Follows the existing pattern from `docs/integration/BLUEPRINT.md` and the Pulse spec. Nothing here is decided.
 
-| Piece | Proposal |
-|---|---|
-| App | `apps/ledger`, package `kitstak-ledger`, own Vercel project, dev port 3700 |
-| Schema | `ledger`. Vendors are a `core` candidate (Crew's temp agencies and WMS suppliers are the same companies) |
-| Entitlement | New module key `ledger` in `packages/entitlements/src/modules.ts`, counts toward the bundle discount |
-| Bridge | `@kitstak/ledger-bridge`: read balances and invoice status for CRM, Pulse and Portal, no HTTP between apps |
-| Integrations | Stripe for card and ACH pay links (the shop's own Stripe account, not KitStak's), a bank feed provider, QuickBooks Online and Xero for option A |
-| Roles | Money roles are sensitive. A floor lead in WMS must never see payables. Reuse the org roles and add `money:read` and `money:write` style permissions as Pulse does |
+| Piece        | Proposal                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App          | `apps/ledger`, package `kitstak-ledger`, own Vercel project, dev port 3700                                                                                         |
+| Schema       | `ledger`. Vendors are a `core` candidate (Crew's temp agencies and WMS suppliers are the same companies)                                                           |
+| Entitlement  | New module key `ledger` in `packages/entitlements/src/modules.ts`, counts toward the bundle discount                                                               |
+| Bridge       | `@kitstak/ledger-bridge`: read balances and invoice status for CRM, Pulse and Portal, no HTTP between apps                                                         |
+| Integrations | Stripe for card and ACH pay links (the shop's own Stripe account, not KitStak's), a bank feed provider, QuickBooks Online and Xero for option A                    |
+| Roles        | Money roles are sensitive. A floor lead in WMS must never see payables. Reuse the org roles and add `money:read` and `money:write` style permissions as Pulse does |
 
 ## 7. Works on its own
 
@@ -156,13 +156,13 @@ the placeholders for real screenshots, and rewrite the docs against the real scr
 **Ledger launched 2026-12-02.** Blocker 1 is done: Ledger is in `PRODUCT_IDS`, `CATALOG.products`, `MODULES`, `ENTITLEMENT_MODULES` and the
 `core.entitlements.module` CHECK, the app reads its entitlement like Pulse, the lock screen links to Portal billing, every sibling lists it in
 the app switcher with a plan badge, and the Portal shows its launcher tile. The deploy order (migrations, grants for the preview orgs, env, Stripe
-prices, redeploy) is in `docs/DEPLOYMENT.md`. Screenshots, `LEDGER_IS_LIVE` and the site docs are tracked with the website.
+prices, redeploy) is in `docs/DEPLOYMENT.md`.
 
 Ledger is live on kitstak.com (launched 2026-12-02). The product page, menus, footer, pricing card,
 calculator, wizard, sign-up links, search data and llms.txt all follow one switch:
 `LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`, now set to `true`.
 
-**Billing in the portal (done, the one blocker).**
+**Billing in the portal (done).**
 
 - Ledger is in `PRODUCT_IDS` and `CATALOG.products` in `packages/billing/src/catalog.ts`. The price
   is $49 each month for the whole team, up to 5 seats, with the same four columns.
@@ -171,19 +171,17 @@ calculator, wizard, sign-up links, search data and llms.txt all follow one switc
 - Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
 - The app lives at `ledger.kitstak.app` (`NEXT_PUBLIC_LEDGER_URL`, local port 3700).
 
-**Screenshots (pending, not a blocker).**
+**Screenshots (done 2026-12-02, Phase 10).**
 
-The owner chose to ship without real screenshots while the app is polished. Every slot in
-`apps/web/src/components/ledger/ledger-shots.ts` still shows its placeholder frame. To add one:
-
-- Fill the slot: `file` (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. The placeholder turns into the picture on its own.
+- Every slot in `apps/web/src/components/ledger/ledger-shots.ts` has its `file`
+  (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
+- Real screens of the running app with the kitstak seed, light theme, 1440 wide at 2x (the expense slot
+  390 wide at 2x), resized to 1600 wide (780 for the expense) and compressed to WebP, each under 90 KB.
+  Retake them the same way when a screen changes.
 
 `apps/web/src/lib/go-live.test.ts` fails if the switch is on while billing cannot sell Ledger, or if
 a slot names a file without its size and alt text, or a file that is missing or 200 KB or more. Its
-"launch state today" test counts the pending screenshots, so lower that count and update this section
-as real files land.
+"launch state today" test counts the pending screenshots, which is now none.
 
 The site docs in `apps/web/content/docs/ledger/` read as a shipped product, with the planned notes gone.
-Check them against the real screens when the screenshots are taken.
+Check them against the real screens when a screen changes.

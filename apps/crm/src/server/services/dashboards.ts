@@ -58,7 +58,9 @@ export const widgetConfigSchema = z
   })
   .catchall(z.unknown())
   // Cap the serialized size so free-form keys cannot bloat a widget row.
-  .refine((config) => JSON.stringify(config).length <= 32_000, { message: 'Widget config must be under 32KB' });
+  .refine((config) => JSON.stringify(config).length <= 32_000, {
+    message: 'Widget config must be under 32KB',
+  });
 
 export const createDashboardSchema = z.object({
   name: z.string().trim().min(1).max(255),

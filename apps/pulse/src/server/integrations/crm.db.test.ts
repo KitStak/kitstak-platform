@@ -22,7 +22,16 @@ async function crmOrg(): Promise<DomainContext | null> {
         order by (o.slug = 'northwind-robotics') desc, o.slug limit 1`,
     );
     const row = found.rows[0];
-    return row ? { orgId: row.id, orgSlug: row.slug, userId: '00000000-0000-4000-8000-000000000001', userName: 'Reader', orgRole: 'owner', actorKind: 'system' } : null;
+    return row
+      ? {
+          orgId: row.id,
+          orgSlug: row.slug,
+          userId: '00000000-0000-4000-8000-000000000001',
+          userName: 'Reader',
+          orgRole: 'owner',
+          actorKind: 'system',
+        }
+      : null;
   } catch {
     return null;
   } finally {
@@ -35,9 +44,20 @@ const ready = ctx !== null && (await crmReady(ctx));
 
 describe('soft fail log line', () => {
   it('names the workspace, the reader and the database message', () => {
-    const wrapped = new Error('Failed query: select 1', { cause: Object.assign(new Error('column d.won does not exist'), { code: '42703' }) });
-    expect(softFailLine('org-1', 'crm.searchDeals', wrapped)).toEqual({ orgId: 'org-1', reader: 'crm.searchDeals', message: 'column d.won does not exist (Failed query: select 1)', code: '42703' });
-    expect(softFailLine(null, 'detect.tableExists', 'boom')).toMatchObject({ orgId: null, message: 'boom', code: null });
+    const wrapped = new Error('Failed query: select 1', {
+      cause: Object.assign(new Error('column d.won does not exist'), { code: '42703' }),
+    });
+    expect(softFailLine('org-1', 'crm.searchDeals', wrapped)).toEqual({
+      orgId: 'org-1',
+      reader: 'crm.searchDeals',
+      message: 'column d.won does not exist (Failed query: select 1)',
+      code: '42703',
+    });
+    expect(softFailLine(null, 'detect.tableExists', 'boom')).toMatchObject({
+      orgId: null,
+      message: 'boom',
+      code: null,
+    });
   });
 });
 

@@ -10,7 +10,10 @@ import { recordAudit } from './audit';
 import type { BillingActor, BillingDb, BillingReadDb, BillingRuntime } from './db';
 
 export async function getCart(db: BillingReadDb, orgId: string): Promise<PlanSelection> {
-  const [row] = await db.select({ cart: billingAccounts.cart }).from(billingAccounts).where(eq(billingAccounts.orgId, orgId));
+  const [row] = await db
+    .select({ cart: billingAccounts.cart })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.orgId, orgId));
   return normalizeSelection(row?.cart);
 }
 

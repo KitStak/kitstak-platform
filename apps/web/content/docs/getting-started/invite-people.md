@@ -25,24 +25,24 @@ The invite then shows under **Pending invitations** with the date it expires.
 
 ### Roles you can invite with
 
-| Role | Uses a seat |
-| --- | --- |
-| **Admin** | Yes |
-| **Member** | Yes |
-| **Viewer** | Yes |
-| **Guest** | No. Guests see only what they are added to. |
+| Role       | Uses a seat                                 |
+| ---------- | ------------------------------------------- |
+| **Admin**  | Yes                                         |
+| **Member** | Yes                                         |
+| **Viewer** | Yes                                         |
+| **Guest**  | No. Guests see only what they are added to. |
 
 To invite someone who only handles billing, use **Billing > Team** instead. See [Billing team and billing details](/docs/getting-started/billing-team-and-details).
 
 ### The seat line
 
-| Your plan | What the line says |
-| --- | --- |
-| Free trial | **No seat limit during your free trial. Seats are counted when you pick a plan.** |
-| Paid plan with open seats | **Uses** the number **of your open seats. Your bill stays the same.** |
-| Paid plan, all seats used, you can pay | **We show the price and ask before we add** the seats. |
-| Paid plan, all seats used, you cannot pay | **An owner or a billing manager can add one.** |
-| Guest role | **A guest is free. This uses no seat.** |
+| Your plan                                 | What the line says                                                                |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| Free trial                                | **No seat limit during your free trial. Seats are counted when you pick a plan.** |
+| Paid plan with open seats                 | **Uses** the number **of your open seats. Your bill stays the same.**             |
+| Paid plan, all seats used, you can pay    | **We show the price and ask before we add** the seats.                            |
+| Paid plan, all seats used, you cannot pay | **An owner or a billing manager can add one.**                                    |
+| Guest role                                | **A guest is free. This uses no seat.**                                           |
 
 ## When every seat is in use
 
@@ -57,26 +57,26 @@ An admin who cannot pay sees who to ask. With Pulse alone, the plan covers up to
 
 ## Messages you may see
 
-| Message | What it means |
-| --- | --- |
-| Enter a valid email address. | Check the address. |
-| Check this address: and an address | One address in the list is not valid. |
-| Invite up to 20 people at a time. | Split the list. |
-| A name **is already on your team.** | That person is already a member. |
-| An address **already has an invite. It is in the list below.** | Look under **Pending invitations**. |
+| Message                                                        | What it means                         |
+| -------------------------------------------------------------- | ------------------------------------- |
+| Enter a valid email address.                                   | Check the address.                    |
+| Check this address: and an address                             | One address in the list is not valid. |
+| Invite up to 20 people at a time.                              | Split the list.                       |
+| A name **is already on your team.**                            | That person is already a member.      |
+| An address **already has an invite. It is in the list below.** | Look under **Pending invitations**.   |
 
 ## How your teammate accepts
 
 Your teammate gets an email from KitStak and selects **Accept invite**. The page reads **Join** your organization **on KitStak** and says who invited them and with what role.
 
-| Their situation | What they do |
-| --- | --- |
-| New to KitStak | Fill in **Full name** (the **Work email** is fixed) and select **Join** your organization. No password is needed. **Set a password** opens a password field for those who want one. |
-| Already has an account | Select **Sign in to accept**, then **Accept invite**. |
-| Signed in with another email | The page says the invite is for another address. Select **Sign out and open the invite**. |
-| Opened a copied link, not the one in the email | Select **Email me a code**, then enter the code sent to the invited address. |
-| The team has no free seat | The page says the organization **has no free seat right now**. Nothing is created and nothing is charged. |
-| The invite expired or was used | **This invite is no longer active.** Ask the sender for a new one. |
+| Their situation                                | What they do                                                                                                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New to KitStak                                 | Fill in **Full name** (the **Work email** is fixed) and select **Join** your organization. No password is needed. **Set a password** opens a password field for those who want one. |
+| Already has an account                         | Select **Sign in to accept**, then **Accept invite**.                                                                                                                               |
+| Signed in with another email                   | The page says the invite is for another address. Select **Sign out and open the invite**.                                                                                           |
+| Opened a copied link, not the one in the email | Select **Email me a code**, then enter the code sent to the invited address.                                                                                                        |
+| The team has no free seat                      | The page says the organization **has no free seat right now**. Nothing is created and nothing is charged.                                                                           |
+| The invite expired or was used                 | **This invite is no longer active.** Ask the sender for a new one.                                                                                                                  |
 
 After joining, the organization becomes their current one and they land on the launcher. Invited people never see the app picker or a price.
 

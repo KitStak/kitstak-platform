@@ -23,7 +23,8 @@ export function quietOf(scope: unknown): QuietHours | null {
   const quiet = scope && typeof scope === 'object' ? (scope as { quiet?: unknown }).quiet : null;
   if (!quiet || typeof quiet !== 'object') return null;
   const { from, to, weekends } = quiet as { from?: unknown; to?: unknown; weekends?: unknown };
-  if (!isClockTime(from) || !isClockTime(to) || from === to) return weekends === true ? { from: '00:00', to: '00:00', weekends: true } : null;
+  if (!isClockTime(from) || !isClockTime(to) || from === to)
+    return weekends === true ? { from: '00:00', to: '00:00', weekends: true } : null;
   return { from, to, weekends: weekends === true };
 }
 
@@ -32,9 +33,18 @@ const minutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Numb
 /** Wall clock parts of `now` in a time zone. Falls back to UTC when the zone is not known. */
 export function clockIn(timezone: string, now: Date = new Date()): { minutes: number; weekday: number } {
   const read = (zone: string) => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(now);
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hour: '2-digit',
+      minute: '2-digit',
+      weekday: 'short',
+      hourCycle: 'h23',
+    }).formatToParts(now);
     const pick = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
-    return { minutes: (Number(pick('hour')) % 24) * 60 + Number(pick('minute')), weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(pick('weekday')) };
+    return {
+      minutes: (Number(pick('hour')) % 24) * 60 + Number(pick('minute')),
+      weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(pick('weekday')),
+    };
   };
   try {
     return read(timezone);
@@ -51,7 +61,9 @@ export function isQuietNow(quiet: QuietHours | null, timezone: string, now: Date
   if (quiet.from === quiet.to) return false;
   const from = minutes(quiet.from);
   const to = minutes(quiet.to);
-  return from < to ? clock.minutes >= from && clock.minutes < to : clock.minutes >= from || clock.minutes < to;
+  return from < to
+    ? clock.minutes >= from && clock.minutes < to
+    : clock.minutes >= from || clock.minutes < to;
 }
 
 /** "6:00 PM" from "18:00". */
@@ -66,7 +78,8 @@ export function clockLabel(clock: string): string {
 /** The quiet hours as a short sentence for the rule card. */
 export function quietSentence(quiet: QuietHours | null): string {
   if (!quiet) return 'No quiet hours';
-  const window = quiet.from === quiet.to ? '' : `Quiet from ${clockLabel(quiet.from)} to ${clockLabel(quiet.to)}`;
+  const window =
+    quiet.from === quiet.to ? '' : `Quiet from ${clockLabel(quiet.from)} to ${clockLabel(quiet.to)}`;
   if (quiet.weekends) return window ? `${window}, and on weekends` : 'Quiet on weekends';
   return window;
 }

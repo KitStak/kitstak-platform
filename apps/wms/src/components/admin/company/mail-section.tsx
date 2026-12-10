@@ -27,7 +27,7 @@ import { RadioCards } from '@/components/ui/radio-cards';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextField } from '@/components/ui/text-field';
 import { toast } from '@/components/ui/toast';
-import { NumberField, SelectField, TextInput } from '../form-controls';
+import { CheckboxField, NumberField, SelectField, TextInput } from '../form-controls';
 
 type V = {
   transport: 'log' | 'smtp';
@@ -39,6 +39,7 @@ type V = {
   clearPassword?: boolean;
   fromAddress: string;
   fromName: string;
+  shipmentEmails: boolean;
   version?: number;
 };
 
@@ -53,6 +54,7 @@ function toForm(m: MailSettingsView): V {
     clearPassword: false,
     fromAddress: m.fromAddress,
     fromName: m.fromName,
+    shipmentEmails: m.shipmentEmails,
     version: m.version,
   };
 }
@@ -317,6 +319,18 @@ function Editor({
             send them to people.
           </Callout>
         )}
+        <FormSection title="Customer emails">
+          <CheckboxField<V>
+            name="shipmentEmails"
+            label="Email the customer when an order ships"
+            disabled={!canEdit}
+            hint={
+              settings.customerSends
+                ? "The email has the carrier and tracking number. It goes to the order's customer email."
+                : 'Customer email is turned off on this server for now, so these emails are held. Shipments show "Held" until it is turned on.'
+            }
+          />
+        </FormSection>
         {canEdit ? (
           <SubmitBar
             submitLabel="Save email delivery"

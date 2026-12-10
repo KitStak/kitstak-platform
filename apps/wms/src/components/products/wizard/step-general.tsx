@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { AlertTriangle, CheckCircle2, ImageIcon, Lock, RotateCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ImageIcon, Lock, RotateCw } from 'lucide-react';
 import { apiFetch, isApiError } from '@/lib/api-client';
 import { useCan } from '@/lib/permissions-client';
 import { CURRENCIES, CURRENCY_LABELS, KIT_TYPES } from '@/lib/grid-defs/products/catalog-options';
@@ -20,6 +20,7 @@ import { FieldLabel, FormField, FormGrid, FormGridFull } from '@/components/ui/f
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
 import { useProductWizard } from './context';
 import { NumF, SelectF, TextF, YesNoF, opts } from './fields';
 
@@ -299,6 +300,61 @@ function ClientField({ onValue }: { readonly onValue: () => void }) {
   );
 }
 
+/** Fields most products and kits never change; they sit under "More options". */
+export const MORE_OPTION_FIELDS = ['currency', 'taxRate', 'fnsku', 'isDigital'] as const;
+
+/**
+ * True when any "More options" field holds something other than its default (USD, no tax,
+ * no FNSKU, not digital), so an edited product opens the section and shows what is set.
+ */
+export function hasMoreOptionValues(values: Readonly<Record<string, unknown>>): boolean {
+  const currency = values.currency;
+  const tax = Number(values.taxRate ?? 0);
+  const fnsku = typeof values.fnsku === 'string' ? values.fnsku.trim() : '';
+  return (
+    (typeof currency === 'string' && currency !== '' && currency !== 'USD') ||
+    (Number.isFinite(tax) && tax !== 0) ||
+    fnsku !== '' ||
+    values.isDigital === true
+  );
+}
+
+/**
+ * Collapsed section for the rarely used fields. The fields stay mounted while closed, so
+ * their defaults still submit. It opens on its own when a value is set or a field has an error.
+ */
+function MoreOptions({ children }: { readonly children: React.ReactNode }) {
+  const form = useFormContext();
+  const [open, setOpen] = React.useState(() =>
+    hasMoreOptionValues(form.getValues() as Record<string, unknown>),
+  );
+  const errors = form.formState.errors as Record<string, unknown>;
+  const invalid = MORE_OPTION_FIELDS.some((f) => Boolean(errors[f]));
+  const shown = open || invalid;
+  const contentId = React.useId();
+  return (
+    <section className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-expanded={shown}
+        aria-controls={contentId}
+        onClick={() => setOpen(!shown)}
+        className="flex w-fit items-center gap-1.5 rounded text-left text-sm font-medium text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30"
+      >
+        <ChevronDown
+          className={cn('h-4 w-4 text-secondary transition-transform', !shown && '-rotate-90')}
+          aria-hidden
+        />
+        More options
+        <span className="text-xs font-normal text-secondary">Currency, tax rate, FNSKU, digital</span>
+      </button>
+      <div id={contentId} hidden={!shown}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function StepGeneral() {
   const { category, mode, clientName, options } = useProductWizard();
   const form = useFormContext();
@@ -323,7 +379,7 @@ export function StepGeneral() {
             <p className="text-xs text-secondary">
               {kitType === 'Kit to Stock'
                 ? 'Assembled ahead of demand through work orders and stocked as its own SKU.'
-                : 'Assembled per order from its components at pick time.'}
+                : 'Assembled per order: its components are allocated, picked and packed for each order.'}
             </p>
           </div>
         </FormGridFull>
@@ -399,37 +455,43 @@ export function StepGeneral() {
       ) : null}
       <LookupField name="productTypeId" label="Product type" type="product_type" />
       <LookupField name="productGroupId" label="Product group" type="product_group" />
-      <SelectF name="currency" label="Currency" options={opts(CURRENCIES, CURRENCY_LABELS)} />
       <NumF name="purchasePrice" label="Purchase price" decimals={2} suffix={currency} unclamped />
       {isPackaging ? null : (
         <NumF name="salesPrice" label="Sales price" decimals={2} suffix={currency} unclamped />
-      )}
-      {isPackaging ? null : (
-        <NumF
-          name="taxRate"
-          label="Tax rate"
-          decimals={2}
-          suffix="%"
-          max={100}
-          rangeText="Tax rate must be 0 to 100%"
-          unclamped
-        />
       )}
       <NumF
         name="minSafetyStock"
         label="Minimum safety stock"
         info="Replenishment and low-stock alerts trigger below this quantity."
       />
-      <TextF
-        name="fnsku"
-        label="FNSKU"
-        maxLength={BARCODE_MAX}
-        placeholder="Amazon fulfillment network SKU"
-      />
       <YesNoF name="isActive" label="Active?" />
-      {isPackaging ? null : (
-        <YesNoF name="isDigital" label="Digital?" info="Digital products are never picked or packed." />
-      )}
+      <FormGridFull>
+        <MoreOptions>
+          <FormGrid columns={2}>
+            <SelectF name="currency" label="Currency" options={opts(CURRENCIES, CURRENCY_LABELS)} />
+            {isPackaging ? null : (
+              <NumF
+                name="taxRate"
+                label="Tax rate"
+                decimals={2}
+                suffix="%"
+                max={100}
+                rangeText="Tax rate must be 0 to 100%"
+                unclamped
+              />
+            )}
+            <TextF
+              name="fnsku"
+              label="FNSKU"
+              maxLength={BARCODE_MAX}
+              placeholder="Amazon fulfillment network SKU"
+            />
+            {isPackaging ? null : (
+              <YesNoF name="isDigital" label="Digital?" info="Digital products are never picked or packed." />
+            )}
+          </FormGrid>
+        </MoreOptions>
+      </FormGridFull>
     </FormGrid>
   );
 }

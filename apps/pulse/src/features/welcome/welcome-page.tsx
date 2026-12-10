@@ -10,11 +10,23 @@ import { WelcomeView } from './welcome-view';
 export async function WelcomePage() {
   const page = await pulsePage(routes.welcome());
   if (page.blocked) return <PageBlocked title="Getting started" role={page.access.role} />;
-  const [state, settings, integrations] = await Promise.all([getOnboardingState(page.ctx), getSettings(page.ctx), page.integrations()]);
-  const connected = [integrations.crm ? 'CRM' : null, integrations.wms ? 'WMS' : null, integrations.projects ? 'Projects' : null].filter((value): value is string => value !== null);
+  const [state, settings, integrations] = await Promise.all([
+    getOnboardingState(page.ctx),
+    getSettings(page.ctx),
+    page.integrations(),
+  ]);
+  const connected = [
+    integrations.crm ? 'CRM' : null,
+    integrations.wms ? 'WMS' : null,
+    integrations.projects ? 'Projects' : null,
+  ].filter((value): value is string => value !== null);
   const firstName = page.context.user.name.trim().split(/\s+/)[0] || 'there';
   return (
-    <Page title="Getting started" subtitle={`Welcome to Pulse, ${firstName}. You are a few minutes from your first profit number.`} width="narrow">
+    <Page
+      title="Getting started"
+      subtitle={`Welcome to Pulse, ${firstName}. You are a few minutes from your first profit number.`}
+      width="narrow"
+    >
       <WelcomeView initial={state} settings={settings} firstName={firstName} connected={connected} />
     </Page>
   );

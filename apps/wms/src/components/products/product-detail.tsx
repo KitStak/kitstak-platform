@@ -328,6 +328,7 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
   const deleteCheck = confirm?.kind === 'delete' ? confirm.check : null;
   const atpTotal = data.atp.reduce((s, a) => s + a.currentAtp, 0);
   const undamagedTotal = data.atp.reduce((s, a) => s + a.undamaged, 0);
+  const buildableTotal = data.atp.reduce((s, a) => s + (a.buildable ?? 0), 0);
 
   // Two availability figures, named apart so they never read as a mismatch:
   // Unallocated = on hand − allocated − damaged (pickable now);
@@ -348,8 +349,22 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
     {
       label: 'ATP',
       value: atpTotal,
-      caption: 'Available to promise',
-      explain: (
+      // A kit shows what its components can still build next to its ATP (F-20).
+      caption: isKit ? `${fmt.quantity(buildableTotal)} buildable from components` : 'Available to promise',
+      explain: isKit ? (
+        p.kitType === 'Kit to Order' ? (
+          <>
+            Whole kits the components cover after their own open orders. Buildable now from free component
+            stock: {fmt.quantity(buildableTotal)}. Per warehouse on the Inventory tab.
+          </>
+        ) : (
+          <>
+            Built kits on hand − open kit order demand = {fmt.quantity(undamagedTotal)} −{' '}
+            {fmt.quantity(data.totals.openSo)}. Free component stock builds {fmt.quantity(buildableTotal)}{' '}
+            more kits. Per warehouse on the Inventory tab.
+          </>
+        )
+      ) : (
         <>
           Undamaged on hand − open order demand = {fmt.quantity(undamagedTotal)} −{' '}
           {fmt.quantity(data.totals.openSo)}. Unlike Unallocated, it also subtracts open orders that are not

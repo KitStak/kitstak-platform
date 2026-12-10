@@ -43,7 +43,10 @@ export function StepDestination({
   const boards = useBoards({ state: 'active' });
   const error = showErrors ? destinationError(destination) : null;
 
-  const workspaceName = useMemo(() => new Map((workspaces.data ?? []).map((ws) => [ws.id, ws.name])), [workspaces.data]);
+  const workspaceName = useMemo(
+    () => new Map((workspaces.data ?? []).map((ws) => [ws.id, ws.name])),
+    [workspaces.data],
+  );
   const boardOptions = useMemo(
     () =>
       (boards.data ?? []).map((board) => ({
@@ -82,7 +85,9 @@ export function StepDestination({
                   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
                     event.preventDefault();
                     onTypeChange(option.type === 'new' ? 'existing' : 'new');
-                    const sibling = (event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])[option.type === 'new' ? 1 : 0];
+                    const sibling = (event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
+                      '[role="radio"]',
+                    ) ?? [])[option.type === 'new' ? 1 : 0];
                     sibling?.focus();
                   }
                 }}
@@ -90,7 +95,9 @@ export function StepDestination({
                 className={cn(
                   'flex items-start gap-3 rounded-lg border p-4 text-left transition-[border-color,background-color,box-shadow] duration-[var(--duration-fast)] ease-out',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-pressed',
-                  selected ? 'border-primary bg-primary-subtle ring-1 ring-primary' : 'border-border-subtle bg-panel hover:border-border-input-hover hover:bg-muted',
+                  selected
+                    ? 'border-primary bg-primary-subtle ring-1 ring-primary'
+                    : 'border-border-subtle bg-panel hover:border-border-input-hover hover:bg-muted',
                 )}
               >
                 <span
@@ -138,7 +145,11 @@ export function StepDestination({
                   invalid={invalid}
                   value={destination.workspaceId}
                   onValueChange={(value) => value && onChange({ ...destination, workspaceId: value })}
-                  options={(workspaces.data ?? []).map((ws) => ({ value: ws.id, label: ws.name, icon: <Briefcase aria-hidden /> }))}
+                  options={(workspaces.data ?? []).map((ws) => ({
+                    value: ws.id,
+                    label: ws.name,
+                    icon: <Briefcase aria-hidden />,
+                  }))}
                   placeholder={workspaces.isError ? "Couldn't load workspaces" : 'Choose a workspace'}
                   searchPlaceholder="Search workspaces"
                   emptyMessage="No workspaces match"
@@ -163,7 +174,9 @@ export function StepDestination({
                     className={cn(
                       'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-sm transition-colors duration-[var(--duration-fast)] ease-out',
                       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-pressed',
-                      selected ? 'border-primary bg-primary-selected font-semibold text-primary-text' : 'border-border-input bg-panel text-fg hover:bg-muted',
+                      selected
+                        ? 'border-primary bg-primary-selected font-semibold text-primary-text'
+                        : 'border-border-input bg-panel text-fg hover:bg-muted',
                     )}
                   >
                     <span aria-hidden className="size-2 rounded-full bg-[var(--lc-bg)]" />
@@ -173,7 +186,8 @@ export function StepDestination({
               })}
             </div>
             <p className="mt-2 text-sm text-fg-muted">
-              {destination.touched ? 'Sets' : 'Picked from your file’s columns. Sets'} the board&apos;s CRM type and the word used for its rows (Lead, Deal…).
+              {destination.touched ? 'Sets' : 'Picked from your file’s columns. Sets'} the board&apos;s CRM
+              type and the word used for its rows (Lead, Deal…).
             </p>
           </fieldset>
         </div>
@@ -184,7 +198,11 @@ export function StepDestination({
               locked ? (
                 <div className="flex h-8 items-center gap-2 rounded-sm border border-border-subtle bg-sunken px-3 text-base text-fg">
                   <LayoutGrid aria-hidden className="size-4 text-icon" />
-                  {boardLoading ? <Skeleton width={120} height={12} /> : <span className="truncate">{boardName}</span>}
+                  {boardLoading ? (
+                    <Skeleton width={120} height={12} />
+                  ) : (
+                    <span className="truncate">{boardName}</span>
+                  )}
                 </div>
               ) : boards.isPending ? (
                 <Skeleton height={32} rounded="sm" />
@@ -193,7 +211,9 @@ export function StepDestination({
                   id={inputId}
                   invalid={invalid}
                   value={destination.boardId}
-                  onValueChange={(value) => value && onChange({ ...destination, boardId: value, groupId: null })}
+                  onValueChange={(value) =>
+                    value && onChange({ ...destination, boardId: value, groupId: null })
+                  }
                   options={boardOptions}
                   placeholder="Choose a board"
                   searchPlaceholder="Search boards"
@@ -213,7 +233,11 @@ export function StepDestination({
                   value={destination.boardId ? (destination.groupId ?? groups[0]?.id ?? '__new__') : null}
                   onValueChange={(value) => value && onChange({ ...destination, groupId: value })}
                   options={[
-                    ...groups.map((group) => ({ value: group.id, label: group.title || 'Untitled group', icon: <Layers aria-hidden /> })),
+                    ...groups.map((group) => ({
+                      value: group.id,
+                      label: group.title || 'Untitled group',
+                      icon: <Layers aria-hidden />,
+                    })),
                     { value: '__new__', label: 'New group…', icon: <Plus aria-hidden /> },
                   ]}
                   placeholder="Choose a board first"
@@ -223,8 +247,13 @@ export function StepDestination({
               )
             }
           </Field>
-          {destination.groupId === '__new__' || (destination.boardId && !boardLoading && groups.length === 0) ? (
-            <Field label="New group name" className="sm:col-span-2" error={error === DESTINATION_ERRORS.group ? error : null}>
+          {destination.groupId === '__new__' ||
+          (destination.boardId && !boardLoading && groups.length === 0) ? (
+            <Field
+              label="New group name"
+              className="sm:col-span-2"
+              error={error === DESTINATION_ERRORS.group ? error : null}
+            >
               {({ inputId, describedBy, invalid }) => (
                 <Input
                   id={inputId}
@@ -233,7 +262,9 @@ export function StepDestination({
                   value={destination.newGroupTitle}
                   placeholder="Imported"
                   maxLength={255}
-                  onChange={(event) => onChange({ ...destination, groupId: '__new__', newGroupTitle: event.target.value })}
+                  onChange={(event) =>
+                    onChange({ ...destination, groupId: '__new__', newGroupTitle: event.target.value })
+                  }
                 />
               )}
             </Field>

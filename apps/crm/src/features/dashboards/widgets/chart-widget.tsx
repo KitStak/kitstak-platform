@@ -32,9 +32,19 @@ interface TooltipPayload {
   readonly payload?: Record<string, unknown>;
 }
 
-function pointTooltip(format: ValueFormat, points: readonly InsightPoint[], colorFor: (point: InsightPoint, index: number) => ReturnType<typeof seriesColor>) {
+function pointTooltip(
+  format: ValueFormat,
+  points: readonly InsightPoint[],
+  colorFor: (point: InsightPoint, index: number) => ReturnType<typeof seriesColor>,
+) {
   const total = points.reduce((sum, point) => sum + point.value, 0);
-  return function PointTooltip({ active, payload }: { active?: boolean; payload?: readonly TooltipPayload[] }): ReactElement | null {
+  return function PointTooltip({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: readonly TooltipPayload[];
+  }): ReactElement | null {
     const key = payload?.[0]?.payload?.key;
     const index = points.findIndex((point) => point.key === key);
     const point = points[index];
@@ -59,7 +69,13 @@ function stackedTooltip(
   stacks: readonly { stack: InsightStack; color: ReturnType<typeof seriesColor> }[],
   hovered: string | null,
 ) {
-  return function StackedTooltip({ active, payload }: { active?: boolean; payload?: readonly TooltipPayload[] }): ReactElement | null {
+  return function StackedTooltip({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: readonly TooltipPayload[];
+  }): ReactElement | null {
     const key = payload?.[0]?.payload?.key;
     const point = points.find((entry) => entry.key === key);
     if (!active || !point) return null;
@@ -76,7 +92,11 @@ function stackedTooltip(
             color: segment.color,
             active: segment.stack.key === hovered,
           })),
-          { label: `Total · ${point.count.toLocaleString('en-US')} items`, value: formatExact(point.value, format), total: true },
+          {
+            label: `Total · ${point.count.toLocaleString('en-US')} items`,
+            value: formatExact(point.value, format),
+            total: true,
+          },
         ]}
       />
     );
@@ -91,21 +111,41 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
   const format = resolveFormat(settings, insight.valueColumn, aggregate);
   const points = insight.series;
   const type = settings.chartType;
-  const colorFor = (point: InsightPoint, index: number) => seriesColor(point.color, index, settings.colorOverrides, point.key);
+  const colorFor = (point: InsightPoint, index: number) =>
+    seriesColor(point.color, index, settings.colorOverrides, point.key);
   const visible = visiblePoints(type, points);
   if (visible.length === 0) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
   // One bar or one slice is a sentence, not a chart. A stacked bar still compares its parts.
   if (visible.length === 1 && type !== 'stacked_bar') {
     const only = visible[0];
-    return <TooFewState title={only ? `${only.label}: ${formatCompact(only.value, format)}` : 'Not enough to chart yet'} description="A chart needs at least two groups." />;
+    return (
+      <TooFewState
+        title={only ? `${only.label}: ${formatCompact(only.value, format)}` : 'Not enough to chart yet'}
+        description="A chart needs at least two groups."
+      />
+    );
   }
   const stacked = type === 'stacked_bar' && insight.stacks.length > 0;
   const legend = stacked
-    ? insight.stacks.map((stack, index) => ({ key: stack.key, label: stack.label, color: seriesColor(stack.color, index, settings.colorOverrides, stack.key) }))
+    ? insight.stacks.map((stack, index) => ({
+        key: stack.key,
+        label: stack.label,
+        color: seriesColor(stack.color, index, settings.colorOverrides, stack.key),
+      }))
     : type === 'pie' || type === 'donut'
-      ? points.map((point, index) => ({ key: point.key, label: point.label, color: colorFor(point, index), detail: formatCompact(point.value, format) }))
+      ? points.map((point, index) => ({
+          key: point.key,
+          label: point.label,
+          color: colorFor(point, index),
+          detail: formatCompact(point.value, format),
+        }))
       : [];
-  const data = points.map((point) => ({ key: point.key, label: point.label, value: point.value, ...(point.stack ?? {}) }));
+  const data = points.map((point) => ({
+    key: point.key,
+    label: point.label,
+    value: point.value,
+    ...(point.stack ?? {}),
+  }));
   const tick = (value: number) => formatCompact(value, format);
   const { width, height } = size;
   const ready = width > 0 && height > 0;
@@ -139,15 +179,35 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
     const common = { width, height, data, margin: { top: 8, right: 8, bottom: 0, left: 0 } };
     const axes = [
       <CartesianGrid key="grid" vertical={false} stroke="var(--border-subtle)" />,
-      <XAxis key="x" dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: 'var(--border-default)' }} interval="preserveStartEnd" minTickGap={12} />,
+      <XAxis
+        key="x"
+        dataKey="label"
+        tick={AXIS_TICK}
+        tickLine={false}
+        axisLine={{ stroke: 'var(--border-default)' }}
+        interval="preserveStartEnd"
+        minTickGap={12}
+      />,
       <YAxis key="y" tick={AXIS_TICK} tickLine={false} axisLine={false} width={48} tickFormatter={tick} />,
-      <ChartTooltip key="tip" content={pointTooltip(format, points, colorFor)} cursor={{ stroke: 'var(--border-strong)' }} />,
+      <ChartTooltip
+        key="tip"
+        content={pointTooltip(format, points, colorFor)}
+        cursor={{ stroke: 'var(--border-strong)' }}
+      />,
     ];
     chart =
       type === 'line' ? (
         <LineChart {...common}>
           {axes}
-          <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2.5} dot={{ r: 3, fill: color }} activeDot={{ r: 5 }} animationDuration={ANIMATION_MS} />
+          <Line
+            type="monotone"
+            dataKey="value"
+            stroke={color}
+            strokeWidth={2.5}
+            dot={{ r: 3, fill: color }}
+            activeDot={{ r: 5 }}
+            animationDuration={ANIMATION_MS}
+          />
         </LineChart>
       ) : (
         <AreaChart {...common}>
@@ -158,22 +218,52 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
             </linearGradient>
           </defs>
           {axes}
-          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2.5} fill={`url(#${gradient})`} animationDuration={ANIMATION_MS} />
+          <Area
+            type="monotone"
+            dataKey="value"
+            stroke={color}
+            strokeWidth={2.5}
+            fill={`url(#${gradient})`}
+            animationDuration={ANIMATION_MS}
+          />
         </AreaChart>
       );
   } else if (ready) {
     const horizontal = type === 'horizontal_bar';
     chart = (
-      <BarChart width={width} height={height} data={data} layout={horizontal ? 'vertical' : 'horizontal'} margin={{ top: showValues ? 18 : 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="22%">
+      <BarChart
+        width={width}
+        height={height}
+        data={data}
+        layout={horizontal ? 'vertical' : 'horizontal'}
+        margin={{ top: showValues ? 18 : 8, right: 8, bottom: 0, left: 0 }}
+        barCategoryGap="22%"
+      >
         <CartesianGrid vertical={horizontal} horizontal={!horizontal} stroke="var(--border-subtle)" />
         {horizontal ? (
           <>
             <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={tick} />
-            <YAxis type="category" dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={false} width={Math.min(120, width * 0.3)} />
+            <YAxis
+              type="category"
+              dataKey="label"
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={false}
+              width={Math.min(120, width * 0.3)}
+            />
           </>
         ) : (
           <>
-            <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: 'var(--border-default)' }} interval={0} angle={points.length > 6 && width < 520 ? -30 : 0} textAnchor={points.length > 6 && width < 520 ? 'end' : 'middle'} height={points.length > 6 && width < 520 ? 48 : 28} />
+            <XAxis
+              dataKey="label"
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={{ stroke: 'var(--border-default)' }}
+              interval={0}
+              angle={points.length > 6 && width < 520 ? -30 : 0}
+              textAnchor={points.length > 6 && width < 520 ? 'end' : 'middle'}
+              height={points.length > 6 && width < 520 ? 48 : 28}
+            />
             <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={48} tickFormatter={tick} />
           </>
         )}
@@ -183,7 +273,10 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
               ? stackedTooltip(
                   format,
                   points,
-                  insight.stacks.map((stack, index) => ({ stack, color: seriesColor(stack.color, index, settings.colorOverrides, stack.key) })),
+                  insight.stacks.map((stack, index) => ({
+                    stack,
+                    color: seriesColor(stack.color, index, settings.colorOverrides, stack.key),
+                  })),
                   hoveredStack,
                 )
               : pointTooltip(format, points, colorFor)
@@ -207,7 +300,22 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
             />
           ))
         ) : (
-          <Bar dataKey="value" radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={56} animationDuration={ANIMATION_MS} label={showValues ? { position: horizontal ? 'right' : 'top', fill: 'var(--text-secondary)', fontSize: 12, formatter: (value: unknown) => (typeof value === 'number' ? tick(value) : '') } : undefined}>
+          <Bar
+            dataKey="value"
+            radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]}
+            maxBarSize={56}
+            animationDuration={ANIMATION_MS}
+            label={
+              showValues
+                ? {
+                    position: horizontal ? 'right' : 'top',
+                    fill: 'var(--text-secondary)',
+                    fontSize: 12,
+                    formatter: (value: unknown) => (typeof value === 'number' ? tick(value) : ''),
+                  }
+                : undefined
+            }
+          >
             {points.map((point, index) => (
               <Cell key={point.key} fill={cssColor(colorFor(point, index))} />
             ))}
@@ -219,7 +327,12 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
   const total = points.reduce((sum, point) => sum + point.value, 0);
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" data-testid="chart-widget" data-chart-type={type}>
-      <div ref={ref} className="relative min-h-0 flex-1" role="img" aria-label={`${type.replace('_', ' ')} chart, ${points.length} categories`}>
+      <div
+        ref={ref}
+        className="relative min-h-0 flex-1"
+        role="img"
+        aria-label={`${type.replace('_', ' ')} chart, ${points.length} categories`}
+      >
         {chart}
         {ready && type === 'donut' ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -228,7 +341,9 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
           </div>
         ) : null}
       </div>
-      {settings.showLegend && legend.length > 0 ? <Legend entries={legend} className="max-h-16 overflow-y-auto" /> : null}
+      {settings.showLegend && legend.length > 0 ? (
+        <Legend entries={legend} className="max-h-16 overflow-y-auto" />
+      ) : null}
     </div>
   );
 }

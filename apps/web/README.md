@@ -16,19 +16,19 @@ Marketing site for the KitStak platform, served at **https://kitstak.com**
 
 ## Pages
 
-| Route          | What it is                                                                                                             |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `/`            | Home                                                                                                                   |
-| `/products`    | All four products, the comparison, and the price calculator (`#pricing`), with a link to `/pricing`                    |
-| `/pricing`     | Prices: the monthly and yearly switch, one card per app, the calculator, "How billing works" and the price questions   |
-| `/wms`, `/crm` | In-depth product pages. Copy lives in `src/components/{wms,crm}/*-content.ts`                                          |
-| `/projects`    | KitStak Projects. Copy in `src/components/projects/projects-content.ts`; lists and counts come from the app (below)    |
-| `/pulse`       | KitStak Pulse. Copy in `src/components/pulse/pulse-content.ts`, visuals in `src/components/pulse/` (see "Pulse" below) |
-| `/get-started` | The "Set up your Stak" wizard (`src/components/wizard`, model in `src/lib/stak.ts`). Its last step opens portal sign-up |
-| `/contact`     | Contact and "talk to the founder" (`?topic=founder\|demo\|projects\|pulse\|sales`). `&product=pulse` on a walkthrough link starts the message with that product (`walkthroughHref`)                                     |
-| `/articles`    | Articles. Copy and the article list live in `src/components/articles/articles-content.ts`. RSS at `/articles/feed.xml`                   |
-| `/customers`   | Customer stories. Team 1 is at `/customers/team-1`, copy in `src/components/customers/team1-content.ts` (facts only, keep the disclosure) |
-| `/security`    | How KitStak protects data. Copy in `src/components/security/security-content.ts`. Name only controls that exist in the code             |
+| Route          | What it is                                                                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | Home                                                                                                                                                                                |
+| `/products`    | All four products, the comparison, and the price calculator (`#pricing`), with a link to `/pricing`                                                                                 |
+| `/pricing`     | Prices: the monthly and yearly switch, one card per app, the calculator, "How billing works" and the price questions                                                                |
+| `/wms`, `/crm` | In-depth product pages. Copy lives in `src/components/{wms,crm}/*-content.ts`                                                                                                       |
+| `/projects`    | KitStak Projects. Copy in `src/components/projects/projects-content.ts`; lists and counts come from the app (below)                                                                 |
+| `/pulse`       | KitStak Pulse. Copy in `src/components/pulse/pulse-content.ts`, visuals in `src/components/pulse/` (see "Pulse" below)                                                              |
+| `/get-started` | The "Set up your Stak" wizard (`src/components/wizard`, model in `src/lib/stak.ts`). Its last step opens portal sign-up                                                             |
+| `/contact`     | Contact and "talk to the founder" (`?topic=founder\|demo\|projects\|pulse\|sales`). `&product=pulse` on a walkthrough link starts the message with that product (`walkthroughHref`) |
+| `/articles`    | Articles. Copy and the article list live in `src/components/articles/articles-content.ts`. RSS at `/articles/feed.xml`                                                              |
+| `/customers`   | Customer stories. Team 1 is at `/customers/team-1`, copy in `src/components/customers/team1-content.ts` (facts only, keep the disclosure)                                           |
+| `/security`    | How KitStak protects data. Copy in `src/components/security/security-content.ts`. Name only controls that exist in the code                                                         |
 
 Every internal link goes through `ROUTES` in `src/components/site-links.ts`; the header menu, the
 mobile drawer and the footer all read `src/components/nav/nav-data.ts`.

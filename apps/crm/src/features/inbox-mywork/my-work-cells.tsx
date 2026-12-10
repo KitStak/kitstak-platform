@@ -50,13 +50,19 @@ export function StatusPillCell({ label, labels, columnTitle, disabled, onChange 
     >
       {/* Shared status pill: tinted background, label colour as text, solid dot. */}
       <span
-        style={vars && label ? { background: vars.subtle, color: pillTextColor(toLabelColor(label.color)) } : undefined}
+        style={
+          vars && label
+            ? { background: vars.subtle, color: pillTextColor(toLabelColor(label.color)) }
+            : undefined
+        }
         className={cn(
           'inline-flex h-[22px] max-w-full items-center gap-1.5 rounded-full px-2 text-xs font-medium',
           vars ? '' : 'text-fg-muted ring-1 ring-border-default ring-inset',
         )}
       >
-        {vars ? <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: vars.bg }} /> : null}
+        {vars ? (
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: vars.bg }} />
+        ) : null}
         <span className="truncate">{label?.name || (disabled ? '' : 'Set')}</span>
       </span>
     </button>

@@ -4,6 +4,7 @@ Owned: `src/lib/**` (except `grid-defs/**`; `domain-types.ts`/`enums.ts` are F1'
 `src/components/ui/**`. Tests: `tests/unit/foundation-f4a/**` (72 tests).
 
 ## F4.1 src/lib
+
 - [x] api-client.ts — `apiFetch`/`apiRequest`, `ApiError{code,message,status,fieldErrors,requestId}`, CSRF (cookie → GET /api/auth/csrf → retry once on 403 CSRF), 401 → `/login?next=`, code `NETWORK` for offline
 - [x] query-client.tsx — `QueryProvider`, `useApiQuery(key, path, {query})` → `{data, meta}`, `useApiMutation({path, method, body, invalidate, successMessage, errorTitle, form})`, `applyServerFieldErrors`
 - [x] use-url-state.ts — `useUrlState(defs)` + `urlParam.*`, `useGridUrlState(gridKey)` (grid grammar via `@/server/query/grid-query`), 250 ms debounced `router.replace`
@@ -18,6 +19,7 @@ Owned: `src/lib/**` (except `grid-defs/**`; `domain-types.ts`/`enums.ts` are F1'
 - [x] use-unsaved-changes.ts (extra) — `useBeforeUnload`, `useNavigationGuard`
 
 ## F4.2 src/components/ui
+
 - [x] overlays: dialog, confirm-dialog, drawer (+unsaved guard), toast (store), toaster, unsaved-changes
 - [x] menus: tooltip (+`DisabledReason`), popover, info-tip, dropdown-menu, dropdown (compat, unchanged)
 - [x] tabs/toggles: tabs (Underline/Page/Segmented/VerticalNav), segmented-control, switch, checkbox (tri-state), yes-no-toggle, radio-cards
@@ -27,6 +29,7 @@ Owned: `src/lib/**` (except `grid-defs/**`; `domain-types.ts`/`enums.ts` are F1'
 - [x] wizard/* — Wizard (linear/free, page/drawer), useWizard, stepper, pills, rail, success, sessionStorage drafts
 
 ## Verification
+
 - [x] `npx tsc --noEmit` — 0 errors (whole repo at time of check)
 - [x] `npx eslint src/lib src/components/ui` — 0 errors (2 informational react-compiler "incompatible-library" warnings for react-virtual / RHF watch)
 - [x] `npx vitest run tests/unit/foundation-f4a` — 72/72 pass, no React warnings

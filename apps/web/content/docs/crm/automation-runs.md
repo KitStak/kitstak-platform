@@ -28,23 +28,23 @@ Each row shows the **Time**, the **Automation** and its **Status**. If nothing r
 
 ## Run statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Success** | Every action completed |
-| **Failed** | An action failed. No action completed, and every change of the run was rolled back |
-| **Skipped** | The run had nothing to do, for example a move that doesn’t apply to subitems |
-| **Pending** | The run is waiting |
-| **Running** | The run is in progress |
+| Status      | Meaning                                                                            |
+| ----------- | ---------------------------------------------------------------------------------- |
+| **Success** | Every action completed                                                             |
+| **Failed**  | An action failed. No action completed, and every change of the run was rolled back |
+| **Skipped** | The run had nothing to do, for example a move that doesn’t apply to subitems       |
+| **Pending** | The run is waiting                                                                 |
+| **Running** | The run is in progress                                                             |
 
 ## Read a run
 
 Select a row to open its details.
 
-| Part | What it shows |
-| --- | --- |
-| **What triggered it** | The trigger event, such as a status change, with **Before** and **After** values |
-| **What it did** | Each action and its result, such as **Changed a status**, **Sent a notification** or **Moved to a group** |
-| **Raw payload** | The stored data of the run |
+| Part                  | What it shows                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| **What triggered it** | The trigger event, such as a status change, with **Before** and **After** values                          |
+| **What it did**       | Each action and its result, such as **Changed a status**, **Sent a notification** or **Moved to a group** |
+| **Raw payload**       | The stored data of the run                                                                                |
 
 Actions read as plain sentences. A label or column that no longer exists shows **Deleted label** or **a deleted column**. If the automation was deleted, the run says **This automation has since been deleted.**
 

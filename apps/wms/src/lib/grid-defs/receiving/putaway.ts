@@ -65,9 +65,16 @@ export interface PutawayTaskRow {
   readonly clientName: string;
   readonly fromLocationId: string;
   readonly fromLocationCode: string;
+  /** Units on hand in the bucket (the product's base unit, e.g. Each). */
   readonly qty: number;
   readonly available: number;
   readonly packType: string;
+  /** Units in one `packType` (1 when the pack is the base unit or not set up on the product). */
+  readonly unitsPerPack: number;
+  /** Whole `packType` packs in the bucket: what the Put away quantity counts (F-19). */
+  readonly packQty: number;
+  /** The product's base unit (e.g. Each). */
+  readonly baseUnit: string;
   readonly lotNumber: string | null;
   readonly expiryDate: string | null;
   readonly lpId: string | null;
@@ -80,6 +87,14 @@ export interface PutawayTaskRow {
   readonly dwellHours: number;
   /** Why the stock can't be moved right now (location locked / count-locked), or null. */
   readonly blockedReason: string | null;
+}
+
+/** Units per pack type in one bucket group of the putaway list (F-19 "waiting" total). */
+export interface PutawayPackGroup {
+  readonly packType: string;
+  readonly unitsPerPack: number;
+  readonly baseUnit: string;
+  readonly units: number;
 }
 
 /** "3 h", "2 d", "< 1 h". */

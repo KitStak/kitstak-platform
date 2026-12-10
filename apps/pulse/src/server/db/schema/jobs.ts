@@ -41,6 +41,8 @@ export const jobs = pulseSchema.table('jobs', {
   wmsShortage: boolean('wms_shortage').notNull().default(false),
   /** True while a `pm_program` link points at this job. The program sync keeps it (0016). */
   programJob: boolean('program_job').notNull().default(false),
+  /** Where the job's revenue comes from: 'pulse' (its own pricing) or 'wms_bill' (the warehouse bill, 0020). */
+  revenueSource: text('revenue_source').notNull().default('pulse'),
   pinnedNote: text('pinned_note'),
   archivedAt: tstz('archived_at'),
   ...stream(),

@@ -33,11 +33,23 @@ export default defineConfig({
     projects: [
       {
         resolve,
-        test: { ...shared, name: 'unit', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'], exclude: [...shared.exclude, 'src/**/*.db.test.ts'] },
+        test: {
+          ...shared,
+          name: 'unit',
+          include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+          exclude: [...shared.exclude, 'src/**/*.db.test.ts'],
+        },
       },
       {
         resolve,
-        test: { ...shared, name: 'db', include: ['src/**/*.db.test.ts'], fileParallelism: false, testTimeout: 30_000, hookTimeout: 60_000 },
+        test: {
+          ...shared,
+          name: 'db',
+          include: ['src/**/*.db.test.ts'],
+          fileParallelism: false,
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+        },
       },
     ],
   },

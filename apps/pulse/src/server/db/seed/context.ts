@@ -25,7 +25,10 @@ import { parseOrgRole } from '@/lib/permissions';
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- generic over any seed function shape
 export function asSeed<F extends (...args: any[]) => unknown>(fn: F): F {
-  return ((...args: unknown[]) => asSystem('demo seed (builds one workspace across schemas)', () => (fn as (...inner: unknown[]) => unknown)(...args))) as unknown as F;
+  return ((...args: unknown[]) =>
+    asSystem('demo seed (builds one workspace across schemas)', () =>
+      (fn as (...inner: unknown[]) => unknown)(...args),
+    )) as unknown as F;
 }
 
 export const orgBySlug = asSeed(async function orgBySlug(slug: string) {
@@ -49,15 +52,23 @@ export const orgMembers = asSeed(async function orgMembers(orgId: string) {
 });
 
 /** The first owner of an org, else its first admin, else any member: the person a seed acts as. */
-export const defaultSeedEmail = asSeed(async function defaultSeedEmail(orgId: string): Promise<string | null> {
+export const defaultSeedEmail = asSeed(async function defaultSeedEmail(
+  orgId: string,
+): Promise<string | null> {
   const members = await orgMembers(orgId);
   const order: Readonly<Record<string, number>> = { owner: 0, admin: 1, member: 2 };
   const rank = (role: string): number => order[parseOrgRole(role) ?? 'guest'] ?? 3;
-  return [...members].sort((a, b) => rank(a.role) - rank(b.role) || a.email.localeCompare(b.email))[0]?.email ?? null;
+  return (
+    [...members].sort((a, b) => rank(a.role) - rank(b.role) || a.email.localeCompare(b.email))[0]?.email ??
+    null
+  );
 });
 
 /** Acts as `email` in `orgSlug`. Throws when the org, the user or the membership is missing. */
-export const seedContext = asSeed(async function seedContext(orgSlug: string, email?: string | null): Promise<DomainContext> {
+export const seedContext = asSeed(async function seedContext(
+  orgSlug: string,
+  email?: string | null,
+): Promise<DomainContext> {
   const org = await orgBySlug(orgSlug);
   if (!org) throw new Error(`Seed: org ${orgSlug} not found. Run the platform seeds first.`);
   const who = email ?? (await defaultSeedEmail(org.id));
@@ -70,7 +81,14 @@ export const seedContext = asSeed(async function seedContext(orgSlug: string, em
     .where(and(eq(member.organizationId, org.id), eq(member.userId, actor.id)));
   const orgRole = parseOrgRole(membership?.role);
   if (!orgRole) throw new Error(`Seed: ${who} is not a member of ${orgSlug}.`);
-  return { orgId: org.id, orgSlug: org.slug, userId: actor.id, userName: actor.name, orgRole, actorKind: 'user' };
+  return {
+    orgId: org.id,
+    orgSlug: org.slug,
+    userId: actor.id,
+    userName: actor.name,
+    orgRole,
+    actorKind: 'user',
+  };
 });
 
 /**
@@ -82,7 +100,10 @@ export const ensurePulseOwner = asSeed(async function ensurePulseOwner(ctx: Doma
   await db
     .insert(memberRoles)
     .values({ orgId: ctx.orgId, userId: ctx.userId, role: 'owner', seesMoney: true, updatedBy: ctx.userId })
-    .onConflictDoUpdate({ target: [memberRoles.orgId, memberRoles.userId], set: { role: 'owner', seesMoney: true, updatedAt: new Date() } });
+    .onConflictDoUpdate({
+      target: [memberRoles.orgId, memberRoles.userId],
+      set: { role: 'owner', seesMoney: true, updatedAt: new Date() },
+    });
 });
 
 /** A demo sign in a seed makes sure exists. Local demo data only: never point a seed at production. */
@@ -98,16 +119,31 @@ export interface DemoLogin {
  * account and the org membership when they are missing. An existing user keeps their password
  * and their membership role, so the WMS and Projects seeds (which make the same people) win.
  */
-export const ensureDemoLogin = asSeed(async function ensureDemoLogin(orgId: string, login: DemoLogin): Promise<string> {
+export const ensureDemoLogin = asSeed(async function ensureDemoLogin(
+  orgId: string,
+  login: DemoLogin,
+): Promise<string> {
   const email = login.email.trim().toLowerCase();
   let found = await userByEmail(email);
   if (!found) {
     [found] = await db.insert(user).values({ name: login.name, email, emailVerified: true }).returning();
-    await db.insert(account).values({ accountId: found!.id, providerId: 'credential', userId: found!.id, password: await hashPassword(login.password), updatedAt: new Date() });
+    await db.insert(account).values({
+      accountId: found!.id,
+      providerId: 'credential',
+      userId: found!.id,
+      password: await hashPassword(login.password),
+      updatedAt: new Date(),
+    });
   }
   const userId = found!.id;
-  const [membership] = await db.select({ id: member.id }).from(member).where(and(eq(member.organizationId, orgId), eq(member.userId, userId)));
-  if (!membership) await db.insert(member).values({ organizationId: orgId, userId, role: login.orgRole, createdAt: new Date() });
+  const [membership] = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.organizationId, orgId), eq(member.userId, userId)));
+  if (!membership)
+    await db
+      .insert(member)
+      .values({ organizationId: orgId, userId, role: login.orgRole, createdAt: new Date() });
   return userId;
 });
 
@@ -145,6 +181,7 @@ const WIPE_ORDER = [
   'time_punches',
   'material_usage',
   'cost_entries',
+  'recurring_costs',
   'revenue_entries',
   'vas_entries',
   'standards',
@@ -164,15 +201,24 @@ const WIPE_ORDER = [
  * Removes the org's Pulse rows in one transaction under `pulse.allow_purge`, so closed months do
  * not block it. Seeds are idempotent: wipe, then rebuild through the domain layer.
  */
-export const wipeOrg = asSeed(async function wipeOrg(orgId: string, options: { roles?: boolean } = {}): Promise<void> {
+export const wipeOrg = asSeed(async function wipeOrg(
+  orgId: string,
+  options: { roles?: boolean } = {},
+): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql`SET LOCAL pulse.allow_purge = 'on'`);
-    for (const table of WIPE_ORDER) await tx.execute(sql`DELETE FROM pulse.${sql.raw(table)} WHERE org_id = ${orgId}`);
+    for (const table of WIPE_ORDER)
+      await tx.execute(sql`DELETE FROM pulse.${sql.raw(table)} WHERE org_id = ${orgId}`);
     if (options.roles) await tx.execute(sql`DELETE FROM pulse.member_roles WHERE org_id = ${orgId}`);
     // Links to the jobs just removed (a program's bills_to and related edges), so the Pulse seed
     // runs again on its own without "already bills to another job".
-    const links = await tx.execute<{ ok: boolean }>(sql`SELECT to_regclass('core.record_links') IS NOT NULL AS ok`);
-    if (links.rows[0]?.ok) await tx.execute(sql`DELETE FROM core.record_links WHERE org_id = ${orgId}::uuid AND (from_type = 'pulse_job' OR to_type = 'pulse_job')`);
+    const links = await tx.execute<{ ok: boolean }>(
+      sql`SELECT to_regclass('core.record_links') IS NOT NULL AS ok`,
+    );
+    if (links.rows[0]?.ok)
+      await tx.execute(
+        sql`DELETE FROM core.record_links WHERE org_id = ${orgId}::uuid AND (from_type = 'pulse_job' OR to_type = 'pulse_job')`,
+      );
   });
 });
 

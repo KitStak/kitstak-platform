@@ -14,7 +14,9 @@ import { NavRow } from './nav-row';
 /** Link for a favorite: boards / dashboards open directly; folders open their workspace filtered to them. */
 export function favoriteHref(orgSlug: string, favorite: FavoriteDto): string | null {
   if (favorite.entityType === 'folder') {
-    return favorite.workspaceId ? `${routes.workspace(orgSlug, favorite.workspaceId)}?folder=${favorite.entityId}` : null;
+    return favorite.workspaceId
+      ? `${routes.workspace(orgSlug, favorite.workspaceId)}?folder=${favorite.entityId}`
+      : null;
   }
   return entityHref(orgSlug, favorite.entityType, favorite.entityId);
 }
@@ -36,21 +38,26 @@ export function FavoritesSection({ collapsible = true }: { readonly collapsible?
   return (
     <section aria-label="Favorites" className="flex flex-col gap-px">
       {collapsible ? (
-      <button
-        type="button"
-        id="sidebar-favorites"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-8 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-      >
-        <ChevronRight
-          aria-hidden
-          className={cn('size-3.5 transition-transform duration-[var(--duration-fast)]', open && 'rotate-90')}
-        />
-        <Star aria-hidden className="size-3.5" />
-        <span className="flex-1 text-left">Favorites</span>
-        {items.length > 0 ? <span className="text-xs text-fg-muted tabular-nums">{items.length}</span> : null}
-      </button>
+        <button
+          type="button"
+          id="sidebar-favorites"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex h-8 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'size-3.5 transition-transform duration-[var(--duration-fast)]',
+              open && 'rotate-90',
+            )}
+          />
+          <Star aria-hidden className="size-3.5" />
+          <span className="flex-1 text-left">Favorites</span>
+          {items.length > 0 ? (
+            <span className="text-xs text-fg-muted tabular-nums">{items.length}</span>
+          ) : null}
+        </button>
       ) : null}
       {open ? (
         favorites.isPending ? (

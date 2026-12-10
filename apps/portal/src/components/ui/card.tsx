@@ -7,7 +7,9 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 
 /** The portal's panel surface: one border, one radius, one shadow. */
 export function Card({ as: Tag = 'section', className, ...props }: CardProps) {
-  return <Tag className={cn('rounded-xl border border-border-default bg-panel shadow-xs', className)} {...props} />;
+  return (
+    <Tag className={cn('rounded-xl border border-border-default bg-panel shadow-xs', className)} {...props} />
+  );
 }
 
 /** Small caps label used above card values and section lists. */
@@ -23,7 +25,10 @@ export function Eyebrow({
   readonly as?: 'h2' | 'h3' | 'p' | 'span';
 }) {
   return (
-    <Tag id={id} className={cn('text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase', className)}>
+    <Tag
+      id={id}
+      className={cn('text-2xs font-semibold tracking-[0.08em] text-fg-muted uppercase', className)}
+    >
       {children}
     </Tag>
   );

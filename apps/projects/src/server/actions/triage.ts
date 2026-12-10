@@ -1,6 +1,13 @@
 'use server';
 import { z } from 'zod';
-import { acceptTriageItem, createTriageItem, declineTriageItem, mergeTriageItem, reopenTriageItem, snoozeTriageItem } from '@/server/domain';
+import {
+  acceptTriageItem,
+  createTriageItem,
+  declineTriageItem,
+  mergeTriageItem,
+  reopenTriageItem,
+  snoozeTriageItem,
+} from '@/server/domain';
 import { runAction } from './_action';
 import { integrationTargetType, isoDate, nullableDate, priority, uuid } from './schemas';
 
@@ -11,7 +18,10 @@ const createSchema = z.object({
   priority: priority.optional(),
   requesterName: z.string().trim().max(120).nullable().optional(),
   requesterEmail: z.string().trim().max(200).nullable().optional(),
-  link: z.object({ targetType: integrationTargetType, targetId: z.string().min(1).max(200) }).nullable().optional(),
+  link: z
+    .object({ targetType: integrationTargetType, targetId: z.string().min(1).max(200) })
+    .nullable()
+    .optional(),
 });
 export async function createTriageItemAction(input: z.input<typeof createSchema>) {
   return runAction(createSchema, input, (data, ctx) => createTriageItem(ctx, { ...data, source: 'manual' }));

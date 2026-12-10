@@ -22,15 +22,15 @@ Most teams start with one margin goal for the whole company.
 4. Under **When the goal counts**, pick **Every month** or one month only. A goal for one month wins over the every month goal for that month.
 5. Select **Create goal**.
 
-| Measure | What it is | Better when |
-| --- | --- | --- |
-| **Margin** | Profit as a share of revenue, after all costs. | Higher |
-| **Profit** | Revenue less every cost, added up over the month. | Higher |
-| **Revenue** | What the work earned, added up over the month. | Higher |
-| **Units per person per hour** | Good units divided by labor hours. Not for extra services. | Higher |
-| **Labor as a share of revenue** | Labor cost divided by revenue. | Lower |
-| **Cost per unit** | All cost divided by good units. Not for extra services. | Lower |
-| **Paid time spent on jobs** | Hours logged on jobs divided by paid hours. Company and sites only. | Higher |
+| Measure                         | What it is                                                          | Better when |
+| ------------------------------- | ------------------------------------------------------------------- | ----------- |
+| **Margin**                      | Profit as a share of revenue, after all costs.                      | Higher      |
+| **Profit**                      | Revenue less every cost, added up over the month.                   | Higher      |
+| **Revenue**                     | What the work earned, added up over the month.                      | Higher      |
+| **Units per person per hour**   | Good units divided by labor hours. Not for extra services.          | Higher      |
+| **Labor as a share of revenue** | Labor cost divided by revenue.                                      | Lower       |
+| **Cost per unit**               | All cost divided by good units. Not for extra services.             | Lower       |
+| **Paid time spent on jobs**     | Hours logged on jobs divided by paid hours. Company and sites only. | Higher      |
 
 ## Read the board
 
@@ -38,11 +38,11 @@ The top of the page, **This month at a glance**, says which work day of the mont
 
 Each goal shows its status, the actual next to the goal, and a trend over the last 6 months.
 
-| Status | When |
-| --- | --- |
-| **On pace** | At or past the goal. |
-| **Close** | Within 10 percent of the line. |
-| **Behind** | More than 10 percent short. |
+| Status             | When                                                     |
+| ------------------ | -------------------------------------------------------- |
+| **On pace**        | At or past the goal.                                     |
+| **Close**          | Within 10 percent of the line.                           |
+| **Behind**         | More than 10 percent short.                              |
 | **No numbers yet** | Nothing logged for it yet, or the month has not started. |
 
 ## Money goals are checked against the pace

@@ -3,15 +3,7 @@ import type { ReactNode } from 'react';
 import '../crm.css';
 import Link from 'next/link';
 import { Building2, Copy, ExternalLink, Globe, Mail, NotebookPen, Phone } from 'lucide-react';
-import {
-  AvatarGroup,
-  Button,
-  IconButton,
-  Tooltip,
-  buttonVariants,
-  cn,
-  toast,
-} from '@/components/ui';
+import { AvatarGroup, Button, IconButton, Tooltip, buttonVariants, cn, toast } from '@/components/ui';
 import { routes } from '@/features/shell/routes';
 import type { Record360Dto } from '@/server/services/crm-contracts';
 import { SoftLabel } from '../components/crm-ui';
@@ -56,7 +48,12 @@ function QuickAction({
           <span className="truncate">{value}</span>
         </a>
       </Tooltip>
-      <IconButton size="xs" label={`Copy ${copyLabel.toLowerCase()}`} icon={<Copy aria-hidden />} onClick={() => void copy(value, copyLabel)} />
+      <IconButton
+        size="xs"
+        label={`Copy ${copyLabel.toLowerCase()}`}
+        icon={<Copy aria-hidden />}
+        onClick={() => void copy(value, copyLabel)}
+      />
     </div>
   );
 }
@@ -127,15 +124,27 @@ export function RecordHeader({
                     </Link>
                   </>
                 ) : null}
-                {record.kind === 'accounts' && subtitle.length > 0 ? <span className="truncate">{subtitle.join(' · ')}</span> : null}
+                {record.kind === 'accounts' && subtitle.length > 0 ? (
+                  <span className="truncate">{subtitle.join(' · ')}</span>
+                ) : null}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {record.owners.length > 0 ? (
-              <span className="mr-1 flex min-w-0 items-center gap-2 text-sm text-fg-secondary" data-testid="crm-record-owner">
+              <span
+                className="mr-1 flex min-w-0 items-center gap-2 text-sm text-fg-secondary"
+                data-testid="crm-record-owner"
+              >
                 <span>Owner</span>
-                <AvatarGroup people={record.owners.map((owner) => ({ id: owner.id, name: owner.name, src: owner.image }))} size="sm" />
+                <AvatarGroup
+                  people={record.owners.map((owner) => ({
+                    id: owner.id,
+                    name: owner.name,
+                    src: owner.image,
+                  }))}
+                  size="sm"
+                />
                 {record.owners.length === 1 && record.owners[0] ? (
                   <span className="max-w-32 truncate font-medium text-fg" title={record.owners[0].name}>
                     {record.owners[0].name}
@@ -166,19 +175,41 @@ export function RecordHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {record.kind === 'contacts' && record.email ? (
-            <QuickAction icon={<Mail />} label="Send email" value={record.email} href={`mailto:${record.email}`} copyLabel="Email" testId="crm-email-action" />
+            <QuickAction
+              icon={<Mail />}
+              label="Send email"
+              value={record.email}
+              href={`mailto:${record.email}`}
+              copyLabel="Email"
+              testId="crm-email-action"
+            />
           ) : null}
           {record.kind === 'contacts' && record.phone ? (
-            <QuickAction icon={<Phone />} label="Call" value={record.phone} href={`tel:${record.phone.replace(/[^\d+]/g, '')}`} copyLabel="Phone" />
+            <QuickAction
+              icon={<Phone />}
+              label="Call"
+              value={record.phone}
+              href={`tel:${record.phone.replace(/[^\d+]/g, '')}`}
+              copyLabel="Phone"
+            />
           ) : null}
           {record.kind === 'accounts' && record.website && /^https?:\/\//i.test(record.website) ? (
-            <QuickAction icon={<Globe />} label="Open website" value={record.domain ?? record.website} href={record.website} copyLabel="Website" external />
+            <QuickAction
+              icon={<Globe />}
+              label="Open website"
+              value={record.domain ?? record.website}
+              href={record.website}
+              copyLabel="Website"
+              external
+            />
           ) : null}
           {record.tags.map((tag) => (
             <SoftLabel key={`${tag.id}-${tag.name}`} label={tag} />
           ))}
           <span className="ml-auto text-xs text-fg-muted">
-            {record.kind === 'contacts' && record.lastContacted ? `Last contacted: ${relativeDay(record.lastContacted)} · ` : ''}
+            {record.kind === 'contacts' && record.lastContacted
+              ? `Last contacted: ${relativeDay(record.lastContacted)} · `
+              : ''}
             Updated: {relativeDay(record.updatedAt.slice(0, 10))}
           </span>
         </div>

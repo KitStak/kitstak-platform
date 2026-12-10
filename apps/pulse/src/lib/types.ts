@@ -81,6 +81,7 @@ import type {
   PlanOrigin,
   PricingModelValue,
   ProfitGroup,
+  RevenueSourceValue,
   PulseStatus,
   SavedViewPage,
   SharedCostRuleValue,
@@ -139,7 +140,6 @@ export interface SettingsDTO {
   readonly wmsSyncBilling: boolean;
   /** "Let warehouse contract rates set job prices" (Connected apps). On by default. */
   readonly wmsContractPrices: boolean;
-  readonly wmsBillingOpsInProfit: readonly string[];
   readonly crmSuggestJobs: boolean;
   readonly projectsTimeImport: boolean;
   readonly recalcStartedAt: string | null;
@@ -340,6 +340,8 @@ export interface JobDTO {
   readonly kind: JobKindValue;
   readonly status: JobStatusValue;
   readonly pricingModel: PricingModelValue;
+  /** Where the job's revenue comes from (SPEC 4.8): its own price, or the warehouse bill of its warehouse client. */
+  readonly revenueSource: RevenueSourceValue;
   readonly unitLabel: string;
   readonly plannedUnits: DecimalString;
   readonly unitPrice: DecimalString | null;
@@ -557,6 +559,8 @@ export interface JobDetailDTO extends JobListItemDTO {
    * setting, then the workspace default. The same order the cost stamp uses.
    */
   readonly inheritedPartsOwner?: PartsOwnerValue;
+  /** The client is a warehouse client (it has a WMS client id), so the job may earn from its warehouse bill. */
+  readonly warehouseClient?: boolean;
 }
 
 interface StreamRowBase {
@@ -685,7 +689,11 @@ export interface RevenueEntryDTO extends StreamRowBase {
   readonly serviceLabel: string | null;
   readonly approved: boolean;
   /** Set on a fee or adjustment copied from a Projects program ledger. Read only in Pulse. */
-  readonly fromProgram?: { readonly key: string | null; readonly message: string; readonly path: string | null } | null;
+  readonly fromProgram?: {
+    readonly key: string | null;
+    readonly message: string;
+    readonly path: string | null;
+  } | null;
 }
 
 export interface VasEntryDTO extends StreamRowBase {
@@ -735,6 +743,11 @@ export interface LogGridRowDTO {
   readonly tasks: readonly LogGridTaskDTO[];
   /** The task of this job's latest tagged line on or before this day: the default for a new line. */
   readonly lastTaskId: string | null;
+  /**
+   * Where this job's units come from when they cannot be typed ("Units for this job come from builds
+   * in Projects."), null when units are typed here (F-27). Optional for older payloads.
+   */
+  readonly unitsFrom?: string | null;
 }
 
 /** A Projects task a Log work line can be tagged with. */
@@ -774,7 +787,27 @@ export interface LogGridDTO {
   /** This reader may change the day (role, 7 day window, day not marked complete). */
   readonly canEdit: boolean;
   readonly lockedReason: string | null;
-  readonly totals: { readonly unitsGood: DecimalString; readonly hours: DecimalString; readonly indirectHours: DecimalString; readonly paidHours: DecimalString };
+  readonly totals: {
+    readonly unitsGood: DecimalString;
+    readonly hours: DecimalString;
+    readonly indirectHours: DecimalString;
+    readonly paidHours: DecimalString;
+  };
+  /**
+   * Labor hours the KitStak Crew time clock saw per job and class on this day (docs/crew/SPEC.md 8.2):
+   * a suggestion only, written when the supervisor saves the line. Empty when Crew is not here.
+   */
+  readonly crewHours?: readonly LogCrewHoursDTO[];
+}
+
+/** One Crew suggestion on the Log grid: "Crew: 46.50 labor hours, 6 people". */
+export interface LogCrewHoursDTO {
+  readonly jobId: string;
+  readonly laborClassId: string | null;
+  readonly laborHours: DecimalString;
+  readonly people: number;
+  /** People still clocked in on the job, so the hours keep growing today. */
+  readonly stillWorking: number;
 }
 
 /** Result of saving one grid row: the fresh row and the job numbers people watch while typing. */
@@ -811,7 +844,12 @@ export interface ProfitRowDTO {
   readonly profitPerUnitCents: MoneyCents;
   readonly jobCount: number;
   /** The same numbers for the period right before, when asked for. */
-  readonly prior: { readonly revenueCents: MoneyCents; readonly profitCents: MoneyCents; readonly marginBp: number | null; readonly unitsGood: DecimalString } | null;
+  readonly prior: {
+    readonly revenueCents: MoneyCents;
+    readonly profitCents: MoneyCents;
+    readonly marginBp: number | null;
+    readonly unitsGood: DecimalString;
+  } | null;
   /** Profit per bucket for the sparkline (null entries when money is hidden use units). */
   readonly trend: readonly number[] | null;
   /** A job in the group has units with no hours or hours with no rate. */
@@ -903,6 +941,122 @@ export interface CompanyBridgeDTO {
   readonly moneyHidden: boolean;
 }
 
+/* ---------------------------------------------------------------- overhead (docs/integration/OVERHEAD.md) */
+
+/** Where company cost rows came from: typed in, imported from a file, made by a repeating cost, sent by Ledger, or another app. */
+export type OverheadSourceKind = 'typed' | 'imported' | 'repeating' | 'ledger' | 'other';
+export type OverheadSourceCounts = Readonly<Record<OverheadSourceKind, number>>;
+
+/** One category in one month: company costs and how many rows they came from. */
+export interface OverheadCellDTO {
+  readonly cents: MoneyCents;
+  readonly rows: number;
+}
+
+/** One calendar month of the Overhead page. */
+export interface OverheadMonthDTO {
+  /** First day of the month, `YYYY-MM-01`. */
+  readonly month: string;
+  readonly from: string;
+  readonly to: string;
+  /** True for the month today is in (not over yet). */
+  readonly isCurrent: boolean;
+  /** True when the month is closed. */
+  readonly locked: boolean;
+  /** One cell per company category. Company costs typed under another kind (supplies, freight) count in `other`. */
+  readonly cells: Readonly<Record<CompanyCostCategoryKey, OverheadCellDTO>>;
+  /** Every company cost dated in the month. */
+  readonly totalCents: MoneyCents;
+  /** Rows by where they came from. */
+  readonly sources: OverheadSourceCounts;
+  /** The whole month on the rule of `getCompanyBridge`: true when the month's company costs are above zero. */
+  readonly hasCompanyCosts: boolean;
+  readonly companyCostCents: MoneyCents;
+  /** Overhead the hourly rates covered on the days of the month. */
+  readonly overheadAbsorbedCents: MoneyCents;
+  /** "Overhead your hourly rate did not cover": company costs less what the rates covered. Null when the month has no company costs. */
+  readonly overheadGapCents: MoneyCents;
+  readonly directHours: DecimalString;
+  readonly indirectHours: DecimalString;
+  readonly indirectCents: MoneyCents;
+}
+
+export interface OverheadCategoryDTO {
+  readonly category: CompanyCostCategoryKey;
+  /** All months on the page. */
+  readonly totalCents: MoneyCents;
+  /** The average of the last 3 full months (rounded to the cent). */
+  readonly averageCents: MoneyCents;
+  /** Rows by where they came from, all months on the page. */
+  readonly sources: OverheadSourceCounts;
+}
+
+/** A month and category with a cost typed in Pulse and one sent by Ledger: the same bill may count twice. */
+export interface OverheadDuplicateDTO {
+  readonly month: string;
+  readonly category: CompanyCostCategoryKey;
+  readonly typedCents: MoneyCents;
+  readonly ledgerCents: MoneyCents;
+  readonly typedRows: number;
+  readonly ledgerRows: number;
+}
+
+/** A repeating company cost (`pulse.recurring_costs`). */
+export interface RecurringCostDTO {
+  readonly id: string;
+  readonly siteId: string | null;
+  readonly category: CompanyCostCategoryKey;
+  readonly amountCents: MoneyCents;
+  readonly vendor: string | null;
+  readonly note: string | null;
+  /** 1 to 28, or null for the last day of the month. */
+  readonly dayOfMonth: number | null;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+  readonly active: boolean;
+  readonly version: number;
+  /** The latest month it made a cost for (`YYYY-MM-01`), or null. */
+  readonly lastMadeMonth: string | null;
+  /** The next day it makes a cost; null when paused or ended. A day before today means "on the next check". */
+  readonly nextRunDate: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly moneyHidden: boolean;
+}
+
+export interface OverheadDTO {
+  readonly today: string;
+  /** This month first, then the 12 full months before it (newest first). */
+  readonly months: readonly OverheadMonthDTO[];
+  /** The full months the average uses, newest first. */
+  readonly averageMonths: readonly string[];
+  /** One row per company category, in `COMPANY_COST_CATEGORIES` order. */
+  readonly categories: readonly OverheadCategoryDTO[];
+  readonly totalCents: MoneyCents;
+  readonly averageCents: MoneyCents;
+  /** True when any company cost is dated in the months on the page. */
+  readonly hasCompanyCosts: boolean;
+  readonly overheadPerHour: {
+    /** Overhead per hour in today's rate of the default labor class, or the workspace default. Null when no rate is set. */
+    readonly currentCents: MoneyCents;
+    readonly className: string | null;
+    readonly source: 'class' | 'default' | 'none';
+    /** `suggestOverheadPerHour` over the last 3 full months. Null without company costs or direct hours. */
+    readonly suggestedCents: MoneyCents;
+    readonly basisCompanyCostCents: MoneyCents;
+    readonly basisDirectHours: DecimalString;
+  };
+  readonly duplicates: readonly OverheadDuplicateDTO[];
+  /** KitStak Ledger is connected: its recurring bills make the repeating costs, and Pulse makes none. */
+  readonly ledgerConnected: boolean;
+  readonly recurring: readonly RecurringCostDTO[];
+  readonly moneyHidden: boolean;
+}
+
+/** The company cost categories (`COMPANY_COST_CATEGORIES` in constants.ts). */
+export type CompanyCostCategoryKey =
+  'rent' | 'utilities' | 'equipment' | 'salaried_staff' | 'insurance' | 'other';
+
 export interface TrendPointDTO {
   readonly bucket: string;
   readonly revenueCents: MoneyCents;
@@ -923,13 +1077,27 @@ export interface SummaryDTO {
   readonly headsUp: number;
   readonly onTrack: number;
   readonly noData: number;
+  /** Program jobs (they live under Programs, not in the counts above) losing money and at risk. */
+  readonly programsLosing: number;
+  readonly programsAtRisk: number;
   readonly total: ProfitRowDTO;
   readonly prior: ProfitRowDTO | null;
   readonly bridge: CompanyBridgeDTO;
-  readonly entryProgress: { readonly activeJobs: number; readonly loggedToday: number; readonly date: string; readonly daysReviewedThisWeek: number; readonly workDaysThisWeek: number };
+  readonly entryProgress: {
+    readonly activeJobs: number;
+    readonly loggedToday: number;
+    readonly date: string;
+    readonly daysReviewedThisWeek: number;
+    readonly workDaysThisWeek: number;
+  };
   readonly notBilledYetCents: MoneyCents;
   readonly openAlerts: number;
-  readonly thingsToFix: { readonly needsRate: number; readonly noPrice: number; readonly unitsNoHours: number; readonly serviceNoPrice: number };
+  readonly thingsToFix: {
+    readonly needsRate: number;
+    readonly noPrice: number;
+    readonly unitsNoHours: number;
+    readonly serviceNoPrice: number;
+  };
   readonly moneyHidden: boolean;
 }
 
@@ -1107,7 +1275,15 @@ export interface SearchHitDTO {
 /** One stamped row behind a number (drill down, "See 14 entries"). */
 export interface FactRowDTO {
   readonly workDate: string;
-  readonly kind: 'revenue_base' | 'revenue_vas' | 'revenue_other' | 'labor' | 'material' | 'other' | 'shared' | 'billed_memo';
+  readonly kind:
+    | 'revenue_base'
+    | 'revenue_vas'
+    | 'revenue_other'
+    | 'labor'
+    | 'material'
+    | 'other'
+    | 'shared'
+    | 'billed_memo';
   readonly amountCents: MoneyCents;
   readonly unitsGood: DecimalString;
   readonly hours: DecimalString;
@@ -1142,7 +1318,12 @@ export interface RateForEntryDTO {
 export interface PreviousCrewDTO {
   readonly jobId: string;
   readonly workDate: string;
-  readonly lines: readonly { readonly laborClassId: string | null; readonly shift: string; readonly headcount: DecimalString | null; readonly hours: DecimalString }[];
+  readonly lines: readonly {
+    readonly laborClassId: string | null;
+    readonly shift: string;
+    readonly headcount: DecimalString | null;
+    readonly hours: DecimalString;
+  }[];
 }
 
 export interface JobPlansDTO {
@@ -1167,7 +1348,12 @@ export interface LaborSummaryDTO {
     readonly entries: number;
     readonly needsRate: number;
   }[];
-  readonly byReason: readonly { readonly reason: string; readonly hours: DecimalString; readonly costCents: MoneyCents; readonly entries: number }[];
+  readonly byReason: readonly {
+    readonly reason: string;
+    readonly hours: DecimalString;
+    readonly costCents: MoneyCents;
+    readonly entries: number;
+  }[];
   readonly byDay: readonly {
     readonly date: string;
     readonly directHours: DecimalString;
@@ -1292,7 +1478,11 @@ export interface DayQueueDTO {
   /** Odd rows, computed fresh. Numbers and ids only. */
   readonly flags: readonly Readonly<Record<string, unknown>>[];
   /** Active jobs that were logged on the work day before but have nothing on this day. */
-  readonly missingJobs: readonly { readonly jobId: string; readonly jobNumber: string; readonly jobName: string }[];
+  readonly missingJobs: readonly {
+    readonly jobId: string;
+    readonly jobNumber: string;
+    readonly jobName: string;
+  }[];
   readonly entries: number;
   readonly jobs: number;
   readonly unitsGood: DecimalString;
@@ -1316,7 +1506,14 @@ export interface PaceBoardRowDTO {
 export interface PaceBoardDTO {
   readonly from: string;
   readonly to: string;
-  readonly byJob: readonly (PaceBoardRowDTO & { readonly jobId: string; readonly jobTypeId: string; readonly clientId: string; readonly jobTargetUph: DecimalString | null; readonly jobVersion: number; readonly unitLabel: string })[];
+  readonly byJob: readonly (PaceBoardRowDTO & {
+    readonly jobId: string;
+    readonly jobTypeId: string;
+    readonly clientId: string;
+    readonly jobTargetUph: DecimalString | null;
+    readonly jobVersion: number;
+    readonly unitLabel: string;
+  })[];
   readonly byClass: readonly PaceBoardRowDTO[];
   readonly byDay: readonly PaceBoardRowDTO[];
 }
@@ -1332,7 +1529,8 @@ export interface PaceSuggestionRowDTO extends PaceSuggestionDTO {
 /* ------------------------------------------------------------------ profit team: explain, drill down, pivot, reports */
 
 /** How a number in an explanation is written. Money is cents, percent is basis points. */
-export type ExplainUnit = 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'money_per_hour' | 'money_per_unit' | 'text';
+export type ExplainUnit =
+  'money' | 'percent' | 'number' | 'hours' | 'pace' | 'money_per_hour' | 'money_per_unit' | 'text';
 
 export interface ExplainLineDTO {
   readonly label: string;
@@ -1408,8 +1606,16 @@ export interface ProfitPivotDTO {
   readonly colBy: ProfitGroup;
   readonly from: string;
   readonly to: string;
-  readonly rows: readonly { readonly key: string; readonly label: string; readonly sublabel: string | null }[];
-  readonly cols: readonly { readonly key: string; readonly label: string; readonly sublabel: string | null }[];
+  readonly rows: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly sublabel: string | null;
+  }[];
+  readonly cols: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly sublabel: string | null;
+  }[];
   /** `cells[rowKey][colKey]`; a missing cell had no activity. */
   readonly cells: Readonly<Record<string, Readonly<Record<string, PivotCellDTO>>>>;
   readonly rowTotals: Readonly<Record<string, PivotCellDTO>>;
@@ -1419,7 +1625,8 @@ export interface ProfitPivotDTO {
 }
 
 /** How a report cell is written. Money is cents, percent and points are basis points. */
-export type ReportCellKind = 'text' | 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'date' | 'datetime' | 'status' | 'job_status';
+export type ReportCellKind =
+  'text' | 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'date' | 'datetime' | 'status' | 'job_status';
 export type ReportCell = string | number | null;
 
 export interface ReportColumnDTO {
@@ -1492,7 +1699,11 @@ export interface ReportDTO {
   readonly columns: readonly ReportColumnDTO[];
   readonly rows: readonly ReportRowDTO[];
   readonly total: Readonly<Record<string, ReportCell>> | null;
-  readonly summary: readonly { readonly label: string; readonly value: ReportCell; readonly kind: ReportCellKind }[];
+  readonly summary: readonly {
+    readonly label: string;
+    readonly value: ReportCell;
+    readonly kind: ReportCellKind;
+  }[];
   readonly chart: ReportChartDTO | null;
   /** A number that is in the total but is not one of the ranked rows, said in words under the chart. */
   readonly aside: ReportAsideDTO | null;
@@ -1500,6 +1711,8 @@ export interface ReportDTO {
   readonly notes: readonly string[];
   readonly truncated: boolean;
   readonly moneyHidden: boolean;
+  /** "Create invoice" in KitStak Ledger (Ready to bill, when Ledger is in this workspace). */
+  readonly invoiceLink?: string | null;
 }
 
 export interface ReportScheduleDTO {
@@ -1615,6 +1828,35 @@ export interface JobProgramBlockDTO {
   readonly revenueCents: MoneyCents;
 }
 
+/** One shipped order of a job's warehouse client (read only, from the warehouse). */
+export interface JobShipmentDTO {
+  readonly orderId: string;
+  readonly orderCode: string;
+  readonly shippedOn: string | null;
+  readonly status: string;
+  readonly carrier: string | null;
+  readonly service: string | null;
+  readonly trackingNumber: string | null;
+  readonly units: DecimalString;
+  /** What the carrier charged the warehouse. Null when someone else pays for the shipping, there is no label, or money is hidden. */
+  readonly labelCents: MoneyCents;
+  /** The warehouse pays for the shipping (billed to the sender or prepaid), so the label cost is on the job. */
+  readonly paidByWarehouse: boolean;
+  /** The order in the warehouse app, or null when the workspace no longer has it. */
+  readonly url: string | null;
+}
+
+/** Recent shipments of a job's warehouse client (SPEC 8.3, fix F-65). */
+export interface JobShipmentsDTO {
+  /** False when the job has no warehouse client, or the warehouse cannot be read now. */
+  readonly available: boolean;
+  /** The job is tied to a warehouse client (`wms_client` link). */
+  readonly linked: boolean;
+  readonly clientName: string | null;
+  readonly rows: readonly JobShipmentDTO[];
+  readonly moneyHidden: boolean;
+}
+
 export interface JobProgramDTO {
   /** False when no program or build feeds this job, or Projects is not there. */
   readonly available: boolean;
@@ -1658,7 +1900,14 @@ export interface ProgramToLinkDTO {
   readonly linkedHere: boolean;
   /** Why it cannot be linked here, in UI words. Null when it can. */
   readonly refusal: string | null;
-  readonly refusalReason: 'not_per_unit' | 'not_ongoing' | 'work_order_fed' | 'has_typed_units' | 'other_program' | 'other_job' | null;
+  readonly refusalReason:
+    | 'not_per_unit'
+    | 'not_ongoing'
+    | 'work_order_fed'
+    | 'has_typed_units'
+    | 'other_program'
+    | 'other_job'
+    | null;
   /** Path in the Projects app. */
   readonly path: string;
 }

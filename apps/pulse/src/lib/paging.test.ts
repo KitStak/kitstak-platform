@@ -6,7 +6,10 @@ function server(total: number, limit: number) {
   const calls: number[] = [];
   const fetchPage = async (offset: number): Promise<Page<number>> => {
     calls.push(offset);
-    const data = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, index) => offset + index + 1);
+    const data = Array.from(
+      { length: Math.max(0, Math.min(limit, total - offset)) },
+      (_, index) => offset + index + 1,
+    );
     const truncated = offset + limit < total;
     return { data, meta: { truncated, limit, offset, nextOffset: truncated ? offset + limit : null } };
   };
@@ -40,7 +43,10 @@ describe('collectPages', () => {
   });
 
   it('treats an answer with no paging facts as the last page', async () => {
-    expect(await collectPages(async () => ({ data: [1, 2, 3] }))).toEqual({ rows: [1, 2, 3], truncated: false });
+    expect(await collectPages(async () => ({ data: [1, 2, 3] }))).toEqual({
+      rows: [1, 2, 3],
+      truncated: false,
+    });
   });
 
   it('never loops when the next offset does not move forward', async () => {

@@ -18,7 +18,8 @@ const STALE_MS = 60 * 60 * 1000;
 async function orgSlug(page: Page): Promise<string> {
   const response = await page.request.get('/api/v1/me', { timeout: 90_000 });
   const me = (await response.json()) as { data: { organizations: { slug: string }[] } };
-  const org = me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
+  const org =
+    me.data.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.data.organizations[0];
   if (!org) throw new Error('No organization for the demo admin');
   return org.slug;
 }
@@ -30,9 +31,11 @@ function api(request: APIRequestContext, slug: string, baseURL: string) {
     items: (boardId: string) => request.get(`/api/v1/boards/${boardId}/items?limit=50`, { headers, timeout }),
     boards: () => request.get('/api/v1/boards', { headers, timeout }),
     workspaces: () => request.get('/api/v1/workspaces', { headers, timeout }),
-    exportBoard: (boardId: string, format: 'csv' | 'xlsx') => request.post('/api/v1/exports', { headers, timeout, data: { boardId, format } }),
+    exportBoard: (boardId: string, format: 'csv' | 'xlsx') =>
+      request.post('/api/v1/exports', { headers, timeout, data: { boardId, format } }),
     removeBoard: (boardId: string) => request.delete(`/api/v1/boards/${boardId}`, { headers, timeout }),
-    post: (route: string, data: unknown) => request.post(`/api/v1/imports/${route}`, { headers, timeout, data }),
+    post: (route: string, data: unknown) =>
+      request.post(`/api/v1/imports/${route}`, { headers, timeout, data }),
   };
 }
 
@@ -51,7 +54,11 @@ async function removeStaleBoards(client: ReturnType<typeof api>): Promise<void> 
 test.describe('import / export', () => {
   // One at a time: the shared dev server is slow under parallel load.
   test.describe.configure({ mode: 'serial' });
-  test('imports a CSV into a new board, exports it, then undoes the import', async ({ page, diagnostics, baseURL }) => {
+  test('imports a CSV into a new board, exports it, then undoes the import', async ({
+    page,
+    diagnostics,
+    baseURL,
+  }) => {
     test.setTimeout(900_000);
     const slug = await orgSlug(page);
     const client = api(page.request, slug, baseURL ?? 'http://localhost:3100');
@@ -66,7 +73,9 @@ test.describe('import / export', () => {
 
       // 1. Upload: the drop zone is on the first screen; choosing a file parses it right away.
       await ui(page.getByTestId('import-dropzone')).toBeVisible();
-      const parsed = page.waitForResponse((response) => response.url().includes('/api/v1/imports/parse'), { timeout: 240_000 });
+      const parsed = page.waitForResponse((response) => response.url().includes('/api/v1/imports/parse'), {
+        timeout: 240_000,
+      });
       await page.getByTestId('import-file-input').setInputFiles(FIXTURE);
       expect((await parsed).ok()).toBe(true);
       await ui(page.getByTestId('import-file-summary')).toContainText('import-contacts.csv');
@@ -92,9 +101,11 @@ test.describe('import / export', () => {
       await ui(nameInput).toHaveValue(boardName);
       await page.getByTestId('import-next').click();
       // Under heavy load a click can land mid-render; press Next again only if we're still here.
-      await expect(page).toHaveURL(/step=map/, { timeout: 30_000 }).catch(async () => {
-        if (/step=destination/.test(page.url())) await page.getByTestId('import-next').click();
-      });
+      await expect(page)
+        .toHaveURL(/step=map/, { timeout: 30_000 })
+        .catch(async () => {
+          if (/step=destination/.test(page.url())) await page.getByTestId('import-next').click();
+        });
       await ui(page).toHaveURL(/step=map/);
 
       // Browser Back returns to the previous step with the draft intact.
@@ -140,7 +151,11 @@ test.describe('import / export', () => {
         if (dropped) return route.continue();
         dropped = true;
         await route.fetch({ timeout: 240_000 });
-        await route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":{"code":"BAD_GATEWAY","message":"Bad gateway"}}' });
+        await route.fulfill({
+          status: 502,
+          contentType: 'application/json',
+          body: '{"error":{"code":"BAD_GATEWAY","message":"Bad gateway"}}',
+        });
       });
       await importButton.click();
 
@@ -224,14 +239,21 @@ test.describe('import / export', () => {
     const batchId = `e2eidem${Date.now()}`;
     const prepareBody = {
       batchId,
-      destination: { type: 'new', workspaceId, name: `${BOARD_PREFIX}${Date.now()} idempotency`, kind: 'custom' },
+      destination: {
+        type: 'new',
+        workspaceId,
+        name: `${BOARD_PREFIX}${Date.now()} idempotency`,
+        kind: 'custom',
+      },
       newColumns: [{ ref: 'new_1', title: 'Note', type: 'text' }],
     };
     let boardId: string | null = null;
     try {
       const first = await client.post('prepare', prepareBody);
       expect(first.ok()).toBe(true);
-      const prepared = (await first.json()) as { data: { board: { id: string }; groupId: string; keyByRef: Record<string, string> } };
+      const prepared = (await first.json()) as {
+        data: { board: { id: string }; groupId: string; keyByRef: Record<string, string> };
+      };
       boardId = prepared.data.board.id;
       const again = (await (await client.post('prepare', prepareBody)).json()) as typeof prepared;
       expect(again.data.board.id).toBe(boardId);
@@ -243,7 +265,11 @@ test.describe('import / export', () => {
         boardId,
         groupId: prepared.data.groupId,
         fileName: 'dup.csv',
-        rows: ['Dup One', 'Dup Two', 'Dup Three'].map((name, index) => ({ row: index + 2, name, values: { [noteKey]: `n${index}` } })),
+        rows: ['Dup One', 'Dup Two', 'Dup Three'].map((name, index) => ({
+          row: index + 2,
+          name,
+          values: { [noteKey]: `n${index}` },
+        })),
       };
       const sent = (await (await client.post('batches', batch)).json()) as { data: { created: number } };
       const resent = (await (await client.post('batches', batch)).json()) as { data: { created: number } };
@@ -255,7 +281,9 @@ test.describe('import / export', () => {
       // Completion can't be forged and is recorded once.
       expect((await client.post('complete', { batchId: 'fakefakefake', boardId })).status()).toBe(404);
       expect((await client.post('complete', { batchId, boardId })).ok()).toBe(true);
-      const second = (await (await client.post('complete', { batchId, boardId })).json()) as { data: { notified: boolean } };
+      const second = (await (await client.post('complete', { batchId, boardId })).json()) as {
+        data: { notified: boolean };
+      };
       expect(second.data.notified).toBe(false);
 
       const undo = await client.post('undo', { batchId, boardId, deleteBoard: true });

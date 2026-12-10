@@ -11,9 +11,11 @@
  */
 import 'server-only';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
 import { asDomainError } from '@/server/domain/posting';
+import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError, type ErrorCode } from '@/server/errors';
 import { assertPlanAllows } from '@/server/plan-gate';
@@ -25,7 +27,8 @@ export interface ActionError {
   readonly fields?: Readonly<Record<string, string>>;
 }
 
-export type ActionResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
+export type ActionResult<T> =
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
 
 export interface RunActionOptions {
   /** Revalidate the whole app layout after success (default true). */
@@ -49,7 +52,8 @@ function zodFields(error: z.ZodError): Record<string, string> {
 export function toActionError(error: unknown): ActionError {
   const mapped = asDomainError(error);
   if (isDomainError(mapped)) return { code: mapped.code, message: mapped.message, fields: mapped.fields };
-  if (mapped instanceof z.ZodError) return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
+  if (mapped instanceof z.ZodError)
+    return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
   console.error('[ledger] action failed', error);
   return { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' };
 }
@@ -63,12 +67,22 @@ export async function runAction<S extends z.ZodType, T>(
   try {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(parsed.error) } };
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Some fields need another look.',
+          fields: zodFields(parsed.error),
+        },
+      };
     }
     const context = await requireActionContext();
     await assertPlanAllows(context.org, { write: options.read !== true });
-    const data = await withOrg(context.org.id, () => handler(parsed.data, toDomainContext(context)));
+    const ctx = toDomainContext(context);
+    const data = await withOrg(context.org.id, () => handler(parsed.data, ctx));
     if (options.revalidate !== false) revalidatePath('/', 'layout');
+    // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
+    if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: toActionError(error) };

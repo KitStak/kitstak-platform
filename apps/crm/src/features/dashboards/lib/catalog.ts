@@ -198,7 +198,14 @@ export const WIDGETS: readonly WidgetDefinition[] = [
 ];
 
 /** The quick list shown in the "Add widget" split-button menu. */
-export const QUICK_WIDGETS: readonly WidgetKind[] = ['numbers', 'chart', 'battery', 'table', 'forecast', 'text'];
+export const QUICK_WIDGETS: readonly WidgetKind[] = [
+  'numbers',
+  'chart',
+  'battery',
+  'table',
+  'forecast',
+  'text',
+];
 
 export function widgetDefinition(kind: WidgetKind): WidgetDefinition {
   return WIDGETS.find((entry) => entry.kind === kind) ?? (WIDGETS[0] as WidgetDefinition);
@@ -254,32 +261,107 @@ export function defaultWidget(
   switch (kind) {
     case 'numbers':
       return money && money.type !== 'formula'
-        ? { title: `Total ${money.title.toLowerCase()}`, config: { ...base, valueColumnKey: money.key, aggregate: 'sum', format: money.type === 'currency' ? 'currency' : 'number', dateColumnKey: date?.key } }
+        ? {
+            title: `Total ${money.title.toLowerCase()}`,
+            config: {
+              ...base,
+              valueColumnKey: money.key,
+              aggregate: 'sum',
+              format: money.type === 'currency' ? 'currency' : 'number',
+              dateColumnKey: date?.key,
+            },
+          }
         : { title: `Total ${noun}`, config: { ...base, aggregate: 'count', dateColumnKey: date?.key } };
     case 'chart':
-      return { title: status ? `${noun[0]?.toUpperCase()}${noun.slice(1)} by ${status.title.toLowerCase()}` : 'Chart', config: { ...base, chartType: 'bar', groupByColumnKey: status?.key ?? '$group', aggregate: 'count' } };
+      return {
+        title: status
+          ? `${noun[0]?.toUpperCase()}${noun.slice(1)} by ${status.title.toLowerCase()}`
+          : 'Chart',
+        config: { ...base, chartType: 'bar', groupByColumnKey: status?.key ?? '$group', aggregate: 'count' },
+      };
     case 'battery':
-      return { title: status ? `${status.title} progress` : 'Progress', config: { ...base, groupByColumnKey: status?.key } };
+      return {
+        title: status ? `${status.title} progress` : 'Progress',
+        config: { ...base, groupByColumnKey: status?.key },
+      };
     case 'table':
       return { title: `${board?.name ?? 'Items'} list`, config: { ...base, limit: 25 } };
     case 'workload':
-      return { title: 'Team workload', config: { ...base, groupByColumnKey: people?.key, dateColumnKey: date?.key, capacity: 5 } };
+      return {
+        title: 'Team workload',
+        config: { ...base, groupByColumnKey: people?.key, dateColumnKey: date?.key, capacity: 5 },
+      };
     case 'calendar':
-      return { title: `${board?.name ?? 'Items'} calendar`, config: { ...base, dateColumnKey: firstOf(columns, 'date')?.key ?? date?.key, colorByColumnKey: status?.key } };
+      return {
+        title: `${board?.name ?? 'Items'} calendar`,
+        config: {
+          ...base,
+          dateColumnKey: firstOf(columns, 'date')?.key ?? date?.key,
+          colorByColumnKey: status?.key,
+        },
+      };
     case 'timeline':
-      return { title: `${board?.name ?? 'Items'} timeline`, config: { ...base, dateColumnKey: firstOf(columns, 'timeline', 'date')?.key, colorByColumnKey: status?.key } };
+      return {
+        title: `${board?.name ?? 'Items'} timeline`,
+        config: {
+          ...base,
+          dateColumnKey: firstOf(columns, 'timeline', 'date')?.key,
+          colorByColumnKey: status?.key,
+        },
+      };
     case 'leaderboard':
-      return { title: 'Leaderboard', config: { ...base, groupByColumnKey: people?.key, ...(money && money.type !== 'formula' ? { valueColumnKey: money.key, aggregate: 'sum', format: money.type === 'currency' ? 'currency' : 'number' } : { aggregate: 'count' }) } };
+      return {
+        title: 'Leaderboard',
+        config: {
+          ...base,
+          groupByColumnKey: people?.key,
+          ...(money && money.type !== 'formula'
+            ? {
+                valueColumnKey: money.key,
+                aggregate: 'sum',
+                format: money.type === 'currency' ? 'currency' : 'number',
+              }
+            : { aggregate: 'count' }),
+        },
+      };
     case 'funnel':
-      return { title: 'Pipeline funnel', config: { ...base, groupByColumnKey: status?.key, ...(money ? { valueColumnKey: money.key, aggregate: 'sum' } : {}), excludeLabelIds: lost } };
+      return {
+        title: 'Pipeline funnel',
+        config: {
+          ...base,
+          groupByColumnKey: status?.key,
+          ...(money ? { valueColumnKey: money.key, aggregate: 'sum' } : {}),
+          excludeLabelIds: lost,
+        },
+      };
     case 'forecast': {
       const probability = columns.find((column) => column.type === 'number' && /prob/i.test(column.title));
-      return { title: 'Forecast by close month', config: { ...base, groupByColumnKey: status?.key, valueColumnKey: firstOf(columns, 'currency', 'number')?.key, probabilityColumnKey: probability?.key, dateColumnKey: firstOf(columns, 'date')?.key, excludeLabelIds: lost, months: 6 } };
+      return {
+        title: 'Forecast by close month',
+        config: {
+          ...base,
+          groupByColumnKey: status?.key,
+          valueColumnKey: firstOf(columns, 'currency', 'number')?.key,
+          probabilityColumnKey: probability?.key,
+          dateColumnKey: firstOf(columns, 'date')?.key,
+          excludeLabelIds: lost,
+          months: 6,
+        },
+      };
     }
     case 'countdown':
-      return { title: 'Quarter close', config: { kind, targetDate: endOfQuarter(today), targetTime: '17:00', color: 'berry' } };
+      return {
+        title: 'Quarter close',
+        config: { kind, targetDate: endOfQuarter(today), targetTime: '17:00', color: 'berry' },
+      };
     case 'text':
-      return { title: 'Notes', config: { kind, text: 'Pipeline review every Monday at 9:00.\n\n- Update next steps on every open deal\n- Flag deals slipping past their close date' } };
+      return {
+        title: 'Notes',
+        config: {
+          kind,
+          text: 'Pipeline review every Monday at 9:00.\n\n- Update next steps on every open deal\n- Flag deals slipping past their close date',
+        },
+      };
     case 'section':
       return { title: 'Section', config: { kind, description: '' } };
   }

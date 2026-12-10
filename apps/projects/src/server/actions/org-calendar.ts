@@ -9,8 +9,15 @@ const schema = z.object({
   patch: z.object({
     timezone: z.string().max(64).optional(),
     workingDays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
-    holidays: z.array(z.object({ date: isoDate, name: z.string().trim().min(1).max(80) })).max(200).optional(),
-    dailyCapacityHours: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/).nullable().optional(),
+    holidays: z
+      .array(z.object({ date: isoDate, name: z.string().trim().min(1).max(80) }))
+      .max(200)
+      .optional(),
+    dailyCapacityHours: z
+      .string()
+      .regex(/^\d{1,6}(\.\d{1,2})?$/)
+      .nullable()
+      .optional(),
   }),
 });
 export async function updateOrgCalendarAction(input: z.input<typeof schema>) {

@@ -54,74 +54,74 @@ With `KITSTAK_MCP_API_TOKEN` set to a token that may change CRM data:
 
 With a token that may change Projects data:
 
-| Tool                                                        | What it does                                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `projects_get_fields`                                       | A project's statuses, sections, labels, milestones and custom fields (reads)    |
-| `projects_create_project`, `projects_update_project`        | Projects                                                                        |
-| `projects_archive_project`                                  | Archives a project, or brings it back                                           |
-| `projects_create_tasks`                                     | 1 to 100 tasks, all or none                                                     |
-| `projects_update_task`, `projects_set_task_labels`          | Tasks                                                                           |
-| `projects_add_comment`, `projects_log_time`                 | Comments and time on a task                                                     |
-| `projects_add_dependency`, `projects_link_record`           | Links between tasks, and to CRM or WMS records                                  |
-| `projects_add_setup`                                        | A status, section, label, milestone or custom field                             |
-| `programs_list`, `programs_get`                             | Programs with variants, prices, charges and schedules (reads)                   |
-| `programs_get_builds`, `programs_get_output_sheet`          | Builds and a day's output (reads)                                               |
-| `programs_create`, `programs_update`                        | Programs                                                                        |
-| `programs_update_settings`                                  | Unit names, work days, targets                                                  |
-| `programs_add_variants`, `programs_update_variant`          | Variants                                                                        |
-| `programs_retire_variant`                                   | Retires a variant, or brings it back                                            |
-| `programs_set_variant_price`                                | The price of one variant from a day on                                          |
-| `programs_draft_price_card`, `programs_edit_price_card`     | A draft price card; nothing is billed from it                                   |
-| `programs_publish_price_card`                               | Publishes a draft: it decides what is billed                                    |
-| `programs_add_charge`                                       | A one time charge or credit                                                     |
-| `programs_add_schedule`, `programs_change_schedule`         | Schedules; pause, resume or end one                                             |
-| `programs_plan_builds`, `programs_update_build`             | Planned builds                                                                  |
-| `programs_cancel_builds`                                    | Cancels builds, or brings them back                                             |
-| `programs_log_output`                                       | What was built on a day                                                         |
+| Tool                                                    | What it does                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `projects_get_fields`                                   | A project's statuses, sections, labels, milestones and custom fields (reads) |
+| `projects_create_project`, `projects_update_project`    | Projects                                                                     |
+| `projects_archive_project`                              | Archives a project, or brings it back                                        |
+| `projects_create_tasks`                                 | 1 to 100 tasks, all or none                                                  |
+| `projects_update_task`, `projects_set_task_labels`      | Tasks                                                                        |
+| `projects_add_comment`, `projects_log_time`             | Comments and time on a task                                                  |
+| `projects_add_dependency`, `projects_link_record`       | Links between tasks, and to CRM or WMS records                               |
+| `projects_add_setup`                                    | A status, section, label, milestone or custom field                          |
+| `programs_list`, `programs_get`                         | Programs with variants, prices, charges and schedules (reads)                |
+| `programs_get_builds`, `programs_get_output_sheet`      | Builds and a day's output (reads)                                            |
+| `programs_create`, `programs_update`                    | Programs                                                                     |
+| `programs_update_settings`                              | Unit names, work days, targets                                               |
+| `programs_add_variants`, `programs_update_variant`      | Variants                                                                     |
+| `programs_retire_variant`                               | Retires a variant, or brings it back                                         |
+| `programs_set_variant_price`                            | The price of one variant from a day on                                       |
+| `programs_draft_price_card`, `programs_edit_price_card` | A draft price card; nothing is billed from it                                |
+| `programs_publish_price_card`                           | Publishes a draft: it decides what is billed                                 |
+| `programs_add_charge`                                   | A one time charge or credit                                                  |
+| `programs_add_schedule`, `programs_change_schedule`     | Schedules; pause, resume or end one                                          |
+| `programs_plan_builds`, `programs_update_build`         | Planned builds                                                               |
+| `programs_cancel_builds`                                | Cancels builds, or brings them back                                          |
+| `programs_log_output`                                   | What was built on a day                                                      |
 
 With a token that may change Pulse data (Pulse has no database tools, so the reads need the token too):
 
-| Tool                                                                  | What it does                                                               |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `pulse_get_setup`, `pulse_list_clients`, `pulse_list_items`           | Sites, job types, labor classes and rates, services, clients, items (reads) |
-| `pulse_list_jobs`, `pulse_get_job`                                    | Jobs, and one with its prices, plans and numbers (reads)                   |
-| `pulse_list_entries`, `pulse_get_day`                                 | Work, time, materials, costs, revenue, services; a day's log (reads)       |
-| `pulse_save_client`, `pulse_save_site`, `pulse_save_job_type`         | Adds one, or changes one                                                   |
-| `pulse_save_labor_class`, `pulse_save_item`, `pulse_save_service`     | Adds one, or changes one                                                   |
-| `pulse_save_labor_rate`                                               | A dated rate; the dry run says what it does to hours already logged        |
-| `pulse_create_job`, `pulse_update_job`, `pulse_set_job_status`        | Jobs                                                                       |
-| `pulse_set_job_price`, `pulse_save_job_plan`                          | A price from a day on; the totals of a quote or budget                     |
-| `pulse_archive_job`, `pulse_add_note`                                 | Archives a job or brings it back; a note                                   |
-| `pulse_save_production`, `pulse_save_indirect`, `pulse_save_paid_hours` | Work on jobs, time off jobs, paid hours: lists, all or none              |
-| `pulse_save_materials`, `pulse_save_costs`, `pulse_save_revenue`, `pulse_save_services` | The same for money and materials                         |
-| `pulse_import_columns`, `pulse_import_check`, `pulse_import_rows`     | What a file needs; checks a file against what is there, saves no records   |
-| `pulse_import_save`, `pulse_import_undo`, `pulse_import_discard`      | Saves the new rows of a checked file; takes them back out within 7 days; drops a file |
+| Tool                                                                                    | What it does                                                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pulse_get_setup`, `pulse_list_clients`, `pulse_list_items`                             | Sites, job types, labor classes and rates, services, clients, items (reads)           |
+| `pulse_list_jobs`, `pulse_get_job`                                                      | Jobs, and one with its prices, plans and numbers (reads)                              |
+| `pulse_list_entries`, `pulse_get_day`                                                   | Work, time, materials, costs, revenue, services; a day's log (reads)                  |
+| `pulse_save_client`, `pulse_save_site`, `pulse_save_job_type`                           | Adds one, or changes one                                                              |
+| `pulse_save_labor_class`, `pulse_save_item`, `pulse_save_service`                       | Adds one, or changes one                                                              |
+| `pulse_save_labor_rate`                                                                 | A dated rate; the dry run says what it does to hours already logged                   |
+| `pulse_create_job`, `pulse_update_job`, `pulse_set_job_status`                          | Jobs                                                                                  |
+| `pulse_set_job_price`, `pulse_save_job_plan`                                            | A price from a day on; the totals of a quote or budget                                |
+| `pulse_archive_job`, `pulse_add_note`                                                   | Archives a job or brings it back; a note                                              |
+| `pulse_save_production`, `pulse_save_indirect`, `pulse_save_paid_hours`                 | Work on jobs, time off jobs, paid hours: lists, all or none                           |
+| `pulse_save_materials`, `pulse_save_costs`, `pulse_save_revenue`, `pulse_save_services` | The same for money and materials                                                      |
+| `pulse_import_columns`, `pulse_import_check`, `pulse_import_rows`                       | What a file needs; checks a file against what is there, saves no records              |
+| `pulse_import_save`, `pulse_import_undo`, `pulse_import_discard`                        | Saves the new rows of a checked file; takes them back out within 7 days; drops a file |
 
 With a token that may change Crew data (Crew has no database tools either). Crew is in preview, so the organization must be on its list:
 
-| Tools                                                                 | What they do                                                               |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `crew_get_setup`, `crew_list_people`, `crew_get_person`               | Sites, areas, labor classes, agencies, templates, people (reads). Never pay, contact or private details |
-| `crew_get_schedule`                                                   | A site week as it is being built (read)                                    |
-| `crew_save_site`, `crew_save_area`, `crew_save_labor_class`, `crew_save_agency` | Adds one, or changes one                                         |
-| `crew_add_people`, `crew_update_people`                               | Up to 50 people, all or none                                               |
-| `crew_save_shift_template`, `crew_add_shifts_from_templates`, `crew_add_shift`, `crew_change_shift` | The working schedule. Nobody is told               |
-| `crew_assign_person`, `crew_assign_crew`, `crew_copy_last_week`       | People on shifts, a whole week                                             |
-| `crew_import_columns`, `crew_import_check`, `crew_import_rows`        | What a People file needs; checks a file against what is there, saves nobody |
-| `crew_import_save`, `crew_import_undo`, `crew_import_discard`         | Adds the new people of a checked file; takes them back out within 7 days; drops a file |
+| Tools                                                                                               | What they do                                                                                            |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `crew_get_setup`, `crew_list_people`, `crew_get_person`                                             | Sites, areas, labor classes, agencies, templates, people (reads). Never pay, contact or private details |
+| `crew_get_schedule`                                                                                 | A site week as it is being built (read)                                                                 |
+| `crew_save_site`, `crew_save_area`, `crew_save_labor_class`, `crew_save_agency`                     | Adds one, or changes one                                                                                |
+| `crew_add_people`, `crew_update_people`                                                             | Up to 50 people, all or none                                                                            |
+| `crew_save_shift_template`, `crew_add_shifts_from_templates`, `crew_add_shift`, `crew_change_shift` | The working schedule. Nobody is told                                                                    |
+| `crew_assign_person`, `crew_assign_crew`, `crew_copy_last_week`                                     | People on shifts, a whole week                                                                          |
+| `crew_import_columns`, `crew_import_check`, `crew_import_rows`                                      | What a People file needs; checks a file against what is there, saves nobody                             |
+| `crew_import_save`, `crew_import_undo`, `crew_import_discard`                                       | Adds the new people of a checked file; takes them back out within 7 days; drops a file                  |
 
 With a token that may change Ledger data (a preview app too). Nothing is posted to the books and nothing reaches a customer:
 
-| Tools                                                                 | What they do                                                               |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `ledger_get_setup`, `ledger_list_customers`, `ledger_list_vendors`    | Accounts, items, tax rates, terms, customers, vendors (reads)              |
-| `ledger_list_invoices`, `ledger_get_invoice`                          | Invoices and credit notes (reads)                                          |
-| `ledger_list_journal`, `ledger_get_journal_entry`, `ledger_trial_balance` | The books (reads)                                                      |
-| `ledger_save_account`, `ledger_save_item`, `ledger_save_tax_rate`, `ledger_save_terms` | Adds one, or changes one                                  |
-| `ledger_add_customer`, `ledger_update_customers`, `ledger_save_vendor` | Customers (invoice settings of up to 50 at once) and vendors              |
-| `ledger_create_invoice_draft`                                         | A draft, worked out by Ledger. A person sends, changes or deletes it       |
-| `ledger_import_columns`, `ledger_import_check`, `ledger_import_rows`  | What a setup file needs; checks a file against what is there, saves nothing |
-| `ledger_import_save`, `ledger_import_discard`                         | Adds the new records of a checked file (no undo); drops a file             |
+| Tools                                                                                  | What they do                                                                |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `ledger_get_setup`, `ledger_list_customers`, `ledger_list_vendors`                     | Accounts, items, tax rates, terms, customers, vendors (reads)               |
+| `ledger_list_invoices`, `ledger_get_invoice`                                           | Invoices and credit notes (reads)                                           |
+| `ledger_list_journal`, `ledger_get_journal_entry`, `ledger_trial_balance`              | The books (reads)                                                           |
+| `ledger_save_account`, `ledger_save_item`, `ledger_save_tax_rate`, `ledger_save_terms` | Adds one, or changes one                                                    |
+| `ledger_add_customer`, `ledger_update_customers`, `ledger_save_vendor`                 | Customers (invoice settings of up to 50 at once) and vendors                |
+| `ledger_create_invoice_draft`                                                          | A draft, worked out by Ledger. A person sends, changes or deletes it        |
+| `ledger_import_columns`, `ledger_import_check`, `ledger_import_rows`                   | What a setup file needs; checks a file against what is there, saves nothing |
+| `ledger_import_save`, `ledger_import_discard`                                          | Adds the new records of a checked file (no undo); drops a file              |
 
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.

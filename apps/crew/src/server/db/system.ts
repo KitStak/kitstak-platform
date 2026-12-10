@@ -49,5 +49,13 @@ export interface DbGuardStatus {
 export async function dbGuardStatus(): Promise<DbGuardStatus> {
   const check = await refreshGuardRole();
   const on = dbGuardOn();
-  return { on, active: on && dbGuardInForce().active, ready: check.ready, reason: check.reason, role: DB_GUARD_ROLE, login: check.login, loginCanStepOut: check.loginCanStepOut };
+  return {
+    on,
+    active: on && dbGuardInForce().active,
+    ready: check.ready,
+    reason: check.reason,
+    role: DB_GUARD_ROLE,
+    login: check.login,
+    loginCanStepOut: check.loginCanStepOut,
+  };
 }

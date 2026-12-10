@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { CARRIERS, CHANNELS, monogramSvg, svgDataUri } from '@/lib/channel-catalog';
 import { cn } from '@/lib/utils';
-import { brandMarkSvg } from './brand-marks';
+import { brandLogoAsset, brandMarkSvg } from './brand-marks';
 
 const SANDBOX = { name: 'KitStak Sandbox', svg: monogramSvg('KS', '#2E6BE6') };
 
@@ -12,11 +12,15 @@ export function providerMeta(
   kind: 'channel' | 'carrier',
   key: string,
   isSandbox = false,
-): { name: string; svg: string } {
+): { name: string; svg: string; brandKey: string | null } {
   if (isSandbox || key === 'kitstaks-sandbox')
     return kind === 'channel'
-      ? { name: `${CHANNELS.find((c) => c.key === key)?.name ?? 'Store'} · Sandbox`, svg: SANDBOX.svg }
-      : SANDBOX;
+      ? {
+          name: `${CHANNELS.find((c) => c.key === key)?.name ?? 'Store'} · Sandbox`,
+          svg: SANDBOX.svg,
+          brandKey: 'kitstaks-sandbox',
+        }
+      : { ...SANDBOX, brandKey: 'kitstaks-sandbox' };
   const e = (kind === 'channel' ? CHANNELS : CARRIERS).find(
     (c) =>
       c.key === key ||
@@ -24,8 +28,58 @@ export function providerMeta(
       (key === 'custom' && c.key === 'custom-carrier'),
   );
   return e
-    ? { name: e.name, svg: brandMarkSvg(kind, e.key, e.logoSvg) }
-    : { name: key, svg: monogramSvg(key.slice(0, 2).toUpperCase(), '#475467') };
+    ? { name: e.name, svg: brandMarkSvg(kind, e.key, e.logoSvg), brandKey: e.key }
+    : { name: key, svg: monogramSvg(key.slice(0, 2).toUpperCase(), '#475467'), brandKey: null };
+}
+
+/**
+ * A brand logo at a square size: the official artwork when it ships under `public/logos/`, otherwise
+ * the drawn tile (or `fallbackSvg` for the KitStak Sandbox). Transparent marks sit on a white tile.
+ */
+export function BrandLogo({
+  kind,
+  brandKey,
+  fallbackSvg,
+  size,
+  alt = '',
+  className,
+}: {
+  readonly kind: 'channel' | 'carrier';
+  readonly brandKey: string | null;
+  readonly fallbackSvg: string;
+  readonly size: number;
+  readonly alt?: string;
+  readonly className?: string;
+}) {
+  const asset = brandKey ? brandLogoAsset(kind, brandKey) : null;
+  if (!asset || asset.bleed) {
+    const src = asset
+      ? asset.src
+      : svgDataUri(brandKey ? brandMarkSvg(kind, brandKey, fallbackSvg) : fallbackSvg);
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        width={size}
+        height={size}
+        className={cn('shrink-0 object-cover', className)}
+      />
+    );
+  }
+  const pad = Math.max(2, Math.round(size * 0.14));
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center border border-border bg-white',
+        className,
+      )}
+      style={{ width: size, height: size, padding: pad }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={asset.src} alt={alt} className="h-full w-full object-contain" />
+    </span>
+  );
 }
 
 export function ProviderLogo({
@@ -42,14 +96,14 @@ export function ProviderLogo({
   readonly className?: string;
 }) {
   const meta = providerMeta(kind, provider, isSandbox);
-  // eslint-disable-next-line @next/next/no-img-element
   return (
-    <img
-      src={svgDataUri(meta.svg)}
+    <BrandLogo
+      kind={kind}
+      brandKey={meta.brandKey}
+      fallbackSvg={meta.svg}
+      size={size}
       alt={meta.name}
-      width={size}
-      height={size}
-      className={cn('shrink-0 rounded', className)}
+      className={cn('rounded', className)}
     />
   );
 }

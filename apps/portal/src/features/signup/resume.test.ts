@@ -51,7 +51,9 @@ describe('resolveSignupStep (SPEC 5.6)', () => {
     for (const planUntouched of [true, false]) {
       for (const emailVerified of [true, false]) {
         for (const profileSaved of [true, false]) {
-          expect(resolveSignupStep({ ...base, hasOpenIntent: false, planUntouched, emailVerified, profileSaved })).toBe('/');
+          expect(
+            resolveSignupStep({ ...base, hasOpenIntent: false, planUntouched, emailVerified, profileSaved }),
+          ).toBe('/');
         }
       }
     }

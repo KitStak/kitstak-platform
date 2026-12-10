@@ -32,7 +32,15 @@ import {
 } from '@/server/services/admin-contracts';
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../api';
 import { formatDate, relativeTime } from '../format';
-import { ErrorPanel, SectionHeader, SettingsCard, TABLE_CELL, TABLE_HEAD, TABLE_ROW, TableSkeleton } from '../ui';
+import {
+  ErrorPanel,
+  SectionHeader,
+  SettingsCard,
+  TABLE_CELL,
+  TABLE_HEAD,
+  TABLE_ROW,
+  TableSkeleton,
+} from '../ui';
 import { tokenTools } from '../token-tools';
 
 const STATUS_TONE = { active: 'success', expired: 'warning', revoked: 'neutral' } as const;
@@ -62,7 +70,11 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
     () =>
       [...all]
         .filter((token) => showInactive || token.status === 'active')
-        .sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || b.createdAt.localeCompare(a.createdAt)),
+        .sort(
+          (a, b) =>
+            Number(b.status === 'active') - Number(a.status === 'active') ||
+            b.createdAt.localeCompare(a.createdAt),
+        ),
     [all, showInactive],
   );
 
@@ -97,7 +109,12 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
             />
           ) : null}
           {tools.showNewToken ? (
-            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="token-create-open">
+            <Button
+              size="sm"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => setCreating(true)}
+              data-testid="token-create-open"
+            >
               New token
             </Button>
           ) : null}
@@ -131,7 +148,12 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
           title="No API tokens yet"
           description="Create a token to connect a script, a BI tool or your own integration."
           actions={
-            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="token-create-open">
+            <Button
+              size="sm"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => setCreating(true)}
+              data-testid="token-create-open"
+            >
               New token
             </Button>
           }
@@ -160,7 +182,12 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
                   data-status={token.status}
                 >
                   <td className={TABLE_CELL}>
-                    <span className={cn('block font-medium', token.status === 'active' ? 'text-fg' : 'text-fg-muted line-through decoration-1')}>
+                    <span
+                      className={cn(
+                        'block font-medium',
+                        token.status === 'active' ? 'text-fg' : 'text-fg-muted line-through decoration-1',
+                      )}
+                    >
                       {token.name}
                     </span>
                     <span className="block font-mono text-xs text-fg-muted">
@@ -168,7 +195,12 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
                     </span>
                   </td>
                   <td className={TABLE_CELL}>
-                    <span className={cn('flex max-w-[240px] flex-wrap gap-1', token.status !== 'active' && 'opacity-60')}>
+                    <span
+                      className={cn(
+                        'flex max-w-[240px] flex-wrap gap-1',
+                        token.status !== 'active' && 'opacity-60',
+                      )}
+                    >
                       {token.scopes.map((entry) => (
                         <Badge key={entry} tone="outline">
                           {entry}
@@ -176,16 +208,25 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
                       ))}
                     </span>
                   </td>
-                  <td className={cn(TABLE_CELL, 'hidden text-sm text-fg-secondary md:table-cell')}>{relativeTime(token.lastUsedAt)}</td>
+                  <td className={cn(TABLE_CELL, 'hidden text-sm text-fg-secondary md:table-cell')}>
+                    {relativeTime(token.lastUsedAt)}
+                  </td>
                   <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')}>
                     {token.expiresAt ? formatDate(token.expiresAt) : 'Never'}
                   </td>
                   <td className={TABLE_CELL}>
-                    <Badge tone={STATUS_TONE[token.status]}>{token.status[0]?.toUpperCase() + token.status.slice(1)}</Badge>
+                    <Badge tone={STATUS_TONE[token.status]}>
+                      {token.status[0]?.toUpperCase() + token.status.slice(1)}
+                    </Badge>
                   </td>
                   <td className={cn(TABLE_CELL, 'text-right')}>
                     {token.status === 'active' ? (
-                      <Button size="sm" variant="danger-ghost" onClick={() => setConfirm(token)} aria-label={`Revoke ${token.name}`}>
+                      <Button
+                        size="sm"
+                        variant="danger-ghost"
+                        onClick={() => setConfirm(token)}
+                        aria-label={`Revoke ${token.name}`}
+                      >
                         Revoke
                       </Button>
                     ) : null}
@@ -277,19 +318,31 @@ function CreateTokenDialog({
       <DialogContent size="md" data-testid="token-dialog">
         {created ? (
           <>
-            <DialogHeader title="Copy your new token" description="For your security it won’t be shown again." />
+            <DialogHeader
+              title="Copy your new token"
+              description="For your security it won’t be shown again."
+            />
             <DialogBody className="flex flex-col gap-3 pb-4">
               <div className="flex items-center gap-2 rounded-md border border-border-subtle bg-sunken p-2">
-                <code className="min-w-0 flex-1 truncate px-1 font-mono text-sm text-fg select-all" data-testid="token-value">
+                <code
+                  className="min-w-0 flex-1 truncate px-1 font-mono text-sm text-fg select-all"
+                  data-testid="token-value"
+                >
                   {created.token}
                 </code>
-                <Button size="sm" variant={copied ? 'secondary' : 'primary'} leadingIcon={copied ? <Check aria-hidden /> : <Copy aria-hidden />} onClick={() => void copy()}>
+                <Button
+                  size="sm"
+                  variant={copied ? 'secondary' : 'primary'}
+                  leadingIcon={copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  onClick={() => void copy()}
+                >
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               </div>
               <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text">
                 <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                Store it in a secret manager. Send it as <code className="font-mono">Authorization: Bearer …</code>.
+                Store it in a secret manager. Send it as{' '}
+                <code className="font-mono">Authorization: Bearer …</code>.
               </p>
             </DialogBody>
             <DialogFooter>
@@ -331,7 +384,11 @@ function CreateTokenDialog({
                         disabled={locked}
                         checked={scopes.includes(entry.value)}
                         onCheckedChange={(value) =>
-                          setScopes(value === true ? [...scopes, entry.value] : scopes.filter((scope) => scope !== entry.value))
+                          setScopes(
+                            value === true
+                              ? [...scopes, entry.value]
+                              : scopes.filter((scope) => scope !== entry.value),
+                          )
                         }
                         label={entry.label}
                         description={locked ? 'Admins only' : entry.value}
@@ -360,7 +417,12 @@ function CreateTokenDialog({
               <Button variant="ghost" onClick={() => close(false)}>
                 Cancel
               </Button>
-              <Button onClick={submit} loading={create.isPending} disabled={scopes.length === 0} data-testid="token-create">
+              <Button
+                onClick={submit}
+                loading={create.isPending}
+                disabled={scopes.length === 0}
+                data-testid="token-create"
+              >
                 Create token
               </Button>
             </DialogFooter>

@@ -1,6 +1,7 @@
 # M14 admin-settings — progress
 
 ## Status (round 1, resumed 2026-11-06)
+
 - [x] Shared: `src/lib/grid-defs/admin/common.ts`, `src/server/repositories/users-shared.ts`, `src/components/admin/admin-shared.tsx`, `src/components/admin/form-controls.tsx`
 - [x] Users: repo, APIs, grid page, Add User 4-step wizard, Edit tabs, row actions, bulk import menu, import handlers, export provider (built in the first attempt; APIs answer 200)
 - [x] Roles: repo, APIs, grid + restriction pills, drawer with permission matrix, Manage Restrictions, duplicate, delete guard, export provider
@@ -13,21 +14,25 @@
 - [x] Unit tests `tests/unit/admin-settings/{printouts,screen-configs}.test.ts` (19 passing)
 
 ## Shared requests wired (F-patch round, 2026-11-06)
+
 - REQ-1 applied: `screen-configs` is registered in `grid-keys.ts:108` with a `null` provider stub, so the generic provider is used. No local adapter existed, so no M14 code had to change. Verified live: `POST /api/exports {gridKey:"screen-configs", query:""}` → 202, the task completed and produced `Screen Configurations 2026-11-06 1500.xlsx` (0 rows on the empty list; rowCount 1 with a temporary KS-TEST config, which was then deleted, so the list is back to 0).
 - REQ-2 applied: the six EXTRA_ROUTES entries are in `route-registry.ts:67-72`. `tests/unit/foundation-f4c/route-registry.test.ts` passes.
 - Re-verify: `tests/unit/admin-settings/*` pass and tc-queue shows 0 errors across the M14 paths. `tests/unit/foundation-f6/exports.test.ts` has 3 failures, but they are not M14's: they assert stub providers are `null`/unconfigured, and another module (orders/shipments columns, products) has since filled in real providers. Foundation owns that test.
 
 ## Remaining / not verified this round
+
 - Browser walk-through of Users, Roles, Company, Apps, Data Setup and Audit UIs (APIs OK) and the cross-module acceptance items (e2e.operator scoping + deactivate logout, Cancel Order permission 403, Cancel Reason in M01 modal, AI Jobs empty state, print from M01 rail with the custom Packing Slip).
 - M05 note: `receivingRequirements` ignores configuration conditions; `configForPurchaseOrder(db, warehouseId, { clientId, poType, vendorId })` in `src/server/repositories/screen-configs.ts` returns the condition-matched config for M05 to adopt.
 
 ## Decisions
+
 - Lookup CRUD for Data Setup lives under `/api/company/lookups/[type]`; auto code generation under `/api/company/code-generation`.
 - Screen config step keys (`scanLp`, `lot`, `expiry`, `productionDate`, `photo`, `dimensions`, `printLabel`) match what M05 reads (`lot`, `expiry`, `productiondate`).
 - Duplicated screen configs start inactive so a copy never changes live receiving.
 - Printouts export uses the generic provider (list endpoint) — `providers/printouts.ts` stays `null`.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - REQ-F1 done: app activate/deactivate (`apps-page.tsx` useAction) and the app settings drawer save now invalidate `["me"]` with `["apps"]`, so nav items gated on `activeApps` update without a reload.
 - Checks: tsc clean on `src/components/admin/**`; `tests/unit/admin-settings` 19/19 pass.
 - Still open: the browser walk-through of Users/Roles/Company/Apps/Data Setup/Audit and the cross-module acceptance items listed under Remaining.
@@ -35,6 +40,7 @@
 ## Round 2 (parity loop) — 2026-11-09
 
 Fixes against the round-1 critic verdict (7.2):
+
 - **Index redirects:** `/settings` and `/settings/data-setup` export `instant = false`. They are pure redirect segments, so the dev error "Could not validate `instant`" no longer fires.
 - **Printouts:** added `ensureDefaultPrintouts()` in `src/server/repositories/printouts.ts`.
   - It is idempotent and runs on list/types reads.
@@ -66,7 +72,9 @@ Fixes against the round-1 critic verdict (7.2):
 Not in M14 ownership (filed under Round 2 requests): billing CSRF header, job-types sort, nav-config Company placement, wizard active-step style, global search, notifications, top-bar icons, other modules' compile errors.
 
 ## Round 1 (parity loop) — 2026-11-09, Data Setup parity pass
+
 Source: `references/logiwa-live/settings-shell.md` §Data Setup (create-drawer specs) and §Show Details defect.
+
 - **Type-specific Data Setup fields.** All fields have schema defaults, so old payloads still validate. The meta keys other modules already read are unchanged.
   - **Shipment Order Type:** 17 behaviour Yes/No switches in 4 collapsible sections (Order creation & allocation / Picking / Packing / Shipping), each with an "on/total" counter. Stored as `meta.flags`; the grid shows a "Behaviours on" pill column.
   - **Order Merge Rule:**
@@ -114,6 +122,7 @@ Source: `references/logiwa-live/settings-shell.md` §Data Setup (create-drawer s
   - Help panel and Drawer padding
 
 ### Still open (M14)
+
 - The Return Process page: Logiwa has RMA code prefix plus 8 Return Parameter switches plus the Return Reasons grid on one page. KitStaks still lists Return Process values as a lookup; Return Reason has its own lookup page.
 - Damage Reasons are shown as a grid rather than Logiwa's 2-column card grid. The grid is kept on purpose because it supports filtering, bulk actions and usage counts.
 - The cross-module acceptance items listed under Remaining above.
@@ -121,6 +130,7 @@ Source: `references/logiwa-live/settings-shell.md` §Data Setup (create-drawer s
 ## Round 3 (parity loop) — 2026-11-09
 
 Fixed:
+
 - Notifications bell: fresh items read "just now" instead of "now ago" (`notification-item.tsx`).
 - Add user wizard: removed duplicate step headings ("User information", "Roles", "Warehouses"); top-level list steps show only a description line, nested Clients list keeps its section title. Removed the stray em dash from the empty password meter. Confirm-password error now reads "Confirm password is required" (unit test updated).
 - Welcome email: `POST /api/users` now writes a `user.invite_sent` ("Welcome email sent") audit row. The underlying `auth.password_reset.request` row is still written by the foundation reset helper (request filed).
@@ -131,6 +141,7 @@ Not verified in a browser this round: Playwright's bundled Chromium is missing, 
 Open (shared code, requested): DataGrid error panel / skeleton ending when list or prefs fetch fails; stale rows while refetching; wizard stepper active style; CSRF rejects in other modules; dark-mode skeleton contrast.
 
 ## Round 4 (parity loop), 2026-11-09
+
 - `/settings` is now a **Settings hub** instead of a redirect to Users. It shows a card for every mega-menu section (Master Data, Configuration, Client Setup, Users) plus Account (Company Settings, Apps). Each card has a description, and the cards are filtered by the user's permissions. The hub is guarded by `requirePagePermission` with the union of the section permissions. Pure logic is in `src/components/admin/settings-hub-data.ts`; unit tests are in `tests/unit/admin-settings/settings-hub.test.ts`.
 - Apps: a "Read-only access" callout appears for users without `settings.company_settings.update`; the activate and settings controls were already disabled with a reason. In this run the operator was redirected to /forbidden for /settings/apps.
 - Users grid: role pills are coloured by role (`role-tone.ts`): Admin/Owner solid, Client warning, Viewer neutral, Manager info, Clerk/Operator success. The API user column shows a key icon only for API users; the "No" pills are gone.
@@ -144,6 +155,7 @@ Open (shared code, requested): DataGrid error panel / skeleton ending when list 
 ## Round 5 (parity loop) — 2026-11-09
 
 Fixes for the round 4 critic verdict (6.8):
+
 - **Add user never sticks busy (blocker).** `user-wizard.tsx` aborts the create/save after `SAVE_TIMEOUT_MS` (20s). Any non-field failure (timeout, network, 5xx) shows an inline error Callout in the drawer with a **Retry** button. What the user entered is kept, and a toast fires as well. Field errors and 409 still map onto the form. The helpers are in `src/components/admin/users/save-error.ts` with unit tests in `tests/unit/admin-settings/round5.test.ts`. Verified headless: POST /api/users returned 201 in about 1.6s, the drawer closed, and `user.create` plus `user.invite_sent` audit rows were written.
 - **Roles step: ticking a role assigns it.** `access-grid.tsx` no longer has a separate Assign step. The row checkbox means assigned; the header checkbox and the "Assign all / Clear all" buttons act on the visible rows. Because ticking now sets `roleIds`, the "Assign at least one role" error clears. The list caps its height only above 10 rows (420px, with a stable scrollbar gutter), so all 6 roles now show without hidden overflow. The footer shows Total / Showing / Assigned.
 - **Job types gate.** `/settings/job-types` now uses `requirePagePermission("settings.job_types.view")`. Viewer and operator go to /forbidden; manager and admin still have access.
@@ -157,6 +169,7 @@ Fixes for the round 4 critic verdict (6.8):
 Still open, needs foundation (filed under Round 2 requests): the Settings mega-menu active state on /settings/company and /settings/apps (`src/config/nav-access.ts`); grid/API "Couldn't load, Retry" states when shared APIs return 500; performance against a production build.
 
 ## Round 6 (parity loop) - 2026-11-09
+
 - Roles: the seeded Client role is now a system role (seed `access.ts` sets `isSystem: true`; live DB updated), so it shows the System pill and lock. Custom pills are neutral and outlined, never primary/red. The H1 now reads "Roles" to match the breadcrumb, and the helper text describes roles.
 - Nav: `activeMenuKey` falls back to the Settings menu for any `/settings/*` route, including Company and Apps, which live in the account menu. Unit-tested in `tests/unit/admin-settings/round6.test.ts`.
 - Audit: identical repeats (same action, user, IP, outcome and detail) now collapse per UTC day instead of per clock hour, with an xN badge. The Details cell opens the full detail drawer and has a tooltip.
@@ -164,10 +177,10 @@ Still open, needs foundation (filed under Round 2 requests): the Settings mega-m
 - Users drawer: the success path already closes and toasts as soon as the response arrives. The slow close is most likely dev compilation of the refetch. This could not be re-measured because the dev server was returning 500 on every route (waves-run.ts import error, another module).
 - Not done: the perf audit on a production build was blocked by the same compile break. Disabled destructive style, the jobs octal escape and viewer settings access are filed in requests.
 
-
 ## Round 2 (parity loop), critic 7.3 fixes, 2026-11-10
 
 Fixed (verified with headless Playwright against localhost:3000 and the API; KS-TEST records removed):
+
 - **Apps, blocker.** The enabled "Activated" control is now a real button inside a plain `Tooltip` ("Click to deactivate"). `DisabledReason` is used only when the user lacks permission, and then wraps a non-interactive label. The Details dialog footer gained **Deactivate** (confirmed by the same dialog) and **Activate**. Verified by mouse: deactivated AI Jobs, then re-activated it from Details (PATCH 200, settings drawer opened). AI Jobs is active again. The breadcrumb now reads `Home > Settings > Apps`, and the Settings top-nav item is underlined.
 - **Add user, email uniqueness.**
   - New `POST /api/users/email-available` `{email, exceptId?}` returns only `{available}`. It's a POST so addresses stay out of URLs and logs, and it needs the users create/edit permission.
@@ -205,6 +218,7 @@ Fixed (verified with headless Playwright against localhost:3000 and the API; KS-
 - **Printouts types header:** re-checked at 1440. The rail starts below the header band, and "All · 25" shares a baseline with the search input. No change needed.
 
 Tests: new `tests/unit/admin-settings/round2-parity.test.ts` (21 cases) covers:
+
 - return-rules model, enforcement and repository, including the defaults-JSON preservation
 - block schema, image data-URL validation and normalize
 - PDF rendering of every block kind and every label stock size
@@ -216,6 +230,7 @@ Tests: new `tests/unit/admin-settings/round2-parity.test.ts` (21 cases) covers:
 `tests/unit/admin-settings` passes 73/73. `tsc --noEmit` is clean for the whole project at the time of the check. eslint reports 0 errors on M14 paths.
 
 Not in M14 ownership (filed under "Round 2 parity loop additions" in the requests file):
+
 - CSP `frame-src 'self' blob:`
 - M05 adopting `configForPurchaseOrder`, plus an e2e test
 - M04 enforcing return rules and RMA codes
@@ -228,18 +243,22 @@ Not in M14 ownership (filed under "Round 2 parity loop additions" in the request
   - the Printers / Help / Screen Recording / Feedback shell items
 
 ## Blind-judge repair round 1 (2026-11-10)
+
 Done + verified:
+
 - CSP: added `frame-src 'self' blob:` to the shared policy in next.config.ts (backward compatible). Verified via `curl -I /login` header; printout PDF blob preview no longer trips the CSP fallback detector in designer.tsx.
 - Relative time: session "last active" no longer renders "now ago" (reads "just now"); notification-item already handled it.
 - tsc: no errors in admin/layout/next.config paths.
 
 Not done this pass (open, carried forward):
+
 - Notifications severity/filters/pagination/mark-all/preferences; global record search + recents; help panel/release notes;
   permission-matrix RF/print depth audit; shared wizard stepper; cross-module e2e walk; fresh-auth guard re-verify + in-place 403;
   Users grid loading/retry/error + /api/users latency investigation; config-entity custom fields/change logs/import;
   receiving configForPurchaseOrder + returns rule enforcement (needs inbound-receiving / stations-returns owners).
 
 ## Blind-judge repair round 2 (2026-11-10)
+
 - /api/users and /api/roles latency: the users list SQL (role/warehouse/session subqueries) runs in 5ms on 17 users directly against .data/kitstak.db. Over HTTP both routes took 26-38s, and `GET /login` took 24-35s too. The slowness is dev-server-wide (concurrent agents compiling) and not specific to these routes. No route change was needed.
 - Grids: the shared DataGridBody skeleton now shows "This is taking longer than usual" plus Retry after 6s (backward compatible). The existing error state with Retry is unchanged.
 - Apps: the hero no longer shows "0 of 0 apps" while loading or after an error. It shows loading, error or not-installed copy instead. The DB holds the 16 catalog rows.
@@ -249,6 +268,7 @@ Not done this pass (open, carried forward):
 ## Round 3 (parity loop), critic 7.4 fixes, 2026-11-10
 
 **Majors**
+
 - **Printout Canvas preview.**
   - The live route returns 200 for `format:"record"` with real order data. The designer now defaults to the most recent real order instead of the built-in sample, and shows "Loading recent orders…" and "Loading the sample record…" states.
   - The fallback callout no longer shows raw zod or server text. It gives friendly copy and a Retry.
@@ -275,6 +295,7 @@ Not done this pass (open, carried forward):
   - `containsText` matches codes regardless of zero padding, so PO0002 and PO22 both find PO002210.
 
 **Minors**
+
 - **Notifications.**
   - Effective severity: a "success" whose copy reports shortages, skips or failures is shown as a warning.
   - Plural fixes ("1 job", "19 shortages").
@@ -303,6 +324,7 @@ Not done this pass (open, carried forward):
 **Tests:** `tests/unit/admin-settings/round3-parity.test.ts` has 20 cases. The `tests/unit/admin-settings` suite and foundation f6/fix1/fix3 all pass. `tsc --noEmit` is clean on every touched path; the remaining errors belong to other modules (shipment-plans, catalog).
 
 **Requests filed** under "Round 2 requests (added parity loop round 3)":
+
 - `runOrderMerge` handling of the order tag and warehouse scope
 - producer-side notification severity
 - put-away reading zone product groups
@@ -315,6 +337,7 @@ Not done this pass (open, carried forward):
 ## Blind-judge repair round 3 (2026-11-10)
 
 **Shipped**
+
 - **Skeletons can no longer spin forever.** The new `components/layout/slow-load-notice.tsx` is a client component, and it is mounted inside `PageSkeleton` and `DetailPageSkeleton`, so `ShellSkeleton` and every route fallback that uses them get it too.
   - After 6 s it shows "Still loading… Retry".
   - After 20 s it switches to `role=alert` with "This page didn't load…" and Retry, which reloads the page.
@@ -329,12 +352,14 @@ Not done this pass (open, carried forward):
   - Users, Printouts and Lookups already had read-only detail drawers with Edit.
 
 **Verification**
+
 - `tsc --noEmit` reports no errors in the touched files.
 - `vitest tests/unit/admin-settings` passes: 9 files, 93 tests.
 - I could not run the Playwright walk this pass. The shared dev server on :3000 did not answer at all, even `/api/health` timed out after 120 s, apparently under load from the other agents. Per the rules I did not restart it.
 - The walk script is ready to re-run: `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\admin-settings\r3.mjs`. It covers h1 timing for /settings, /settings/roles and /settings/users, a pollution check, and the role view → Edit flow.
 
 **Still open (not done this pass)**
+
 - Real SSO (SAML/OIDC) and Custom Branding apps; Apps catalog tabs (popular, active, all) plus carrier, robotics and OMS entries.
 - Free-form drag-and-drop printout designer.
 - Import pages with history grids for Users, LP Numbers and the lookups.
@@ -348,6 +373,7 @@ Not done this pass (open, carried forward):
 Fixes for the round-3 critic verdict (score 6.7).
 
 **Shipped (M14-owned)**
+
 - **Users bulk import is live.** The four import handlers were still 0.6 stubs, so every upload was refused as "not configured yet". `src/server/repositories/users-import.ts` now drives `imports/handlers/{users,user-roles,user-warehouses,user-clients}.ts`.
   - **Bulk Import Users** upserts by email: it creates a user with a role, a default warehouse and all-client access, or updates an existing user's name, type and status and adds the role and warehouse.
   - **Imported passwords:** imported users get a random password that is already expired. Nothing password-like ever travels in Excel; an admin uses Reset password to give access.
@@ -370,6 +396,7 @@ Fixes for the round-3 critic verdict (score 6.7).
 - **Roles grid.** The Restrictions header tip was removed until the shared header places icons inline (REQ-R4-5).
 
 **Environment items not in M14 code**
+
 - **"Router action dispatched before initialization".** Next throws this from `sequential-router-queue` (`hmrRefresh` / `restore`) when an HMR event lands before the router hydrates. Here that comes from other agents' edits arriving while the overloaded dev server is still hydrating a page. M14 writes history only from click handlers.
 - **`orders-change-log.ts`.** It compiles now: `tsc --noEmit` is clean for the whole repo.
 
@@ -378,6 +405,7 @@ Fixes for the round-3 critic verdict (score 6.7).
 **Requests filed:** REQ-R4-1 to REQ-R4-7, under "Round 2 requests (added parity loop round 4)".
 
 **Live verification (round 4)**
+
 - `GET /api/company/branding` → `{displayName:"KitStaks", logoUrl:null}`, so the shell shows the KitStak mark.
 - `POST /api/users` with a weak password, no roles and no warehouses returns **one** VALIDATION response with `roleIds`, `warehouseIds` and all 4 password-policy messages.
 - Headless walk (`C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\admin-settings\r4.mjs`): `/settings/users` rendered the "Users & Roles" header with the neutral permission placeholders after 400 s. Every other route timed out at 400 s on the overloaded shared dev server (health check 57–73 s), so the menu, SO-type drawer and import pages still need a visual re-walk on a quiet server.
@@ -387,6 +415,7 @@ Fixes for the round-3 critic verdict (score 6.7).
 Fixes for the round-4 critic verdict (score 6.6).
 
 **Shipped**
+
 - **`/api/me` is a refresh, not a gate (blocker).** Every M14 page uses `usePagePerms`. It now resolves through the pure `resolvePagePerms`:
   - **Source order:** the live `/api/me` set once it has loaded, otherwise the permission set the (app) layout resolved on the server for this request (`ShellProvider`).
   - **Effect:** Add user, Add role, Bulk import/update, row kebabs and bulk actions render enabled on first paint, SSR included, so there is no hydration mismatch.
@@ -418,6 +447,7 @@ Fixes for the round-4 critic verdict (score 6.6).
 - **`POST /api/printouts/[id]/render`** now requires a printouts permission (view, create or edit) or a document-print permission: SO print packing slip, picking list or batch picking list, or packing-station packing slip. Records were already scoped to the caller's warehouses and clients in `orderRecord`; out-of-scope ids fall back to the built-in sample.
 
 **Not done (other modules' files or foundation, filed as REQ-R5-1…9)**
+
 - **SO Type, merge and zone switches:** they stay "Coming soon" until their consumers read them (REQ-R5-7).
 - **SAML/OIDC:** not built.
 - **Notification preferences:** need storage (REQ-R5-9).
@@ -427,6 +457,7 @@ Fixes for the round-4 critic verdict (score 6.6).
 **Tests:** `tests/unit/admin-settings/round5-parity-loop.test.ts` has 19 cases: permission seed merge, policy resolve, password-change reasons and allowed routes, display severity, TOTP RFC vectors, idle phase, and company idle persistence. The whole suite passes (11 files, 130 tests). `tsc --noEmit` is clean for the whole repo.
 
 **Live verification (round 5)** — headless walk scripts `r5.cjs` and `r5b.cjs` in `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\admin-settings\`.
+
 - **`/settings/users`:**
   - **CTAs:** Add user and Bulk import/update rendered **enabled while `/api/me` had never answered**. The `/api/me` response time was null for the whole 8-minute run (`r5-users.png`).
   - **Grid:** the Users grid API timed out on the overloaded shared server, and the page showed its error state with Retry.
@@ -439,8 +470,9 @@ Fixes for the round-4 critic verdict (score 6.6).
 Fixes for the round-5 critic verdict (score 7.3).
 
 **Shipped**
+
 - **Edit user never opens stale values; stale saves get a 409 (major).**
-  - **Cause:** the drawer seeded the form from a cached `["user", id]` copy. A background refetch then swapped in the *new* `version` under the *old* form values, so the stale save passed the version check and reverted the earlier edit.
+  - **Cause:** the drawer seeded the form from a cached `["user", id]` copy. A background refetch then swapped in the _new_ `version` under the _old_ form values, so the stale save passed the version check and reverted the earlier edit.
   - **Drawer:** it now seeds only from data fetched after this open (`isFreshDetail`, latched per open, so a background refetch never unmounts the form mid-edit).
   - **Version pin:** `Body` pins the version it was seeded from (`seedVersion`).
   - **Save:** a save drops the cached user and invalidates the change logs.
@@ -459,7 +491,7 @@ Fixes for the round-5 critic verdict (score 7.3).
   - **Role delete (single and bulk):** the role name is snapshotted into `detail.name`.
   - **Target:** it falls back to `detail.name` for lookups and other entities, and printouts resolve to their template name.
   - **Details:** a lookup type key reads as its Data Setup noun ("Shipment Order Type"), and a printout type key reads as "Packing List".
-  - **Labels:** labels added for lookup.*, printout.*, screen_config.*, sequence, return rules, feedback, mail.
+  - **Labels:** labels added for lookup._, printout._, screen_config.*, sequence, return rules, feedback, mail.
   - **IP:** a legacy `"direct"` IP renders as "Not captured". Real client IP capture is foundation (REQ-R6-2).
 - **Audit grid.**
   - **Width:** default columns now fit 1440 (table 1356 = container 1356).
@@ -492,10 +524,12 @@ Fixes for the round-5 critic verdict (score 7.3).
 - **/forbidden:** re-measured as viewer (/settings/printouts → /forbidden). It reaches network idle in 1.8 s, with no polling beyond the shell's 60 s bell. The >30 s in round 5 was the overloaded shared server.
 
 **Not done (filed in requests as REQ-R6-1…7)**
+
 - **Foundation:** API/export redaction, real client IP, forgot-password through the company transport, the shared stepper in drawers, toast placement, grid row highlight.
 - **Consumers not reading the switches yet:** the SO Type, merge-rule and zone switches. SAML/OIDC and TOTP enrollment are unchanged (REQ-R5-3).
 
 **Tests:** `tests/unit/admin-settings/round6-parity-loop.test.ts` has 15 cases:
+
 - `isFreshDetail` and `kpiFilters`;
 - audit labels, category and type names;
 - the welcome toast truth table, the invite template and the mail schema;
@@ -506,12 +540,14 @@ Fixes for the round-5 critic verdict (score 7.3).
 The suite passes (12 files, 145 tests). `tsc --noEmit` is clean for the whole repo. ESLint reports 0 errors (warnings only).
 
 **Live verification:** scripts `r6-users.cjs`, `r6-printouts.cjs`, `r6-walk.cjs`, `r6-hyd.cjs`, `r6-forbid.cjs`, `invite.cjs`, `smtp-e2e.cjs` and `patchtest.cjs` in `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\admin-settings\`.
+
 - **Hydration:** no hydration errors on audit, return process, notifications, company (email and defaults), users or printouts.
 - **Note:** one walk step briefly targeted the wrong row (the search had not applied). Seed user Dana Whitfield's last name was edited and then restored through the API; the change log shows both rows.
 
 ## Blind-judge repair round 1 — 2026-11-10
 
 **Shipped**
+
 - **Shipment Order Type behaviours (3 of 17 live).** Allocation reads **Create back order** (short qty moves to `<code>-BO1`, the order is released to picking) and **Allow partial allocation** (keeps what is available, stays Shortage); Ship Order reads **Allow shipment without label**. Reader: `server/domain/so-type-flags.ts`. Seeded types "BackOrder D2C" / "Partial Allocation D2C" now carry their flag (seed + local DB). The other 14 stay read-only "Coming soon" (honest) and are specified for their owners in REQ-B1-1..4.
 - **Order Merge Rule:** Newest original order, Clean state (master's notes, gift note, packing instructions, reference code and packing warning cleared, change-logged) and the **Order tag** condition (tag set, order-insensitive) now drive Order Merge waves (`repositories/order-merge-policy.ts`, used by `waves-run.runOrderMerge`). No "Coming soon" left in the drawer.
 - **Location Zone put-away:** `domain/putaway.ts` already reads zone priority, max locations per SKU and zone product groups, so the settings and "Match With Product Groups" are live (`ZONE_PUTAWAY_SETTINGS_ENFORCED = true`).
@@ -526,6 +562,7 @@ The suite passes (12 files, 145 tests). `tsc --noEmit` is clean for the whole re
 **Verified already in place (no code change):** import-history pattern for users, LP numbers and VAS (`/imports/<key>`: template, dropzone, history with row / success / error counts, error file); Warehouse settings (LP-dimension putaway, default receive / ship / return locations, mandatory adjustment and count reasons, mobile auto-logout minutes); Change log row action on Mobile Carts, Shipment Packages, LP Numbers, LP Types, Warehouses; Job Type wizard depth (see REQ-B1-6).
 
 **Live verification** (`C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\admin-settings\`):
+
 - `j-sso.cjs` — mock OIDC IdP (RS256/JWKS) on :9555: settings saved (secret never echoed), Test = 4/4 OK, anonymous `/login` → "Sign in with Okta" → IdP → `/dashboard` in 1.9 s as ops.manager; unknown email refused with message; audit rows written. SSO then deactivated and its test settings cleared.
 - `j-walk2.cjs` — agent downloaded and run; popover "v1.0.0 connected · 2 printers"; scan-to-assign both slots; Test label → 184-byte ZPL received on a TCP sink; Save 200. 0 console errors.
 - `j-walk1.cjs` — user drawer at 120 ms: 0 skeletons, email visible; custom carrier wizard blocks Next on empty General, saves services (inline rename), package, advanced lists (inline rename) → 201 with the expected meta.

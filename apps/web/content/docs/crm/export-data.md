@@ -27,25 +27,25 @@ A toast says **Your export is being prepared…**, the file downloads, and a toa
 
 ## What the file contains
 
-| Column | What it holds |
-| --- | --- |
-| Name and every visible column | The values as they show in the view |
-| `Group` | The group each item is in |
-| `<column> (emails)` | The email addresses behind a people column |
-| `<column> (currency)` | The currency code of a currency column |
+| Column                        | What it holds                              |
+| ----------------------------- | ------------------------------------------ |
+| Name and every visible column | The values as they show in the view        |
+| `Group`                       | The group each item is in                  |
+| `<column> (emails)`           | The email addresses behind a people column |
+| `<column> (currency)`         | The currency code of a currency column     |
 
 These helper columns let a KitStak export import back into a board without creating extra columns. See [Import data from a spreadsheet](/docs/crm/import-data).
 
 ## Other exports
 
-| Where | What you get |
-| --- | --- |
+| Where                         | What you get                                                  |
+| ----------------------------- | ------------------------------------------------------------- |
 | Chart view, **Chart options** | **Export PNG**, **Export SVG** or **Export CSV** of the chart |
-| Dashboard widget menu | **Export CSV** of the widget’s data |
-| **Dashboard options** | **Export as PDF** of the dashboard |
-| **Settings > Users** | **Export CSV** of the user list, saved as `kitstak-users.csv` |
-| **Settings > Audit log** | **Export CSV** of the entries that match your filters |
-| Board menu, **Print** | A printable page of the board |
+| Dashboard widget menu         | **Export CSV** of the widget’s data                           |
+| **Dashboard options**         | **Export as PDF** of the dashboard                            |
+| **Settings > Users**          | **Export CSV** of the user list, saved as `kitstak-users.csv` |
+| **Settings > Audit log**      | **Export CSV** of the entries that match your filters         |
+| Board menu, **Print**         | A printable page of the board                                 |
 
 ## Related pages
 

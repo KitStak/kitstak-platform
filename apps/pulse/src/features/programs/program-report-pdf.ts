@@ -14,13 +14,45 @@ import { builtWords, cellText, summaryColumns, summaryText } from './program-rep
 /* ---------------------------------------------------------------- fonts */
 
 /** Glyph widths (1/1000 em) of WinAnsi codes 32 to 255, from the Adobe metrics of the standard fonts. */
-const HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 0, 556, 0, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 0, 500, 500, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500];
-const HELVETICA_BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 0, 556, 0, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 0, 611, 0, 0, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 0, 500, 556, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556];
+const HELVETICA = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556,
+  556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278,
+  500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469,
+  556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500,
+  278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 0, 556, 0, 222, 556, 333, 1000, 556, 556, 333, 1000,
+  667, 333, 1000, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 0, 500, 500,
+  278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333,
+  556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667,
+  667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667,
+  611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556,
+  556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+];
+const HELVETICA_BOLD = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556,
+  556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278,
+  556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584,
+  556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556,
+  333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 0, 556, 0, 278, 556, 500, 1000, 556, 556, 333, 1000,
+  667, 333, 1000, 0, 611, 0, 0, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 0, 500, 556,
+  278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333,
+  611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667,
+  667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667,
+  611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611,
+  611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556,
+];
 
 type FontId = 'F1' | 'F2';
 
 /** Code points outside Latin 1 that WinAnsi still has. */
-const WIN_ANSI_EXTRA: Readonly<Record<number, number>> = { 0x20ac: 0x80, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2026: 0x85 };
+const WIN_ANSI_EXTRA: Readonly<Record<number, number>> = {
+  0x20ac: 0x80,
+  0x2018: 0x91,
+  0x2019: 0x92,
+  0x201c: 0x93,
+  0x201d: 0x94,
+  0x2022: 0x95,
+  0x2026: 0x85,
+};
 
 /** Text as WinAnsi byte codes. A character the font does not have becomes "?". */
 export function winAnsiCodes(text: string): number[] {
@@ -107,9 +139,19 @@ class Pages {
     return true;
   }
 
-  text(x: number, y: number, text: string, font: FontId, size: number, color: Rgb = INK, align: 'left' | 'right' = 'left'): void {
+  text(
+    x: number,
+    y: number,
+    text: string,
+    font: FontId,
+    size: number,
+    color: Rgb = INK,
+    align: 'left' | 'right' = 'left',
+  ): void {
     const left = align === 'right' ? x - textWidth(text, font, size) : x;
-    this.ops.push(`BT /${font} ${n(size)} Tf ${rgb(color)} rg ${n(left)} ${n(y)} Td ${pdfString(text)} Tj ET`);
+    this.ops.push(
+      `BT /${font} ${n(size)} Tf ${rgb(color)} rg ${n(left)} ${n(y)} Td ${pdfString(text)} Tj ET`,
+    );
   }
 
   rule(x1: number, y: number, x2: number, width: number, color: Rgb = RULE): void {
@@ -122,7 +164,13 @@ class Pages {
   }
 }
 
-const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>(['money', 'percent', 'number', 'hours', 'pace']);
+const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>([
+  'money',
+  'percent',
+  'number',
+  'hours',
+  'pace',
+]);
 
 /** Column widths that fit the page: numbers as wide as their widest text, the first column takes the rest. */
 function layoutColumns(table: ProgramReportTable, size: number): { widths: number[]; size: number } {
@@ -133,7 +181,10 @@ function layoutColumns(table: ProgramReportTable, size: number): { widths: numbe
   const pad = 12;
   let widths = table.columns.map((column, index) => {
     const header = textWidth(column.label, 'F2', size - 1);
-    const body = Math.max(0, ...texts(column.key, column.kind).map((text) => textWidth(text, index === 0 ? 'F1' : 'F2', size)));
+    const body = Math.max(
+      0,
+      ...texts(column.key, column.kind).map((text) => textWidth(text, index === 0 ? 'F1' : 'F2', size)),
+    );
     return Math.max(header, body) + pad;
   });
   const first = widths[0] ?? 0;
@@ -161,11 +212,24 @@ function drawTable(pages: Pages, table: ProgramReportTable): void {
     xs.push(x);
     x += width;
   }
-  const cellX = (index: number): number => (NUMERIC.has(table.columns[index]!.kind) ? xs[index]! + widths[index]! - 6 : xs[index]! + (index === 0 ? 0 : 6));
+  const cellX = (index: number): number =>
+    NUMERIC.has(table.columns[index]!.kind)
+      ? xs[index]! + widths[index]! - 6
+      : xs[index]! + (index === 0 ? 0 : 6);
   const header = (): void => {
     pages.text(MARGIN, pages.y - 12, table.title, 'F2', 11);
     pages.y -= 24;
-    table.columns.forEach((column, index) => pages.text(cellX(index), pages.y - size + 1, fit(column.label, 'F2', size - 1, widths[index]! - 8), 'F2', size - 1, MUTED, NUMERIC.has(column.kind) ? 'right' : 'left'));
+    table.columns.forEach((column, index) =>
+      pages.text(
+        cellX(index),
+        pages.y - size + 1,
+        fit(column.label, 'F2', size - 1, widths[index]! - 8),
+        'F2',
+        size - 1,
+        MUTED,
+        NUMERIC.has(column.kind) ? 'right' : 'left',
+      ),
+    );
     pages.y -= rowH;
     pages.rule(MARGIN, pages.y + 2, MARGIN + CONTENT_W, 0.9, INK);
   };
@@ -181,7 +245,15 @@ function drawTable(pages: Pages, table: ProgramReportTable): void {
     if (rowIndex % 2 === 1) pages.box(MARGIN, pages.y - rowH + 2, CONTENT_W, rowH, SHADE);
     table.columns.forEach((column, index) => {
       const text = cellText(row.cells[column.key] ?? null, column.kind);
-      pages.text(cellX(index), pages.y - size - 1, index === 0 ? fit(text, 'F1', size, widths[0]! - 6) : text, 'F1', size, INK, NUMERIC.has(column.kind) ? 'right' : 'left');
+      pages.text(
+        cellX(index),
+        pages.y - size - 1,
+        index === 0 ? fit(text, 'F1', size, widths[0]! - 6) : text,
+        'F1',
+        size,
+        INK,
+        NUMERIC.has(column.kind) ? 'right' : 'left',
+      );
     });
     pages.y -= rowH;
   });
@@ -191,7 +263,15 @@ function drawTable(pages: Pages, table: ProgramReportTable): void {
     pages.y -= 2;
     table.columns.forEach((column, index) => {
       const text = cellText(table.total?.[column.key] ?? null, column.kind);
-      pages.text(cellX(index), pages.y - size - 1, index === 0 ? fit(text, 'F2', size, widths[0]! - 6) : text, 'F2', size, INK, NUMERIC.has(column.kind) ? 'right' : 'left');
+      pages.text(
+        cellX(index),
+        pages.y - size - 1,
+        index === 0 ? fit(text, 'F2', size, widths[0]! - 6) : text,
+        'F2',
+        size,
+        INK,
+        NUMERIC.has(column.kind) ? 'right' : 'left',
+      );
     });
     pages.y -= rowH;
   }
@@ -220,13 +300,28 @@ function layout(report: ProgramReportDTO, orgName: string): string[][] {
   pages.text(MARGIN, pages.y - 36, fit(report.subtitle, 'F1', 10, CONTENT_W - 190), 'F1', 10, MUTED);
   const right = MARGIN + CONTENT_W;
   pages.text(right, pages.y - 12, fit(orgName, 'F1', 9, 180), 'F1', 9, MUTED, 'right');
-  pages.text(right, pages.y - 24, [report.versionLabel, report.cardLabel].filter(Boolean).join(', '), 'F1', 9, MUTED, 'right');
+  pages.text(
+    right,
+    pages.y - 24,
+    [report.versionLabel, report.cardLabel].filter(Boolean).join(', '),
+    'F1',
+    9,
+    MUTED,
+    'right',
+  );
   pages.text(right, pages.y - 36, `Built ${builtWords(report.generatedAt)}`, 'F1', 9, MUTED, 'right');
   pages.y -= 46;
   pages.rule(MARGIN, pages.y, right, 1.5, INK);
   pages.y -= 12;
   // Month status
-  pages.box(MARGIN, pages.y - 22, CONTENT_W, 22, report.final ? SHADE : CAUTION_FILL, report.final ? RULE : CAUTION_LINE);
+  pages.box(
+    MARGIN,
+    pages.y - 22,
+    CONTENT_W,
+    22,
+    report.final ? SHADE : CAUTION_FILL,
+    report.final ? RULE : CAUTION_LINE,
+  );
   pages.text(MARGIN + 10, pages.y - 15, report.statusNote, 'F2', 9.5);
   pages.y -= 38;
   // Totals: up to four across, never one alone on a row
@@ -263,13 +358,18 @@ function layout(report: ProgramReportDTO, orgName: string): string[][] {
     ops.push(`${rgb(RULE)} RG 0.75 w ${MARGIN} 40 m ${right} 40 l S`);
     ops.push(`BT /F1 8 Tf ${rgb(FAINT)} rg ${MARGIN} 28 Td ${pdfString(footer)} Tj ET`);
     const page = `Page ${index + 1} of ${total}`;
-    ops.push(`BT /F1 8 Tf ${rgb(FAINT)} rg ${n(right - textWidth(page, 'F1', 8))} 28 Td ${pdfString(page)} Tj ET`);
+    ops.push(
+      `BT /F1 8 Tf ${rgb(FAINT)} rg ${n(right - textWidth(page, 'F1', 8))} 28 Td ${pdfString(page)} Tj ET`,
+    );
   });
   return pages.pages;
 }
 
 /** The report as PDF bytes. */
-export function programReportToPdf(report: ProgramReportDTO, options: { readonly orgName: string }): Uint8Array {
+export function programReportToPdf(
+  report: ProgramReportDTO,
+  options: { readonly orgName: string },
+): Uint8Array {
   const pages = layout(report, options.orgName);
   const objects: string[] = [];
   // 1 catalog, 2 pages, 3 and 4 fonts, 5 info, then a page and its content per page.
@@ -282,7 +382,8 @@ export function programReportToPdf(report: ProgramReportDTO, options: { readonly
   pages.forEach((ops, index) => {
     const id = pageIds[index]!;
     const stream = ops.join('\n');
-    objects[id] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${id + 1} 0 R >>`;
+    objects[id] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${id + 1} 0 R >>`;
     objects[id + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   });
   // Every byte is ASCII (pdfString escapes the rest), so string length is byte length.
@@ -300,7 +401,12 @@ export function programReportToPdf(report: ProgramReportDTO, options: { readonly
     body += chunk;
     length += chunk.length;
   }
-  const xref = [`xref`, `0 ${objects.length}`, '0000000000 65535 f ', ...offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n `)].join('\n');
+  const xref = [
+    `xref`,
+    `0 ${objects.length}`,
+    '0000000000 65535 f ',
+    ...offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n `),
+  ].join('\n');
   body += `${xref}\ntrailer\n<< /Size ${objects.length} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${length}\n%%EOF\n`;
   return new TextEncoder().encode(body);
 }

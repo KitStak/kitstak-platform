@@ -3,12 +3,7 @@
  * (tone map + column widths) and the spinner-friendly pending treatment helpers.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_FORMAT_PREFERENCES,
-  EMPTY_VALUE,
-  createFormatter,
-  formatHumanDateTime,
-} from '@/lib/format';
+import { DEFAULT_FORMAT_PREFERENCES, EMPTY_VALUE, createFormatter, formatHumanDateTime } from '@/lib/format';
 import { TONES, isPartialStatus, statusTone } from '@/lib/status-colors';
 import { buildOrderColumns, headerFitWidth } from '@/components/orders/orders-columns';
 

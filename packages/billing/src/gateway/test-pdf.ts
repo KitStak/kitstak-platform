@@ -119,7 +119,12 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
   const num = (value: number) => value.toFixed(2);
   const fill = (color: Rgb) => `${color.map((part) => part.toFixed(3)).join(' ')} rg`;
 
-  const text = (value: string, x: number, y: number, options?: { font?: Font; size?: number; color?: Rgb; spacing?: number }) => {
+  const text = (
+    value: string,
+    x: number,
+    y: number,
+    options?: { font?: Font; size?: number; color?: Rgb; spacing?: number },
+  ) => {
     const size = options?.size ?? 10.5;
     ops.push(
       `BT /${options?.font ?? 'F1'} ${size} Tf ${fill(options?.color ?? INK)} ${num(options?.spacing ?? 0)} Tc ${num(x)} ${num(y)} Td (${escapePdf(value)}) Tj ET`,
@@ -134,7 +139,8 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
     ops.push(`${fill(color)} ${num(x)} ${num(y)} ${num(width)} ${num(height)} re f`);
   };
   const rule = (y: number, from = LEFT, color: Rgb = RULE) => box(from, y, RIGHT - from, 0.75, color);
-  const eyebrow = (value: string, x: number, y: number) => text(value.toUpperCase(), x, y, { font: 'F2', size: 7.5, color: MUTED, spacing: 0.9 });
+  const eyebrow = (value: string, x: number, y: number) =>
+    text(value.toUpperCase(), x, y, { font: 'F2', size: 7.5, color: MUTED, spacing: 0.9 });
 
   /* The mark from the email header: a red bar over an oxblood bar, then the word. */
   let y = PAGE_HEIGHT - 62;
@@ -179,7 +185,10 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
   text(formatDay(invoice.issuedAt), LEFT, y - 16, { font: 'F2', size: 11 });
   text(invoiceTitle(invoice), MID, y - 16, { font: 'F2', size: 11 });
   if (invoice.periodStart && invoice.periodEnd) {
-    text(`${formatDay(invoice.periodStart)} to ${formatDay(invoice.periodEnd)}`, MID, y - 30, { size: 9.5, color: MUTED });
+    text(`${formatDay(invoice.periodStart)} to ${formatDay(invoice.periodEnd)}`, MID, y - 30, {
+      size: 9.5,
+      color: MUTED,
+    });
   }
   y -= 48;
   rule(y);
@@ -211,9 +220,14 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
   y -= 22;
   const row = (label: string, cents: number, options?: { bold?: boolean; color?: Rgb; size?: number }) => {
     const font: Font = options?.bold ? 'F2' : 'F1';
-    const [first = ''] = wrap(label, RIGHT - MID - 70, 10.5, 1);
+    // A long label (the bundle line names the app at full price) takes a second line, never a cut.
+    const [first = '', second] = wrap(label, RIGHT - MID - 70, 10.5, 2);
     text(first, MID, y, { font, size: options?.size ?? 10.5, color: options?.bold ? INK : BODY });
     money(cents, y, { font, size: options?.size ?? 10.5, color: options?.color ?? INK });
+    if (second) {
+      y -= 13;
+      text(second, MID, y, { font, size: options?.size ?? 10.5, color: options?.bold ? INK : BODY });
+    }
     y -= 17;
   };
   const thin = () => {
@@ -221,7 +235,8 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
     y -= 8;
   };
   const summary = view.quote ? quoteSummaryLines(view.quote).filter((entry) => entry.kind !== 'total') : [];
-  for (const entry of summary) row(entry.label, entry.amountCents, { color: entry.amountCents < 0 ? GREEN : INK });
+  for (const entry of summary)
+    row(entry.label, entry.amountCents, { color: entry.amountCents < 0 ? GREEN : INK });
   if (summary.length > 0) thin();
   row('Subtotal', view.subtotalCents, { bold: true });
   for (const entry of view.adjustments) row(entry.label, entry.amountCents, { color: GREEN });

@@ -169,7 +169,8 @@ describe('profile input', () => {
     expect(updateProfileSchema.safeParse({ phone: 'call me' }).success).toBe(false);
     expect(updateProfileSchema.safeParse({ image: 'https://evil.example/x.png' }).success).toBe(false);
     expect(
-      updateProfileSchema.safeParse({ image: '/api/v1/assets/0f8fad5b-d9cb-469f-a165-70867728950e.png' }).success,
+      updateProfileSchema.safeParse({ image: '/api/v1/assets/0f8fad5b-d9cb-469f-a165-70867728950e.png' })
+        .success,
     ).toBe(true);
     expect(updateProfileSchema.safeParse({ unknownKey: 1 }).success).toBe(false);
   });

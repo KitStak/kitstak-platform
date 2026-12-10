@@ -24,12 +24,12 @@ Main columns: **PO number**, **Status**, **Vendor**, **Reference number**, **Pur
 
 ## PO statuses
 
-| Status | Meaning | What moves it |
-| --- | --- | --- |
-| **Pending** | Created, nothing received yet. | Saved from the wizard or imported. |
-| **Started** | Being received. Some lines still have an open quantity. | The first receipt, or a manual status change. |
+| Status        | Meaning                                                   | What moves it                                                                    |
+| ------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Pending**   | Created, nothing received yet.                            | Saved from the wizard or imported.                                               |
+| **Started**   | Being received. Some lines still have an open quantity.   | The first receipt, or a manual status change.                                    |
 | **Completed** | Closed. Actual receiving and completed dates are stamped. | Every line is fully received, the open balance is cancelled, or a manual change. |
-| **Cancelled** | Will not be received. Can't change any more. | **Cancel order** on a PO without receipts, or a manual change. |
+| **Cancelled** | Will not be received. Can't change any more.              | **Cancel order** on a PO without receipts, or a manual change.                   |
 
 Only **Pending** and **Started** purchase orders can be received or cancelled.
 
@@ -37,15 +37,15 @@ Only **Pending** and **Started** purchase orders can be received or cancelled.
 
 Select one or more purchase orders, then use the buttons above the grid.
 
-| Button | What it does |
-| --- | --- |
-| **New purchase order** | Opens the PO wizard. See [Create a purchase order](/docs/wms/create-purchase-order). |
-| **Import** | **Purchase orders** or **Serial numbers** from Excel. |
-| **Tag** | Adds tags to the selected purchase orders. |
-| **Label** | **Product label** per line or per unit, or the **Purchase order** document as a PDF. |
-| **Cancel order** | Cancels the selected Pending or Started orders. |
-| **Receive PO** | Receives every open unit of the selected orders into the default receiving location. |
-| **Delete** | **Delete purchase order** for Pending orders without receipts, or **Remove serial number** to remove pre-advised serials. |
+| Button                 | What it does                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **New purchase order** | Opens the PO wizard. See [Create a purchase order](/docs/wms/create-purchase-order).                                      |
+| **Import**             | **Purchase orders** or **Serial numbers** from Excel.                                                                     |
+| **Tag**                | Adds tags to the selected purchase orders.                                                                                |
+| **Label**              | **Product label** per line or per unit, or the **Purchase order** document as a PDF.                                      |
+| **Cancel order**       | Cancels the selected Pending or Started orders.                                                                           |
+| **Receive PO**         | Receives every open unit of the selected orders into the default receiving location.                                      |
+| **Delete**             | **Delete purchase order** for Pending orders without receipts, or **Remove serial number** to remove pre-advised serials. |
 
 When some selected orders can't take an action, the action runs on the others and tells you which were skipped and why.
 

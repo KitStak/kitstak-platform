@@ -3,7 +3,8 @@
  *
  * One row per finished search goes to `core.search_log` (packages/db/drizzle/0016): the typed text,
  * how many records came back, and the row that was opened. The misses (count 0) and the picks are
- * what the search is tuned from. Who and which organization come from the session only.
+ * what the search is tuned from. The opened row's link also goes to `core.search_pick` (0018), which
+ * ranks that person's usual records first and lists their "Recent". Who and which organization come from the session only.
  *
  * The box never waits for this and never shows its answer, so a failure is logged and nothing more.
  */
@@ -11,7 +12,9 @@ import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { parseSearchReport } from '@/lib/search/report';
 import { db } from '@/server/db';
+import { appUrls } from '@/server/search/app-urls';
 import { errorTag } from '@/server/search/context';
+import { isKnownHref, recordPick } from '@/server/search/picks';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { getSessionFromHeaders } from '@/server/session';
 
@@ -62,10 +65,25 @@ export async function POST(request: Request): Promise<Response> {
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
     if (!activeOrg) return answer(false, 403);
 
-    await db.execute(sql`
-      insert into core.search_log (org_id, user_id, query, result_count, picked_app, picked_kind, picked_position)
-      values (${activeOrg.id}::uuid, ${session.user.id}::uuid, ${report.query}, ${report.resultCount},
-              ${report.picked?.app ?? null}, ${report.picked?.kind ?? null}, ${report.picked?.position ?? null})`);
+    if (report.query !== null) {
+      await db.execute(sql`
+        insert into core.search_log (org_id, user_id, query, result_count, picked_app, picked_kind, picked_position)
+        values (${activeOrg.id}::uuid, ${session.user.id}::uuid, ${report.query}, ${report.resultCount},
+                ${report.picked?.app ?? null}, ${report.picked?.kind ?? null}, ${report.picked?.position ?? null})`);
+    }
+
+    // The row's own link is remembered only when it points into the Portal or one of the apps.
+    const link = report.picked?.link ?? null;
+    if (report.picked && link && isKnownHref(link.href, appUrls())) {
+      await recordPick(db, {
+        orgId: activeOrg.id,
+        userId: session.user.id,
+        app: report.picked.app,
+        kind: report.picked.kind,
+        link,
+        query: report.query,
+      });
+    }
     return answer(true, 200);
   } catch (error: unknown) {
     // Not the error itself: its message carries the typed text.

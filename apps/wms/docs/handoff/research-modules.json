@@ -1,9 +1,7 @@
 {
   "summary": "Explore Logiwa MLT1 sandbox per module cluster, map KitStaks code, synthesize gap/build plan",
   "agentCount": 10,
-  "logs": [
-    "Explore done: 9/9 agents returned"
-  ],
+  "logs": ["Explore done: 9/9 agents returned"],
   "result": {
     "foundation": {
       "summary": "Foundation (F0-F8) is the serial package that must land before any module work. It covers tooling, migrations and tests (F0); an additive Drizzle schema with about 75 new tables (F1); a seed that reconciles with the ledger (F2); a server platform (F3) with sessions, CSRF, permission catalog, scope, defineRoute and a grid-query grammar; a client platform and UI kit (F4) with Radix primitives, forms, wizard, the upgraded DataGrid and filter builder, shared modals, the full shell and nav-config/page-tabs; domain engines (F5) for ledger, allocation, jobs/tasks, shipping with a sandbox carrier, orders, products, putaway, state machines and change-log; platform services (F6) for files, xlsx export, imports, PDF/ZPL print, scheduler and search; foundation APIs under /api/{me,search,tags,change-log,custom-fields,lookups,saved-views,grid-prefs,background-tasks,exports,imports,files,print,printers,notifications,pickers,ops,cron} (F7); and the F8 gate. Stub files hand cross-module hooks over to their owning modules. Full spec: docs/BUILD_PLAN.md Part A.",
@@ -63,12 +61,7 @@
           "Saving from two tabs makes the second save return 409 with a Reload prompt. Global search on a tracking number finds the order.",
           "A0 universal criteria pass, and the critic is wowed in a blind side-by-side against Logiwa's Shipment Order list and Create wizard."
         ],
-        "routes": [
-          "/orders",
-          "/orders/shipped",
-          "/orders/new",
-          "/orders/[id]"
-        ],
+        "routes": ["/orders", "/orders/shipped", "/orders/new", "/orders/[id]"],
         "logiwaUrls": [
           "https://my.logiwa.com/en/wms/shipment-order/list",
           "https://my.logiwa.com/en/wms/shipment-order/shipped/list",
@@ -325,11 +318,7 @@
           "Allocated rows have no row menu, and a tooltip explains why. The Open SO hyperlink opens exactly the matching orders.",
           "A0 universal criteria pass, and the critic is wowed against Logiwa's Inventory, Inventory by Location and ATP screens."
         ],
-        "routes": [
-          "/inventory",
-          "/inventory/by-location",
-          "/inventory/atp"
-        ],
+        "routes": ["/inventory", "/inventory/by-location", "/inventory/atp"],
         "logiwaUrls": [
           "https://my.logiwa.com/en/wms/inventory/total",
           "https://my.logiwa.com/en/wms/inventory/list",
@@ -369,12 +358,7 @@
           "An instant count with no variance auto-updates and leaves no open lines.",
           "A0 universal criteria pass, and the critic is wowed against Logiwa's Count Details screens."
         ],
-        "routes": [
-          "/counts",
-          "/counts/[id]",
-          "/counts/locations",
-          "/counts/skus"
-        ],
+        "routes": ["/counts", "/counts/[id]", "/counts/locations", "/counts/skus"],
         "logiwaUrls": [
           "https://my.logiwa.com/en/wms/count/plan/list",
           "https://my.logiwa.com/en/wms/count/location/list",
@@ -420,12 +404,7 @@
           "Net Kitting Capacity matches a hand calculation, and Create Work Order from Kit Inventory prefills the wizard.",
           "A0 universal criteria pass, and the critic is wowed against Logiwa's Work Orders and Kit Inventory screens."
         ],
-        "routes": [
-          "/work-orders",
-          "/work-orders/[id]",
-          "/inventory/kits",
-          "/inventory/kit-components"
-        ],
+        "routes": ["/work-orders", "/work-orders/[id]", "/inventory/kits", "/inventory/kit-components"],
         "logiwaUrls": [
           "https://my.logiwa.com/en/wms/work-order/list",
           "https://my.logiwa.com/en/wms/import/workorder/20",
@@ -466,12 +445,7 @@
           "Linking an unlinked listing moves it to the Linked tab and clears its listing exception in M12 monitoring. A Pack Types & Barcodes import adds Case to 5 products, with history.",
           "A0 universal criteria pass, and the critic is wowed against Logiwa's Products list and Create Product/Kit/Packaging wizards."
         ],
-        "routes": [
-          "/products",
-          "/products/new",
-          "/products/[id]",
-          "/products/listings"
-        ],
+        "routes": ["/products", "/products/new", "/products/[id]", "/products/listings"],
         "logiwaUrls": [
           "https://my.logiwa.com/en/wms/product/list",
           "https://my.logiwa.com/en/wms/listing-product/list",

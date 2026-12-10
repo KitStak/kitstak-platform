@@ -12,7 +12,14 @@ import { sql } from 'drizzle-orm';
 import { queryOne, type BridgeExecutor } from './executor';
 import { PULSE_ROLES, type PulseAccess, type PulseReader, type PulseRole } from './types';
 
-const RANK: Readonly<Record<PulseRole, number>> = { owner: 5, admin: 4, manager: 3, supervisor: 2, viewer: 1, none: 0 };
+const RANK: Readonly<Record<PulseRole, number>> = {
+  owner: 5,
+  admin: 4,
+  manager: 3,
+  supervisor: 2,
+  viewer: 1,
+  none: 0,
+};
 
 export function isPulseRole(value: unknown): value is PulseRole {
   return typeof value === 'string' && (PULSE_ROLES as readonly string[]).includes(value);
@@ -34,7 +41,11 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
 }
 
 /** Step 2: a warehouse user row to a Pulse role. `null` means "no opinion, try the next step". */
-export function pulseRoleFromWmsUser(row: { readonly userType: string | null; readonly role: string | null; readonly isApiUser: boolean }): PulseRole | null {
+export function pulseRoleFromWmsUser(row: {
+  readonly userType: string | null;
+  readonly role: string | null;
+  readonly isApiUser: boolean;
+}): PulseRole | null {
   if (row.isApiUser) return 'none';
   const userType = (row.userType ?? '').toLowerCase();
   const role = (row.role ?? '').toLowerCase();
@@ -47,7 +58,10 @@ export function pulseRoleFromWmsUser(row: { readonly userType: string | null; re
 }
 
 /** Step 3: the organization role alone. */
-export function pulseRoleFromOrgRole(orgRole: OrgRole | null | undefined, defaultMemberRole: PulseRole = 'none'): PulseRole {
+export function pulseRoleFromOrgRole(
+  orgRole: OrgRole | null | undefined,
+  defaultMemberRole: PulseRole = 'none',
+): PulseRole {
   if (orgRole === 'owner') return 'owner';
   if (orgRole === 'admin') return 'admin';
   if (orgRole === 'member') return defaultMemberRole;
@@ -89,7 +103,14 @@ export function resolveAccess(input: AccessInputs): PulseAccess {
   };
 }
 
-export const NO_ACCESS: PulseAccess = { role: 'none', source: 'org', seesMoney: false, seesWages: false, canLog: false, canManageJobs: false };
+export const NO_ACCESS: PulseAccess = {
+  role: 'none',
+  source: 'org',
+  seesMoney: false,
+  seesWages: false,
+  canLog: false,
+  canManageJobs: false,
+};
 
 const WMS_SCHEMA = /^wms(_[0-9a-f]{32})?$/;
 
@@ -138,15 +159,26 @@ export async function resolvePulseAccess(db: BridgeExecutor, who: PulseReader): 
 
 async function wmsRoleOf(db: BridgeExecutor, schema: string, email: string): Promise<PulseRole | null> {
   try {
-    const exists = await queryOne<{ ok: boolean }>(db, sql`select to_regclass(${`"${schema}"."users"`}) is not null as ok`);
+    const exists = await queryOne<{ ok: boolean }>(
+      db,
+      sql`select to_regclass(${`"${schema}"."users"`}) is not null as ok`,
+    );
     if (!exists?.ok) return null;
-    const row = await queryOne<{ user_type: string | null; role: string | null; is_api_user: boolean | null }>(
+    const row = await queryOne<{
+      user_type: string | null;
+      role: string | null;
+      is_api_user: boolean | null;
+    }>(
       db,
       sql`select user_type, role, is_api_user from ${sql.identifier(schema)}.${sql.identifier('users')}
            where lower(email) = ${email.toLowerCase()} and is_active = true limit 1`,
     );
     if (!row) return null;
-    return pulseRoleFromWmsUser({ userType: row.user_type, role: row.role, isApiUser: Boolean(row.is_api_user) });
+    return pulseRoleFromWmsUser({
+      userType: row.user_type,
+      role: row.role,
+      isApiUser: Boolean(row.is_api_user),
+    });
   } catch {
     return null;
   }

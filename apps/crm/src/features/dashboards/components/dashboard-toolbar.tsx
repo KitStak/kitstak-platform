@@ -73,7 +73,13 @@ function useRelativeTime(timestamp: number): string | null {
   return `Updated ${Math.round(minutes / 60)} h ago`;
 }
 
-function AddWidgetButton({ short, onAddWidget }: { readonly short: boolean; readonly onAddWidget: (kind: WidgetKind | null) => void }) {
+function AddWidgetButton({
+  short,
+  onAddWidget,
+}: {
+  readonly short: boolean;
+  readonly onAddWidget: (kind: WidgetKind | null) => void;
+}) {
   return (
     <SplitButton
       leadingIcon={<Plus />}
@@ -92,7 +98,13 @@ function AddWidgetButton({ short, onAddWidget }: { readonly short: boolean; read
                   key={kind}
                   onSelect={() => onAddWidget(kind)}
                   icon={
-                    <span className="flex size-6 items-center justify-center rounded-sm [&_svg]:!size-3.5" style={{ background: `var(--label-${definition.tone}-subtle)`, color: `var(--label-${definition.tone})` }}>
+                    <span
+                      className="flex size-6 items-center justify-center rounded-sm [&_svg]:!size-3.5"
+                      style={{
+                        background: `var(--label-${definition.tone}-subtle)`,
+                        color: `var(--label-${definition.tone})`,
+                      }}
+                    >
                       <Icon />
                     </span>
                   }
@@ -149,11 +161,23 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
       data-testid="dashboard-search"
     />
   );
-  const person = <PersonFilter users={props.users} selected={filters.personIds} onChange={(personIds) => onFiltersChange({ ...filters, personIds })} />;
+  const person = (
+    <PersonFilter
+      users={props.users}
+      selected={filters.personIds}
+      onChange={(personIds) => onFiltersChange({ ...filters, personIds })}
+    />
+  );
   const date = (
     <DateRangeFilter
       state={filters}
-      onChange={(range) => onFiltersChange({ ...filters, ...range, ...(range.range !== 'custom' ? { from: undefined, to: undefined } : {}) })}
+      onChange={(range) =>
+        onFiltersChange({
+          ...filters,
+          ...range,
+          ...(range.range !== 'custom' ? { from: undefined, to: undefined } : {}),
+        })
+      }
     />
   );
 
@@ -166,7 +190,9 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
       data-testid="dashboard-toolbar"
       data-compact={compact || undefined}
     >
-      {canEdit && !props.isEmpty ? <AddWidgetButton short={compact && size.width < 420} onAddWidget={props.onAddWidget} /> : null}
+      {canEdit && !props.isEmpty ? (
+        <AddWidgetButton short={compact && size.width < 420} onAddWidget={props.onAddWidget} />
+      ) : null}
       <BoardsPicker
         boards={props.boards}
         connected={props.connected}
@@ -184,12 +210,18 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
               aria-label={count > 0 ? `Filters, ${count} active` : 'Filters'}
               className={cn(
                 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-sm border px-2.5 text-base outline-none transition-colors duration-[var(--duration-instant)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus [&_svg]:size-4',
-                count > 0 ? 'border-primary bg-primary-subtle text-primary-text hover:bg-primary-selected' : 'border-border-input bg-panel text-fg hover:bg-muted',
+                count > 0
+                  ? 'border-primary bg-primary-subtle text-primary-text hover:bg-primary-selected'
+                  : 'border-border-input bg-panel text-fg hover:bg-muted',
               )}
             >
               <ListFilter aria-hidden />
               Filters
-              {count > 0 ? <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-fg">{count}</span> : null}
+              {count > 0 ? (
+                <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-fg">
+                  {count}
+                </span>
+              ) : null}
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-[min(320px,calc(100vw-32px))]">
@@ -230,18 +262,32 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {canEdit && props.locked ? (
           <Tooltip content="Layout is locked. Click to unlock.">
-            <Button variant="ghost" size="sm" leadingIcon={<Lock />} onClick={props.onUnlock} aria-label="Layout locked, click to unlock">
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon={<Lock />}
+              onClick={props.onUnlock}
+              aria-label="Layout locked, click to unlock"
+            >
               {compact ? null : 'Locked'}
             </Button>
           </Tooltip>
         ) : null}
         {size.width >= SHOW_UPDATED && !props.isEmpty ? (
-          <span className="flex w-[112px] justify-end text-xs text-fg-muted" aria-live="polite" data-testid="dashboard-updated">
-            {updated ?? <span aria-label="Loading" className="h-3 w-20 animate-pulse rounded-sm bg-skeleton" />}
+          <span
+            className="flex w-[112px] justify-end text-xs text-fg-muted"
+            aria-live="polite"
+            data-testid="dashboard-updated"
+          >
+            {updated ?? (
+              <span aria-label="Loading" className="h-3 w-20 animate-pulse rounded-sm bg-skeleton" />
+            )}
           </span>
         ) : null}
         {props.failedCount && !props.refreshing ? (
-          <Tooltip content={`${props.failedCount} widget${props.failedCount === 1 ? '' : 's'} could not refresh and show older data`}>
+          <Tooltip
+            content={`${props.failedCount} widget${props.failedCount === 1 ? '' : 's'} could not refresh and show older data`}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -255,7 +301,12 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
           </Tooltip>
         ) : null}
         {props.isEmpty ? null : (
-          <IconButton label="Refresh all widgets" icon={<RefreshCw className={cn(props.refreshing && 'animate-spin')} />} onClick={props.onRefresh} data-testid="dashboard-refresh" />
+          <IconButton
+            label="Refresh all widgets"
+            icon={<RefreshCw className={cn(props.refreshing && 'animate-spin')} />}
+            onClick={props.onRefresh}
+            data-testid="dashboard-refresh"
+          />
         )}
       </div>
     </div>

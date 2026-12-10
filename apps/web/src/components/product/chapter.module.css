@@ -68,20 +68,7 @@
   }
 }
 
-.label {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  font-size: var(--type-base);
-  font-weight: var(--weight-semibold);
-  color: var(--text-muted);
-}
-.index {
-  font-size: 40px;
-  color: var(--brand-red);
-}
 .title {
-  margin-top: 20px;
   max-width: 13ch;
 }
 .lead {
@@ -137,6 +124,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid var(--border-default);
   border-left: 1px solid var(--border-default);
+}
+/* A full-width screenshot under the chapter copy gets the same gap as a tile grid. */
+.grid + figure {
+  margin-top: clamp(40px, 5vw, 64px);
 }
 .tiles[data-columns='2'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));

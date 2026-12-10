@@ -21,6 +21,8 @@ afterAll(() => {
   const refused = slot.__kitstakCrewGuardRefusals ?? [];
   slot.__kitstakCrewGuardRefusals = [];
   if (refused.length > 0) {
-    throw new Error(`The database guard refused ${refused.length} statement(s) in this file. First one:\n${refused[0]}`);
+    throw new Error(
+      `The database guard refused ${refused.length} statement(s) in this file. First one:\n${refused[0]}`,
+    );
   }
 });

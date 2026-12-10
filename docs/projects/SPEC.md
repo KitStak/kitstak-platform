@@ -5,12 +5,12 @@ and Jira, and is simple enough for an 8th grader. Runs standalone or bundled wit
 
 ## Topology
 
-| | Dev | Prod |
-|---|---|---|
-| App | `apps/projects` (npm `kitstak-projects`), `http://localhost:3400` | `projects.kitstak.app` (Vercel project `projects`) |
-| DB | shared Postgres, new schema **`pm`** | same Supabase DB |
-| Auth | same Better Auth via `@kitstak/auth` (copy portal's `src/server/auth.ts` pattern; cookie `kitstak.session_token`) | `AUTH_COOKIE_DOMAIN=.kitstak.app` |
-| Entitlement module | `projects` (add to `core.entitlements` CHECK, `@kitstak/db` schema, `@kitstak/entitlements` MODULES) | |
+|                    | Dev                                                                                                               | Prod                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| App                | `apps/projects` (npm `kitstak-projects`), `http://localhost:3400`                                                 | `projects.kitstak.app` (Vercel project `projects`) |
+| DB                 | shared Postgres, new schema **`pm`**                                                                              | same Supabase DB                                   |
+| Auth               | same Better Auth via `@kitstak/auth` (copy portal's `src/server/auth.ts` pattern; cookie `kitstak.session_token`) | `AUTH_COOKIE_DOMAIN=.kitstak.app`                  |
+| Entitlement module | `projects` (add to `core.entitlements` CHECK, `@kitstak/db` schema, `@kitstak/entitlements` MODULES)              |                                                    |
 
 Local dev DB (already migrated + seeded): `postgres://postgres@localhost:5432/kitstak`.
 Shared `BETTER_AUTH_SECRET` is in `/var/lib/kspg/secret`; every app has `.env.local` (gitignored).
@@ -90,18 +90,22 @@ Typecheck + lint clean, vitest unit tests for domain logic (NL quick-add parser,
 ## Brand pack (required)
 
 Assets in `apps/projects/public/brand/` (see `BRAND-README.txt`):
+
 - `kitstak-icon-projects.svg` (+ 512/1024 PNG): the Projects app mark (three staggered bars, red `#C8102E` / pink `#D65A6E`). Use as favicon (`src/app/icon.svg` / `icon.png` / `apple-icon.png`), the sidebar/top-bar product mark, the Portal launcher tile icon and the `projects` entry in the shared app switcher.
 - `kitstak-loader-projects.svg`: animated loader (respects reduced motion). Use for route `loading.tsx` states, full-page loads and long actions instead of generic spinners.
 - Brand colors: Red `#C8102E`, Pink `#D65A6E`, Navy `#0A1628` (text on light), Cream `#F5F1E8` (text on dark). Logo font Bebas Neue (+0.0485em letter spacing). Keep consistent with the shared `@kitstak/ui` tokens.
 
 ### Sibling app icons (same brand pack)
+
 - CRM: `apps/crm/public/brand/kitstak-icon-crm.svg` (+512/1024 PNG), a funnel of three centered bars (red, pink, red).
 - Portal: `apps/portal/public/brand/kitstak-icon-portal.svg` (+512/1024 PNG), a 2x2 grid (red/pink checker).
 - Copies of all app SVG marks also live in `apps/projects/public/brand/` and `apps/portal/public/brand/`.
-Use them for each app's favicon/top-bar mark, the shared app switcher entries (`packages/ui/src/app-switcher`, render inline SVG with these exact rects so it works on every origin) and the Portal launcher tiles. - WMS: `apps/wms/public/brand/kitstak-icon-wms.svg` (+512/1024 PNG), two red shelves with pink boxes.
+  Use them for each app's favicon/top-bar mark, the shared app switcher entries (`packages/ui/src/app-switcher`, render inline SVG with these exact rects so it works on every origin) and the Portal launcher tiles. - WMS: `apps/wms/public/brand/kitstak-icon-wms.svg` (+512/1024 PNG), two red shelves with pink boxes.
 
 ### Logo font
+
 Bebas Neue (SIL OFL) lives in `packages/ui/src/fonts/` (woff2 + ttf + OFL-LICENSE.txt, license must ship with it). Use only for logo lettering / wordmarks (`KITSTAK PROJECTS`, etc.) with `letter-spacing: 0.0485em` and `font-kerning: none`, via an `@font-face` in `@kitstak/ui` (`font-display: swap`). Body/UI text stays on the existing token fonts.
 
 ### Loaders (all apps)
+
 Animated SVG loaders (reduced-motion safe) per app: `apps/crm/public/brand/kitstak-loader-crm.svg`, `apps/wms/public/brand/kitstak-loader-wms.svg`, `apps/portal/public/brand/kitstak-loader-portal.svg`, `apps/projects/public/brand/kitstak-loader-projects.svg`, plus the KitStak company loader `kitstak-loader-kitstak.svg` in every app's `public/brand/` (use it for auth/sign-in and cross-app handoff screens). Use as `<img src="/brand/..." width="64" height="64" alt="Loading">` in `loading.tsx` and long-running states instead of generic spinners.

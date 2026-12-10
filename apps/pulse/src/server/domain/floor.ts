@@ -8,7 +8,15 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { addDays, earnedHours, endOfMonth, productivityBp, shortDate, unitsPerHour, weekdayName } from '@/lib/profit';
+import {
+  addDays,
+  earnedHours,
+  endOfMonth,
+  productivityBp,
+  shortDate,
+  unitsPerHour,
+  weekdayName,
+} from '@/lib/profit';
 import type { DayQueueDTO, PaceBoardDTO, PaceBoardRowDTO, PaceSuggestionRowDTO } from '@/lib/types';
 import { monthStart, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -31,7 +39,10 @@ export const getReviewQueue = scoped(async function getReviewQueue(
   const span = Math.min(Math.max(options.days ?? 14, 1), 62);
   const sites = (await listSites(ctx)).filter((site) => !options.siteId || site.id === options.siteId);
   if (sites.length === 0) return [];
-  const siteToday = sites.reduce((latest, site) => (site.today > latest ? site.today : latest), sites[0]!.today);
+  const siteToday = sites.reduce(
+    (latest, site) => (site.today > latest ? site.today : latest),
+    sites[0]!.today,
+  );
   const month = options.month && /^\d{4}-\d{2}$/.test(options.month) ? `${options.month}-01` : null;
   if (month && month > siteToday) return [];
   const monthEnd = month ? endOfMonth(month) : null;
@@ -282,7 +293,9 @@ export const getPaceBoard = scoped(async function getPaceBoard(
 });
 
 /** "Suggest from history" for every job type at once, next to the target in force today. */
-export const suggestAllStandards = scoped(async function suggestAllStandards(ctx: DomainContext): Promise<PaceSuggestionRowDTO[]> {
+export const suggestAllStandards = scoped(async function suggestAllStandards(
+  ctx: DomainContext,
+): Promise<PaceSuggestionRowDTO[]> {
   await requirePulse(ctx, 'pulse:read');
   const [types, standards, sites] = await Promise.all([
     listJobTypes(ctx),

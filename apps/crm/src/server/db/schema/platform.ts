@@ -1,14 +1,5 @@
 /** Per-user conveniences, API access and security records. */
-import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { crmSchema } from './_schema';
 import { entityTypeEnum, fractionalKey, id, orgId, ownedByUser, timestamps, userRef } from './_shared';

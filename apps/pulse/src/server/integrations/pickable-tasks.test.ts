@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { pickableTasks, type PmTask } from './projects';
 
-const task = (id: string, projectId: string, sectionName: string | null, extra: Partial<PmTask> = {}): PmTask => ({
-  id, projectId, projectKey: projectId.toUpperCase(), number: Number(id.replace(/\D/g, '')) || 1, title: id, done: false, gone: false, sectionName, ...extra,
+const task = (
+  id: string,
+  projectId: string,
+  sectionName: string | null,
+  extra: Partial<PmTask> = {},
+): PmTask => ({
+  id,
+  projectId,
+  projectKey: projectId.toUpperCase(),
+  number: Number(id.replace(/\D/g, '')) || 1,
+  title: id,
+  done: false,
+  gone: false,
+  sectionName,
+  ...extra,
 });
 
 describe('pickableTasks', () => {
@@ -22,7 +35,12 @@ describe('pickableTasks', () => {
   });
 
   it('hides done and removed tasks unless a line already uses them', () => {
-    const list = [task('t1', 'a', null, { done: true }), task('t2', 'a', null, { gone: true }), task('t3', 'a', null), task('t4', 'a', null, { done: true })];
+    const list = [
+      task('t1', 'a', null, { done: true }),
+      task('t2', 'a', null, { gone: true }),
+      task('t3', 'a', null),
+      task('t4', 'a', null, { done: true }),
+    ];
     expect(pickableTasks(list, new Set(['t4'])).map((t) => t.id)).toEqual(['t3', 't4']);
   });
 

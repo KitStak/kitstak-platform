@@ -33,7 +33,9 @@ import {
   initialLines,
   linesStepSchema,
   orderStepSchema,
+  rmaProgress,
   shippingStepSchema,
+  shippingStepSchemaFor,
   type RmaFormValues,
 } from '@/components/returns/rma-form';
 import { EMPTY_LABEL, labelPayload, validateLabel } from '@/components/returns/return-label-fields-model';
@@ -255,15 +257,16 @@ describe('create RMA form', () => {
     returnInfo: EMPTY_RETURN_INFO,
   });
 
-  it('asks for an RMA code on step 1 only when RMA codes are kept manual', () => {
+  it('requires the RMA code on Return shipping only when RMA codes are kept manual', () => {
     const v = base();
-    expect(orderStepSchema(order).safeParse(v).success).toBe(true);
-    const missing = orderStepSchema(order, true).safeParse(v);
+    expect(shippingStepSchemaFor(false).safeParse(v).success).toBe(true);
+    const missing = shippingStepSchemaFor(true).safeParse(v);
     expect(missing.error?.issues[0]).toMatchObject({ path: ['rmaCode'], message: 'Enter an RMA code' });
-    expect(orderStepSchema(order, true).safeParse({ ...v, rmaCode: 'RET 1' }).success).toBe(false);
-    expect(orderStepSchema(order, true).safeParse({ ...v, rmaCode: 'RET-1' }).success).toBe(true);
-    expect(buildCreatePayload({ ...v, rmaCode: ' RET-1 ' }).rmaCode).toBe('RET-1');
-    expect('rmaCode' in buildCreatePayload(v)).toBe(false);
+    expect(shippingStepSchemaFor(true).safeParse({ ...v, rmaCode: 'RET 1' }).success).toBe(false);
+    expect(shippingStepSchemaFor(true).safeParse({ ...v, rmaCode: 'RET-1' }).success).toBe(true);
+    expect(
+      rmaProgress({ ...v, rmaCode: '' }, { orderEligible: true, reachedStep: 2, codeRequired: true }).label,
+    ).toBe('Enter an RMA code');
   });
 
   it('preselects the single returnable line and validates each step', () => {

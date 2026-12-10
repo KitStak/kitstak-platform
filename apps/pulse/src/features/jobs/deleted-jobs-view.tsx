@@ -69,8 +69,15 @@ function DeletedBy({ job }: { readonly job: DeletedJobDTO }) {
   return <PersonAvatar userId={job.deletedById} showName />;
 }
 
-export function DeletedJobsView({ initialJobs }: { readonly initialJobs: readonly DeletedJobDTO[] | undefined }) {
-  const query = useDeletedJobs({ initialData: initialJobs ? [...initialJobs] : undefined, refetchOnMount: 'always' });
+export function DeletedJobsView({
+  initialJobs,
+}: {
+  readonly initialJobs: readonly DeletedJobDTO[] | undefined;
+}) {
+  const query = useDeletedJobs({
+    initialData: initialJobs ? [...initialJobs] : undefined,
+    refetchOnMount: 'always',
+  });
   const actions = useJobActions();
   const [restoring, setRestoring] = useState<string | null>(null);
   const [restored, setRestored] = useState<ReadonlySet<string>>(new Set());
@@ -81,7 +88,10 @@ export function DeletedJobsView({ initialJobs }: { readonly initialJobs: readonl
     if (back) {
       setRestored((current) => new Set(current).add(job.id));
       await actions.refresh();
-      toast.success(`${job.number} is back`, 'It is in every list and report again, with all of its entries.');
+      toast.success(
+        `${job.number} is back`,
+        'It is in every list and report again, with all of its entries.',
+      );
     }
     setRestoring(null);
   };
@@ -145,8 +155,8 @@ export function DeletedJobsView({ initialJobs }: { readonly initialJobs: readonl
   return (
     <div className="flex flex-col gap-3" data-testid="deleted-jobs">
       <p className="text-sm text-fg-secondary">
-        These jobs and their numbers are out of every list and report. Restore one to put it back, with all
-        of its entries.
+        These jobs and their numbers are out of every list and report. Restore one to put it back, with all of
+        its entries.
       </p>
       <div className="hidden overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs md:block">
         <Table aria-label="Deleted jobs" data-testid="deleted-jobs-table">
@@ -185,7 +195,11 @@ export function DeletedJobsView({ initialJobs }: { readonly initialJobs: readonl
           </TableBody>
         </Table>
       </div>
-      <ul className="flex flex-col gap-2 md:hidden" aria-label="Deleted jobs" data-testid="deleted-jobs-cards">
+      <ul
+        className="flex flex-col gap-2 md:hidden"
+        aria-label="Deleted jobs"
+        data-testid="deleted-jobs-cards"
+      >
         {jobs.map((job) => (
           <li key={job.id} className="rounded-xl border border-border-subtle bg-panel p-3 shadow-xs">
             <div className="flex items-start gap-2">
