@@ -11,7 +11,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ExternalLink, ScanBarcode, Search } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -75,6 +76,25 @@ export function labelOutcomeRows(
     if (!seen.has(f.id))
       rows.push({ id: f.id, code: codes.get(f.id) ?? f.code, ok: false, text: f.message, fileId: null });
   return rows;
+}
+
+/** Where carrier connections are set up (Integrations, Carriers). */
+export const CARRIER_SETUP_HREF = '/integrations/carriers';
+
+/**
+ * Notice for orders whose warehouse has no active carrier connection (PURE), or null when every listed
+ * order's warehouse has one. Names the warehouses so the user knows which one to set up.
+ */
+export function noCarrierNotice(
+  rows: readonly Pick<LabelCandidate, 'warehouseCode' | 'noCarrier'>[],
+): string | null {
+  const codes = [...new Set(rows.filter((r) => r.noCarrier).map((r) => r.warehouseCode))].sort();
+  if (codes.length === 0) return null;
+  const names =
+    codes.length === 1 ? codes[0] : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
+  return codes.length === 1
+    ? `Warehouse ${names} has no active carrier connection, so its orders can't get a label. Set up a carrier for it, then create the labels here.`
+    : `Warehouses ${names} have no active carrier connection, so their orders can't get a label. Set up a carrier for each, then create the labels here.`;
 }
 
 export function CreateLabelDialog({
@@ -159,6 +179,7 @@ export function CreateLabelDialog({
 
   const codes = new Map(rows.map((r) => [r.id, r.code]));
   const outcomeRows = result ? labelOutcomeRows(result, codes) : [];
+  const carrierNotice = noCarrierNotice(rows);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -228,6 +249,22 @@ export function CreateLabelDialog({
                   autoFocus
                 />
               </label>
+              {carrierNotice ? (
+                <Callout
+                  variant="attention"
+                  title="No carrier set up"
+                  action={
+                    <Link
+                      href={CARRIER_SETUP_HREF}
+                      className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                    >
+                      Set up a carrier
+                    </Link>
+                  }
+                >
+                  <span data-testid="label-no-carrier">{carrierNotice}</span>
+                </Callout>
+              ) : null}
               {list.isError ? (
                 <p className="text-xs text-danger">Couldn&apos;t load orders. {list.error.message}</p>
               ) : !list.data ? (
@@ -314,7 +351,15 @@ export function CreateLabelDialog({
                             </span>
                           )}
                         </td>
-                        <td className="py-1.5 text-right tabular-nums">{(r.weightOz / 16).toFixed(2)} lb</td>
+                        <td className="py-1.5 text-right tabular-nums">
+                          {r.weightOz > 0 ? (
+                            `${(r.weightOz / 16).toFixed(2)} lb`
+                          ) : (
+                            <span className="text-secondary" title="The order's products have no weight">
+                              No weight
+                            </span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -590,8 +590,12 @@ export interface OrderLineTotals {
   readonly volumeFt3: number;
   readonly units: number;
   readonly orders: number;
-  /** Distinct products on the lines with no weight or no dimensions. */
+  /** Distinct products on open lines with no weight or no dimensions. */
   readonly missingDimsProducts: number;
+  /** Distinct products on open lines with no weight: the weight leaves them out, so it is a minimum. */
+  readonly missingWeightProducts: number;
+  /** Distinct products on open lines with no dimensions: the volume leaves them out. */
+  readonly missingVolumeProducts: number;
 }
 
 /**
@@ -604,7 +608,16 @@ export async function sumOrderLines(
   orderIds: readonly string[],
 ): Promise<OrderLineTotals> {
   const ids = [...new Set(orderIds)];
-  if (ids.length === 0) return { weightLb: 0, volumeFt3: 0, units: 0, orders: 0, missingDimsProducts: 0 };
+  if (ids.length === 0)
+    return {
+      weightLb: 0,
+      volumeFt3: 0,
+      units: 0,
+      orders: 0,
+      missingDimsProducts: 0,
+      missingWeightProducts: 0,
+      missingVolumeProducts: 0,
+    };
   const rows = await dbAll<{ productId: string; qty: number; weightOz: number | null; in3: number | null }>(
     db,
     sql`
@@ -615,15 +628,21 @@ export async function sumOrderLines(
       sql`, `,
     )}) AND ${scopeSql(raw('o.warehouse_id'), raw('o.client_id'), scope)}`,
   );
+  // All three counts read the open lines only: a fully cancelled line adds nothing to the totals.
+  const open = rows.filter((r) => Number(r.qty) > 0);
   const missing = new Set(
-    rows.filter((r) => !(Number(r.weightOz) > 0) || !(Number(r.in3) > 0)).map((r) => r.productId),
+    open.filter((r) => !(Number(r.weightOz) > 0) || !(Number(r.in3) > 0)).map((r) => r.productId),
   );
+  const noWeight = new Set(open.filter((r) => !(Number(r.weightOz) > 0)).map((r) => r.productId));
+  const noVolume = new Set(open.filter((r) => !(Number(r.in3) > 0)).map((r) => r.productId));
   return {
     weightLb: ozToLb(rows.reduce((s, r) => s + Number(r.qty) * Number(r.weightOz ?? 0), 0)),
     volumeFt3: in3ToFt3(rows.reduce((s, r) => s + Number(r.qty) * Number(r.in3 ?? 0), 0)),
     units: rows.reduce((s, r) => s + Number(r.qty), 0),
     orders: ids.length,
     missingDimsProducts: missing.size,
+    missingWeightProducts: noWeight.size,
+    missingVolumeProducts: noVolume.size,
   };
 }
 
@@ -660,6 +679,8 @@ export async function getPlanDetail(db: AppDb, auth: AuthContext, idOrCode: stri
     orderWeightLb: lines.weightLb,
     orderVolumeFt3: lines.volumeFt3,
     missingDimsProducts: lines.missingDimsProducts,
+    missingWeightProducts: lines.missingWeightProducts,
+    missingVolumeProducts: lines.missingVolumeProducts,
     orders,
     lps,
     timeline,

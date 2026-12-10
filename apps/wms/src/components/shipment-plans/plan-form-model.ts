@@ -209,13 +209,22 @@ export interface ExpectedLoadInput {
   readonly lineWeightLb: number;
   readonly lineVolumeFt3: number;
   readonly missingDimsProducts: number;
+  /** Distinct products on the lines with no weight (their units add nothing to the line weight). */
+  readonly missingWeightProducts?: number;
+  /** Distinct products on the lines with no dimensions (their units add nothing to the line volume). */
+  readonly missingVolumeProducts?: number;
   /** Units on the plan's orders; lines with units but no weight/volume warn. */
   readonly unitCount?: number;
 }
 
 export interface ExpectedLoad {
-  readonly weightLb: number;
-  readonly volumeFt3: number;
+  /** The headline weight, or null when no product on the plan has a weight (shown as "Unknown"). */
+  readonly weightLb: number | null;
+  readonly volumeFt3: number | null;
+  /** Tile value: "12.50 lb", "At least 12.50 lb" when some products have no weight, or "Unknown". */
+  readonly weightText: string;
+  /** Caption value: "1.20 ft³", "at least 1.20 ft³" or "volume unknown". */
+  readonly volumeText: string;
   /** Where the numbers come from, shown under the tile value. */
   readonly sourceLabel: string;
   /** Order-line figures that differ from an override (own line, so it never clips). */
@@ -225,27 +234,51 @@ export interface ExpectedLoad {
 
 const close = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
+const productCount = (n: number) => `${n} product${n === 1 ? '' : 's'}`;
+
+function missingWarning(i: ExpectedLoadInput, hasLines: boolean): string | null {
+  const noWeight = i.missingWeightProducts ?? 0;
+  if (noWeight > 0) {
+    // missingDimsProducts counts products missing weight or dimensions, so the rest only lack dimensions.
+    const dimsOnly = i.missingDimsProducts - noWeight;
+    const more =
+      dimsOnly > 0 ? ` · ${dimsOnly} more ${dimsOnly === 1 ? 'is' : 'are'} missing dimensions` : '';
+    return `${productCount(noWeight)} ${noWeight === 1 ? 'has' : 'have'} no weight${more}`;
+  }
+  if (i.missingDimsProducts > 0) return `${productCount(i.missingDimsProducts)} missing weight or dimensions`;
+  if (hasLines && (i.lineVolumeFt3 <= 0 || i.lineWeightLb <= 0)) {
+    const what =
+      i.lineVolumeFt3 <= 0 && i.lineWeightLb <= 0
+        ? 'weight or volume'
+        : i.lineVolumeFt3 <= 0
+          ? 'volume'
+          : 'weight';
+    return `Order lines have no ${what}: products missing dimensions`;
+  }
+  return null;
+}
+
 /**
  * Reconciles the plan's stored expected load with the sum of its order lines. A stored value that
  * differs from the lines is labelled as an override (never shown beside a contradicting total), and
- * products without weight or dimensions produce a warning instead of a silent 0.00.
+ * products without weight or dimensions never produce a silent 0.00: a total with no weight at all reads
+ * "Unknown", and one that leaves some products out reads "At least", with a warning naming how many.
  */
 export function expectedLoad(i: ExpectedLoadInput): ExpectedLoad {
   const stored = i.storedWeightLb > 0 || i.storedVolumeFt3 > 0;
   const agrees = close(i.storedWeightLb, i.lineWeightLb) && close(i.storedVolumeFt3, i.lineVolumeFt3);
-  const hasLines = (i.unitCount ?? 0) > 0 || i.lineWeightLb > 0 || i.lineVolumeFt3 > 0;
-  const warning =
-    i.missingDimsProducts > 0
-      ? `${i.missingDimsProducts} product${i.missingDimsProducts === 1 ? '' : 's'} missing weight or dimensions`
-      : hasLines && (i.lineVolumeFt3 <= 0 || i.lineWeightLb <= 0)
-        ? `Order lines have no ${i.lineVolumeFt3 <= 0 && i.lineWeightLb <= 0 ? 'weight or volume' : i.lineVolumeFt3 <= 0 ? 'volume' : 'weight'}: products missing dimensions`
-        : null;
+  const hasLines =
+    (i.unitCount ?? 0) > 0 || i.lineWeightLb > 0 || i.lineVolumeFt3 > 0 || i.missingDimsProducts > 0;
+  const warning = missingWarning(i, hasLines);
   // The Manifest/BOL prints each order's line weight, so the order lines are the one authoritative figure.
   // A different value entered on the plan is shown under it, labelled, never as a second headline.
   if (!(i.lineWeightLb > 0) && i.storedWeightLb > 0) {
+    const volume = i.storedVolumeFt3 > 0 ? i.storedVolumeFt3 : i.lineVolumeFt3;
     return {
       weightLb: i.storedWeightLb,
-      volumeFt3: i.storedVolumeFt3 > 0 ? i.storedVolumeFt3 : i.lineVolumeFt3,
+      volumeFt3: volume > 0 ? volume : null,
+      weightText: `${i.storedWeightLb.toFixed(2)} lb`,
+      volumeText: volume > 0 ? `${volume.toFixed(2)} ft³` : 'volume unknown',
       sourceLabel: 'entered on plan (order lines have no weight)',
       detail: null,
       warning,
@@ -255,9 +288,17 @@ export function expectedLoad(i: ExpectedLoadInput): ExpectedLoad {
     stored && !agrees
       ? `Entered on plan: ${i.storedWeightLb.toFixed(2)} lb, ${i.storedVolumeFt3.toFixed(2)} ft³ (not printed on the BOL)`
       : null;
+  const weightUnknown = hasLines && !(i.lineWeightLb > 0);
+  const volumeUnknown = hasLines && !(i.lineVolumeFt3 > 0);
+  const weightPartial = !weightUnknown && (i.missingWeightProducts ?? 0) > 0;
+  const volumePartial = !volumeUnknown && (i.missingVolumeProducts ?? 0) > 0;
+  const weight = i.lineWeightLb.toFixed(2);
+  const volume = i.lineVolumeFt3.toFixed(2);
   return {
-    weightLb: i.lineWeightLb,
-    volumeFt3: i.lineVolumeFt3,
+    weightLb: weightUnknown ? null : i.lineWeightLb,
+    volumeFt3: volumeUnknown ? null : i.lineVolumeFt3,
+    weightText: weightUnknown ? 'Unknown' : weightPartial ? `At least ${weight} lb` : `${weight} lb`,
+    volumeText: volumeUnknown ? 'volume unknown' : volumePartial ? `at least ${volume} ft³` : `${volume} ft³`,
     sourceLabel: 'order lines · used on the Manifest/BOL',
     detail,
     warning,
@@ -267,7 +308,8 @@ export function expectedLoad(i: ExpectedLoadInput): ExpectedLoad {
 /** One stage of the plan lifecycle stepper. */
 export interface LifecycleStep {
   readonly stage: ShipmentPlanStatus;
-  readonly state: 'done' | 'current' | 'upcoming' | 'skipped';
+  /** `optional`: a stage the plan moved past without using it (for example straight to loading). */
+  readonly state: 'done' | 'current' | 'upcoming' | 'optional';
   /** The stage's stamped time (loading started / completed, shipped), when there is one. */
   readonly at: string | null;
 }
@@ -281,9 +323,9 @@ export const LIFECYCLE_STAGES: readonly ShipmentPlanStatus[] = [
 ];
 
 /**
- * Stepper states. A stage with a stamped time is done and shows the time, so a shipped plan with loading
- * times never reads "Skipped". Only a stage the plan went past with neither a stamp nor a change-log
- * transition reads "Skipped".
+ * Stepper states. A stage with a stamped time is done and shows the time. A stage the plan went past with
+ * neither a stamp nor a change-log transition was optional for this plan (In Progress and the loading
+ * stages can be passed over), so it reads "Optional" like an optional wizard step, never "Skipped".
  */
 export function lifecycleSteps(
   status: ShipmentPlanStatus,
@@ -296,7 +338,7 @@ export function lifecycleSteps(
     if (i === at) return { stage, state: status === 'Shipped' ? 'done' : 'current', at: stamp };
     if (i > at) return { stage, state: 'upcoming', at: null };
     const passed = Boolean(stamp) || reached.has(stage) || stage === 'Open';
-    return { stage, state: passed ? 'done' : 'skipped', at: stamp };
+    return { stage, state: passed ? 'done' : 'optional', at: stamp };
   });
 }
 

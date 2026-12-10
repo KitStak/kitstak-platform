@@ -12,7 +12,7 @@ import {
 import type { EodRow } from '@/server/repositories/end-of-day';
 
 describe('lifecycleSteps', () => {
-  it('never shows Skipped for a stage with a stamped time (SP000044: shipped with loading times)', () => {
+  it('marks a stage with a stamped time done (SP000044: shipped with loading times)', () => {
     const steps = lifecycleSteps('Shipped', new Set(['Open', 'Shipped']), {
       'Loading Started': '2026-10-31T18:55:00.000Z',
       'Loading Completed': '2026-10-31T20:55:00.000Z',
@@ -20,7 +20,7 @@ describe('lifecycleSteps', () => {
     });
     expect(steps.map((s) => [s.stage, s.state])).toEqual([
       ['Open', 'done'],
-      ['In Progress', 'skipped'],
+      ['In Progress', 'optional'],
       ['Loading Started', 'done'],
       ['Loading Completed', 'done'],
       ['Shipped', 'done'],
@@ -33,10 +33,10 @@ describe('lifecycleSteps', () => {
     });
     expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming']);
   });
-  it('reads Skipped only with neither a stamp nor a change-log transition', () => {
+  it('reads Optional (F-89) only with neither a stamp nor a change-log transition', () => {
     expect(
       lifecycleSteps('Shipped', new Set(['Open', 'Shipped']), {})
-        .filter((s) => s.state === 'skipped')
+        .filter((s) => s.state === 'optional')
         .map((s) => s.stage),
     ).toEqual(['In Progress', 'Loading Started', 'Loading Completed']);
   });
