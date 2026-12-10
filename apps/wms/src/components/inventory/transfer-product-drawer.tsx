@@ -208,12 +208,15 @@ function TransferProductForm({
     placement.check?.blocking ??
     (placement.checking ? 'Checking the destination…' : null);
   const [pendingConfirm, setPendingConfirm] = React.useState<z.output<typeof schema> | null>(null);
-  const lpWarning = lpEmptyWarning(row, pendingConfirm?.qty);
+  // Only replaced when a new warning opens, so the title and text stay put while the dialog closes.
+  const [lpWarning, setLpWarning] = React.useState<ReturnType<typeof lpEmptyWarning>>(null);
   return (
     <Form
       form={form}
       onSubmit={(v) => {
-        if (lpEmptyWarning(row, v.qty)) {
+        const warning = lpEmptyWarning(row, v.qty);
+        if (warning) {
+          setLpWarning(warning);
           setPendingConfirm(v);
           return;
         }
