@@ -68,7 +68,8 @@ const WIDTH: Readonly<Record<string, number>> = {
   note: 200,
 };
 
-function shortPill(value: unknown) {
+/** Pick Short / Pack Short value: the list column and the order detail Summary (F-85). */
+export function ShortStatusPill({ value }: { readonly value: unknown }) {
   const v = String(value ?? 'None');
   if (v === 'None') return <span className="text-xs text-faint">None</span>;
   if (v === 'Open')
@@ -146,7 +147,7 @@ function cellFor(def: OrderColumnDef): ColumnDef<OrderRow, unknown>['cell'] {
       };
     case 'pickShortStatus':
     case 'packShortStatus':
-      return ({ getValue }) => shortPill(getValue());
+      return ({ getValue }) => <ShortStatusPill value={getValue()} />;
     case 'tags':
       return ({ row }) => <TagsCell tags={row.original.tags} />;
     case 'jobCode':

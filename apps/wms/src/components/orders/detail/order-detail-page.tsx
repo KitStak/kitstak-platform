@@ -385,7 +385,7 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
                   />
                 )}
                 <OrderActionsMenu detail={detail} onChanged={onChanged} />
-                <SummaryCard detail={detail} />
+                <SummaryCard detail={detail} onChanged={onChanged} />
                 <JobsCard detail={detail} onChanged={onChanged} />
                 <ProjectTasksCard kind="order" recordId={detail.order.id} recordLabel={detail.order.code} />
                 <DocumentsCards detail={detail} onChanged={onChanged} />

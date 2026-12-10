@@ -31,7 +31,11 @@ import {
 import { apiFetch } from '@/lib/api-client';
 import { shipmentCarrierText } from '@/lib/carrier-label';
 import { useFormat } from '@/lib/format';
-import { ORDER_BULK_PERMISSIONS, ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
+import {
+  ORDER_BULK_PERMISSIONS,
+  ORDER_COLUMNS,
+  ORDER_PERMISSIONS,
+} from '@/lib/grid-defs/orders/shipment-orders';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -70,6 +74,8 @@ import {
   type GuardState,
 } from '../bulk/order-modals';
 import { eligibility } from '../bulk/order-eligibility';
+import { SIMPLE_CONFIRM } from '../bulk/order-bulk-menus';
+import { ShortStatusPill } from '../orders-columns';
 import { RailCard } from '../wizard/order-summary';
 import { orderTotals } from '../wizard/order-form-model';
 
@@ -92,6 +98,8 @@ export function rowFromDetail(d: OrderDetail): OrderRow {
     hasLabel: d.shipments.some((s) => s.labelStatus === 'Active'),
     hasActiveTask: d.hasActiveTask,
     hasSerials: false,
+    pickShortStatus: o.pickShortStatus,
+    packShortStatus: o.packShortStatus,
     allocatedQuantity: d.lines.reduce((s, l) => s + l.allocatedQuantity, 0),
     tags: d.tags,
     orderDate: o.orderDate,
@@ -484,7 +492,77 @@ export function OrderTotals({
   );
 }
 
-export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
+const SHORT_ROWS = [
+  { field: 'pickShortStatus', action: 'resolve-pick-short', check: eligibility.resolvePickShort },
+  { field: 'packShortStatus', action: 'resolve-pack-short', check: eligibility.resolvePackShort },
+] as const;
+
+/**
+ * Pick Short / Pack Short (F-85): the Shipment orders columns, with their Resolve action, on the
+ * order itself, on every order ("None" when it never had a short), like the list columns.
+ */
+export function ShortStatusRows({ detail, onChanged }: OrderDetailRailProps) {
+  const perms = useOrderPermissions();
+  const [confirm, setConfirm] = React.useState<(typeof SHORT_ROWS)[number] | null>(null);
+  const o = detail.order;
+  const row = rowFromDetail(detail);
+  const resolve = async (action: (typeof SHORT_ROWS)[number]['action']) => {
+    const result = await runBulk(action, { ids: [o.id] });
+    bulkToast(result, 'resolved', new Map([[o.id, o.code]]));
+    onChanged();
+    if (result.failed.length > 0) throw new Error(result.failed[0]?.message ?? 'Action failed');
+  };
+  return (
+    <>
+      {SHORT_ROWS.map((r) => {
+        const value = o[r.field];
+        const reason = perms.reason(ORDER_BULK_PERMISSIONS[r.action]) ?? r.check([row]);
+        const label = ORDER_COLUMNS.find((c) => c.id === r.field)?.label ?? r.field;
+        return (
+          <Row
+            key={r.field}
+            label={label}
+            value={<ShortStatusPill value={value} />}
+            action={
+              value === 'Open' ? (
+                <DisabledReason reason={reason}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5"
+                    aria-label={`${SIMPLE_CONFIRM[r.action].confirm} ${label.toLowerCase()}`}
+                    disabled={Boolean(reason)}
+                    onClick={() => setConfirm(r)}
+                  >
+                    {SIMPLE_CONFIRM[r.action].confirm}
+                  </Button>
+                </DisabledReason>
+              ) : null
+            }
+          />
+        );
+      })}
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(v) => !v && setConfirm(null)}
+        variant="info"
+        title={confirm ? SIMPLE_CONFIRM[confirm.action].title(1) : ''}
+        description={confirm ? SIMPLE_CONFIRM[confirm.action].description : ''}
+        cancelLabel="No"
+        confirmLabel={confirm ? SIMPLE_CONFIRM[confirm.action].confirm : 'Yes'}
+        onConfirm={() => (confirm ? resolve(confirm.action) : undefined)}
+      />
+    </>
+  );
+}
+
+export function SummaryCard({
+  detail,
+  onChanged,
+}: {
+  readonly detail: OrderDetail;
+  readonly onChanged: () => void;
+}) {
   const fmt = useFormat();
   const perms = useOrderPermissions();
   const [logOpen, setLogOpen] = React.useState(false);
@@ -512,6 +590,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
       <div className="flex flex-col gap-1.5">
         {o.storeOrderNumber ? <Row label="Store order #" value={o.storeOrderNumber} /> : null}
         <Row label="Last update" value={fmt.dateTime(o.updatedAt)} />
+        <ShortStatusRows detail={detail} onChanged={onChanged} />
         {detail.masterOrderCode ? (
           <Row
             label="Master order"

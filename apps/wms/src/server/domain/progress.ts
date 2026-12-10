@@ -9,6 +9,7 @@ import type { SoStatus } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
 import { recordUpdate } from './change-log';
 import { DomainError } from './errors';
+import { resolvePickShortsAfterRepick } from './short-status';
 import { stateMachines } from './state-machines';
 import { nowIso, type DomainCtx, type Tx } from './types';
 import { dbGet } from '@/server/db/sql';
@@ -172,4 +173,7 @@ export async function rollupJob(tx: Tx, ctx: DomainCtx, jobId: string): Promise<
       after: { status },
     });
   }
+  // A finished re-pick job clears the pick short it was created for (F-84). Checked on every rollup
+  // of a completed re-pick job, not only when it completes: the line's other picks can land later.
+  if (status === 'Completed' && job.isResolutionJob) await resolvePickShortsAfterRepick(tx, ctx, jobId);
 }
