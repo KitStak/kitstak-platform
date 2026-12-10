@@ -15,6 +15,7 @@ import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
+import { CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
 import { DomainError, isDomainError } from '@/server/errors';
 import { getApiContext, type CrewContext } from '@/server/session';
 
@@ -28,27 +29,8 @@ export interface ApiArgs<P> {
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin. */
 export function assertSafeOrigin(request: Request): void {
-  if (isPlanSafeMethod(request.method)) return;
-  const origin = request.headers.get('origin');
-  if (origin) {
-    let allowed: string[] = [];
-    try {
-      allowed = trustedOrigins();
-    } catch {
-      allowed = [];
-    }
-    if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
-  if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
+  if (!isAllowedWriteOrigin(request, trustedOrigins))
+    throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
 /** Writes carry JSON (SPEC 8.8). */

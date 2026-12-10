@@ -1,0 +1,37 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const PORTAL = 'https://portal.kitstak.test';
+const session = vi.hoisted(() => ({ getApiContext: vi.fn(async () => null) }));
+vi.mock('@/server/session', () => session);
+vi.mock('@/server/env', () => ({ trustedOrigins: () => [PORTAL] }));
+
+import { apiRoute } from './api';
+
+const route = { params: Promise.resolve({}) };
+const write = (headers: Record<string, string>) =>
+  new Request('https://crew.kitstak.test/api/v1/things', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: '{}',
+  });
+
+beforeEach(() => session.getApiContext.mockClear());
+
+describe('the API wrapper uses the shared origin guard', () => {
+  it('refuses a cross-site write before it reads the session', async () => {
+    const handler = vi.fn();
+    for (const headers of [{ origin: 'https://evil.test' }, { 'sec-fetch-site': 'cross-site' }]) {
+      const response = await apiRoute(handler)(write(headers), route);
+      expect(response.status).toBe(403);
+      expect((await response.json()).error.code).toBe('FORBIDDEN');
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect(session.getApiContext).not.toHaveBeenCalled();
+  });
+
+  it('lets a trusted sibling write on to the session check', async () => {
+    const response = await apiRoute(vi.fn())(write({ origin: PORTAL }), route);
+    expect(response.status).toBe(401);
+    expect(session.getApiContext).toHaveBeenCalledOnce();
+  });
+});

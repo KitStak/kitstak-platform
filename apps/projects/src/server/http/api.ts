@@ -12,6 +12,11 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { trustedOrigins } from '@/server/env';
+import {
+  CROSS_SITE_WRITE_MESSAGE,
+  corsHeaders as trustedCorsHeaders,
+  isAllowedWriteOrigin,
+} from '@kitstak/auth/request-guards';
 import { DomainError, isDomainError } from '@/server/errors';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { getApiContext, type ProjectsContext } from '@/server/session';
@@ -35,49 +40,13 @@ export interface ApiOptions {
 }
 
 function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
-  if (!enabled) return {};
-  const origin = request.headers.get('origin');
-  if (!origin) return {};
-  let allowed: string[] = [];
-  try {
-    allowed = trustedOrigins();
-  } catch {
-    return {};
-  }
-  if (!allowed.includes(origin)) return {};
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Max-Age': '600',
-    Vary: 'Origin',
-  };
+  return enabled ? trustedCorsHeaders(request, trustedOrigins) : {};
 }
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin. */
 function assertSafeOrigin(request: Request): void {
-  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return;
-  const origin = request.headers.get('origin');
-  if (origin) {
-    let allowed: string[] = [];
-    try {
-      allowed = trustedOrigins();
-    } catch {
-      allowed = [];
-    }
-    if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
-  if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
+  if (!isAllowedWriteOrigin(request, trustedOrigins))
+    throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
 export function errorResponse(error: unknown, headers: Record<string, string> = {}): NextResponse {

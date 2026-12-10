@@ -21,6 +21,12 @@ import { asDomainError } from '@/server/domain/posting';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
+import {
+  CROSS_SITE_WRITE_MESSAGE,
+  corsHeaders as trustedCorsHeaders,
+  isAllowedOrigin,
+  isSafeMethod,
+} from '@kitstak/auth/request-guards';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import type { LedgerRight } from '@/lib/permissions';
 import { DomainError, isDomainError } from '@/server/errors';
@@ -43,54 +49,16 @@ export interface ApiOptions {
 }
 
 function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
-  if (!enabled) return {};
-  const origin = request.headers.get('origin');
-  if (!origin) return {};
-  let allowed: string[] = [];
-  try {
-    allowed = trustedOrigins();
-  } catch {
-    return {};
-  }
-  if (!allowed.includes(origin)) return {};
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Max-Age': '600',
-    Vary: 'Origin',
-  };
+  return enabled ? trustedCorsHeaders(request, trustedOrigins) : {};
 }
-
-const isRead = (method: string): boolean => method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin, as JSON. */
 function assertSafeOrigin(request: Request): void {
-  if (isRead(request.method)) return;
+  if (isSafeMethod(request.method)) return;
   if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
     throw new DomainError('VALIDATION', 'Send the request as JSON.');
   }
-  const origin = request.headers.get('origin');
-  if (origin) {
-    let allowed: string[] = [];
-    try {
-      allowed = trustedOrigins();
-    } catch {
-      allowed = [];
-    }
-    if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
-  if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
+  if (!isAllowedOrigin(request, trustedOrigins)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
 export function errorResponse(caught: unknown, headers: Record<string, string> = {}): NextResponse {
@@ -292,19 +260,8 @@ function assertSafeUpload(request: Request): void {
   if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('multipart/form-data')) {
     throw new DomainError('VALIDATION', 'Send the file as a form upload.');
   }
-  const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) {
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
-  if (!origin && request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError(
-      'FORBIDDEN',
-      'This request came from a site that is not allowed to change your data.',
-    );
-  }
+  // Uploads come from Ledger's own pages only: no trusted sibling.
+  if (!isAllowedOrigin(request)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
 /**
