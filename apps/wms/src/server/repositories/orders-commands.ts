@@ -24,6 +24,7 @@ import {
 } from '@/server/domain';
 import { verifyAddress, type AddressCheck } from '@/server/domain/address-verification';
 import { DomainError } from '@/server/domain/errors';
+import { markShortResolved } from '@/server/domain/short-status';
 import { checkScope } from '@/server/domain/types';
 import { BILLING_PARTY_TYPES, EXPORT_REASONS, TAX_TYPES } from '@/lib/enums';
 import type { OrderRecord } from './orders';
@@ -609,17 +610,7 @@ async function resolveShort(
     const order = await loadOrder(inner, ctx, id);
     if (order[field] !== 'Open')
       throw new DomainError('INVALID_STATE', `Order ${order.code} has no open ${label} to resolve.`);
-    await inner
-      .update(so)
-      .set({ [field]: 'Resolved', updatedBy: ctx.userId, version: sql`${so.version} + 1` })
-      .where(eq(so.id, id));
-    await changeLog.recordUpdate(inner, ctx, {
-      entityType: 'shipment_order',
-      entityId: id,
-      entityCode: order.code,
-      before: { [field]: order[field] },
-      after: { [field]: 'Resolved' },
-    });
+    await markShortResolved(inner, ctx, order, field);
   });
 }
 

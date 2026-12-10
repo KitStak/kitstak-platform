@@ -95,7 +95,8 @@ import {
 import type { BulkOutcome } from '../orders-client';
 
 const plural = (n: number) => (n === 1 ? 'this order' : `${n} orders`);
-const SIMPLE_CONFIRM = {
+/** Confirm copy for the one-step actions; the order detail page reuses the resolve entries. */
+export const SIMPLE_CONFIRM = {
   'resolve-pick-short': {
     title: (n: number) => `Resolve pick short for ${plural(n)}?`,
     description:
