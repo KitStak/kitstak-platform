@@ -8,7 +8,7 @@
  * F-91: the Create label dialog didn't say that the plan's warehouse has no carrier set up. Its orders now
  * carry that reason and the dialog names the warehouse and links to carrier setup.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
 import type { AuthContext } from '@/server/auth/context';
@@ -158,6 +158,42 @@ describe('F-90 and F-91 on the database', () => {
     });
   });
 
+  it('leaves a fully cancelled line out of the missing weight and dimensions counts', async () => {
+    // Product 1 has no weight on an open line; product 2 has no dimensions, but only on a cancelled line.
+    await w.db.update(schema.products).set({ weightOz: 0 }).where(eq(schema.products.id, w.productId));
+    await w.db.update(schema.products).set({ lengthIn: 0 }).where(eq(schema.products.id, w.product2Id));
+    const o = await createOrder(
+      w.db,
+      w.ctx,
+      orderInput(w, [
+        { productId: w.productId, quantity: 2 },
+        { productId: w.product2Id, quantity: 3 },
+      ]),
+    );
+    await w.db
+      .update(schema.orderLines)
+      .set({ cancelledQuantity: 3 })
+      .where(and(eq(schema.orderLines.orderId, o.id), eq(schema.orderLines.productId, w.product2Id)));
+    const t = await sumOrderLines(w.db, auth.scope, [o.id]);
+    expect(t).toMatchObject({
+      units: 2,
+      missingDimsProducts: 1,
+      missingWeightProducts: 1,
+      missingVolumeProducts: 0,
+    });
+    const load = expectedLoad({
+      storedWeightLb: 0,
+      storedVolumeFt3: 0,
+      lineWeightLb: t.weightLb,
+      lineVolumeFt3: t.volumeFt3,
+      missingDimsProducts: t.missingDimsProducts,
+      missingWeightProducts: t.missingWeightProducts,
+      missingVolumeProducts: t.missingVolumeProducts,
+      unitCount: t.units,
+    });
+    expect(load.warning).toBe('1 product has no weight');
+  });
+
   it('flags orders in a warehouse with no active carrier connection', async () => {
     const o = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
     const before = (await labelCandidates(w.db, auth, {})).find((r) => r.id === o.id);
@@ -169,5 +205,33 @@ describe('F-90 and F-91 on the database', () => {
       .where(eq(schema.carrierConnections.id, w.carrierConnectionId));
     const after = (await labelCandidates(w.db, auth, {})).find((r) => r.id === o.id);
     expect(after).toMatchObject({ noCarrier: true, blockedReason: NO_CARRIER_REASON });
+  });
+
+  it('leaves an order blocked for another reason out of the no-carrier notice', async () => {
+    const o = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
+    await w.db.insert(schema.shipments).values({
+      orderId: o.id,
+      clientId: w.clientId,
+      warehouseId: w.warehouseId,
+      carrierConnectionId: w.carrierConnectionId,
+      trackingNumber: '1ZACTIVE001',
+      weight: 8,
+      length: 4,
+      width: 4,
+      height: 2,
+      carrierCode: 'UPS',
+      serviceName: 'Ground',
+      labelType: 'Shipping Label',
+      labelStatus: 'Active',
+    } as never);
+    await w.db
+      .update(schema.carrierConnections)
+      .set({ isActive: false })
+      .where(eq(schema.carrierConnections.id, w.carrierConnectionId));
+    const rows = await labelCandidates(w.db, auth, {});
+    const row = rows.find((r) => r.id === o.id);
+    expect(row?.blockedReason).toMatch(/active label/);
+    expect(row?.noCarrier).toBe(false);
+    expect(noCarrierNotice(rows.filter((r) => r.id === o.id))).toBeNull();
   });
 });

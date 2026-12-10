@@ -100,16 +100,21 @@ export async function labelCandidates(
     ORDER BY CASE WHEN (SELECT COUNT(*) FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active') = 0 THEN 0 ELSE 1 END, o.code DESC
     LIMIT 50`,
   );
-  return rows.map(({ customerPickup, hasCarrier, ...r }) => ({
-    ...r,
-    activeLabels: Number(r.activeLabels),
-    weightOz: Number(r.weightOz ?? 0),
-    noCarrier: !customerPickup && !hasCarrier,
-    blockedReason: labelBlockReason(
+  return rows.map(({ customerPickup, hasCarrier, ...r }) => {
+    const blockedReason = labelBlockReason(
       r.status,
       Number(r.activeLabels),
       Boolean(customerPickup),
       Boolean(hasCarrier),
-    ),
-  }));
+    );
+    return {
+      ...r,
+      activeLabels: Number(r.activeLabels),
+      weightOz: Number(r.weightOz ?? 0),
+      // Only when the missing carrier is what blocks the label: an order blocked first for another
+      // reason (status, pickup, an active label) was never going to get one, so the notice skips it.
+      noCarrier: blockedReason === NO_CARRIER_REASON,
+      blockedReason,
+    };
+  });
 }

@@ -590,7 +590,7 @@ export interface OrderLineTotals {
   readonly volumeFt3: number;
   readonly units: number;
   readonly orders: number;
-  /** Distinct products on the lines with no weight or no dimensions. */
+  /** Distinct products on open lines with no weight or no dimensions. */
   readonly missingDimsProducts: number;
   /** Distinct products on open lines with no weight: the weight leaves them out, so it is a minimum. */
   readonly missingWeightProducts: number;
@@ -628,10 +628,11 @@ export async function sumOrderLines(
       sql`, `,
     )}) AND ${scopeSql(raw('o.warehouse_id'), raw('o.client_id'), scope)}`,
   );
-  const missing = new Set(
-    rows.filter((r) => !(Number(r.weightOz) > 0) || !(Number(r.in3) > 0)).map((r) => r.productId),
-  );
+  // All three counts read the open lines only: a fully cancelled line adds nothing to the totals.
   const open = rows.filter((r) => Number(r.qty) > 0);
+  const missing = new Set(
+    open.filter((r) => !(Number(r.weightOz) > 0) || !(Number(r.in3) > 0)).map((r) => r.productId),
+  );
   const noWeight = new Set(open.filter((r) => !(Number(r.weightOz) > 0)).map((r) => r.productId));
   const noVolume = new Set(open.filter((r) => !(Number(r.in3) > 0)).map((r) => r.productId));
   return {
