@@ -96,17 +96,19 @@ function ExpectedLoadTile({ plan }: { readonly plan: PlanDetail }) {
     lineWeightLb: Number(plan.orderWeightLb ?? 0),
     lineVolumeFt3: Number(plan.orderVolumeFt3 ?? 0),
     missingDimsProducts: Number(plan.missingDimsProducts ?? 0),
+    missingWeightProducts: Number(plan.missingWeightProducts ?? 0),
+    missingVolumeProducts: Number(plan.missingVolumeProducts ?? 0),
     unitCount: Number(plan.unitCount ?? 0),
   });
   return (
     <StatTile
       label="Expected load"
-      value={`${load.weightLb.toFixed(2)} lb`}
+      value={load.weightText}
       href={null}
       caption={
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="break-words">
-            {load.volumeFt3.toFixed(2)} ft³ · {load.sourceLabel}
+            {load.volumeText} · {load.sourceLabel}
           </span>
           {load.detail ? <span className="whitespace-normal break-words">{load.detail}</span> : null}
           {load.warning ? (
@@ -123,7 +125,8 @@ function ExpectedLoadTile({ plan }: { readonly plan: PlanDetail }) {
 
 /**
  * Stepper: a stage with a stamped time (loading started / completed, shipped) or a change-log transition is
- * done and shows its time; only a stage with neither, that the plan went past, reads "Skipped".
+ * done and shows its time; a stage with neither, that the plan went past, was optional and reads "Optional"
+ * (as optional wizard steps do), with the line after it still marked as passed.
  */
 function Lifecycle({
   status,
@@ -147,7 +150,7 @@ function Lifecycle({
     <ol className="flex items-start gap-1" aria-label="Plan lifecycle">
       {steps.map((st, i) => {
         const { stage: s, state, at: stamp } = st;
-        const skipped = state === 'skipped';
+        const optional = state === 'optional';
         const done = state === 'done';
         const current = state === 'current';
         return (
@@ -159,10 +162,10 @@ function Lifecycle({
             data-state={state}
           >
             <span
-              title={skipped ? `${s} was skipped: the plan went straight past this stage` : undefined}
+              title={optional ? `Optional stage: this plan moved on without using ${s}` : undefined}
               className={cn(
                 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-2xs font-semibold',
-                skipped
+                optional
                   ? 'border-dashed border-border-strong text-faint'
                   : done
                     ? 'border-success bg-success text-white'
@@ -171,7 +174,7 @@ function Lifecycle({
                       : 'border-border text-faint',
               )}
             >
-              {skipped ? (
+              {optional ? (
                 <Minus className="h-3.5 w-3.5" aria-hidden />
               ) : done ? (
                 <Check className="h-3.5 w-3.5" aria-hidden />
@@ -183,24 +186,27 @@ function Lifecycle({
               <span
                 className={cn(
                   'truncate pt-1 text-xs',
-                  current ? 'font-semibold text-foreground' : skipped ? 'text-faint' : 'text-secondary',
+                  current ? 'font-semibold text-foreground' : optional ? 'text-faint' : 'text-secondary',
                 )}
               >
                 {s}
-                {skipped ? <span className="sr-only"> (skipped)</span> : null}
+                {optional ? <span className="sr-only"> (optional, not used)</span> : null}
               </span>
               {stamp ? (
                 <span className="truncate text-2xs tabular-nums text-faint" title={formatDateTime(stamp)}>
                   {formatDateTime(stamp)}
                 </span>
-              ) : skipped ? (
+              ) : optional ? (
                 <span aria-hidden className="text-2xs text-faint">
-                  Skipped
+                  Optional
                 </span>
               ) : null}
             </span>
             {i < steps.length - 1 ? (
-              <span className={cn('mx-1 mt-3 h-px flex-1', done ? 'bg-success' : 'bg-border')} aria-hidden />
+              <span
+                className={cn('mx-1 mt-3 h-px flex-1', done || optional ? 'bg-success' : 'bg-border')}
+                aria-hidden
+              />
             ) : null}
           </li>
         );

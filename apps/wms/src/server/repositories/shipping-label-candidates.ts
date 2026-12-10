@@ -33,22 +33,28 @@ export interface LabelCandidate {
   readonly weightOz: number;
   /** Active shipping labels already on the order (a second label needs a void first). */
   readonly activeLabels: number;
+  /** True when the order needs a label but its warehouse has no active carrier connection. */
+  readonly noCarrier: boolean;
   /** Why a label can't be created right now, or null. */
   readonly blockedReason: string | null;
 }
 
 const raw = (s: string): SQL => sql.raw(s);
 
+export const NO_CARRIER_REASON = 'No carrier is set up for this warehouse';
+
 /** Why an order can't get a label (PURE). */
 export function labelBlockReason(
   status: string,
   activeLabels: number,
   customerPickup = false,
+  hasCarrier = true,
 ): string | null {
   if (!(LABELABLE_ORDER_STATUSES as readonly string[]).includes(status))
     return `A label can't be created for a ${status} order`;
   if (customerPickup) return 'Customer pickup orders need no label';
   if (activeLabels > 0) return 'The order already has an active label. Void it first to relabel.';
+  if (!hasCarrier) return NO_CARRIER_REASON;
   return null;
 }
 
@@ -72,12 +78,18 @@ export async function labelCandidates(
         LABELABLE_ORDER_STATUSES.map((s) => sql`${s}`),
         sql`, `,
       )})`;
-  const rows = await dbAll<Omit<LabelCandidate, 'blockedReason'> & { readonly customerPickup: boolean }>(
+  const rows = await dbAll<
+    Omit<LabelCandidate, 'blockedReason' | 'noCarrier'> & {
+      readonly customerPickup: boolean;
+      readonly hasCarrier: boolean;
+    }
+  >(
     db,
     sql`
     SELECT o.id AS id, o.code AS code, o.status AS status, w.code AS "warehouseCode", c.name AS "clientName", o.customer_name AS "customerName",
       CASE WHEN cs.id IS NOT NULL THEN COALESCE(cc.setup_name || ' - ', '') || cs.name END AS "carrierService", o.total_weight_oz AS "weightOz",
       ${sql.raw(pickupSqlText('o'))} AS "customerPickup",
+      EXISTS (SELECT 1 FROM carrier_connections wc WHERE wc.warehouse_id = o.warehouse_id AND wc.is_active) AS "hasCarrier",
       (SELECT COUNT(*) FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active') AS "activeLabels"
     FROM shipment_orders o
     JOIN warehouses w ON w.id = o.warehouse_id
@@ -88,10 +100,16 @@ export async function labelCandidates(
     ORDER BY CASE WHEN (SELECT COUNT(*) FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active') = 0 THEN 0 ELSE 1 END, o.code DESC
     LIMIT 50`,
   );
-  return rows.map(({ customerPickup, ...r }) => ({
+  return rows.map(({ customerPickup, hasCarrier, ...r }) => ({
     ...r,
     activeLabels: Number(r.activeLabels),
     weightOz: Number(r.weightOz ?? 0),
-    blockedReason: labelBlockReason(r.status, Number(r.activeLabels), Boolean(customerPickup)),
+    noCarrier: !customerPickup && !hasCarrier,
+    blockedReason: labelBlockReason(
+      r.status,
+      Number(r.activeLabels),
+      Boolean(customerPickup),
+      Boolean(hasCarrier),
+    ),
   }));
 }
