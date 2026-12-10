@@ -11,6 +11,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { allocateOrders } from '@/server/domain/allocation';
 import { ledger } from '@/server/domain/ledger';
 import { createOrder } from '@/server/domain/orders';
+import { revertStrandedAllocations } from '@/server/repositories/orders-commands';
 import { opsJobsSchema, runJobsCommand } from '@/server/repositories/platform-ops';
 import { createWorkOrder } from '@/server/repositories/work-orders';
 import { cancelWorkOrder, createKit } from '@/server/repositories/work-orders-commands';
@@ -85,6 +86,21 @@ describe('F-86 kits built for a shipment order', () => {
     const line = (await w.db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, o.id)))[0];
     expect(line?.allocatedQuantity).toBe(2);
     expect(await ledger.reconcileLedger(w.db)).toEqual([]);
+  });
+
+  it('keeps the kits on the order: the stranded allocation sweep skips it', async () => {
+    const o = await kitOrder(2);
+    const wo = await soWorkOrder(o.id, 2);
+    await build(wo.id, 2);
+    expect((await orderOf(o.id))?.status).toBe('Ready to Pick');
+    const later = Date.now() + 16 * 60_000;
+    expect(await revertStrandedAllocations(w.db, w.ctx, { now: later })).toEqual([]);
+    expect((await orderOf(o.id))?.status).toBe('Ready to Pick');
+    expect(await allocatedOf(w, w.kitId)).toBe(2);
+    // An order allocated by hand with no work order is still swept.
+    const plain = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
+    expect((await alloc(plain.id)).allocated).toEqual([plain.id]);
+    expect(await revertStrandedAllocations(w.db, w.ctx, { now: later })).toEqual([plain.code]);
   });
 
   it('allocates an Open order (never allocated) once its kits are built', async () => {
