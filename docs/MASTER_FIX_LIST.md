@@ -1341,7 +1341,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Packing without a label led nowhere. A shipment plan could not ship on its Manifest/BOL alone: it left out orders with no active label and shipped the rest with a label required. A parcel order packed without a label got a bare "no active shipping label" on Ship and no way forward, and the "Pack without label" confirm suggested that uploading a label would let it ship.
 - **Why it matters:** Freight and B2B loads that ship on a BOL were stuck, and packers had no next step for a parcel order packed without a label.
 - **Suggested fix:** A shipment plan ships every Ready to Ship order on the plan's Manifest/BOL; orders with a label still get it stamped and go on End of Day. For a parcel order, Ship refuses with a message that says to create a label from the order or add it to a shipment plan, the order page disables Ship with that reason, and the packing station says so after it packs without a label. `db:verify shipped_without_label` skips orders shipped with a plan or with an order type that allows it (fix in review in PR #205).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #205, not merged. Open product decisions: marketplace orders packed with an uploaded pre-generated label still have no tracking record, so Ship refuses them, and a manual "enter carrier and tracking" path is not in the PR. Every shipment plan is now treated as a BOL load; if some plans are parcel consolidations that must keep a label per order, a plan-level setting is needed.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #205, not merged. Open product decisions: marketplace orders packed with an uploaded pre-generated label still have no tracking record, so Ship refuses them, and a manual "enter carrier and tracking" path is not in the PR. Every shipment plan is now treated as a BOL load; if some plans are parcel consolidations that must keep a label per order, a plan-level setting is needed. A plan order whose parcel label was voided now ships on the BOL instead of being refused; confirm that is wanted.
 
 ### F-79: Execute on the task screen completed packing tasks with no box or weight
 
@@ -1361,7 +1361,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Replenishment filled P02, which has no min/max, instead of P01 (min 5, max 20). The per-location min/max (location product capacity) was ignored.
 - **Why it matters:** Stock went to the wrong pick location, and the one set up for it stayed short.
 - **Suggested fix:** Fill each location that has a product min/max when it is below its min, up to its max, and never a pick location without one. Products without a location min/max keep the product-level target. Reserve stock is not planned twice in one run (fix in review in PR #206).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. Open product decisions: once a product has a location min/max anywhere in the warehouse, its product-level min/max is no longer used there, and "below min" means strictly below.
 
 ### F-81: Picking pulled from bulk instead of the refilled pick face
 
@@ -1371,7 +1371,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Picking pulled from bulk storage instead of the pick face that replenishment had refilled.
 - **Why it matters:** The refill is wasted, and pickers go to bulk for stock the pick face holds.
 - **Suggested fix:** The default allocation rule ranks pick faces before bulk storage right after expiry, and FEFO replenishment breaks ties by received date. "Pick Face" is offered as an order-by in allocation rules (fix in review in PR #206).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. Open product decision: expiry still beats the pick face, and warehouses with a custom allocation rule need "Pick Face" added by hand.
 
 ### F-82: Moving all product off an LP silently emptied it
 
@@ -1381,7 +1381,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Moving all product off an LP silently emptied it, and the LP vanished from Inventory by location.
 - **Why it matters:** The LP seems to disappear, with nothing saying why.
 - **Suggested fix:** Transfer Product asks before all of a row leaves its LP, and the toast names the LPs a move left empty (fix in review in PR #206).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. No open product decisions.
 
 ### F-83: A half-added replenishment or capacity row was dropped on close
 
@@ -1391,7 +1391,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A half-added replenishment or location capacity row was dropped when its modal closed. Only the browser's "Leave site?" warned.
 - **Why it matters:** Typed values are lost without a clear warning.
 - **Suggested fix:** The add and edit row modals ask with the app's unsaved changes dialog before a half-filled row is dropped (fix in review in PR #206).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. Open product decision: the fix assumes the row meant is the location Product capacity row and the product Replenishment level row; confirm the screen.
 
 ### F-84: A finished re-pick job did not clear the short-pick flag
 
@@ -1401,7 +1401,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A finished re-pick (resolution) job did not clear the order's short-pick flag, even when every short line was then fully picked.
 - **Why it matters:** Orders still look short after the re-pick covered them.
 - **Suggested fix:** When every short line is fully picked, the finished re-pick job resolves the pick short the same way Shipment orders > Resolve pick short does (status Resolved, change log). Orders whose re-pick did not cover the short, or came up short again, stay open (fix in review in PR #202).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. Open product decisions: should finishing a re-pick also clear the task-level short status and its printout, and should the "Resolve pick short" dialog copy be fixed here?
 
 ### F-85: Order detail did not show short-pick or short-pack status
 
@@ -1411,7 +1411,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Order detail did not show short-pick or short-pack status. Only the orders list showed it.
 - **Why it matters:** From the order page there is no way to see that an order was short, or to resolve it.
 - **Suggested fix:** The Summary shows Pick short or Pack short with the list's labels once the order has had a short, with the list's Resolve action (fix in review in PR #202).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. Open product decision: show the short rows on every order, or only once an order has had a short (as built)?
 
 ### F-86: Building kits for an SO did not move the SO forward
 
@@ -1421,7 +1421,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A work order built for a shipment order (Build for SO) was not tied to that order's allocation. While the work order was open, the order could take kit stock from the shelf and go Ready to Pick before its kits were built. Completing the work order then did nothing for the order, so it stayed Shortage until someone allocated it by hand.
 - **Why it matters:** Orders counted as ready to pick before their kits existed, and built kits did not move their order on.
 - **Suggested fix:** Allocation holds back kit lines that an open Build for SO work order is building, and the order stays Shortage with "Waiting for work order WO-… to build the kits". When the last kit is built, the order's allocation runs again and the order moves to Ready to Pick if the kits can be allocated. Build for Stock work orders never hold orders back (fix in review in PR #204).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #204, not merged. Open product decision: orders that are Ready to Pick with no picking job revert to Open after 15 minutes (the stranded allocation sweep, `revertStrandedAllocations`), and an order allocated by a finished work order falls under the same rule.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #204, not merged. Open product decision: orders that are Ready to Pick with no picking job revert to Open after 15 minutes (the stranded allocation sweep, `revertStrandedAllocations`), and an order allocated by a finished work order falls under the same rule. A second open item: with "Create back order", the held kit line moves to the back order but the work order still re-runs allocation on the original order.
 
 ### F-87: The work order job API returned empty job ids
 
@@ -1451,7 +1451,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The shipment plan step bar showed "Skipped" for a stage the plan moved past without using it (In Progress, or the loading stages when a plan ships straight from a label), which looks like a missed step.
 - **Why it matters:** Staff read an optional stage as a step that was missed.
 - **Suggested fix:** Those stages read "Optional", the word the wizards use for optional steps, and the connector after them is green (fix in review in PR #201).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #201, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #201, not merged. Open product decision: the wording for a step that does not apply ("Optional" or "Not needed").
 
 ### F-90: Shipment plan expected load showed 0 lb
 
@@ -1491,7 +1491,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Hospital locations: a location is a hospital when its location group is "Hospital" or its code starts with HOSP, but nothing said so. A HOSP location in the Packing area sorted before PACK and became the default packing station. Move back was greyed out with "Resolve the pack short first", but resolving a pack short keeps the allocation, so the button stayed grey.
 - **Why it matters:** Packers could land on a hospital as their station, and the Move back hint pointed the wrong way.
 - **Suggested fix:** Explain the rule on the location form (helper text, info tip, a notice once the location is a hospital). Leave hospitals out of the packing station list and refuse them when loading a station. The Move back hint names what frees the units: pack the order (or resolve the pack short and pack it), or cancel the order (fix in review in PR #203).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #203, not merged. Open product decision: a location has no explicit hospital setting; adding one needs a migration and a product decision.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #203, not merged. Open product decision: a location has no explicit hospital setting; adding one needs a migration and a product decision. Also open: whether Return Station lists should leave hospitals out too (only packing was changed).
 
 ### F-94: The billing fee name typed in was appended to the prefilled text
 
@@ -1511,7 +1511,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Escape inside a popup in a drawer (such as an expanded combobox or dropdown) closed the drawer or opened the unsaved changes dialog, instead of only closing the popup.
 - **Why it matters:** A key meant to close a list closes the form or asks about unsaved changes.
 - **Suggested fix:** The shared Drawer leaves Escape to an open popup inside it and to an IME composition. A clean drawer still closes on Escape, and a dirty one still asks first (fix in review in PR #203).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #203, not merged. No open product decisions are named in the PR.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #203, not merged. Open item: if the unsaved prompt showed in a drawer with no edits, that is a separate dirty-state bug; it needs the drawer named to reproduce.
 
 ### F-96: Mobile carts could not be attached to a job in the web app
 
