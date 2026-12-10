@@ -1361,7 +1361,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Replenishment filled P02, which has no min/max, instead of P01 (min 5, max 20). The per-location min/max (location product capacity) was ignored.
 - **Why it matters:** Stock went to the wrong pick location, and the one set up for it stayed short.
 - **Suggested fix:** Fill each location that has a product min/max when it is below its min, up to its max, and never a pick location without one. Products without a location min/max keep the product-level target. Reserve stock is not planned twice in one run (fix in review in PR #206).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. Open product decisions: once a product has a location min/max anywhere in the warehouse, its product-level min/max is no longer used there, and "below min" means strictly below.
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #206, not merged. Open product decisions: once a product has a location min/max anywhere in the warehouse, its product-level min/max is no longer used there, and "below min" means strictly below. Left for a follow-up: the "Static" replenishment type help text in the job type steps still says targets come from the product min/max.
 
 ### F-81: Picking pulled from bulk instead of the refilled pick face
 
