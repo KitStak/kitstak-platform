@@ -1,7 +1,7 @@
 # Security
 
-KitStak holds our customers' orders, inventory, contacts and billing. If you find a hole, please tell
-us first.
+KitStak holds our customers' orders, inventory, contacts, people, books and billing. If you find a hole,
+please tell us first.
 
 ## Reporting a problem
 
@@ -10,7 +10,7 @@ issue or pull request for anything that could be exploited.
 
 It helps a lot if you include:
 
-- which app it affects (Portal, CRM, WMS, Projects, Pulse or kitstak.com)
+- which app it affects (Portal, CRM, WMS, Projects, Pulse, Crew, Ledger, the MCP server or kitstak.com)
 - what you did, step by step, and what happened
 - what an attacker could get or change
 - any proof of concept, request logs or screenshots
@@ -30,7 +30,23 @@ It helps a lot if you include:
 If you stick to that and give us a reasonable chance to fix things before you share them, we won't
 treat your research as a violation.
 
+## In scope
+
+- the apps at `kitstak.app` and its subdomains (`crm.`, `wms.`, `projects.`, `pulse.`, `crew.`, `ledger.`)
+- the site at `kitstak.com`
+- the platform API, API tokens and the MCP server in [`tools/kitstak-mcp`](tools/kitstak-mcp)
+- the code in this repository
+
+Third-party services we use (Vercel, Supabase, Stripe, Resend) have their own programs. Please report
+problems in them to the vendor.
+
 ## Supported versions
 
-KitStak is a hosted service. Only what is running now is supported: the apps at kitstak.app and the
-site at kitstak.com. Fixes land on `main` and deploy from there.
+KitStak is a hosted service. Only what is running now is supported. Fixes land on `main` and deploy
+from there.
+
+## How we protect data
+
+The [Security and privacy](README.md#security-and-privacy) section of the README sums up how sign-in,
+tenant isolation, secrets, payments and files are handled. The customer-facing version is at
+[kitstak.com/security](https://kitstak.com/security).
