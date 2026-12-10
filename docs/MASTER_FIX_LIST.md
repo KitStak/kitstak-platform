@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**Statuses updated through Dec 8, 2026 (P0 and P1 pass, and F-32 closed)**, America/Chicago. The list was built on Dec 1, 2026, F-71 to F-75 were added Dec 7, 2026, and F-76 and F-77 on Dec 10, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
+**Statuses updated through Dec 8, 2026 (P0 and P1 pass, F-32 closed, and F-77 closed after a live check)**, America/Chicago. The list was built on Dec 1, 2026, F-71 to F-75 were added Dec 7, 2026, and F-76 and F-77 on Dec 10, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are marked closed. Status is a snapshot as of Dec 8, 2026, America/Chicago.
 
@@ -8,9 +8,9 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**6 items are still open (1 open, 5 partly fixed), and 68 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
+**6 items are still open (1 open, 5 partly fixed), and 67 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
 
-The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
+The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. F-77 is closed: checked live after the deploy, the WMS refuses an org metadata update with 403. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
 ### Totals
 
@@ -43,8 +43,8 @@ The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. N
 | ------------ | ----: |
 | open         |     1 |
 | partly fixed |     5 |
-| needs retest |    68 |
-| closed       |     3 |
+| needs retest |    67 |
+| closed       |     4 |
 
 Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items were regressions from PR #87 (F-10, F-30); both are fixed in the P0 and P1 pass and need a retest. Five are partly fixed (F-24, F-25, F-27, F-28, F-29). Several E2E items are marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
@@ -52,12 +52,12 @@ Where money should live, from the trial: WMS owns the contract, the rate card, a
 
 ## Fixed Dec 10, 2026
 
-F-76 was found when CI went red on main on Dec 10, 2026, and F-77 in the review that moved the org metadata guard into `@kitstak/auth`. Both need a retest live.
+F-76 was found when CI went red on main on Dec 10, 2026, and F-77 in the review that moved the org metadata guard into `@kitstak/auth`. F-76 needs a retest live. F-77 is closed: checked live after the deploy.
 
-| ID   | Pri | App    | Screen                             | PR                                                           | Still to do in production                                                                                  |
-| ---- | --- | ------ | ---------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| F-76 | P2  | Ledger | Reports > Audit log                | [#191](https://github.com/KitStak/kitstak-platform/pull/191) | None. Do something in Ledger after 6 PM Chicago and check it shows under today on the audit log.           |
-| F-77 | P1  | WMS    | Better Auth organization endpoints | [#193](https://github.com/KitStak/kitstak-platform/pull/193) | None. As a WMS org owner, send `/api/auth/organization/update` with `data.metadata` and check it gets 403. |
+| ID   | Pri | App    | Screen                             | PR                                                           | Still to do in production                                                                            |
+| ---- | --- | ------ | ---------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| F-76 | P2  | Ledger | Reports > Audit log                | [#191](https://github.com/KitStak/kitstak-platform/pull/191) | None. Do something in Ledger after 6 PM Chicago and check it shows under today on the audit log.     |
+| F-77 | P1  | WMS    | Better Auth organization endpoints | [#193](https://github.com/KitStak/kitstak-platform/pull/193) | None. Closed: as a WMS org owner, `/api/auth/organization/update` with `data.metadata` got 403 live. |
 
 ## Fixed Dec 8, 2026: P0 and P1 pass
 
@@ -369,7 +369,7 @@ Every open item, F-01 through F-77, with priority, app, type, status, screen, re
 | F-74 | P1  | WMS      | Bug        | needs retest | Work orders > component picking                                             | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | F-75 | P2  | WMS      | Bug        | needs retest | Work orders > Print kit barcode                                             | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | F-76 | P2  | Ledger   | Bug        | needs retest | Reports > Audit log                                                         | The audit log (Reports > Audit log, Settings > Audit) cut its days at UTC midnight, but the days it shows and filters by are the workspace's own. Anything done after about 6 PM in Chicago was missing from today. CI's Ledger job failed every evening on the same check (polish.db.test.ts, Dec 10 at 00:09 UTC).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| F-77 | P1  | WMS      | Bug        | needs retest | Better Auth organization endpoints                                          | The WMS mounts the Better Auth organization endpoints without the org metadata guard that the other apps copied in. An org owner or admin could overwrite the `kitstak` section of the org metadata (the security policy, such as the IP allow list) through `/api/auth/organization/update` with no audit row, and any member could read the policy and every member's preferences through `/api/auth/organization/get-full-organization`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| F-77 | P1  | WMS      | Bug        | closed       | Better Auth organization endpoints                                          | The WMS mounts the Better Auth organization endpoints without the org metadata guard that the other apps copied in. An org owner or admin could overwrite the `kitstak` section of the org metadata (the security policy, such as the IP allow list) through `/api/auth/organization/update` with no audit row, and any member could read the policy and every member's preferences through `/api/auth/organization/get-full-organization`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Fix table
 
@@ -1217,13 +1217,13 @@ Every open item, F-01 through F-77, with priority, app, type, status, screen, re
 
 ### F-77: The WMS let org admins overwrite, and members read, the private org metadata
 
-- [ ] **F-77** · **P1** · WMS · Bug · status: needs retest
+- [x] **F-77** · **P1** · WMS · Bug · status: closed
 
 - **Screen:** Better Auth organization endpoints (`/api/auth/organization/*`)
 - **What's wrong / repro:** The WMS mounts the Better Auth organization endpoints without the org metadata guard that the other apps copied in. An org owner or admin could overwrite the `kitstak` section of the org metadata (the security policy, such as the IP allow list) through `/api/auth/organization/update` with no audit row, and any member could read the policy and every member's preferences through `/api/auth/organization/get-full-organization`.
 - **Why it matters:** A member can loosen the security policy without a trace and read settings meant for admins. Every other app had its own copy of the guard; the WMS had none.
 - **Suggested fix:** Mount the guard in `createAuth`, so every app gets it and none can leave it out (fixed in PR #193).
-- **Source / status notes:** Review of the shared auth code, Dec 10, 2026; fixed in PR #193, needs a live retest.
+- **Source / status notes:** Review of the shared auth code, Dec 10, 2026; fixed in PR #193 and closed after a live check: as the owner of a WMS org, `/api/auth/organization/update` with `data.metadata` got 403 ("Organization metadata is managed by KitStak admin settings") and the metadata was unchanged. The read was checked live too: the `/api/auth/organization/get-full-organization` answer kept the other metadata keys and had no `kitstak` section. The guard matches on the path, not the role, so both checks cover owners, admins and members.
 
 ## Fixed in PR #87, and excluded
 
