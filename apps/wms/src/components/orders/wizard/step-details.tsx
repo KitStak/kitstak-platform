@@ -8,7 +8,7 @@ import { apiFetch } from '@/lib/api-client';
 import { FormGrid, FormGridFull } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/spinner';
 import { AreaF, ComboF, DateTimeF, NumF, SelectF, StaticF, TextF } from './fields';
-import { NOTE_MAX, ORDER_CODE_MAX, type OrderFormValues } from './order-form-model';
+import { NOTE_MAX, ORDER_CODE_MAX, priorityFromRank, type OrderFormValues } from './order-form-model';
 import { LOCKED_FIELD_REASON, useOrderWizard } from './order-wizard-context';
 
 interface CodeCheck {
@@ -120,6 +120,7 @@ export function StepDetails() {
   const codeTaken = useWatch({ control, name: 'codeTaken' });
   const orderTypeId = useWatch({ control, name: 'orderTypeId' });
   const orderTypeName = useWatch({ control, name: 'orderTypeName' });
+  const priorityRank = useWatch({ control, name: 'priorityRank' }) as number | null;
   const create = mode === 'create';
   const { checking, generating, manual, regenerate } = useOrderCode(create, detail?.order.id ?? null);
   const headerLock = locks.header;
@@ -300,8 +301,10 @@ export function StepDetails() {
         label="Priority"
         min={0}
         max={9999}
+        emptyValue={0}
+        suffix={priorityRank == null ? undefined : priorityFromRank(priorityRank)}
         disabled={Boolean(headerLock)}
-        info="Higher numbers are picked first. 1 Low · 2 Medium · 3 High · 4+ Urgent."
+        info="Higher numbers are picked first. 0 None · 1 Low · 2 Medium · 3 High · 4+ Urgent. Clearing it sets 0."
       />
       <FormGridFull>
         <AreaF

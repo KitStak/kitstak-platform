@@ -111,6 +111,7 @@ export function NumF({
   suffix,
   placeholder,
   hideStepper,
+  emptyValue,
   ...b
 }: FieldBase & {
   readonly decimals?: number;
@@ -119,6 +120,8 @@ export function NumF({
   readonly suffix?: React.ReactNode;
   readonly placeholder?: string;
   readonly hideStepper?: boolean;
+  /** A cleared field goes back to this value when it loses focus (for fields that always have one). */
+  readonly emptyValue?: number;
 }) {
   const form = useFormContext<V>();
   return (
@@ -152,7 +155,13 @@ export function NumF({
               form.clearErrors(p(b.name));
             }
           }}
-          onBlur={c.onBlur}
+          onBlur={() => {
+            if (emptyValue !== undefined && c.value == null) {
+              c.onChange(emptyValue);
+              form.clearErrors(p(b.name));
+            }
+            c.onBlur();
+          }}
           invalid={c.invalid}
           disabled={c.disabled}
           aria-describedby={c['aria-describedby']}
