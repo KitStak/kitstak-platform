@@ -127,6 +127,14 @@ function requireOperation(auth: AuthContext, operation: JobOperation): void {
 
 export type OpsJobsResult = BulkResult & { readonly jobIds: readonly string[] };
 
+async function workOrderCodes(db: AppDb, ids: readonly string[]): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ id: schema.workOrders.id, code: schema.workOrders.code })
+    .from(schema.workOrders)
+    .where(inArray(schema.workOrders.id, [...ids]));
+  return new Map(rows.map((r) => [r.id, r.code]));
+}
+
 export async function runJobsCommand(
   db: AppDb,
   auth: AuthContext,
@@ -156,11 +164,28 @@ export async function runJobsCommand(
         assigneeUserId: input.assigneeUserId ?? null,
         priority: input.priority,
       };
+      // F-87: report the picking jobs the work orders got. A short work order gets no job: it stays
+      // Shortage (its allocation exceptions are kept) and is reported as failed, not as succeeded.
+      const jobIds: string[] = [];
+      const short = new Map<string, number>();
+      const res = await runBulk(db, input.workOrderIds, async (tx, id) => {
+        const out = await allocateWorkOrderWith(tx, ctx, id, opts);
+        if (out.jobId) jobIds.push(out.jobId);
+        else short.set(id, out.shortageQty);
+      });
+      if (short.size === 0) return { ...res, jobIds };
+      const codes = await workOrderCodes(db, [...short.keys()]);
       return {
-        ...(await runBulk(db, input.workOrderIds, async (tx, id) => {
-          await allocateWorkOrderWith(tx, ctx, id, opts);
-        })),
-        jobIds: [],
+        succeeded: res.succeeded.filter((id) => !short.has(id)),
+        failed: [
+          ...res.failed,
+          ...[...short].map(([id, qty]) => ({
+            id,
+            code: 'INSUFFICIENT_STOCK',
+            message: `${codes.get(id) ?? 'The work order'} is short ${qty} component unit${qty === 1 ? '' : 's'}; no job was created.`,
+          })),
+        ],
+        jobIds,
       };
     }
     case 'count':
