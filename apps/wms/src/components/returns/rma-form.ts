@@ -76,6 +76,20 @@ export function addTrackingNumber(
 export const RMA_CODE_MAX = 40;
 
 /**
+ * The RMA code field of the station's manual return (PURE). Required when RMA codes are set to
+ * manual, or once the server asked for a code. Also shown, optional, when the mode could not be
+ * loaded, so a failed request never hides the only field that lets the return save.
+ */
+export function manualRmaCodeField(s: {
+  readonly manual: boolean | undefined;
+  readonly modeFailed: boolean;
+  readonly serverAsked: boolean;
+}): { readonly show: boolean; readonly required: boolean } {
+  const required = s.manual === true || s.serverAsked;
+  return { show: required || s.modeFailed, required };
+}
+
+/**
  * Custom RMA code check (PURE, same rule as the server): blank is fine (auto generated) unless
  * `required` (Settings › Auto code generation keeps RMA codes manual).
  */

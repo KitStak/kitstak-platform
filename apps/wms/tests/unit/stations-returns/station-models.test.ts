@@ -32,6 +32,7 @@ import {
   EMPTY_RETURN_INFO,
   initialLines,
   linesStepSchema,
+  manualRmaCodeField,
   orderStepSchema,
   rmaProgress,
   shippingStepSchema,
@@ -267,6 +268,18 @@ describe('create RMA form', () => {
     expect(
       rmaProgress({ ...v, rmaCode: '' }, { orderEligible: true, reachedStep: 2, codeRequired: true }).label,
     ).toBe('Enter an RMA code');
+  });
+
+  it('never hides the manual return RMA code when the code mode is unknown or the server asks for it', () => {
+    const field = (manual: boolean | undefined, modeFailed = false, serverAsked = false) =>
+      manualRmaCodeField({ manual, modeFailed, serverAsked });
+    expect(field(false)).toEqual({ show: false, required: false });
+    expect(field(true)).toEqual({ show: true, required: true });
+    // The mode request failed: show the field, optional, and let the server decide.
+    expect(field(undefined, true)).toEqual({ show: true, required: false });
+    // The server refused the save for want of a code (mode still loading or failed).
+    expect(field(undefined, false, true)).toEqual({ show: true, required: true });
+    expect(field(undefined, true, true)).toEqual({ show: true, required: true });
   });
 
   it('preselects the single returnable line and validates each step', () => {

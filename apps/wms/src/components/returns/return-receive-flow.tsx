@@ -61,7 +61,7 @@ import {
   useLookupOptions,
   type StationKpis,
 } from './returns-client';
-import { RMA_CODE_MAX, rmaCodeError } from './rma-form';
+import { manualRmaCodeField, RMA_CODE_MAX, rmaCodeError } from './rma-form';
 import { ShippedOrderPicker } from './shipped-order-picker';
 
 export interface StationContext {
@@ -813,9 +813,15 @@ export function ReturnManually({
   const codeMode = useApiQuery<{ manual: boolean }>(['rma-code-mode'], '/api/returns/code-mode', {
     staleTime: 0,
   });
-  const codeManual = codeMode.data?.data.manual === true;
   const [rmaCode, setRmaCode] = React.useState('');
   const [codeError, setCodeError] = React.useState<string | null>(null);
+  /** The server refused a save for want of an RMA code: show the field even if the mode never loaded. */
+  const [codeAsked, setCodeAsked] = React.useState(false);
+  const codeField = manualRmaCodeField({
+    manual: codeMode.data?.data.manual,
+    modeFailed: codeMode.isError,
+    serverAsked: codeAsked,
+  });
   const [picking, setPicking] = React.useState(false);
   const [itemError, setItemError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -871,7 +877,7 @@ export function ReturnManually({
       setClientError('Choose the client');
       return;
     }
-    const codeIssue = rmaCodeError(rmaCode, codeManual);
+    const codeIssue = rmaCodeError(rmaCode, codeField.required);
     setCodeError(codeIssue);
     if (codeIssue) {
       setSubmitError(codeIssue);
@@ -916,7 +922,10 @@ export function ReturnManually({
         const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
         cap.setErrors(mapped);
         cap.setItems((xs) => withPackMismatches(xs, mapped));
-        if (e.fieldErrors.rmaCode?.[0]) setCodeError(e.fieldErrors.rmaCode[0]);
+        if (e.fieldErrors.rmaCode?.[0]) {
+          setCodeAsked(true);
+          setCodeError(e.fieldErrors.rmaCode[0]);
+        }
       }
       setSubmitError(errorText(e, 'The manual return could not be saved.'));
     } finally {
@@ -1009,10 +1018,10 @@ export function ReturnManually({
             ) : null}
           </div>
         </div>
-        {codeManual ? (
+        {codeField.show ? (
           <div className="flex flex-col gap-1">
             <label htmlFor="manual-rma-code" className="text-xs font-semibold text-body">
-              RMA code <span className="text-danger">*</span>
+              RMA code {codeField.required ? <span className="text-danger">*</span> : null}
             </label>
             <TextField
               id="manual-rma-code"
@@ -1024,7 +1033,9 @@ export function ReturnManually({
                 setRmaCode(e.target.value);
                 if (codeError) setCodeError(null);
               }}
-              placeholder="RMA codes are set to manual"
+              placeholder={
+                codeField.required ? 'RMA codes are set to manual' : 'Leave blank for the next RMA code'
+              }
             />
             {codeError ? <p className="text-2xs text-danger">{codeError}</p> : null}
           </div>
