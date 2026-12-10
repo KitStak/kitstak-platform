@@ -14,7 +14,9 @@
     "./weak-passwords": "./src/weak-passwords.ts",
     "./session-cookie": "./src/session-cookie.ts",
     "./sign-in-block": "./src/sign-in-block.ts",
-    "./front-door": "./src/front-door.ts"
+    "./front-door": "./src/front-door.ts",
+    "./org-metadata": "./src/org-metadata.ts",
+    "./org-metadata-guard": "./src/org-metadata-guard.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

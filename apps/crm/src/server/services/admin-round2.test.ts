@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adminAuditQuerySchema, isCalendarDay } from './admin-contracts';
-import { humanizeAuditDetails, metadataTouchesKitstak, redactOrgMetadata } from './admin-policy';
+import { metadataTouchesKitstak, redactOrgMetadata } from '@kitstak/auth/org-metadata';
+import { humanizeAuditDetails } from './admin-policy';
 import {
   effectiveTokenPermissions,
   parseBearerToken,
