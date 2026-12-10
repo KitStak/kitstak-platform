@@ -20,7 +20,11 @@ beforeEach(() => session.getApiContext.mockClear());
 describe('the API wrapper uses the shared origin guard', () => {
   it('refuses a cross-site write before it reads the session', async () => {
     const handler = vi.fn();
-    for (const headers of [{ origin: 'https://evil.test' }, { 'sec-fetch-site': 'cross-site' }]) {
+    const crossSite: Record<string, string>[] = [
+      { origin: 'https://evil.test' },
+      { 'sec-fetch-site': 'cross-site' },
+    ];
+    for (const headers of crossSite) {
       const response = await apiRoute(handler)(write(headers), route);
       expect(response.status).toBe(403);
       expect((await response.json()).error.code).toBe('FORBIDDEN');
