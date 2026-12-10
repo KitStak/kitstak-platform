@@ -40,7 +40,9 @@ check. All of them must pass before a merge. Run them for the apps you touched b
   handle (`apps/wms/src/server/db/tenant.ts`), never the base `wms` schema handle.
 - **Auth and request guards are copied per app.** `server/auth.ts`, `session.ts`, `http/api.ts` (CSRF and CORS),
   `plan-gate.ts` and `errors.ts` exist in several apps. A security fix in one copy goes into every copy in the same
-  PR. Run `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
+  PR. Shared rules live in `@kitstak/auth`: the org metadata guard (mounted by `createAuth`) and the request context
+  (`@kitstak/auth/request-context`, used by the `session.ts` of Pulse, Ledger, Crew and Projects). Fix those once,
+  there. Run `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
 - **Production.** Never write to the production database from a session. A data fix is a dated SQL file in
   `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
   reviewed in a PR, and a person runs it with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.

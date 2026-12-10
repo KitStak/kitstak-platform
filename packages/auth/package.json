@@ -16,7 +16,8 @@
     "./sign-in-block": "./src/sign-in-block.ts",
     "./front-door": "./src/front-door.ts",
     "./org-metadata": "./src/org-metadata.ts",
-    "./org-metadata-guard": "./src/org-metadata-guard.ts"
+    "./org-metadata-guard": "./src/org-metadata-guard.ts",
+    "./request-context": "./src/request-context.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -28,10 +29,14 @@
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",
-    "react": "^19"
+    "react": "^19",
+    "next": "16.4.5"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "next": {
       "optional": true
     }
   },
