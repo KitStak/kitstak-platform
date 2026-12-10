@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { BASE_ERROR_STATUS, BaseDomainError, domainErrorHelpers } from './domain-errors';
+
+const STATUS = { ...BASE_ERROR_STATUS, LOCKED: 423 } as const;
+type Code = keyof typeof STATUS;
+
+class AppError extends BaseDomainError<Code> {
+  constructor(code: Code, message: string, fields?: Record<string, string>) {
+    super(code, STATUS, message, fields);
+  }
+}
+class OtherAppError extends BaseDomainError<keyof typeof BASE_ERROR_STATUS> {
+  constructor(code: keyof typeof BASE_ERROR_STATUS, message: string) {
+    super(code, BASE_ERROR_STATUS, message);
+  }
+}
+
+const helpers = domainErrorHelpers((code, message, fields) => new AppError(code, message, fields));
+
+describe('BaseDomainError', () => {
+  it('takes its status from the app map, extra codes included', () => {
+    expect(new AppError('NOT_ENTITLED', 'x').status).toBe(402);
+    expect(new AppError('plan.read_only', 'x').status).toBe(402);
+    expect(new AppError('LOCKED', 'Closed day.').status).toBe(423);
+    const error = new AppError('VALIDATION', 'Check the form.', { name: 'Give it a name.' });
+    expect(error).toMatchObject({
+      name: 'DomainError',
+      code: 'VALIDATION',
+      status: 422,
+      message: 'Check the form.',
+    });
+    expect(error.fields).toEqual({ name: 'Give it a name.' });
+  });
+
+  it("keeps each app's class apart", () => {
+    expect(new AppError('CONFLICT', 'x')).not.toBeInstanceOf(OtherAppError);
+    expect(new OtherAppError('CONFLICT', 'x')).not.toBeInstanceOf(AppError);
+    expect(new AppError('CONFLICT', 'x')).toBeInstanceOf(Error);
+  });
+});
+
+describe('domainErrorHelpers', () => {
+  it("builds the app's own errors with the shared copy", () => {
+    const missing = helpers.notFound('That job');
+    expect(missing).toBeInstanceOf(AppError);
+    expect(missing).toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    expect(missing.message).toBe("That job doesn't exist or you no longer have access to it.");
+    expect(helpers.forbidden()).toMatchObject({
+      code: 'FORBIDDEN',
+      message: "You don't have permission to do that.",
+    });
+    expect(helpers.conflict('Taken.')).toMatchObject({ code: 'CONFLICT', status: 409 });
+    expect(helpers.invalid('Fix it.', { a: 'b' })).toMatchObject({ code: 'VALIDATION', fields: { a: 'b' } });
+  });
+});

@@ -15,6 +15,7 @@
     "./session-cookie": "./src/session-cookie.ts",
     "./sign-in-block": "./src/sign-in-block.ts",
     "./front-door": "./src/front-door.ts",
+    "./domain-errors": "./src/domain-errors.ts",
     "./org-metadata": "./src/org-metadata.ts",
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
     "./request-context": "./src/request-context.ts"
