@@ -645,6 +645,8 @@ export const auditLog = scoped(async function auditLog(
   const area = filter.area && (AUDIT_AREAS as readonly string[]).includes(filter.area) ? filter.area : null;
   const person = filter.person && isUuid(filter.person) ? filter.person : null;
   const before = filter.before && !Number.isNaN(Date.parse(filter.before)) ? filter.before : null;
+  // The days are the workspace's own (orgToday above), so their bounds are midnights in its zone, not UTC.
+  const zone = sql`coalesce((select timezone from ledger.settings where org_id = ${ctx.orgId}::uuid), 'UTC')`;
   const result = await db.execute<{
     id: string;
     at: string;
@@ -660,7 +662,8 @@ export const auditLog = scoped(async function auditLog(
     sql`select a.id, a.created_at::text as at, u.name as actor, a.actor_kind, a.verb, a.entity_type, a.entity_id, a.before, a.after, a.meta
           from ledger.activity a left join core."user" u on u.id = a.actor_id
          where a.org_id = ${ctx.orgId}::uuid
-           and a.created_at >= ${from}::date and a.created_at < (${to}::date + 1)
+           and a.created_at >= (${from}::date::timestamp at time zone ${zone})
+           and a.created_at < ((${to}::date + 1)::timestamp at time zone ${zone})
            ${area ? sql`and split_part(a.verb, '.', 1) = ${area}` : sql``}
            ${person ? sql`and a.actor_id = ${person}::uuid` : sql``}
            ${before ? sql`and a.created_at < ${before}::timestamptz` : sql``}
