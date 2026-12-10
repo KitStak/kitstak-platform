@@ -13,6 +13,23 @@ export const CART_WRITE_PERMISSIONS = [
   'fulfillment.task_details.execute_task',
 ] as const;
 
+/** Permissions that may list the carts (`GET /api/mobile-carts`), which the cart picker loads. */
+export const CART_VIEW_PERMISSIONS = [
+  'settings.mobile_carts.view',
+  'inventory.inventory_by_location.view',
+] as const;
+
+/**
+ * Why "Put on a cart" is disabled, or null when it is allowed. The user needs a writer permission to
+ * put the job on a cart and a view permission to load the cart list, or the dialog would only show a 403.
+ */
+export function cartActionBlockReason(has: (key: string) => boolean): string | null {
+  if (!CART_WRITE_PERMISSIONS.some((p) => has(p)))
+    return 'You need permission to assign jobs or edit mobile carts';
+  if (!CART_VIEW_PERMISSIONS.some((p) => has(p))) return 'You need permission to view mobile carts';
+  return null;
+}
+
 export interface CartJobFacts {
   readonly id: string;
   readonly status: string;

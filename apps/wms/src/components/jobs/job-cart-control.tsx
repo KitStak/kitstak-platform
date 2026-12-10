@@ -17,7 +17,7 @@ import { useApiQuery } from '@/lib/query-client';
 import { usePermissionSet } from './use-permissions';
 import { errorMessage } from './jobs-client';
 import {
-  CART_WRITE_PERMISSIONS,
+  cartActionBlockReason,
   canTakeCart,
   cartOptionsForJob,
   type CartJobFacts,
@@ -153,12 +153,12 @@ export function JobCartControl({
   const [open, setOpen] = React.useState(false);
   if (cartCode) return <>{cartCode}</>;
   if (!canTakeCart(job)) return <>None</>;
-  const allowed = CART_WRITE_PERMISSIONS.some((p) => permissions.has(p));
+  const blockReason = cartActionBlockReason(permissions.has);
   return (
     <span className="inline-flex items-center gap-2">
       None
-      <DisabledReason reason={allowed ? null : 'You need permission to assign jobs or edit mobile carts'}>
-        <Button size="sm" variant="secondary" disabled={!allowed} onClick={() => setOpen(true)}>
+      <DisabledReason reason={blockReason}>
+        <Button size="sm" variant="secondary" disabled={blockReason !== null} onClick={() => setOpen(true)}>
           <ShoppingCart className="h-3.5 w-3.5" aria-hidden />
           Put on a cart
         </Button>
