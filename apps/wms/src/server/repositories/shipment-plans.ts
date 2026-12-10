@@ -13,7 +13,6 @@ import {
   orderEligibilityReason,
   planDeleteBlockReason,
   mergeLifecycleTimes,
-  noActiveLabelMessage,
   planChangeMessage,
   planChangeValue,
   planEditBlockReason,
@@ -39,7 +38,6 @@ import { assertVersion, bulkIdsSchema, idSchema } from './platform-common';
 import { loadPlanRow, sumOrderLines, type PlanRow } from './shipment-plans-lists';
 import { notifyShipped } from './shipment-mail';
 import { dbAll, dbRun, mapSeq, withWriteTx } from '@/server/db/sql';
-import { isCustomerPickup } from '@/lib/customer-pickup';
 
 const ENTITY = 'shipment_plan';
 const MAX_ORDERS = 500;
@@ -990,45 +988,34 @@ export async function shipPlan(
       id: schema.shipmentOrders.id,
       code: schema.shipmentOrders.code,
       status: schema.shipmentOrders.status,
-      carrier: schema.shipmentOrders.carrier,
-      shippingService: schema.shipmentOrders.shippingService,
     })
     .from(schema.shipmentPlanOrders)
     .innerJoin(schema.shipmentOrders, eq(schema.shipmentOrders.id, schema.shipmentPlanOrders.orderId))
     .where(eq(schema.shipmentPlanOrders.planId, id));
   const loaded = orders.filter((o) => o.status === 'Ready to Ship' || DONE.has(o.status)).length;
-  const readyAll = orders.filter((o) => o.status === 'Ready to Ship');
-  // Every shipped order needs an active shipping label (tracking + EOD manifest line; db:verify shipped_without_label).
-  const labels = await labelCounts(
-    tx,
-    readyAll.map((o) => o.id),
-  );
-  // A customer pickup needs no label (F-06).
-  const hasLabel = (o: (typeof readyAll)[number]): boolean =>
-    isCustomerPickup(o) || (labels.get(o.id)?.active ?? 0) > 0;
-  const unlabeled = readyAll.filter((o) => !hasLabel(o));
+  const ready = orders.filter((o) => o.status === 'Ready to Ship');
   const blocked = planShipBlockReason(
     plan.status,
     orders.length,
     loaded,
     orders.filter((o) => DONE.has(o.status)).length,
-    unlabeled.length,
-    unlabeled.map((o) => o.code).join(','),
   );
   if (blocked) throw new AppError('INVALID_STATE', `${plan.code}: ${blocked}.`);
-  const ready = readyAll.filter(hasLabel);
   const failed: { orderCode: string; message: string }[] = orders
     .filter((o) => !DONE.has(o.status) && o.status !== 'Ready to Ship')
     .map((o) => ({
       orderCode: o.code,
       message: `The shipment order status is not valid (${o.status}); only Ready to Ship orders can be shipped.`,
     }));
-  for (const o of unlabeled)
-    failed.push({ orderCode: o.code, message: noActiveLabelMessage(o.code, labels.get(o.id)?.voided ?? 0) });
   const lateLabels = await closedManifestWarnings(tx, ready);
   const result =
     ready.length > 0
-      ? await shipping.shipOrders(tx, ctx, { orderIds: ready.map((o) => o.id), shipDate, requireLabel: true })
+      ? // A plan is a truck load: its orders ship on the plan's Manifest/BOL, parcel label or not (F-78).
+        await shipping.shipOrders(tx, ctx, {
+          orderIds: ready.map((o) => o.id),
+          shipDate,
+          onBillOfLading: true,
+        })
       : { succeeded: [], failed: [] };
   for (const f of result.failed)
     failed.push({ orderCode: ready.find((o) => o.id === f.id)?.code ?? 'Order', message: f.message });
@@ -1110,27 +1097,6 @@ export async function planJobOrders(
     for (const r of rows) if (!orderIds.includes(r.id)) orderIds.push(r.id);
   }
   return { orderIds, plans };
-}
-
-/** Active / voided shipping-label counts per order. */
-async function labelCounts(
-  tx: Tx,
-  orderIds: readonly string[],
-): Promise<Map<string, { active: number; voided: number }>> {
-  const out = new Map<string, { active: number; voided: number }>();
-  if (orderIds.length === 0) return out;
-  const rows = await dbAll<{ orderId: string; active: number; voided: number }>(
-    tx,
-    sql`
-    SELECT s.order_id AS "orderId", SUM((s.label_status = 'Active')::int) AS active, SUM((s.label_status = 'Voided')::int) AS voided
-    FROM shipments s WHERE s.label_type = 'Shipping Label' AND s.order_id IN (${sql.join(
-      orderIds.map((o) => sql`${o}`),
-      sql`, `,
-    )})
-    GROUP BY s.order_id`,
-  );
-  for (const r of rows) out.set(r.orderId, { active: Number(r.active ?? 0), voided: Number(r.voided ?? 0) });
-  return out;
 }
 
 export interface ShipPlansResult extends BulkResult {

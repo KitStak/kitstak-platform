@@ -279,7 +279,7 @@ export function usePlanActions({
         variant="attention"
         icon={Truck}
         title={shipRows.length > 1 ? `Ship ${shipRows.length} shipment plans?` : 'Ship this shipment plan?'}
-        description={`Every Ready to Ship order in the ${shipRows.length > 1 ? 'plans' : 'plan'} is shipped and leaves inventory. ${notReady > 0 ? `${notReady} ${notReady === 1 ? "order isn't" : "orders aren't"} Ready to Ship yet and will be reported, not shipped. ` : ''}${unlabeled > 0 ? `${unlabeledLabel(unlabeled, unlabeledCodes)} and will not ship until one is created. ` : ''}A plan becomes Shipped once all of its orders are.`}
+        description={`Every Ready to Ship order in the ${shipRows.length > 1 ? 'plans' : 'plan'} is shipped and leaves inventory. ${notReady > 0 ? `${notReady} ${notReady === 1 ? "order isn't" : "orders aren't"} Ready to Ship yet and will be reported, not shipped. ` : ''}${unlabeled > 0 ? `${unlabeledLabel(unlabeled, unlabeledCodes)} and ${unlabeled === 1 ? 'ships' : 'ship'} on the Manifest/BOL alone. ` : ''}A plan becomes Shipped once all of its orders are.`}
         records={planTable(shipRows)}
         cancelLabel="No"
         confirmLabel="Yes, ship"

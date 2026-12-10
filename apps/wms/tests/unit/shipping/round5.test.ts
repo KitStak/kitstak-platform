@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveFromOrders,
-  noActiveLabelMessage,
   orderReadiness,
   planShipBlockReason,
   reachedPlanStages,
@@ -12,23 +11,12 @@ import { humanizePlanChange } from '@/components/shipment-plans/plan-form-model'
 import { formatInZone } from '@/components/shipping/column-kit';
 
 describe('ship label guard', () => {
-  it('blocks Ship when every Ready to Ship order lacks an active label', () => {
-    expect(planShipBlockReason('Open', 1, 1, 0, 1, 'SO010845')).toBe(
-      'SO010845 has no active shipping label. Create a shipping label first',
-    );
-    expect(planShipBlockReason('Open', 3, 2, 0, 2, 'SO1,SO2')).toMatch(
-      /^2 Ready to Ship orders have no active shipping label \(SO1, SO2\)/,
-    );
+  it('does not block Ship for orders without a label: a plan ships on its Manifest/BOL (F-78)', () => {
+    expect(planShipBlockReason('Open', 1, 1, 0)).toBeNull();
+    expect(planShipBlockReason('Open', 3, 2, 0)).toBeNull();
   });
-  it('allows Ship when at least one Ready to Ship order is labelled', () => {
-    expect(planShipBlockReason('Open', 2, 2, 0, 1, 'SO1')).toBeNull();
-  });
-  it('names voided labels in the per-order message', () => {
-    expect(noActiveLabelMessage('SO1', 3)).toBe(
-      'SO1 has no active shipping label: all 3 labels were voided. Create a new label first.',
-    );
-    expect(noActiveLabelMessage('SO1', 1)).toMatch(/its label was voided/);
-    expect(noActiveLabelMessage('SO1', 0)).toBe('SO1 has no active shipping label. Create a label first.');
+  it('names the unlabeled orders for the detail chip and the Ship confirm', () => {
+    expect(unlabeledLabel(1, 'SO010845')).toBe('SO010845 has no active shipping label');
     expect(unlabeledLabel(5, 'A,B,C,D,E')).toBe(
       '5 Ready to Ship orders have no active shipping label (A, B, C, …)',
     );

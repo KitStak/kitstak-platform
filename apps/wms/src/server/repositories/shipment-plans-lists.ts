@@ -43,7 +43,7 @@ const statusList = (values: readonly string[]): string =>
 
 const LOADED_SQL = statusList(LOADED_ORDER_STATUSES);
 const SHIPPED_SQL = statusList(['Shipped', 'Partially Shipped', 'Delivered']);
-/** Order `o` has no active shipping label (Ship refuses it; see shipPlan). */
+/** Order `o` has no active shipping label (it ships on the plan's Manifest/BOL alone; see shipPlan). */
 const UNLABELED_SQL =
   "NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active')";
 /** Single distinct non-blank value of an order column across the plan's orders (detail page "from orders" rule). */
@@ -233,14 +233,7 @@ export function toPlanRow(r: PlanRaw): PlanRow {
     nextStatuses: stateMachines.shipmentPlan.nextStatuses(r.status),
     deleteBlockedReason: planDeleteBlockReason(r.status),
     editBlockedReason: planEditBlockReason(r.status),
-    shipBlockedReason: planShipBlockReason(
-      r.status,
-      r.orderCount,
-      r.loadedCount,
-      r.shippedCount,
-      Number(r.unlabeledReadyCount ?? 0),
-      r.unlabeledReadyCodes as string | null,
-    ),
+    shipBlockedReason: planShipBlockReason(r.status, r.orderCount, r.loadedCount, r.shippedCount),
   } as PlanRow;
 }
 

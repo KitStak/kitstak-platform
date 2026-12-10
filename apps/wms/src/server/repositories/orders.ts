@@ -11,6 +11,7 @@ import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { stateMachines } from '@/server/domain';
 import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
+import { noLabelToShipMessage, shipsWithoutLabel } from '@/server/domain/shipping';
 import { effectiveWeightSql } from '@/server/domain/kit-weight';
 import { codeNameLabel } from '@/lib/utils';
 import type { SoStatus } from '@/lib/enums';
@@ -586,7 +587,12 @@ const reasonOf = (check: { ok: true } | { ok: false; reason: string }): string |
 /** Other Actions gating (reason text = tooltip) — mirrors the domain guards. */
 export function orderActionReasons(
   order: OrderRecord,
-  facts: { readonly hasActiveTask: boolean; readonly hasLabel: boolean },
+  facts: {
+    readonly hasActiveTask: boolean;
+    readonly hasLabel: boolean;
+    /** A customer pickup or an order type that allows shipment without label (F-78). */
+    readonly shipsWithoutLabel?: boolean;
+  },
 ): Record<string, string | null> {
   const sm = stateMachines.shipmentOrder;
   const jobReason = order.jobId ? 'This order is in a job. Remove it from the job first.' : null;
@@ -594,7 +600,9 @@ export function orderActionReasons(
     ? `Order is already ${order.status}.`
     : order.status === 'On Hold'
       ? 'Release the hold before you ship this order.'
-      : null;
+      : order.status === 'Ready to Ship' && !facts.hasLabel && !facts.shipsWithoutLabel
+        ? noLabelToShipMessage(order.code)
+        : null;
   return {
     ship,
     delete:
@@ -736,7 +744,11 @@ export async function getOrderDetail(
     hasActiveTask,
     hasPickTask: Number(taskFacts?.pick ?? 0) > 0,
     lastUpdatedBy: updater?.email ?? null,
-    actions: orderActionReasons(order, { hasActiveTask, hasLabel }),
+    actions: orderActionReasons(order, {
+      hasActiveTask,
+      hasLabel,
+      shipsWithoutLabel: await shipsWithoutLabel(db, order),
+    }),
     workflowBlock: await workflowBlockOf(db, order),
     shortage: await shortageOf(db, order),
     hold: await holdOf(db, order),

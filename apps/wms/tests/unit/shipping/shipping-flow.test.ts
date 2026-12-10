@@ -455,7 +455,7 @@ describe('shipment plan KS-E2E-SP-1', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('never ships an order without an active label (all labels voided) and says why', async () => {
+  it('ships an order whose parcel label was voided on the plan Manifest/BOL (F-78)', async () => {
     const labelled = await packedOrder();
     const voidedOnly = await packedOrder();
     await label(labelled);
@@ -466,30 +466,30 @@ describe('shipment plan KS-E2E-SP-1', () => {
     expect(row?.unlabeledReadyCount).toBe(1);
     expect(row?.shipBlockedReason).toBeNull();
     const outcome = (await shipPlans(w.db, auth, w.ctx, [plan.id])).outcomes[0];
-    expect(outcome?.shipped).toHaveLength(1);
-    expect(outcome?.failed[0]?.message).toMatch(/no active shipping label: its label was voided/);
-    expect(await orderStatus(voidedOnly)).toBe('Ready to Ship');
-    // db:verify shipped_without_label stays green.
+    expect(outcome?.shipped).toHaveLength(2);
+    expect(outcome?.failed).toEqual([]);
+    expect(await orderStatus(voidedOnly)).toBe('Shipped');
+    // The voided label stays off the shipment: it never went to the carrier.
+    const voidedRow = (
+      await w.db.select().from(schema.shipments).where(eq(schema.shipments.orderId, voidedOnly))
+    )[0];
+    expect(voidedRow?.actualShipmentAt ?? null).toBeNull();
+    // An order shipped with a plan is not a parcel shipped without a label.
     const bad = await dbAll<{ id: string }>(
       w.db,
       sql`SELECT o.id FROM shipment_orders o WHERE o.status IN ('Shipped','Delivered','Partially Shipped')
+      AND NOT EXISTS (SELECT 1 FROM shipment_plan_orders x WHERE x.order_id = o.id AND x.status = 'Shipped')
       AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active')`,
     );
     expect(bad).toEqual([]);
   });
 
-  it('blocks Ship when no Ready to Ship order has a label; ship stamps only the actual shipment time', async () => {
+  it('ships a plan whose orders have no label; ship stamps only the actual shipment time', async () => {
     const a = await packedOrder();
     const plan = await createPlan(w.db, auth, w.ctx, base([a]));
-    expect((await listPlans(w.db, auth, q())).rows[0]?.shipBlockedReason).toMatch(
-      /has no active shipping label/,
-    );
-    expect((await shipPlans(w.db, auth, w.ctx, [plan.id])).failed[0]?.message).toMatch(
-      /has no active shipping label\. Create a shipping label first/,
-    );
-    expect(await orderStatus(a)).toBe('Ready to Ship');
-    await label(a);
+    expect((await listPlans(w.db, auth, q())).rows[0]?.shipBlockedReason).toBeNull();
     await shipPlans(w.db, auth, w.ctx, [plan.id]);
+    expect(await orderStatus(a)).toBe('Shipped');
     const after = await getPlanDetail(w.db, auth, plan.id);
     expect(after.status).toBe('Shipped');
     expect(after.actualShipmentAt).toBeTruthy();

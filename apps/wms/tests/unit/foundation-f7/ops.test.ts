@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import * as schema from '@/server/db/schema';
 import { ledger } from '@/server/domain/ledger';
 import { createOrder } from '@/server/domain/orders';
+import * as tasks from '@/server/domain/tasks';
 import { orderInput } from '../foundation/domain/fixtures';
 import {
   call,
@@ -105,10 +106,12 @@ describe('/api/ops — allocate, jobs, tasks, shipping (operator)', () => {
         .status,
     ).toBe(200);
     const packing = (await tasksOf(jobId, 'Packing')).map((t) => t.id);
+    // Packing is done at the packing station, which records the packages (F-79): the task API refuses it.
     expect(
       (await post(executeRoute, '/api/ops/tasks/execute', { taskIds: packing, targetLocationId: w.loc.pack }))
         .status,
-    ).toBe(200);
+    ).toBe(409);
+    await tasks.execute(w.db, w.ctx, { taskIds: packing, targetLocationId: w.loc.pack });
 
     const rates = await post(ratesRoute, '/api/ops/shipping/rates', { orderId, packages: [pkg] });
     expect(rates.status).toBe(200);

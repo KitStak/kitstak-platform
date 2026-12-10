@@ -11,7 +11,7 @@ import { tasks } from '@/server/domain';
 import { bulkIdsSchema, domainCtx, idSchema } from '@/server/repositories/platform-common';
 import { assertJobAction } from '@/server/repositories/jobs-policy';
 import { cancelTasks } from '@/server/repositories/jobs-commands';
-import { assignTasks } from '@/server/repositories/tasks';
+import { assertNoPackingTasks, assignTasks } from '@/server/repositories/tasks';
 import { pickShortPreview } from '@/server/repositories/tasks-pick-short';
 import { sql } from 'drizzle-orm';
 import { dbGet, mapSeq } from '@/server/db/sql';
@@ -62,6 +62,8 @@ export const POST = defineRoute({
       const ctx = domainCtx(actor, auth);
       switch (input.action) {
         case 'execute': {
+          // Packing is done at the packing station, which records the packages (F-79).
+          await assertNoPackingTasks(db, ctx, input.ids);
           // Critic R5: a single partial pick defaults to a resolution job when free stock exists
           // elsewhere (Logiwa behaviour). An explicit createResolutionJob: false is honoured.
           const single = input.ids.length === 1 ? input.ids[0] : undefined;

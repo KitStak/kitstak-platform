@@ -104,9 +104,13 @@ const EXTRA_CHECKS: readonly RawCheck[] = [
   },
   {
     check: 'shipped_without_label',
-    // A customer pickup (will call) is shipped with no label (F-06).
+    // A customer pickup (will call) is shipped with no label (F-06), so is an order whose Shipment Order
+    // Type allows shipment without label, and an order shipped with a shipment plan on its Manifest/BOL (F-78).
     sql: `SELECT o.id FROM shipment_orders o WHERE o.status IN ('Shipped','Delivered','Partially Shipped')
       AND NOT ${pickupSqlText('o')}
+      AND NOT EXISTS (SELECT 1 FROM shipment_plan_orders x WHERE x.order_id = o.id AND x.status = 'Shipped')
+      AND NOT EXISTS (SELECT 1 FROM lookup_values lv WHERE lv.id = o.order_type_id AND lv.type = 'so_type'
+        AND (lv.meta->'flags' @> '{"allowShipWithoutLabel": true}'::jsonb OR lv.meta->'flags' @> '["allowShipWithoutLabel"]'::jsonb))
       AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active')`,
     message: () => 'shipped order has no active shipping label',
   },

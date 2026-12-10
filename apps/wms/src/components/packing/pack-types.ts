@@ -109,6 +109,8 @@ export interface PackContext {
     readonly priority: string;
     /** Customer pickup (will call): packed without a label (F-06). Older responses omit it. */
     readonly customerPickup?: boolean;
+    /** Ships with no carrier label (pickup or an order type that allows it; F-78). Older responses omit it. */
+    readonly shipsWithoutLabel?: boolean;
   };
   readonly lines: readonly PackLine[];
   readonly packages: readonly PackPackageType[];

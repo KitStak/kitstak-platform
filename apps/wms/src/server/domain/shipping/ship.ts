@@ -29,6 +29,29 @@ export interface ShipOrdersInput {
   readonly shipDate?: string;
   /** Default true: an order needs an active shipping label. */
   readonly requireLabel?: boolean;
+  /**
+   * The orders ship with a shipment plan on its Manifest/BOL (F-78): a truck load needs no parcel
+   * label, and a parcel label voided before the order went on the truck does not block it.
+   */
+  readonly onBillOfLading?: boolean;
+}
+
+/** Ship refusal for an order that needs a carrier label and has none, with the ways forward (F-78). */
+export function noLabelToShipMessage(orderCode: string): string {
+  return `Order ${orderCode} has no active shipping label. Create a label from the order before you ship it, or add it to a shipment plan to ship it on the plan's Manifest/BOL.`;
+}
+
+/**
+ * True when the order ships with no carrier label of its own: a customer pickup (F-06) or a
+ * Shipment Order Type with "Allow shipment without label".
+ */
+export async function shipsWithoutLabel(
+  tx: Tx,
+  order: Pick<OrderRow, 'carrier' | 'shippingService' | 'orderTypeId'>,
+): Promise<boolean> {
+  return (
+    isCustomerPickup(order) || (await orderTypeFlags(tx, order.orderTypeId)).has('allowShipWithoutLabel')
+  );
 }
 
 export interface EnsureManifestInput {
@@ -222,14 +245,13 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       ),
     );
   // Shipment Order Type "Allow shipment without label": Ship Order never requires a carrier label for this type.
-  // A customer pickup (will call) never has one: Ship marks it picked up (F-06).
+  // A customer pickup (will call) never has one: Ship marks it picked up (F-06). A shipment plan ships its
+  // orders on the plan's Manifest/BOL (F-78).
   const requireLabel =
-    (input.requireLabel ?? true) &&
-    !isCustomerPickup(order) &&
-    !(await orderTypeFlags(tx, order.orderTypeId)).has('allowShipWithoutLabel');
+    (input.requireLabel ?? true) && !input.onBillOfLading && !(await shipsWithoutLabel(tx, order));
   if (requireLabel && labels.length === 0)
-    throw new DomainError('INVALID_STATE', `Order ${order.code} has no active shipping label.`);
-  if (labels.length === 0) {
+    throw new DomainError('INVALID_STATE', noLabelToShipMessage(order.code));
+  if (labels.length === 0 && !input.onBillOfLading) {
     // "Ship without label" is for orders that never had one: a voided label means the parcel
     // was never handed to the carrier (db:verify shipped_without_label; orders REQ-R6-2).
     const voided = await tx
