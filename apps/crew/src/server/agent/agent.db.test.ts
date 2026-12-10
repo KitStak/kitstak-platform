@@ -50,6 +50,11 @@ const WEEK = (() => {
   return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
 })();
 const nextWeek = new Date(Date.parse(WEEK) + 7 * 86_400_000).toISOString().slice(0, 10);
+/**
+ * Sam's wage (2345 cents) as a value of its own. A plain substring check also matched random ids
+ * such as b2234539-..., so hex digits and dashes on either side do not count.
+ */
+const WAGE_CENTS = /(?<![0-9a-f-])2345(?![0-9a-f-])/;
 
 describe.skipIf(!ready)('agent endpoint (database)', () => {
   let org: TestOrg;
@@ -481,7 +486,6 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       'Ana Emergency',
       '555-0177',
       'Private words',
-      '2345',
       'wage',
       'payType',
       'hasPin',
@@ -490,6 +494,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       owner.userId,
     ])
       expect(everything, word).not.toContain(word);
+    expect(everything).not.toMatch(WAGE_CENTS);
   }, 60_000);
 
   it('a write answers nothing private either', async () => {
@@ -502,8 +507,9 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       patch: { preferredName: 'Sammy' },
     });
     expect(data).toMatchObject({ preferredName: 'Sammy', version: before!.version + 1 });
-    for (const word of ['sam.secret', '555-0199', 'mornings', 'Emergency', '2345', owner.userId])
+    for (const word of ['sam.secret', '555-0199', 'mornings', 'Emergency', owner.userId])
       expect(JSON.stringify(data)).not.toContain(word);
+    expect(JSON.stringify(data)).not.toMatch(WAGE_CENTS);
   });
 
   it('a patch changes only what it names', async () => {
