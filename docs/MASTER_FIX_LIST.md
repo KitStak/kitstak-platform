@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**Statuses updated through Dec 8, 2026 (P0 and P1 pass, and F-32 closed)**, America/Chicago. The list was built on Dec 1, 2026, and F-71 to F-75 were added Dec 7, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
+**Statuses updated through Dec 8, 2026 (P0 and P1 pass, and F-32 closed)**, America/Chicago. The list was built on Dec 1, 2026, F-71 to F-75 were added Dec 7, 2026, and F-76 on Dec 10, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are marked closed. Status is a snapshot as of Dec 8, 2026, America/Chicago.
 
@@ -8,7 +8,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**6 items are still open (1 open, 5 partly fixed), and 66 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
+**6 items are still open (1 open, 5 partly fixed), and 67 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
 
 The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
@@ -16,10 +16,10 @@ The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. N
 
 |                   | Count |
 | ----------------- | ----: |
-| Items on the list |    75 |
+| Items on the list |    76 |
 | P0                |    12 |
 | P1                |    37 |
-| P2                |    26 |
+| P2                |    27 |
 
 | App      | Count |
 | -------- | ----: |
@@ -28,10 +28,11 @@ The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. N
 | CRM      |     4 |
 | Projects |     5 |
 | Suite    |    12 |
+| Ledger   |     1 |
 
 | Type       | Count |
 | ---------- | ----: |
-| Bug        |    34 |
+| Bug        |    35 |
 | Missing    |    14 |
 | Noise      |     9 |
 | Money      |     8 |
@@ -42,12 +43,20 @@ The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. N
 | ------------ | ----: |
 | open         |     1 |
 | partly fixed |     5 |
-| needs retest |    66 |
+| needs retest |    67 |
 | closed       |     3 |
 
 Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items were regressions from PR #87 (F-10, F-30); both are fixed in the P0 and P1 pass and need a retest. Five are partly fixed (F-24, F-25, F-27, F-28, F-29). Several E2E items are marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
 Where money should live, from the trial: WMS owns the contract, the rate card, and the bill. Pulse owns internal labor and margin, with revenue fed from the WMS bill. Projects owns onboarding tasks, not revenue. CRM owns the relationship and a deal value labelled monthly or projected.
+
+## Fixed Dec 10, 2026
+
+Found when CI went red on main on Dec 10, 2026. Needs a retest live.
+
+| ID   | Pri | App    | Screen              | PR                                                           | Still to do in production                                                                        |
+| ---- | --- | ------ | ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| F-76 | P2  | Ledger | Reports > Audit log | [#191](https://github.com/KitStak/kitstak-platform/pull/191) | None. Do something in Ledger after 6 PM Chicago and check it shows under today on the audit log. |
 
 ## Fixed Dec 8, 2026: P0 and P1 pass
 
@@ -277,7 +286,7 @@ Full detail for F-71 through F-75 is in [Full list](#full-list).
 
 ## Full list
 
-Every open item, F-01 through F-75, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
+Every open item, F-01 through F-76, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
 
 ### Scan table
 
@@ -358,6 +367,7 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-73 | P1  | Suite    | Money      | needs retest | Programs > Pulse job J-26137                                                | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | F-74 | P1  | WMS      | Bug        | needs retest | Work orders > component picking                                             | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | F-75 | P2  | WMS      | Bug        | needs retest | Work orders > Print kit barcode                                             | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| F-76 | P2  | Ledger   | Bug        | needs retest | Reports > Audit log                                                         | The audit log (Reports > Audit log, Settings > Audit) cut its days at UTC midnight, but the days it shows and filters by are the workspace's own. Anything done after about 6 PM in Chicago was missing from today. CI's Ledger job failed every evening on the same check (polish.db.test.ts, Dec 10 at 00:09 UTC).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Fix table
 
@@ -438,6 +448,7 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-73 | P1  | Suite    | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | DUDE revenue and units in Pulse are overstated, so job margin is wrong.                                                                                                                                                             | Run a backfill that removes the `pmb:` lines of cancelled builds. The Pulse sync only touches open months, so closed months need a separate fix or a reopen.                                                                                                                                                  | Bug list #11, Dec 7, 2026; open with dev                                                                                                |
 | F-74 | P1  | WMS      | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Builds mix lots that should not be mixed, and remnants are pulled into a run instead of being kept whole.                                                                                                                           | Use the job type's allocation algorithm when choosing component stock for a work order. `candidateBuckets` in `apps/wms/src/server/repositories/work-orders-commands.ts` always sorts by expiry, received date and walking path (FEFO). Related: F-16.                                                        | Bug list #13, Dec 7, 2026; open with dev                                                                                                |
 | F-75 | P2  | WMS      | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Kit labels without the lot and WO cannot be traced.                                                                                                                                                                                 | Print from the Kit summary after Build kits with a saved template and check LOT, WO and QTY. Printing from Products leaves them blank by design, since there is no lot there.                                                                                                                                 | Bug list #12, Dec 7, 2026; fix in PR #112 and PR #116, needs retest                                                                     |
+| F-76 | P2  | Ledger   | The audit log (Reports > Audit log, Settings > Audit) cut its days at UTC midnight, but the days it shows and filters by are the workspace's own. Anything done after about 6 PM in Chicago was missing from today. CI's Ledger job failed every evening on the same check (polish.db.test.ts, Dec 10 at 00:09 UTC).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Evening work goes missing from the audit log for US workspaces, and main CI fails every evening.                                                                                                                                    | Bound the days at midnight in the workspace's time zone (fixed in PR #191).                                                                                                                                                                                                                                   | CI on main, Dec 10, 2026                                                                                                                |
 
 ### Item details
 
@@ -1190,6 +1201,16 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 - **Why it matters:** Kit labels without the lot and WO cannot be traced.
 - **Suggested fix:** Print from the Kit summary after Build kits with a saved template and check LOT, WO and QTY. Printing from Products leaves them blank by design, since there is no lot there.
 - **Source / status notes:** Bug list #12, Dec 7, 2026; fix in PR #112 and PR #116, needs retest
+
+### F-76: The audit log cut its days at UTC midnight, so evening work in Chicago was missing from today
+
+- [ ] **F-76** · **P2** · Ledger · Bug · status: needs retest
+
+- **Screen:** Reports > Audit log, Settings > Audit
+- **What's wrong / repro:** The audit log (Reports > Audit log, Settings > Audit) cut its days at UTC midnight, but the days it shows and filters by are the workspace's own. Anything done after about 6 PM in Chicago was missing from today. CI's Ledger job failed every evening on the same check (polish.db.test.ts, Dec 10 at 00:09 UTC).
+- **Why it matters:** Evening work goes missing from the audit log for US workspaces, the same evening date boundary as F-02 and F-69.
+- **Suggested fix:** Bound the days at midnight in the workspace's time zone.
+- **Source / status notes:** CI on main, Dec 10, 2026; fixed in PR #191, needs a live retest.
 
 ## Fixed in PR #87, and excluded
 

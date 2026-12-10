@@ -54,3 +54,5 @@ check. All of them must pass before a merge. Run them for the apps you touched b
   preview is done before the merge, not after.
 - Don't commit screenshots or QA output under `docs/`; attach them to the PR.
 - A bulk formatting commit goes in `.git-blame-ignore-revs` (its hash on `main`, after the merge).
+- Claude reviews every PR that is not a draft (`.github/workflows/claude-review.yml`). Answer or fix each finding
+  before the merge. Mention `@claude` in a comment to have it answer a question or make a change.
