@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 describe('Pick / pack short on the order page (F-85)', () => {
-  it('shows both statuses with the list labels once the order has a short', () => {
+  it('shows both statuses with the list labels', () => {
     renderSummary(detail('Open', 'Resolved'));
     expect(within(rowOf('Pick short')).getByText('Open')).toBeTruthy();
     expect(within(rowOf('Pack short')).getByText('Resolved')).toBeTruthy();
@@ -86,10 +86,12 @@ describe('Pick / pack short on the order page (F-85)', () => {
     expect(within(rowOf('Pack short')).queryByRole('button')).toBeNull();
   });
 
-  it('stays quiet on an order that never had a short', () => {
+  it('shows None on an order that never had a short, with no Resolve action', () => {
     renderSummary(detail('None'));
-    expect(screen.queryByText('Pick short')).toBeNull();
-    expect(screen.queryByText('Pack short')).toBeNull();
+    expect(within(rowOf('Pick short')).getByText('None')).toBeTruthy();
+    expect(within(rowOf('Pack short')).getByText('None')).toBeTruthy();
+    expect(within(rowOf('Pick short')).queryByRole('button')).toBeNull();
+    expect(within(rowOf('Pack short')).queryByRole('button')).toBeNull();
   });
 
   it('resolves through the Shipment orders bulk action after the same confirm', async () => {

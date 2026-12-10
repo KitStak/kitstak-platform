@@ -499,13 +499,12 @@ const SHORT_ROWS = [
 
 /**
  * Pick Short / Pack Short (F-85): the Shipment orders columns, with their Resolve action, on the
- * order itself. Shown once the order has had a short; "None" on every order would be noise.
+ * order itself, on every order ("None" when it never had a short), like the list columns.
  */
 export function ShortStatusRows({ detail, onChanged }: OrderDetailRailProps) {
   const perms = useOrderPermissions();
   const [confirm, setConfirm] = React.useState<(typeof SHORT_ROWS)[number] | null>(null);
   const o = detail.order;
-  if (o.pickShortStatus === 'None' && o.packShortStatus === 'None') return null;
   const row = rowFromDetail(detail);
   const resolve = async (action: (typeof SHORT_ROWS)[number]['action']) => {
     const result = await runBulk(action, { ids: [o.id] });
