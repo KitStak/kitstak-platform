@@ -569,7 +569,7 @@ async function resolveShortages(tx: Tx, orderId: string): Promise<void> {
 }
 
 /** Work order statuses that still have kits to build. */
-const BUILDING_WORK_ORDER_STATUSES = ['Open', 'Shortage', 'In Process'] as const;
+export const BUILDING_WORK_ORDER_STATUSES = ['Open', 'Shortage', 'In Process'] as const;
 
 /**
  * Kit products that open work orders are building for this order (Build for SO), with the codes of

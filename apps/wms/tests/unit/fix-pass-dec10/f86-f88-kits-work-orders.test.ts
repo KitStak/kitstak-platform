@@ -103,6 +103,51 @@ describe('F-86 kits built for a shipment order', () => {
     expect(await revertStrandedAllocations(w.db, w.ctx, { now: later })).toEqual([plain.code]);
   });
 
+  it('a back order takes the work order with the kit line it moves', async () => {
+    // The order type creates back orders: allocation keeps the plain line and moves the kit line
+    // the work order is building to <code>-BO1.
+    const type = (
+      await w.db
+        .insert(schema.lookupValues)
+        .values({ type: 'so_type', name: 'Back orders', meta: { flags: { createBackOrder: true } } })
+        .returning()
+    )[0]!;
+    const o = await createOrder(
+      w.db,
+      w.ctx,
+      orderInput(w, [
+        { productId: w.kitId, quantity: 2 },
+        { productId: w.productId, quantity: 1 },
+      ]),
+    );
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ orderTypeId: type.id })
+      .where(eq(schema.shipmentOrders.id, o.id));
+    const wo = await soWorkOrder(o.id, 2);
+    expect((await alloc(o.id)).allocated).toEqual([o.id]);
+    expect((await orderOf(o.id))?.status).toBe('Ready to Pick');
+    const bo = (
+      await w.db.select().from(schema.shipmentOrders).where(eq(schema.shipmentOrders.masterOrderId, o.id))
+    )[0]!;
+    expect(bo.code).toBe(`${o.code}-BO1`);
+    const woRow = async () =>
+      (await w.db.select().from(schema.workOrders).where(eq(schema.workOrders.id, wo.id)).limit(1))[0];
+    expect((await woRow())?.shipmentOrderId).toBe(bo.id);
+    // The back order still waits for the kits, then finishing the build allocates it.
+    expect((await alloc(bo.id)).shortage).toEqual([bo.id]);
+    expect(await exceptionsOf(bo.id)).toContain(`Waiting for work order ${wo.code} to build the kits`);
+    expect((await build(wo.id, 2)).status).toBe('Completed');
+    expect((await orderOf(bo.id))?.status).toBe('Ready to Pick');
+    expect(await allocatedOf(w, w.kitId)).toBe(2);
+    const boLine = (
+      await w.db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, bo.id))
+    )[0];
+    expect(boLine?.allocatedQuantity).toBe(2);
+    expect((await orderOf(o.id))?.status).toBe('Ready to Pick');
+    expect(await ledger.reconcileLedger(w.db)).toEqual([]);
+  });
+
   it('allocates an Open order (never allocated) once its kits are built', async () => {
     const o = await kitOrder(2);
     const wo = await soWorkOrder(o.id, 2);
