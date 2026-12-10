@@ -1223,7 +1223,7 @@ Every open item, F-01 through F-77, with priority, app, type, status, screen, re
 - **What's wrong / repro:** The WMS mounts the Better Auth organization endpoints without the org metadata guard that the other apps copied in. An org owner or admin could overwrite the `kitstak` section of the org metadata (the security policy, such as the IP allow list) through `/api/auth/organization/update` with no audit row, and any member could read the policy and every member's preferences through `/api/auth/organization/get-full-organization`.
 - **Why it matters:** A member can loosen the security policy without a trace and read settings meant for admins. Every other app had its own copy of the guard; the WMS had none.
 - **Suggested fix:** Mount the guard in `createAuth`, so every app gets it and none can leave it out (fixed in PR #193).
-- **Source / status notes:** Review of the shared auth code, Dec 10, 2026; fixed in PR #193 and closed after a live check: as the owner of a WMS org, `/api/auth/organization/update` with `data.metadata` got 403 ("Organization metadata is managed by KitStak admin settings") and the metadata was unchanged.
+- **Source / status notes:** Review of the shared auth code, Dec 10, 2026; fixed in PR #193 and closed after a live check: as the owner of a WMS org, `/api/auth/organization/update` with `data.metadata` got 403 ("Organization metadata is managed by KitStak admin settings") and the metadata was unchanged. The read was checked live too: the `/api/auth/organization/get-full-organization` answer kept the other metadata keys and had no `kitstak` section. The guard matches on the path, not the role, so both checks cover owners, admins and members.
 
 ## Fixed in PR #87, and excluded
 
