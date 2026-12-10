@@ -1,6 +1,6 @@
 /**
- * Pick / pack short status on a shipment order: resolving it (Shipment orders > Resolve pick
- * short, and automatically when a re-pick job finishes the short lines, F-84).
+ * Pick / pack short status on a shipment order and its tasks: resolving it (Shipment orders >
+ * Resolve pick short, and automatically when a re-pick job finishes the short lines, F-84).
  */
 import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
@@ -12,7 +12,11 @@ const so = schema.shipmentOrders;
 
 export type ShortField = 'pickShortStatus' | 'packShortStatus';
 
-/** Sets an Open short status to Resolved and logs it. The caller checks that it is Open. */
+/**
+ * Sets an Open short status to Resolved and logs it, and resolves the same short on the order's
+ * tasks, so the job's short filter and the Pick Short printout drop them too. The caller checks
+ * that the order's status is Open.
+ */
 export async function markShortResolved(
   tx: Tx,
   ctx: DomainCtx,
@@ -23,6 +27,11 @@ export async function markShortResolved(
     .update(so)
     .set({ [field]: 'Resolved', updatedBy: ctx.userId, version: sql`${so.version} + 1` })
     .where(eq(so.id, order.id));
+  const t = schema.tasks;
+  await tx
+    .update(t)
+    .set({ [field]: 'Resolved', updatedBy: ctx.userId, version: sql`${t.version} + 1` })
+    .where(and(eq(t.orderId, order.id), eq(t[field], 'Open')));
   await recordUpdate(tx, ctx, {
     entityType: 'shipment_order',
     entityId: order.id,

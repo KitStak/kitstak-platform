@@ -1,7 +1,8 @@
 /**
  * F-84: a finished re-pick (resolution) job clears the order's pick short flag on its own, with
  * the same side effects as Shipment orders > Resolve pick short (status Resolved, version bump,
- * change log entry). It stays Open while any short quantity is still unpicked.
+ * change log entry), and resolves the short on its picking tasks too. It stays Open while any
+ * short quantity is still unpicked.
  */
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -35,6 +36,11 @@ const picksOf = async (jobId: string) =>
     .select()
     .from(schema.tasks)
     .where(and(eq(schema.tasks.jobId, jobId), eq(schema.tasks.taskType, 'Picking')));
+const openShortTasks = async (orderId: string) =>
+  await w.db
+    .select()
+    .from(schema.tasks)
+    .where(and(eq(schema.tasks.orderId, orderId), eq(schema.tasks.pickShortStatus, 'Open')));
 const shortLog = async (orderId: string) =>
   await w.db
     .select()
@@ -71,10 +77,12 @@ async function shortPick(qty: number, picked: number, freeAtB: number, createRes
 describe('F-84 pick short clears when the re-pick job completes', () => {
   it('resolves the flag when the resolution job picks every short unit', async () => {
     // B has enough stock for the resolution job to re-pick all 3 missing units.
-    const { orderId, resolutionJobId } = await shortPick(4, 1, 5);
+    const { orderId, jobId, resolutionJobId } = await shortPick(4, 1, 5);
     expect(resolutionJobId).toBeTruthy();
     const before = await orderRow(orderId);
     expect(before?.pickShortStatus).toBe('Open');
+    const shortTasks = await openShortTasks(orderId);
+    expect(shortTasks.length).toBeGreaterThan(0);
     await execute(w.db, w.ctx, {
       taskIds: (await picksOf(resolutionJobId as string)).map((t) => t.id),
       targetLocationId: w.loc.pick,
@@ -85,6 +93,10 @@ describe('F-84 pick short clears when the re-pick job completes', () => {
     const log = await shortLog(orderId);
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ fromValue: 'Open', toValue: 'Resolved' });
+    // The short picking task is resolved too, so the job's short filter and printout drop it.
+    expect(await openShortTasks(orderId)).toEqual([]);
+    const original = (await picksOf(jobId)).find((t) => t.id === shortTasks[0]!.id);
+    expect(original?.pickShortStatus).toBe('Resolved');
     // Already resolved: the manual action has nothing left to do.
     const manual = await resolvePickShort(w.db, w.ctx, [orderId]);
     expect(manual.failed[0]?.message).toMatch(/no open pick short/);
@@ -108,6 +120,7 @@ describe('F-84 pick short clears when the re-pick job completes', () => {
     expect(job?.status).toBe('Completed');
     expect((await orderRow(orderId))?.pickShortStatus).toBe('Open');
     expect(await shortLog(orderId)).toHaveLength(0);
+    expect((await openShortTasks(orderId)).length).toBeGreaterThan(0);
   });
 
   it('keeps the flag Open when the re-pick itself comes up short', async () => {
@@ -125,5 +138,14 @@ describe('F-84 pick short clears when the re-pick job completes', () => {
     const { orderId, resolutionJobId } = await shortPick(3, 2, 0, false);
     expect(resolutionJobId).toBeNull();
     expect((await orderRow(orderId))?.pickShortStatus).toBe('Open');
+  });
+
+  it('Resolve pick short clears the short on the order and its picking tasks', async () => {
+    const { orderId } = await shortPick(3, 2, 0, false);
+    expect((await openShortTasks(orderId)).length).toBeGreaterThan(0);
+    const r = await resolvePickShort(w.db, w.ctx, [orderId]);
+    expect(r.failed).toEqual([]);
+    expect((await orderRow(orderId))?.pickShortStatus).toBe('Resolved');
+    expect(await openShortTasks(orderId)).toEqual([]);
   });
 });

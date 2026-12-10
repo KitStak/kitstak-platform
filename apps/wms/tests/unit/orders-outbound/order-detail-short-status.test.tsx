@@ -100,6 +100,11 @@ describe('Pick / pack short on the order page (F-85)', () => {
     await user.click(screen.getByRole('button', { name: /Resolve pick short/ }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Resolve pick short for this order?')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'The pick short is marked Resolved on the order and its short picking tasks. Quantities, allocations and the order status do not change.',
+      ),
+    ).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Resolve' }));
     expect(runBulk).toHaveBeenCalledWith('resolve-pick-short', { ids: ['o1'] });
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());

@@ -100,13 +100,13 @@ export const SIMPLE_CONFIRM = {
   'resolve-pick-short': {
     title: (n: number) => `Resolve pick short for ${plural(n)}?`,
     description:
-      "Short lines are reallocated from other locations that have stock. Lines that still can't be filled are reduced to the picked quantity.",
+      'The pick short is marked Resolved on the order and its short picking tasks. Quantities, allocations and the order status do not change.',
     confirm: 'Resolve',
   },
   'resolve-pack-short': {
     title: (n: number) => `Resolve pack short for ${plural(n)}?`,
     description:
-      'Unpacked quantities go back to the picked tote and the order returns to Packing Started so it can be repacked.',
+      'The pack short is marked Resolved on the order and its short packing tasks. Quantities, totes and the order status do not change.',
     confirm: 'Resolve',
   },
   unmerge: {
