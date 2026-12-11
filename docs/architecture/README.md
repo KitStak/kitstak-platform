@@ -9,6 +9,7 @@ every session, then read [`EXECUTION_LOG.md`](EXECUTION_LOG.md) for the current 
 | [`BRIEF.md`](BRIEF.md)                                         | The KitStak Enterprise Architecture Brief, the governing spec                               | Approved    |
 | [`TARGET.md`](TARGET.md)                                       | The target architecture, with requirement ids                                               | Approved    |
 | [`CURRENT_STATE.md`](CURRENT_STATE.md)                         | How the platform works today, and the findings (AF-n)                                       | Live        |
+| [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)                     | Every shared entity, its owner and writers, and the data ownership matrix (T-15)            | Live        |
 | [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md)                 | Status of every requirement                                                                 | Live        |
 | [`ROADMAP.md`](ROADMAP.md)                                     | Prioritized tasks (T-n)                                                                     | Approved    |
 | [`DECISIONS.md`](DECISIONS.md)                                 | Decision records (ADR-n)                                                                    | Live        |
