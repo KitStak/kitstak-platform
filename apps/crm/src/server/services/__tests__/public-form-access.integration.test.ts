@@ -1,6 +1,6 @@
 /**
  * Public board form answers by access level (architecture decisions LC-7 and LC-2, owner review
- * OR-46, docs/architecture/SUBSCRIPTION_LIFECYCLE.md once PR #231 merges), against the dev
+ * OR-46 and OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1), against the dev
  * Postgres. An answer is an outside person's act: at full access it is stored and sets off
  * automations and webhooks as before; while the CRM is view only it is stored but nothing it would
  * set off runs; when the CRM is not in the plan, or its access cannot be read, it is refused.

@@ -180,8 +180,8 @@ export async function submitPublicForm(
   const settings = parseFormSettings(form.config.form, columns, `${form.boardName} intake`);
   const closed = formClosedReason(settings, todayUtc());
   if (closed) throw new ForbiddenError('This form is no longer accepting responses', { reason: closed });
-  // A submission is an outside person's act (architecture decision LC-7, owner review OR-46,
-  // docs/architecture/SUBSCRIPTION_LIFECYCLE.md once PR #231 merges): it is recorded while the CRM
+  // A submission is an outside person's act (architecture decision LC-7, owner review OR-46 and
+  // OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1): it is recorded while the CRM
   // is view only and refused only when the CRM is not in the plan. Only published public forms
   // reach this path; members write through the plan gated API.
   const access = await orgCrmAccess(form.orgId);

@@ -312,7 +312,7 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
   if (!form.isPublic && !input.viewer?.orgIds.includes(form.orgId))
     throw new DomainError('UNAUTHENTICATED', 'Sign in to fill out this form.');
   // An answer to a public form is an outside person's act (architecture decision LC-7, owner review
-  // OR-46, docs/architecture/SUBSCRIPTION_LIFECYCLE.md once PR #231 merges): it is recorded while
+  // OR-46 and OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1): it is recorded while
   // Projects is view only and refused only when Projects is not in the plan. Below full access the
   // answer is stored and the org is told in the app, but what it would set off runs only at full
   // access (LC-2): no default assignee (and so no "assigned you" email) and no automations. An

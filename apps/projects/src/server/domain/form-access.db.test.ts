@@ -1,6 +1,6 @@
 /**
- * Form answers by access level (architecture decisions LC-7 and LC-2, owner review OR-46,
- * docs/architecture/SUBSCRIPTION_LIFECYCLE.md once PR #231 merges), in a throwaway org. A public
+ * Form answers by access level (architecture decisions LC-7 and LC-2, owner review OR-46 and OR-73,
+ * docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1), in a throwaway org. A public
  * answer is an outside person's act: at full access it makes the task, assigns it and runs
  * automations as before; while Projects is view only the answer and its task are stored and the
  * team is told in the app, but there is no assignment (and so no "assigned you" email) and no
