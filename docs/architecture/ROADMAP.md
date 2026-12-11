@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status: Proposed, awaiting owner approval (B-08).** Prioritized tasks, ordered by dependency under the directive's
+**Status: Approved by the owner on 2026-12-10 (ADR-008, B-08 closed).** Prioritized tasks, ordered by dependency under the directive's
 rules (section 4) and the brief's modernization order ([`BRIEF.md`](BRIEF.md) section 15): verification before
 completion, security and data integrity before convenience, shared foundation before individual apps, canonical
 ownership before more integration. Each code task follows the directive's loop (analyze, plan, implement, verify,
@@ -12,8 +12,9 @@ Task status: open, in progress, blocked, done (VERIFIED COMPLETE). Current state
 ## The approval gate
 
 Brief section 16 (PROC-01, ADR-007): no production code, database schema or migration changes until the audit
-([`CURRENT_STATE.md`](CURRENT_STATE.md)) and this plan are reviewed and approved. Before approval only Phase A runs. Phase
-A produces documents, and characterization tests where a document needs proof of current behavior (PROC-02).
+([`CURRENT_STATE.md`](CURRENT_STATE.md)) and this plan are reviewed and approved. The owner approved both on 2026-12-10
+(ADR-008), so the gate is lifted and code tasks run. Before that, only Phase A ran: documents, and characterization tests
+where a document needed proof of current behavior (PROC-02).
 
 ## Phase A: architecture deliverables (brief section 16, documents only)
 
@@ -80,5 +81,6 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
-T-15, the canonical entity registry and data ownership matrix. Every later deliverable needs it, and its RC options are
-what the owner decides under B-07. Code tasks start from T-00 once B-08 is approved.
+T-00 and the first fixes are in review (PRs #208 to #213). Next are T-01, T-02, T-04 and T-24, then Phase A from T-15,
+the canonical entity registry and data ownership matrix: every later deliverable needs it, and its RC options are what
+the owner decides under B-07.

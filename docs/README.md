@@ -33,7 +33,7 @@ Start at [`architecture/README.md`](architecture/README.md).
 | [`architecture/TARGET.md`](architecture/TARGET.md)                       | Target architecture with requirement ids                      | Approved |
 | [`architecture/CURRENT_STATE.md`](architecture/CURRENT_STATE.md)         | Audited current state and findings                            | Live     |
 | [`architecture/COMPLIANCE_MATRIX.md`](architecture/COMPLIANCE_MATRIX.md) | Status of every requirement                                   | Live     |
-| [`architecture/ROADMAP.md`](architecture/ROADMAP.md)                     | Prioritized tasks                                             | Live     |
+| [`architecture/ROADMAP.md`](architecture/ROADMAP.md)                     | Prioritized tasks                                             | Approved |
 
 ## Signup and billing
 
