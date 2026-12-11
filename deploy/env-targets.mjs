@@ -57,6 +57,9 @@ export function makeStandIns(random = randomBytes) {
   };
 }
 
+/** The `from` of a preview value this script made: the unreachable URL or the random secret. */
+export const STAND_IN = 'a stand in';
+
 /** The targets Vercel can store a sensitive variable for. A secret goes nowhere else. */
 const SECRET_TARGETS = ['production', 'preview'];
 
@@ -118,17 +121,6 @@ export const SECRET_KEYS = [
 export const FORBIDDEN_PREVIEW_PREFIXES = ['POSTGRES_', 'SUPABASE_'];
 
 /**
- * True only when the output of a failed `vercel env rm` clearly says the variable was not there.
- * Any other failure (no access, a project that is not found, a network error, a variable an
- * integration owns) is not fine, so push-env.mjs stops.
- */
-export function isNotFoundError(text) {
-  return /environment variable\b[^\n]*\b(was not found|not found|does not exist|could not be found)/i.test(
-    text ?? '',
-  );
-}
-
-/**
  * The variable names in the output of `vercel env ls <target>`: the first column of each table row.
  * The header row ("name value environments created") and the CLI's own lines are not names.
  */
@@ -141,6 +133,22 @@ export function parseEnvLs(output) {
   return [...names];
 }
 
+/**
+ * The `[key, target]` pairs to remove from one project before adding, read from what `vercel env ls`
+ * listed on each target, so `vercel env rm` only runs for a variable that is there and every failure
+ * is a real error. On any target: every key the plan names. On preview and development also every
+ * key in SECRET_KEYS, planned or not. Production keys the plan does not name are left alone.
+ */
+export function removalsFor(vars, listedByTarget) {
+  const planKeys = new Set(vars.map(([key]) => key));
+  const pairs = [];
+  for (const target of TARGETS)
+    for (const key of listedByTarget[target] ?? [])
+      if (planKeys.has(key) || (PREVIEW_TARGETS.includes(target) && SECRET_KEYS.includes(key)))
+        pairs.push([key, target]);
+  return pairs;
+}
+
 /** The keys one project's plan sets on one target this run. */
 export function plannedKeys(vars, target, secrets, standIns = {}) {
   const keys = new Set();
@@ -151,13 +159,15 @@ export function plannedKeys(vars, target, secrets, standIns = {}) {
 }
 
 /**
- * Checks what `vercel env ls` lists on a preview or development target against the plan: every
- * listed key must have been planned for that target, no key may start with a forbidden prefix, and
- * every planned key must be listed (otherwise the output could not be read and nothing was proved).
- * One line per problem, key names only.
+ * Checks what `vercel env ls` lists on a preview or development target against the plan. Problems
+ * (the run fails): a listed key that was not planned for that target, any key with a forbidden
+ * prefix, or a listing that shows none of the planned keys (it could not be read, so nothing was
+ * checked). Notes (printed only): a planned key missing from the listing, which may be cut short or
+ * paginated. Key names only.
  */
-export function unexpectedPreviewKeys({ project, target, listed, planned }) {
+export function checkPreviewListing({ project, target, listed, planned }) {
   const problems = [];
+  const notes = [];
   for (const key of listed) {
     if (FORBIDDEN_PREVIEW_PREFIXES.some((prefix) => key.startsWith(prefix)))
       problems.push(
@@ -166,12 +176,17 @@ export function unexpectedPreviewKeys({ project, target, listed, planned }) {
     else if (!planned.has(key))
       problems.push(`${key} on ${project} (${target}): not put there by this script.`);
   }
-  for (const key of planned)
-    if (!listed.includes(key))
-      problems.push(
-        `${key} on ${project} (${target}): pushed, but not in the vercel env ls output, so the check could not read it.`,
+  const missing = [...planned].filter((key) => !listed.includes(key));
+  if (planned.size > 0 && missing.length === planned.size)
+    problems.push(
+      `${project} (${target}): the vercel env ls output shows none of the planned keys, so it could not be read and nothing was checked. Check \`vercel env ls ${target}\` by hand.`,
+    );
+  else
+    for (const key of missing)
+      notes.push(
+        `${key} on ${project} (${target}): not in the listing; check \`vercel env ls ${target}\` by hand.`,
       );
-  return problems;
+  return { problems, notes };
 }
 
 /**
@@ -192,17 +207,18 @@ export function planTargets([key, value, kind], secrets, standIns = {}) {
     if (previewKey && secrets[previewKey])
       return { target, value: secrets[previewKey], sensitive: true, from: previewKey };
     if (STAND_IN_KEYS.includes(key) && standIns[key])
-      return { target, value: standIns[key], sensitive: true, from: 'a stand in' };
+      return { target, value: standIns[key], sensitive: true, from: STAND_IN };
     return { target, value: null, sensitive: true };
   });
 }
 
 /**
- * Preview values that would give a preview production access: one that contains any production
- * secret in the plans (equal to it included), or one that contains a production marker (the
- * production database password or the Supabase project ref, so a preview database URL can never
- * point at the production database). One line per problem, naming keys only, never values. An empty
- * list means the push may go ahead.
+ * Preview values from PREVIEW_ keys that would give a preview production access: one equal to a
+ * production secret in the plans or to a production marker (the production database password or
+ * the Supabase project ref), or one that contains such a value of 12 characters or more (shorter
+ * ones would match ordinary text). Stand ins are made by this script, so they are never checked: a
+ * short password such as "none" can not block a run by matching the fixed stand in URL. One line per
+ * problem, naming keys only, never values. An empty list means the push may go ahead.
  */
 export function previewLeaks(plans, secrets, productionMarkers = [], standIns = {}) {
   const productionSecrets = new Set();
@@ -213,14 +229,15 @@ export function previewLeaks(plans, secrets, productionMarkers = [], standIns = 
         if (target === 'production' && sensitive && value) productionSecrets.add(value);
 
   const problems = new Set();
+  const found = (value, needle) => value === needle || (needle.length >= 12 && value.includes(needle));
   for (const [project, vars] of Object.entries(plans))
     for (const entry of vars)
       for (const { target, value, sensitive, from } of planTargets(entry, secrets, standIns)) {
-        if (target === 'production' || !sensitive || !value) continue;
+        if (target === 'production' || !sensitive || !value || from === STAND_IN) continue;
         const where = `${from} (${entry[0]} on ${project}, ${target})`;
-        if ([...productionSecrets].some((secret) => value.includes(secret)))
+        if ([...productionSecrets].some((secret) => found(value, secret)))
           problems.add(`${where} contains a production secret.`);
-        else if (markers.some((marker) => value.includes(marker)))
+        else if (markers.some((marker) => found(value, marker)))
           problems.add(`${where} names the production database (its password or project ref).`);
       }
   return [...problems];

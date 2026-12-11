@@ -67,15 +67,15 @@ import {
   PRODUCTION,
   PUBLIC,
   SECRET,
-  SECRET_KEYS,
-  isNotFoundError,
+  TARGETS,
+  checkPreviewListing,
   makeStandIns,
   parseEnvLs,
   planTargets,
   plannedKeys,
   previewLeaks,
   previewNotice,
-  unexpectedPreviewKeys,
+  removalsFor,
 } from './env-targets.mjs';
 
 const ROOT = process.cwd();
@@ -427,16 +427,23 @@ function vercelOutput(args, opts = {}) {
   return `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
 }
 
-/** Removes one variable from one target. Only a clear "not found" is fine; anything else stops the run. */
+/** The variable names one target of a linked project holds, from `vercel env ls`. */
+function listKeys(project, cwd, target) {
+  try {
+    return parseEnvLs(vercelOutput(['env', 'ls', target, ...scope], { cwd }));
+  } catch {
+    return fail(`Could not list ${target} on ${project} (vercel env ls failed). Nothing more was pushed.`);
+  }
+}
+
+/** Removes one variable that `vercel env ls` listed. Any failure is real, so the run stops. */
 function remove(project, cwd, key, target) {
   try {
     vercel(['env', 'rm', key, target, '--yes', ...scope], { cwd });
-  } catch (error) {
-    const text = [error?.stderr, error?.stdout].filter(Boolean).join('\n');
-    if (!isNotFoundError(text))
-      fail(
-        `Could not remove ${key} from ${target} on ${project} (vercel env rm failed, not "not found"). Fix that and run again: the push stopped here.`,
-      );
+  } catch {
+    fail(
+      `Could not remove ${key} from ${target} on ${project} (vercel env rm failed). Fix that and run again: the push stopped here.`,
+    );
   }
 }
 
@@ -450,14 +457,10 @@ for (const [project, vars] of Object.entries(PLANS)) {
   const planned = vars.flatMap((entry) =>
     planTargets(entry, s, standIns).map((t) => ({ key: entry[0], ...t })),
   );
-  // Remove every planned variable on its target, and every secret ever pushed from preview and
-  // development whether or not this run plans it, then add back only what is planned.
-  const removals = new Set(planned.map(({ key, target }) => `${key} ${target}`));
-  for (const key of SECRET_KEYS) for (const target of PREVIEW_TARGETS) removals.add(`${key} ${target}`);
-  for (const pair of removals) {
-    const [key, target] = pair.split(' ');
-    remove(project, cwd, key, target);
-  }
+  // Remove what is there: every planned variable on its target, and every secret ever pushed from
+  // preview and development whether or not this run plans it. Then add back only what is planned.
+  const listed = Object.fromEntries(TARGETS.map((target) => [target, listKeys(project, cwd, target)]));
+  for (const [key, target] of removalsFor(vars, listed)) remove(project, cwd, key, target);
   for (const { key, target, value, sensitive } of planned) {
     // A null value, or a target this variable is not meant for, stays removed.
     if (value === null) {
@@ -474,6 +477,7 @@ for (const [project, vars] of Object.entries(PLANS)) {
 // Supabase integration or a team Shared Environment Variable. Key names only, never values.
 console.log('\nChecking preview and development on every project ...');
 const problems = [];
+const notes = [];
 for (const [project, vars] of Object.entries(PLANS))
   for (const target of PREVIEW_TARGETS) {
     let output;
@@ -483,15 +487,16 @@ for (const [project, vars] of Object.entries(PLANS))
       problems.push(`${project} (${target}): vercel env ls failed, so nothing was checked.`);
       continue;
     }
-    problems.push(
-      ...unexpectedPreviewKeys({
-        project,
-        target,
-        listed: parseEnvLs(output),
-        planned: plannedKeys(vars, target, s, standIns),
-      }),
-    );
+    const check = checkPreviewListing({
+      project,
+      target,
+      listed: parseEnvLs(output),
+      planned: plannedKeys(vars, target, s, standIns),
+    });
+    problems.push(...check.problems);
+    notes.push(...check.notes);
   }
+if (notes.length > 0) console.log(`  ${notes.join('\n  ')}`);
 if (problems.length > 0)
   fail(
     `Preview or development holds variables this script did not plan:\n  ${problems.join('\n  ')}\nRemove them in Vercel (project Settings, Environment Variables). If the Supabase integration or a team Shared Environment Variable adds them, limit it to Production. Then run this script again.`,

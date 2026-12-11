@@ -5,10 +5,11 @@ import { describe, it } from 'node:test';
 import {
   NO_PREVIEW_DATABASE_URL,
   SECRET_KEYS,
-  isNotFoundError,
   parseEnvLs,
   plannedKeys,
-  unexpectedPreviewKeys,
+  checkPreviewListing,
+  removalsFor,
+  STAND_IN,
   PRODUCTION,
   PUBLIC,
   SECRET,
@@ -20,8 +21,9 @@ import {
   standInsUsed,
 } from './env-targets.mjs';
 
-const PROD_DB = 'postgres://postgres.prodref:prod-pass@pooler.example.com:6543/postgres';
-const PROD_DIRECT = 'postgres://postgres.prodref:prod-pass@pooler.example.com:5432/postgres';
+const PROD_DB = 'postgres://postgres.prodrefuvrcwgyzbt:prod-password-0123@pooler.example.com:6543/postgres';
+const PROD_DIRECT =
+  'postgres://postgres.prodrefuvrcwgyzbt:prod-password-0123@pooler.example.com:5432/postgres';
 const PROD_AUTH = 'prod-auth-secret-that-is-long-enough-000000';
 const PREVIEW = {
   PREVIEW_DATABASE_URL: 'postgres://postgres.previewref:p@pooler.example.com:6543/postgres',
@@ -122,7 +124,7 @@ describe('planTargets', () => {
 
 describe('previewLeaks', () => {
   it('passes separate preview values', () => {
-    assert.deepEqual(previewLeaks(plans(), PREVIEW, ['prodref']), []);
+    assert.deepEqual(previewLeaks(plans(), PREVIEW, ['prodrefuvrcwgyzbt']), []);
   });
 
   it('fires when a preview value equals any production secret', () => {
@@ -137,14 +139,15 @@ describe('previewLeaks', () => {
   });
 
   it('fires when a preview database URL names the production project', () => {
-    const url = 'postgres://postgres.prodref:other@db.example.com:5432/postgres';
-    const leaks = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DATABASE_URL: url }, ['prodref']);
+    const url = 'postgres://postgres.prodrefuvrcwgyzbt:other@db.example.com:5432/postgres';
+    const leaks = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DATABASE_URL: url }, ['prodrefuvrcwgyzbt']);
     assert.ok(leaks.some((l) => l.endsWith('names the production database (its password or project ref).')));
   });
 
   it('never prints a value', () => {
-    const leaks = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DATABASE_URL: PROD_DB }, ['prodref']);
-    for (const line of leaks) assert.ok(!line.includes('prod-pass') && !line.includes('prodref'), line);
+    const leaks = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DATABASE_URL: PROD_DB }, ['prodrefuvrcwgyzbt']);
+    for (const line of leaks)
+      assert.ok(!line.includes('prod-password-0123') && !line.includes('prodrefuvrcwgyzbt'), line);
   });
 });
 
@@ -186,8 +189,8 @@ describe('stand ins', () => {
   });
 
   it('never trip the guard, which still fires for a copied production value', () => {
-    assert.deepEqual(previewLeaks(plans(), {}, ['prodref'], standIns), []);
-    const leaks = previewLeaks(plans(), { PREVIEW_DATABASE_URL: PROD_DB }, ['prodref'], standIns);
+    assert.deepEqual(previewLeaks(plans(), {}, ['prodrefuvrcwgyzbt'], standIns), []);
+    const leaks = previewLeaks(plans(), { PREVIEW_DATABASE_URL: PROD_DB }, ['prodrefuvrcwgyzbt'], standIns);
     assert.ok(
       leaks.some((l) => l.startsWith('PREVIEW_DATABASE_URL') && l.endsWith('contains a production secret.')),
     );
@@ -234,36 +237,24 @@ describe('previewLeaks, substrings', () => {
   });
 
   it('fires when a preview value contains the production database password or project ref', () => {
-    const withPassword = 'postgres://postgres.previewref:prod-pass@other.example.com:5432/postgres';
+    const withPassword = 'postgres://postgres.previewref:prod-password-0123@other.example.com:5432/postgres';
     const leaks = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DIRECT_URL: withPassword }, [
-      'prodref',
-      'prod-pass',
+      'prodrefuvrcwgyzbt',
+      'prod-password-0123',
     ]);
     assert.ok(
       leaks.some((l) => l.startsWith('PREVIEW_DIRECT_URL') && l.includes('names the production database')),
     );
-    const withRef = 'postgres://u:p@db.prodref.supabase.co:5432/postgres';
+    const withRef = 'postgres://u:p@db.prodrefuvrcwgyzbt.supabase.co:5432/postgres';
     const ref = previewLeaks(plans(), { ...PREVIEW, PREVIEW_DATABASE_URL: withRef }, [
-      'prodref',
-      'prod-pass',
+      'prodrefuvrcwgyzbt',
+      'prod-password-0123',
     ]);
     assert.ok(ref.some((l) => l.startsWith('PREVIEW_DATABASE_URL')));
   });
 
   it('ignores empty or missing markers', () => {
-    assert.deepEqual(previewLeaks(plans(), PREVIEW, ['', undefined, 'prodref']), []);
-  });
-});
-
-describe('isNotFoundError', () => {
-  it('accepts only a clear "not found" for an environment variable', () => {
-    assert.equal(isNotFoundError('Error: The Environment Variable "CRON_SECRET" was not found.'), true);
-    assert.equal(isNotFoundError('Error: Environment Variable CRON_SECRET not found in preview'), true);
-    assert.equal(isNotFoundError('Error: Project not found'), false);
-    assert.equal(isNotFoundError('Error: You do not have access to this team'), false);
-    assert.equal(isNotFoundError('getaddrinfo ENOTFOUND api.vercel.com'), false);
-    assert.equal(isNotFoundError(''), false);
-    assert.equal(isNotFoundError(undefined), false);
+    assert.deepEqual(previewLeaks(plans(), PREVIEW, ['', undefined, 'prodrefuvrcwgyzbt']), []);
   });
 });
 
@@ -299,8 +290,15 @@ describe('parseEnvLs', () => {
   });
 });
 
-describe('unexpectedPreviewKeys', () => {
+describe('checkPreviewListing', () => {
   const vars = plans().crm;
+  const check = (target, listed) =>
+    checkPreviewListing({
+      project: 'crm',
+      target,
+      listed,
+      planned: plannedKeys(vars, target, {}, makeStandIns()),
+    });
 
   it('passes when preview holds exactly the planned keys', () => {
     const planned = plannedKeys(vars, 'preview', {}, makeStandIns());
@@ -310,35 +308,90 @@ describe('unexpectedPreviewKeys', () => {
       'DATABASE_URL',
       'DATABASE_URL_UNPOOLED',
     ]);
-    assert.deepEqual(
-      unexpectedPreviewKeys({ project: 'crm', target: 'preview', listed: [...planned], planned }),
-      [],
-    );
+    assert.deepEqual(check('preview', [...planned]), { problems: [], notes: [] });
   });
 
   it('fails on a key nobody planned, and on any POSTGRES_ or SUPABASE_ key', () => {
     const planned = plannedKeys(vars, 'preview', {}, makeStandIns());
-    const listed = [...planned, 'WEBHOOK_KDF_SECRET', 'POSTGRES_URL', 'SUPABASE_JWT_SECRET'];
-    const problems = unexpectedPreviewKeys({ project: 'crm', target: 'preview', listed, planned });
+    const { problems } = check('preview', [
+      ...planned,
+      'WEBHOOK_KDF_SECRET',
+      'POSTGRES_URL',
+      'SUPABASE_JWT_SECRET',
+    ]);
     assert.equal(problems.length, 3);
     assert.ok(problems[0].startsWith('WEBHOOK_KDF_SECRET on crm (preview): not put there'));
     assert.ok(problems[1].startsWith('POSTGRES_URL on crm (preview): added outside this script'));
     assert.ok(problems[2].startsWith('SUPABASE_JWT_SECRET on crm (preview): added outside this script'));
   });
 
-  it('allows no secret on development, and fails when the output could not be read', () => {
-    const planned = plannedKeys(vars, 'development', {}, makeStandIns());
-    assert.deepEqual([...planned], ['BETTER_AUTH_URL']);
-    const dev = unexpectedPreviewKeys({
-      project: 'crm',
-      target: 'development',
-      listed: ['BETTER_AUTH_URL', 'DATABASE_URL'],
-      planned,
-    });
-    assert.deepEqual(dev, ['DATABASE_URL on crm (development): not put there by this script.']);
-    const unread = unexpectedPreviewKeys({ project: 'crm', target: 'development', listed: [], planned });
-    assert.equal(unread.length, 1);
-    assert.match(unread[0], /could not read it/);
+  it('allows no secret on development', () => {
+    assert.deepEqual([...plannedKeys(vars, 'development', {}, makeStandIns())], ['BETTER_AUTH_URL']);
+    assert.deepEqual(check('development', ['BETTER_AUTH_URL', 'DATABASE_URL']).problems, [
+      'DATABASE_URL on crm (development): not put there by this script.',
+    ]);
+  });
+
+  it('only notes a planned key missing from a listing that may be cut short', () => {
+    const { problems, notes } = check('preview', ['BETTER_AUTH_URL', 'DATABASE_URL']);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(notes.sort(), [
+      'BETTER_AUTH_SECRET on crm (preview): not in the listing; check `vercel env ls preview` by hand.',
+      'DATABASE_URL_UNPOOLED on crm (preview): not in the listing; check `vercel env ls preview` by hand.',
+    ]);
+  });
+
+  it('fails when the listing shows none of the planned keys, because nothing was checked', () => {
+    const { problems } = check('development', []);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /could not be read and nothing was checked/);
+  });
+});
+
+describe('removalsFor', () => {
+  const vars = [
+    ['DATABASE_URL', PROD_DB, SECRET],
+    ['BETTER_AUTH_URL', 'https://crm.example.com', PUBLIC],
+    ['KITSTAK_PREVIEW_ORGS', null, PUBLIC],
+  ];
+  const listing = (target) =>
+    parseEnvLs(
+      [
+        `> Environment Variables found for kitstak/crm`,
+        ' name                 value        environments     created',
+        ...{
+          production: ['DATABASE_URL', 'BETTER_AUTH_URL', 'STRIPE_SECRET_KEY', 'SOMETHING_ELSE'],
+          preview: [
+            'DATABASE_URL',
+            'BETTER_AUTH_URL',
+            'WEBHOOK_KDF_SECRET',
+            'KITSTAK_PREVIEW_ORGS',
+            'OTHER_FLAG',
+          ],
+          development: ['CRON_SECRET'],
+        }[target].map((key) => ` ${key.padEnd(20)} Encrypted    ${target}     1d ago`),
+      ].join('\n'),
+    );
+
+  it('removes only listed keys: planned ones anywhere, and any secret on preview and development', () => {
+    const listed = {
+      production: listing('production'),
+      preview: listing('preview'),
+      development: listing('development'),
+    };
+    assert.deepEqual(removalsFor(vars, listed), [
+      ['DATABASE_URL', 'production'],
+      ['BETTER_AUTH_URL', 'production'],
+      ['DATABASE_URL', 'preview'],
+      ['BETTER_AUTH_URL', 'preview'],
+      ['WEBHOOK_KDF_SECRET', 'preview'],
+      ['KITSTAK_PREVIEW_ORGS', 'preview'],
+      ['CRON_SECRET', 'development'],
+    ]);
+  });
+
+  it('removes nothing that is not listed', () => {
+    assert.deepEqual(removalsFor(vars, { production: [], preview: [], development: [] }), []);
   });
 });
 
@@ -365,5 +418,40 @@ describe('SECRET_KEYS', () => {
       'MICROSOFT_CLIENT_SECRET',
     ])
       assert.ok(SECRET_KEYS.includes(key), key);
+  });
+});
+
+describe('previewLeaks, short values and stand ins', () => {
+  it('never checks stand ins, so a short password such as "none" can not block a run', () => {
+    const standIns = makeStandIns();
+    assert.deepEqual(previewLeaks(plans(), {}, ['none', 'prodrefuvrcwgyzbt'], standIns), []);
+    const t = planTargets(['DATABASE_URL', PROD_DB, SECRET], {}, standIns).find(
+      (x) => x.target === 'preview',
+    );
+    assert.equal(t.from, STAND_IN);
+  });
+
+  it('matches a marker under 12 characters only by equality', () => {
+    const contains = previewLeaks(
+      plans(),
+      { ...PREVIEW, PREVIEW_DATABASE_URL: 'postgres://none:x@a.example.com/none' },
+      ['none'],
+    );
+    assert.deepEqual(contains, []);
+    const equal = previewLeaks(plans(), { ...PREVIEW, PREVIEW_BETTER_AUTH_SECRET: 'none' }, ['none']);
+    assert.ok(
+      equal.some(
+        (l) => l.startsWith('PREVIEW_BETTER_AUTH_SECRET') && l.includes('names the production database'),
+      ),
+    );
+  });
+
+  it('matches a marker of 12 characters or more as a substring', () => {
+    const leaks = previewLeaks(
+      plans(),
+      { ...PREVIEW, PREVIEW_DATABASE_URL: 'postgres://u:abcdefghijkl@a.example.com/x' },
+      ['abcdefghijkl'],
+    );
+    assert.ok(leaks.some((l) => l.startsWith('PREVIEW_DATABASE_URL')));
   });
 });

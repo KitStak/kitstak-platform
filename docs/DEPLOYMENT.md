@@ -137,17 +137,19 @@ preview: `DATABASE_URL`, `DIRECT_URL` and `DATABASE_URL_UNPOOLED` get
 `postgres://no-preview-database:none@preview-has-no-database.invalid:5432/none`, which every app accepts and which can
 never connect, and `BETTER_AUTH_SECRET` gets a random value made for that run, never printed. The script prints one
 line naming the stand ins it used. No other secret is required to boot, so no other secret gets a stand in. The
-script refuses to push anything when a preview value contains a production secret, the production database
-password or the production Supabase project ref. Development gets none of them: Vercel stores sensitive variables
+script refuses to push anything when a `PREVIEW_` value equals a production secret, the production database
+password or the production Supabase project ref, or contains one of them that is 12 characters or longer. The
+stand ins are made by the script and are not checked. Development gets none of them: Vercel stores sensitive variables
 only for production and preview, so local work uses the local database (`deploy/dev`). No other secret (Stripe,
 mail, sign in providers, cron, health, blob, integration and Supabase service keys) ever reaches a preview. `PREVIEW_HEALTH_TOKEN` is an older name for the production Crew and Ledger
 health token, not a preview value.
 
-On every run the script removes every secret it has ever pushed or an app reads (`SECRET_KEYS` in
-`deploy/env-targets.mjs`) from preview and development on every project, then adds back only the planned preview
-values. A removal that fails for any reason other than "not found" stops the run. At the end it lists preview and
-development on every project (`vercel env ls`) and fails, naming keys only, on any key it did not plan and on any
-`POSTGRES_*` or `SUPABASE_*` key. The Supabase integration for Vercel and team Shared Environment Variables add those
+On every run the script first lists each project's variables per target (`vercel env ls`). It removes every
+listed planned variable, and every listed secret it has ever pushed or an app reads (`SECRET_KEYS` in
+`deploy/env-targets.mjs`) from preview and development, then adds back only the planned values. It runs
+`vercel env rm` only for a listed variable, so any failed removal stops the run. At the end it lists preview and
+development on every project again and fails, naming keys only, on any key it did not plan and on any `POSTGRES_*`
+or `SUPABASE_*` key. A planned key missing from that listing is only noted: check `vercel env ls` by hand. The Supabase integration for Vercel and team Shared Environment Variables add those
 outside the script: limit them to Production, then run the script again. The printed "no production secret" line
 means exactly this: what this run pushed, plus that check of what Vercel holds.
 
@@ -159,6 +161,9 @@ After the first run with this change:
    the script again so production gets the new values.
 2. Redeploy or delete every existing preview deployment. A deployment keeps the values it was built with, so an old
    preview still holds the production secrets until it is gone.
+3. Check preview and development by hand once (`vercel env ls preview` and `vercel env ls development` per project).
+   Whether `vercel env ls` pages or cuts short a long list is not verified. If it does, a variable left off the
+   listing is neither removed nor checked, and adding a planned variable that is still there fails the run.
 
 ### How the apps talk to each other
 
