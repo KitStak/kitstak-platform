@@ -795,6 +795,14 @@ app's store (CRM boards and invites, Projects quick add) opens one small dialog 
 the banner's button. A create screen opened by its address shows the same message over the page. `CONTRACTS.md` section 18 lists the choke points and
 error codes per app. If a path cannot be made view only safely, it is locked, never left open.
 
+One exception: an answer to a public form (a CRM board form or a Projects form) is an outside person's act, not
+the org's, so in view only it is stored and the org is told as usual. What it would set off is skipped, not held:
+CRM automations and board webhooks, and the Projects default assignee and automations, so a task that arrives in
+view only stays unassigned. When the app is locked the form refuses the answer. A form only members can fill is a
+member's own write and is refused in view only like any other. Architecture decision LC-7 in
+`docs/architecture/SUBSCRIPTION_LIFECYCLE.md` and owner review OR-46 and OR-73 in `docs/architecture/OWNER_REVIEW.md`
+record the rule.
+
 ### 9.5 Other integration points
 
 - **App switcher.** Each row shows its badge: Trial, Active, Payment due, View only, Not in your plan,
