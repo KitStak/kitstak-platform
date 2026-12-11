@@ -23,6 +23,13 @@ export {
   type ModuleAccess,
   type ModuleEntitlement,
 } from './read';
+export {
+  siblingLevel,
+  siblingShows,
+  siblingsLevel,
+  type SiblingLevel,
+  type SiblingUse,
+} from './sibling';
 export { jobAccess, jobMayRun, type JobAccess, type JobLog, type JobMayRunInput } from './jobs';
 export { grantModule, releaseModule, revokeModule } from './grant';
 export { setEntitlement, type EntitlementWrite } from './write';

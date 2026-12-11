@@ -274,7 +274,10 @@ step 4 answers 404 for a page of a capability that is off and 402 for a bridge r
 
 Today, against that table:
 
-- **V on the provider hides the card** in CRM, WMS, Projects, Pulse, Crew and Ledger, because each checks full access
+- **Projects follows CR-4** (F-127, T-05): its reads of CRM, WMS, Pulse and Crew go through `siblingLevel` in
+  `@kitstak/entitlements` with the `read` use, so a view only provider shows read only with its link and setup actions
+  hidden; pickers, prefill and jobs keep the `write` use, full access only.
+- **V on the provider hides the card** in CRM, WMS, Pulse, Crew and Ledger (Projects until F-127), because each checks full access
   for a sibling (AF-18; for example `apps/projects/src/server/entitlements.ts:48-59` uses `isEntitled`, full only, at
   `packages/entitlements/src/read.ts:208-210`). Portal uses "not locked" (`apps/portal/src/server/entitlements.ts:88`).
   The matrix expects CR-4 and marks these rows as known failures under AF-18 until T-05 lands.

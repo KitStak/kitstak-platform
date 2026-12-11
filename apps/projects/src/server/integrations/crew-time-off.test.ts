@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  access: 'full' as 'full' | 'locked',
+  access: 'full' as 'full' | 'read_only' | 'locked',
   answer: { available: true, rows: [] } as unknown,
   calls: 0,
   throws: false,
@@ -13,7 +13,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({ db: {} }));
-vi.mock('@/server/entitlements', () => ({ orgModuleFlags: async () => ({ crew: mocks.access === 'full' }) }));
+vi.mock('@/server/entitlements', async () => {
+  const { siblingLevel } = await import('@kitstak/entitlements/sibling');
+  return {
+    orgSiblingLevel: async (_org: string, _module: string, use: 'read' | 'write') =>
+      siblingLevel(mocks.access, use),
+  };
+});
 vi.mock('@kitstak/crew-bridge', () => ({
   getTimeOff: vi.fn(async () => {
     mocks.calls += 1;
@@ -53,6 +59,18 @@ describe('readCrewTimeOff', () => {
     mocks.access = 'locked';
     expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({ available: false, days: [] });
     expect(mocks.calls).toBe(0);
+  });
+
+  it('still reads the days when Crew is view only (CR-4, F-127)', async () => {
+    mocks.access = 'read_only';
+    mocks.answer = {
+      available: true,
+      rows: [{ personId: 'p1', userId: USER, date: '2026-12-08', fullDay: true }],
+    };
+    expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({
+      available: true,
+      days: [{ userId: USER, date: '2026-12-08', fullDay: true }],
+    });
   });
 
   it('answers no days when Crew is not installed or the read fails', async () => {

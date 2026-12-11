@@ -86,7 +86,8 @@ export async function getCrmItems(
   ids: readonly string[],
 ): Promise<Map<string, CrmItemRef>> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  if (valid.length === 0 || !(await integrationAvailability(ctx)).crm) return new Map();
+  // Names of already linked items are a read: a view only CRM still shows them (CR-4, F-127).
+  if (valid.length === 0 || !(await integrationAvailability(ctx, 'read')).crm) return new Map();
   try {
     const result = await db.execute<Row>(sql`${SELECT}
       where i.org_id = ${ctx.orgId} and i.id = any(${sql.param(valid)}::uuid[]) and i.deleted_at is null`);

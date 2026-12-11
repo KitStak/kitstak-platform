@@ -203,10 +203,10 @@ function JobRow({ job, data }: { readonly job: PulseProfitJob; readonly data: Pu
 
 /** Who gets "Link a Pulse job" on a project (F-66): people who may change it, when Pulse answered. Pure. */
 export function canLinkPulseJob(
-  data: Pick<PulseProfit, 'available' | 'projectId'> | undefined,
+  data: (Pick<PulseProfit, 'available' | 'projectId'> & { readonly readOnly?: boolean }) | undefined,
   canEdit: boolean,
 ): boolean {
-  return Boolean(canEdit && data?.available && data.projectId);
+  return Boolean(canEdit && data?.available && !data.readOnly && data.projectId);
 }
 
 export function PulseProfitStrip({

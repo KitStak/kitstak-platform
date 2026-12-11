@@ -23,7 +23,7 @@ import { sql } from 'drizzle-orm';
 import { searchProgramJobs, type JobPick } from '@kitstak/pulse-bridge/programs';
 import { db, type Executor } from '@/server/db';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgModuleFlags, orgSiblingLevel } from '@/server/entitlements';
 import type { DomainContext } from '@/server/domain/_shared';
 
 export interface PulseProfitJob extends PulseJobSummary {
@@ -37,6 +37,8 @@ export interface PulseProfit {
   readonly reason: 'not_licensed' | 'not_installed' | 'no_access' | null;
   readonly pulseUrl: string;
   readonly moneyHidden: boolean;
+  /** True when Pulse is view only: jobs show, with no logging, linking or new jobs (CR-4, F-127). */
+  readonly readOnly: boolean;
   readonly canLog: boolean;
   readonly canManageJobs: boolean;
   readonly jobs: readonly PulseProfitJob[];
@@ -58,6 +60,7 @@ function off(reason: PulseProfit['reason']): PulseProfit {
     reason,
     pulseUrl: appUrls().pulse,
     moneyHidden: true,
+    readOnly: false,
     canLog: false,
     canManageJobs: false,
     jobs: [],
@@ -73,8 +76,10 @@ export async function pulseProfit(
   project: { readonly id: string; readonly name: string; readonly crmCustomerId?: string | null },
 ): Promise<PulseProfit> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.pulse) return off('not_licensed');
+    // A view only Pulse still shows its jobs here, read only: no logging or new jobs (CR-4, F-127).
+    const level = await orgSiblingLevel(ctx.orgId, 'pulse', 'read');
+    if (level === 'off') return off('not_licensed');
+    const readOnly = level === 'read_only';
     if (!(await pulseAvailability(bridgeDb())).installed) return off('not_installed');
     const result = await getJobsForRecord(
       bridgeDb(),
@@ -89,11 +94,13 @@ export async function pulseProfit(
       reason: null,
       pulseUrl: appUrls().pulse,
       moneyHidden: result.moneyHidden,
-      canLog: result.access.canLog,
-      canManageJobs: result.access.canManageJobs,
+      readOnly,
+      canLog: !readOnly && result.access.canLog,
+      canManageJobs: !readOnly && result.access.canManageJobs,
       jobs: result.jobs.map((job) => ({ ...job, url: urls.path(job.path), logUrl: urls.log(job.number) })),
       totals: result.totals,
-      createJobUrl: result.access.canManageJobs ? urls.newJobFromProject(project.id, project.name) : null,
+      createJobUrl:
+        !readOnly && result.access.canManageJobs ? urls.newJobFromProject(project.id, project.name) : null,
       projectId: project.id,
       customerId: project.crmCustomerId ?? null,
     };

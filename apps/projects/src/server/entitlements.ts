@@ -13,9 +13,13 @@ import {
   hasModule,
   isDevAllowAll,
   isEntitled,
+  moduleAccess,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
@@ -57,4 +61,15 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
     crew: isEntitled(snapshot.crew),
     ledger: isEntitled(snapshot.ledger),
   };
+}
+
+/**
+ * What Projects may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
+ * read only at view only; `write` (creating links, tasks or records from it, and background jobs)
+ * needs full access. Allow-all answers `full`.
+ */
+export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  const snapshot = await getEntitlements(entitlementsDb(), orgId);
+  return siblingLevel(moduleAccess(snapshot[module]), use);
 }
