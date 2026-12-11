@@ -7,7 +7,7 @@
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
 
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-1234';
@@ -200,6 +200,15 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
       .from(auditLog)
       .where(and(eq(auditLog.action, 'webhook.delivery'), eq(auditLog.targetId, webhookId)));
   const delivered = (text: string) => received.some((body) => body.includes(text));
+
+  // The test config turns allow-all on for every app (F-108), and the outbox's job rule honors it
+  // (F-122). The fixture is set up with it on; the deliveries below run with it off.
+  beforeEach(() => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   beforeAll(async () => {
     server = createServer((request, response) => {
