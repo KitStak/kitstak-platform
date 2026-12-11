@@ -49,7 +49,7 @@ Plan: `docs/BUILD_PLAN.md` § F3 (lines 1373-1448). Status: **complete**.
 - **Permission fallbacks**
   - Legacy `users.role === "admin"` always receives every key (superuser).
   - A user with no `user_roles` gets `DEFAULT_ROLE_PERMISSIONS[users.role]`.
-- **Scope fallback:** a non-admin with no `user_warehouses` rows sees all warehouses, for pre-seed compatibility. F2 should link users, and M14 should require at least one link.
+- **Scope:** an admin sees every warehouse; anyone else sees only their `user_warehouses` links, and no links means no warehouses (fix list F-114). The pre-seed fallback that showed every warehouse is gone: the seeds link every user and the user screens and import require at least one warehouse.
 - **Viewer default** is every `*.view` except Settings and Mobile, plus self-service profile/password. So a viewer gets 403 on `settings.users.view`, matching F8.
 - **`requirePagePermission`** redirects to `/forbidden`. That page belongs to F4 (`src/app/(app)/forbidden/page.tsx`).
 - **F4**
