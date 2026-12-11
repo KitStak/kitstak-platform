@@ -30,6 +30,14 @@ exact state and the next step here before it ends, so the next session can resum
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
 
+## 2026-12-11: owner decisions
+
+- The owner answered B-03 to B-06 and the owner actions (ADR-019 to ADR-024). The brief sent again was reconciled with
+  `BRIEF.md`: an earlier version, nothing new (B-01).
+- Read-only production checks for F-114 and F-106 found nobody affected (OA-02, OA-17). Backups: daily physical
+  backups confirmed; point-in-time recovery off; the test restore needs the owner's go-ahead on cost (OA-08).
+- The preview database ("KitStak Platform Preview", OR-89) was loaded by the Preview database workflow (#247).
+
 ## 2026-12-11: review findings round
 
 - **In progress:** independent reviews of the open PRs raised findings. Fixes are pushed to #230, #236, #237 and

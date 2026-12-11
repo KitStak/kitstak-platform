@@ -6,6 +6,8 @@
 Baseline: 2026-12-10, `main` `51ca1c85`, by code audit. No row is VERIFIED COMPLETE yet. A row moves to VERIFIED
 COMPLETE only through the completion gate, with its evidence listed in [`VERIFICATION.md`](VERIFICATION.md).
 
+Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
+
 **Totals (2026-12-11, 182 rows, after T-16 to T-21 and the review of #235):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 92 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
@@ -129,18 +131,18 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 
 ## MAINT
 
-| Id       | Status                | Evidence and note                                                          | Findings                   | Tasks |
-| -------- | --------------------- | -------------------------------------------------------------------------- | -------------------------- | ----- |
-| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                      | AF-17, AF-50               | T-10  |
-| MAINT-02 | IMPLEMENTED           | No package cycles                                                          |                            |       |
-| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                  | AF-19                      | T-13  |
-| MAINT-04 | PARTIALLY IMPLEMENTED | 1099 threshold, time zone and currency defaults hardcoded                  | AF-31                      | T-09  |
-| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined   | AF-14, AF-82, AF-83        | T-07  |
-| MAINT-06 | INCONSISTENT          | Three error formats                                                        | AF-19                      | T-13  |
-| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                          | AF-19, AF-80, AF-81, AF-89 | T-13  |
-| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners              | AF-14                      | T-07  |
-| MAINT-09 | MISSING               | No dependency-cruiser, boundaries plugin or import restriction rules found | AF-49                      | T-22  |
-| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps            |                            | T-15  |
+| Id       | Status                | Evidence and note                                                                                                                                     | Findings                   | Tasks |
+| -------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----- |
+| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                                                                                                 | AF-17, AF-50               | T-10  |
+| MAINT-02 | IMPLEMENTED           | No package cycles                                                                                                                                     |                            |       |
+| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                                                             | AF-19                      | T-13  |
+| MAINT-04 | PARTIALLY IMPLEMENTED | 1099 threshold, time zone and currency defaults hardcoded; thresholds to become configuration by tax year, jurisdiction and form (ADR-021), not built | AF-31                      | T-09  |
+| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                                                                              | AF-14, AF-82, AF-83        | T-07  |
+| MAINT-06 | INCONSISTENT          | Three error formats                                                                                                                                   | AF-19                      | T-13  |
+| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                                                                     | AF-19, AF-80, AF-81, AF-89 | T-13  |
+| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                                                         | AF-14                      | T-07  |
+| MAINT-09 | MISSING               | No dependency-cruiser, boundaries plugin or import restriction rules found                                                                            | AF-49                      | T-22  |
+| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                                                                                       |                            | T-15  |
 
 ## ME
 
@@ -246,7 +248,7 @@ Subscription lifecycle.
 | LIFE-02 | PARTIALLY IMPLEMENTED | Lapsed modules go read only, then locked, after grace days; production ungated                                                                                                                | AF-01, AF-62, AF-63, AF-64, AF-65 | T-01  |
 | LIFE-03 | PARTIALLY IMPLEMENTED | Rows are kept; integrations to a view-only sibling are hidden instead of read only                                                                                                            | AF-18, AF-62, AF-63, AF-65        | T-05  |
 | LIFE-04 | NOT REVIEWED          | No export step found in the billing cancel flow; app exports not audited                                                                                                                      | AF-68                             | T-26  |
-| LIFE-05 | MISSING               | No retention policy found in code or `docs/billing`                                                                                                                                           | AF-68                             | T-26  |
+| LIFE-05 | MISSING               | No retention policy found in code or `docs/billing`; policy decided 2026-12-11 (ADR-022: configurable, 90 day recovery, no automatic deletion without an approved policy), not built          | AF-68                             | T-26  |
 | LIFE-06 | PARTIALLY IMPLEMENTED | Locking never deletes entitlement rows or app data; but CRM trash purges items in view only (AF-66), and an owner can hard-delete an org without a live subscription (AF-67, F-120 in review) | AF-66, AF-67                      |       |
 
 ## CFG
@@ -281,17 +283,17 @@ How the work is done.
 
 ## Acceptance
 
-| Id     | Status                | Note                                                                             | Tasks |
-| ------ | --------------------- | -------------------------------------------------------------------------------- | ----- |
-| ACC-01 | MISSING               | No 64-configuration harness                                                      | T-07  |
-| ACC-02 | MISSING               | `shot.mjs` exists, omits Crew and Ledger; no evidence captured                   | T-00  |
-| ACC-03 | MISSING               | No plan-state or role switch harness                                             | T-00  |
-| ACC-04 | MISSING               |                                                                                  | T-00  |
-| ACC-05 | MISSING               | Flow breaks at four hops                                                         | T-11  |
-| ACC-06 | PARTIALLY IMPLEMENTED | RLS tests in Pulse, Crew, Ledger; WMS tenant tests; no cross-app isolation suite | T-06  |
-| ACC-07 | PARTIALLY IMPLEMENTED | Typecheck, lint, unit tests green in CI; no build or e2e in CI                   | T-00  |
-| ACC-08 | PARTIALLY IMPLEMENTED | Claude reviews every PR; no evidence review yet                                  |       |
-| ACC-09 | PARTIALLY IMPLEMENTED | This matrix and its ids                                                          |       |
+| Id     | Status                | Note                                                                                                                 | Tasks |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------- | ----- |
+| ACC-01 | MISSING               | No 64-configuration harness                                                                                          | T-07  |
+| ACC-02 | MISSING               | `shot.mjs` exists, omits Crew and Ledger; no evidence captured; evidence retention decided (ADR-023)                 | T-00  |
+| ACC-03 | MISSING               | No plan-state or role switch harness                                                                                 | T-00  |
+| ACC-04 | MISSING               |                                                                                                                      | T-00  |
+| ACC-05 | MISSING               | Flow breaks at four hops                                                                                             | T-11  |
+| ACC-06 | PARTIALLY IMPLEMENTED | RLS tests in Pulse, Crew, Ledger; WMS tenant tests; no cross-app isolation suite                                     | T-06  |
+| ACC-07 | PARTIALLY IMPLEMENTED | Typecheck, lint, unit tests green in CI; no build or e2e in CI                                                       | T-00  |
+| ACC-08 | PARTIALLY IMPLEMENTED | Claude reviews every PR; no evidence review yet; who reviews decided 2026-12-11 (ADR-019), not yet done for any task |       |
+| ACC-09 | PARTIALLY IMPLEMENTED | This matrix and its ids                                                                                              |       |
 
 ## Open questions
 

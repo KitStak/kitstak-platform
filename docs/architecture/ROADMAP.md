@@ -104,3 +104,17 @@ F-119 (WMS bill changes reach Ledger, AF-54, [#236](https://github.com/KitStak/k
 Owner user type and Pulse role, AF-51, [#237](https://github.com/KitStak/kitstak-platform/pull/237)), all in review.
 The merge order for the architecture documents is in [`EXECUTION_LOG.md`](EXECUTION_LOG.md), Current state. Then Phase 2 starts from the designs: T-05 (CR-4 and LC-2), T-07 with T-19's matrix, T-08 from
 T-20, T-09 from T-16 and T-23 from T-17.
+
+**2026-12-11, owner decisions.** The owner answered B-03 to B-06 and OA-02 to OA-18 (ADR-019 to ADR-024,
+[`OWNER_REVIEW.md`](OWNER_REVIEW.md), Owner answers). What it unblocks:
+
+- T-11's deal to order gap is decided (ADR-020): a configurable "on deal won" workflow, off by default. T-11 still
+  waits on T-10, T-23 and the B-07 rows.
+- T-09 takes the tax threshold table (ADR-021) and T-26 the retention policy table with purge off (ADR-022).
+- Every task reaching VERIFIED COMPLETE gets an independent reviewing agent, and security or financial changes a
+  person's approval (ADR-019).
+- New repository work from ADR-024: a shared structured logger, health routes in all seven apps and alerting (GL-6,
+  TD-39), once the owner picks the service.
+
+Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 (ADR-011,
+OR-08 to OR-13) still awaits the owner, so T-10 and T-11 do not start.
