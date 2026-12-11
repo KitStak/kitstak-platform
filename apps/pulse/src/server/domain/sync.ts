@@ -236,6 +236,67 @@ async function updatePulledEntry(
   });
 }
 
+const BUILT_NOTE = 'Built in the warehouse. Add people and hours.';
+
+/**
+ * A line Crew job hours wrote (sync-crew.ts, `crew:job:` ref) on the very key a WMS build line would
+ * take (job, day, shift `day`, the job's default class, no task): the two cannot both be live. The
+ * build goes on that line and it becomes the shape of a filled WMS line, the one shape both syncs
+ * already handle: source `wms` and the build ref (so the next WMS run finds it and writes units only),
+ * `crew_job.filled` with the Crew ref (so the Crew sync keeps its labor up, or zeroes it and keeps the
+ * line). The units (unless a person locked them) and the note (only when there is none) are all this
+ * writes: never hours, overtime, people or setup, and no lock. A line a person changed stays theirs.
+ * Returns whether a line was taken.
+ */
+async function adoptCrewJobLine(
+  ctx: DomainContext,
+  link: LinkRow,
+  workDate: string,
+  ref: string,
+  units: string,
+): Promise<boolean> {
+  return inTx(async (tx) => {
+    const [row] = await rows<{ id: string; site_id: string; units_good: string; source_ref: string }>(
+      tx,
+      sql`SELECT id, site_id, units_good::text AS units_good, source_ref FROM pulse.production_entries
+           WHERE org_id = ${ctx.orgId} AND job_id = ${link.job_id} AND work_date = ${workDate}::date AND shift = 'day'
+             AND labor_class_id IS NOT DISTINCT FROM ${link.default_labor_class_id}::uuid AND pm_task_id IS NULL
+             AND deleted_at IS NULL AND source = 'crew' AND source_ref LIKE 'crew:job:%'
+           FOR UPDATE`,
+    );
+    if (!row) return false;
+    await assertOpen(tx, ctx.orgId, [workDate]);
+    await tx.execute(
+      sql`UPDATE pulse.production_entries
+             SET source = 'wms', source_ref = ${ref},
+                 units_good = CASE WHEN jsonb_exists(COALESCE(meta->'locked_fields', '[]'::jsonb), 'unitsGood') THEN units_good ELSE ${units}::numeric END,
+                 note = COALESCE(NULLIF(note, ''), ${BUILT_NOTE}),
+                 meta = COALESCE(meta, '{}'::jsonb)
+                        || jsonb_build_object('adopted_from', 'wms',
+                                              'crew_job', COALESCE(meta->'crew_job', '{}'::jsonb) || jsonb_build_object('filled', true, 'ref', source_ref)),
+                 version = version + 1, updated_by = ${ctx.userId}, updated_at = now()
+           WHERE org_id = ${ctx.orgId} AND id = ${row.id}`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'sync.adopted',
+      entityType: 'production',
+      entityId: row.id,
+      jobId: link.job_id,
+      clientId: link.client_id,
+      before: { unitsGood: row.units_good },
+      after: { unitsGood: units },
+      meta: { workDate, sourceRef: ref, crewRef: row.source_ref },
+    });
+    await restampProduction(tx, ctx.orgId, sql`src.id = ${row.id}`);
+    if (link.pricing_model === 'fixed') await restampFixedJob(tx, ctx, link.job_id);
+    const touched = newTouched();
+    touchDay(touched, row.site_id, workDate);
+    touchJob(touched, link.job_id, link.client_id);
+    await finishWrite(tx, ctx, touched);
+    return true;
+  });
+}
+
 async function entryByRef(ctx: DomainContext, ref: string): Promise<EntryRow | undefined> {
   const [row] = await rows<EntryRow>(
     db,
@@ -359,6 +420,11 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
           tally.updated += 1;
           continue;
         }
+        // Crew job hours got to this line key first: the build goes on that line, labor untouched.
+        if (await adoptCrewJobLine(ctx, link, build.workDate, ref, units)) {
+          tally.updated += 1;
+          continue;
+        }
         await saveProductionEntry(ctx, {
           jobId: link.job_id,
           workDate: build.workDate,
@@ -367,7 +433,7 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
           unitsGood: units,
           hours: '0',
           hoursConfirmed: false,
-          note: 'Built in the warehouse. Add people and hours.',
+          note: BUILT_NOTE,
           source: 'wms',
           sourceRef: ref,
         });

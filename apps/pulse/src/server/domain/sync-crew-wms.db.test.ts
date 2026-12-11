@@ -78,7 +78,7 @@ describe.skipIf(!ready)('Crew job hours fill the labor of a warehouse build line
   let jobId: string;
   const workDate = day(5);
 
-  const crewDay = (regular: string, date: string = workDate): CrewApprovedHoursRow => ({
+  const crewDay = (regular: string, date: string = workDate, overtime = '0.00'): CrewApprovedHoursRow => ({
     personId: PERSON,
     number: '401',
     name: 'Person 401',
@@ -91,9 +91,9 @@ describe.skipIf(!ready)('Crew job hours fill the labor of a warehouse build line
     laborClassCode: null,
     pulseLaborClassId: null,
     regularHours: regular,
-    overtimeHours: '0.00',
+    overtimeHours: overtime,
     doubleTimeHours: '0.00',
-    totalHours: regular,
+    totalHours: (Number(regular) + Number(overtime)).toFixed(2),
     approvedAt: new Date(Date.now() + 2_000).toISOString(),
     segmentMinutes: 600,
     jobMinutes: [{ pulseJobId: jobId, minutes: 600 }],
@@ -273,6 +273,76 @@ describe.skipIf(!ready)('Crew job hours fill the labor of a warehouse build line
     );
     expect(after).toMatchObject({ units: '110.000', hours: '8.00' });
     expect(after?.meta).toMatchObject({ crew_job: { filled: true, hours: '8.00' }, locked_fields: ['note'] });
+    expect((await crewSync()).jobLines).toMatchObject({ created: 0, updated: 0, removed: 0 });
+  }, 60_000);
+
+  const lineMeta = async (id: string) =>
+    (
+      await org.query<{ meta: Record<string, unknown>; version: number }>(
+        `select meta, version from pulse.production_entries where id = $1`,
+        [id],
+      )
+    )[0]!;
+  const d6 = { workOrderId: ORDER, workDate: day(6), kits: 110 };
+
+  it('Crew first, then the first WMS build: units land on the Crew line, labor kept, no lock', async () => {
+    const d7 = day(7);
+    fake.rows = [...fake.rows, crewDay('8.00', d7)];
+    expect((await crewSync()).jobLines).toMatchObject({ created: 1 });
+    const [crew] = await lines(d7);
+    expect(crew).toMatchObject({ source: 'crew', hours: '8.00', units: '0.000' });
+    await wmsSync(160, [d6, { workOrderId: ORDER, workDate: d7, kits: 50 }]);
+    expect(await lines(d7)).toEqual([
+      expect.objectContaining({
+        id: crew!.id,
+        source: 'wms',
+        hours: '8.00',
+        headcount: '1.00',
+        units: '50.000',
+        note: 'Built in the warehouse. Add people and hours.',
+      }),
+    ]);
+    const { meta, version } = await lineMeta(crew!.id);
+    expect(meta.locked_fields ?? []).toEqual([]);
+    expect(meta.crew_job).toMatchObject({ filled: true, hours: '8.00' });
+    // Both again, in either order: nothing changes.
+    expect((await crewSync()).jobLines).toMatchObject({ created: 0, updated: 0, removed: 0 });
+    await wmsSync(160, [d6, { workOrderId: ORDER, workDate: d7, kits: 50 }]);
+    expect((await crewSync()).jobLines).toMatchObject({ created: 0, updated: 0, removed: 0 });
+    expect((await lineMeta(crew!.id)).version).toBe(version);
+    // The WMS sync then moves units only.
+    await wmsSync(160, [d6, { workOrderId: ORDER, workDate: d7, kits: 70 }]);
+    expect(await lines(d7)).toEqual([expect.objectContaining({ hours: '8.00', units: '70.000' })]);
+    // Crew hours removed afterwards: only the labor goes, the line and its units stay.
+    fake.rows = fake.rows.filter((row) => row.workDate !== d7);
+    expect((await crewSync()).jobLines).toMatchObject({ removed: 1 });
+    expect(await lines(d7)).toEqual([
+      expect.objectContaining({
+        id: crew!.id,
+        source: 'wms',
+        hours: '0.00',
+        headcount: null,
+        units: '70.000',
+      }),
+    ]);
+  }, 60_000);
+
+  it('Crew first with overtime, then the WMS build: the build lands and the overtime stays', async () => {
+    const d8 = day(8);
+    fake.rows = [...fake.rows, crewDay('8.00', d8, '1.50')];
+    await crewSync();
+    const [crew] = await lines(d8);
+    expect(crew).toMatchObject({ source: 'crew', hours: '9.50', overtime: '1.50' });
+    await wmsSync(160, [d6, { workOrderId: ORDER, workDate: d8, kits: 40 }]);
+    expect(await lines(d8)).toEqual([
+      expect.objectContaining({
+        id: crew!.id,
+        source: 'wms',
+        hours: '9.50',
+        overtime: '1.50',
+        units: '40.000',
+      }),
+    ]);
     expect((await crewSync()).jobLines).toMatchObject({ created: 0, updated: 0, removed: 0 });
   }, 60_000);
 });

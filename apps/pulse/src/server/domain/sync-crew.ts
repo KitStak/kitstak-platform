@@ -270,6 +270,16 @@ function isSyncOwned(row: JobLineHeld): boolean {
 const isSyncRemoved = (row: JobLineHeld): boolean =>
   row.deleted && row.source === 'crew' && snapshotOf(row)?.removed === true;
 
+const LABOR_FIELDS: ReadonlySet<string> = new Set(['hours', 'overtimeHours', 'headcount', 'setupHours']);
+
+/** A person set the line's labor at some point (`meta.locked_fields`, see `lockedFields` in production.ts). */
+const hasLaborLock = (row: JobLineHeld): boolean => {
+  const locked = (row.meta ?? {}).locked_fields;
+  return (
+    Array.isArray(locked) && locked.some((field) => typeof field === 'string' && LABOR_FIELDS.has(field))
+  );
+};
+
 /** Hours, overtime (with double time), setup or people above zero. */
 const carriesLabor = (row: JobLineHeld): boolean =>
   Number(row.hours) > 0 ||
@@ -475,7 +485,9 @@ async function writeJobLines(
     // switch was last turned on, unless the sync already wrote these people's hours for that day.
     if (!want.creatable) continue;
     const occupant = takenKeys.get(lineKey(want.jobId, want.workDate, 'day', want.laborClassId, null));
-    if (occupant && !(occupant.source === 'wms' && !carriesLabor(occupant))) {
+    // A warehouse placeholder is filled only while no person ever set its labor (a lock on hours,
+    // overtime, people or setup counts even when the value is back to 0).
+    if (occupant && !(occupant.source === 'wms' && !carriesLabor(occupant) && !hasLaborLock(occupant))) {
       leftDays.add(jobDay(want.jobId, want.workDate));
       continue;
     }

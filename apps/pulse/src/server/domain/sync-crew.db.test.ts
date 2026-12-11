@@ -871,6 +871,22 @@ describe.skipIf(!ready)('Crew job hours: a person keeps the day, deletes stick, 
     expect(await chip()).toEqual([J2]);
   }, 60_000);
 
+  it('a warehouse placeholder whose labor a person once set is not filled, even at 0', async () => {
+    const date = day(17);
+    const wms = await wmsLine(J1, date, null);
+    await org.query(
+      `update pulse.production_entries set meta = jsonb_set(meta, '{locked_fields}', '["hours"]'::jsonb) where id = $1`,
+      [wms],
+    );
+    crewRows = [...crewRows, crewDay(14, date, '8.00', [{ pulseJobId: J1, minutes: 480 }])];
+    const result = await sync();
+    expect(result.jobLines).toMatchObject({ created: 0 });
+    expect(result.jobLines?.leftAlone).toBeGreaterThan(0);
+    expect(await dayLines(J1, date)).toEqual([
+      expect.objectContaining({ id: wms, source: 'wms', hours: '0.00' }),
+    ]);
+  }, 60_000);
+
   it('a manager cannot change the switch; the server refuses', async () => {
     const manager = await org.member('member', 'Floor Manager');
     await setMemberRole(owner, manager.userId, { role: 'manager' });

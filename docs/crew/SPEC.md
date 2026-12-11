@@ -830,8 +830,12 @@ crew:<person_id>:<work_date>:<labor_class_id>`, `employee_code` = Crew number, `
     (job, day, shift `day`, class, no task), the two cannot both be live, so the reader fills in that line's labor instead (hours,
     overtime, people; setup 0) and marks it (`crew_job.filled` with the ref). The line keeps its source, units and note; the WMS
     sync only ever writes its units. The filled labor follows the rules of the reader's own lines: kept up while it equals what the
-    reader last wrote, a person's once they change it, and back to 0 when the Crew hours go (a WMS line is never deleted). Any
-    other line with no labor on that key: the reader writes nothing there. It also takes a line out when its Crew hours
+    reader last wrote, a person's once they change it, and back to 0 when the Crew hours go (a WMS line is never deleted). A WMS
+    line whose labor a person ever set (a lock on hours, overtime, people or setup, even at 0) is not filled. Any other line with
+    no labor on that key: the reader writes nothing there. When the reader's line came first and the WMS sync then brings its first
+    build for that key, the WMS sync turns the reader's line into that same filled WMS shape (source `wms`, the build ref, units,
+    its note if the line has none, `crew_job.filled` with the Crew ref) and never writes hours, overtime, people or setup, or a
+    lock on them; from then on each sync writes only its own fields. It also takes a line out when its Crew hours
     are gone (the week was reopened, the labor class moved). Taking out deletes a line with no units, and keeps a line with units
     typed, with its hours set to 0. Log work shows no "Use these hours" for a job whose day still holds labor the reader wrote (its own line or a filled WMS
     line, unchanged by a person); once that labor is back to 0 the chip shows again.
