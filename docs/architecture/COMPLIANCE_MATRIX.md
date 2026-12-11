@@ -165,16 +165,16 @@ Shared master data. Owner, writers and consumers per entity are T-15.
 
 Domain ownership and single writer.
 
-| Id     | Status                | Evidence and note                                                                                                                                             | Findings            | Tasks      |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
-| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements and shipments                                                                                                         |                     |            |
-| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns opportunities and interactions; no CRM quote. RC-06 decided: a thin CRM quote with the Ledger estimate as its priced extension (ADR-011, OR-13)      | AF-22               | T-11       |
-| DOM-03 | INCONSISTENT          | Work orders and kit components live in WMS. RC-01 decided: WMS executes, Projects plans and requests (ADR-011, OR-08)                                         |                     | T-10, T-11 |
-| DOM-04 | INCONSISTENT          | Pulse owns jobs, job costing, its own time punches and kiosk. RC-02 decided: Pulse keeps jobs and costing (ADR-011, OR-09)                                    |                     | T-10       |
-| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping and scheduling; Pulse keeps a second timekeeping path. RC-02 decided: Crew is the single writer of worked time when on (ADR-011, OR-09) | AF-04               | T-10       |
-| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                      |                     |            |
-| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                                     | AF-02, AF-03, AF-17 | T-03, T-10 |
-| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching          | AF-12, AF-13        | T-10       |
+| Id     | Status                | Evidence and note                                                                                                                                                                 | Findings            | Tasks      |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
+| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements and shipments                                                                                                                             |                     |            |
+| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns opportunities and interactions; no CRM quote. RC-06 proposed, pending the owner: a thin CRM quote with the Ledger estimate as its priced extension (ADR-011, OR-13)      | AF-22               | T-11       |
+| DOM-03 | INCONSISTENT          | Work orders and kit components live in WMS. RC-01 proposed, pending the owner: WMS executes, Projects plans and requests (ADR-011, OR-08)                                         |                     | T-10, T-11 |
+| DOM-04 | INCONSISTENT          | Pulse owns jobs, job costing, its own time punches and kiosk. RC-02 proposed, pending the owner: Pulse keeps jobs and costing (ADR-011, OR-09)                                    |                     | T-10       |
+| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping and scheduling; Pulse keeps a second timekeeping path. RC-02 proposed, pending the owner: Crew is the single writer of worked time when on (ADR-011, OR-09) | AF-04               | T-10       |
+| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                                          |                     |            |
+| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                                                         | AF-02, AF-03, AF-17 | T-03, T-10 |
+| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching                              | AF-12, AF-13        | T-10       |
 
 ## CAP
 

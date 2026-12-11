@@ -1,11 +1,11 @@
 # Canonical entity registry and data ownership matrix
 
 **Status: Live.** Roadmap task T-15 ([`ROADMAP.md`](ROADMAP.md)). For every master and shared entity this file names its
-owner today and in the target, who may write it, who reads it and how, its ids, validation, lifecycle and history
-rules, and the gaps. It also decides the six reconciliation rows RC-01 to RC-06. Requirements covered (ids in
-[`TARGET.md`](TARGET.md)): ME-01 to ME-12, DOM-01 to DOM-08, DB-02, with DB-03, DB-04, DB-06, DB-07 and DB-09 where an
-entity touches them, and RC-01 to RC-06. The brief asks for this per shared entity in section 16 phase 2
-([`BRIEF.md`](BRIEF.md) line 628).
+owner today and in the target, who may write it, who reads it and how, its ids, validation, lifecycle and history rules,
+and the gaps. It also proposes a choice for each of the six reconciliation rows RC-01 to RC-06, pending the owner.
+Requirements covered (ids in [`TARGET.md`](TARGET.md)): ME-01 to ME-12, DOM-01 to DOM-08, DB-02 (section 2.1), with
+DB-03, DB-04, DB-06, DB-07 and DB-09 where an entity touches them, and RC-01 to RC-06. The brief asks for this per
+shared entity in section 16 phase 2 ([`BRIEF.md`](BRIEF.md) line 628).
 
 ## 1. How to read it
 
@@ -20,45 +20,56 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 - **Read paths:** "direct" means SQL on another schema's tables; "bridge" means a `packages/*-bridge` package owned by
   the source app; "event" means an inbox row drained by cron (`pm.integration_events`, `pulse.bridge_events`,
   `ledger.bridge_events`).
-- **Findings:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). P-n are gaps found here that have no AF yet
-  (section 6); they become AF-36 onward when recorded there.
-- **Decisions:** the RC choices in section 4 were made under autonomous execution and wait for owner review in
-  [`OWNER_REVIEW.md`](OWNER_REVIEW.md). Until then the brief's intent stays the target where this file does not decide.
+- **Findings:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). P-n are gaps found here. They are recorded in
+  `CURRENT_STATE.md` as AF-36 to AF-45, and P-9 extends AF-03; section 6 gives each P-n its AF id.
+- **Decisions:** the RC choices in section 4 are provisional. They were made under autonomous execution and wait for
+  owner review in [`OWNER_REVIEW.md`](OWNER_REVIEW.md) (OR-08 to OR-13, ADR-011 proposed). RC-01 and RC-02 deviate
+  from the brief (DOM-03, DOM-04, DOM-05). Until the owner confirms them, the brief stays the target and `TARGET.md` is
+  not amended.
 
 ## 2. Registry
 
 ### 2.1 Summary
 
-| Entity (req)                          | Owner today                                                                 | Target owner                                                               | Cross-app key                                      | Gaps                                                    |
-| ------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
-| Organizations, users, members (ME-01) | `core.organization`, `core.user`, `core.member`                             | Core                                                                       | `core.organization.id`, `core.user.id` (uuid)      | AF-09, AF-11, P-5                                       |
-| Customers (ME-02)                     | Contested: `core.customers` written by WMS and Ledger                       | Core, one write service; app extensions                                    | `core.customers.id` (uuid; WMS client id is equal) | AF-02, AF-03, AF-12, AF-13, AF-32, AF-33, P-1, P-6, P-9 |
-| Companies and accounts (CRM)          | CRM board rows (`crm.items` on an `accounts` board)                         | CRM extension of a core customer                                           | `crm.customer_links` (no unique item index)        | AF-12, AF-17                                            |
-| Contacts (ME-04)                      | CRM board rows; contact fields copied in four places                        | Core contacts; CRM adds interactions                                       | None                                               | No AF (ME-04 MISSING)                                   |
-| Vendors (ME-03)                       | `core.vendors` written by Crew and Ledger; WMS keeps its own                | Core, one write service                                                    | `core.vendors.id` (uuid)                           | P-4                                                     |
-| Products and items (ME-06)            | WMS `products` per tenant, mirrored to `core.items`                         | Core product master; WMS operational extension                             | `core.items.id`, `wms.products.core_item_id`       | AF-03, AF-13, P-2                                       |
-| Employees, people, members (ME-05)    | Crew `people`; `core.user` for sign-in; `wms.users` per tenant              | Core person record; Crew owns workforce data as an extension               | `core.user.id`; Crew person id; text WMS user id   | P-5; ME-05 MISSING                                      |
-| Facilities, warehouses, sites (ME-07) | None: WMS `warehouses`, `crew.sites`, `pulse.sites`                         | Core facilities; app extensions                                            | Text pointers, no FK                               | AF-13, P-8                                              |
-| Addresses (ME-08)                     | None: each app stores its own                                               | Core addresses; issued documents keep a snapshot                           | None                                               | AF-32                                                   |
-| Units of measure (ME-09)              | None: free text per table                                                   | Core list                                                                  | Text, case differs                                 | P-7                                                     |
-| Services (ME-10)                      | Pulse `vas_services`, WMS `vas_operations`, Ledger `items`                  | Core service list; app pricing as extensions                               | Text pointers and Ledger `source_mappings`         | No AF                                                   |
-| Departments (ME-11)                   | None; nearest are Crew `areas` and labor classes in Crew and Pulse          | Core departments; labor classes owned once                                 | `crew.labor_classes.pulse_labor_class_id`          | P-7                                                     |
-| Documents (ME-12)                     | Per-app attachment tables                                                   | Core documents (CORE-16)                                                   | None                                               | ME-12 MISSING                                           |
-| Projects and programs                 | Projects `pm.projects`                                                      | Projects (DOM-03)                                                          | `pm.projects.id` (uuid)                            | AF-04, AF-13, AF-33                                     |
-| Jobs                                  | Pulse `pulse.jobs`                                                          | Pulse (RC-02 decision)                                                     | `pulse.jobs.id` (uuid)                             | AF-05, RC-02                                            |
-| Work orders and kit components        | WMS `work_orders`, `kit_components` per tenant                              | WMS executes; Projects plans (RC-01 decision)                              | Text WMS id; `record_links` type `wms_work_order`  | RC-01, AF-13                                            |
-| Quotes and estimates                  | Ledger `estimates`; Pulse `quote_scenarios`; none in CRM                    | CRM quote record; Ledger estimate as its priced extension (RC-06 decision) | CRM quote id; `ledger.estimates.id` (uuid)         | RC-06, AF-22                                            |
-| Opportunities (deals)                 | CRM board rows (`deals` board)                                              | CRM (DOM-02)                                                               | `crm.items.id` (uuid)                              | AF-17, AF-22                                            |
-| Orders (shipment, purchase, return)   | WMS per tenant                                                              | WMS (DOM-01)                                                               | Text WMS id                                        | AF-22, P-3                                              |
-| Invoices                              | Ledger `invoices`; WMS `billing_reports` are charges, not invoices          | Ledger (DOM-06)                                                            | `ledger.invoices.id`; `source_ref` keys            | AF-16, AF-32                                            |
-| Time punches and hours                | Crew `punches`; Pulse `time_punches`; Projects `time_entries`               | Crew is the single writer of worked time (RC-02 decision)                  | `source_ref` `crew:<person>:<day>:<class>`         | AF-05, RC-02                                            |
-| Tasks                                 | Projects `pm.tasks`; CRM and WMS create them through pm-bridge              | Projects (DOM-03)                                                          | `pm.tasks.id` (uuid)                               | None                                                    |
-| CRM project boards                    | CRM board rows of kind `projects`                                           | Projects; CRM boards link to a project                                     | `crm.items.id` (uuid)                              | P-10                                                    |
-| Payment terms                         | `ledger.terms`; `pulse.clients.payment_terms_days`; CRM account text column | Ledger terms list; others read it                                          | None                                               | P-11                                                    |
-| Wages and labor rates                 | Crew `person_wages` and class `wage_cents`; Pulse `labor_rates`             | Crew owns pay; Pulse owns loaded cost rates (SPEC 8.2 hand-off)            | `crew.labor_classes.pulse_labor_class_id`          | P-7                                                     |
-| Carriers                              | `core.vendors` kind `carrier`; WMS `carrier_connections` per tenant         | Core vendor; WMS connection as extension                                   | None                                               | P-4                                                     |
-| Subscriptions and entitlements        | `core.entitlements` and the billing tables in `core`                        | Core platform service (RC-04)                                              | `(org_id, module)`                                 | AF-14                                                   |
-| Record links                          | `core.record_links` plus four app link tables                               | One link mechanism in Core                                                 | Text ids, no FK                                    | AF-12, AF-13                                            |
+| Entity (req)                          | Owner today                                                                 | Target owner                                                                                  | Cross-app key                                      | Gaps                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| Organizations, users, members (ME-01) | `core.organization`, `core.user`, `core.member`                             | Core                                                                                          | `core.organization.id`, `core.user.id` (uuid)      | AF-09, AF-11, P-5                                       |
+| Customers (ME-02)                     | Contested: `core.customers` written by WMS and Ledger                       | Core, one write service; app extensions                                                       | `core.customers.id` (uuid; WMS client id is equal) | AF-02, AF-03, AF-12, AF-13, AF-32, AF-33, P-1, P-6, P-9 |
+| Companies and accounts (CRM)          | CRM board rows (`crm.items` on an `accounts` board)                         | CRM extension of a core customer                                                              | `crm.customer_links` (no unique item index)        | AF-12, AF-17                                            |
+| Contacts (ME-04)                      | CRM board rows; contact fields copied in four places                        | Core contacts; CRM adds interactions                                                          | None                                               | No AF (ME-04 MISSING)                                   |
+| Vendors (ME-03)                       | `core.vendors` written by Crew and Ledger; WMS keeps its own                | Core, one write service                                                                       | `core.vendors.id` (uuid)                           | P-4                                                     |
+| Products and items (ME-06)            | WMS `products` per tenant, mirrored to `core.items`                         | Core product master; WMS operational extension                                                | `core.items.id`, `wms.products.core_item_id`       | AF-03, AF-13, P-2                                       |
+| Employees, people, members (ME-05)    | Crew `people`; `core.user` for sign-in; `wms.users` per tenant              | Core person record; Crew owns workforce data as an extension                                  | `core.user.id`; Crew person id; text WMS user id   | P-5; ME-05 MISSING                                      |
+| Facilities, warehouses, sites (ME-07) | None: WMS `warehouses`, `crew.sites`, `pulse.sites`                         | Core facilities; app extensions                                                               | Text pointers, no FK                               | AF-13, P-8                                              |
+| Addresses (ME-08)                     | None: each app stores its own                                               | Core addresses; issued documents keep a snapshot                                              | None                                               | AF-32                                                   |
+| Units of measure (ME-09)              | None: free text per table                                                   | Core list                                                                                     | Text, case differs                                 | P-7                                                     |
+| Services (ME-10)                      | Pulse `vas_services`, WMS `vas_operations`, Ledger `items`                  | Core service list; app pricing as extensions                                                  | Text pointers and Ledger `source_mappings`         | No AF                                                   |
+| Departments (ME-11)                   | None; nearest are Crew `areas` and labor classes in Crew and Pulse          | Core departments; labor classes owned once                                                    | `crew.labor_classes.pulse_labor_class_id`          | P-7                                                     |
+| Documents (ME-12)                     | Per-app attachment tables                                                   | Core documents (CORE-16)                                                                      | None                                               | ME-12 MISSING                                           |
+| Projects and programs                 | Projects `pm.projects`                                                      | Projects (DOM-03)                                                                             | `pm.projects.id` (uuid)                            | AF-04, AF-13, AF-33                                     |
+| Jobs                                  | Pulse `pulse.jobs`                                                          | Pulse (RC-02 proposal, pending the owner)                                                     | `pulse.jobs.id` (uuid)                             | AF-05, RC-02                                            |
+| Work orders and kit components        | WMS `work_orders`, `kit_components` per tenant                              | WMS executes; Projects plans (RC-01 proposal, pending the owner)                              | Text WMS id; `record_links` type `wms_work_order`  | RC-01, AF-13                                            |
+| Quotes and estimates                  | Ledger `estimates`; Pulse `quote_scenarios`; none in CRM                    | CRM quote record; Ledger estimate as its priced extension (RC-06 proposal, pending the owner) | CRM quote id; `ledger.estimates.id` (uuid)         | RC-06, AF-22                                            |
+| Opportunities (deals)                 | CRM board rows (`deals` board)                                              | CRM (DOM-02)                                                                                  | `crm.items.id` (uuid)                              | AF-17, AF-22                                            |
+| Orders (shipment, purchase, return)   | WMS per tenant                                                              | WMS (DOM-01)                                                                                  | Text WMS id                                        | AF-22, P-3                                              |
+| Invoices                              | Ledger `invoices`; WMS `billing_reports` are charges, not invoices          | Ledger (DOM-06)                                                                               | `ledger.invoices.id`; `source_ref` keys            | AF-16, AF-32                                            |
+| Time punches and hours                | Crew `punches`; Pulse `time_punches`; Projects `time_entries`               | Crew is the single writer of worked time (RC-02 proposal, pending the owner)                  | `source_ref` `crew:<person>:<day>:<class>`         | AF-05, RC-02                                            |
+| Tasks                                 | Projects `pm.tasks`; CRM and WMS create them through pm-bridge              | Projects (DOM-03)                                                                             | `pm.tasks.id` (uuid)                               | None                                                    |
+| CRM project boards                    | CRM board rows of kind `projects`                                           | Projects; CRM boards link to a project                                                        | `crm.items.id` (uuid)                              | P-10                                                    |
+| Payment terms                         | `ledger.terms`; `pulse.clients.payment_terms_days`; CRM account text column | Ledger terms list; others read it                                                             | None                                               | P-11                                                    |
+| Wages and labor rates                 | Crew `person_wages` and class `wage_cents`; Pulse `labor_rates`             | Crew owns pay; Pulse owns loaded cost rates (SPEC 8.2 hand-off)                               | `crew.labor_classes.pulse_labor_class_id`          | P-7                                                     |
+| Carriers                              | `core.vendors` kind `carrier`; WMS `carrier_connections` per tenant         | Core vendor; WMS connection as extension                                                      | None                                               | P-4                                                     |
+| Subscriptions and entitlements        | `core.entitlements` and the billing tables in `core`                        | Core platform service (RC-04)                                                                 | `(org_id, module)`                                 | AF-14                                                   |
+| Record links                          | `core.record_links` plus four app link tables                               | One link mechanism in Core                                                                    | Text ids, no FK                                    | AF-12, AF-13                                            |
+
+**DB-02 (one canonical identifier per entity)** is covered by the cross-app key column above and the "Id and
+cross-app key" line of each record below. It is not met today: one uuid owned by one table serves as the key for
+organizations and users, vendors (WMS vendors excepted), projects, tasks, jobs, deals and invoices; customers carry a
+core uuid, an equal WMS text id and a code used as a key; products a core uuid and a WMS text id; people a Crew uuid,
+`core.user.id` and a WMS text id; facilities three ids joined by text; contacts, addresses, units, services,
+departments and documents have no cross-app key; work orders, WMS orders and record links use text ids (AF-13). The
+compliance matrix keeps DB-02 INCONSISTENT. The target is the core id per master entity, ids kept, in the RC-03 order
+(section 4), built in T-10.
 
 ### 2.2 Entity records
 
@@ -105,7 +116,7 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 - **Permitted writers:** Today: CRM for contact rows; each app for its copied fields. Target: Core contact service; CRM, Ledger (billing contacts) and WMS call it
 - **Consumers:** Ledger reads CRM contact emails directly for billing (`crm-accounts.ts:3-5`); Portal search (`apps/portal/src/server/search/sources/crm.ts`)
 - **Id and cross-app key:** `crm.items.id` (uuid); no cross-app key
-- **Validation:** CRM column validation (unverified); none shared
+- **Validation:** Checked on `origin/main` (`51ca1c85`). A contact is a generic CRM board row with no contact-specific rule: the name is required (`apps/crm/src/server/services/contracts/item-inputs.ts:9`); each value is checked by its column type, for example an email value must be an email address (`apps/crm/src/server/db/schema/cell-values.ts:113-115`; `apps/crm/src/server/services/cell-validation.ts:39-118`), and people, files and connected items must belong to the org (`cell-validation.ts:195`, called from `apps/crm/src/server/services/items.ts:182`, `:258`). No field is required besides the name and nothing is unique: duplicates are found afterwards by a scan on the same email, or the same name with the same account or email domain (`apps/crm/src/server/services/crm-model.ts:527-560`), and merged by a person (`apps/crm/src/server/services/crm-duplicates.ts:227`). None shared with the contact fields copied into other apps
 - **Lifecycle:** CRM archive and soft delete (`boards.ts:163-164`)
 - **History and audit:** `crm.activity_log` (`collaboration.ts:126`)
 - **Gaps:** No core contact; four copies with no link. Naming hazard: `wms.customers` are not customers in the ME-02 sense
@@ -141,7 +152,7 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 - **Permitted writers:** Today: only Crew writes `crew.people`; WMS and Better Auth write `core.user` (P-5). Target: Core person service; Crew writes its extension
 - **Consumers:** WMS, through `@kitstak/crew-bridge` `getPeopleForWmsUsers` (`packages/crew-bridge/src/people.ts:50`); Pulse, through `listApprovedHours` (`packages/crew-bridge/src/hours.ts:68`) into copied punches; Projects, user ids in `pm.project_members` (`projects.ts:112`)
 - **Id and cross-app key:** Crew person uuid; `core.user.id`; WMS user id as text. Pulse matches by the Crew number in `employee_code` (`apps/pulse/src/server/domain/sync-crew.ts:7`)
-- **Validation:** Crew rules in its domain (unverified); none shared
+- **Validation:** Checked on `origin/main` (`51ca1c85`), Crew only, in `cleanPerson` (`apps/crew/src/server/domain/people.ts:571-707`): first and last name required; kind, status and language from fixed lists; dates must be real and the end date not before the start; an ended person needs an end date; only temps come from an agency; the email is lowered and its shape checked (`:578-602`). The home site, the usual area (at that site), labor class, lead (not the person, not ended) and agency (a `temp_agency` vendor) must be open rows of the same org, and a linked login must be a member of the org (`:604-684`). The number is unique per org in any case among live people (`apps/crew/drizzle/0000_crew_init.sql:493`) and made from the temp prefix when not typed (`people.ts:517-538`). A new active person must fit the people the plan pays for (`people.ts:1005-1006`). None shared with `wms.users` or `core.user`
 - **Lifecycle:** Status, end date and soft delete (`people.ts:12`, `:21`, `:36`); a deleted user nulls `crew.people.user_id` (`apps/crew/drizzle/0000_crew_init.sql:164`)
 - **History and audit:** `crew.activity` (`apps/crew/src/server/db/schema/control.ts:22`)
 - **Gaps:** No core person (ME-05 MISSING); three people models joined by text pointers
@@ -233,11 +244,11 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 #### Jobs (Pulse)
 
 - **Owner today:** Pulse: `pulse.jobs` (`apps/pulse/src/server/db/schema/jobs.ts:10-49`), with client and site from Pulse's own copies (`jobs.ts:14`, `:16`)
-- **Target owner:** Pulse, as its job costing model (RC-02 decision, section 4)
+- **Target owner:** Pulse, as its job costing model (RC-02 proposal, pending the owner, section 4)
 - **Permitted writers:** Pulse; the program sync keeps `program_job` (`jobs.ts:42-43`)
 - **Consumers:** Ledger invoice lines (`apps/ledger/src/server/db/schema/receivables.ts:56`); Crew punches carry a job id (`apps/crew/src/server/db/schema/clock.ts:40`); CRM, WMS, Projects and Portal through `@kitstak/pulse-bridge` (`packages/pulse-bridge/src/index.ts:1-17`); `pulse.job_links` to other records (`jobs.ts:101-113`)
 - **Id and cross-app key:** uuid; job number per org (`jobs.ts:12`)
-- **Validation:** Pulse domain (unverified in detail)
+- **Validation:** Checked on `origin/main` (`51ca1c85`), Pulse only (`apps/pulse/src/server/domain/jobs.ts`): name required (`:939`); the client is found by id or found or made by name, and the job type and site resolve in the org (`:941-945`); the due date may not be before the start date, on create and update (`:950-953`, `:1214-1216`); the owner must be a member of the org (`:918-930`). The number is unique per org in any case among live jobs (`apps/pulse/drizzle/0000_pulse_init.sql:1080`), the next free one when not typed (`jobs.ts:735-753`), and a restore is refused when another job took it (`:1601`). Status moves follow a fixed table (`:1306-1312`, `:1330`); completing or reopening a fixed price job is refused in a closed month (`:1335-1344`); an active job cannot be archived (`:1523-1524`); a job that a Projects program or build bills to refuses a pricing model other than per unit, price edits and delete (`:1252-1254`, `:1553-1554`, `:1669`)
 - **Lifecycle:** Status, archive (`jobs.ts:18`, `:47`), soft delete (`apps/pulse/src/server/db/schema/_shared.ts:70`)
 - **History and audit:** `pulse.activity` (`apps/pulse/src/server/db/schema/control.ts:145`); `version` (`_shared.ts:62`)
 - **Gaps:** Crew hours reach Pulse with no job (AF-05, ADR-010); naming hazard: WMS `jobs` are warehouse work jobs (`apps/wms/src/server/db/schema/work.ts:59`)
@@ -245,7 +256,7 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 #### Work orders and kit components
 
 - **Owner today:** WMS: `work_orders` (`apps/wms/src/server/db/schema/kitting.ts:9`) and `kit_components` (`catalog.ts:163-177`) in each tenant schema. Projects plans builds (`apps/projects/src/server/db/schema/programs.ts:432`)
-- **Target owner:** WMS owns the kitting work order and the kit recipe it builds; Projects owns production planning and asks WMS for work orders (RC-01 decision)
+- **Target owner:** WMS owns the kitting work order and the kit recipe it builds; Projects owns production planning and asks WMS for work orders (RC-01 proposal, pending the owner)
 - **Permitted writers:** WMS. Target: WMS, on its own screens and on a Projects command
 - **Consumers:** Projects, direct reads of the tenant schema (`apps/projects/src/server/integrations/wms.ts:1-6`, `:38`); Pulse, direct and through links (`apps/wms/src/server/pulse/bridge.ts:154`, `:269`); links in `pm.integration_links` (`apps/projects/src/lib/constants.ts:60-70`), `pulse.job_links` and `core.record_links` (`packages/db/src/record-links.ts:30-45`)
 - **Id and cross-app key:** Text uuid; work order code
@@ -257,7 +268,7 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 #### Quotes and estimates
 
 - **Owner today:** Ledger: `estimates` with lines and public links (`receivables.ts:263-321`), statuses draft, sent, accepted, declined, invoiced (`receivables.ts:266-269`). Pulse: `quote_scenarios`, pricing models with a CRM deal pointer (`apps/pulse/src/server/db/schema/control.ts:171-184`, `:180`). CRM: no quote board kind (`apps/crm/src/server/db/schema/_shared.ts:61-69`)
-- **Target owner:** CRM owns a thin quote record (deal, status, approval); the Ledger estimate is its priced extension when Ledger is on; Pulse scenarios are pricing models (RC-06 decision)
+- **Target owner:** CRM owns a thin quote record (deal, status, approval); the Ledger estimate is its priced extension when Ledger is on; Pulse scenarios are pricing models (RC-06 proposal, pending the owner)
 - **Permitted writers:** Ledger for estimates; Pulse for scenarios. Target: CRM for the quote record; Ledger for the priced estimate, made on a CRM request through a Ledger bridge command
 - **Consumers:** None outside the owner today (unverified for Portal search)
 - **Id and cross-app key:** uuid; estimate links to its invoice (`receivables.ts:287`)
@@ -305,8 +316,8 @@ entity touches them, and RC-01 to RC-06. The brief asks for this per shared enti
 #### Time punches and hours
 
 - **Owner today:** Crew: `punches`, append only by trigger (`apps/crew/src/server/db/schema/clock.ts:29-57`), `week_approvals`, append only (`clock.ts:127-146`). Pulse: `time_punches` (`apps/pulse/src/server/db/schema/streams.ts:76-89`) from the Crew sync (`sync-crew.ts:1-21`, insert at `:198-199`), file import and manual entry (`apps/pulse/src/server/domain/punches.ts:613`), plus `paid_hours` (`streams.ts:66-74`). Projects: task timers in `pm.time_entries` (`apps/projects/src/server/db/schema/collaboration.ts:105-136`)
-- **Target owner:** Crew is the single writer of worked time when Crew is on; Pulse keeps derived and imported rows; Projects timers are task effort, not payroll time (RC-02 decision)
-- **Permitted writers:** Today: Crew; Pulse (three paths); Projects. Target: as decided in RC-02
+- **Target owner:** Crew is the single writer of worked time when Crew is on; Pulse keeps derived and imported rows; Projects timers are task effort, not payroll time (RC-02 proposal, pending the owner)
+- **Permitted writers:** Today: Crew; Pulse (three paths); Projects. Target: as proposed in RC-02, pending the owner
 - **Consumers:** Pulse through `listApprovedHours` (`packages/crew-bridge/src/hours.ts:68`); Ledger through the event `crew_hours_approved` (`books.ts:226`)
 - **Id and cross-app key:** uuid; Pulse `source_ref` `crew:<person_id>:<work_date>:<labor_class_id>` (`sync-crew.ts:6`)
 - **Validation:** Crew trigger refuses changes (`clock.ts:29`); Pulse sync compares every field (`sync-crew.ts:15`); Pulse refuses edit, delete and restore of rows with source `crew` (`apps/pulse/src/server/domain/punches.ts:61-62`, `:644`, `:799`) and a typed or file punch never overwrites one (`punches.ts:686`)
@@ -467,10 +478,12 @@ by one as OR-08 to OR-13 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 **Recommended: option 3.** It gives the brief's flow (Projects plans, WMS builds, both see the result) without moving
 any inventory record. A WMS-only org keeps its kitting exactly as today, which the brief requires of every app. The
 brief's own scope note says its ownership split is a recommendation to reconcile with the code (TARGET.md, Sources).
-DOM-03 is read as "Projects owns production planning and requirements; WMS owns kitting execution". Option 4 can follow
-later if the product master (RC-03) grows a structure.
+This is a deviation from DOM-03, which gives work orders and BOMs to Projects: it would read DOM-03 as "Projects owns
+production planning and requirements; WMS owns kitting execution", and only the owner can accept that reading. Option 4
+can follow later if the product master (RC-03) grows a structure.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-08`).
+Proposed 2026-12-10 under autonomous execution. Provisional until the owner confirms `OR-08`, because it deviates from
+DOM-03.
 
 ### RC-02: jobs, job costing and time punches in Pulse
 
@@ -499,7 +512,8 @@ dependency, `BRIEF.md:343`, and Crew removal returning labor entry to the app, `
 existing job id that Ledger and Crew point at. ADR-010 already treats Crew hours as flowing into Pulse jobs, which this
 keeps.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-09`).
+Proposed 2026-12-10 under autonomous execution. Provisional until the owner confirms `OR-09`, because it deviates from
+DOM-04 (Pulse keeps jobs, which the brief does not list for it) and DOM-05 (Pulse keeps a timekeeping path of its own).
 
 ### RC-03: customers, employees, products and facilities as Core master data
 
@@ -534,7 +548,7 @@ Reasons: this is the only option that meets ME and DOM-08 for every app combinat
 to verify and undo. Ids are kept wherever they already match, so no app needs new ids (B 3: "No new customer IDs",
 `BRIEF.md:113`).
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-10`).
+Proposed 2026-12-10 under autonomous execution, provisional pending owner review (`OR-10`).
 
 ### RC-04: a `platform` schema
 
@@ -555,7 +569,7 @@ documented table list and the package boundary (T-22) give without touching bill
 money and access for no user-visible gain. The choice can be revisited once T-07 has a single owner for the module
 list.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-11`).
+Proposed 2026-12-10 under autonomous execution, provisional pending owner review (`OR-11`).
 
 ### RC-05: repository layout
 
@@ -573,7 +587,7 @@ Decided 2026-12-10 under autonomous execution, pending owner review (`OR-11`).
 **Recommended: option 2.** The brief itself says "work toward". Enforcement (T-22) gives most of the value; moving
 working packages for their own sake does not.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-12`).
+Proposed 2026-12-10 under autonomous execution, provisional pending owner review (`OR-12`).
 
 ### RC-06: CRM quotes
 
@@ -601,7 +615,7 @@ be exported; when Ledger is on, approving it can make or update the estimate. Th
 (`record-triggers.ts:562`) can move to "Quote approved" later. A prospect needs a core customer id only when a priced
 Ledger estimate is made, not when the CRM quote is.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-13`).
+Proposed 2026-12-10 under autonomous execution, provisional pending owner review (`OR-13`).
 
 ## 5. Consequences for later tasks
 
@@ -619,8 +633,9 @@ Decided 2026-12-10 under autonomous execution, pending owner review (`OR-13`).
   WMS and Ledger writing `crm.customer_links` directly; they call a CRM bridge.
 - Add a WMS bridge and a CRM bridge so no app reads another's tables (AF-17, P-3).
 - Restore an archived customer under its own code (ADR-009); give Ledger an archive (P-6).
-- Record RC-01, RC-02 and RC-06 as ADRs and amend DOM-03 and DOM-04 wording in TARGET.md with them;
-  under DOM-02, note the Ledger estimate as the priced extension of the CRM quote.
+- Only after the owner confirms OR-08, OR-09 and OR-13: amend the DOM-03, DOM-04 and DOM-05 wording in `TARGET.md`
+  and, under DOM-02, note the Ledger estimate as the priced extension of the CRM quote. Until then those rows stand
+  as the brief writes them, and the T-10 work that depends on RC-01 or RC-02 waits.
 
 ### T-16: dependency graph, manifests and capability registry
 
@@ -652,7 +667,7 @@ Decided 2026-12-10 under autonomous execution, pending owner review (`OR-13`).
   WMS `jobs` naming hazard.
 - Production data changes go through dated files in `deploy/data-fixes/` run by a person (root `CLAUDE.md`).
 
-## 6. Gaps not yet recorded as findings
+## 6. Gaps found here (AF-36 to AF-45)
 
 Recorded in [`CURRENT_STATE.md`](CURRENT_STATE.md) as AF-36 to AF-45; P-1 and P-9 also extend AF-02 and AF-03.
 
@@ -672,7 +687,10 @@ Recorded in [`CURRENT_STATE.md`](CURRENT_STATE.md) as AF-36 to AF-45; P-1 and P-
 
 ## 7. Unverified
 
-- Validation rules for Crew people, Pulse jobs, CRM contacts and pm-bridge tasks were not read in detail.
+- Validation rules for pm-bridge tasks: the bridge checks that the assignee is a member of the org and that the status
+  belongs to the project (`packages/pm-bridge/src/write.ts:180-199`), but it was not compared rule by rule with the
+  Projects app's own task rules, so whether the two match is not known. The Crew people, Pulse jobs and CRM contacts
+  rules are now filled in from `origin/main` (section 2.2).
 - Whether Pulse cash forecasts read `pulse.clients.payment_terms_days`, and whether Ledger bills use the `carrier`
   vendor kind.
 - Whether a Crew wage changed after the stamp `person_wages.sent_to_pulse_at` reaches Pulse (the design says Crew stops

@@ -133,7 +133,9 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 
 ## ADR-011: Data ownership: incremental move to Core master data
 
-- **Date:** 2026-12-10 · **Status:** decided under autonomous execution, pending owner review (OR-08 to OR-13)
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-08 to OR-13). Chosen under autonomous
+  execution; RC-01 and RC-02 deviate from the brief (DOM-03, DOM-04, DOM-05) and are provisional until the owner
+  confirms them
 - **Context:** T-15 mapped every shared entity to its owner today and its target owner
   ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)). The brief puts master data in Core with one id and app extensions (ME,
   DOM-08) and gives each domain one writer (DOM-01 to DOM-08). The code differs in six places, the brief's
@@ -155,5 +157,6 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** No data moves in one step and every app keeps its standalone behavior. T-10 builds the Core write
   services in the RC-03 order and addresses AF-36, AF-37, AF-39 and AF-41 to AF-45 with them; AF-38 needs the WMS bridge, and AF-40 belongs to the auth work. T-16 manifests list owned, extended and read entities
   from the matrix. T-17 catalogues `quote.approved.v1` (CRM), `work_order.released.v1`, `production.completed.v1` and
-  `time_entry.approved.v1` (Crew). T-21 plans one migration and reconciliation per RC-03 step. DOM-03 and DOM-04 are read
-  as above; TARGET.md is amended with them in T-10. Each choice can be changed on its own through its OR entry.
+  `time_entry.approved.v1` (Crew). T-21 plans one migration and reconciliation per RC-03 step. Until the owner
+  confirms OR-08 and OR-09, DOM-03, DOM-04 and DOM-05 stand as the brief writes them and RC-01 and RC-02 stay
+  recorded deviations; `TARGET.md` is amended only after that confirmation. Each choice can be changed on its own through its OR entry.
