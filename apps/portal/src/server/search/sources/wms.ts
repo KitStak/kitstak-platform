@@ -69,7 +69,7 @@ interface WmsAccess {
 
 async function resolveWmsAccess(ctx: SearchContext, schema: string): Promise<WmsAccess | null> {
   const t = (table: string): SQL => wmsTable(schema, table);
-  const [profiles, legacy, granted, linked] = await Promise.all([
+  const [profiles, legacy, granted] = await Promise.all([
     ctx.db.execute<
       { legacy_role: string; all_clients: boolean; is_api_user: boolean } & Record<string, unknown>
     >(sql`
@@ -81,8 +81,6 @@ async function resolveWmsAccess(ctx: SearchContext, schema: string): Promise<Wms
         from ${t('user_roles')} ur
         left join ${t('role_permissions')} rp on rp.role_id = ur.role_id
        where ur.user_id = ${ctx.userId}`),
-    ctx.db.execute<{ n: number } & Record<string, unknown>>(sql`
-      select count(*)::int as n from ${t('user_warehouses')} where user_id = ${ctx.userId}`),
   ]);
   const profile = profiles.rows[0];
   if (!profile || profile.is_api_user) return null;
@@ -100,9 +98,9 @@ async function resolveWmsAccess(ctx: SearchContext, schema: string): Promise<Wms
     profile.all_clients
       ? sql`true`
       : sql`(${column} is null or ${column} in (select uc.client_id from ${t('user_clients')} uc where uc.user_id = ${ctx.userId}))`;
-  // A non-admin with warehouse links sees only those; with none, every warehouse (they have a profile).
+  // A non-admin sees only their linked warehouses; with none, no warehouse rows (F-114).
   const warehouses = (column: SQL): SQL =>
-    isAdmin || (linked.rows[0]?.n ?? 0) === 0
+    isAdmin
       ? sql`true`
       : sql`${column} in (select uw.warehouse_id from ${t('user_warehouses')} uw where uw.user_id = ${ctx.userId})`;
 
