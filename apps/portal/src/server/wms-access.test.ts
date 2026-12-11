@@ -98,11 +98,11 @@ describe('WMS access read for the Portal', () => {
     expect(access?.permissions.has(VIEW_CLIENTS)).toBe(false);
   });
 
-  test('warehouses: links narrow a non admin; no links or admin see all', async () => {
+  test('warehouses: links narrow a non admin, even with none (F-114); an admin sees all', async () => {
     const column = sql`o.warehouse_id`;
     const where = async (rows: Rows) => text((await read(rows))!.warehouses(column));
     expect(await where({ profile: profile('operator'), links: 2 })).toContain('"user_warehouses"');
-    expect(await where({ profile: profile('operator'), links: 0 })).toBe('true');
+    expect(await where({ profile: profile('operator'), links: 0 })).toContain('"user_warehouses"');
     expect(await where({ profile: profile('admin'), links: 2 })).toBe('true');
   });
 });

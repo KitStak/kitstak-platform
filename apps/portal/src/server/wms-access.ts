@@ -97,12 +97,11 @@ export async function resolveWmsAccess(ctx: WmsReader, schema: string): Promise<
     profile.all_clients
       ? sql`true`
       : sql`(${column} is null or ${column} in (select uc.client_id from ${t('user_clients')} uc where uc.user_id = ${ctx.userId}))`;
+  // A non-admin sees only their linked warehouses; with none, the links match no rows (F-114).
   const warehouses = (column: SQL): SQL =>
     reach === 'all'
       ? sql`true`
-      : reach === 'linked'
-        ? sql`${column} in (select uw.warehouse_id from ${t('user_warehouses')} uw where uw.user_id = ${ctx.userId})`
-        : sql`false`;
+      : sql`${column} in (select uw.warehouse_id from ${t('user_warehouses')} uw where uw.user_id = ${ctx.userId})`;
 
   return { permissions, clients, warehouses };
 }
