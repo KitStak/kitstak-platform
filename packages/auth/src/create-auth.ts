@@ -27,6 +27,9 @@
  *    (`blockSignIn`), and still deletes the password row as a second lock. "Has no password
  *    row" alone no longer means switched off: a person who signs in with an emailed code
  *    has none either.
+ *  - No one deletes an organization (F-120). `/organization/delete` and
+ *    `auth.api.deleteOrganization` are refused for everyone on every instance
+ *    (`./org-delete-guard.ts`, plus `disableOrganizationDeletion` in `./options.ts`).
  *  - Sessions are checked against the database on every request. There is no cookie cache
  *    (`./options.ts`), so a session that was ended (password reset, sign out everywhere,
  *    switched off) is refused on the very next request in every app.
@@ -48,6 +51,7 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { organizationPlugin, sharedAuthOptions, type OrganizationPluginExtras } from './options';
+import { orgDeleteGuardPlugin } from './org-delete-guard';
 import { orgMetadataGuardPlugin } from './org-metadata-guard';
 import { createPasswordCompat, isBcryptHash, type PasswordCompatOptions } from './password-compat';
 import {
@@ -138,7 +142,8 @@ export interface CreateAuthOptions {
   /**
    * Merged into the shared organization plugin: the invite email sender and the organization
    * hooks. Every app passes `billingOrganizationOptions(...)` from `@kitstak/billing/server`
-   * here, so seat limits, invite emails and the delete guard hold at every door.
+   * here, so seat limits and invite emails hold at every door. Organization delete is closed by
+   * the factory itself (./org-delete-guard.ts), not by these hooks.
    */
   readonly organization?: OrganizationPluginExtras;
   /** Social sign in providers, passed through when set (the portal builds them from env). */
@@ -293,6 +298,8 @@ export function createAuth(options: CreateAuthOptions) {
       ...(options.organization?.guardPlugins ?? []),
       // Organization metadata is never written or shown through these endpoints (./org-metadata-guard.ts).
       orgMetadataGuardPlugin(),
+      // F-120: no one deletes an organization through these endpoints (./org-delete-guard.ts).
+      orgDeleteGuardPlugin(),
       // A switched off address gets its neutral answer here, before the password policy plugin
       // and before any plugin an app adds (./sign-in-block.ts).
       ...(rawDb ? [signInBlockPlugin(rawDb)] : []),

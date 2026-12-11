@@ -41,11 +41,11 @@ A person can also leave by themselves with **Leave organization** in **Danger zo
 
 ## Delete your organization
 
-Organization owners can ask KitStak to delete the whole account.
+No one can delete an organization from inside KitStak, owners included, because it removes the data of every app at once. Organization owners can ask KitStak to close the whole account. A try from inside the apps is refused with **To close this organization, contact KitStak support. Your data is kept until then.**
 
 1. Export anything you want to keep first.
-2. Cancel your plan. An organization with a live plan cannot be deleted. The refusal says **Cancel your plan before you delete this organization.** See [Cancel or pause your plan](/docs/getting-started/cancel-or-pause).
-3. Ask for deletion through the [contact page](/contact). Write from the owner's email and name the organization.
+2. Cancel your plan. See [Cancel or pause your plan](/docs/getting-started/cancel-or-pause).
+3. Ask to close the organization through the [contact page](/contact). Write from the owner's email and name the organization.
 
 ## Your personal data
 
