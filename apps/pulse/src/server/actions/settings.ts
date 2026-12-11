@@ -73,6 +73,7 @@ const settingsSchema = z
     wmsContractPrices: z.boolean(),
     crmSuggestJobs: z.boolean(),
     projectsTimeImport: z.boolean(),
+    crewAutoJobHours: z.boolean(),
   })
   .partial();
 export type UpdateSettingsActionInput = z.input<typeof settingsSchema>;

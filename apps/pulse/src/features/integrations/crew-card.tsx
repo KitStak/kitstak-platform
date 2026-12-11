@@ -1,14 +1,15 @@
 'use client';
 /**
  * The KitStak Crew card on Settings, Connected apps (docs/crew/SPEC.md 8.2). Approved Crew weeks come
- * in as paid hours with no file; a week reopened in Crew goes back out. "Bring labor classes and
- * wages from Crew" shows a preview first and saves only on the second press.
+ * in as paid hours with no file; a week reopened in Crew goes back out. "Put Crew job hours on Log
+ * work" (off by default, owners and admins) also writes approved job hours as Log work lines. "Bring
+ * labor classes and wages from Crew" shows a preview first and saves only on the second press.
  */
 import { useState } from 'react';
 import { ArrowDownToLine, ArrowUpRight, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { AppIcon } from '@kitstak/ui/app-icon';
-import { Button, toast } from '@/components/ui';
+import { Button, Switch, toast } from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { formatMoney } from '@/lib/format';
 import { RelativeTime } from '@/components/pulse/local-time';
@@ -18,7 +19,10 @@ import {
   previewCrewWagesAction,
   syncCrewNowAction,
 } from '@/server/actions/integrations';
+import { updateSettingsAction } from '@/server/actions/settings';
 import type { CrewConnectionDTO, CrewWagesPreviewDTO } from '@/server/domain';
+
+const AUTO_JOB_HOURS_LABEL = 'Put Crew job hours on Log work';
 
 const OUTCOME_WORDS: Readonly<Record<CrewWagesPreviewDTO['rows'][number]['outcome'], string>> = {
   add: 'Adds a rate dated today',
@@ -31,10 +35,13 @@ export function CrewCard({
   initial,
   canManage,
   canManageRates,
+  canChangeSettings,
 }: {
   readonly initial: CrewConnectionDTO;
   readonly canManage: boolean;
   readonly canManageRates: boolean;
+  /** Owners and admins: the same right as every other workspace setting. */
+  readonly canChangeSettings: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
@@ -42,6 +49,25 @@ export function CrewCard({
   const sync = useServerAction(syncCrewNowAction, { errorTitle: "Couldn't sync with Crew" });
   const look = useServerAction(previewCrewWagesAction, { errorTitle: "Couldn't read Crew" });
   const bring = useServerAction(bringCrewWagesAction, { errorTitle: "Couldn't bring the wages" });
+  const [savingAuto, setSavingAuto] = useState(false);
+
+  const setAutoJobHours = async (value: boolean) => {
+    setSavingAuto(true);
+    // Show the new position at once. Put it back if the save fails.
+    setData((current) => ({ ...current, autoJobHours: value }));
+    try {
+      const result = await updateSettingsAction({ crewAutoJobHours: value });
+      if (!result.ok) {
+        setData((current) => ({ ...current, autoJobHours: !value }));
+        toast.error("Couldn't save your change", result.error.message);
+        return;
+      }
+      toast.success(`${AUTO_JOB_HOURS_LABEL}: ${value ? 'on' : 'off'}`);
+      router.refresh();
+    } finally {
+      setSavingAuto(false);
+    }
+  };
 
   const runSync = async () => {
     const result = await sync.run({});
@@ -121,6 +147,36 @@ export function CrewCard({
               Open Crew <ArrowUpRight aria-hidden className="size-3.5" />
             </a>
           </div>
+        </div>
+
+        <div
+          className="flex items-start gap-3 border-t border-border-subtle pt-4"
+          data-testid="crew-auto-job-hours"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+            <p className="font-semibold text-fg">{AUTO_JOB_HOURS_LABEL}</p>
+            <p className="max-w-[64ch] text-fg-secondary">
+              Off: hours people clock onto a job in Crew show on Log work as a suggestion, and a supervisor
+              saves them. On: each approved Crew week also puts those hours on the job&apos;s Log work lines
+              by itself, shared out by the time each person spent on each job. Overtime is shared the same
+              way, and time not on a job stays paid time not on any job.
+            </p>
+            <p className="max-w-[64ch] text-fg-muted">
+              A line someone saved by hand is never changed or added to. Turning it off stops new lines and
+              keeps the ones already there. Weeks approved before you turn it on are not filled in.
+              {data.autoJobHours || data.liveJobLines > 0
+                ? ` ${data.liveJobLines} ${data.liveJobLines === 1 ? 'Log work line comes' : 'Log work lines come'} from Crew now.`
+                : null}
+            </p>
+          </div>
+          <Switch
+            size="sm"
+            checked={data.autoJobHours}
+            disabled={!canChangeSettings || savingAuto}
+            onCheckedChange={(value) => void setAutoJobHours(value)}
+            aria-label={AUTO_JOB_HOURS_LABEL}
+            data-testid="switch-crewAutoJobHours"
+          />
         </div>
 
         {canManageRates ? (

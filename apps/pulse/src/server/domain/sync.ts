@@ -199,9 +199,10 @@ async function updatePulledEntry(
 ): Promise<void> {
   await inTx(async (tx) => {
     await assertOpen(tx, ctx.orgId, [row.work_date]);
-    const meta = patch.adoptedFrom
-      ? { ...(row.meta ?? {}), adopted_from: patch.adoptedFrom }
-      : (row.meta ?? {});
+    // Only the keys this write means to set, merged into the meta the row has now: the row was read
+    // before this transaction, and another writer (Crew job labor, a person's locked fields) may
+    // have changed its meta since.
+    const metaPatch = patch.adoptedFrom ? { adopted_from: patch.adoptedFrom } : {};
     await tx.execute(
       sql`UPDATE pulse.production_entries
              SET units_good = COALESCE(${patch.unitsGood ?? null}::numeric, units_good),
@@ -209,7 +210,7 @@ async function updatePulledEntry(
                  headcount = COALESCE(${patch.headcount ?? null}::numeric, headcount),
                  hours_confirmed = CASE WHEN ${patch.hours ?? null}::numeric IS NOT NULL THEN true ELSE hours_confirmed END,
                  source_ref = COALESCE(${patch.sourceRef ?? null}, source_ref),
-                 meta = ${JSON.stringify(meta)}::jsonb, version = version + 1, updated_by = ${ctx.userId}, updated_at = now()
+                 meta = COALESCE(meta, '{}'::jsonb) || ${JSON.stringify(metaPatch)}::jsonb, version = version + 1, updated_by = ${ctx.userId}, updated_at = now()
            WHERE id = ${row.id} AND org_id = ${ctx.orgId}`,
     );
     await logActivity(tx, ctx, {

@@ -58,7 +58,7 @@ import {
 import { toDayReviewDTO } from './reviews';
 import { listIndirect, listPaidHours } from './time';
 import { loadSettings } from './settings';
-import { crewJobSuggestions } from './sync-crew';
+import { crewJobSuggestions, holdsCrewJobLabor } from './sync-crew';
 import {
   buildLineReadOnly,
   isBuildRef,
@@ -1071,11 +1071,14 @@ async function removeEntries(
       .update(productionEntries)
       .set({
         deletedAt: restore ? null : new Date(),
+        // A line Crew job hours took out and a person brings back is theirs to delete again for good
+        // (sync-crew.ts brings back only lines it marks `crew_job.removed`).
+        ...(restore ? { meta: sql`${productionEntries.meta} #- '{crew_job,removed}'` } : {}),
         version: sql`version + 1`,
         updatedBy: ctx.userId,
         updatedAt: new Date(),
       })
-      .where(inArray(productionEntries.id, targetIds));
+      .where(and(eq(productionEntries.orgId, ctx.orgId), inArray(productionEntries.id, targetIds)));
     await logActivity(
       tx,
       ctx,
@@ -1368,6 +1371,24 @@ export const getLogGrid = scoped(async function getLogGrid(
     date > today ? Promise.resolve([]) : crewJobSuggestions(ctx, { siteId: site.id, date }).catch(() => []),
   ]);
   const shownJobs = new Set(gridRows.map((row) => row.jobId));
+  // A job whose day still holds Crew job labor the sync wrote (its own line, or a warehouse line it
+  // filled in) gets no "Use these hours" chip: saving the chip as well would count the hours twice.
+  // Once that labor is back to 0 (the Crew week was reopened) the chip shows again (docs/crew/SPEC.md 8.2).
+  const crewWritten = new Set(
+    entries
+      .filter((item) =>
+        holdsCrewJobLabor({
+          source: item.row.source,
+          sourceRef: item.row.sourceRef,
+          hours: item.row.hours,
+          overtimeHours: item.row.overtimeHours,
+          setupHours: item.row.setupHours,
+          headcount: item.row.headcount,
+          meta: item.row.meta,
+        }),
+      )
+      .map((item) => item.row.jobId),
+  );
   const monthClosed = closed.has(monthStart(date));
   // A day after today is read only for everyone: work that was done cannot be dated ahead.
   const lockedReason = monthClosed
@@ -1396,7 +1417,7 @@ export const getLogGrid = scoped(async function getLogGrid(
       paidHours: sum(paid.map((item) => item.paidHours)),
     },
     crewHours: crewHours
-      .filter((item) => shownJobs.has(item.pulseJobId))
+      .filter((item) => shownJobs.has(item.pulseJobId) && !crewWritten.has(item.pulseJobId))
       .map((item) => ({
         jobId: item.pulseJobId,
         laborClassId: item.pulseLaborClassId,

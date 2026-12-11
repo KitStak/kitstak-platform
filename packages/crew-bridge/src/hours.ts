@@ -63,7 +63,8 @@ interface ApprovedRow {
  * Approved hours per person and work day in `[from, to]` (at most 120 days), plus the approval state
  * of every site week that touches the range. A week that was reopened has no rows and shows in `weeks`
  * as `reopened`, so a reader can take its rows out. `updatedSince` keeps only weeks approved since then
- * (the `weeks` list always covers the whole range). Sample people are left out.
+ * (the `weeks` list always covers the whole range). Sample people are left out. Each row also carries
+ * the day's paid segment minutes, in all and per Pulse job, so a reader can share the hours out over jobs.
  */
 export async function listApprovedHours(
   db: BridgeExecutor,
@@ -119,10 +120,39 @@ export async function listApprovedHours(
            where a.org_id = ${orgId} and a.week_start between ${addDaysIso(from, -6)}::date and ${to}::date
            order by a.week_start, s.code`,
     );
+    // Paid segment minutes per person, site, day and job (null = not on a job), for the job share of
+    // each approved day (SPEC 8.2). Segments of an approved week are frozen with its time cards.
+    const segments = (await tableExists(db, 'crew.time_segments'))
+      ? await query<{
+          person_id: string;
+          site_id: string;
+          work_date: string;
+          pulse_job_id: string | null;
+          minutes: number | string;
+        }>(
+          db,
+          sql`select seg.person_id::text as person_id, seg.site_id::text as site_id, to_char(seg.work_date, 'YYYY-MM-DD') as work_date,
+                     seg.pulse_job_id::text as pulse_job_id, sum(seg.minutes)::int as minutes
+                from crew.time_segments seg
+               where seg.org_id = ${orgId} and seg.work_date between ${from}::date and ${to}::date and seg.kind in ('work', 'paid_break')
+               group by seg.person_id, seg.site_id, seg.work_date, seg.pulse_job_id`,
+        )
+      : [];
+    const dayKey = (person: string, site: string, date: string) => `${person}|${site}|${date}`;
+    const byDay = new Map<string, { total: number; jobs: Map<string, number> }>();
+    for (const seg of segments) {
+      const minutes = Math.max(0, Number(seg.minutes) || 0);
+      const key = dayKey(seg.person_id, seg.site_id, seg.work_date);
+      const day = byDay.get(key) ?? { total: 0, jobs: new Map<string, number>() };
+      day.total += minutes;
+      if (seg.pulse_job_id) day.jobs.set(seg.pulse_job_id, (day.jobs.get(seg.pulse_job_id) ?? 0) + minutes);
+      byDay.set(key, day);
+    }
     const rows: CrewApprovedHoursRow[] = found.map((row) => {
       const regular = minutesToHours100(row.regular_minutes);
       const overtime = minutesToHours100(row.ot_minutes);
       const doubleTime = minutesToHours100(row.dt_minutes);
+      const day = byDay.get(dayKey(row.person_id, row.site_id, row.work_date));
       return {
         personId: row.person_id,
         number: row.number,
@@ -140,6 +170,11 @@ export async function listApprovedHours(
         doubleTimeHours: hours100Text(doubleTime),
         totalHours: hours100Text(regular + overtime + doubleTime),
         approvedAt: isoOf(row.approved_at),
+        segmentMinutes: day?.total ?? 0,
+        jobMinutes: [...(day?.jobs ?? new Map<string, number>())]
+          .filter(([, minutes]) => minutes > 0)
+          .map(([pulseJobId, minutes]) => ({ pulseJobId, minutes }))
+          .sort((a, b) => a.pulseJobId.localeCompare(b.pulseJobId)),
       };
     });
     const weeks: CrewWeekState[] = weekRows.map((row) => ({

@@ -251,6 +251,7 @@ export function toSettingsDTO(
     wmsContractPrices: row.wmsContractPrices,
     crmSuggestJobs: row.crmSuggestJobs,
     projectsTimeImport: row.projectsTimeImport,
+    crewAutoJobHours: row.crewAutoJobHours,
     recalcStartedAt: iso(row.recalcStartedAt),
     onboarding: row.onboarding,
     sampleLoadedAt: iso(row.sampleLoadedAt),
@@ -303,6 +304,7 @@ export interface SettingsPatch {
   wmsContractPrices?: boolean;
   crmSuggestJobs?: boolean;
   projectsTimeImport?: boolean;
+  crewAutoJobHours?: boolean;
 }
 
 /** Settings that feed stamps or rollups: changing one restamps open months and rebuilds every rollup. */
@@ -344,6 +346,8 @@ export const updateSettings = scoped(async function updateSettings(
       ...rest,
       workingDays: workingDays ? [...new Set(workingDays)].sort((a, b) => a - b) : undefined,
       unbilledAlertCents: unbilledAlertCents === undefined ? undefined : BigInt(unbilledAlertCents),
+      // Crew job hours on Log work apply from the moment the switch goes on: no earlier week is filled in.
+      crewAutoJobHoursSince: patch.crewAutoJobHours && !before.crewAutoJobHours ? new Date() : undefined,
     });
     if (Object.keys(values).length === 0) return toSettingsDTO(before, access);
     const [after] = await tx.update(settings).set(values).where(eq(settings.orgId, ctx.orgId)).returning();

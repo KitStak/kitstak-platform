@@ -36,6 +36,7 @@ export async function ConnectedAppsBody({ ctx }: { readonly ctx: DomainContext }
           initial={crew}
           canManage={canPulse(access.role, 'job:manage')}
           canManageRates={canPulse(access.role, 'rate:manage')}
+          canChangeSettings={canPulse(access.role, 'settings:manage')}
         />
       ) : null}
       {ledger?.state === 'connected' ? (
