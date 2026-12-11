@@ -29,8 +29,8 @@ export const PASSWORD_MAX_LENGTH = 72;
 
 /**
  * The parts of the organization plugin an app may add to (docs/billing/CONTRACTS.md section 15.1):
- * the invite email sender and the organization hooks. Billing passes its seat checks, invite email
- * and delete guard through here (`billingOrganizationOptions` in `@kitstak/billing/server`).
+ * the invite email sender and the organization hooks. Billing passes its seat checks and invite
+ * email through here (`billingOrganizationOptions` in `@kitstak/billing/server`).
  * Everything else about the plugin is shared and fixed.
  */
 export type OrganizationPluginExtras = Pick<
@@ -57,6 +57,10 @@ export const organizationPlugin = (extras?: OrganizationPluginExtras) =>
     invitationExpiresIn: 60 * 60 * 24 * 7,
     cancelPendingInvitationsOnReInvite: true,
     teams: { enabled: true, defaultTeam: { enabled: false } },
+    // F-120: no one deletes an organization through Better Auth, owners included. The delete
+    // cascades through every app with no export and no restore. `./org-delete-guard.ts` refuses
+    // first with a plain sentence; this makes the endpoint refuse by itself as well.
+    disableOrganizationDeletion: true,
     ...(extras?.sendInvitationEmail ? { sendInvitationEmail: extras.sendInvitationEmail } : {}),
     ...(extras?.organizationHooks ? { organizationHooks: extras.organizationHooks } : {}),
   });

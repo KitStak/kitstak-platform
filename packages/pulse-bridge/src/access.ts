@@ -4,11 +4,18 @@
  *   1. their explicit row in `pulse.member_roles`,
  *   2. their role in the organization's own warehouse (WMS users, matched by email),
  *   3. their organization role (members get `pulse.settings.default_member_role`).
- * `resolveAccess` is the pure half. Pulse's own resolver (apps/pulse/src/server/domain/access.ts)
- * follows the same steps, and apps/pulse/src/server/integrations/bridge-parity.test.ts proves
- * the two agree for every combination of inputs.
+ * Step 2 counts only while the organization has the warehouse app (view only is enough) and only
+ * for org owners, admins and members: a warehouse row never lifts a viewer or a guest (F-121).
+ * `resolveAccess` is the pure half. This file owns the warehouse half of the rule: Pulse's own
+ * resolver (apps/pulse/src/server/domain/access.ts) imports `pulseRoleFromWmsUser`,
+ * `WMS_ORG_ROLES` and `wmsRoleCounts` from here, the warehouse app's access is read by the one
+ * rule of `@kitstak/entitlements` in both, and apps/pulse/src/server/integrations/bridge-parity.test.ts
+ * proves the two resolvers agree for every combination of inputs.
  */
 import { sql } from 'drizzle-orm';
+import type { EntitlementsDb } from '@kitstak/entitlements';
+import { entitlementsAllowAll } from '@kitstak/entitlements/dev';
+import { getModuleAccess, type ModuleAccess } from '@kitstak/entitlements/read';
 import { queryOne, type BridgeExecutor } from './executor';
 import { PULSE_ROLES, type PulseAccess, type PulseReader, type PulseRole } from './types';
 
@@ -71,8 +78,29 @@ export function pulseRoleFromOrgRole(
 export interface AccessInputs {
   readonly explicit: { readonly role: string; readonly seesMoney: boolean } | null;
   readonly wmsRole: PulseRole | null;
+  /** The organization's access to the warehouse app (`@kitstak/entitlements`). */
+  readonly wmsAccess: ModuleAccess;
   readonly orgRole: OrgRole | null;
   readonly defaultMemberRole: PulseRole;
+}
+
+/**
+ * Org roles a warehouse row may speak for. A viewer or a guest gets no Pulse role from their org
+ * role, and a warehouse row does not raise them above it (F-121).
+ */
+export const WMS_ORG_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>(['owner', 'admin', 'member']);
+
+/**
+ * Whether step 2 decides: there is a warehouse role, the organization still has the warehouse app
+ * (full or view only, not locked), and the org role is one a warehouse row may speak for.
+ */
+export function wmsRoleCounts(input: Pick<AccessInputs, 'wmsRole' | 'wmsAccess' | 'orgRole'>): boolean {
+  return (
+    input.wmsRole !== null &&
+    input.wmsAccess !== 'locked' &&
+    input.orgRole !== null &&
+    WMS_ORG_ROLES.has(input.orgRole)
+  );
 }
 
 const atLeast = (role: PulseRole, min: PulseRole): boolean => role !== 'none' && RANK[role] >= RANK[min];
@@ -86,7 +114,7 @@ export function resolveAccess(input: AccessInputs): PulseAccess {
   if (explicitRole) {
     role = explicitRole;
     source = 'explicit';
-  } else if (input.wmsRole) {
+  } else if (input.wmsRole && wmsRoleCounts(input)) {
     role = input.wmsRole;
     source = 'wms';
   } else {
@@ -143,17 +171,40 @@ export async function resolvePulseAccess(db: BridgeExecutor, who: PulseReader): 
     if (!orgRole) return NO_ACCESS;
     const explicit = row.pulse_role ? { role: row.pulse_role, seesMoney: Boolean(row.sees_money) } : null;
     let wmsRole: PulseRole | null = null;
+    let wmsAccess: ModuleAccess = 'locked';
     if (!explicit && row.email && row.wms_schema && WMS_SCHEMA.test(row.wms_schema)) {
-      wmsRole = await wmsRoleOf(db, row.wms_schema, row.email);
+      wmsAccess = await wmsModuleAccess(db, who.orgId);
+      // The warehouse is only asked when its answer could count.
+      if (wmsAccess !== 'locked' && WMS_ORG_ROLES.has(orgRole))
+        wmsRole = await wmsRoleOf(db, row.wms_schema, row.email);
     }
     return resolveAccess({
       explicit,
       wmsRole,
+      wmsAccess,
       orgRole,
       defaultMemberRole: isPulseRole(row.default_member_role) ? row.default_member_role : 'none',
     });
   } catch {
     return NO_ACCESS;
+  }
+}
+
+/**
+ * The organization's access to the warehouse app, read exactly as Pulse reads it
+ * (`orgModuleAccess` in apps/pulse/src/server/entitlements.ts): the shared allow-all rule first,
+ * then `getModuleAccess` of `@kitstak/entitlements`, with its cache and its billing stamp check.
+ * Never throws: any error reads as locked, so the warehouse row is not trusted.
+ */
+async function wmsModuleAccess(db: BridgeExecutor, orgId: string): Promise<ModuleAccess> {
+  if (entitlementsAllowAll()) return 'full';
+  try {
+    // Every host hands the bridge its Drizzle database or a transaction of it, and both have the
+    // `select` builder `getModuleAccess` needs. The cast names what the bridge's narrow executor type
+    // leaves out; an executor without `select` throws here and reads as locked.
+    return await getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms');
+  } catch {
+    return 'locked';
   }
 }
 

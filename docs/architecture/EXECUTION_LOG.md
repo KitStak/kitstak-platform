@@ -1,0 +1,199 @@
+# Execution log
+
+**Status: Live.** What has been done and what is in progress, newest first. A session that stops mid-task writes the
+exact state and the next step here before it ends, so the next session can resume without repeating work.
+
+## Current state
+
+- **Phase:** Phase A (the brief's section 16 design deliverables, T-15 to T-21) is written and in review, next to the
+  Phase 1 fixes (T-00 to T-04, T-24) and the fixes Phase A raised (F-118 to F-126). No PR is merged. A review findings
+  round started on 2026-12-11: independent reviews of the open PRs raised findings; fixes are pushed to #230, #236,
+  #237 and #241, and more are in progress, the Phase A documents among them (#226 to #229, #231 to #233, #235).
+- **Open PRs #208 to #242, by group** (`gh pr list`, 2026-12-11; all open):
+  - Architecture baseline: [#214](https://github.com/KitStak/kitstak-platform/pull/214) (audit, target, roadmap,
+    verification). Fix list: [#215](https://github.com/KitStak/kitstak-platform/pull/215) (F-102 to F-126).
+  - Phase 1 fixes: #208 to #213 (F-102 to F-107: the first T-00 slices, T-03 stage 1, AF-33, AF-34) and #216 to #225
+    (F-108 to F-117: T-01, T-02, T-04, T-24).
+  - Phase A documents: #226 (T-15), #228 (T-16), #229 (T-17), #231 (T-18), #232 (T-19), #233 (T-20), #227 (T-21),
+    and #235, this bookkeeping (decisions, owner actions, findings, index).
+  - Fixes raised by Phase A: #230 (F-118), #234 (F-120), #236 (F-119), #237 (F-121), #238 (F-122), #239 (F-123),
+    #240 (F-124), #241 (F-125, stacked on #236), #242 (F-126).
+- **Merge order for the architecture docs:** #214, then #226, then #228, then #227, #229, #231, #232 and #233 in any
+  order, then #235 last. #235's README, ROADMAP and compliance matrix point at `INTEGRATION_MATRIX.md`,
+  `SUBSCRIPTION_LIFECYCLE.md`, `CONFIGURATION_MATRIX.md` and `PERMISSION_REGISTRY.md`, which only #229 and #231 to
+  #233 add, so its links resolve only after them. The fix PRs follow OA-01 (#215 with or before them).
+- **Next task:** the 2026-12-11 review findings round is fixed on every PR (decisions OR-81 to OR-87, ADR-016 to ADR-018). The owner reviews OR-08 to OR-87 (B-07 stays open
+  until OR-08 to OR-13 are confirmed), answers OA-06 to OA-18 and merges in the order above. Then Phase 2 starts from
+  the designs ([`ROADMAP.md`](ROADMAP.md), Next).
+- **Open blockers:** B-02 to B-06 in [`BLOCKERS.md`](BLOCKERS.md). B-07 is decided provisionally by T-15 and awaits the
+  owner (ADR-011 proposed, OR-08 to OR-13); B-05 keeps only the deal to WMS order question.
+- **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
+  `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-11: review findings round
+
+- **In progress:** independent reviews of the open PRs raised findings. Fixes are pushed to #230, #236, #237 and
+  #241. For the Phase A documents: #226 marks B-07, ADR-011 and OR-08 to OR-13 provisional and fills the validation
+  gaps; #228 and #227 are rebased on it and fixed; this PR rewrites the current state above, states the merge order,
+  lists OR-08 to OR-80 for review, sets FB-09 to PARTIALLY IMPLEMENTED (one WMS example does not cover every fallback)
+  and updates PROC-01 and PROC-04 for ADR-008. #229 and #231 to #233 are being fixed separately.
+
+## 2026-12-10: Phase A, T-16 to T-21
+
+- **Branches:** one per document, each stacked on `mike/t15-entity-registry` (T-18, T-19 and T-20 also carry the first
+  T-16 commit): `mike/t16-capability-registry`, `mike/t17-integration-matrix`, `mike/t18-subscription-lifecycle`,
+  `mike/t19-configuration-matrix`, `mike/t20-permission-registry`, `mike/t21-debt-and-readiness`. This bookkeeping is
+  on `mike/phase-a-bookkeeping`.
+- **Done:**
+  - T-16 [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), [#228](https://github.com/KitStak/kitstak-platform/pull/228):
+    the dependency graph of today with its edge table, the target dependency rules R-1 to R-8, one manifest per app
+    and the capability registry. Decisions CR-1 to CR-9 (OR-14 to OR-22); gaps G-1 to G-8. After review, a capability
+    may require any one of several apps (`portal.ask`).
+  - T-17 [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md), [#229](https://github.com/KitStak/kitstak-platform/pull/229):
+    38 cross-app flows, the events of today and the ones the brief requires, one naming rule and contract format, and
+    reliability per mechanism. Decisions D1 to D9 (OR-23 to OR-31); gaps G-1 to G-9, G-1 high. After review, CRM's
+    daily past due scan stays beside `invoice.paid.v1`.
+  - T-18 [`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md), [#231](https://github.com/KitStak/kitstak-platform/pull/231):
+    the plan and access state machine, the effects of each transition, and the standalone workflow matrix per fallback,
+    capability and flow. Decisions LC-1 to LC-9 (OR-40 to OR-48; LC-9 by the coordinator, owner delegated); owner
+    actions OA-09 to OA-14; gaps SL-1 to SL-10, SL-6 high. After review, public form submissions are recorded in view
+    only (LC-7).
+  - T-19 [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md), [#232](https://github.com/KitStak/kitstak-platform/pull/232):
+    the 64 configurations, the state space cut (729 unit vectors, 22 pairwise rows), the expected result per surface,
+    roles, scopes and negative cases, and how T-07 builds it. Decisions CM-1 to CM-11 (OR-49 to OR-59); mismatches M-1
+    to M-6, of which M-1, M-2, M-3 and M-5 repeat SL-2, SL-1 and SL-4.
+  - T-20 [`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md), [#233](https://github.com/KitStak/kitstak-platform/pull/233):
+    the seven permission models compared, every permission named `app.resource.action`, role templates, the policy
+    matrix and the role regression test plan. Decisions PR-1 to PR-12 (OR-60 to OR-71); gaps PG-1 to PG-5, PG-1 high.
+  - T-21 [`READINESS.md`](READINESS.md), [#227](https://github.com/KitStak/kitstak-platform/pull/227): the technical
+    debt register, the migration and reconciliation strategy per RC-03 step, and the production readiness scorecard
+    with go-live blockers GL-1 to GL-9. Decisions RD-1 to RD-8 (OR-32 to OR-39); proposed owner actions PA-1 to PA-6;
+    gaps NG-1 to NG-13. After review, the product backfill matches on customer as well as SKU.
+  - Each document was fact-checked, and the fixes were applied on its branch before the decisions were numbered.
+  - Bookkeeping: OR-14 to OR-71 and OA-09 to OA-18 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). PA-1 is folded into OA-08,
+    PA-2 into OA-06 and OA-07; PA-3 to PA-6 are OA-15 to OA-18 (PA-4 is the same choice as B-03). New findings AF-46 to
+    AF-90 in [`CURRENT_STATE.md`](CURRENT_STATE.md); T-16 G-1 and T-17 G-7 are one finding (AF-46), T-16 G-6 and T-20
+    PG-1 are one (AF-51), and the T-19 mismatches that repeat T-18 gaps are folded into AF-62, AF-63 and AF-65. Index
+    rows in [`README.md`](README.md). Compliance matrix: FB-01, FB-02, FB-05, FB-08 and FB-09 audited from T-18, PROC-06
+    at 16 of 16 written.
+- **Not done:** no code changed. ADR-012 to ADR-015 record the main choices of T-16, T-17, T-20 and T-18 as proposed; the other decisions have only their OR entries. The source documents
+  still call their gaps G-n, SL-n, M-n, PG-n and NG-n and their owner actions PA-n; each should name its AF and OA ids
+  when its PR is next updated. Each document's own section "Unverified" lists what is still open.
+
+## 2026-12-11: fixes raised by Phase A, continued
+
+- **Opened:** F-119 [#236](https://github.com/KitStak/kitstak-platform/pull/236) and F-121
+  [#237](https://github.com/KitStak/kitstak-platform/pull/237). F-122, background jobs and devices run only with full
+  access (AF-62 to AF-65, LC-2), [#238](https://github.com/KitStak/kitstak-platform/pull/238); F-109
+  ([#217](https://github.com/KitStak/kitstak-platform/pull/217)) raised to the same rule for CRM email. F-123, public
+  forms record answers in view only (LC-7), [#239](https://github.com/KitStak/kitstak-platform/pull/239). F-124, a
+  staff revoke sticks and past due without a start reads view only (AF-70, AF-71),
+  [#240](https://github.com/KitStak/kitstak-platform/pull/240). F-125, one WMS bill is invoiced in one place (AF-61),
+  [#241](https://github.com/KitStak/kitstak-platform/pull/241), stacked on F-119. F-126, Portal tiles show only apps the person may
+  open (AF-72), [#242](https://github.com/KitStak/kitstak-platform/pull/242). Each had an independent `/security-review`; its findings were fixed in the PR.
+- **Decisions:** OR-72 to OR-75 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
+- **Why these entries are in a Phase A PR:** OR-72 to OR-80 and the F-122 to F-126 log lines are bookkeeping, not code.
+  They sit in #235 with the Phase A decisions so the owner reviews every autonomous decision in one batch in
+  `OWNER_REVIEW.md`, as the owner asked. Each fix's code, tests and fix list entry stay in its own PR (#236 to #242,
+  #215), so the one-change-per-PR rule holds for the code.
+- **Not done:** none merged. Owner steps: the F-121, F-124 and F-125 read only audits after deploy; the Vercel preview checks
+  in each test plan.
+
+## 2026-12-10: fixes raised by Phase A
+
+- **Started:** F-118, preview and development deployments stop receiving production secrets (AF-78, OA-06, OA-07),
+  [#230](https://github.com/KitStak/kitstak-platform/pull/230). F-119, WMS bill changes reach Ledger (AF-54, with AF-55),
+  in progress. F-120, customers cannot delete an organization (AF-67, LC-9), [#234](https://github.com/KitStak/kitstak-platform/pull/234). F-121, the WMS `Owner` user
+  type and the Pulse role taken from WMS (AF-51, PR-5, PR-9), in progress.
+- **Not done:** F-119 and F-121 had no PR yet (both opened 2026-12-11); none is merged. F-118 still needs the owner's rotation and clean-up
+  (OA-06) and a preview database (OA-07) before previews work again.
+
+## 2026-12-10: T-15 entity registry
+
+- **Branch:** `mike/t15-entity-registry`, stacked on `mike/architecture-baseline`.
+- **Done:**
+  - [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md): 28 shared entities, each with owner today, target owner, permitted
+    writers, consumers, id and cross-app key, validation, lifecycle, history and gaps, every claim cited to file and
+    line; the data ownership matrix across Core and the seven apps; two to four options per RC row with a
+    recommendation; consequences for T-10, T-16, T-17 and T-21.
+  - An independent fact-check checked about 90 citations: "accept with fixes". Its corrections were applied and
+    re-checked in the code (the customer re-entry and delete FK failures, the reachable CRM signup path, the vendor
+    archive asymmetry, the existing work order link types, the Crew row guards already in Pulse). Six entities were
+    added after it: tasks, CRM project boards, payment terms, wages and labor rates, carriers, subscriptions and
+    entitlements.
+  - Decisions recorded as OR-08 to OR-13 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md) and ADR-011 in
+    [`DECISIONS.md`](DECISIONS.md). RC-03 keeps WMS reads on `wms.clients` (its hot path reasoning in `core-sync.ts`)
+    and adds a WMS extension row for every core customer; RC-06 gives CRM a thin quote with the Ledger estimate as its
+    priced extension.
+  - New findings AF-36 to AF-45 in [`CURRENT_STATE.md`](CURRENT_STATE.md); AF-02 and AF-03 extended with the Ledger
+    FK failures. B-07 decided provisionally (awaiting the owner), B-05 narrowed. Compliance matrix: ME-09 to ME-11 audited (MISSING), findings and
+    decisions noted on the ME and DOM rows, PROC-06 at 4 of 16.
+- **Review fixes (2026-12-11):** B-07, ADR-011 and OR-08 to OR-13 marked provisional; OR-08 and OR-09 name the DOM
+  rows they deviate from and what the owner must confirm; `TARGET.md` is amended only after that. The validation rules
+  for Crew people, Pulse jobs and CRM contacts were read on `origin/main` and filled in; DB-02 coverage is stated in
+  section 2.1; the P-n to AF id wording made consistent.
+- **Not done:** no code changed. Still unverified: whether the pm-bridge task checks match the Projects app's own
+  task rules; whether Pulse forecasts read payment terms; whether Ledger bills use the `carrier` vendor kind;
+  whether a Crew wage edit after the hand-off to Pulse reaches Pulse. AF-44 and AF-45 were checked only by the author.
+
+## 2026-12-10: T-01, T-02, T-04 and T-24 fixes
+
+- **Moved from Current state on 2026-12-11, as written then:** the PRs below are open (owner: "Yes then continue"). `/security-review` on #212 and #213 found no issue (one robustness fix pushed to #212). T-01 slice 1 (AF-06) is open as F-108, [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. T-01 slice 2 (AF-23) is open as F-109, [#217](https://github.com/KitStak/kitstak-platform/pull/217), `/security-review` clean. T-02 in progress: AF-24 is F-111 ([#218](https://github.com/KitStak/kitstak-platform/pull/218), `/security-review` clean); AF-25's role limit was dropped by the owner (tokens never exceed their creator's role) and its manager bug is F-112 ([#219](https://github.com/KitStak/kitstak-platform/pull/219)); AF-07 is F-110 ([#221](https://github.com/KitStak/kitstak-platform/pull/221); owner chose to give Supervisor the 5 Warehouse Clerk permissions and keep its role management; the first `/security-review` found a restriction bypass, fixed, the second was clean); AF-27 is F-113 ([#220](https://github.com/KitStak/kitstak-platform/pull/220)). New finding AF-35 (WMS `sql.raw` with session warehouse ids). AF-26 is F-114 ([#222](https://github.com/KitStak/kitstak-platform/pull/222); security review clean; a read-only pre-deploy check lists users who would lose access). Every T-02 finding now has a fix in review or an owner decision. T-04: AF-04 is F-115 ([#223](https://github.com/KitStak/kitstak-platform/pull/223)); AF-05 is by design per the Crew spec, and the owner chose a workspace setting (ADR-010), now F-116 ([#225](https://github.com/KitStak/kitstak-platform/pull/225)). T-24 (AF-32) is F-117 ([#224](https://github.com/KitStak/kitstak-platform/pull/224)).
+
+## 2026-12-10: first fixes
+
+- **Branches:** one per PR below, opened 2026-12-10 after the owner said "Yes then continue". This program's docs are
+  on `mike/architecture-baseline`.
+- **Done:** see V-001 in [`VERIFICATION.md`](VERIFICATION.md) and the evidence indexes
+  [`evidence/cross-application/T-03.md`](evidence/cross-application/T-03.md) and
+  [`evidence/platform-core/T-00.md`](evidence/platform-core/T-00.md). Owner decision ADR-009 (a deleted customer's
+  code stays reserved). New findings AF-33 and AF-34.
+- **Not done:** no merged PR or CI result yet, so no VERIFIED COMPLETE row; the compliance matrix is unchanged until
+  then. The fix list entries (F-102 to F-107) come in one separate PR, as #207 did, so the six PRs do not all edit it.
+  Not run: builds, Playwright, screenshots, the whole `deploy/dev/db-setup.sh` (not possible on Windows).
+
+**PR split.** One fix per PR, in this order. Each runs its own app checks; the two that touch tenancy get
+`/security-review` (root `CLAUDE.md`).
+
+| #   | PR                                                                                                                             | Files                                                                                                                                                                                                                               | Notes                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [#208](https://github.com/KitStak/kitstak-platform/pull/208) F-102: Embedded Postgres on Windows                               | `apps/crm/src/server/db/embedded.ts`                                                                                                                                                                                                | T-00                                                                                                                                                                                  |
+| 2   | [#209](https://github.com/KitStak/kitstak-platform/pull/209) F-103: AF-30: WMS rate card test order                            | `apps/wms/tests/unit/billing-round6/rate-card-audit.test.ts`                                                                                                                                                                        | T-00                                                                                                                                                                                  |
+| 3   | [#210](https://github.com/KitStak/kitstak-platform/pull/210) F-104: AF-34: Ledger seed on every date                           | `apps/ledger/src/server/db/seed/volume.ts`, `volume-runs.ts`, `volume-runs.test.ts`                                                                                                                                                 | Before 4                                                                                                                                                                              |
+| 4   | [#211](https://github.com/KitStak/kitstak-platform/pull/211) F-105: AF-28: dev setup seeds Crew and Ledger                     | `deploy/dev/db-setup.sh`, `lib.sh`, `app-start.sh`, `docs/billing/DEV.md`                                                                                                                                                           | Test plan: run the whole script on macOS or Linux, fresh and on an old database                                                                                                       |
+| 5   | [#212](https://github.com/KitStak/kitstak-platform/pull/212) F-106: AF-02, AF-03: shared customers never deleted (T-03)        | `apps/wms/src/server/repositories/core-sync.ts`, `clients.ts`, `apps/wms/tests/unit/catalog/core-sync.test.ts`, `apps/ledger/src/server/domain/customers.ts`, `customer-codes.db.test.ts`, `apps/portal/src/server/search-hints.ts` | `/security-review`. Test plan: the read-only pre-deploy query (in the evidence index), run on production by a person before the merge; a screenshot of the client wizard's code check |
+| 6   | [#213](https://github.com/KitStak/kitstak-platform/pull/213) F-107: AF-33: Projects links only live customers of the workspace | `apps/projects/src/server/domain/projects.ts`, `links.ts`, `customer-link.db.test.ts`                                                                                                                                               | `/security-review`                                                                                                                                                                    |
+| 7   | Architecture program docs                                                                                                      | `docs/architecture/`, `docs/README.md`                                                                                                                                                                                              | Can go first                                                                                                                                                                          |
+
+## 2026-12-10: architecture brief reconciled
+
+- **Branch:** `mike/architecture-baseline` (PR #214).
+- **Done:**
+  - Added the owner's brief as [`BRIEF.md`](BRIEF.md): text verbatim, tables and code rebuilt, the ten figures
+    transcribed (all ten were viewed). Resolved B-01 (ADR-006, replacing ADR-003).
+  - [`TARGET.md`](TARGET.md): the brief is the governing source; 85 new requirement ids (CORE-15 to CORE-18, ME, DOM,
+    CAP, EVT, DB, FB, LIFE, UX-08, UX-09, MAINT-09, MAINT-10, AZ-21 to AZ-23, CFG, PROC) and six reconciliation rows
+    (RC-01 to RC-06) where the brief's ownership differs from the code.
+  - Recorded the brief's section 16 restriction as ADR-007 and blocker B-08; added B-07 for the RC decisions.
+  - [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md): 85 rows added, totals recounted from the table (182 rows).
+  - [`ROADMAP.md`](ROADMAP.md): Phase A for the section 16 deliverables (T-15 to T-21); new code tasks T-22 to T-26.
+  - New finding AF-32 (invoices keep no address snapshot), checked in the Ledger schema. Also checked for the new rows:
+    no boundary lint rules exist; `core` has no contacts, employees, facilities or addresses; WMS owns `work_orders`;
+    Pulse owns `jobs` and `time_punches`.
+- **Not done:** no code changed. New rows marked NOT REVIEWED (21 in all) still need an audit pass, mostly the FB rows
+  in T-18.
+
+## 2026-12-10: baseline audit
+
+- **Branch:** `mike/architecture-baseline` from `main` `51ca1c85`.
+- **Done:**
+  - Added the directive (`DIRECTIVE.md`) and the tracking docs in this folder.
+  - Ran the baseline checks (V-000 in [`VERIFICATION.md`](VERIFICATION.md)).
+  - Four parallel read-only audits: licensing and entitlements, identity and authorization, data, and UX with
+    boundaries and test infrastructure. Results folded into [`CURRENT_STATE.md`](CURRENT_STATE.md) and
+    [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md).
+  - Re-read the code for five findings before recording them: AF-02, AF-03, AF-04, AF-05 and AF-07 (marked
+    "checked"), and diagnosed AF-30.
+- **Not done:** no code changed; no requirement verified; no screenshots (needs T-00).
+- **Limits:** the audits sampled routes and queries rather than sweeping all of them; unchecked findings need
+  confirmation before a fix is built on them.

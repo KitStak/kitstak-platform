@@ -121,3 +121,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter=kitstak
       - name: Prettier
         run: pnpm format:check
+      # Unit tests for the deploy scripts (deploy/*.test.mjs, node:test, no install needed), such as
+      # the rule that keeps production secrets out of Vercel previews (F-118).
+      - name: Deploy script tests
+        run: node --test deploy/*.test.mjs

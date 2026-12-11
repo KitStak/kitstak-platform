@@ -28,7 +28,13 @@ import {
 } from '@/server/auth/credentials';
 import { assertCanGrant, assertCanLiftRestrictions } from '@/server/auth/grant-limit';
 import { hashPassword } from '@/server/auth/password';
-import { getPasswordPolicy, validatePassword } from '@/server/auth/password-policy';
+import {
+  DEFAULT_PASSWORD_POLICY,
+  getPasswordPolicy,
+  validatePassword,
+  type PasswordContext,
+  type PasswordPolicy,
+} from '@/server/auth/password-policy';
 import type { Restriction } from '@/server/auth/permissions';
 import { hasWarehouse } from '@/server/auth/scope';
 import {
@@ -44,6 +50,7 @@ import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
 import { mayResendInvite } from '@/server/repositories/users-org-invite';
+import { assertMayChangeUserType } from '@/server/auth/user-type-guard';
 import {
   PENDING_BILLING_INVITE_MESSAGE,
   PENDING_INVITE_MESSAGE,
@@ -492,6 +499,8 @@ export async function createUser(
   input: UserSave,
 ): Promise<{ id: string; name: string; email: string }> {
   await assertEmailFree(tx, input.email);
+  // F-121: only the account owner may make someone an owner.
+  await assertMayChangeUserType(tx, auth, { targetId: null, previous: null, next: input.userType });
   await assertPasswordPolicy(tx, input.password, input.email);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
@@ -601,6 +610,8 @@ export async function updateUser(
 ): Promise<UpdateUserResult> {
   const before = await loadUser(tx, id);
   assertVersion(before.version, input.version);
+  // F-121: nobody changes their own type, and only the account owner sets or removes Owner.
+  await assertMayChangeUserType(tx, auth, { targetId: id, previous: before.userType, next: input.userType });
   await assertEmailFree(tx, input.email, id);
   if (input.password) await assertPasswordPolicy(tx, input.password, input.email);
   // A KitStak account shared with another org keeps its own password and email.
@@ -765,15 +776,37 @@ export async function setUsersActive(
   });
 }
 
-const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+const TEMP_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const TEMP_LOWER = 'abcdefghijkmnpqrstuvwxyz';
+const TEMP_DIGITS = '23456789';
+const TEMP_SYMBOLS = '!#$%*?@';
+const TEMP_ALPHABET = `${TEMP_UPPER}${TEMP_LOWER}${TEMP_DIGITS}`;
+/** Draws before giving up. A draw fails only when the random part spells the email name (rare). */
+const TEMP_DRAWS = 50;
 
-/** 14 chars with upper, lower, digit and symbol — always passes the policy. */
-export function generateTemporaryPassword(length = 14): string {
+function drawTemporaryPassword(length: number): string {
   const bytes = randomBytes(length);
-  const body = Array.from(bytes, (b) => TEMP_ALPHABET[b % TEMP_ALPHABET.length])
-    .join('')
-    .slice(0, Math.max(10, length) - 4);
-  return `${body}Ka7!`;
+  const pick = (set: string, i: number): string => set.charAt(bytes.readUInt8(i) % set.length);
+  const body = Array.from({ length: length - 4 }, (_, i) => pick(TEMP_ALPHABET, i)).join('');
+  // One of each kind the policy can ask for, drawn too, so no fixed piece can match an email name.
+  return `${body}${pick(TEMP_UPPER, length - 4)}${pick(TEMP_LOWER, length - 3)}${pick(TEMP_DIGITS, length - 2)}${pick(TEMP_SYMBOLS, length - 1)}`;
+}
+
+/**
+ * A one time password with upper, lower, digit and symbol that passes `validatePassword` for this
+ * person: 14 characters, or the policy's minimum when that is longer. The random part can spell the
+ * email name ("sam" in sam@example.com) or read as easy to guess, so a draw the policy refuses is
+ * drawn again.
+ */
+export function generateTemporaryPassword(
+  context: PasswordContext = {},
+  policy: PasswordPolicy = DEFAULT_PASSWORD_POLICY,
+): string {
+  const length = Math.max(14, policy.minLength);
+  for (let draw = 1; ; draw += 1) {
+    const candidate = drawTemporaryPassword(length);
+    if (draw >= TEMP_DRAWS || validatePassword(candidate, policy, context).length === 0) return candidate;
+  }
 }
 
 /**
@@ -800,7 +833,7 @@ export async function resetUserPassword(
       `${row.name} is inactive. Activate the user first, then reset their password.`,
     );
   await assertAdminMaySetPassword(tx, id, 'reset its password');
-  const temporaryPassword = generateTemporaryPassword();
+  const temporaryPassword = generateTemporaryPassword({ email: row.email }, await getPasswordPolicy(tx));
   await setCredentialPassword(tx, id, temporaryPassword, { passwordChangedAt: null });
   await tx
     .update(u)

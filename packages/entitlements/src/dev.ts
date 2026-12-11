@@ -21,3 +21,14 @@ export function isDevAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim().toLowerCase() ?? '';
   return TRUTHY.has(value);
 }
+
+/**
+ * Whether entitlement checks let everything through, by the rule every app gates with: a set
+ * `ENTITLEMENTS_DEV_ALLOW_ALL` wins (`1` or `true` lets everything through, any other value does
+ * not); left unset, everything outside production is let through and production reads
+ * `core.entitlements`. One copy, so an app and the bridges that answer for it never disagree.
+ */
+export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim()) return isDevAllowAll(env);
+  return env.NODE_ENV !== 'production';
+}

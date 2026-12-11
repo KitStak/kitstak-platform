@@ -2008,9 +2008,11 @@ CRM, WMS, Projects, Pulse (apps lane). It returns:
 - `organizationHooks.beforeCreateInvitation`, `beforeAddMember`, `beforeAcceptInvitation`,
   `beforeUpdateMemberRole`: call `checkSeatAvailable`. On a miss throw Better Auth `APIError('FORBIDDEN',
 { code: 'SEAT_LIMIT_REACHED', message })`. Skipped when `allowAll()` is true and the org has no paid plan.
-- `organizationHooks.beforeDeleteOrganization`: throws `APIError('FORBIDDEN', { code: 'PLAN_ACTIVE',
-message: 'Cancel your plan before you delete this organization.' })` when the org has a subscription that is
-  not `canceled`.
+- No `beforeDeleteOrganization` hook. Deleting an organization is closed for everyone, owners included, by
+  `@kitstak/auth` itself (F-120): `createAuth` mounts `orgDeleteGuardPlugin`, which answers
+  `/organization/delete` and `auth.api.deleteOrganization` with `APIError('FORBIDDEN', { code:
+'ORGANIZATION_DELETE_CLOSED', message: 'To close this organization, contact KitStak support. Your data is
+kept until then.' })`, and the shared organization plugin sets `disableOrganizationDeletion: true`.
 
 ### 15.3 Portal `auth.ts` (signup lane)
 
