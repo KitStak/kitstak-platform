@@ -594,12 +594,12 @@ Notes:
 
 ### 6.1 Decisions
 
-Each choice below is **Decided 2026-12-10 under autonomous execution, pending owner review (OR-?)**. The rules applied:
+Each choice below is **Decided 2026-12-10 under autonomous execution, pending owner review (OR-14 to OR-22)**. The rules applied:
 serve the brief's intent, least risk to working software, incremental adoption over rewrites, no change to what a
 customer sees until a task proves it.
 
 **CR-1: where the registry and manifests live.** Decided 2026-12-10 under autonomous execution, pending owner review
-(OR-?).
+(OR-14).
 
 - Options: (a) inside `@kitstak/entitlements`; (b) a new package `@kitstak/capabilities` at `packages/capabilities`;
   (c) database tables in `core`; (d) the brief's nested `packages/platform/capabilities`, which needs a new workspace
@@ -611,13 +611,13 @@ customer sees until a task proves it.
   matrix entry that filters `./packages/*` (`.github/workflows/ci.yml:47`) must cover it. Org configuration (layer 2)
   is data per org and goes in `core` tables later (T-09), not here.
 
-**CR-2: manifest format.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-2: manifest format.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-15).
 
 - Options: (a) TypeScript objects checked by a type; (b) JSON files with a JSON schema; (c) YAML.
 - **Recommended: (a)**, with the `AppManifest` and `CapabilityDef` types of section 4.1 and unit tests for consistency.
   A script can print the registry as a table for docs; JSON adds a parse step and loses the compile-time guards.
 
-**CR-3: capability naming.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-3: capability naming.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-16).
 
 - Options: (a) domain first as in the brief's `inventory.manage`; (b) host app first, `<host>.<provider or feature>.<qualifier>`;
   (c) provider first.
@@ -634,7 +634,7 @@ customer sees until a task proves it.
 'ledger.invoices.create' }`. Permission names come from T-20.
 
 **CR-4: a cross-app capability when a required app is view only.** Decided 2026-12-10 under autonomous execution,
-pending owner review (OR-?).
+pending owner review (OR-17).
 
 - Options: (a) full access on every required app (what CRM, WMS, Projects, Pulse, Crew and Ledger do today, AF-18);
   (b) any access that is not locked (what Portal does, `apps/portal/src/server/entitlements.ts:88`); (c) by mode: a
@@ -651,7 +651,7 @@ pending owner review (OR-?).
   (`apps/pulse/src/server/integrations/crew.ts:33`, `apps/pulse/src/server/entitlements.ts:58`,
   `packages/entitlements/src/read.ts:208`).
 
-**CR-5: "installed" as well as "entitled".** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-5: "installed" as well as "entitled".** Decided 2026-12-10 under autonomous execution, pending owner review (OR-18).
 
 - Options: (a) keep each consumer probing the tables it likes (G-3); (b) each provider's bridge exports one readiness
   probe, named in its manifest, that the resolver calls and caches; (c) drop probes and trust migration order; (d)
@@ -669,14 +669,14 @@ pending owner review (OR-?).
   when T-18 records activation dates; the probe stays the source of truth.
 
 **CR-6: hard and optional dependencies in a manifest.** Decided 2026-12-10 under autonomous execution, pending owner
-review (OR-?).
+review (OR-19).
 
 - Options: (a) allow an app to list another licensed app as a hard requirement; (b) hard requirements are Core
   capabilities only; every sibling is optional through `enhancesWith`.
 - **Recommended: (b).** It is MOD-04 and the brief's "independent functionality". A registry test fails when any
   manifest lists a licensed app in `requires`.
 
-**CR-7: how the registry is adopted.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-7: how the registry is adopted.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-20).
 
 - Options: (a) one change that replaces every module flag and probe; (b) incremental: first the registry as data with a
   characterization test that compares it to today's checks for all 64 configurations; then a `can(capability)` helper
@@ -684,7 +684,7 @@ review (OR-?).
 - **Recommended: (b).** Each step is small and reversible, and today's behavior is pinned first (PROC-02). The first
   consumer is T-05's sibling rule.
 
-**CR-8: Portal reads.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-8: Portal reads.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-21).
 
 - Options: (a) Portal keeps direct reads as a privileged shell; (b) Portal reads only through bridges: each bridge
   exports its search, setup signals and summaries, and Portal composes them.
@@ -693,7 +693,7 @@ review (OR-?).
   (`apps/portal/src/server/search/sources/crew.ts:9`, `apps/portal/src/server/onboarding.ts:11`). It waits for the CRM
   and WMS bridges (T-10).
 
-**CR-9: one list of apps.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CR-9: one list of apps.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-22).
 
 - Options: (a) keep the lists of section 2.4 in step by hand; (b) `MODULES` stays the one list, manifests are keyed by
   it, and other lists derive from it or are checked against it in a test.
