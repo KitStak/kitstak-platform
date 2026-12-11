@@ -7,19 +7,20 @@ Baseline: 2026-12-10, `main` `51ca1c85`, by code audit. No row is VERIFIED COMPL
 COMPLETE only through the completion gate, with its evidence listed in [`VERIFICATION.md`](VERIFICATION.md).
 
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
+The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
 **Totals (2026-12-11, 182 rows, after T-16 to T-21 and the review of #235):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 92 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
-| Id     | Status                | Evidence and note                                                                             | Findings                   | Tasks |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----- |
-| MOD-01 | PARTIALLY IMPLEMENTED | Combinations tested only for pricing, cart and setup (`packages/billing/src/handoff.test.ts`) | AF-01                      | T-07  |
-| MOD-02 | PARTIALLY IMPLEMENTED | No app imports another; standalone tests for Pulse and Ledger only, Ledger's not run in CI    | AF-28                      | T-07  |
-| MOD-03 | PARTIALLY IMPLEMENTED | Integrations turn on by entitlement plus table check, not uniformly                           | AF-18, AF-48               | T-05  |
-| MOD-04 | IMPLEMENTED           | No cross-app imports or cross-schema FKs; bridges fail soft                                   | AF-17, AF-51               | T-07  |
-| MOD-05 | INCONSISTENT          | View-only sibling hides integrations; behavior differs by app                                 | AF-18, AF-47, AF-52, AF-53 | T-05  |
-| MOD-06 | PARTIALLY IMPLEMENTED | Entitlement rows never deleted; but WMS client delete cascades through core                   | AF-03, AF-62, AF-63, AF-69 | T-03  |
+| Id     | Status                | Evidence and note                                                                                                                                            | Findings                   | Tasks |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ----- |
+| MOD-01 | PARTIALLY IMPLEMENTED | Combinations tested only for pricing, cart and setup (`packages/billing/src/handoff.test.ts`). ADR-025: Core stays available in all 64, Portal only included | AF-01                      | T-07  |
+| MOD-02 | PARTIALLY IMPLEMENTED | No app imports another; standalone tests for Pulse and Ledger only, Ledger's not run in CI                                                                   | AF-28                      | T-07  |
+| MOD-03 | PARTIALLY IMPLEMENTED | Integrations turn on by entitlement plus table check, not uniformly                                                                                          | AF-18, AF-48               | T-05  |
+| MOD-04 | IMPLEMENTED           | No cross-app imports or cross-schema FKs; bridges fail soft                                                                                                  | AF-17, AF-51               | T-07  |
+| MOD-05 | INCONSISTENT          | View-only sibling hides integrations; behavior differs by app                                                                                                | AF-18, AF-47, AF-52, AF-53 | T-05  |
+| MOD-06 | PARTIALLY IMPLEMENTED | Entitlement rows never deleted; but WMS client delete cascades through core                                                                                  | AF-03, AF-62, AF-63, AF-69 | T-03  |
 
 ## DATA
 
@@ -89,31 +90,31 @@ Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-0
 
 ## AZ
 
-| Id    | Status                | Evidence and note                                                                                                    | Findings                                 | Tasks      |
-| ----- | --------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------- |
-| AZ-01 | PARTIALLY IMPLEMENTED | RBAC in every app, seven models                                                                                      |                                          | T-08       |
-| AZ-02 | PARTIALLY IMPLEMENTED | Attribute checks ad hoc (money, wages, scope)                                                                        |                                          | T-08       |
-| AZ-03 | PARTIALLY IMPLEMENTED | Project members, board privacy, expense ownership                                                                    |                                          | T-08       |
-| AZ-04 | PARTIALLY IMPLEMENTED | Plan gates everywhere; production ungated; two crons skip it                                                         | AF-01, AF-23, AF-51, AF-57               | T-01       |
-| AZ-05 | PARTIALLY IMPLEMENTED | App specific                                                                                                         |                                          | T-08       |
-| AZ-06 | IMPLEMENTED           | Per-app role templates                                                                                               |                                          | T-08       |
-| AZ-07 | PARTIALLY IMPLEMENTED | WMS only                                                                                                             | AF-07                                    | T-08       |
-| AZ-08 | INCONSISTENT          | Union, highest or first, by app                                                                                      | AF-11, AF-51                             | T-08       |
-| AZ-09 | IMPLEMENTED           | Per-app role tables                                                                                                  | AF-51                                    | T-08       |
-| AZ-10 | IMPLEMENTED           | Action keys or rights in every app                                                                                   | AF-25, AF-75, AF-76                      |            |
-| AZ-11 | PARTIALLY IMPLEMENTED | No common record-level model                                                                                         | AF-24                                    | T-08       |
-| AZ-12 | PARTIALLY IMPLEMENTED | Four apps hide fields; CRM none                                                                                      |                                          | T-08       |
-| AZ-13 | PARTIALLY IMPLEMENTED | WMS and Crew; WMS falls back to all                                                                                  | AF-26, AF-77                             | T-08       |
-| AZ-14 | PARTIALLY IMPLEMENTED | WMS only                                                                                                             |                                          | T-08       |
-| AZ-15 | PARTIALLY IMPLEMENTED | Projects only                                                                                                        |                                          | T-08       |
-| AZ-16 | PARTIALLY IMPLEMENTED | Ledger bills, WMS counts; role editor can grant beyond own rights                                                    | AF-07                                    | T-02       |
-| AZ-17 | PARTIALLY IMPLEMENTED | Money, wages and balances hidden server side                                                                         |                                          | T-08       |
-| AZ-18 | INCONSISTENT          | Three isolation mechanisms; Pulse RLS opt-in                                                                         | AF-08, AF-24, AF-78                      | T-06       |
-| AZ-19 | INCONSISTENT          | API and service layers enforced; DB layer only Crew and Ledger                                                       | AF-08, AF-27                             | T-06       |
-| AZ-20 | PARTIALLY IMPLEMENTED | `permission` optional in CRM and WMS wrappers; WMS scope fallback                                                    | AF-26, AF-72, AF-73, AF-74, AF-75, AF-77 | T-02, T-08 |
-| AZ-21 | PARTIALLY IMPLEMENTED | WMS catalog uses `area.resource.action` (`settings.roles.create`); the other six models name permissions differently |                                          | T-20       |
-| AZ-22 | PARTIALLY IMPLEMENTED | Ledger separation of duties and closed-month locks; WMS field restrictions; no common rule for sensitive permissions |                                          | T-20       |
-| AZ-23 | NOT REVIEWED          | Revocation timing not audited                                                                                        |                                          | T-20       |
+| Id    | Status                | Evidence and note                                                                                                                                                                                   | Findings                                 | Tasks      |
+| ----- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------- |
+| AZ-01 | PARTIALLY IMPLEMENTED | RBAC in every app, seven models                                                                                                                                                                     |                                          | T-08       |
+| AZ-02 | PARTIALLY IMPLEMENTED | Attribute checks ad hoc (money, wages, scope)                                                                                                                                                       |                                          | T-08       |
+| AZ-03 | PARTIALLY IMPLEMENTED | Project members, board privacy, expense ownership                                                                                                                                                   |                                          | T-08       |
+| AZ-04 | PARTIALLY IMPLEMENTED | Plan gates everywhere; production ungated; two crons skip it. ADR-026: enforcement is verified in preview and turned on apart from billing, with the owner's approval (`ENTITLEMENT_ACTIVATION.md`) | AF-01, AF-23, AF-51, AF-57               | T-01, T-27 |
+| AZ-05 | PARTIALLY IMPLEMENTED | App specific                                                                                                                                                                                        |                                          | T-08       |
+| AZ-06 | IMPLEMENTED           | Per-app role templates                                                                                                                                                                              |                                          | T-08       |
+| AZ-07 | PARTIALLY IMPLEMENTED | WMS only                                                                                                                                                                                            | AF-07                                    | T-08       |
+| AZ-08 | INCONSISTENT          | Union, highest or first, by app                                                                                                                                                                     | AF-11, AF-51                             | T-08       |
+| AZ-09 | IMPLEMENTED           | Per-app role tables                                                                                                                                                                                 | AF-51                                    | T-08       |
+| AZ-10 | IMPLEMENTED           | Action keys or rights in every app                                                                                                                                                                  | AF-25, AF-75, AF-76                      |            |
+| AZ-11 | PARTIALLY IMPLEMENTED | No common record-level model                                                                                                                                                                        | AF-24                                    | T-08       |
+| AZ-12 | PARTIALLY IMPLEMENTED | Four apps hide fields; CRM none                                                                                                                                                                     |                                          | T-08       |
+| AZ-13 | PARTIALLY IMPLEMENTED | WMS and Crew; WMS falls back to all                                                                                                                                                                 | AF-26, AF-77                             | T-08       |
+| AZ-14 | PARTIALLY IMPLEMENTED | WMS only                                                                                                                                                                                            |                                          | T-08       |
+| AZ-15 | PARTIALLY IMPLEMENTED | Projects only                                                                                                                                                                                       |                                          | T-08       |
+| AZ-16 | PARTIALLY IMPLEMENTED | Ledger bills, WMS counts; role editor can grant beyond own rights                                                                                                                                   | AF-07                                    | T-02       |
+| AZ-17 | PARTIALLY IMPLEMENTED | Money, wages and balances hidden server side                                                                                                                                                        |                                          | T-08       |
+| AZ-18 | INCONSISTENT          | Three isolation mechanisms; Pulse RLS opt-in                                                                                                                                                        | AF-08, AF-24, AF-78                      | T-06       |
+| AZ-19 | INCONSISTENT          | API and service layers enforced; DB layer only Crew and Ledger                                                                                                                                      | AF-08, AF-27                             | T-06       |
+| AZ-20 | PARTIALLY IMPLEMENTED | `permission` optional in CRM and WMS wrappers; WMS scope fallback                                                                                                                                   | AF-26, AF-72, AF-73, AF-74, AF-75, AF-77 | T-02, T-08 |
+| AZ-21 | PARTIALLY IMPLEMENTED | WMS catalog uses `area.resource.action` (`settings.roles.create`); the other six models name permissions differently                                                                                |                                          | T-20       |
+| AZ-22 | PARTIALLY IMPLEMENTED | Ledger separation of duties and closed-month locks; WMS field restrictions; no common rule for sensitive permissions                                                                                |                                          | T-20       |
+| AZ-23 | NOT REVIEWED          | Revocation timing not audited                                                                                                                                                                       |                                          | T-20       |
 
 ## UX
 
@@ -148,35 +149,35 @@ Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-0
 
 Shared master data. Owner, writers and consumers per entity are T-15.
 
-| Id    | Status                | Evidence and note                                                                                                               | Findings                   | Tasks      |
-| ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
-| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                                         | AF-40                      |            |
-| ME-02 | INCONSISTENT          | `core.customers` written by WMS (write-through) and Ledger (direct); CRM, Pulse and Ledger keep their own rows                  | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
-| ME-03 | PARTIALLY IMPLEMENTED | `core.vendors` exists; WMS tenant vendors are not linked to it                                                                  | AF-39                      | T-10       |
-| ME-04 | MISSING               | No contacts in `core`; contacts are CRM rows                                                                                    |                            | T-10       |
-| ME-05 | MISSING               | No employees in `core`; Crew `people`, `wms.users` and Pulse punch copies                                                       |                            | T-10       |
-| ME-06 | PARTIALLY IMPLEMENTED | WMS `products` mirrored to `core.items`; `pulse.items` and `ledger.items` unlinked                                              | AF-37                      | T-10       |
-| ME-07 | MISSING               | No facilities in `core`; WMS warehouses, `crew.sites`, `pulse.sites` with no link                                               | AF-43                      | T-10       |
-| ME-08 | MISSING               | No shared addresses; each app stores its own (for example Ledger `billing_address` jsonb)                                       |                            | T-10       |
-| ME-09 | MISSING               | No core unit list; free text per table with different case (`Each`, `each`) (`ENTITY_REGISTRY.md`)                              | AF-42                      | T-10       |
-| ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`) |                            | T-10       |
-| ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                     | AF-42                      | T-10       |
-| ME-12 | MISSING               | Same as CORE-16                                                                                                                 |                            | T-10       |
+| Id    | Status                | Evidence and note                                                                                                                                              | Findings                   | Tasks      |
+| ----- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                                                                        | AF-40                      |            |
+| ME-02 | INCONSISTENT          | `core.customers` written by WMS (write-through) and Ledger (direct); CRM, Pulse and Ledger keep their own rows. ADR-025: Core owns customers; T-10 starts here | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
+| ME-03 | PARTIALLY IMPLEMENTED | `core.vendors` exists; WMS tenant vendors are not linked to it                                                                                                 | AF-39                      | T-10       |
+| ME-04 | MISSING               | No contacts in `core`; contacts are CRM rows                                                                                                                   |                            | T-10       |
+| ME-05 | MISSING               | No employees in `core`; Crew `people`, `wms.users` and Pulse punch copies. ADR-025: Core owns the shared employee identity, Crew the workforce record (OR-93)  |                            | T-10       |
+| ME-06 | PARTIALLY IMPLEMENTED | WMS `products` mirrored to `core.items`; `pulse.items` and `ledger.items` unlinked                                                                             | AF-37                      | T-10       |
+| ME-07 | MISSING               | No facilities in `core`; WMS warehouses, `crew.sites`, `pulse.sites` with no link                                                                              | AF-43                      | T-10       |
+| ME-08 | MISSING               | No shared addresses; each app stores its own (for example Ledger `billing_address` jsonb)                                                                      |                            | T-10       |
+| ME-09 | MISSING               | No core unit list; free text per table with different case (`Each`, `each`) (`ENTITY_REGISTRY.md`)                                                             | AF-42                      | T-10       |
+| ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`)                                |                            | T-10       |
+| ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                                                    | AF-42                      | T-10       |
+| ME-12 | MISSING               | Same as CORE-16                                                                                                                                                |                            | T-10       |
 
 ## DOM
 
 Domain ownership and single writer.
 
-| Id     | Status                | Evidence and note                                                                                                                                                                 | Findings                          | Tasks      |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements and shipments                                                                                                                             |                                   |            |
-| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns opportunities and interactions; no CRM quote. RC-06 proposed, pending the owner: a thin CRM quote with the Ledger estimate as its priced extension (ADR-011, OR-13)      | AF-22                             | T-11       |
-| DOM-03 | INCONSISTENT          | Work orders and kit components live in WMS. RC-01 proposed, pending the owner: WMS executes, Projects plans and requests (ADR-011, OR-08)                                         |                                   | T-10, T-11 |
-| DOM-04 | INCONSISTENT          | Pulse owns jobs, job costing, its own time punches and kiosk. RC-02 proposed, pending the owner: Pulse keeps jobs and costing (ADR-011, OR-09)                                    |                                   | T-10       |
-| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping and scheduling; Pulse keeps a second timekeeping path. RC-02 proposed, pending the owner: Crew is the single writer of worked time when on (ADR-011, OR-09) | AF-04                             | T-10       |
-| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                                          |                                   |            |
-| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                                                         | AF-02, AF-03, AF-17, AF-49, AF-50 | T-03, T-10 |
-| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching                              | AF-12, AF-13                      | T-10       |
+| Id     | Status                | Evidence and note                                                                                                                                                                               | Findings                          | Tasks      |
+| ------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
+| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements, shipments and work orders. Production execution jobs (ADR-025) also live in Pulse today (`pulse.jobs`), open in OR-90                                  |                                   |            |
+| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns leads, opportunities and sales activity; no CRM commercial quote yet. ADR-025 decided: CRM quote, Ledger estimate as its priced extension when both are on (OR-95)                     | AF-22                             | T-11       |
+| DOM-03 | INCONSISTENT          | Projects owns projects, programs and planning. ADR-025 decided that WMS keeps work orders and Projects asks WMS for them (RC-01); the bridge command is not built                               |                                   | T-10, T-11 |
+| DOM-04 | INCONSISTENT          | Pulse owns metrics, reports and dashboards, and also jobs, job costing and its own punches and kiosk. ADR-025 decided; Pulse jobs are open (OR-90), punches are the standalone fallback (OR-92) |                                   | T-10       |
+| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping, scheduling and attendance; Pulse keeps a second timekeeping path while Crew is off. ADR-025 decided: Crew is the only writer of worked time when on (OR-92)              | AF-04                             | T-10       |
+| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                                                        |                                   |            |
+| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                                                                       | AF-02, AF-03, AF-17, AF-49, AF-50 | T-03, T-10 |
+| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching                                            | AF-12, AF-13                      | T-10       |
 
 ## CAP
 

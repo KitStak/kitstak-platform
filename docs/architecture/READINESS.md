@@ -20,8 +20,8 @@ touched where a migration step needs them. Update a row when a task changes what
   and PA-n a proposed owner action (section 4). RD-n is a decision made here (section 5). NG-n is a gap found here (section 6), recorded since as AF-78 to AF-90 in [`CURRENT_STATE.md`](CURRENT_STATE.md). AF-n findings are in
   [`CURRENT_STATE.md`](CURRENT_STATE.md), F-n in `docs/MASTER_FIX_LIST.md`, OR-n and OA-n in
   [`OWNER_REVIEW.md`](OWNER_REVIEW.md), RC-n and P-n in [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md).
-- **Provisional inputs:** T-15's decisions (ADR-011, proposed; OR-08 to OR-13) are provisional and await the owner
-  (B-07). This file plans against them; if the owner changes one, the parts built on it are revised. In particular
+- **Ownership inputs:** T-15's decisions (OR-08 to OR-13) were decided by the owner on 2026-12-11 (ADR-025, replacing
+  ADR-011), except Pulse jobs (OR-90, B-07). This file plans against them; if OR-90 changes a part, it is revised. In particular
   RC-03 (OR-10): master data moves to Core one entity at a time, each behind one Core write service, ids kept, in the
   order customers, vendors, products, facilities, people, then the rest.
 - **Effort:** S is one small PR; M is a few PRs in about a week; L is several weeks or a design task first.
@@ -197,7 +197,7 @@ Where this file covers each MAINT, DATA and ACC id. Status is the one in
 
 ## 3. Data migration and reconciliation strategy
 
-For the Core master data move proposed in T-15 (RC-03, OR-10, ADR-011), provisional until the owner confirms it. It plans each step; T-10 builds them. Nothing
+For the Core master data move proposed in T-15 (RC-03, OR-10), decided by the owner in ADR-025. It plans each step; T-10 builds them. Nothing
 here has run.
 
 ### 3.1 Rules every step follows
