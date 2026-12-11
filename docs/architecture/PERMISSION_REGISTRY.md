@@ -6,7 +6,8 @@ the organization, states how permissions combine with entitlement, scope, owners
 and plans the tests that prove the move to central authorization (T-08) changes nobody's access.
 
 Requirements covered (ids in [`TARGET.md`](TARGET.md)): AZ-21 in full as a design; AZ-22 and AZ-23 as rules and tests;
-CORE-10 and AZ-01 to AZ-20 as the design T-08 builds. The brief asks for this deliverable in section 16
+CORE-10 and AZ-01 to AZ-20 as the design T-08 builds, with facility scope (AZ-13), customer scope (AZ-14) and the
+database layer (AZ-19) in sections 5.4 to 5.6. The brief asks for this deliverable in section 16
 ([`BRIEF.md`](BRIEF.md) line 693) and describes it in section 18 (lines 756 to 923).
 
 ## 1. How to read it
@@ -625,6 +626,26 @@ The goal is none. These are every place where a straight mapping would change ac
 | D10 | Holders of the 80 (U) permissions                                                                               | Nothing                                                                                             | Nothing; the registry marks them so a role editor does not present them as protection                                                                                                                                                                                                                                                 | PR-11    |
 | D11 | Pulse members when the workspace default member role is `manager` (`apps/pulse/drizzle/0000_pulse_init.sql:51`) | Lose costs, revenue and money if a default may not hold H permissions (PR-8)                        | Writes today's role as an explicit assignment (D5); the PR-8 limit applies only to defaults set after the move, and orgs that use `manager` are listed for the owner                                                                                                                                                                  | PR-8     |
 | D12 | Crew members and `warehouse` people when the default is `supervisor` (`packages/crew-bridge/src/types.ts:8`)    | Lose punch edits and hours approval for the same reason                                             | Same as D11                                                                                                                                                                                                                                                                                                                           | PR-8     |
+| D13 | Platform token holders whose agent actions need an H permission today (list below)                              | Lose those actions if no H permission may be used by a token                                        | Nothing: the actions stay on the token lists exactly as today (PR-10); the registry marks each of those H permissions `token: 'actions'` with the action names, and adding one needs an owner decision                                                                                                                                | PR-8     |
+| D14 | WMS users with warehouse or client scope, Crew supervisors and leads with sites                                 | Keep app ids in their scope                                                                         | When Core facilities exist, warehouse and site ids are rewritten to the facility id they map to one to one, and client ids stay (they already equal `core.customers.id`); everyone else gets `all` for the new facility and customer kinds, so nobody gains or loses a row                                                            | PR-6     |
+
+Agent actions that need an H permission today (D13). Each is narrower than the permission: it runs as the token's
+owner, who must hold the permission, and the endpoint refuses the riskier inputs. Projects and Crew were checked the
+same way: Projects `price_card.publish` needs `projects.pricing.manage` (H,
+`apps/projects/src/server/domain/programs/price-cards.ts:768`); Crew leaves pay, private details and roles out
+(`apps/crew/src/server/agent/actions.ts:6-9`), and whether a Crew import with pay columns reaches `crew.pay.manage`
+through `imports.commit` is unverified (`apps/crew/src/server/domain/imports.ts:1102` checks it on the server).
+
+| App      | Agent actions (`apps/<app>/src/server/agent/actions.ts`)        | H permission              | Check                                                                                          | What keeps the action narrow                                                 |
+| -------- | --------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Ledger   | `invoices.create_draft`                                         | `ledger.invoices.write`   | `apps/ledger/src/server/domain/invoices.ts:63`                                                 | A draft posts nothing and reaches nobody (`actions.ts:108`)                  |
+| Ledger   | `customers.create`, `customers.update`, `customers.update_many` | `ledger.invoices.write`   | `apps/ledger/src/server/domain/customers.ts:323`, `:333`                                       | No delete or merge on the list                                               |
+| Ledger   | `vendors.create`, `vendors.update`                              | `ledger.bills.enter`      | `apps/ledger/src/server/domain/vendors.ts:306`, `:316`                                         | A temp agency vendor is refused (`actions.ts:103-104`)                       |
+| Ledger   | `imports.check`, `imports.commit`                               | `ledger.imports.run`      | `apps/ledger/src/server/domain/setup-import.ts:137`, `:236`, `:247`, `:316` (setup lists only) | Setup streams only, no opening balances or documents                         |
+| Pulse    | `labor_rates.create`, `labor_rates.update`                      | `pulse.rates.manage`      | `apps/pulse/src/server/domain/labor.ts:441`, `:462`                                            | Month close and reopen are left out (`actions.ts:6`)                         |
+| Pulse    | `costs.save`, `costs.save_many`                                 | `pulse.costs.manage`      | `apps/pulse/src/server/domain/entries.ts:449`                                                  | Guarded saves (`apps/pulse/src/server/agent/guarded.ts`)                     |
+| Pulse    | `revenue.save`, `revenue.save_many`, `jobs.set_price`           | `pulse.revenue.manage`    | `apps/pulse/src/server/domain/entries.ts:688`; `apps/pulse/src/server/domain/jobs.ts:1665`     | Guarded saves (`apps/pulse/src/server/agent/guarded.ts`)                     |
+| Projects | `price_card.publish`                                            | `projects.pricing.manage` | `apps/projects/src/server/domain/programs/price-cards.ts:768`                                  | Publishes an existing draft version; deletes are left out (`actions.ts:6-8`) |
 
 ## 5. Authorization policy matrix
 
@@ -648,23 +669,23 @@ One function in Core, `authorize(principal, permission, resource?)`, evaluates i
 
 `P` is the permission the action needs. Read means a safe method or a read permission; write means anything else.
 
-| Entitlement | Action            | Holds P                      | In scope    | Owner or relation rule | State allows | Principal                              | Result                                                                     |
-| ----------- | ----------------- | ---------------------------- | ----------- | ---------------------- | ------------ | -------------------------------------- | -------------------------------------------------------------------------- |
-| locked      | any               | any                          | any         | any                    | any          | any                                    | Deny 402 with a plan code; history export only (T-18)                      |
-| view only   | read              | yes                          | yes         | passes                 | any          | session                                | Allow, read only UI                                                        |
-| view only   | write             | any                          | any         | any                    | any          | any                                    | Deny 402 `plan.read_only`                                                  |
-| full        | any               | no                           | any         | any                    | any          | any                                    | Deny 403, audit `auth.forbidden`                                           |
-| full        | any               | yes                          | no          | any                    | any          | any                                    | Deny 404 (existence does not leak)                                         |
-| full        | any               | yes                          | yes         | fails                  | any          | any                                    | Deny 404 for a read, 403 for a write                                       |
-| full        | write             | yes                          | yes         | passes                 | no           | any                                    | Deny 409 with the rule's reason                                            |
-| full        | write             | yes, H                       | yes         | passes                 | yes          | session                                | Allow; audited; fresh session for grants of H (PR-8)                       |
-| full        | any               | yes                          | yes         | passes                 | yes          | session                                | Allow; field rules applied to the response                                 |
-| full        | any               | yes                          | yes         | passes                 | yes          | token, P in today's list for the scope | Allow as the token's owner; write logged in `core.api_token_events`        |
-| full        | any               | yes                          | yes         | any                    | any          | token, P not in today's list           | Deny 403 `token_scope`                                                     |
-| full        | delete or sharing | yes                          | yes         | any                    | any          | token                                  | Deny 403: never by token (`apps/projects/src/server/agent/actions.ts:6-8`) |
-| full        | kiosk action      | person holds it              | device site | own person             | yes          | kiosk device + PIN                     | Allow that action only                                                     |
-| full        | non kiosk action  | any                          | any         | any                    | any          | kiosk device                           | Deny 403                                                                   |
-| any         | any               | a role from another app only | any         | any                    | any          | any                                    | Does not count (PR-5)                                                      |
+| Entitlement | Action            | Holds P                      | In scope    | Owner or relation rule | State allows | Principal                              | Result                                                                                                            |
+| ----------- | ----------------- | ---------------------------- | ----------- | ---------------------- | ------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| locked      | any               | any                          | any         | any                    | any          | any                                    | Deny 402 with a plan code; history export only (T-18)                                                             |
+| view only   | read              | yes                          | yes         | passes                 | any          | session                                | Allow, read only UI                                                                                               |
+| view only   | write             | any                          | any         | any                    | any          | any                                    | Deny 402 `plan.read_only`                                                                                         |
+| full        | any               | no                           | any         | any                    | any          | any                                    | Deny 403, audit `auth.forbidden`                                                                                  |
+| full        | any               | yes                          | no          | any                    | any          | any                                    | Deny 404 (existence does not leak)                                                                                |
+| full        | any               | yes                          | yes         | fails                  | any          | any                                    | Deny 404 for a read, 403 for a write                                                                              |
+| full        | write             | yes                          | yes         | passes                 | no           | any                                    | Deny 409 with the rule's reason                                                                                   |
+| full        | write             | yes, H                       | yes         | passes                 | yes          | session                                | Allow; audited; fresh session for grants of H (PR-8)                                                              |
+| full        | any               | yes                          | yes         | passes                 | yes          | session                                | Allow; field rules applied to the response                                                                        |
+| full        | any               | yes                          | yes         | passes                 | yes          | token, P in today's list for the scope | Allow as the token's owner; write logged in `core.api_token_events`; an H permission only through the D13 actions |
+| full        | any               | yes                          | yes         | any                    | any          | token, P not in today's list           | Deny 403 `token_scope`                                                                                            |
+| full        | delete or sharing | yes                          | yes         | any                    | any          | token                                  | Deny 403: never by token (`apps/projects/src/server/agent/actions.ts:6-8`)                                        |
+| full        | kiosk action      | person holds it              | device site | own person             | yes          | kiosk device + PIN                     | Allow that action only                                                                                            |
+| full        | non kiosk action  | any                          | any         | any                    | any          | kiosk device                           | Deny 403                                                                                                          |
+| any         | any               | a role from another app only | any         | any                    | any          | any                                    | Does not count (PR-5)                                                                                             |
 
 ### 5.3 How each dimension combines
 
@@ -675,6 +696,7 @@ One function in Core, `authorize(principal, permission, resource?)`, evaluates i
   and `crew.schedule.read` to all sites.
 - **Scopes.** Warehouse and client (WMS), site and crew (Crew), project and program membership (Projects, relationship),
   board and workspace membership (CRM, relationship). The value `all` is explicit; an empty list means none (PR-6).
+  Facility and customer scope across apps are in sections 5.4 and 5.5.
 - **Ownership.** Rules on the record, not permissions: CRM private dashboards and files, Projects program owner, Ledger
   own expenses, Crew self rights.
 - **Field rules.** A grant shows a field group (`pulse.money.read`, `pulse.wages.read`, `crew.pay.read`,
@@ -689,7 +711,10 @@ One function in Core, `authorize(principal, permission, resource?)`, evaluates i
   (`apps/crm/src/server/services/platform-token-model.ts:21`), and each agent endpoint covers only its allowlisted
   actions, which leave out deletes, sharing, templates, automations, forms, imports and month close
   (`apps/projects/src/server/agent/actions.ts:1-10`). Each registry entry carries `token: 'read' | 'write' | 'never'`,
-  set from those lists; every other entry is `never`. Widening any list is a later owner decision.
+  set from those lists; every other entry is `never`. An H permission is `never` unless an agent action on today's list
+  needs it: then it is `token: 'actions'` with those action names, and only they may use it (the D13 table under
+  section 4.9). Widening any list, or adding an action that needs an H permission, is a later owner decision. A token
+  never grants, never manages roles and never changes a scope.
 - **Kiosks.** A device principal bound to one site, with a fixed list: Crew `crew.self.clock` (and identify, photo,
   state); Pulse `pulse.production.log`. The person picked on the device must hold that permission.
 - **Revocation (AZ-23).** Permissions are resolved per request from the database; nothing caches across requests
@@ -697,22 +722,77 @@ One function in Core, `authorize(principal, permission, resource?)`, evaluates i
   keeps that, and a role change also bumps the person's sessions where the app caches a session (unverified for
   every app).
 
+### 5.4 Facility scope across apps (AZ-13)
+
+Today facility scope lives in two apps with two id spaces: WMS warehouses (`apps/wms/src/server/auth/scope.ts:33`) and
+Crew sites (`packages/crew-bridge/src/access.ts:89`, `:102`). Pulse has sites and no scope. Crew and Pulse sites point at
+WMS warehouses by text id with no key (AF-43, P-8). T-15 adds the Core facility master: `core.facilities`, with WMS
+warehouses, Crew sites and Pulse sites carrying its id ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) RC-03, step 4).
+
+- **One scope kind, `facility`,** whose values are `core.facilities` ids or `all`. It sits on the role assignment, as
+  every scope does (PR-6), so a person can be WMS Clerk for MLT1 and Crew Supervisor for MLT1 and KS2.
+- **Each app maps the facility to its own rows** through the facility id on its table: WMS warehouses, Crew sites, Pulse
+  sites. A record outside the listed facilities answers 404 (step 6 of 5.1).
+- **Until Core facilities exist** the assignment stores today's app ids under the same kind (`facility` with a WMS
+  warehouse id or a Crew site id). When T-15 adds the facility id, the migration rewrites each value to its facility
+  one to one (D14); test 11 proves each person sees the same warehouses and sites before and after.
+- **Portal** sets the same facility list on several app assignments in one step; each app still checks its own.
+- **Pulse** gets the `facility` kind with `all` for everyone (no change); limiting Pulse by facility is a later owner
+  choice.
+
+### 5.5 Customer scope across apps (AZ-14)
+
+Today only WMS limits a person to customers (client scope, `apps/wms/src/server/auth/scope.ts:34`). WMS client ids
+already equal `core.customers.id` ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) line 35), so `core.customers.id` is
+the value of a `customer` scope in every app.
+
+| App      | Which records carry the customer                                                                                                                                  | Records with no customer    |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| WMS      | Client id on orders, inventory, billing (today's client scope)                                                                                                    | As today                    |
+| CRM      | Account items through `crm.customer_links` (`packages/db/src/schema/core/links.ts:12-25`); deals and contacts through their account link                          | Hidden from a scoped person |
+| Ledger   | Invoices, payments, statements and `ledger.customer_profiles`, keyed by the core customer                                                                         | Hidden from a scoped person |
+| Pulse    | Jobs through their client; `pulse.clients.core_customer_id` (`apps/pulse/src/server/db/schema/setup.ts:107`)                                                      | Hidden from a scoped person |
+| Projects | Projects with `crm_customer_id` (`apps/projects/src/server/db/schema/projects.ts:69`), resolved to the core customer through `crm.customer_links`; programs alike | Hidden from a scoped person |
+
+- Every existing assignment gets `customer: all` (D14), so nobody loses access. A scoped assignment is new and made by
+  someone who may grant it (PR-9).
+- A scoped person sees a record only when it names a listed customer; a record with no customer is hidden (default
+  deny, AZ-20). Search, exports and bridges apply the same filter (B 18.7).
+- The main users are client users (WMS user type `Client`, section 4.4) and account managers. Which apps adopt it first
+  follows T-08's order (PR-12); the CRM and Projects links depend on T-15 step 1 (one customer write service).
+
+### 5.6 Database layer (AZ-19)
+
+`authorize()` runs in the service layer. The database enforces the parts that a row can carry, so a missed check in
+code still cannot cross them. T-06 builds the first part ([`ROADMAP.md`](ROADMAP.md) T-06).
+
+| Registry part               | Database enforcement                                                                                                                                                                                                                                                                               | Owner            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Org (step 2 of 5.1)         | Every app schema: a row policy on `org_id` read from a transaction setting under a guard role, as Crew and Ledger do today (`apps/crew/src/server/db/scope.ts:169`, `apps/ledger/src/server/db/scope.ts:169`); WMS keeps per-org schemas. Pulse guard on and fail closed, RLS for CRM and Projects | T-06             |
+| Facility and customer scope | For tables with a facility or customer column, a second policy: the column is in the list `authorize()` sets for the transaction, or the setting is `all`. With no setting, no rows (default deny). WMS first (its `scopedWhere` already filters, `scope.ts:8`), then Crew sites                   | T-08, after T-06 |
+| Permissions (layer 4)       | None in the database. A row cannot tell which action is running, and 544 permissions as database grants would be a second registry to keep in step. The app's database role holds only the table rights its code needs                                                                             | T-08             |
+| Field rules                 | None in the database; field groups are removed in the service layer, where union deny rules (PR-7) apply                                                                                                                                                                                           | T-08             |
+
+A registry test lists every table that holds org data and asserts it has the org policy or lives in a per-org schema,
+and that each table with a facility or customer column has the scope policy once its app has moved (test 11).
+
 ## 6. Role regression test plan
 
 The aim: prove that T-08 changes no one's access, except the differences of section 4.9 that the owner accepted.
 
-| #   | Test                                     | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                 | Where it lives                                                                                                                                     | How it runs in CI                                                        |
-| --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 1   | Golden snapshot of effective permissions | For every app and every input today's resolvers accept (each org role string, including comma lists, `deactivated:`, `warehouse`, `billing`; each app role; each switch; WMS legacy role with and without role rows; WMS custom roles from fixtures), today's pure functions give a set of today's names. Mapped through section 3, it must equal T-08's set exactly                                                           | `packages/permissions/test/golden/<app>.json` and `golden.test.ts` (new package, PR-2)                                                             | Unit test in `pnpm exec turbo run test` (`.github/workflows/ci.yml:105`) |
-| 2   | Snapshot is made before the change       | The JSON is generated once from today's code (CRM `permissionsFor`, WMS `DEFAULT_ROLE_PERMISSIONS`, Projects `canOrg` and `canProject`, Pulse `resolveAccess` and `canPulse`, Crew `resolveRole` and `canCrew`, Ledger `resolveAccess` and `rightsFor`, `billingAccessFor`, `isTokenManager`, Better Auth `orgRoles`) and committed in its own PR before T-08 touches a check                                                  | Script `packages/permissions/scripts/snapshot.ts`                                                                                                  | Committed artifact; the test fails on any diff not in `ACCEPTED_DIFFS`   |
-| 3   | Accepted differences are explicit        | Each line of section 4.9 that changes access is an entry in `ACCEPTED_DIFFS` with its decision id; anything else fails                                                                                                                                                                                                                                                                                                         | `packages/permissions/test/accepted-diffs.ts`                                                                                                      | Unit                                                                     |
-| 4   | Route characterization                   | Per app, per seeded role (the T-00 seeded role table), a manifest of routes with the permission each needs; each route answers the same status before and after (200, 402, 403, 404)                                                                                                                                                                                                                                           | `apps/<app>/tests/authz/routes.db.test.ts` plus one manifest per app                                                                               | DB job with `DATABASE_URL`; fails under `CI=true` without a database     |
-| 5   | Negative cases                           | No role; `deactivated:`; unknown role string; `warehouse` in CRM, Projects, Pulse, Ledger; `billing` only in every app; another org's ids (404); out of scope warehouse, client, site, project (404); view only write (402); locked (402); token without the scope; token of a removed member; kiosk token on a non kiosk route                                                                                                | `apps/<app>/tests/authz/negative.db.test.ts`                                                                                                       | DB job                                                                   |
-| 6   | Escalation                               | F-110: a role editor or user editor cannot grant a permission or lift a restriction they do not hold; CRM rank rule; only an owner makes an owner in Pulse, Crew, Ledger; a WMS role does not raise Pulse (PG-1); a token never exceeds its owner; a default member role set after the move cannot hold an H permission (PR-8); your own role gains only what you hold (F-110); nobody changes their own WMS user type (F-121) | `apps/wms/tests/unit/admin-settings/f110-grant-limit.test.ts` (in F-110), then `packages/permissions/test/escalation.test.ts` and per app DB tests | Unit and DB jobs                                                         |
-| 7   | Revocation                               | Remove a role, then the next request is refused; revoke a token, then the next call is refused; deactivate a member, then every app refuses                                                                                                                                                                                                                                                                                    | `apps/<app>/tests/authz/revocation.db.test.ts`                                                                                                     | DB job                                                                   |
-| 8   | Registry consistency                     | Every id has a description, risk, capability and token level; ids match `app.resource.action`; no id equals a capability id (CR-3); all 380 WMS keys are mapped; every permission string used in a server check is in the registry (a source scan, the way PG-3 was found); (U) entries are exactly the unchecked ones                                                                                                         | `packages/permissions/test/registry.test.ts`                                                                                                       | Unit                                                                     |
-| 9   | Field rules                              | For each field group, a role without it gets null and the hidden flag in the API, the export and Portal search                                                                                                                                                                                                                                                                                                                 | `apps/<app>/tests/authz/fields.db.test.ts`                                                                                                         | DB job                                                                   |
-| 10  | Union properties                         | Adding a role never removes a permission; a field deny on any role hides the field; scopes stay with their grant. Property based where a generator is available (no property testing library found in the repo, unverified)                                                                                                                                                                                                    | `packages/permissions/test/union.test.ts`                                                                                                          | Unit                                                                     |
+| #   | Test                                     | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Where it lives                                                                                                                                     | How it runs in CI                                                        |
+| --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 1   | Golden snapshot of effective permissions | For every app and every input today's resolvers accept (each org role string, including comma lists, `deactivated:`, `warehouse`, `billing`; each app role; each switch; WMS legacy role with and without role rows; WMS custom roles from fixtures), today's pure functions give a set of today's names. Mapped through section 3, it must equal T-08's set exactly                                                                                                                                                                                                                                   | `packages/permissions/test/golden/<app>.json` and `golden.test.ts` (new package, PR-2)                                                             | Unit test in `pnpm exec turbo run test` (`.github/workflows/ci.yml:105`) |
+| 2   | Snapshot is made before the change       | The JSON is generated once from today's code (CRM `permissionsFor`, WMS `DEFAULT_ROLE_PERMISSIONS`, Projects `canOrg` and `canProject`, Pulse `resolveAccess` and `canPulse`, Crew `resolveRole` and `canCrew`, Ledger `resolveAccess` and `rightsFor`, `billingAccessFor`, `isTokenManager`, Better Auth `orgRoles`) and committed in its own PR before T-08 touches a check                                                                                                                                                                                                                          | Script `packages/permissions/scripts/snapshot.ts`                                                                                                  | Committed artifact; the test fails on any diff not in `ACCEPTED_DIFFS`   |
+| 3   | Accepted differences are explicit        | Each line of section 4.9 that changes access is an entry in `ACCEPTED_DIFFS` with its decision id; anything else fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `packages/permissions/test/accepted-diffs.ts`                                                                                                      | Unit                                                                     |
+| 4   | Route characterization                   | Per app, per seeded role (the T-00 seeded role table), a manifest of routes with the permission each needs; each route answers the same status before and after (200, 402, 403, 404)                                                                                                                                                                                                                                                                                                                                                                                                                   | `apps/<app>/tests/authz/routes.db.test.ts` plus one manifest per app                                                                               | DB job with `DATABASE_URL`; fails under `CI=true` without a database     |
+| 5   | Negative cases                           | No role; `deactivated:`; unknown role string; `warehouse` in CRM, Projects, Pulse, Ledger; `billing` only in every app; another org's ids (404); out of scope warehouse, client, site, project (404); view only write (402); locked (402); token without the scope; token of a removed member; kiosk token on a non kiosk route                                                                                                                                                                                                                                                                        | `apps/<app>/tests/authz/negative.db.test.ts`                                                                                                       | DB job                                                                   |
+| 6   | Escalation                               | F-110: a role editor or user editor cannot grant a permission or lift a restriction they do not hold; CRM rank rule; only an owner makes an owner in Pulse, Crew, Ledger; a WMS role does not raise Pulse (PG-1); a token never exceeds its owner; a default member role set after the move cannot hold an H permission (PR-8); your own role gains only what you hold (F-110); nobody changes their own WMS user type (F-121); a token reaches an H permission only through the D13 actions, and the registry's `token: 'actions'` lists equal the frozen agent lists (`actions.test.ts` in each app) | `apps/wms/tests/unit/admin-settings/f110-grant-limit.test.ts` (in F-110), then `packages/permissions/test/escalation.test.ts` and per app DB tests | Unit and DB jobs                                                         |
+| 7   | Revocation                               | Remove a role, then the next request is refused; revoke a token, then the next call is refused; deactivate a member, then every app refuses                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `apps/<app>/tests/authz/revocation.db.test.ts`                                                                                                     | DB job                                                                   |
+| 8   | Registry consistency                     | Every id has a description, risk, capability and token level; ids match `app.resource.action`; no id equals a capability id (CR-3); all 380 WMS keys are mapped; every permission string used in a server check is in the registry (a source scan, the way PG-3 was found); (U) entries are exactly the unchecked ones                                                                                                                                                                                                                                                                                 | `packages/permissions/test/registry.test.ts`                                                                                                       | Unit                                                                     |
+| 9   | Field rules                              | For each field group, a role without it gets null and the hidden flag in the API, the export and Portal search                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `apps/<app>/tests/authz/fields.db.test.ts`                                                                                                         | DB job                                                                   |
+| 10  | Union properties                         | Adding a role never removes a permission; a field deny on any role hides the field; scopes stay with their grant. Property based where a generator is available (no property testing library found in the repo, unverified)                                                                                                                                                                                                                                                                                                                                                                            | `packages/permissions/test/union.test.ts`                                                                                                          | Unit                                                                     |
+| 11  | Scope and database policies              | After the facility rewrite (D14), each person sees the same WMS warehouses and Crew sites as before; a `customer` scope hides records of other customers and records with none, in the API, export and search; every table with org data has an org policy or a per-org schema; a scoped table returns no rows when the transaction sets no scope                                                                                                                                                                                                                                                      | `packages/permissions/test/scope-parity.test.ts`; `apps/<app>/tests/authz/rls.db.test.ts`                                                          | Unit and DB jobs                                                         |
 
 Existing tests that stay and feed test 1: `apps/crm/src/server/rbac/permissions.test.ts`,
 `apps/wms/tests/unit/foundation-f3/permissions.test.ts` and `scope.test.ts`, `apps/projects/src/lib/permissions.test.ts`,
@@ -771,7 +851,8 @@ the brief, least risk to working software, no change to what a person can do unt
 - Options: (a) keep each app's meaning of empty; (b) scopes live on the role assignment; `all` is an explicit value;
   an empty list means none.
 - **Recommended: (b).** Default deny (AZ-20) and one meaning everywhere. Crew `null` becomes explicit `all` (D6); WMS
-  follows F-114 (D7).
+  follows F-114 (D7). Scope kinds are shared across apps where the thing is shared: `facility` (Core facility ids,
+  section 5.4) and `customer` (`core.customers` ids, section 5.5); the database enforces org and scope (section 5.6).
 
 **PR-7: field rules.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-66).
 
@@ -782,11 +863,20 @@ the brief, least risk to working software, no change to what a person can do unt
 **PR-8: sensitive permissions (AZ-22).** Decided 2026-12-10 under autonomous execution, pending owner review (OR-67).
 
 - Options: (a) no extra control; (b) every H permission is `sensitive`: granting it needs an owner or admin with a
-  fresh session, is audited, cannot come from a default member role or a token, and the role editor shows it apart.
+  fresh session, is audited, cannot come from a default member role or a token, and the role editor shows it apart;
+  (c) as (b), with one exception for tokens: a token may use an H permission only through an agent action on today's
+  list that needs it (D13), each named in the registry; (d) as (b), and take those actions off the token lists.
 - **Recommended: (b).** It is the brief's "additional controls" for posting, payroll and adjustments; Portal already
   asks for a fresh session to make a token (`apps/portal/src/server/api-token-actions.ts:66`). Today a Pulse default
   may be `manager` and a Crew default `supervisor`, both holding H permissions, so the default rule narrows access:
-  existing defaults are written as explicit assignments first and listed for the owner (D11, D12).
+  existing defaults are written as explicit assignments first and listed for the owner (D11, D12). **Tokens: (c).**
+  Ledger `invoices.create_draft` and `customers.create` and `update` need `invoice:write`
+  (`apps/ledger/src/server/domain/invoices.ts:63`, `customers.ts:323`, `:333`), and Pulse rates, costs and revenue
+  and the Projects price card publish need H permissions too (the D13 table under section 4.9). (d) would take working
+  actions away from tokens, an access change PR-10 rules out; reclassifying those permissions as M would drop the fresh
+  session and audit on granting them. So the token rule is: no token grants, manages roles or changes a scope; a token
+  uses an H permission only through the listed actions, each narrower than the permission, and only while its owner
+  holds it; a new one needs an owner decision.
 
 **PR-9: who may grant.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-68).
 
@@ -804,7 +894,8 @@ the brief, least risk to working software, no change to what a person can do unt
   a fixed list.
 - **Recommended: (b).** One rule for six apps, with the owner's "a token never exceeds its creator" kept. The `token`
   levels are pinned to today's lists exactly (CRM `crm:read` and `crm:write`, each app's agent allowlist), so no token
-  gains access; widening any list is a later owner decision. WMS gets `wms:read` and `wms:write` when its agent
+  gains or loses access; the actions on those lists that need an H permission are named (PR-8, D13); widening any list
+  is a later owner decision. WMS gets `wms:read` and `wms:write` when its agent
   endpoint is built (not in scope here).
 
 **PR-11: unchecked permissions.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-70).
@@ -821,6 +912,35 @@ the brief, least risk to working software, no change to what a person can do unt
   tests 1 to 7.
 - **Recommended: (b).** Small reversible steps with today's behavior pinned first (PROC-02), like CR-7.
 
+### 7.1 Proposed ADR: scopes and sensitive permissions
+
+ADR-014 records PR-2, PR-3 and PR-5. PR-6 and PR-8 change shared rules every app reads (what an empty scope means, which
+permissions a token or a default role may carry), so DIRECTIVE rule 23 needs an ADR for them too. The text below is
+proposed for `DECISIONS.md`; the number is given when it is logged there.
+
+**ADR: Scopes and sensitive permissions**
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-65, OR-67)
+- **Context:** Scopes mean opposite things today: a Crew supervisor with no site list sees all sites, and a WMS user with
+  no warehouse rows sees all warehouses until F-114 and none after it (section 2.4 item 7). Facility scope exists in
+  two id spaces and customer scope in WMS only (AZ-13, AZ-14). AZ-22 asks for extra control on sensitive permissions,
+  and some agent actions that tokens use today need one.
+- **Decision:**
+  1. A scope sits on the role assignment that grants the permission. `all` is an explicit value; an empty list means
+     none.
+  2. Scope kinds that span apps use Core ids: `facility` holds `core.facilities` ids, `customer` holds
+     `core.customers` ids. App-only kinds (crew, project, board) stay in their app.
+  3. The database enforces org isolation for every app schema and, once an app moves, facility and customer scope as
+     row policies; permissions and field rules stay in `authorize()`.
+  4. Every H permission is sensitive: granting it needs an owner or admin with a fresh session and is audited; a
+     default member role set after the move cannot hold one; the role editor shows it apart.
+  5. No token grants, manages roles or changes a scope. A token uses an H permission only through an agent action on
+     today's list that needs it, named in the registry (`token: 'actions'`); adding one is an owner decision.
+- **Consequences:** The migration writes `all` where today's empty means all (D6), follows F-114 for WMS (D7), gives
+  everyone `all` for the new facility and customer kinds and rewrites warehouse and site ids to facility ids one to one
+  (D14). Existing defaults that hold H permissions become explicit assignments (D11, D12). The token lists stay as
+  they are (D13). T-06 builds the org policies; T-08 the scope policies and `authorize()`; T-15 the facility master.
+
 ## 8. Consequences for later tasks
 
 - **F-121 (in progress):** PG-1 (Pulse role from WMS) is high and does not wait for T-08. PG-2 and PG-5 are as the
@@ -830,6 +950,9 @@ the brief, least risk to working software, no change to what a person can do unt
 - **T-09:** `canAccess` calls `authorize()` for layer 4 and 5 and fills `permission` on each capability from section 3.9.
 - **T-12:** audit every grant of an H permission (PR-8) and every 403.
 - **T-19 and T-07:** add the negative cases of test 5 to each configuration.
+- **T-06:** the org row policies of section 5.6, and the table list test 11 reads.
+- **T-15:** `core.facilities` with the facility id on WMS warehouses, Crew sites and Pulse sites (RC-03 step 4), before
+  the D14 rewrite; one customer write service before CRM and Projects adopt customer scope.
 
 ## 9. Unverified
 
