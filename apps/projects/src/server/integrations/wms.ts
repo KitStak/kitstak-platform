@@ -116,10 +116,11 @@ export async function getWmsRecords(
   ctx: DomainContext,
   type: WmsTargetType,
   ids: readonly string[],
+  /** `write` (the default) for linking and link refreshes; `read` only for display (CR-4, F-127). */
+  use: SiblingUse = 'write',
 ): Promise<Map<string, WmsRecordRef>> {
   if (ids.length === 0) return new Map();
-  // Already linked records are a read: a view only WMS still shows them (CR-4, F-127).
-  const schema = await schemaFor(ctx, type, 'read');
+  const schema = await schemaFor(ctx, type, use);
   if (!schema) return new Map();
   try {
     const result = await db.execute<Row>(

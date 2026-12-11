@@ -13,7 +13,6 @@ import {
   hasModule,
   isDevAllowAll,
   isEntitled,
-  moduleAccess,
   siblingLevel,
   type EntitlementsDb,
   type Module,
@@ -70,6 +69,6 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
  */
 export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
   if (entitlementsAllowAll()) return 'full';
-  const snapshot = await getEntitlements(entitlementsDb(), orgId);
-  return siblingLevel(moduleAccess(snapshot[module]), use);
+  // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+  return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module), use);
 }

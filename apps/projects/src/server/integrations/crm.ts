@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
 import type { DomainContext } from '@/server/domain/_shared';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { integrationAvailability } from './detect';
 
 export type CrmItemKind = 'deals' | 'accounts';
@@ -84,10 +85,14 @@ export async function searchCrmItems(
 export async function getCrmItems(
   ctx: DomainContext,
   ids: readonly string[],
+  /**
+   * `write` (the default) for anything that links, refreshes link caches or runs automations;
+   * `read` only for display, which a view only CRM still serves (CR-4, F-127).
+   */
+  use: SiblingUse = 'write',
 ): Promise<Map<string, CrmItemRef>> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  // Names of already linked items are a read: a view only CRM still shows them (CR-4, F-127).
-  if (valid.length === 0 || !(await integrationAvailability(ctx, 'read')).crm) return new Map();
+  if (valid.length === 0 || !(await integrationAvailability(ctx, use)).crm) return new Map();
   try {
     const result = await db.execute<Row>(sql`${SELECT}
       where i.org_id = ${ctx.orgId} and i.id = any(${sql.param(valid)}::uuid[]) and i.deleted_at is null`);

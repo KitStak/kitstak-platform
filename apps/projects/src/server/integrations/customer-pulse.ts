@@ -291,7 +291,7 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
       limit 200`);
     const dealIds = result.rows.map((row) => row.deal_id);
     const [deals, accounts, closeDates, facts] = await Promise.all([
-      getCrmItems(ctx, dealIds),
+      getCrmItems(ctx, dealIds, 'read'),
       dealAccountNames(ctx, dealIds),
       dealCloseDates(ctx, dealIds),
       dealFacts(ctx, dealIds),
