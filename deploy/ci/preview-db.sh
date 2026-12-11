@@ -32,6 +32,9 @@ begin
     execute format('drop schema %I cascade', s);
   end loop;
 end $$;
+-- Recreated without Supabase's default grants to anon and authenticated, on purpose: the apps
+-- sign in as postgres, and the Data API must not read demo data with the publishable key.
+-- Extensions the migrations need (pg_trgm) are created again by the migrations themselves.
 drop schema if exists public cascade;
 create schema public;
 grant usage on schema public to anon, authenticated, service_role;

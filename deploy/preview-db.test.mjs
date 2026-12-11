@@ -58,6 +58,43 @@ describe('checkPreviewDatabaseUrl', () => {
     assert.equal(checkPreviewDatabaseUrl('not a url').ok, false);
   });
 
+  it('refuses another host, also one that names the preview project', () => {
+    for (const host of ['example.com', `db.${PREVIEW_REF}.supabase.co`, `${HOST}.example.com`]) {
+      const url = `postgres://postgres.${PREVIEW_REF}:pw@${host}:5432/postgres`;
+      const result = checkPreviewDatabaseUrl(url);
+      assert.equal(result.ok, false, url);
+      assert.match(result.reason, /pooler host/);
+    }
+  });
+
+  it('refuses query parameters that libpq would use to change the target', () => {
+    for (const query of [
+      '?user=postgres.zmnvwhqjahwidprnjxrq',
+      '?host=example.com',
+      '?hostaddr=10.0.0.1',
+      '?dbname=other',
+      '?port=6543',
+      '?sslmode=require',
+      '?',
+      '#x',
+    ]) {
+      const result = checkPreviewDatabaseUrl(`${session(PREVIEW_REF)}${query}`);
+      assert.equal(result.ok, false, query);
+    }
+  });
+
+  it('refuses another database or a second host', () => {
+    assert.equal(
+      checkPreviewDatabaseUrl(`postgres://postgres.${PREVIEW_REF}:pw@${HOST}:5432/other`).ok,
+      false,
+    );
+    assert.equal(
+      checkPreviewDatabaseUrl(`postgres://postgres.${PREVIEW_REF}:pw@${HOST}:5432,example.com:5432/postgres`)
+        .ok,
+      false,
+    );
+  });
+
   it('never puts the password in a reason', () => {
     const result = checkPreviewDatabaseUrl(session(PREVIEW_REF, 6543, 'S3cret-value'));
     assert.equal(result.ok, false);

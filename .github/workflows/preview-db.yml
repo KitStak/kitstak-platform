@@ -25,6 +25,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   load:
@@ -53,6 +54,29 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           path: target
+          fetch-depth: 0
+
+      # The branch's own scripts run with the secret set, so only reviewed code may load: a commit
+      # on main, or the head of an open pull request from this repository (not a fork). The
+      # environment's required reviewers are the other half of this (docs/DEPLOYMENT.md).
+      - name: Check the commit
+        working-directory: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          if git merge-base --is-ancestor "$sha" origin/main; then
+            echo "$sha is on main."
+            exit 0
+          fi
+          heads="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY) | .head.sha')"
+          if grep -qx "$sha" <<<"$heads"; then
+            echo "$sha is the head of an open pull request."
+            exit 0
+          fi
+          echo "::error::$sha is neither on main nor the head of an open pull request from this repository."
+          exit 1
 
       - uses: pnpm/action-setup@v4
         with:

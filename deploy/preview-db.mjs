@@ -17,9 +17,15 @@ export const PRODUCTION_REF = 'uvrcwgyzbtcujcbdwjom';
 /** The Supabase project that holds the preview database ("KitStak Platform Preview", us-west-1). */
 export const PREVIEW_REF = 'umnaggtdhbchktjuqwef';
 
+/** Supabase's shared poolers, such as aws-1-us-west-1.pooler.supabase.com. */
+const POOLER_HOST = /^aws-\d+-[a-z]+-[a-z]+-\d+\.pooler\.supabase\.com$/;
+
 /**
  * Checks the preview database address. Only the session pooler of the preview project passes:
- * user `postgres.<PREVIEW_REF>`, port 5432. The direct `db.<ref>` host is IPv6 only, which GitHub
+ * user `postgres.<PREVIEW_REF>` on a `*.pooler.supabase.com` host, port 5432, database
+ * `postgres`, and nothing after it. libpq lets query parameters (`?user=`, `?host=`,
+ * `?hostaddr=`, `?dbname=`, `?port=`) override every part of the address, so any `?` or `#` is
+ * refused rather than parsed. The direct `db.<ref>` host is IPv6 only, which GitHub
  * runners can't reach, and the transaction pooler (6543) can't run the migrations.
  *
  * @param {string | undefined} raw
@@ -43,8 +49,20 @@ export function checkPreviewDatabaseUrl(raw) {
       ok: false,
       reason: `PREVIEW_DATABASE_URL must sign in as postgres.${PREVIEW_REF}, the preview project.`,
     };
+  if (!POOLER_HOST.test(url.hostname))
+    return {
+      ok: false,
+      reason: 'PREVIEW_DATABASE_URL must use a Supabase pooler host (aws-N-<region>.pooler.supabase.com).',
+    };
   if (url.port !== '5432')
     return { ok: false, reason: 'PREVIEW_DATABASE_URL must use the session pooler, port 5432.' };
+  if (url.pathname !== '/postgres')
+    return { ok: false, reason: 'PREVIEW_DATABASE_URL must name the postgres database.' };
+  if (raw.includes('?') || raw.includes('#'))
+    return {
+      ok: false,
+      reason: 'PREVIEW_DATABASE_URL must not have query parameters; they can change the target.',
+    };
   if (!url.password) return { ok: false, reason: 'PREVIEW_DATABASE_URL has no password.' };
 
   return { ok: true, password: url.password };

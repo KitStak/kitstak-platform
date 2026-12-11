@@ -143,8 +143,13 @@ one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`
 request on its preview: put the branch in "ref" and type `wipe` in "confirm". Supabase's own schemas (auth, storage
 and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
 environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
-run before anything is dropped unless the address signs in to the preview project on port 5432, so a wrong secret can
-never wipe production. The demo sign ins use the password in `apps/crm/src/server/db/seed/index.ts`, which is in the
+run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
+5432, database `postgres`, with no query parameters (libpq lets `?user=` or `?host=` override the rest), so a wrong
+secret can never wipe production. The branch's own scripts run with that secret set, so the workflow loads only a
+commit on `main` or the head of an open pull request from this repository, and the environment must also have the
+owner as a required reviewer and allow deployments from `main` only. Every run then waits for that approval. The
+recreated `public` schema gives `anon` and `authenticated` no table rights, so Supabase's Data API and its
+publishable key can't read the demo data; the apps sign in as `postgres` and don't need them. The demo sign ins use the password in `apps/crm/src/server/db/seed/index.ts`, which is in the
 repository, so keep Vercel Authentication on for preview deployments.
 
 While a key is missing, previews have no database. So that every app still builds and boots, each missing key gets a stand in on
