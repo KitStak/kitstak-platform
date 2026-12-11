@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { customers as coreCustomers, items as coreItems } from '@kitstak/db/schema';
 import type { AuthContext } from '@/server/auth/context';
+import { warehouseOrgId } from '@/server/auth/credentials';
 import * as schema from '@/server/db/schema';
 import { CLIENT_DEFAULTS, clientSchema } from '@/lib/grid-defs/organization/clients';
 import {
@@ -15,12 +16,14 @@ import {
   type ProductInput,
 } from '@/lib/grid-defs/products/product-form';
 import {
+  clientCodeCheck,
   createClient,
   deleteClients,
   setClientStatus,
   updateClient,
   updateClientSettings,
 } from '@/server/repositories/clients';
+import { syncClientToCore } from '@/server/repositories/core-sync';
 import {
   createProductFromWizard,
   deleteProduct,
@@ -130,7 +133,87 @@ describe('client core sync (wms.clients → core.customers)', () => {
 
     const del = await deleteClients(w.db, auth, actor(), [id]);
     expect(del.succeeded).toEqual([id]);
-    expect(await coreCustomer(id)).toBeUndefined();
+    // Archived, not removed: other apps may still point at it (AF-03).
+    const archived = await coreCustomer(id);
+    expect(archived).toMatchObject({ code: 'CORE1', name: 'Core Sync Co Renamed' });
+    expect(archived.deletedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('client core sync with customers other apps made (AF-02, AF-03)', () => {
+  /** A customer another app (Ledger) wrote straight into core.customers. */
+  const otherAppCustomer = async (code: string, name: string) =>
+    (
+      await w.db
+        .insert(coreCustomers)
+        .values({ orgId: await warehouseOrgId(w.db), code, name, contactEmail: 'billing@ledger.example' })
+        .returning()
+    )[0];
+
+  it('refuses a new client whose code another app already uses, and leaves that customer alone', async () => {
+    const ledger = await otherAppCustomer('SHARED1', 'Made in Ledger');
+    await expect(
+      createClient(w.db, auth, actor(), clientInput({ code: 'SHARED1', name: 'Typed in WMS' })),
+    ).rejects.toMatchObject({ code: 'DUPLICATE', fieldErrors: { code: expect.any(Array) } });
+    expect(await coreCustomer(ledger.id)).toMatchObject({
+      name: 'Made in Ledger',
+      contactEmail: 'billing@ledger.example',
+      deletedAt: null,
+    });
+    expect(await w.db.select().from(schema.clients).where(eq(schema.clients.code, 'SHARED1'))).toEqual([]);
+  });
+
+  it('compares codes without case, as WMS and Ledger do', async () => {
+    await otherAppCustomer('mixed1', 'Lower Case Co');
+    // The client form upper-cases the code, so the clash is only found case-insensitively.
+    await expect(
+      createClient(w.db, auth, actor(), clientInput({ code: 'MIXED1', name: 'Upper Case Co' })),
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
+  });
+
+  it('the code check shows a code another app uses as taken and suggests a free one', async () => {
+    await otherAppCustomer('TAKEN1', 'Taken Co');
+    expect(await clientCodeCheck(w.db, 'taken1')).toEqual({
+      code: 'TAKEN1',
+      available: false,
+      suggestion: 'TAKEN12',
+    });
+  });
+
+  it('a deleted client keeps its core customer, archived, and its code stays taken', async () => {
+    const first = await createClient(w.db, auth, actor(), clientInput({ code: 'AGAIN1', name: 'Again' }));
+    await deleteClients(w.db, auth, actor(), [first.id]);
+    expect((await coreCustomer(first.id)).deletedAt).toBeInstanceOf(Date);
+    await expect(
+      createClient(w.db, auth, actor(), clientInput({ code: 'AGAIN1', name: 'Again' })),
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
+    expect((await coreCustomer(first.id)).deletedAt).toBeInstanceOf(Date);
+  });
+
+  it('never deletes another core customer that holds the code; the save fails instead', async () => {
+    // The broken state the old sync repaired by deleting: the client's own core row is gone and a
+    // customer another app made holds its code.
+    const { id } = await createClient(w.db, auth, actor(), clientInput({ code: 'MINE1', name: 'Mine' }));
+    await w.db.delete(coreCustomers).where(eq(coreCustomers.id, id));
+    const ledger = await otherAppCustomer('MINE1', 'Made in Ledger');
+    await expect(setClientStatus(w.db, auth, actor(), [id], 'Inactive')).resolves.toMatchObject({
+      succeeded: [],
+    });
+    await expect(syncClientToCore(w.db, id)).rejects.toMatchObject({ code: 'DUPLICATE' });
+    expect(await coreCustomer(ledger.id)).toMatchObject({ name: 'Made in Ledger', deletedAt: null });
+  });
+
+  it('a code that differs only in case from another core customer does not block edits', async () => {
+    const { id } = await createClient(w.db, auth, actor(), clientInput({ code: 'CASE1', name: 'Case' }));
+    await otherAppCustomer('case1', 'Lower Twin');
+    await updateClient(
+      w.db,
+      auth,
+      actor(),
+      id,
+      clientInput({ code: 'CASE1', name: 'Case Renamed', version: await clientVersion(id) }),
+    );
+    expect(await coreCustomer(id)).toMatchObject({ name: 'Case Renamed' });
   });
 });
 

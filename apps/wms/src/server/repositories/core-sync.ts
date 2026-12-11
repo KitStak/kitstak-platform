@@ -17,13 +17,19 @@
  * mapping table is needed. wms.products carries core_item_id (set here) because
  * core.items generates its own PK.
  *
+ * Other apps write core.customers too (Ledger adds customers directly), so outside the seed sweep
+ * below this file never deletes or overwrites a row it does not own: a new client cannot take a code
+ * another core customer holds (coreCodeHolder), a code held by a different row is a conflict, and
+ * deleting a client archives its core row instead of removing it (architecture findings AF-02, AF-03).
+ *
  * Seeds call the bulk variants after building the demo tenant; those also sweep
  * core.customers rows whose wms.clients source no longer exists (re-seeding into
  * a shared database leaves stale rows behind — wipeAllRows only truncates wms.*).
  */
-import { and, eq, ne, notInArray } from 'drizzle-orm';
+import { and, eq, ne, notInArray, sql } from 'drizzle-orm';
 import { customers as coreCustomers, items as coreItems } from '@kitstak/db/schema';
 import type { AppDb } from '@/server/api/db';
+import { AppError } from '@/server/api/errors';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import * as s from '@/server/db/schema';
 
@@ -37,19 +43,62 @@ const asJson = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
 /**
- * Upserts the core.customers row for one wms.clients row (keyed by the shared
- * uuid). A stale core row holding the same (org_id, code) under a different id
- * (left by an earlier database generation) is removed first so the unique
- * constraint cannot block the upsert.
+ * The core.customers row of this org whose code matches `code` case-insensitively (as WMS and Ledger
+ * compare codes), live or archived, other than `exceptId`. A new client may not take that code:
+ * the row may be another app's customer, with its invoices, or a deleted client's history.
+ */
+export async function coreCodeHolder(
+  tx: AppDb,
+  code: string,
+  exceptId?: string,
+  orgIdHint?: string,
+): Promise<{ id: string; code: string; name: string; archived: boolean } | null> {
+  const orgId = orgIdHint ?? (await warehouseOrgId(tx));
+  const held = (
+    await tx
+      .select({
+        id: coreCustomers.id,
+        code: coreCustomers.code,
+        name: coreCustomers.name,
+        deletedAt: coreCustomers.deletedAt,
+      })
+      .from(coreCustomers)
+      .where(
+        and(
+          eq(coreCustomers.orgId, orgId),
+          sql`upper(${coreCustomers.code}) = upper(${code})`,
+          exceptId ? ne(coreCustomers.id, exceptId) : undefined,
+        ),
+      )
+      .orderBy(sql`${coreCustomers.deletedAt} is not null`, coreCustomers.id)
+      .limit(1)
+  )[0];
+  return held ? { id: held.id, code: held.code, name: held.name, archived: held.deletedAt !== null } : null;
+}
+
+/**
+ * Upserts the core.customers row for one wms.clients row (keyed by the shared uuid) and clears its
+ * archive mark. When another core row holds the same code, nothing is deleted: the save fails with a
+ * conflict, because that row may belong to another app (Ledger) and carry its invoices.
  */
 export async function syncClientToCore(tx: AppDb, clientId: string, orgIdHint?: string): Promise<void> {
   const row = (await tx.select().from(s.clients).where(eq(s.clients.id, clientId)).limit(1))[0];
   if (!row) return;
   const orgId = orgIdHint ?? (await warehouseOrgId(tx));
-  await tx
-    .delete(coreCustomers)
-    .where(
-      and(eq(coreCustomers.orgId, orgId), eq(coreCustomers.code, row.code), ne(coreCustomers.id, row.id)),
+  // Exact match, as the unique constraint is: codes that differ only in case already live side by side.
+  const holder = (
+    await tx
+      .select({ name: coreCustomers.name })
+      .from(coreCustomers)
+      .where(
+        and(eq(coreCustomers.orgId, orgId), eq(coreCustomers.code, row.code), ne(coreCustomers.id, row.id)),
+      )
+      .limit(1)
+  )[0];
+  if (holder)
+    throw new AppError(
+      'DUPLICATE',
+      `Client ${row.code} could not be saved: the customer ${holder.name} in another KitStak app uses the same code. Ask KitStak support to link the two.`,
     );
   const identity = {
     orgId,
@@ -71,13 +120,21 @@ export async function syncClientToCore(tx: AppDb, clientId: string, orgIdHint?: 
     .values({ id: row.id, ...identity })
     .onConflictDoUpdate({
       target: coreCustomers.id,
-      set: { ...identity, updatedAt: new Date() },
+      set: { ...identity, deletedAt: null, updatedAt: new Date() },
     });
 }
 
-/** Deletes the core.customers copy of a deleted wms client (core.items cascade). */
+/**
+ * Archives the core.customers row of a deleted wms client. The row stays, so invoices, projects,
+ * CRM links and items in other apps keep pointing at a real customer. Its code stays taken
+ * (coreCodeHolder).
+ */
 export async function removeClientFromCore(tx: AppDb, clientId: string): Promise<void> {
-  await tx.delete(coreCustomers).where(eq(coreCustomers.id, clientId));
+  const orgId = await warehouseOrgId(tx);
+  await tx
+    .update(coreCustomers)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(coreCustomers.orgId, orgId), eq(coreCustomers.id, clientId)));
 }
 
 /**
@@ -98,7 +155,7 @@ export async function syncProductToCore(
     await tx
       .select({ id: coreCustomers.id })
       .from(coreCustomers)
-      .where(eq(coreCustomers.id, row.clientId))
+      .where(and(eq(coreCustomers.orgId, orgId), eq(coreCustomers.id, row.clientId)))
       .limit(1)
   )[0];
   if (!customer) await syncClientToCore(tx, row.clientId, orgId);
