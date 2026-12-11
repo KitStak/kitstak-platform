@@ -1,0 +1,694 @@
+# Application dependency graph, manifest registry and capability registry
+
+**Status: Live.** Roadmap task T-16 ([`ROADMAP.md`](ROADMAP.md)). This file maps every dependency between the apps today,
+states the dependency rules of the target, proposes one manifest per app and names the capabilities a central registry
+would hold, with the apps each one requires. Requirements covered (ids in [`TARGET.md`](TARGET.md)): CAP-01 and CAP-05
+in full as a design, MOD-01 to MOD-06 as the rules the design must keep. CAP-02 to CAP-04 are built in T-09; this file
+gives them their names. The brief asks for these three deliverables in section 16 phase 3 ([`BRIEF.md`](BRIEF.md)
+lines 634 to 684) and describes the registry in sections 4 and 5.
+
+## 1. How to read it
+
+- **Code read at** branch `mike/t16-capability-registry`, commit `5a883686`. Fixes in review are not in this tree (for
+  example F-106, F-107, F-108, F-116). A row says where one of them changes what is written here.
+- **Citations** are `path:line` from the repository root. A claim marked **(unverified)** was not confirmed in the code.
+- **Edge:** one app (or package) depending on another app's data or behavior at run time. Kinds:
+  - **bridge:** a call into a `packages/*-bridge` package owned by the provider app (reads, and a few commands).
+  - **event:** a row the consumer drains from an inbox, written through the provider's bridge
+    (`pm.integration_events`, `pulse.bridge_events`, `ledger.bridge_events`).
+  - **direct read** or **direct write:** SQL on another app's tables, not through its bridge.
+  - **shared reader:** a function in a Core package that reads an app's tables for several apps.
+  - **probe:** `to_regclass` on another app's table to learn whether it is installed.
+- **Rules R-1 to R-8** are in section 3. An edge marked "breaks R-n" must change in the target.
+- **Findings:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). G-n are gaps found here with no AF yet (section 6.2).
+- **Entities** and their owners come from [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) (T-15). Its decisions RC-01 to RC-06
+  (ADR-011, OR-08 to OR-13) are binding here.
+- **Decisions** CR-1 to CR-9 in section 6.1 were made under autonomous execution and wait for owner review in
+  [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
+
+## 2. Application dependency graph today
+
+### 2.1 What holds today
+
+- Apps never import each other. Packages never import apps, and no package imports a bridge of another app
+  (`CURRENT_STATE.md:19-21`; every `packages/*/package.json` lists only `@kitstak/auth`, `db`, `entitlements`, `mail` or
+  `programs-engine` among internal dependencies). Build and test time exceptions: `apps/web/scripts/sync-projects.ts`
+  and `apps/crew/playwright.config.ts` (`CURRENT_STATE.md:20-21`).
+- All cross-app traffic goes through the one database: bridge calls over the caller's handle, direct SQL, and three
+  inboxes drained by cron (`CURRENT_STATE.md:22-24`). No HTTP between apps.
+- Every cross-app edge read for this file is soft: the consumer checks the sibling's entitlement and probes its tables,
+  and a failure reads as "not available" (for example `apps/pulse/src/server/integrations/detect.ts:1-10`,
+  `apps/projects/src/server/integrations/detect.ts:88-99`, `apps/crew/src/server/integrations/sibling.ts:125-147`). So no
+  licensed app needs another to work, which is MOD-04. One read skips the entitlement check (G-2). The Portal setup
+  guide reads were not checked one by one (unverified).
+- Production runs with `ENTITLEMENTS_DEV_ALLOW_ALL=1` (AF-01), so in production every cross-app feature is on wherever
+  the tables exist.
+
+### 2.2 Diagrams
+
+Allowed edges: bridge calls and inbox events. The label lists the kinds: b bridge, e event, s synchronous command.
+
+```mermaid
+flowchart LR
+  Portal[Portal shell]
+  CRM
+  WMS
+  Projects
+  Pulse
+  Crew
+  Ledger
+  CRM ==>|b e| Projects
+  CRM ==>|b e| Pulse
+  CRM ==>|b| Ledger
+  WMS ==>|b e| Projects
+  WMS ==>|b e| Pulse
+  WMS ==>|b e| Ledger
+  WMS ==>|b| Crew
+  Projects ==>|b e| Pulse
+  Projects ==>|b| Crew
+  Pulse ==>|b| Crew
+  Pulse ==>|b| Ledger
+  Crew ==>|b| Pulse
+  Crew ==>|b| Projects
+  Ledger ==>|b s e| Pulse
+  Ledger ==>|b| Projects
+  Ledger ==>|b| Crew
+  Portal ==>|b| Projects
+  Portal ==>|b| Pulse
+  Portal ==>|b| Crew
+  Portal ==>|b| Ledger
+```
+
+Edges that break a target rule: d direct read, w direct write, p probe. CRM and WMS have no bridge, so every read of their
+data is direct.
+
+```mermaid
+flowchart LR
+  Portal[Portal shell]
+  CorePkg[Core packages db and billing]
+  Core[(core master tables)]
+  CRM
+  WMS
+  Projects
+  Pulse
+  Crew
+  Ledger
+  CRM -.->|d| WMS
+  CRM -.->|d| Projects
+  WMS -.->|d w| CRM
+  WMS -.->|d| Projects
+  Projects -.->|d| CRM
+  Projects -.->|d| WMS
+  Projects -.->|d| Pulse
+  Pulse -.->|d| CRM
+  Pulse -.->|d| WMS
+  Pulse -.->|d| Projects
+  Crew -.->|d| CRM
+  Crew -.->|d| WMS
+  Crew -.->|d| Pulse
+  Crew -.->|p| Ledger
+  Ledger -.->|d w| CRM
+  Ledger -.->|d| WMS
+  Ledger -.->|d| Pulse
+  Ledger -.->|d| Projects
+  Portal -.->|d| CRM
+  Portal -.->|d| WMS
+  Portal -.->|d| Projects
+  Portal -.->|d| Pulse
+  Portal -.->|d| Crew
+  Portal -.->|d| Ledger
+  CorePkg -.->|d| CRM
+  CorePkg -.->|d| WMS
+  WMS -.->|w| Core
+  Ledger -.->|w| Core
+  Crew -.->|w| Core
+```
+
+### 2.3 Edge table
+
+Grouped by consumer. Line numbers point at the import, the first query or the call.
+
+| Edge | From                 | To        | Kind                                                                      | Where                                                                                                                                                                                                                                                                                      | Rule        | Finding           |
+| ---- | -------------------- | --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------------- |
+| E-01 | CRM                  | Projects  | bridge: tasks, projects, programs (read and write)                        | `apps/crm/src/server/services/projects-bridge.ts:35`; `programs-bridge.ts:20`                                                                                                                                                                                                              | OK          |                   |
+| E-02 | CRM                  | Projects  | event into `pm.integration_events`: record status change, deal won        | `projects-bridge.ts:347`, `:359`                                                                                                                                                                                                                                                           | OK          |                   |
+| E-03 | CRM                  | Projects  | direct read `pm.integration_links`                                        | `projects-bridge.ts:308`                                                                                                                                                                                                                                                                   | breaks R-2  | G-5               |
+| E-04 | CRM                  | Pulse     | bridge: job and client profit                                             | `apps/crm/src/server/services/pulse-bridge.ts:26`                                                                                                                                                                                                                                          | OK          |                   |
+| E-05 | CRM                  | Pulse     | event `crm_deal_stage_changed`                                            | `pulse-bridge.ts:341`                                                                                                                                                                                                                                                                      | OK          |                   |
+| E-06 | CRM                  | Ledger    | bridge: balances, open invoices                                           | `apps/crm/src/server/services/ledger-bridge.ts:27`                                                                                                                                                                                                                                         | OK          |                   |
+| E-07 | CRM                  | WMS       | direct read of tenant tables (orders, inventory, roles)                   | `apps/crm/src/server/services/wms-activity.ts:319`, `:371`; `wms-link.ts:59-62`                                                                                                                                                                                                            | breaks R-2  | AF-38, G-2        |
+| E-08 | WMS                  | CRM       | direct read `crm.items`, `crm.boards`, `crm.customer_links`               | `apps/wms/src/server/crm/accounts.ts:124-140`                                                                                                                                                                                                                                              | breaks R-2  | AF-17             |
+| E-09 | WMS                  | CRM       | direct write `crm.customer_links`                                         | `accounts.ts:210-213`                                                                                                                                                                                                                                                                      | breaks R-3  | AF-12             |
+| E-10 | WMS                  | Projects  | bridge: tasks, health, programs                                           | `apps/wms/src/server/projects/bridge.ts:30`                                                                                                                                                                                                                                                | OK          |                   |
+| E-11 | WMS                  | Projects  | event into `pm.integration_events`: order status                          | `bridge.ts:358`                                                                                                                                                                                                                                                                            | OK          |                   |
+| E-12 | WMS                  | Projects  | direct read `pm.integration_links`                                        | `bridge.ts:311`                                                                                                                                                                                                                                                                            | breaks R-2  | G-5               |
+| E-13 | WMS                  | Pulse     | bridge: job and client profit                                             | `apps/wms/src/server/pulse/bridge.ts:24`                                                                                                                                                                                                                                                   | OK          |                   |
+| E-14 | WMS                  | Pulse     | event `wms_work_order_changed`                                            | `pulse/bridge.ts:265`                                                                                                                                                                                                                                                                      | OK          |                   |
+| E-15 | WMS                  | Ledger    | bridge: billing access                                                    | `apps/wms/src/server/ledger/bridge.ts:21`                                                                                                                                                                                                                                                  | OK          |                   |
+| E-16 | WMS                  | Ledger    | event `wms_bill_sent`, `wms_bill_changed`                                 | `ledger/bridge.ts:93`, `:118`                                                                                                                                                                                                                                                              | OK          |                   |
+| E-17 | WMS                  | Crew      | bridge: people                                                            | `apps/wms/src/server/crew/crew-people.ts:14`                                                                                                                                                                                                                                               | OK          |                   |
+| E-18 | WMS                  | Core      | direct write `core.customers`, `core.items` (write-through)               | `apps/wms/src/server/repositories/core-sync.ts:70`, `:127`                                                                                                                                                                                                                                 | breaks R-4  | AF-02, AF-37      |
+| E-19 | Projects             | CRM       | direct read `crm.items`, `crm.columns`, `crm.customer_links`              | `apps/projects/src/server/integrations/crm.ts:58-61`; `customer-pulse.ts:445-532`; `apps/projects/src/server/domain/programs/kits.ts:61`                                                                                                                                                   | breaks R-2  | AF-17             |
+| E-20 | Projects             | CRM       | shared reader `@kitstak/db/crm-deal-facts`                                | `integrations/crm.ts:109`                                                                                                                                                                                                                                                                  | breaks R-5  | G-4               |
+| E-21 | Projects             | WMS       | direct read of tenant tables                                              | `apps/projects/src/server/integrations/wms.ts:70`; `wms-kits.ts:75`; `wms-recent-orders.ts:197`; `customer360.ts:492`                                                                                                                                                                      | breaks R-2  | AF-38             |
+| E-22 | Projects             | WMS       | shared reader `freeStockSql` (`@kitstak/db`)                              | `wms-kits.ts:8`, `:154`                                                                                                                                                                                                                                                                    | breaks R-5  | G-4               |
+| E-23 | Projects             | Pulse     | bridge: program profit, job facts, closed months                          | `apps/projects/src/server/integrations/pulse-profit.ts:21`; `apps/projects/src/server/domain/programs/summary.ts:26`                                                                                                                                                                       | OK          |                   |
+| E-24 | Projects             | Pulse     | event `pm_program_changed`, `pm_time_logged`                              | `apps/projects/src/server/domain/programs/events.ts:20`; `pulse-profit.ts:112`                                                                                                                                                                                                             | OK          |                   |
+| E-25 | Projects             | Pulse     | direct read `pulse.job_links`, `pulse.clients`                            | `apps/projects/src/server/domain/programs/links.ts:239`; `pulse-profit.ts:141`                                                                                                                                                                                                             | breaks R-2  | G-5               |
+| E-26 | Projects             | Crew      | bridge: approved time off                                                 | `apps/projects/src/server/integrations/crew-time-off.ts:10`                                                                                                                                                                                                                                | OK          |                   |
+| E-27 | Pulse                | CRM       | direct read of deals, stages, links                                       | `apps/pulse/src/server/integrations/crm.ts:77-83`; `apps/pulse/src/features/jobs/server/job-sources.ts:73-98`; `apps/pulse/src/features/clients/server/sibling-links.ts:30`                                                                                                                | breaks R-2  | AF-17             |
+| E-28 | Pulse                | WMS       | direct read of work orders and tenant tables                              | `apps/pulse/src/server/integrations/wms.ts:231`; `job-sources.ts:131`; `apps/pulse/src/server/domain/access.ts:116`                                                                                                                                                                        | breaks R-2  | AF-38             |
+| E-29 | Pulse                | Projects  | direct read `pm.projects`, `pm.builds`, `pm.tasks`, `pm.program_variants` | `apps/pulse/src/server/integrations/programs.ts:232-379`; `apps/pulse/src/server/domain/sync-ledger.ts:522`                                                                                                                                                                                | breaks R-2  | G-5               |
+| E-30 | Pulse                | Crew      | bridge: suggested job hours, labor (pull)                                 | `apps/pulse/src/server/integrations/crew.ts:21`; `apps/pulse/src/server/domain/sync-crew.ts:25`                                                                                                                                                                                            | OK          | AF-05 (data)      |
+| E-31 | Pulse                | Ledger    | bridge: revenue and cost feed (pull)                                      | `sync-ledger.ts:29`, `:322`                                                                                                                                                                                                                                                                | OK          |                   |
+| E-32 | Crew                 | Pulse     | bridge: labor classes, floor jobs, rates                                  | `apps/crew/src/server/integrations/readers.ts:29`                                                                                                                                                                                                                                          | OK          |                   |
+| E-33 | Crew                 | Pulse     | direct read `pulse.sites`, `pulse.jobs`                                   | `readers.ts:87`; `apps/crew/src/server/integrations/sync.ts:376`                                                                                                                                                                                                                           | breaks R-2  | G-5               |
+| E-34 | Crew                 | Projects  | bridge: planned builds                                                    | `readers.ts:16`                                                                                                                                                                                                                                                                            | OK          |                   |
+| E-35 | Crew                 | CRM       | direct read of won deals                                                  | `readers.ts:333`, `:358`                                                                                                                                                                                                                                                                   | breaks R-2  | AF-17             |
+| E-36 | Crew                 | WMS       | direct read `warehouses`, `users`                                         | `readers.ts:215`, `:218`                                                                                                                                                                                                                                                                   | breaks R-2  | AF-38             |
+| E-37 | Crew                 | Ledger    | probe `ledger.bills`                                                      | `apps/crew/src/server/integrations/sibling.ts:157`                                                                                                                                                                                                                                         | breaks R-6  | G-3               |
+| E-38 | Crew                 | Core      | direct write `core.vendors`                                               | `apps/crew/src/server/domain/vendors.ts:72`                                                                                                                                                                                                                                                | breaks R-4  | AF-39             |
+| E-39 | Ledger               | CRM       | direct read of accounts, emails, payment terms                            | `apps/ledger/src/server/domain/crm-accounts.ts:63-105`                                                                                                                                                                                                                                     | breaks R-2  | AF-17             |
+| E-40 | Ledger               | CRM       | direct write `crm.customer_links`                                         | `crm-accounts.ts:239`                                                                                                                                                                                                                                                                      | breaks R-3  | AF-12             |
+| E-41 | Ledger               | WMS       | direct read of bills and purchase orders                                  | `apps/ledger/src/server/domain/wms-bills.ts:114`; `wms-purchase-orders.ts:79`                                                                                                                                                                                                              | breaks R-2  | AF-38             |
+| E-42 | Ledger               | Pulse     | bridge: ready to bill; synchronous month lock in Ledger's transaction     | `apps/ledger/src/server/domain/pulse-jobs.ts:22`, `:165`; `apps/ledger/src/server/domain/close.ts:52`, `:752`                                                                                                                                                                              | OK (EVT-07) |                   |
+| E-43 | Ledger               | Pulse     | direct read `pulse.jobs`, `pulse.clients`                                 | `pulse-jobs.ts:54-104`                                                                                                                                                                                                                                                                     | breaks R-2  | G-5               |
+| E-44 | Ledger               | Pulse     | event `ledger_doc_changed`                                                | `pulse-jobs.ts:194`                                                                                                                                                                                                                                                                        | OK          |                   |
+| E-45 | Ledger               | Projects  | bridge: program invoices, collection tasks                                | `apps/ledger/src/server/domain/program-invoices.ts:24`; `projects-tasks.ts:23`                                                                                                                                                                                                             | OK          |                   |
+| E-46 | Ledger               | Projects  | direct read `pm.integration_links`, `pm.tasks`                            | `projects-tasks.ts:256`, `:289`                                                                                                                                                                                                                                                            | breaks R-2  | G-5               |
+| E-47 | Ledger               | Crew      | bridge: agency hours                                                      | `apps/ledger/src/server/domain/crew-hours.ts:18`                                                                                                                                                                                                                                           | OK          |                   |
+| E-48 | Ledger               | Core      | direct write `core.customers`, `core.vendors`                             | `apps/ledger/src/server/domain/customers.ts:245`, `:292`; `apps/ledger/src/server/domain/vendors.ts:207`, `:276`                                                                                                                                                                           | breaks R-4  | AF-02, AF-39      |
+| E-49 | Portal               | four apps | bridge: home tiles, ask, search, setup guide                              | `apps/portal/src/app/(app)/page.tsx:7-8`; `apps/portal/src/server/ask/overhead.ts:14`, `:19`; `apps/portal/src/server/ask/pulse-profit.ts:18`; `apps/portal/src/server/onboarding.ts:11`; `apps/portal/src/server/search/sources/crew.ts:9`, `ledger.ts:11`, `pulse.ts:8`, `projects.ts:9` | OK          |                   |
+| E-50 | Portal               | all six   | direct read for search, ask and the setup guide                           | `search/sources/crm.ts:32-58`; `projects.ts:36`; `pulse.ts:60`; `crew.ts:60`; `ledger.ts:33`; `wms.ts:71`; `onboarding.ts:128-345`; `ask/pulse-profit.ts:94-126`; `apps/portal/src/server/ask/answer.ts:49`                                                                                | breaks R-2  | AF-10, AF-38, G-5 |
+| E-51 | Core pkg             | CRM, WMS  | shared readers: CRM deal facts, WMS free stock, warehouse count           | `packages/db/src/crm-deal-facts.ts:1-10`; `packages/db/src/wms-free-stock.ts:75`; `packages/billing/src/server/usage.ts:66`                                                                                                                                                                | breaks R-5  | G-4               |
+| E-52 | CRM, Projects, Pulse | Core      | link writes: `crm.customer_links`, `core.record_links`                    | `apps/crm/src/server/services/wms-link.ts:161`; `packages/db/src/record-links.ts:30-46`                                                                                                                                                                                                    | OK          | AF-12, AF-13      |
+
+Package edges (all allowed under R-5): `@kitstak/billing` uses `auth`, `db`, `entitlements` and `mail`;
+`@kitstak/entitlements` uses `db`; `@kitstak/db` and `@kitstak/pm-bridge` use `programs-engine`; `@kitstak/pm-bridge`
+uses `db`; `@kitstak/pulse-bridge` uses `programs-engine` (each `packages/*/package.json`).
+
+### 2.4 What the graph shows
+
+- **Bridges exist for four apps, not for CRM and WMS.** Every read of CRM or WMS data by another app is direct (E-07,
+  E-08, E-19, E-21, E-27, E-28, E-35, E-36, E-39, E-41, E-50). T-15 already plans a CRM bridge and a WMS bridge (T-10).
+- **Bridges are bypassed even where they exist** (E-03, E-12, E-25, E-29, E-33, E-43, E-46, E-50): G-5.
+- **Two apps write a third app's link table** (E-09, E-40) and **three apps write Core master tables** as their own
+  (E-18, E-38, E-48). T-15 moves both behind owner services (RC-03).
+- **Pulls, not pushes, for time and money.** Pulse pulls Crew hours (E-30) and the Ledger feed (E-31); Ledger pulls Crew
+  agency hours (E-47). Ledger declares inbox kinds for Crew, Pulse and Projects that nothing emits (G-1).
+- **Portal is the widest consumer** (E-49, E-50). It reads every app's tables for search, the setup guide and Ask.
+- **The app list is repeated** in at least ten places: `packages/entitlements/src/modules.ts:9`,
+  `packages/db/src/schema/core/billing.ts:10`, `packages/billing/src/catalog.ts:7`,
+  `apps/crew/src/features/shell/shell-frame.tsx:26`, `apps/ledger/src/server/plan.ts:69`,
+  `apps/portal/src/lib/setup-model.ts:31`, the allow-all flag objects in each app's `server/entitlements.ts` (for example
+  `apps/projects/src/server/entitlements.ts:50`), and five migration runners for the module CHECK (AF-14). A typecheck
+  guard keeps the first two in step (`packages/entitlements/src/modules.ts:15-17`).
+
+## 3. Target dependency rules
+
+From the brief and the T-15 decisions. Each rule names the edges above that must change.
+
+| Rule | Rule                                                                                                                                                                       | Source                       | Edges that change                                                                                      | Where fixed                                     |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| R-1  | No licensed app needs another. Every edge between two licensed apps is optional, gated by a named capability, and has a standalone fallback                                | B 9, MOD-02, MOD-04, MOD-05  | None today break it; G-2 skips the gate                                                                | T-05, T-07, T-09                                |
+| R-2  | An app reads another domain's data only through the owner's bridge (its read contract), never its tables. Portal is a consumer like any app                                | B 7, DOM-07, MAINT-01, RC-05 | E-03, E-07, E-08, E-12, E-19, E-21, E-25, E-27 to E-29, E-33, E-35, E-36, E-39, E-41, E-43, E-46, E-50 | T-10 (CRM and WMS bridges), AF-17, AF-38, AF-10 |
+| R-3  | An app never writes another domain's tables. It calls the owner's command through the owner's bridge, or emits an event into the owner's inbox through that bridge         | B 2, DOM-07                  | E-09, E-40                                                                                             | T-10, AF-12                                     |
+| R-4  | Master data is written only through its Core write service (RC-03)                                                                                                         | B 2, B 3, ME, ADR-011        | E-18, E-38, E-48                                                                                       | T-10, AF-02, AF-37, AF-39                       |
+| R-5  | Dependencies point one way: apps → bridges and platform packages → `db`. Core packages never read an app's tables; a bridge never imports another bridge. Enforced in lint | B 12, MAINT-09, RC-05        | E-20, E-22, E-51                                                                                       | T-22, T-10                                      |
+| R-6  | Code asks for a named capability; it never combines module flags and table probes by hand                                                                                  | B 5, CAP-02                  | Every gate in section 5 "today" column; E-37                                                           | T-05, T-09                                      |
+| R-7  | Changes that other apps react to are events with versioned contracts; operations that need immediate consistency are synchronous commands in one transaction               | B 7, EVT-01 to EVT-07        | E-02, E-05, E-11, E-14, E-16, E-24, E-44 keep their path and gain contracts; E-42 stays synchronous    | T-17, T-23                                      |
+| R-8  | Portal is the shell: it owns no domain data, launches apps, and composes search and summaries only through bridges and the capability registry                             | B 1 figure 1, B 18.6         | E-50                                                                                                   | T-08 (search), T-10                             |
+
+Allowed in the target: E-01, E-02, E-04 to E-06, E-10, E-11, E-13 to E-17, E-23, E-24, E-26, E-30 to E-32, E-34, E-42,
+E-44, E-45, E-47, E-49, E-52, and the package edges. The pulls E-30, E-31 and E-47 stay allowed; T-17 decides whether
+they become events.
+
+## 4. Application manifest registry
+
+### 4.1 Format and location
+
+One manifest per app as typed data in a new package (CR-1, CR-2). The type below is the proposal; T-09 builds it.
+
+```ts
+// packages/capabilities/src/types.ts (proposed, @kitstak/capabilities)
+import type { Module } from '@kitstak/entitlements';
+
+export type AppId = Module | 'portal';
+/** Host first: the app whose screen or API shows the feature, then the feature (CR-3). */
+export type CapabilityId = `${AppId | 'core'}.${string}`;
+
+export interface CapabilityDef {
+  readonly id: CapabilityId;
+  readonly description: string;
+  /** Licensed apps that must be on. Empty for Core and Portal capabilities. */
+  readonly requires: readonly Module[];
+  /** read: on when every required app is at least view only. write: needs full access to `writes` (CR-4). */
+  readonly mode: 'read' | 'write';
+  readonly writes?: Module;
+  /** Org setting that must be on (layer 2 of B 18.1), when there is one. */
+  readonly setting?: string;
+  /** Permission the user needs in the host app (layer 4), named `app.resource.action` (T-20). */
+  readonly permission?: string;
+  /** What the host shows when the capability is off (FB rows in TARGET.md). */
+  readonly fallback: string;
+  readonly status: 'built' | 'target';
+}
+
+export interface EventRef {
+  /** Target contract name from the event catalogue (T-17), for example `quote.approved.v1`. */
+  readonly contract: string;
+  /** Today's inbox kind, when one exists. */
+  readonly today?: string;
+}
+
+export interface AppManifest {
+  readonly id: AppId;
+  readonly name: string;
+  readonly licensed: boolean;
+  /** Capabilities this app hosts. Single-app ones and the cross-app ones it enhances with. */
+  readonly provides: readonly CapabilityId[];
+  /** Hard requirements: Core capabilities only (CR-6). */
+  readonly requires: readonly CapabilityId[];
+  /** Optional cross-app capabilities this app turns on when a sibling is on. */
+  readonly enhancesWith: readonly CapabilityId[];
+  /** Entity names from ENTITY_REGISTRY.md section 3. */
+  readonly owns: readonly string[];
+  readonly extendsEntities: readonly string[];
+  readonly reads: readonly string[];
+  readonly publishes: readonly EventRef[];
+  readonly consumes: readonly EventRef[];
+  readonly routes: readonly string[];
+  /** Module path of the declarative nav model. */
+  readonly nav: string;
+  /** First segment of every permission this app defines (T-20). */
+  readonly permissionPrefix: AppId;
+  /** The package that is this app's read and command contract, and its readiness probe (CR-5). */
+  readonly bridge?: { readonly name: string; readonly readiness: string };
+  readonly standalone: string;
+  /** What removal does (LIFE-02, LIFE-03, LIFE-06). Detailed per capability in T-18. */
+  readonly onRemove: string;
+}
+
+export const MANIFESTS: Readonly<Record<AppId, AppManifest>> = {/* one file per app */};
+export const CAPABILITIES: Readonly<Record<CapabilityId, CapabilityDef>> = {/* section 5 */};
+```
+
+- **Where:** `packages/capabilities/src/manifests/<app>.ts` and `src/registry.ts`. Pure data with no database access, safe
+  in the browser, so nav models and server checks read the same list. Packages cannot import apps (R-5), so the
+  manifests cannot live in the apps; each app owns its file by review convention.
+- **Keyed by `Module`:** `MANIFESTS` is a `Record` over `AppId`, so a seventh module in `MODULES` without a manifest
+  fails typecheck, the same guard `packages/entitlements/src/modules.ts:15-17` uses (CR-9).
+- **Unit tests check the registry:** every id in a manifest exists in `CAPABILITIES`; every `requires` entry is a
+  `Module`; a cross-app capability starts with its host's id and lists the host in `requires`; no capability id equals a
+  permission name; no manifest lists another licensed app as a hard requirement (R-1).
+
+### 4.2 Core (platform, for reference)
+
+Core is not an app and has no manifest of its own, but every manifest requires its capabilities. Per RC-04 (OR-11) the
+`core` schema holds two kinds of tables, kept apart here:
+
+- **Platform services:** identity and sessions (`packages/db/src/schema/core/auth.ts`, `auth-policy.ts`, `sign-in.ts`,
+  `password-change.ts`, `rate-limit.ts`), API tokens (`api-tokens.ts`), billing and entitlements (`billing.ts`,
+  `billing-tables.ts`), onboarding (`onboarding.ts`), WMS tenancy (`wms-tenants.ts`), links (`links.ts`,
+  `record-links.ts`). `wms-profiles.ts` is a WMS extension of the user that lives in the core package.
+- **Master data:** `customers.ts`, `items.ts`, `vendors.ts` today; facilities, people, contacts, addresses, units,
+  services, departments and documents in the RC-03 order.
+- **Capabilities:** `core.identity`, `core.org`, `core.customers`, `core.vendors`, `core.products`, `core.facilities`,
+  `core.people`, `core.links`, `core.billing` (section 5.1).
+
+### 4.3 CRM
+
+| Field           | Value                                                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `crm`, KitStak CRM · licensed                                                                                                                                                                     |
+| Provides        | `crm.app`; target `crm.quotes` (RC-06)                                                                                                                                                            |
+| Requires (hard) | `core.identity`, `core.org`, `core.customers`, `core.links`, `core.billing`                                                                                                                       |
+| Enhances with   | `crm.projects.tasks`, `crm.projects.programs`, `crm.projects.deal_won`, `crm.pulse.profit`, `crm.ledger.balances`, `crm.wms.activity`, `crm.wms.client_link`; target `crm.quotes.priced` (Ledger) |
+| Owns            | CRM accounts, opportunities (deals), CRM project boards, interactions; contacts until Core contacts exist; target: quotes (RC-06)                                                                 |
+| Extends         | Customers (the CRM account becomes an extension of a core customer); target: contacts                                                                                                             |
+| Reads           | WMS orders and inventory, invoices, projects, jobs                                                                                                                                                |
+| Publishes       | Today: record status change and deal won into `pm.integration_events` (E-02); `crm_deal_stage_changed` into `pulse.bridge_events` (E-05). Target: `quote.approved.v1` (B 7, RC-06)                |
+| Consumes        | Target: `shipment.confirmed.v1`, `invoice.paid.v1` (B 7)                                                                                                                                          |
+| Routes, nav     | Every page under `/[orgSlug]` (`apps/crm/src/app/(app)`); nav `apps/crm/src/features/shell/nav-registry.ts`                                                                                       |
+| Permissions     | Today `resource:action` (`apps/crm/src/server/rbac/permissions.ts:15`); target prefix `crm.`                                                                                                      |
+| Bridge          | None today (AF-17); target `@kitstak/crm-bridge` with accounts, deal facts and the link command (T-10)                                                                                            |
+| Standalone      | Full pipeline, accounts, contacts and boards. Customer onboarding through Core customer creation (FB-03). Without Ledger, a quote has a total and is exported (FB-07, T-15)                       |
+| On removal      | View only: records stay readable; links from other apps keep pointing at accounts (`packages/entitlements/src/read.ts:187-205`)                                                                   |
+
+### 4.4 WMS
+
+| Field           | Value                                                                                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `wms`, KitStak WMS · licensed                                                                                                                                                                                                                           |
+| Provides        | `wms.app`; target `wms.workorders.request` (receives the Projects request, RC-01)                                                                                                                                                                       |
+| Requires (hard) | `core.identity`, `core.org`, `core.customers`, `core.products`, `core.links`, `core.billing`                                                                                                                                                            |
+| Enhances with   | `wms.crm.accounts`, `wms.projects.tasks`, `wms.pulse.profit`, `wms.billing.to_ledger`, `wms.people.from_crew`                                                                                                                                           |
+| Owns            | Inventory, receipts, allocations, movements, shipment and purchase and return orders, kitting work orders and kit recipes (RC-01), billing charges (`billing_reports`), carrier connections; products and warehouses until Core owns them               |
+| Extends         | Customers (`wms.clients` as extension, RC-03), products (operational columns), vendors, facilities, people (basic directory)                                                                                                                            |
+| Reads           | CRM accounts, Projects tasks and health, Pulse profit, Crew people, Ledger billing state                                                                                                                                                                |
+| Publishes       | Today: order status into `pm.integration_events` (E-11); `wms_work_order_changed` (E-14); `wms_bill_sent`, `wms_bill_changed` (E-16). Target: `inventory.received.v1`, `shipment.confirmed.v1`, and the work order status events of RC-01               |
+| Consumes        | Target: `work_order.released.v1` (Projects), `production.completed.v1` (RC-01)                                                                                                                                                                          |
+| Routes, nav     | `/dashboard`, `/inventory`, `/orders`, `/receiving`, `/shipments`, `/work-orders`, `/clients`, `/products`, `/billing`, `/reports`, `/settings` and others under `apps/wms/src/app/(app)`; nav `apps/wms/src/config/nav-config.ts:237`, `nav-access.ts` |
+| Permissions     | Dotted keys from `PERMISSION_TREE` (`apps/wms/src/server/auth/permission-catalog-data.ts:45`), custom roles; target prefix `wms.`                                                                                                                       |
+| Bridge          | None today (AF-38); target `@kitstak/wms-bridge` with reads and the work order command (RC-01, T-10)                                                                                                                                                    |
+| Standalone      | Complete warehouse. Billing without Ledger exports charges (FB-04). Basic people list without Crew (FB-05, FB-09). Manual or API order intake (FB-08)                                                                                                   |
+| On removal      | View only (`apps/wms/src/server/auth/entitlements.ts:113-124`); bills already sent stay in Ledger                                                                                                                                                       |
+
+### 4.5 Projects
+
+| Field           | Value                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `projects`, KitStak Projects · licensed                                                                                                                                                                                                                             |
+| Provides        | `projects.app`                                                                                                                                                                                                                                                      |
+| Requires (hard) | `core.identity`, `core.org`, `core.customers`, `core.links`, `core.billing`                                                                                                                                                                                         |
+| Enhances with   | `projects.crm.deals`, `projects.inventory.availability`, `projects.pulse.profit`, `projects.crew.time_off`; target `projects.workorders.request`, `projects.inventory.allocate`, `projects.labor.track`, `projects.billing.generate`, `projects.profitability.full` |
+| Owns            | Projects, programs, builds, tasks, task time entries; production planning (RC-01)                                                                                                                                                                                   |
+| Extends         | Customers (project link `crm_customer_id`)                                                                                                                                                                                                                          |
+| Reads           | CRM deals, WMS kits, stock and orders, Pulse jobs and profit, Crew time off                                                                                                                                                                                         |
+| Publishes       | Today: `pm_program_changed`, `pm_time_logged` into `pulse.bridge_events` (E-24). Target: `work_order.released.v1`, `production.completed.v1` with WMS (RC-01)                                                                                                       |
+| Consumes        | Today: CRM and WMS changes from `pm.integration_events` (`apps/projects/src/server/integrations/events.ts:2`). Target: `quote.approved.v1`, `time_entry.approved.v1`, `inventory.received.v1`, `invoice.paid.v1`                                                    |
+| Routes, nav     | `/projects`, `/programs`, `/my-work`, `/inbox`, `/dashboards`, `/automations`, `/forms`, `/goals`, `/templates`, `/settings`; nav built by hand in `apps/projects/src/features/shell/sidebar.tsx` (T-14)                                                            |
+| Permissions     | `OrgAction` and `ProjectAction` (`apps/projects/src/lib/permissions.ts:43`, `:98`); target prefix `projects.`                                                                                                                                                       |
+| Bridge          | `@kitstak/pm-bridge`                                                                                                                                                                                                                                                |
+| Standalone      | Manual material requirements (FB-01), manual hours (FB-02), estimated costs, basic reporting (B 6)                                                                                                                                                                  |
+| On removal      | View only (`apps/projects/src/server/plan-gate.ts:26-29`); links from CRM and WMS keep their cached status                                                                                                                                                          |
+
+### 4.6 Pulse
+
+| Field           | Value                                                                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `pulse`, KitStak Pulse · licensed                                                                                                                                                                                                |
+| Provides        | `pulse.app`                                                                                                                                                                                                                      |
+| Requires (hard) | `core.identity`, `core.org`, `core.customers`, `core.links`, `core.billing`                                                                                                                                                      |
+| Enhances with   | `pulse.crm.deals`, `pulse.wms.jobs`, `pulse.projects.time`, `pulse.programs`, `pulse.labor.from_crew`, `pulse.labor.from_crew.by_job`, `pulse.ledger.feed`                                                                       |
+| Owns            | Jobs and job costing (RC-02), labor rates, quote scenarios, metrics, dashboards, alerts; sites until Core facilities exist                                                                                                       |
+| Extends         | Customers (`pulse.clients` becomes an extension, RC-03), products                                                                                                                                                                |
+| Reads           | CRM deals, WMS work orders and billing, Projects time and programs, Crew hours, Ledger revenue and cost                                                                                                                          |
+| Publishes       | Target: metric updates are reads, not events (unverified need)                                                                                                                                                                   |
+| Consumes        | Today: `pulse.bridge_events` kinds `wms_work_order_changed`, `crm_deal_stage_changed`, `pm_time_logged`, `pm_program_changed`, `ledger_doc_changed` (`packages/pulse-bridge/src/types.ts:234-240`). Target: all seven B 7 events |
+| Routes, nav     | `/jobs`, `/programs`, `/log`, `/profit`, `/labor`, `/alerts`, `/reports`, `/settings` and others; nav `apps/pulse/src/lib/nav.ts:56`                                                                                             |
+| Permissions     | `PulseAction` (`apps/pulse/src/lib/permissions.ts:62`); target prefix `pulse.`                                                                                                                                                   |
+| Bridge          | `@kitstak/pulse-bridge`                                                                                                                                                                                                          |
+| Standalone      | Manual and file punch entry without Crew (RC-02, OR-09); jobs entered by hand; basic domain reports for others (FB-06)                                                                                                           |
+| On removal      | View only (`apps/pulse/src/server/plan-gate.ts:27-30`)                                                                                                                                                                           |
+
+### 4.7 Crew
+
+| Field           | Value                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `crew`, KitStak Crew · licensed                                                                                                                          |
+| Provides        | `crew.app`                                                                                                                                               |
+| Requires (hard) | `core.identity`, `core.org`, `core.people` (target), `core.vendors`, `core.billing`                                                                      |
+| Enhances with   | `crew.sites.from_wms`, `crew.jobs.from_pulse`, `crew.builds.from_projects`, `crew.crm.won_deals`, `crew.ledger.agency_check`                             |
+| Owns            | Timekeeping and worked time (single writer when on, RC-02), schedules, attendance, time off, wages, workforce records; sites until Core facilities exist |
+| Extends         | People (workforce extension of the Core person, RC-03), vendors (agency kind)                                                                            |
+| Reads           | WMS warehouses and users, Pulse labor classes and jobs, Projects builds, CRM won deals                                                                   |
+| Publishes       | Today: none (others pull). Target: `time_entry.approved.v1` (B 7, RC-02)                                                                                 |
+| Consumes        | Target: `work_order.released.v1` (B 7)                                                                                                                   |
+| Routes, nav     | `/today`, `/schedule`, `/time`, `/people`, `/attendance`, `/plan`, `/time-off`, `/skills`, `/settings` and others; nav `apps/crew/src/lib/nav.ts:48`     |
+| Permissions     | `CrewAction` (`apps/crew/src/lib/permissions.ts:46`); target prefix `crew.`                                                                              |
+| Bridge          | `@kitstak/crew-bridge`                                                                                                                                   |
+| Standalone      | Complete workforce app with its own sites                                                                                                                |
+| On removal      | View only (`apps/crew/src/server/plan-gate.ts:26-29`); Pulse reopens manual punch entry (OR-09); historical labor costs stay (B 10 figure 6)             |
+
+### 4.8 Ledger
+
+| Field           | Value                                                                                                                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id, name        | `ledger`, KitStak Ledger · licensed                                                                                                                                                                                                             |
+| Provides        | `ledger.app`                                                                                                                                                                                                                                    |
+| Requires (hard) | `core.identity`, `core.org`, `core.customers`, `core.vendors`, `core.billing`                                                                                                                                                                   |
+| Enhances with   | `ledger.crm.accounts`, `ledger.wms.bills`, `ledger.wms.purchase_orders`, `ledger.pulse.billing`, `ledger.pulse.close`, `ledger.projects.tasks`, `ledger.projects.programs`, `ledger.crew.agency_hours`                                          |
+| Owns            | Invoices, bills, payments, accounts, journal entries, payment terms, estimates (priced extension of the CRM quote, RC-06)                                                                                                                       |
+| Extends         | Customers (`ledger.customer_profiles`), vendors (`ledger.vendor_profiles`); keeps issued address snapshots (AF-32)                                                                                                                              |
+| Reads           | CRM accounts and contacts, WMS bills and purchase orders, Pulse jobs, Projects programs and tasks, Crew agency hours                                                                                                                            |
+| Publishes       | Today: `ledger_doc_changed` (E-44). Target: `invoice.paid.v1` (B 7)                                                                                                                                                                             |
+| Consumes        | Today: `ledger.bridge_events` kinds `wms_bill_sent`, `wms_bill_changed` (and three kinds nobody emits, G-1). Target: `quote.approved.v1`, `inventory.received.v1`, `shipment.confirmed.v1`, `time_entry.approved.v1`, `production.completed.v1` |
+| Routes, nav     | `/invoices`, `/collections`, `/bills`, `/expenses`, `/bank`, `/close`, `/customers`, `/vendors`, `/payments`, `/journal`, `/reports`, `/settings`; nav `apps/ledger/src/lib/nav.ts:48`                                                          |
+| Permissions     | Rights (`packages/ledger-bridge/src/types.ts:37`); target prefix `ledger.`                                                                                                                                                                      |
+| Bridge          | `@kitstak/ledger-bridge`                                                                                                                                                                                                                        |
+| Standalone      | Complete accounting with its own customers and vendors written through Core                                                                                                                                                                     |
+| On removal      | View only (`apps/ledger/src/server/plan-gate.ts:26-32`); WMS falls back to charge export (FB-04)                                                                                                                                                |
+
+### 4.9 Portal (shell)
+
+| Field           | Value                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id, name        | `portal`, KitStak Portal · not licensed, every org has it                                                                                                                                  |
+| Provides        | `portal.launcher`, `portal.search`, `portal.ask`, `portal.setup_guide`, `portal.billing`                                                                                                   |
+| Requires (hard) | `core.identity`, `core.org`, `core.billing`                                                                                                                                                |
+| Enhances with   | `portal.search` runs one source per app the org has (`apps/portal/src/app/api/search/route.ts:137`); `portal.ask` uses Pulse and Ledger (`apps/portal/src/server/ask/overhead.ts:103-104`) |
+| Owns            | Nothing in a domain (R-8). Writes orgs through Better Auth at sign up                                                                                                                      |
+| Reads           | Every app, for search, the setup guide and Ask                                                                                                                                             |
+| Publishes       | None                                                                                                                                                                                       |
+| Consumes        | None                                                                                                                                                                                       |
+| Routes, nav     | `/`, `/billing`, `/settings`, `/welcome` (`apps/portal/src/app/(app)`); launcher tiles from `getOrgPlan` (`apps/portal/src/server/entitlements.ts:76-95`)                                  |
+| Permissions     | Org roles parsed in `apps/portal/src/server/orgs.ts`; target prefix `portal.`                                                                                                              |
+| Standalone      | Portal only is one of the 64 configurations: launcher, billing, settings and the setup guide                                                                                               |
+| On removal      | Not removable                                                                                                                                                                              |
+
+## 5. Capability registry
+
+How availability is decided, for every capability: **entitlement** is layer 1 (each app in `requires`, combined by the
+CR-4 rule: `read` mode needs each required app not locked, `write` mode also needs full access to the app it writes);
+**configuration** is layer 2 (an org setting, where named); **permission** is layer 4 (the host app's permission). Layers
+3, 5 and 6 (user app access, scope, business rules) are added by `canAccess` in T-09. "Today" is the check that does the
+same job now; all of them use full access only (AF-18), except Portal, which counts view only as on
+(`apps/portal/src/server/entitlements.ts:88`).
+
+### 5.1 Core and Portal capabilities
+
+| Id                   | Description                                 | Requires         | Today                                                                                                                  | Status         |
+| -------------------- | ------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `core.identity`      | Sign in, sessions, one cookie across apps   | none             | `createAuth` (`packages/auth/src/create-auth.ts`)                                                                      | built          |
+| `core.org`           | Organizations, members, roles               | none             | `packages/db/src/schema/core/auth.ts:100`, `:149`                                                                      | built          |
+| `core.billing`       | Plan, entitlements, the access rule         | none             | `moduleAccess` (`packages/entitlements/src/read.ts:187`)                                                               | built          |
+| `core.customers`     | Customer master, one write service          | none             | Table `packages/db/src/schema/core/customers.ts:9`; no Core UI or service, only WMS and Ledger write it (AF-02, AF-36) | partial        |
+| `core.vendors`       | Vendor master, one write service            | none             | `packages/db/src/schema/core/vendors.ts:31`; two writers (AF-39)                                                       | partial        |
+| `core.products`      | Product master                              | none             | `packages/db/src/schema/core/items.ts:11`; needs a WMS client (AF-37)                                                  | partial        |
+| `core.facilities`    | Facility master                             | none             | None (AF-43)                                                                                                           | target (RC-03) |
+| `core.people`        | Person master                               | none             | None; Crew `people` and `core.user` (ME-05)                                                                            | target (RC-03) |
+| `core.links`         | Typed links between records                 | none             | `packages/db/src/record-links.ts:30-46`                                                                                | built (AF-13)  |
+| `portal.launcher`    | Tiles for the apps the org has              | none             | `getOrgPlan` (`apps/portal/src/server/entitlements.ts:76-95`)                                                          | built          |
+| `portal.search`      | Global search; each source requires its app | none, per source | `apps/portal/src/app/api/search/route.ts:137`; `apps/portal/src/server/search/run.ts:72`                               | built (AF-10)  |
+| `portal.ask`         | Questions over profit and overhead          | pulse or ledger  | `apps/portal/src/server/ask/overhead.ts:103-104`                                                                       | built          |
+| `portal.setup_guide` | Setup steps per app                         | none, per app    | `apps/portal/src/server/onboarding.ts:86`                                                                              | built          |
+| `portal.billing`     | Plan, payment, cancel                       | none             | `apps/portal/src/app/(app)/billing`                                                                                    | built          |
+
+### 5.2 App capabilities
+
+One per licensed app: open the app and use it. `requires` is the app itself; `write` mode, so view only allows reading
+and refuses changes, which is how every plan gate works today.
+
+| Id             | Requires   | Today                                                                                                           |
+| -------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| `crm.app`      | `crm`      | `orgCrmAccess` (`apps/crm/src/server/entitlements.ts:47-50`); codes in `apps/crm/src/server/plan-gate.ts:13-14` |
+| `wms.app`      | `wms`      | `requireWmsEntitlement` (`apps/wms/src/server/auth/entitlements.ts:113-124`)                                    |
+| `projects.app` | `projects` | `assertPlanAllows` (`apps/projects/src/server/plan-gate.ts:26-29`)                                              |
+| `pulse.app`    | `pulse`    | `assertPlanAllows` (`apps/pulse/src/server/plan-gate.ts:27-30`)                                                 |
+| `crew.app`     | `crew`     | `assertPlanAllows` (`apps/crew/src/server/plan-gate.ts:26-29`)                                                  |
+| `ledger.app`   | `ledger`   | `assertPlanAllows` (`apps/ledger/src/server/plan-gate.ts:26-32`)                                                |
+
+### 5.3 Cross-app capabilities
+
+Each requires its host and one or more providers. The brief's own examples (B 5) keep their ids: `projects.inventory.allocate`,
+`projects.labor.track`, `projects.billing.generate`, `projects.profitability.full`. Its `inventory.manage` and
+`projects.manage` are `wms.app` and `projects.app` above.
+
+| Id                                | Description                                                     | Requires                    | Mode  | Availability beyond entitlement                   | Today                                                                                                                                 | Fallback (FB)                      | Status         |
+| --------------------------------- | --------------------------------------------------------------- | --------------------------- | ----- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------- |
+| `crm.projects.tasks`              | Projects tab on a CRM record: see and create linked tasks       | crm, projects               | write | CRM item permission; Projects project role        | `apps/crm/src/server/services/projects-bridge.ts:144`                                                                                 | Tab hidden                         | built          |
+| `crm.projects.programs`           | Programs tab on a CRM account                                   | crm, projects               | read  | CRM item read                                     | `apps/crm/src/server/services/programs-bridge.ts:86`                                                                                  | Tab hidden                         | built          |
+| `crm.projects.deal_won`           | A won deal triggers Projects automations                        | crm, projects               | write | Projects automation rule configured               | `projects-bridge.ts:359`                                                                                                              | Nothing happens                    | built          |
+| `crm.pulse.profit`                | Pulse profit on a CRM record                                    | crm, pulse                  | read  | Pulse money visibility                            | `apps/crm/src/server/services/pulse-bridge.ts:171`, `:299`                                                                            | Tab hidden                         | built          |
+| `crm.ledger.balances`             | Ledger balances and open invoices on an account                 | crm, ledger                 | read  | Ledger money right                                | `apps/crm/src/server/services/ledger-bridge.ts:93`                                                                                    | Not shown                          | built          |
+| `crm.wms.activity`                | WMS orders on a CRM record timeline                             | crm, wms                    | read  | WMS order view, client scope, carrier cost rule   | `apps/crm/src/server/services/wms-activity.ts:417`; `canSeeCarrierCost` `:302`                                                        | Not shown                          | built          |
+| `crm.wms.client_link`             | Link an account to a customer, with a WMS orders and stock peek | crm, wms (peek only)        | read  | CRM item write to link                            | `apps/crm/src/server/services/wms-link.ts:55-62` (no WMS check, G-2)                                                                  | Identity only card                 | built          |
+| `crm.quotes.priced`               | A CRM quote priced by a Ledger estimate                         | crm, ledger                 | write | Ledger estimate right                             | None                                                                                                                                  | Quote with a total, export (FB-07) | target (RC-06) |
+| `wms.crm.accounts`                | Link a WMS client to a CRM account                              | wms, crm                    | write | WMS client edit                                   | `apps/wms/src/server/crm/accounts.ts:80`                                                                                              | Not shown                          | built          |
+| `wms.projects.tasks`              | Projects tasks and health on WMS clients and orders             | wms, projects               | write | Projects project role                             | `apps/wms/src/server/projects/bridge.ts:103`                                                                                          | Not shown                          | built          |
+| `wms.pulse.profit`                | Pulse profit on WMS clients and work orders                     | wms, pulse                  | read  | Pulse money visibility                            | `apps/wms/src/server/pulse/bridge.ts:102`                                                                                             | Not shown                          | built          |
+| `wms.billing.to_ledger`           | Send a WMS bill to Ledger as a draft invoice                    | wms, ledger                 | write | WMS billing permission; Ledger receives as draft  | `apps/wms/src/server/ledger/bridge.ts:44`                                                                                             | Charge export (FB-04)              | built          |
+| `wms.people.from_crew`            | Crew people for task assignment                                 | wms, crew                   | read  | None                                              | `apps/wms/src/server/crew/crew-people.ts:29`                                                                                          | WMS user list (FB-05)              | built          |
+| `wms.workorders.request`          | Accept a work order request from Projects                       | wms, projects               | write | WMS work order create                             | None                                                                                                                                  | Work orders made in WMS            | target (RC-01) |
+| `projects.crm.deals`              | CRM deals and accounts in Projects (customer 360, deal facts)   | projects, crm               | read  | None                                              | `apps/projects/src/server/integrations/detect.ts:92`                                                                                  | Customer association only (B 6)    | built          |
+| `projects.inventory.availability` | WMS kits, free stock and recent orders in Projects              | projects, wms               | read  | None                                              | `wmsSchemaFor` (`apps/projects/src/server/integrations/detect.ts:74-77`)                                                              | Manual material needs (FB-01)      | built          |
+| `projects.inventory.allocate`     | Reserve WMS inventory for a project                             | projects, wms               | write | WMS allocation permission                         | None                                                                                                                                  | Manual material needs (FB-01)      | target (B 5)   |
+| `projects.workorders.request`     | Ask WMS for a work order from a build                           | projects, wms               | write | Projects build edit                               | None; link only (`packages/db/src/record-links.ts:30-46`)                                                                             | Link a work order by hand          | target (RC-01) |
+| `projects.pulse.profit`           | Pulse profit on projects and programs                           | projects, pulse             | read  | Projects money visibility                         | `apps/projects/src/server/integrations/pulse-profit.ts:77`, `:134`                                                                    | Estimated costs                    | built          |
+| `projects.crew.time_off`          | Crew time off on the workload view                              | projects, crew              | read  | None                                              | `apps/projects/src/server/integrations/crew-time-off.ts:42`                                                                           | No marks                           | built          |
+| `projects.labor.track`            | Crew approved time on project labor                             | projects, crew              | read  | None                                              | None                                                                                                                                  | Manual hours (FB-02)               | target (B 5)   |
+| `projects.billing.generate`       | Bill a project from Ledger                                      | projects, ledger            | write | Ledger invoice right                              | Ledger side only: `ledger.projects.programs`                                                                                          | Estimated costs (B 6)              | target (B 5)   |
+| `projects.profitability.full`     | Full project profitability                                      | projects, wms, crew, ledger | read  | Money visibility in each app                      | None                                                                                                                                  | Estimated costs                    | target (B 5)   |
+| `pulse.crm.deals`                 | Jobs from CRM deals                                             | pulse, crm                  | read  | None                                              | `crmReady` (`apps/pulse/src/server/integrations/crm.ts:47-49`)                                                                        | Jobs entered by hand               | built          |
+| `pulse.wms.jobs`                  | Jobs and billing from WMS work orders                           | pulse, wms                  | read  | None                                              | `wmsReady` (`apps/pulse/src/server/integrations/wms.ts:146-152`)                                                                      | Jobs entered by hand               | built          |
+| `pulse.projects.time`             | Projects time on Pulse jobs                                     | pulse, projects             | read  | None                                              | `projectsReady` (`apps/pulse/src/server/integrations/projects.ts:42-48`)                                                              | Manual log                         | built          |
+| `pulse.programs`                  | Programs page and sync                                          | pulse, projects             | read  | None                                              | `programsReady` (`apps/pulse/src/server/integrations/programs.ts:63-72`); nav `requires: 'programs'` (`apps/pulse/src/lib/nav.ts:88`) | Entry hidden                       | built          |
+| `pulse.labor.from_crew`           | Crew hours feed Pulse labor; manual punches close               | pulse, crew                 | read  | None                                              | `crewReady` (`apps/pulse/src/server/integrations/crew.ts:31-34`)                                                                      | Manual and file punches (OR-09)    | built          |
+| `pulse.labor.from_crew.by_job`    | Approved Crew hours split onto jobs                             | pulse, crew                 | write | Pulse workspace setting, off by default (ADR-010) | In review: F-116                                                                                                                      | Supervisor accepts hours by hand   | in review      |
+| `pulse.ledger.feed`               | Ledger revenue and cost in Pulse                                | pulse, ledger               | read  | None                                              | `ledgerReady` (`apps/pulse/src/server/domain/sync-ledger.ts:73-75`)                                                                   | Pulse own figures                  | built          |
+| `crew.sites.from_wms`             | Crew sites linked to WMS warehouses                             | crew, wms                   | read  | None                                              | `siblingStates` (`apps/crew/src/server/integrations/sibling.ts:133`)                                                                  | Crew own sites                     | built          |
+| `crew.jobs.from_pulse`            | Floor jobs, labor classes and rates from Pulse                  | crew, pulse                 | read  | Wage visibility for rates                         | `sibling.ts:130`                                                                                                                      | No job on the punch                | built          |
+| `crew.builds.from_projects`       | Planned builds in the Crew plan                                 | crew, projects              | read  | None                                              | `sibling.ts:131`                                                                                                                      | Plan from schedule only            | built          |
+| `crew.crm.won_deals`              | Won deals as demand in the Crew plan                            | crew, crm                   | read  | None                                              | `sibling.ts:132`; reader `apps/crew/src/server/integrations/readers.ts:342`                                                           | Not shown                          | built          |
+| `crew.ledger.agency_check`        | Shows that Ledger checks agency bills against hours             | crew, ledger                | read  | None                                              | `ledgerState` (`sibling.ts:153-157`)                                                                                                  | Not shown                          | built          |
+| `ledger.crm.accounts`             | Add a customer from CRM; billing emails and terms               | ledger, crm                 | write | Ledger customer right                             | `crmReady` (`apps/ledger/src/server/domain/crm-accounts.ts:58`)                                                                       | Customers typed in Ledger          | built          |
+| `ledger.wms.bills`                | WMS bills become Ledger draft invoices                          | ledger, wms                 | write | Ledger invoice right                              | `apps/ledger/src/server/domain/wms-bills.ts:71`                                                                                       | WMS exports charges (FB-04)        | built          |
+| `ledger.wms.purchase_orders`      | Match vendor bills to WMS purchase orders                       | ledger, wms                 | read  | Ledger payables right                             | `apps/ledger/src/server/domain/wms-purchase-orders.ts:57`, `:184`                                                                     | Bills without PO match             | built          |
+| `ledger.pulse.billing`            | Bill Pulse jobs that are ready                                  | ledger, pulse               | write | Ledger invoice right                              | `apps/ledger/src/server/domain/pulse-jobs.ts:52`, `:137`                                                                              | Invoices typed in Ledger           | built          |
+| `ledger.pulse.close`              | Ledger month close locks the Pulse month in one transaction     | ledger, pulse               | write | Ledger close right                                | `apps/ledger/src/server/domain/close.ts:751-752`                                                                                      | Ledger closes alone                | built          |
+| `ledger.projects.tasks`           | Collection and close tasks in Projects                          | ledger, projects            | write | Ledger money right                                | `apps/ledger/src/server/domain/projects-tasks.ts:71-72`                                                                               | Tasks kept in Ledger               | built          |
+| `ledger.projects.programs`        | Invoice program output                                          | ledger, projects            | write | Ledger invoice right                              | `apps/ledger/src/server/domain/program-invoices.ts:149-151`                                                                           | Invoices typed in Ledger           | built          |
+| `ledger.crew.agency_hours`        | Check agency bills against Crew approved hours                  | ledger, crew                | read  | Ledger payables right                             | `crewAvailability` (`apps/ledger/src/server/domain/crew-hours.ts:53`)                                                                 | No comparison shown                | built          |
+
+Notes:
+
+- Permissions in the "Availability" column are described, not named: their `app.resource.action` names come from T-20.
+- Every "today" check combines a module flag with a table probe written by hand in the consumer. The registry replaces
+  the flag part (R-6); the probe moves into the provider's bridge (CR-5).
+- Business events between apps (B 7) are not capabilities themselves. A subscriber acts only when the capability that
+  uses the event is available (EVT-05).
+
+## 6. Gaps and decisions
+
+### 6.1 Decisions
+
+Each choice below is **Decided 2026-12-10 under autonomous execution, pending owner review (OR-?)**. The rules applied:
+serve the brief's intent, least risk to working software, incremental adoption over rewrites, no change to what a
+customer sees until a task proves it.
+
+**CR-1: where the registry and manifests live.** Decided 2026-12-10 under autonomous execution, pending owner review
+(OR-?).
+
+- Options: (a) inside `@kitstak/entitlements`; (b) a new package `@kitstak/capabilities` at `packages/capabilities`;
+  (c) database tables in `core`; (d) the brief's nested `packages/platform/capabilities`, which needs a new workspace
+  glob (`pnpm-workspace.yaml` lists only `apps/*` and `packages/*`).
+- **Recommended: (b).** Typed data reviewed in PRs, importable by apps, bridges and tests, with no database. It depends
+  only on `@kitstak/entitlements` for the `Module` type. The name is the brief's (OR-12); it moves under
+  `packages/platform/` when that folder is made. Org configuration (layer 2) is data per org and goes in `core` tables
+  later (T-09), not here.
+
+**CR-2: manifest format.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) TypeScript objects checked by a type; (b) JSON files with a JSON schema; (c) YAML.
+- **Recommended: (a)**, with the `AppManifest` and `CapabilityDef` types of section 4.1 and unit tests for consistency.
+  A script can print the registry as a table for docs; JSON adds a parse step and loses the compile-time guards.
+
+**CR-3: capability naming.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) domain first as in the brief's `inventory.manage`; (b) host app first, `<host>.<provider or feature>.<qualifier>`;
+  (c) provider first.
+- **Recommended: (b).** The first segment is the app whose screen or API shows the feature (`core` and `portal`
+  included), lower case, underscores inside a segment. It partitions the registry by manifest, matches four of the
+  brief's six examples as written, and makes a lint rule simple: a capability declared in a manifest starts with that
+  manifest's id. Permissions (`app.resource.action`, AZ-21) share the first segment, so a unit test asserts that no id
+  is in both registries.
+
+**CR-4: a cross-app capability when a required app is view only.** Decided 2026-12-10 under autonomous execution,
+pending owner review (OR-?).
+
+- Options: (a) full access on every required app (what CRM, WMS, Projects, Pulse, Crew and Ledger do today, AF-18);
+  (b) any access that is not locked (what Portal does, `apps/portal/src/server/entitlements.ts:88`); (c) by mode: a
+  `read` capability is on, read only, when each required app is at least view only; a `write` capability also needs
+  full access to the app it writes.
+- **Recommended: (c).** It is T-05's rule (integrations show read only when a sibling is view only, hide only when
+  locked) and keeps history visible after removal (LIFE-03, MOD-06). The resolver returns `full`, `read_only` or `off`
+  as the lowest level over `requires`. It also gives Portal and the apps one answer.
+
+**CR-5: "installed" as well as "entitled".** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) keep each consumer probing the tables it likes (G-3); (b) each provider's bridge exports one readiness
+  probe, named in its manifest, that the resolver calls and caches; (c) drop probes and trust migration order.
+- **Recommended: (b).** All apps share one database and migrate with each deploy (root `CLAUDE.md`), so probes matter
+  only in the window before a migration and in test databases, but (c) would turn a missing table into a thrown error
+  in a sibling. One probe per provider makes "installed" mean the same thing to every consumer. The four existing
+  bridges already export one (`packages/crew-bridge/src/executor.ts:47`, `packages/ledger-bridge/src/availability.ts:12`,
+  `packages/pm-bridge/src/executor.ts:53`, `packages/pulse-bridge/src/executor.ts:57`), but consumers also probe tables
+  of their own choice (G-3). The CRM and WMS bridges (T-10) add theirs.
+
+**CR-6: hard and optional dependencies in a manifest.** Decided 2026-12-10 under autonomous execution, pending owner
+review (OR-?).
+
+- Options: (a) allow an app to list another licensed app as a hard requirement; (b) hard requirements are Core
+  capabilities only; every sibling is optional through `enhancesWith`.
+- **Recommended: (b).** It is MOD-04 and the brief's "independent functionality". A registry test fails when any
+  manifest lists a licensed app in `requires`.
+
+**CR-7: how the registry is adopted.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) one change that replaces every module flag and probe; (b) incremental: first the registry as data with a
+  characterization test that compares it to today's checks for all 64 configurations; then a `can(capability)` helper
+  replaces `flags.x` app by app, one PR each; then T-09 adds layers 2 to 6 behind the same name.
+- **Recommended: (b).** Each step is small and reversible, and today's behavior is pinned first (PROC-02). The first
+  consumer is T-05's sibling rule.
+
+**CR-8: Portal reads.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) Portal keeps direct reads as a privileged shell; (b) Portal reads only through bridges: each bridge
+  exports its search, setup signals and summaries, and Portal composes them.
+- **Recommended: (b).** It is R-2 and R-8, it puts each app's search rules in one place owned by that app (the shape
+  AF-10 needs), and the bridges for Crew, Ledger, Pulse and Projects already export some of these
+  (`apps/portal/src/server/search/sources/crew.ts:9`, `apps/portal/src/server/onboarding.ts:11`). It waits for the CRM
+  and WMS bridges (T-10).
+
+**CR-9: one list of apps.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+- Options: (a) keep the lists of section 2.4 in step by hand; (b) `MODULES` stays the one list, manifests are keyed by
+  it, and other lists derive from it or are checked against it in a test.
+- **Recommended: (b).** The typecheck guard in `packages/entitlements/src/modules.ts:15-17` already ties `MODULES` to
+  the schema type; the manifests extend it. Owning the module CHECK in one migration runner stays in T-07 (AF-14).
+
+Decided elsewhere and only applied here: the CRM and WMS bridges and the end of writes to `crm.customer_links` by WMS
+and Ledger (T-15, T-10); Core write services for master data (RC-03); event contracts and their names (T-17).
+
+### 6.2 Gaps not yet recorded as findings
+
+They become the next free AF ids when recorded in [`CURRENT_STATE.md`](CURRENT_STATE.md).
+
+| Id  | Sev    | Gap                                                                                                                                                                                                                                                                                                                                                                                                                   | Where                                                                                                                                                                                                                                                                                    | Req              |
+| --- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| G-1 | low    | Ledger declares five inbox kinds, but only WMS emits into `ledger.bridge_events`. `crew_hours_approved`, `pulse_month_changed` and `pm_program_changed` have no emitter (Projects sends `pm_program_changed` to Pulse only). Ledger's connected apps view reads them for "last synced" dates, so the Crew date is always empty and the Pulse and Projects dates rest on the other sources only (unverified in the UI) | `packages/ledger-bridge/src/types.ts:249-255`; `packages/ledger-bridge/src/events.ts:1-9`; `apps/ledger/src/server/domain/connected-apps.ts:144`, `:149`, `:153`; emitters `apps/wms/src/server/ledger/bridge.ts:93`, `:118`; `apps/projects/src/server/domain/programs/events.ts:20-23` | EVT-06, DATA-07  |
+| G-2 | low    | The CRM account card reads open WMS orders and on-hand units with no WMS entitlement check, while the WMS activity tab checks it. A locked WMS still shows counts on CRM accounts                                                                                                                                                                                                                                     | `apps/crm/src/server/services/wms-link.ts:55-62`, `:120`, `:168`; compare `apps/crm/src/server/services/wms-activity.ts:417`                                                                                                                                                             | MOD-05, CFG-06   |
+| G-3 | low    | "Installed" means different tables to each consumer: Crew checks `pm.builds` for Projects, Pulse checks `pm.projects`, `pm.tasks` and `pm.time_entries`; Crew decides Ledger by `ledger.bills`. No provider owns the answer                                                                                                                                                                                           | `apps/crew/src/server/integrations/sibling.ts:130-133`, `:157`; `apps/pulse/src/server/integrations/projects.ts:42-48`; `apps/pulse/src/server/integrations/detect.ts:118-120`; `apps/projects/src/server/integrations/detect.ts:92-93`                                                  | CAP-01, MOD-03   |
+| G-4 | low    | Core packages read app tables: `@kitstak/db` holds CRM deal facts and WMS free stock, and `@kitstak/billing` counts WMS warehouses. They keep one definition on purpose, but put app internals in Core                                                                                                                                                                                                                | `packages/db/src/crm-deal-facts.ts:1-10`; `packages/db/src/wms-free-stock.ts:75`; `packages/billing/src/server/usage.ts:55-67`                                                                                                                                                           | MAINT-09, DOM-07 |
+| G-5 | medium | Apps bypass bridges that exist: direct reads of `pm.integration_links`, `pm.tasks`, `pm.projects`, `pulse.jobs`, `pulse.clients`, `pulse.sites`, `pulse.job_links` and of Crew and Ledger tables (Portal). AF-17 and AF-38 cover only CRM and WMS data, which have no bridge                                                                                                                                          | E-03, E-12, E-25, E-29, E-33, E-43, E-46, E-50 (section 2.3)                                                                                                                                                                                                                             | MAINT-01, DOM-07 |
+
+Doc drift, not a finding: `packages/README.md:23` says Crew and Projects read Ledger through `@kitstak/ledger-bridge`;
+Crew probes `ledger.bills` instead (`apps/crew/src/server/integrations/sibling.ts:157`) and Projects lists the package
+(`apps/projects/package.json:29`) without importing it.
+
+## 7. Consequences for later tasks
+
+- **T-18 (subscription lifecycle, standalone workflow matrix):** fill `onRemove` and `fallback` for every capability in
+  section 5, one row per capability and configuration change. CR-4 sets the default: removal makes a capability read
+  only, never deletes (LIFE-06). Activation steps (LIFE-01) hang off the manifest: default configuration, nav, the
+  setup guide entry. Include the reopening of manual punches in Pulse when Crew is removed (OR-09).
+- **T-19 (configuration test matrix):** generate the 64 configurations from `MODULES` (CR-9). For each, the expected
+  capability set is `CAPABILITIES` resolved under CR-4, at full and at view only. Check nav entries with `requires`
+  (`apps/pulse/src/lib/nav.ts:88` today), direct URLs, APIs, bridges, search sources and the launcher against it. Add
+  G-2 as a negative case.
+- **T-20 (permission registry):** each manifest's `permissionPrefix` is the first segment of its permissions. Map the
+  seven vocabularies named in section 4 to `app.resource.action`. Fill `permission` on each capability in section 5.3.
+  Keep capability and permission ids disjoint (CR-3).
+- **T-05 (one sibling-access rule):** implement CR-4 as one function in `@kitstak/entitlements` or the new package, the
+  registry's first consumer, and replace `isEntitled` in the `orgModuleFlags` copies (for example
+  `apps/projects/src/server/entitlements.ts:48-59`) and the `hasModule` calls in CRM and WMS (section 5.3 "today").
+  Fix G-2 there.
+- **T-07 (64-configuration harness):** use the registry as the oracle; the CR-7 characterization test is its first
+  slice. One owner for the module CHECK (AF-14).
+- **T-09 (capability registry and `canAccess`):** build `@kitstak/capabilities` (CR-1, CR-2) with the ids of section 5,
+  then `canAccess(tenant, user, capability, resource)` adding layers 2 to 6. Readiness probes move into the bridges
+  (CR-5). New CRM and WMS bridges (T-10) and Portal reads through bridges (CR-8) remove the R-2 edges.
+- **Also:** T-22 turns R-5 into lint rules (no app to app import, no package reading app tables once G-4 moves into
+  the CRM and WMS bridges); T-17 replaces the "today" event kinds in section 4 with contract names and decides G-1.
+
+## 8. Unverified
+
+- Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.
+- The UI effect of G-1 and G-2 (the code paths were read; the screens were not run).
+- Which Projects sidebar and WMS nav entries depend on a sibling: Projects builds its nav by hand
+  (`apps/projects/src/features/shell/sidebar.tsx`) and WMS nav gating was not read entry by entry.
+- `tools/kitstak-mcp` calls each app's HTTP API (`tools/kitstak-mcp/src/app-api.ts`); its edges were not traced.
+- Edges used only by tests, seeds and e2e helpers were left out (for example
+  `apps/pulse/src/server/db/seed/rich/engine.ts:371` reads `wms.work_orders`).
+- Whether Pulse needs to publish events of its own (section 4.6).
