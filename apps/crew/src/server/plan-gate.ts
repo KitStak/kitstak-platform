@@ -28,3 +28,24 @@ export async function assertPlanAllows(org: AccessOrg, kind: { readonly write: b
   if (access === 'locked') throw new DomainError('NOT_ENTITLED', PLAN_LOCKED_MESSAGE);
   if (access === 'read_only' && kind.write) throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);
 }
+
+/**
+ * Background work (docs/architecture/SUBSCRIPTION_LIFECYCLE.md LC-2): a job that writes, sends
+ * mail or calls outside runs for a workspace only while Crew is at full access. View only and
+ * locked workspaces are skipped, with a log line. A failed access read skips the workspace too
+ * (fails closed) and never throws, so one workspace never stops the others.
+ */
+export async function jobMayRun(org: AccessOrg, job: string): Promise<boolean> {
+  try {
+    const access = await orgCrewAccess(org);
+    if (access === 'full') return true;
+    console.info(`[crew] ${job} skipped: Crew is ${access} for this workspace`, { orgId: org.id });
+    return false;
+  } catch (error) {
+    console.error(`[crew] ${job} skipped: the access read failed`, {
+      orgId: org.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}

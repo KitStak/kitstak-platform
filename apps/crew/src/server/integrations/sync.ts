@@ -26,6 +26,7 @@ import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
+import { jobMayRun } from '@/server/plan-gate';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
@@ -659,11 +660,15 @@ export const syncNow = scoped(async function syncNow(
   return out;
 });
 
-/** Background refresh (page load or cron): every connected app whose last run is older than 10 minutes. Never throws. */
+/**
+ * Background refresh (page load or cron): every connected app whose last run is older than 10 minutes.
+ * Never throws. It writes, so it runs only while Crew is at full access for the workspace (LC-2).
+ */
 export const syncIfStale = scoped(async function syncIfStale(
   ctx: DomainContext,
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
+  if (!(await jobMayRun({ id: ctx.orgId, slug: ctx.orgSlug }, 'connected apps sync'))) return;
   try {
     const states = await siblingStates(ctx.orgId);
     const fresh = new Set(

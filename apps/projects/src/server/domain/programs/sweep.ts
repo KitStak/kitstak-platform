@@ -3,7 +3,9 @@
  * `after()`, throttled to once per 5 minutes per org, from program page loads, the directory,
  * Floor today, notification reads and the cron route. Each step is idempotent: schedule
  * generation, settling due charges, the end of day reminder, job price watch, the minimum watch
- * and the version reminder. The sweep never edits prices or closes months.
+ * and the version reminder. The sweep never edits prices or closes months. It runs only while
+ * Projects is at full access (LC-2): a view only or locked org gets no builds, charges, reminders
+ * or program events, whether the cron or a page load started it.
  */
 import 'server-only';
 import { after } from 'next/server';
@@ -15,6 +17,7 @@ import { priceFor } from '@kitstak/programs-engine/price';
 import { priceToScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
 import { db } from '@/server/db';
 import { projectMembers, projects } from '@/server/db/schema';
+import { jobMayRun } from '@/server/plan-gate';
 import { routes } from '@/lib/routes';
 import { BUILD_TRIGGER_TYPES, RUN_TRIGGER_TYPES } from '@/lib/automation-types';
 import type { TaskEvent } from '@/server/automations/engine';
@@ -34,8 +37,12 @@ import { programMonthStats } from './stats';
 const THROTTLE_MS = 5 * 60_000;
 const lastRun = new Map<string, number>();
 
-/** Settles one program now (summaries call this after the response when the ledger is behind). */
+/**
+ * Settles one program now (summaries call this after the response when the ledger is behind).
+ * Nothing is written while Projects is not at full access (LC-2).
+ */
 export async function settleProgram(ctx: DomainContext, programId: string): Promise<void> {
+  if (!(await jobMayRun(ctx.orgId, 'program settle'))) return;
   const system: DomainContext = { ...ctx, actorKind: 'system' };
   await db.transaction(async (tx) => {
     await settleDue(tx, system, programId);
@@ -59,8 +66,14 @@ async function notSentSince(orgId: string, title: string, url: string, since: st
   return (result as unknown as { rows: unknown[] }).rows.length === 0;
 }
 
-/** One sweep pass for an org (every step idempotent). */
-export async function runProgramSweep(ctx: DomainContext): Promise<{ generated: number; settled: number }> {
+/**
+ * One sweep pass for an org (every step idempotent). Skipped, with `skipped: true`, while Projects
+ * is not at full access for the org or its access cannot be read (LC-2).
+ */
+export async function runProgramSweep(
+  ctx: DomainContext,
+): Promise<{ generated: number; settled: number; skipped?: true }> {
+  if (!(await jobMayRun(ctx.orgId, 'program sweep'))) return { generated: 0, settled: 0, skipped: true };
   const system: DomainContext = { ...ctx, actorKind: 'system', userName: 'KitStak' };
   const generated = (await runScheduleGeneration(system)).builds;
   const programs = await db

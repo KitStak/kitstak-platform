@@ -8,6 +8,9 @@
  *   2. People who never signed in, left the org, or chose "Never email me" have every row marked
  *      handled, so a first sign in does not bring a pile of old mail.
  *   3. If their next email is due (Settings, Profile, Email), one email lists what is left.
+ * Mail goes out only for orgs where Projects is at full access (LC-2). Rows of a view only or
+ * locked org are marked handled without an email (they stay in the inbox), so they never pile up
+ * ahead of other orgs; an org whose access cannot be read is left for the next run.
  * Rows are locked with SKIP LOCKED, so two runs at once never send the same row twice, and each email
  * carries an idempotency key built from its row ids.
  */
@@ -23,6 +26,7 @@ import {
 } from '@kitstak/mail';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
+import { orgProjectsAccess } from '@/server/entitlements';
 
 /** The kinds that are emailed. Everything else stays in the inbox only. */
 export const EMAIL_KINDS = [
@@ -44,6 +48,8 @@ export interface EmailRunResult {
   readonly sent: number;
   readonly failed: number;
   readonly handled: number;
+  /** People whose rows were set aside without an email because Projects is not at full access. */
+  readonly held?: number;
   /** Set when the run stopped early: mail is not set up, or Resend refused the key or sender. */
   readonly stopped?: string;
 }
@@ -136,9 +142,51 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
   let sent = 0;
   let failed = 0;
   let handled = 0;
+  let held = 0;
   let stopped: string | undefined;
+  const accessByOrg = new Map<string, Promise<'full' | 'held' | 'unknown'>>();
+  const accessOf = (orgId: string) => {
+    let found = accessByOrg.get(orgId);
+    if (!found) {
+      found = orgProjectsAccess(orgId).then(
+        (access) => {
+          if (access === 'full') return 'full' as const;
+          console.info(`[projects] notification emails skipped: Projects is ${access} for this org`, {
+            orgId,
+          });
+          return 'held' as const;
+        },
+        (error: unknown) => {
+          console.error('[projects] notification emails skipped: the access read failed', {
+            orgId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return 'unknown' as const;
+        },
+      );
+      accessByOrg.set(orgId, found);
+    }
+    return found;
+  };
   for (const { org_id: orgId, user_id: userId } of recipients.rows) {
     if (stopped) break;
+    const access = await accessOf(orgId);
+    // Fails closed: no mail, and the rows wait for a run that can read the org's access.
+    if (access === 'unknown') continue;
+    if (access === 'held') {
+      const setAside = await db.transaction(async (tx) => {
+        const locked = await tx.execute<{ id: string }>(sql`
+          select id::text as id from pm.notifications
+          where org_id = ${orgId} and user_id = ${userId} and email_handled_at is null
+          for update skip locked`);
+        const ids = locked.rows.map((row) => row.id);
+        await markHandled(tx, ids, false);
+        return ids.length;
+      });
+      handled += setAside;
+      held += 1;
+      continue;
+    }
     const outcome = await db.transaction(async (tx) => {
       const locked = await tx.execute<PendingRow>(sql`
         select id::text as id, kind, title, body, url, read_at, archived_at
@@ -220,5 +268,5 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       if (outcome.config) stopped = outcome.config;
     }
   }
-  return { sent, failed, handled, ...(stopped ? { stopped } : {}) };
+  return { sent, failed, handled, ...(held ? { held } : {}), ...(stopped ? { stopped } : {}) };
 }

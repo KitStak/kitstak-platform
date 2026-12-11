@@ -11,12 +11,21 @@
  * Worker: in-process. It drains shortly after an enqueue and then every 30 s (timer unref'd),
  * claiming rows with `FOR UPDATE SKIP LOCKED` so several app instances never double-send.
  * Rows left pending by a crash are picked up the next time the worker runs.
+ *
+ * Access (docs/architecture/SUBSCRIPTION_LIFECYCLE.md LC-2, LC-7): a delivery calls outside, so it
+ * goes out only while the CRM is at full access for its org. Below full (view only or locked) the
+ * delivery is held: put back as pending, attempts unchanged, and looked at again after
+ * `HOLD_RECHECK_MS`, so it never blocks other orgs' rows. It goes out once access is back. A held
+ * delivery older than `HOLD_MAX_DAYS` is dropped with a line on the webhook's delivery log. An org
+ * whose access cannot be read is held too (fails closed), but never dropped for it: only an access
+ * read as below full counts toward the drop.
  */
 import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db as defaultDb, type Executor } from '@/server/db';
 import { auditLog, webhooks } from '@/server/db/schema';
+import { orgCrmAccess } from '@/server/entitlements';
 import { logger } from '@/server/logger';
 import {
   deliverWebhook,
@@ -39,6 +48,13 @@ const BATCH = 25;
 const LOCK_MS = 60_000;
 const KICK_DELAY_MS = 150;
 const SWEEP_MS = 30_000;
+/** How long a held delivery waits before its org's access is read again. */
+export const HOLD_RECHECK_MS = 5 * 60_000;
+/** A delivery held this long is dropped (LC-7). */
+export const HOLD_MAX_DAYS = 30;
+/** The note on the webhook's delivery log when a held delivery is dropped. */
+export const HOLD_DROPPED_MESSAGE = `Not sent. The CRM was view only or not in your plan for ${HOLD_MAX_DAYS} days, so this event was dropped.`;
+const DELIVERY_ACTION = 'webhook.delivery';
 
 export interface OutboxMetadata {
   readonly deliveryId: string;
@@ -186,7 +202,89 @@ async function claim(executor: Executor, now: Date): Promise<OutboxRow[]> {
   return result.rows as unknown as OutboxRow[];
 }
 
-async function processRow(executor: Executor, entry: OutboxRow): Promise<void> {
+/**
+ * Whether the org's deliveries may go out now: `full`, `below` (view only or locked: hold, and drop
+ * once too old) or `unknown` (the access read failed: hold, never drop). Read once per org per drain.
+ */
+type DeliveryAccess = 'full' | 'below' | 'unknown';
+type AccessCheck = (orgId: string) => Promise<DeliveryAccess>;
+
+function accessChecker(): AccessCheck {
+  const seen = new Map<string, Promise<DeliveryAccess>>();
+  return (orgId) => {
+    let found = seen.get(orgId);
+    if (!found) {
+      found = orgCrmAccess(orgId).then(
+        (access): DeliveryAccess => {
+          if (access === 'full') return 'full';
+          logger.info('webhooks.held', { orgId, access });
+          return 'below';
+        },
+        (error: unknown): DeliveryAccess => {
+          logger.error('webhooks.held_access_read_failed', { orgId, error });
+          return 'unknown';
+        },
+      );
+      seen.set(orgId, found);
+    }
+    return found;
+  };
+}
+
+/**
+ * Puts a held delivery back, or, when the org's access was read as below full, drops it with a log
+ * line once it is older than HOLD_MAX_DAYS. A failed access read never drops a delivery.
+ */
+async function hold(
+  executor: Executor,
+  entry: OutboxRow,
+  hook: WebhookRow,
+  reason: Exclude<DeliveryAccess, 'full'>,
+  now: Date,
+): Promise<void> {
+  const meta = entry.metadata as unknown as OutboxMetadata;
+  const age = now.getTime() - new Date(entry.createdAt).getTime();
+  if (reason === 'below' && age > HOLD_MAX_DAYS * 24 * 60 * 60_000) {
+    await executor.insert(auditLog).values({
+      orgId: hook.orgId,
+      actorId: entry.actorId ?? null,
+      action: DELIVERY_ACTION,
+      targetType: 'webhook',
+      targetId: hook.id,
+      metadata: {
+        kind: 'event',
+        attempt: meta.attempts ?? 0,
+        event: meta.event,
+        ok: false,
+        status: null,
+        durationMs: 0,
+        error: HOLD_DROPPED_MESSAGE,
+        requestBody: '',
+        responseBody: null,
+      },
+    });
+    await executor.delete(auditLog).where(eq(auditLog.id, entry.id));
+    logger.warn('webhooks.held_dropped', {
+      orgId: hook.orgId,
+      webhookId: hook.id,
+      deliveryId: meta.deliveryId,
+    });
+    return;
+  }
+  await executor
+    .update(auditLog)
+    .set({
+      metadata: {
+        ...meta,
+        state: 'pending',
+        nextAttemptAt: new Date(now.getTime() + HOLD_RECHECK_MS).toISOString(),
+        lockedUntil: undefined,
+      },
+    })
+    .where(eq(auditLog.id, entry.id));
+}
+
+async function processRow(executor: Executor, entry: OutboxRow, mayDeliver: AccessCheck): Promise<void> {
   const meta = entry.metadata as unknown as OutboxMetadata;
   const remove = () => executor.delete(auditLog).where(eq(auditLog.id, entry.id));
   const [hook] = entry.targetId
@@ -194,6 +292,11 @@ async function processRow(executor: Executor, entry: OutboxRow): Promise<void> {
     : [];
   if (!hook || !hook.enabled || hook.orgId !== entry.orgId) {
     await remove(); // Webhook deleted or turned off since the event: drop the delivery.
+    return;
+  }
+  const access = await mayDeliver(hook.orgId);
+  if (access !== 'full') {
+    await hold(executor, entry, hook as WebhookRow, access, new Date());
     return;
   }
   const attempt = (meta.attempts ?? 0) + 1;
@@ -251,13 +354,14 @@ export async function drainWebhookOutbox(executor: Executor = defaultDb): Promis
   if (draining) return draining;
   draining = (async () => {
     let processed = 0;
+    const mayDeliver = accessChecker();
     try {
       for (;;) {
         const rows = await claim(executor, new Date());
         if (rows.length === 0) break;
         await mapLimit(rows, DELIVERY_CONCURRENCY, async (row) => {
           try {
-            await processRow(executor, row);
+            await processRow(executor, row, mayDeliver);
           } catch (error) {
             logger.error('webhooks.outbox_row_failed', { id: row.id, error });
           }

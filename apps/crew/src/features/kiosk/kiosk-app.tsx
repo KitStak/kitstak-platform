@@ -77,6 +77,8 @@ const APP_VERSION = 'crew-kiosk-3';
 const REFRESH_MS = 5 * 60_000;
 const FLUSH_MS = 20_000;
 const DONE_MS = 4_000;
+/** The error code of a kiosk call while Crew is view only (LC-7): the tablet pauses and keeps its queue. */
+const PLAN_PAUSED = 'plan.read_only';
 
 const big =
   'inline-flex min-h-16 select-none items-center justify-center gap-3 rounded-2xl px-6 text-2xl font-semibold transition focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-focus active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40';
@@ -229,6 +231,8 @@ function askWorkerToKeepPage(registration: ServiceWorkerRegistration): void {
 export function KioskApp({ token, deviceKey }: { readonly token: string; readonly deviceKey: string }) {
   const [kstate, setKstate] = useState<KioskState | null>(null);
   const [inactive, setInactive] = useState(false);
+  // Crew is view only (LC-7): the server answers `plan.read_only`. Saved punches stay queued.
+  const [paused, setPaused] = useState(false);
   const [online, setOnline] = useState(true);
   const [lang, setLang] = useState<Lang>('en');
   const [screen, setScreen] = useState<Screen>('idle');
@@ -295,9 +299,11 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
       cacheState(deviceKey, fresh);
       setOnline(true);
       setInactive(false);
+      setPaused(false);
       return true;
     } catch (error) {
-      if (error instanceof KioskHttpError && error.status === 404) setInactive(true);
+      if (error instanceof KioskHttpError && error.code === PLAN_PAUSED) setPaused(true);
+      else if (error instanceof KioskHttpError && error.status === 404) setInactive(true);
       else setOnline(false);
       return false;
     }
@@ -331,6 +337,11 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           setOnline(true);
         } catch (error) {
           if (error instanceof KioskHttpError) {
+            // Paused: keep this punch and every one after it on the tablet.
+            if (error.code === PLAN_PAUSED) {
+              setPaused(true);
+              break;
+            }
             if (error.status === 404 && error.message.includes('not active')) {
               setInactive(true);
               break;
@@ -473,6 +484,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
         }
       } catch (error) {
         if (error instanceof KioskHttpError && error.status < 500 && error.status !== 429) {
+          if (error.code === PLAN_PAUSED) setPaused(true);
           if (error.status === 404 && error.message.includes('not active')) setInactive(true);
           setMessage(error.message);
           return;
@@ -672,6 +684,11 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           setMessage(t.typePin);
           return;
         }
+        if (error instanceof KioskHttpError && error.code === PLAN_PAUSED) {
+          reset();
+          setPaused(true);
+          return;
+        }
         if (error instanceof KioskHttpError && error.status < 500 && error.status !== 429) {
           setMessage(error.message);
           setScreen('person');
@@ -741,6 +758,21 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           <CrewMark size={56} className="mx-auto" />
           <h1 className="mt-6 text-4xl font-semibold text-fg">{t.linkInactive}</h1>
           <p className="mt-3 text-2xl text-fg-secondary">{t.linkInactiveHelp}</p>
+          {queue.length > 0 ? (
+            <p className="mt-6 text-xl text-warning-text">{t.waiting(queue.length)}</p>
+          ) : null}
+        </div>
+      </main>
+    );
+  }
+
+  if (paused) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-app p-6" data-testid="kiosk-paused">
+        <div className="max-w-lg text-center">
+          <CrewMark size={56} className="mx-auto" />
+          <h1 className="mt-6 text-4xl font-semibold text-fg">{t.paused}</h1>
+          <p className="mt-3 text-2xl text-fg-secondary">{t.pausedHelp}</p>
           {queue.length > 0 ? (
             <p className="mt-6 text-xl text-warning-text">{t.waiting(queue.length)}</p>
           ) : null}
