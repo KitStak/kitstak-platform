@@ -11,11 +11,25 @@
  *                          → "When a task is created" automations, as if it was made here
  *
  * There is no job runner, so draining is lazy (after the unread-count poll, throttled per org)
- * plus an optional cron route (`/api/v1/integrations/events`, CRON_SECRET). Rows are claimed by
- * setting processed_at first, so concurrent drains never double-process; a failing batch is
- * released for retry (max 5 attempts) with its error recorded. Every drain, from the cron, a
- * CRM wake or a page load, runs only while Projects is at full access for the org (LC-2); below
- * full nothing is claimed, so the events stay pending and run once access is back.
+ * plus an optional cron route (`/api/v1/integrations/events`, CRON_SECRET).
+ *
+ * A claim is a lease, the way Pulse and Ledger read their bridge inboxes: it sets claimed_until
+ * five minutes ahead and bumps attempts, and processed_at is set only once the event was handled.
+ * A drain never takes an event another drain holds. A handler that throws records its error and
+ * holds the event back for a growing wait (30 seconds, then 1, 2 and 4 minutes), after which any
+ * drain tries again; a drain that dies leaves the lease to run out, and then any drain takes the
+ * event again. Only the drain that holds the lease may set that wait. An event that used its five
+ * tries is left with its error. Each event is settled on its own, so one bad event never holds
+ * back the others.
+ *
+ * Retries are safe: link automations and created task automations skip a rule that already ran
+ * for the same dedupe key, the deal won recipes claim each won deal once, and the inbox notes for
+ * an event are written in the same transaction that marks it processed (only while it is still
+ * unprocessed), so they go out once even when two drains handled the same event.
+ *
+ * Every drain, from the cron, a CRM wake or a page load, runs only while Projects is at full access
+ * for the org (LC-2); below full nothing is claimed, so the events stay pending and run once access
+ * is back.
  */
 import 'server-only';
 import { routes } from '@/lib/routes';
@@ -32,7 +46,7 @@ import {
   type LinkStatusChange,
 } from '@/server/domain/automation-sweep';
 import { runAutomationsForEvents } from '@/server/domain/automations';
-import { notify } from '@/server/domain/notifications';
+import { notify, type NotifyInput } from '@/server/domain/notifications';
 import { selectTaskSummaries } from '@/server/domain/task-queries';
 import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { jobMayRun } from '@kitstak/entitlements';
@@ -52,6 +66,13 @@ const drainMayRun = (orgId: string): Promise<boolean> =>
 
 const BATCH = 100;
 const MAX_ATTEMPTS = 5;
+/** How long a claim holds an event. A drain that dies lets it run out; then the event is taken again. */
+const LEASE_MINUTES = 5;
+/**
+ * After a failed try the event waits before the next one: 30 seconds, then 1, 2 and 4 minutes, so
+ * its five tries span a few minutes of outage instead of a few drains.
+ */
+const RETRY_BASE_SECONDS = 30;
 const RETENTION_DAYS = 30;
 const lastDrain = new Map<string, number>();
 
@@ -69,30 +90,92 @@ function drainContext(ctx: DomainContext): DomainContext {
   return { ...ctx, orgRole: 'owner', actorKind: 'integration', userName: 'KitStak' };
 }
 
-async function claim(orgId: string): Promise<EventRow[]> {
-  const result = await db.execute<EventRow & Record<string, unknown>>(sql`
-    update pm.integration_events e set processed_at = now(), attempts = e.attempts + 1, error = null
+interface Claim {
+  readonly events: EventRow[];
+  /** The lease this drain holds, as stored. Only the holder may give it back (`fail`). */
+  readonly lease: string;
+}
+
+/**
+ * Takes the org's waiting events that no other drain holds (oldest first): a lease of
+ * LEASE_MINUTES and one more attempt. processed_at stays empty until `complete`.
+ */
+async function claim(orgId: string): Promise<Claim | null> {
+  const result = await db.execute<{ id: string; lease: string }>(sql`
+    update pm.integration_events e
+       set claimed_until = now() + make_interval(mins => ${LEASE_MINUTES}), attempts = e.attempts + 1
      where e.id in (
        select id from pm.integration_events
         where org_id = ${orgId} and processed_at is null and attempts < ${MAX_ATTEMPTS}
+          and (claimed_until is null or claimed_until < now())
         order by created_at limit ${BATCH} for update skip locked)
-    returning e.id`);
-  const ids = (result.rows as { id: string }[]).map((row) => row.id);
-  if (ids.length === 0) return [];
-  return db
+    returning e.id, e.claimed_until::text as lease`);
+  const ids = result.rows.map((row) => row.id);
+  const lease = result.rows[0]?.lease;
+  if (ids.length === 0 || !lease) return null;
+  const events = await db
     .select()
     .from(integrationEvents)
-    .where(inArray(integrationEvents.id, ids))
+    .where(and(eq(integrationEvents.orgId, orgId), inArray(integrationEvents.id, ids)))
     .orderBy(integrationEvents.createdAt);
+  return { events, lease };
 }
 
-async function release(ids: readonly string[], error: unknown): Promise<void> {
+/**
+ * Marks events handled and writes their inbox notes in the same transaction. An event another
+ * drain already finished (after this drain's lease ran out) is left alone, and so are its notes:
+ * they went out with the other drain. True when this call marked them.
+ */
+async function complete(
+  ctx: DomainContext,
+  ids: readonly string[],
+  notes: readonly NotifyInput[] = [],
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const done = await tx
+      .update(integrationEvents)
+      .set({ processedAt: sql`now()`, claimedUntil: null, error: null })
+      .where(
+        and(
+          eq(integrationEvents.orgId, ctx.orgId),
+          inArray(integrationEvents.id, [...ids]),
+          isNull(integrationEvents.processedAt),
+        ),
+      )
+      .returning({ id: integrationEvents.id });
+    if (done.length === 0) return false;
+    for (const note of notes) await notify(tx, ctx, note);
+    return true;
+  });
+}
+
+/**
+ * Keeps the error and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
+ * try), after which any drain tries them again. Only while this drain still holds the lease: a
+ * drain whose lease ran out and was taken over must not release its successor's claim.
+ */
+async function fail(
+  ctx: DomainContext,
+  ids: readonly string[],
+  lease: string,
+  error: unknown,
+): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
   await db
     .update(integrationEvents)
-    .set({ processedAt: null, error: message.slice(0, 1000) })
-    .where(inArray(integrationEvents.id, [...ids]))
-    .catch(() => undefined);
+    .set({
+      claimedUntil: sql`now() + make_interval(secs => ${RETRY_BASE_SECONDS} * power(2, greatest(${integrationEvents.attempts} - 1, 0)))`,
+      error: message.slice(0, 1000),
+    })
+    .where(
+      and(
+        eq(integrationEvents.orgId, ctx.orgId),
+        inArray(integrationEvents.id, [...ids]),
+        isNull(integrationEvents.processedAt),
+        sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+      ),
+    )
+    .catch((settleError: unknown) => console.error('[integrations] event not released', settleError));
 }
 
 /** A wake event from the CRM (queueDealWonCheck): run the deal won recipes, not link automations. */
@@ -111,48 +194,40 @@ async function dealWonRecipes(ctx: DomainContext): Promise<void> {
   await runRecordTriggers(ctx, { force: true });
 }
 
-async function statusChanges(ctx: DomainContext, events: readonly EventRow[]): Promise<void> {
-  const relevant = events.filter((event) => event.targetType && event.targetId);
-  if (relevant.length === 0) return;
-  const changes: LinkStatusChange[] = [];
-  for (const event of relevant) {
-    const links = await db
-      .select({ taskId: integrationLinks.taskId })
-      .from(integrationLinks)
-      .where(
-        and(
-          eq(integrationLinks.orgId, ctx.orgId),
-          eq(integrationLinks.targetType, event.targetType as IntegrationTargetType),
-          eq(integrationLinks.targetId, event.targetId as string),
-          isNotNull(integrationLinks.taskId),
-        ),
-      );
-    for (const link of links) {
-      changes.push({
-        taskId: link.taskId as string,
-        targetType: event.targetType as IntegrationTargetType,
-        targetId: event.targetId as string,
-        title: event.title,
-        before: event.beforeStatus,
-        after: event.afterStatus,
-      });
-    }
-    await notifyAssignees(
-      ctx,
-      event,
-      links.map((link) => link.taskId as string),
+/**
+ * Runs the link automations of one status change and returns the inbox notes for it. The notes
+ * are read first (before an automation moves a task) and written by `complete`, with the mark.
+ */
+async function statusChange(ctx: DomainContext, event: EventRow): Promise<NotifyInput[]> {
+  if (!event.targetType || !event.targetId) return [];
+  const links = await db
+    .select({ taskId: integrationLinks.taskId })
+    .from(integrationLinks)
+    .where(
+      and(
+        eq(integrationLinks.orgId, ctx.orgId),
+        eq(integrationLinks.targetType, event.targetType as IntegrationTargetType),
+        eq(integrationLinks.targetId, event.targetId),
+        isNotNull(integrationLinks.taskId),
+      ),
     );
-  }
+  const taskIds = links.map((link) => link.taskId as string);
+  const notes = await assigneeNotes(event, taskIds);
+  const changes: LinkStatusChange[] = taskIds.map((taskId) => ({
+    taskId,
+    targetType: event.targetType as IntegrationTargetType,
+    targetId: event.targetId as string,
+    title: event.title,
+    before: event.beforeStatus,
+    after: event.afterStatus,
+  }));
   if (changes.length) await runLinkStatusAutomations(ctx, changes);
+  return notes;
 }
 
 /** "Acme renewal (CRM deal) moved to Won" for the assignees of open linked tasks. */
-async function notifyAssignees(
-  ctx: DomainContext,
-  event: EventRow,
-  taskIds: readonly string[],
-): Promise<void> {
-  if (taskIds.length === 0 || !event.afterStatus) return;
+async function assigneeNotes(event: EventRow, taskIds: readonly string[]): Promise<NotifyInput[]> {
+  if (taskIds.length === 0 || !event.afterStatus) return [];
   const rows = await db
     .select({
       id: tasks.id,
@@ -176,25 +251,25 @@ async function notifyAssignees(
     );
   const label = INTEGRATION_TARGET_LABELS[event.targetType as IntegrationTargetType] ?? 'Linked record';
   const name = event.title ?? label;
-  for (const row of rows) {
-    if (row.assigneeId === event.actorId) continue;
-    const key = taskKey(row.key, row.number);
-    await notify(db, ctx, {
-      recipients: [row.assigneeId],
-      kind: 'integration',
-      title: `${name} moved to ${event.afterStatus}`.slice(0, 300),
-      body: `${label} linked to ${key}: ${row.title}${event.beforeStatus ? ` · was ${event.beforeStatus}` : ''} · updated in ${SOURCE_NAMES[event.source] ?? 'another app'}`,
-      url: routes.taskAny(row.kind, row.key, row.number),
-      projectId: row.projectId,
-      taskId: row.id,
+  return rows
+    .filter((row) => row.assigneeId !== event.actorId)
+    .map((row) => {
+      const key = taskKey(row.key, row.number);
+      return {
+        recipients: [row.assigneeId],
+        kind: 'integration' as const,
+        title: `${name} moved to ${event.afterStatus}`.slice(0, 300),
+        body: `${label} linked to ${key}: ${row.title}${event.beforeStatus ? ` · was ${event.beforeStatus}` : ''} · updated in ${SOURCE_NAMES[event.source] ?? 'another app'}`,
+        url: routes.taskAny(row.kind, row.key, row.number),
+        projectId: row.projectId,
+        taskId: row.id,
+      };
     });
-  }
 }
 
-async function createdTasks(ctx: DomainContext, events: readonly EventRow[]): Promise<void> {
-  const ids = [...new Set(events.flatMap((event) => (event.taskId ? [event.taskId] : [])))];
-  if (ids.length === 0) return;
-  const summaries = await selectTaskSummaries(and(eq(tasks.orgId, ctx.orgId), inArray(tasks.id, ids)));
+async function createdTask(ctx: DomainContext, event: EventRow): Promise<void> {
+  if (!event.taskId) return;
+  const summaries = await selectTaskSummaries(and(eq(tasks.orgId, ctx.orgId), eq(tasks.id, event.taskId)));
   if (summaries.length === 0) return;
   await runAutomationsForEvents(
     ctx,
@@ -225,28 +300,37 @@ export async function drainIntegrationEvents(
   let handled = 0;
   try {
     for (let round = 0; round < 5; round += 1) {
-      const batch = await claim(ctx.orgId);
-      if (batch.length === 0) break;
-      try {
-        await statusChanges(
-          runCtx,
-          batch.filter((event) => event.kind === 'record_status_changed' && !isDealWonWake(event)),
-        );
-        await createdTasks(
-          runCtx,
-          batch.filter((event) => event.kind === 'task_created'),
-        );
-        if (batch.some(isDealWonWake)) await dealWonRecipes(runCtx);
-        handled += batch.length;
-      } catch (error) {
-        console.error('[integrations] event batch failed', error);
-        await release(
-          batch.map((event) => event.id),
-          error,
-        );
-        break;
+      const claimed = await claim(ctx.orgId);
+      if (!claimed) break;
+      const { events: batch, lease } = claimed;
+      let failed = false;
+      for (const event of batch) {
+        if (isDealWonWake(event)) continue;
+        try {
+          let notes: NotifyInput[] = [];
+          if (event.kind === 'record_status_changed') notes = await statusChange(runCtx, event);
+          else if (event.kind === 'task_created') await createdTask(runCtx, event);
+          if (await complete(runCtx, [event.id], notes)) handled += 1;
+        } catch (error) {
+          console.error('[integrations] event failed', { orgId: ctx.orgId, eventId: event.id, error });
+          failed = true;
+          await fail(runCtx, [event.id], lease, error);
+        }
       }
-      if (batch.length < BATCH) break;
+      // Wake events only say "run the deal won recipes now": one run answers all of them.
+      const wakes = batch.filter(isDealWonWake).map((event) => event.id);
+      if (wakes.length) {
+        try {
+          await dealWonRecipes(runCtx);
+          if (await complete(runCtx, wakes)) handled += wakes.length;
+        } catch (error) {
+          console.error('[integrations] deal won wake failed', { orgId: ctx.orgId, error });
+          failed = true;
+          await fail(runCtx, wakes, lease, error);
+        }
+      }
+      // Something failed: stop here and let the wait pass before anything is tried again.
+      if (failed || batch.length < BATCH) break;
     }
     if (handled > 0) {
       await db.execute(
@@ -259,6 +343,15 @@ export async function drainIntegrationEvents(
   return handled;
 }
 
+/** Waiting events a drain may take now: not handled, tries left, and no live lease. */
+function claimable() {
+  return and(
+    isNull(integrationEvents.processedAt),
+    sql`${integrationEvents.attempts} < ${MAX_ATTEMPTS}`,
+    sql`(${integrationEvents.claimedUntil} is null or ${integrationEvents.claimedUntil} < now())`,
+  );
+}
+
 /** Cheap check + drain after the current response (unread-count poll, page loads). */
 export function scheduleIntegrationEvents(ctx: DomainContext): void {
   if (Date.now() - (lastDrain.get(ctx.orgId) ?? 0) < THROTTLE_MS) return;
@@ -268,7 +361,7 @@ export function scheduleIntegrationEvents(ctx: DomainContext): void {
       const pending = await db
         .select({ id: integrationEvents.id })
         .from(integrationEvents)
-        .where(and(eq(integrationEvents.orgId, ctx.orgId), isNull(integrationEvents.processedAt)))
+        .where(and(eq(integrationEvents.orgId, ctx.orgId), claimable()))
         .limit(1);
       if (pending.length) await drainIntegrationEvents(ctx);
       else lastDrain.set(ctx.orgId, Date.now());
@@ -301,13 +394,7 @@ export async function orgsWithPendingEvents(limit = 50): Promise<string[]> {
     const rows: { orgId: string }[] = await db
       .selectDistinct({ orgId: integrationEvents.orgId })
       .from(integrationEvents)
-      .where(
-        and(
-          isNull(integrationEvents.processedAt),
-          sql`${integrationEvents.attempts} < ${MAX_ATTEMPTS}`,
-          after ? gt(integrationEvents.orgId, after) : undefined,
-        ),
-      )
+      .where(and(claimable(), after ? gt(integrationEvents.orgId, after) : undefined))
       .orderBy(integrationEvents.orgId)
       .limit(ORG_PAGE);
     for (const { orgId } of rows) {
