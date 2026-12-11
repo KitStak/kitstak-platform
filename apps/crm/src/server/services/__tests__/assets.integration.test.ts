@@ -114,6 +114,39 @@ describe.skipIf(!available)('image assets are scoped to their organization (inte
     await expect(readImageAsset(inBoth, user(orgB, 'rep'), db)).resolves.toMatchObject({ mime: 'image/png' });
   });
 
+  it('treats a deactivated member as gone: no logo, and no photo shared only through that org', async () => {
+    const { and } = await import('drizzle-orm');
+    const logo = idOf(
+      (await saveImageAsset(pngFile(), { userId: user(orgB, 'owner'), orgId: orgB.orgId }, db)).url,
+    );
+    const photoOfB = idOf(
+      (await saveImageAsset(pngFile(), { userId: user(orgB, 'rep'), orgId: null }, db)).url,
+    );
+    const photoOfA = idOf(
+      (await saveImageAsset(pngFile(), { userId: user(orgA, 'rep'), orgId: null }, db)).url,
+    );
+    // org A's owner and rep were in org B and have been deactivated there.
+    const formerIds = [user(orgA, 'owner'), user(orgA, 'rep')];
+    for (const userId of formerIds)
+      await db
+        .insert(schema.member)
+        .values({ organizationId: orgB.orgId, userId, role: 'deactivated:member', createdAt: new Date() });
+    try {
+      await expectHidden(logo, user(orgA, 'owner'));
+      await expectHidden(photoOfB, user(orgA, 'owner'));
+      await expectHidden(photoOfA, user(orgB, 'owner'));
+      // Still seen through the org they share for real.
+      await expect(readImageAsset(photoOfA, user(orgA, 'owner'), db)).resolves.toMatchObject({
+        mime: 'image/png',
+      });
+    } finally {
+      for (const userId of formerIds)
+        await db
+          .delete(schema.member)
+          .where(and(eq(schema.member.organizationId, orgB.orgId), eq(schema.member.userId, userId)));
+    }
+  });
+
   it("does not open another org's asset to someone who points their own photo or logo at it", async () => {
     const logo = await saveImageAsset(pngFile(), { userId: user(orgB, 'owner'), orgId: orgB.orgId }, db);
     // Better Auth's own update-user and organization/update endpoints take any string.

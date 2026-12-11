@@ -8,6 +8,7 @@
  *  - uploaded inside an organization (a logo): the members of that organization,
  *  - uploaded outside one (a profile photo, shown in every organization of its owner): the
  *    uploader and everyone who shares an organization with them.
+ * A deactivated member (`member.role` starting `deactivated:`) counts as gone.
  * Anyone else gets the same "not found" as for a missing asset, so ids reveal nothing.
  */
 import 'server-only';
@@ -76,7 +77,9 @@ export async function canViewAsset(executor: Executor, id: string, viewerId: str
      where a.id = ${id}
        and (
          (a.org_id is not null and exists (
-           select 1 from core.member m where m.organization_id = a.org_id and m.user_id = ${viewerId}::uuid
+           select 1 from core.member m
+            where m.organization_id = a.org_id and m.user_id = ${viewerId}::uuid
+              and m.role not like 'deactivated:%'
          ))
          or (a.org_id is null and a.uploaded_by is not null and (
            a.uploaded_by = ${viewerId}::uuid
@@ -85,6 +88,7 @@ export async function canViewAsset(executor: Executor, id: string, viewerId: str
                from core.member mine
                join core.member theirs on theirs.organization_id = mine.organization_id
               where mine.user_id = ${viewerId}::uuid and theirs.user_id = a.uploaded_by
+                and mine.role not like 'deactivated:%' and theirs.role not like 'deactivated:%'
            )
          ))
        )
