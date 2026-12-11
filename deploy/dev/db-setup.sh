@@ -35,14 +35,16 @@ step "migrate ledger";   pnpm --silent --filter kitstak-ledger db:migrate
 [ "$MODE" = "--migrate" ] && { echo; echo "Migrations done."; exit 0; }
 
 seeded="$(dev_sql "SELECT count(*) FROM core.organization WHERE slug IN ('kitstak', 'northwind-robotics')")"
-# Crew and Ledger joined the demo data later, so a database seeded before them has the orgs but not their rows.
-crew_ledger="$(dev_sql "SELECT (EXISTS (SELECT 1 FROM crew.people p JOIN core.organization o ON o.id = p.org_id WHERE o.slug = 'northwind-robotics')
-  AND EXISTS (SELECT 1 FROM ledger.settings s JOIN core.organization o ON o.id = s.org_id WHERE o.slug = 'kitstak'))::int")"
-if [ "$MODE" != "--reseed" ] && [ "$seeded" = "2" ] && [ "$crew_ledger" = "1" ]; then
+# The seeds mark the database only once every one of them has finished, so a run that failed
+# partway (a Ledger seed check, say) seeds again next time. A database seeded before the mark
+# existed has the orgs but no mark: it gets the Crew and Ledger seeds, which it may be missing.
+done_mark="$(dev_sql "SELECT coalesce(current_setting('kitstak.dev_seeded', true), '')")"
+if [ "$MODE" != "--reseed" ] && [ "$seeded" = "2" ] && [ "$done_mark" = "1" ]; then
   echo; echo "Demo data is already there (use --reseed to reload it)."
   exit 0
 fi
 
+dev_sql "ALTER DATABASE $PG_DATABASE RESET kitstak.dev_seeded" >/dev/null
 if [ "$MODE" = "--reseed" ] || [ "$seeded" != "2" ]; then
   step "seed crm (org northwind-robotics)"; pnpm --silent --filter kitstak-crm db:seed
   step "seed wms (org kitstak)";            pnpm --silent --filter kitstak-wms db:seed | tail -n 3
@@ -50,9 +52,10 @@ if [ "$MODE" = "--reseed" ] || [ "$seeded" != "2" ]; then
   step "seed projects (both orgs)";         pnpm --silent --filter kitstak-projects db:seed | tail -n 2
   step "seed pulse (both orgs)";            pnpm --silent --filter kitstak-pulse db:seed | grep '^db:seed'
 else
-  echo; echo "Demo orgs are there; adding the Crew and Ledger demo data they are missing."
+  echo; echo "Demo orgs are there; seeding Crew and Ledger again, since the last seed did not finish."
 fi
 # Crew last but one: its final phase syncs into the sibling apps seeded above.
 step "seed crew (all orgs)";              pnpm --silent --filter kitstak-crew db:seed --org=all | tail -n 3
 step "seed ledger (org kitstak)";         pnpm --silent --filter kitstak-ledger db:seed | tail -n 3
+dev_sql "ALTER DATABASE $PG_DATABASE SET kitstak.dev_seeded = '1'" >/dev/null
 echo; echo "Database is ready: $DEV_DATABASE_URL"
