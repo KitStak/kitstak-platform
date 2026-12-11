@@ -22,6 +22,19 @@ elsewhere, in `apps/web/content/docs/`. App-only notes live in each app, for exa
 | [`design/UI-CLEANUP.md`](design/UI-CLEANUP.md)                             | One dashboard layout and set of pieces for every app's home screen (`@kitstak/ui/dashboard`) | Live       |
 | [`security/auth-review-2026-11-11.md`](security/auth-review-2026-11-11.md) | Auth security review of the merge, phases 3 and 4                                            | Historical |
 
+## Architecture program
+
+Start at [`architecture/README.md`](architecture/README.md).
+
+| Doc                                                                      | What it is                                                    | Status   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------- | -------- |
+| [`architecture/DIRECTIVE.md`](architecture/DIRECTIVE.md)                 | The owner's execution directive for the architecture work     | Approved |
+| [`architecture/BRIEF.md`](architecture/BRIEF.md)                         | The KitStak Enterprise Architecture Brief, the governing spec | Approved |
+| [`architecture/TARGET.md`](architecture/TARGET.md)                       | Target architecture with requirement ids                      | Approved |
+| [`architecture/CURRENT_STATE.md`](architecture/CURRENT_STATE.md)         | Audited current state and findings                            | Live     |
+| [`architecture/COMPLIANCE_MATRIX.md`](architecture/COMPLIANCE_MATRIX.md) | Status of every requirement                                   | Live     |
+| [`architecture/ROADMAP.md`](architecture/ROADMAP.md)                     | Prioritized tasks                                             | Live     |
+
 ## Signup and billing
 
 Read in this order: `DECISIONS.md`, `SPEC.md`, `CONTRACTS.md`.
