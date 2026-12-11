@@ -738,6 +738,14 @@ export function setEntitlement(db: EntitlementsDb, write: EntitlementWrite): Pro
 | `canceled`, period end in the future                | `full` (paid time is never taken away)   |
 | `canceled`, otherwise                               | `read_only`                              |
 
+`past_due` with no period end read `locked` before F-124 and now reads `read_only`, the same as the `unpaid` plan
+phase that the same subscription shows. Such an org now passes every check that refuses only `locked`, like any
+other view only org: the app opens with the view only banner instead of the lock screen, Ledger invoice and
+estimate links and Crew kiosk and agency links stay on (today they refuse only `locked`), and once F-121 lands
+Pulse takes a person's role from their WMS user while the WMS is view only (`apps/pulse/src/server/domain/access.ts`
+uses WMS roles unless the WMS is `locked`). Checks for `full` still fail for it: `hasModule`, `isEntitled`,
+writes, background jobs and cross app panels.
+
 `grantModule` and `revokeModule` keep their signatures. A revoke sets `revoked_at`, and the row then sticks:
 trials and the billing sync never change it, also while a subscription still bills the app (TR-16, F-124). A
 grant clears it. `releaseModule` (CLI `release`) hands an app back to billing: a revoked app or an ended manual
