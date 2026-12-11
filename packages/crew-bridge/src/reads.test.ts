@@ -180,6 +180,16 @@ describe('listApprovedHours', () => {
             },
           ],
         ],
+        [
+          /from crew\.time_segments seg/,
+          () => [
+            { person_id: 'p1', site_id: 's1', work_date: '2026-11-24', pulse_job_id: 'j2', minutes: 60 },
+            { person_id: 'p1', site_id: 's1', work_date: '2026-11-24', pulse_job_id: null, minutes: 150 },
+            { person_id: 'p1', site_id: 's1', work_date: '2026-11-24', pulse_job_id: 'j1', minutes: '300' },
+            { person_id: 'p1', site_id: 's2', work_date: '2026-11-24', pulse_job_id: 'j1', minutes: 45 },
+            { person_id: 'p9', site_id: 's1', work_date: '2026-11-24', pulse_job_id: 'j1', minutes: 480 },
+          ],
+        ],
       ],
       log,
     );
@@ -193,7 +203,16 @@ describe('listApprovedHours', () => {
       doubleTimeHours: '0.02',
       totalHours: '8.35',
       pulseLaborClassId: 'pc1',
+      // Paid segment minutes of that person, site and day only: on a job or not, then per job.
+      segmentMinutes: 510,
+      jobMinutes: [
+        { pulseJobId: 'j1', minutes: 300 },
+        { pulseJobId: 'j2', minutes: 60 },
+      ],
     });
+    expect(log.find((text) => /crew\.time_segments seg/.test(text))).toMatch(
+      /kind in \('work', 'paid_break'\)/,
+    );
     expect(result.weeks).toEqual([
       {
         siteId: 's1',

@@ -830,7 +830,7 @@ fallback for the first site), `week_start smallint DEFAULT 1 CHECK (0..6)`, `fis
 `job_seq int DEFAULT 1000`, `date_order text DEFAULT 'MDY' CHECK (IN ('MDY','DMY'))`, `wms_auto_create_jobs boolean DEFAULT true`,
 `wms_sync_materials boolean DEFAULT true`, `wms_sync_vas boolean DEFAULT true`, `wms_sync_billing boolean DEFAULT true`,
 `wms_billing_ops_in_profit text[] DEFAULT '{}'` (retired by 0020, never read, 4.8), `crm_suggest_jobs boolean DEFAULT true`, `projects_time_import boolean DEFAULT true`,
-`recalc_started_at timestamptz`, `onboarding jsonb DEFAULT '{}'`, `sample_loaded_at timestamptz`.
+`crew_auto_job_hours boolean DEFAULT false` and `crew_auto_job_hours_since timestamptz` (0022, docs/crew/SPEC.md 8.2), `recalc_started_at timestamptz`, `onboarding jsonb DEFAULT '{}'`, `sample_loaded_at timestamptz`.
 
 **`pulse.member_roles`**: `user_id uuid NOT NULL`, `role text CHECK (IN ('owner','admin','manager','supervisor','viewer','none'))`,
 `sees_money boolean NOT NULL DEFAULT false`, `kiosk_pin_hash text`, `updated_by`. Unique `(org_id, user_id)`.
