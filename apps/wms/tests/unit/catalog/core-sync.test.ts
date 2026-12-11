@@ -180,6 +180,11 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
     });
   });
 
+  it('the code check answers when the id to skip is not a uuid', async () => {
+    await otherAppCustomer('NOTUID1', 'Odd Id Co');
+    expect(await clientCodeCheck(w.db, 'NOTUID1', 'not-a-uuid')).toMatchObject({ available: false });
+  });
+
   it('a deleted client keeps its core customer, archived, and its code stays taken', async () => {
     const first = await createClient(w.db, auth, actor(), clientInput({ code: 'AGAIN1', name: 'Again' }));
     await deleteClients(w.db, auth, actor(), [first.id]);

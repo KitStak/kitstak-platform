@@ -47,6 +47,8 @@ const asJson = (value: unknown): Record<string, unknown> =>
  * compare codes), live or archived, other than `exceptId`. A new client may not take that code:
  * the row may be another app's customer, with its invoices, or a deleted client's history.
  */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function coreCodeHolder(
   tx: AppDb,
   code: string,
@@ -67,7 +69,8 @@ export async function coreCodeHolder(
         and(
           eq(coreCustomers.orgId, orgId),
           sql`upper(${coreCustomers.code}) = upper(${code})`,
-          exceptId ? ne(coreCustomers.id, exceptId) : undefined,
+          // core ids are uuids: an id that is not one matches no row, and Postgres would reject it.
+          exceptId && UUID_PATTERN.test(exceptId) ? ne(coreCustomers.id, exceptId) : undefined,
         ),
       )
       .orderBy(sql`${coreCustomers.deletedAt} is not null`, coreCustomers.id)
