@@ -2,6 +2,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
+  canApproveHours,
   canSeePay,
   canSeePrivate,
   crewAvailability,
@@ -14,6 +15,7 @@ import {
   resetAvailabilityCache,
   resolveCrewAccess,
   resolveRole,
+  seesEverySite,
   type BridgeExecutor,
 } from './index';
 
@@ -145,6 +147,22 @@ describe('role helpers', () => {
     expect(crewRoleAtLeast('payroll', 'supervisor')).toBe(true);
     expect(crewRoleAtLeast('lead', 'supervisor')).toBe(false);
     expect(crewRoleAtLeast(null, 'none')).toBe(false);
+  });
+
+  it('approving weeks is for supervisors and up', () => {
+    expect(['owner', 'admin', 'payroll', 'supervisor'].every((role) => canApproveHours(role as never))).toBe(
+      true,
+    );
+    expect(['lead', 'viewer', 'none'].some((role) => canApproveHours(role as never))).toBe(false);
+  });
+
+  it('every site is for any role but none and lead, unless tied to sites', () => {
+    for (const role of ['owner', 'admin', 'payroll', 'supervisor', 'viewer'] as const)
+      expect(seesEverySite({ role, siteIds: null })).toBe(true);
+    expect(seesEverySite({ role: 'lead', siteIds: null })).toBe(false);
+    expect(seesEverySite({ role: 'none', siteIds: null })).toBe(false);
+    expect(seesEverySite({ role: 'supervisor', siteIds: ['s1'] })).toBe(false);
+    expect(seesEverySite({ role: 'supervisor', siteIds: [] })).toBe(false);
   });
 
   it('reads the best role from a Better Auth list and skips deactivated members', () => {

@@ -83,6 +83,20 @@ export function crewRoleFromOrgRole(
 export const canSeePay = (role: CrewRole): boolean => crewRoleAtLeast(role, 'payroll');
 /** Emergency contact, home address and phone: supervisor and up (SPEC 3.2). */
 export const canSeePrivate = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
+/**
+ * Approving site weeks (`hours:approve`, SPEC 3.3): supervisor and up. The Crew app's action table
+ * (apps/crew/src/lib/permissions.ts) gives the same answer; a Crew test checks the two agree.
+ */
+export const canApproveHours = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
+
+/**
+ * Whether this access sees every site of the org (SPEC 3.2): any role but none, except a lead
+ * (their own crew only) and a supervisor or lead tied to sites (`siteIds`, those sites only).
+ * Org wide numbers (the Portal Crew tile) are for these people only.
+ */
+export function seesEverySite(access: Pick<CrewAccess, 'role' | 'siteIds'>): boolean {
+  return access.role !== 'none' && access.role !== 'lead' && access.siteIds === null;
+}
 
 export interface RoleInputs {
   /** The person's `crew.member_roles` row, when there is one. */

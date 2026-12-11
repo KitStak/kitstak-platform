@@ -28,6 +28,9 @@ vi.mock('@/server/db', () => {
   };
 });
 
+const USER_ID = '00000000-0000-4000-8000-000000000002';
+const OWNER = { role: 'owner', userId: USER_ID } as const;
+
 describe('Projects card counts', () => {
   beforeEach(() => {
     state.statements = [];
@@ -36,7 +39,7 @@ describe('Projects card counts', () => {
   it('counts projects and programs apart', async () => {
     state.kinds = true;
     const { getProjectsCardCounts } = await import('./onboarding');
-    expect(await getProjectsCardCounts('00000000-0000-4000-8000-000000000001')).toEqual({
+    expect(await getProjectsCardCounts('00000000-0000-4000-8000-000000000001', OWNER)).toEqual({
       projects: 9,
       programs: 4,
       label: '9 projects · 4 programs',
@@ -48,7 +51,7 @@ describe('Projects card counts', () => {
   it('skips the kind filters on a database without the column', async () => {
     state.kinds = false;
     const { getProjectsCardCounts } = await import('./onboarding');
-    await getProjectsCardCounts('00000000-0000-4000-8000-000000000001');
+    await getProjectsCardCounts('00000000-0000-4000-8000-000000000001', OWNER);
     expect(state.statements.slice(1).join('\n')).not.toMatch(/\.kind\b/);
   });
 
@@ -57,5 +60,32 @@ describe('Projects card counts', () => {
     expect(projectsCardLabel({ projects: 1, programs: 0 })).toBe('1 project');
     expect(projectsCardLabel({ projects: 0, programs: 1 })).toBe('1 program');
     expect(projectsCardLabel({ projects: 0, programs: 0 })).toBeNull();
+  });
+});
+
+describe('Projects card counts by who is looking', () => {
+  beforeEach(() => {
+    state.statements = [];
+    state.kinds = true;
+  });
+
+  it('counts only the projects a guest was added to', async () => {
+    const { getProjectsCardCounts } = await import('./onboarding');
+    await getProjectsCardCounts('00000000-0000-4000-8000-000000000001', { role: 'guest', userId: USER_ID });
+    const counts = state.statements.slice(1).join('\n');
+    expect(counts).toContain('pm.project_members');
+    expect(counts).not.toContain("p.visibility = 'org'");
+  });
+
+  it('counts the open projects and their own for a member', async () => {
+    const { getProjectsCardCounts } = await import('./onboarding');
+    await getProjectsCardCounts('00000000-0000-4000-8000-000000000001', { role: 'member', userId: USER_ID });
+    expect(state.statements.slice(1).join('\n')).toContain("p.visibility = 'org'");
+  });
+
+  it('counts every project for an owner', async () => {
+    const { getProjectsCardCounts } = await import('./onboarding');
+    await getProjectsCardCounts('00000000-0000-4000-8000-000000000001', OWNER);
+    expect(state.statements.slice(1).join('\n')).not.toContain('pm.project_members');
   });
 });

@@ -17,6 +17,7 @@ export {
   type CrewAvailability,
 } from './executor';
 export {
+  canApproveHours,
   canSeePay,
   canSeePrivate,
   crewRoleAtLeast,
@@ -26,6 +27,7 @@ export {
   parseOrgRole,
   resolveCrewAccess,
   resolveRole,
+  seesEverySite,
   type RoleInputs,
 } from './access';
 export { getSetupSignals } from './signals';
