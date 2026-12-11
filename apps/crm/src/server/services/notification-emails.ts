@@ -8,6 +8,9 @@
  *   2. People who never signed in, left the org, or chose "Never email me" have every row marked
  *      handled, so a first sign in does not bring a pile of old mail.
  *   3. If their next email is due (email frequency and quiet hours), one email lists what is left.
+ * Mail goes out only for orgs where the CRM is at full access (docs/architecture/SUBSCRIPTION_LIFECYCLE.md
+ * LC-2). Rows of a view only or locked org are marked handled without an email (they stay in the
+ * inbox), with a log line; an org whose access cannot be read is logged and left for the next run.
  * Rows are locked with SKIP LOCKED, so two runs at once never send the same row twice, and each email
  * carries an idempotency key built from its row ids.
  */
@@ -26,6 +29,7 @@ import { describeNotification, notificationHref } from '@/features/notifications
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
 import { orgCrmAccess } from '@/server/entitlements';
+import { logger } from '@/server/logger';
 import { defaultChannels, EVENT_FOR_KIND, type ProfilePrefs } from './admin-contracts';
 import { readOrgMetadata } from './admin-org';
 import { profileFor } from './admin-policy';
@@ -202,7 +206,8 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
     limit ${RECIPIENTS_PER_RUN}`);
 
   const prefsByOrg = new Map<string, Awaited<ReturnType<typeof readOrgMetadata>>>();
-  // true: email; false: not in the plan; null: the access read failed, so skip and retry next run.
+  // true: email (full access); false: view only or not in the plan; null: the access read failed,
+  // so skip and retry next run.
   const crmOpenByOrg = new Map<string, boolean | null>();
   let sent = 0;
   let failed = 0;
@@ -211,15 +216,19 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
   for (const { org_id: orgId, user_id: userId } of recipients.rows) {
     if (stopped) break;
     if (!crmOpenByOrg.has(orgId)) {
-      const access = await orgCrmAccess(orgId).catch(() => null);
-      crmOpenByOrg.set(orgId, access === null ? null : access !== 'locked');
+      const access = await orgCrmAccess(orgId).catch((error: unknown) => {
+        logger.error('notifications.email_access_read_failed', { orgId, error });
+        return null;
+      });
+      if (access !== null && access !== 'full') logger.info('notifications.email_held', { orgId, access });
+      crmOpenByOrg.set(orgId, access === null ? null : access === 'full');
     }
     const crmOpen = crmOpenByOrg.get(orgId);
     // A failed read skips the org this run and leaves its rows waiting, so one org never stops the rest.
     if (crmOpen === null) continue;
     if (!crmOpen) {
-      // The CRM is not in this org's plan: nothing is emailed. The rows are marked handled so they
-      // stop taking a place in every run. View only still emails: people can read the CRM.
+      // The CRM is view only or not in this org's plan: nothing is emailed (LC-2). The rows are
+      // marked handled so they stop taking a place in every run; they stay in the inbox.
       const skipped = await db.execute(sql`
         update crm.notifications set email_handled_at = now()
         where org_id = ${orgId} and user_id = ${userId} and email_handled_at is null`);
