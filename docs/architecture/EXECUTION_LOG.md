@@ -22,7 +22,7 @@ exact state and the next step here before it ends, so the next session can resum
   order, then #235 last. #235's README, ROADMAP and compliance matrix point at `INTEGRATION_MATRIX.md`,
   `SUBSCRIPTION_LIFECYCLE.md`, `CONFIGURATION_MATRIX.md` and `PERMISSION_REGISTRY.md`, which only #229 and #231 to
   #233 add, so its links resolve only after them. The fix PRs follow OA-01 (#215 with or before them).
-- **Next task:** finish the 2026-12-11 review findings round. Then the owner reviews OR-08 to OR-80 (B-07 stays open
+- **Next task:** the 2026-12-11 review findings round is fixed on every PR (decisions OR-81 to OR-87, ADR-016 to ADR-018). The owner reviews OR-08 to OR-87 (B-07 stays open
   until OR-08 to OR-13 are confirmed), answers OA-06 to OA-18 and merges in the order above. Then Phase 2 starts from
   the designs ([`ROADMAP.md`](ROADMAP.md), Next).
 - **Open blockers:** B-02 to B-06 in [`BLOCKERS.md`](BLOCKERS.md). B-07 is decided provisionally by T-15 and awaits the
