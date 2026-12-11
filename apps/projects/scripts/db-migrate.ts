@@ -121,7 +121,10 @@ function isDirectRun(): boolean {
 
 if (isDirectRun()) {
   if (process.env.VERCEL_ENV === 'preview') {
-    // Preview deploys share the production database. Unmerged branches must never change it.
+    // Preview deploys never migrate. They lose the production database only after the owner steps in
+    // docs/DEPLOYMENT.md "Preview deployments": deploy/push-env.mjs run since F-118, the production
+    // secrets rotated and old previews redeployed or deleted. Until then a preview may still reach
+    // production.
     process.stdout.write(
       'db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n',
     );
