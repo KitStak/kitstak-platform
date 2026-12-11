@@ -140,7 +140,7 @@ shape as production.
 **Loading the preview database.** It holds only the CI demo data, and every preview shares it. The "Preview
 database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
 one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
-request on its preview: put the branch in "ref" and type `wipe` in "confirm". Supabase's own schemas (auth, storage
+request on its preview: put the branch in "ref" and type `wipe` in "confirm". A load takes about 1.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the job stops at 3 hours); previews are unusable until it finishes. Supabase's own schemas (auth, storage
 and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
 environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
 run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
