@@ -28,6 +28,7 @@ export {
   resolveCrewAccess,
   resolveRole,
   seesEverySite,
+  seesSite,
   type RoleInputs,
 } from './access';
 export { getSetupSignals } from './signals';

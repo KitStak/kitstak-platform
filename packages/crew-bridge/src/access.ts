@@ -90,12 +90,28 @@ export const canSeePrivate = (role: CrewRole): boolean => crewRoleAtLeast(role, 
 export const canApproveHours = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
 
 /**
+ * Whether this access may open one site (SPEC 3.2): a supervisor tied to sites (`siteIds`) opens
+ * only those; every other role is not limited by site. Crew's own site lists (approvals,
+ * attendance, labor rules) filter with this.
+ */
+export function seesSite(access: Pick<CrewAccess, 'role' | 'siteIds'>, siteId: string): boolean {
+  const sites = siteLimit(access);
+  return sites === null || sites.includes(siteId);
+}
+
+/** The sites a supervisor is tied to, or null when the access is not limited by site. */
+function siteLimit(access: Pick<CrewAccess, 'role' | 'siteIds'>): readonly string[] | null {
+  return access.role === 'supervisor' && access.siteIds ? access.siteIds : null;
+}
+
+/**
  * Whether this access sees every site of the org (SPEC 3.2): any role but none, except a lead
- * (their own crew only) and a supervisor or lead tied to sites (`siteIds`, those sites only).
- * Org wide numbers (the Portal Crew tile) are for these people only.
+ * (their own crew only) and a supervisor tied to sites (those sites only, `seesSite`). Org wide
+ * numbers (the Portal Crew tile) are for these people only.
  */
 export function seesEverySite(access: Pick<CrewAccess, 'role' | 'siteIds'>): boolean {
-  return access.role !== 'none' && access.role !== 'lead' && access.siteIds === null;
+  if (access.role === 'none' || access.role === 'lead') return false;
+  return siteLimit(access) === null;
 }
 
 export interface RoleInputs {

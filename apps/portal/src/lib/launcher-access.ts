@@ -3,7 +3,7 @@
  * shows only for an app the plan opens and the person may open, so a tile never leads to an
  * app's "Ask an admin for access" screen. The roles come from the same bridge resolvers the
  * apps and Portal search use (`resolvePulseAccess`, `resolveCrewAccess`, `resolveLedgerAccess`, and
- * the WMS profile rule in apps/portal/src/server/wms-access.ts), read in
+ * the WMS's own access rule, `@kitstak/db/wms-access`), read in
  * apps/portal/src/server/app-access.ts.
  *
  * Per app:
@@ -14,7 +14,7 @@
  *     person still opens My work and the phone clock (apps/crew/src/app/(app)/layout.tsx), so
  *     their tile goes to My work and carries no org wide numbers.
  *   - WMS: opens with an active profile in the org's warehouse. With no warehouse yet, only for an
- *     org owner or admin, who may set one up.
+ *     org owner or admin, who may set one up, and not while the plan is view only.
  *   - CRM and Projects have no app role: every member opens them. The Projects card counts only
  *     the projects the person may see (apps/portal/src/server/onboarding.ts).
  * A role that could not be read counts as `none` (fail closed): the tile and its numbers hide.

@@ -28,7 +28,7 @@ vi.mock('@/server/env', () => ({
 
 const ORG_ID = '00000000-0000-4000-8000-000000000001';
 const USER_ID = '00000000-0000-4000-8000-000000000002';
-const state = { orgRole: 'member', modules: [] as Module[] };
+const state = { orgRole: 'member', modules: [] as Module[], viewOnly: [] as Module[], devAllowAll: false };
 
 vi.mock('@/server/session', () => ({
   requirePageSession: async () => ({
@@ -51,7 +51,13 @@ vi.mock('@/server/signup', () => ({ wasInOrganization: async () => true }));
 vi.mock('@/server/billing/context', () => ({ getBillingContext: async () => null }));
 vi.mock('@/server/entitlements', () => ({
   getOrgPlan: async () => ({
-    modules: state.modules.map((module) => ({ module, entitled: true, badge: 'active' })),
+    devAllowAll: state.devAllowAll,
+    modules: state.modules.map((module) => ({
+      module,
+      entitled: true,
+      badge: state.viewOnly.includes(module) ? 'view_only' : 'active',
+      plan: { access: state.viewOnly.includes(module) ? 'read_only' : 'full' },
+    })),
     state: { phase: 'active', trial: null, pastDue: null, trialEligible: false },
   }),
 }));
@@ -104,10 +110,11 @@ vi.mock('@kitstak/ledger-bridge', () => ({
 }));
 
 vi.mock('@kitstak/db/wms-tenants', () => ({ findWmsTenantSchema: async () => roles.wmsSchema }));
+// The profile read is stubbed; the setup rule is the real one the WMS uses (@kitstak/db/wms-access).
 vi.mock('@/server/wms-access', () => ({
-  resolveWmsAccess: async () => {
+  wmsWarehouseOpens: async () => {
     if (roles.wmsFail) throw new Error('profile read failed');
-    return roles.wmsProfile ? { permissions: new Set<string>() } : null;
+    return roles.wmsProfile;
   },
 }));
 
@@ -137,6 +144,8 @@ const tile = (apps: readonly LauncherApp[], module: Module) => apps.find((app) =
 beforeEach(() => {
   state.orgRole = 'member';
   state.modules = [...ALL];
+  state.viewOnly = [];
+  state.devAllowAll = false;
   Object.assign(roles, {
     pulse: 'none',
     crew: 'none',
@@ -231,6 +240,29 @@ describe('the WMS tile', () => {
     roles.wmsSchema = null;
     expect(modulesOf(await tiles())).toEqual(['crm', 'projects']);
     state.orgRole = 'owner';
+    expect(modulesOf(await tiles())).toContain('wms');
+    state.orgRole = 'admin,billing';
+    expect(modulesOf(await tiles())).toContain('wms');
+  });
+
+  test('a view only plan with no warehouse shows no WMS tile, even to an owner', async () => {
+    // The WMS offers no setup while the plan is view only, so the tile would lead nowhere.
+    roles.wmsSchema = null;
+    state.orgRole = 'owner';
+    state.viewOnly = ['wms'];
+    expect(modulesOf(await tiles())).not.toContain('wms');
+  });
+
+  test('a view only plan still shows the WMS tile to a person with a profile in its warehouse', async () => {
+    state.viewOnly = ['wms'];
+    expect(modulesOf(await tiles())).toContain('wms');
+  });
+
+  test('under the dev switch a view only plan opens in full, so an owner may set up a warehouse', async () => {
+    roles.wmsSchema = null;
+    state.orgRole = 'owner';
+    state.viewOnly = ['wms'];
+    state.devAllowAll = true;
     expect(modulesOf(await tiles())).toContain('wms');
   });
 });

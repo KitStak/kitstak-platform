@@ -13,12 +13,14 @@
  *     NO rows falls back to all warehouses ONLY when a `wms.user_profiles` row exists
  *     (pre-seed compatibility; F2 seeds links, M14 requires ≥1). A core user without a
  *     WMS profile gets ZERO warehouses (auth review 2026-11-11, C1 — explicit deny).
+ *     The warehouse rule is `wmsWarehouseReach` in `@kitstak/db/wms-access`, shared with Portal search.
  *   - clients: `users.all_clients` → "all"; otherwise `user_clients` rows (possibly none).
  *   - context cookies (`ks_ctx_wh`, `ks_ctx_client`) only ever NARROW the scope.
  */
 import { and, eq, inArray, is, SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { userProfiles } from '@kitstak/db/schema';
+import { isWmsAdminRole, wmsWarehouseReach } from '@kitstak/db/wms-access';
 import { userClients, userWarehouses, warehouses } from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
@@ -56,12 +58,18 @@ export async function getScope(
         .limit(1)
     ).length > 0;
   const loadWarehouseIds = async (): Promise<string[]> => {
-    // Admins see every warehouse: their links are never consulted, so they are not read.
-    if (user.role === 'admin') return await allWarehouseIds();
-    const linked = await linkedWarehouseIds();
-    if (linked.length > 0) return linked;
-    // C1: the all-warehouses pre-seed fallback never applies to profile-less users.
-    return (await hasProfile()) ? await allWarehouseIds() : [];
+    // Admins see every warehouse: their links are never consulted, so they are not read. The
+    // profile only matters with no links (C1), so it is read only then.
+    const admin = isWmsAdminRole(user.role);
+    const linked = admin ? [] : await linkedWarehouseIds();
+    const profile = admin || linked.length > 0 ? true : await hasProfile();
+    const reach = wmsWarehouseReach({
+      legacyRole: user.role,
+      linkedCount: linked.length,
+      hasProfile: profile,
+    });
+    if (reach === 'linked') return linked;
+    return reach === 'all' ? await allWarehouseIds() : [];
   };
   const loadClientIds = async (): Promise<ClientScope> =>
     user.allClients

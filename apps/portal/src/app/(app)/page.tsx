@@ -199,7 +199,7 @@ export default async function LauncherPage() {
   const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
-  const [billing, { modules, state: plan }] = await Promise.all([
+  const [billing, { modules, state: plan, devAllowAll }] = await Promise.all([
     getBillingContext(),
     getOrgPlan(activeOrg.id),
   ]);
@@ -255,8 +255,11 @@ export default async function LauncherPage() {
     modules.some((state) => state.module === module && state.entitled);
   const offered = (module: Module): boolean =>
     entitledTo(module) && (!warehouseOnly || warehouseApps.includes(module));
+  // View only as the WMS reads it: the dev switch opens it in full (wmsAccessForOrg).
+  const wmsViewOnly =
+    !devAllowAll && modules.some((state) => state.module === 'wms' && state.plan.access === 'read_only');
   const roles = await readLauncherAppRoles(
-    { orgId: activeOrg.id, userId: session.user.id, roleString: activeOrg.roleString },
+    { orgId: activeOrg.id, userId: session.user.id, roleString: activeOrg.roleString, wmsViewOnly },
     offered,
   );
   const tileFor = (module: Module) =>

@@ -16,6 +16,7 @@ import {
   resolveCrewAccess,
   resolveRole,
   seesEverySite,
+  seesSite,
   type BridgeExecutor,
 } from './index';
 
@@ -163,6 +164,23 @@ describe('role helpers', () => {
     expect(seesEverySite({ role: 'none', siteIds: null })).toBe(false);
     expect(seesEverySite({ role: 'supervisor', siteIds: ['s1'] })).toBe(false);
     expect(seesEverySite({ role: 'supervisor', siteIds: [] })).toBe(false);
+  });
+
+  it('a supervisor tied to sites opens only those; every other role is not limited by site', () => {
+    expect(seesSite({ role: 'supervisor', siteIds: ['s1'] }, 's1')).toBe(true);
+    expect(seesSite({ role: 'supervisor', siteIds: ['s1'] }, 's2')).toBe(false);
+    expect(seesSite({ role: 'supervisor', siteIds: [] }, 's1')).toBe(false);
+    expect(seesSite({ role: 'supervisor', siteIds: null }, 's1')).toBe(true);
+    expect(seesSite({ role: 'lead', siteIds: ['s1'] }, 's2')).toBe(true);
+  });
+
+  it('sees every site exactly when a role other than none or lead is limited by no site', () => {
+    for (const role of ['owner', 'admin', 'payroll', 'supervisor', 'lead', 'viewer', 'none'] as const)
+      for (const siteIds of [null, [], ['s1']]) {
+        // A site no list names: only an access with no site limit opens it.
+        const unlimited = seesSite({ role, siteIds }, 'a-new-site');
+        expect(seesEverySite({ role, siteIds })).toBe(role !== 'none' && role !== 'lead' && unlimited);
+      }
   });
 
   it('reads the best role from a Better Auth list and skips deactivated members', () => {

@@ -11,6 +11,7 @@
  */
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
+import { seesSite } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { attendanceEvents, people, publishedAssignments, publishedShifts, sites } from '@/server/db/schema';
@@ -103,8 +104,6 @@ export interface AttendanceDto {
 }
 
 const MAX_ROWS = 500;
-const siteAllowed = (access: CrewAccess, siteId: string) =>
-  access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(siteId);
 const isKind = (value: unknown): value is AttendanceKind =>
   typeof value === 'string' && (ATTENDANCE_KINDS as readonly string[]).includes(value);
 
@@ -121,7 +120,7 @@ async function sitesInScope(ctx: DomainContext, access: CrewAccess) {
     .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
     .orderBy(asc(sites.name));
   return rows
-    .filter((site) => siteAllowed(access, site.id))
+    .filter((site) => seesSite(access, site.id))
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
 }
 
@@ -367,7 +366,7 @@ async function loadEvent(ctx: DomainContext, access: CrewAccess, eventId: string
       ),
     );
   if (!row) throw notFound('That event');
-  if (!siteAllowed(access, row.siteId)) throw forbidden('You can change attendance only for your own sites.');
+  if (!seesSite(access, row.siteId)) throw forbidden('You can change attendance only for your own sites.');
   return row;
 }
 
@@ -596,8 +595,7 @@ export const markCalledOut = scoped(async function markCalledOut(
     workDate: input.workDate,
   });
   if (!shift) throw invalid('This person has no shift that day, so there is nothing to call out of.');
-  if (!siteAllowed(access, shift.siteId))
-    throw forbidden('You can change attendance only for your own sites.');
+  if (!seesSite(access, shift.siteId)) throw forbidden('You can change attendance only for your own sites.');
   return insertCalledOut(ctx, input.personId, shift, cleanText(input.note)?.slice(0, 500) ?? null);
 });
 

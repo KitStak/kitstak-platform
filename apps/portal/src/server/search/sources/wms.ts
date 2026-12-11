@@ -3,13 +3,12 @@
  * pages. Each organization's warehouse is its own schema, so the schema is looked up first and no
  * other organization's tables are ever named.
  *
- * Access follows the WMS's own rules (apps/wms/src/server/auth/permissions.ts and scope.ts), read by
- * the shared `resolveWmsAccess` (src/server/wms-access.ts) that the launcher's WMS tile uses too:
- *   - no `user_profiles` row, or a switched-off `users` row: nothing;
+ * Access is the WMS's own rule (`@kitstak/db/wms-access`, which the WMS's permissions.ts and scope.ts
+ * call too), read by `resolveWmsAccess` (src/server/wms-access.ts):
+ *   - no `user_profiles` row, or a switched-off `users` row: nothing; an API user: nothing either;
  *   - legacy role `admin`: every permission and every warehouse;
  *   - roles assigned: the union of their `role_permissions`;
- *   - no roles yet: a short list of view permissions that every default role holds. It is narrower
- *     than the WMS's own fallback (a supervisor would also see Clients there), never wider.
+ *   - no roles yet: the default permissions of their legacy role.
  * Rows are narrowed to the person's warehouses and clients the same way the WMS narrows them.
  *
  * The WMS picks the warehouse from a cookie, not from the link. A person who works in more than
