@@ -123,8 +123,9 @@ only when it is marked public in the script: origins, `NEXT_PUBLIC_*` links, `TR
 other variable goes to production only, and every secret is stored with `--sensitive`. A variable added to the
 script without a kind counts as a secret.
 
-A preview needs its own database to work. Set up a separate preview database (never the production project), then
-add these to `deploy/secrets.env` and run the script again:
+A preview needs its own database to work. The preview database is the Supabase project "KitStak Platform
+Preview" (`umnaggtdhbchktjuqwef`, us-west-1), never the production project. Add these to `deploy/secrets.env` and run the
+script again. A run without them puts the stand ins below back, even over values set by hand in Vercel:
 
 | Key in `deploy/secrets.env`  | Pushed to preview as                                   |
 | ---------------------------- | ------------------------------------------------------ |
@@ -132,7 +133,26 @@ add these to `deploy/secrets.env` and run the script again:
 | `PREVIEW_DIRECT_URL`         | `DIRECT_URL`, and `DATABASE_URL_UNPOOLED` on the CRM   |
 | `PREVIEW_BETTER_AUTH_SECRET` | `BETTER_AUTH_SECRET` (its own random value, 32+ chars) |
 
-Until then previews have no database. So that every app still builds and boots, each missing key gets a stand in on
+`PREVIEW_DATABASE_URL` is the preview project's transaction pooler (port 6543) and `PREVIEW_DIRECT_URL` its session
+pooler (port 5432), both on `aws-1-us-west-1.pooler.supabase.com` as user `postgres.umnaggtdhbchktjuqwef`, the same
+shape as production.
+
+**Loading the preview database.** It holds only the CI demo data, and every preview shares it. The "Preview
+database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
+one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
+request on its preview: put the branch in "ref" and type `wipe` in "confirm". Supabase's own schemas (auth, storage
+and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
+environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
+run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
+5432, database `postgres`, with no query parameters (libpq lets `?user=` or `?host=` override the rest), so a wrong
+secret can never wipe production. The branch's own scripts run with that secret set, so the workflow loads only a
+commit on `main` or the head of an open pull request from this repository, and the environment must also have the
+owner as a required reviewer and allow deployments from `main` only. Every run then waits for that approval. The
+recreated `public` schema gives `anon` and `authenticated` no table rights, so Supabase's Data API and its
+publishable key can't read the demo data; the apps sign in as `postgres` and don't need them. The demo sign ins use the password in `apps/crm/src/server/db/seed/index.ts`, which is in the
+repository, so keep Vercel Authentication on for preview deployments.
+
+While a key is missing, previews have no database. So that every app still builds and boots, each missing key gets a stand in on
 preview: `DATABASE_URL`, `DIRECT_URL` and `DATABASE_URL_UNPOOLED` get
 `postgres://no-preview-database:none@preview-has-no-database.invalid:5432/none`, which every app accepts and which can
 never connect, and `BETTER_AUTH_SECRET` gets a random value made for that run, never printed. The script prints one
