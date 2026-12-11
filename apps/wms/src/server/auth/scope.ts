@@ -9,17 +9,17 @@
  * returns 404 (`assertInScope`), never 403, so existence does not leak.
  *
  * Rules:
- *   - warehouses: legacy `admin` → all; otherwise `user_warehouses` rows. A non-admin with
- *     NO rows falls back to all warehouses ONLY when a `wms.user_profiles` row exists
- *     (pre-seed compatibility; F2 seeds links, M14 requires ≥1). A core user without a
- *     WMS profile gets ZERO warehouses (auth review 2026-11-11, C1 — explicit deny).
+ *   - warehouses: legacy `admin` → all; otherwise `user_warehouses` rows only. A non-admin
+ *     with NO rows gets ZERO warehouses, profile or not (F-114, AF-26). The old pre-seed
+ *     fallback to every warehouse is gone: the seeds link every user, the starter seed links
+ *     the owner, and the user wizard, API and imports all require at least one warehouse. A
+ *     core user without a WMS profile was already denied (auth review 2026-11-11, C1).
  *     The warehouse rule is `wmsWarehouseReach` in `@kitstak/db/wms-access`, shared with Portal search.
  *   - clients: `users.all_clients` → "all"; otherwise `user_clients` rows (possibly none).
  *   - context cookies (`ks_ctx_wh`, `ks_ctx_client`) only ever NARROW the scope.
  */
 import { and, eq, inArray, is, SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { userProfiles } from '@kitstak/db/schema';
 import { isWmsAdminRole, wmsWarehouseReach } from '@kitstak/db/wms-access';
 import { userClients, userWarehouses, warehouses } from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
@@ -49,25 +49,12 @@ export async function getScope(
         .from(userWarehouses)
         .where(eq(userWarehouses.userId, user.id))
     ).map((r) => r.id);
-  const hasProfile = async (): Promise<boolean> =>
-    (
-      await db
-        .select({ userId: userProfiles.userId })
-        .from(userProfiles)
-        .where(eq(userProfiles.userId, user.id))
-        .limit(1)
-    ).length > 0;
   const loadWarehouseIds = async (): Promise<string[]> => {
-    // Admins see every warehouse: their links are never consulted, so they are not read. The
-    // profile only matters with no links (C1), so it is read only then.
+    // Admins see every warehouse: their links are never consulted, so they are not read.
+    // Everyone else sees only their links; none means none (F-114).
     const admin = isWmsAdminRole(user.role);
     const linked = admin ? [] : await linkedWarehouseIds();
-    const profile = admin || linked.length > 0 ? true : await hasProfile();
-    const reach = wmsWarehouseReach({
-      legacyRole: user.role,
-      linkedCount: linked.length,
-      hasProfile: profile,
-    });
+    const reach = wmsWarehouseReach({ legacyRole: user.role, linkedCount: linked.length });
     if (reach === 'linked') return linked;
     return reach === 'all' ? await allWarehouseIds() : [];
   };

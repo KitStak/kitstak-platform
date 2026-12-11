@@ -81,14 +81,15 @@ describe('effective permissions', () => {
 
 describe('which warehouses', () => {
   test('admin: all, without looking at links', () => {
-    expect(wmsWarehouseReach({ legacyRole: 'admin', linkedCount: 2, hasProfile: true })).toBe('all');
+    expect(wmsWarehouseReach({ legacyRole: 'admin', linkedCount: 2 })).toBe('all');
+    expect(wmsWarehouseReach({ legacyRole: 'admin', linkedCount: 0 })).toBe('all');
   });
   test('links: those', () => {
-    expect(wmsWarehouseReach({ legacyRole: 'operator', linkedCount: 2, hasProfile: true })).toBe('linked');
+    expect(wmsWarehouseReach({ legacyRole: 'operator', linkedCount: 2 })).toBe('linked');
   });
-  test('no links: all with a profile, none without', () => {
-    expect(wmsWarehouseReach({ legacyRole: 'operator', linkedCount: 0, hasProfile: true })).toBe('all');
-    expect(wmsWarehouseReach({ legacyRole: 'operator', linkedCount: 0, hasProfile: false })).toBe('none');
+  test('no links: none, profile or not (F-114)', () => {
+    expect(wmsWarehouseReach({ legacyRole: 'operator', linkedCount: 0 })).toBe('none');
+    expect(wmsWarehouseReach({ legacyRole: 'manager', linkedCount: 0 })).toBe('none');
   });
 });
 

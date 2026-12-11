@@ -45,14 +45,15 @@ describe('permission catalog', () => {
   it('manager = Supervisor set (Logiwa counts)', () => {
     const manager = new Set(DEFAULT_ROLE_PERMISSIONS.manager);
     const granted = Object.fromEntries(countByGroup(manager).map((g) => [g.groupKey, g.granted]));
+    // Logiwa's counts plus the 5 Warehouse Clerk permissions (F-110): 3 fulfillment, 2 mobile.
     expect(granted).toEqual({
-      fulfillment: 70,
+      fulfillment: 73,
       inventory: 68,
       automation: 22,
       integrations: 6,
       reports: 18,
       settings: 118,
-      mobile: 66,
+      mobile: 68,
       analytics: 2,
     });
   });

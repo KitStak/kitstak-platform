@@ -91,7 +91,6 @@ export async function resolveWmsAccess(ctx: WmsReader, schema: string): Promise<
   const reach = wmsWarehouseReach({
     legacyRole: profile.legacy_role,
     linkedCount: Number(linked.rows[0]?.n ?? 0),
-    hasProfile: true,
   });
 
   const clients = (column: SQL): SQL =>

@@ -3,8 +3,10 @@
  * No login: the token is the key. Finding the workspace from a token is cross workspace by design,
  * so that one lookup runs `asSystem`; everything after it runs inside the link's workspace. A link
  * that is revoked, expired, full, turned off in Settings, or from a workspace without Crew in its plan
- * answers "This link is not active." and says nothing else. The page shows only the site name and
- * the agency name. Rate limited per link and per sender.
+ * answers "This link is not active." While Crew is view only the link is paused (LC-7): the page and
+ * every submit answer `LINK_PAUSED` and nothing is stored. Agency staff are outside the workspace, so
+ * neither answer says why: nothing about the workspace's plan, in the words or the error code. The
+ * page shows only the site name and the agency name. Rate limited per link and per sender.
  */
 import 'server-only';
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
@@ -24,12 +26,22 @@ export const AGENCY_ROWS_PER_REQUEST = 50;
 export const AGENCY_ROWS_PER_HOUR = 200;
 
 export const LINK_NOT_ACTIVE = 'This link is not active.';
+/**
+ * What every submit answers while Crew is view only (LC-7). Neutral on purpose: the person holding
+ * the link is outside the workspace and never learns its plan status.
+ */
+export const LINK_PAUSED = 'This link is not available right now. Contact the company that sent it to you.';
 
 export interface PublicLink {
   readonly siteName: string;
   readonly agencyName: string;
   /** How many more people this link takes. */
   readonly remaining: number;
+}
+
+/** The page of a link whose workspace has Crew in view only. */
+export interface PausedLink {
+  readonly paused: true;
 }
 
 interface FoundLink {
@@ -39,6 +51,8 @@ interface FoundLink {
   readonly siteName: string;
   readonly agencyName: string;
   readonly maxPeople: number;
+  /** Crew is view only for the link's workspace. */
+  readonly paused: boolean;
 }
 
 const notActive = (): DomainError => new DomainError('NOT_FOUND', LINK_NOT_ACTIVE);
@@ -79,7 +93,10 @@ async function findLink(token: string): Promise<FoundLink | null> {
       .limit(1),
   );
   if (!row || row.agencyLinksOn === false) return null;
-  if ((await orgCrewAccess({ id: row.orgId, slug: row.orgSlug })) === 'locked') return null;
+  // An agency link takes people only while Crew is at full access (LC-7). Locked answers "not
+  // active"; view only pauses the link.
+  const access = await orgCrewAccess({ id: row.orgId, slug: row.orgSlug });
+  if (access === 'locked') return null;
   return {
     id: row.id,
     orgId: row.orgId,
@@ -87,6 +104,7 @@ async function findLink(token: string): Promise<FoundLink | null> {
     siteName: row.siteName,
     agencyName: row.agencyName,
     maxPeople: row.maxPeople,
+    paused: access !== 'full',
   };
 }
 
@@ -107,10 +125,11 @@ async function usedCount(link: FoundLink): Promise<number> {
 }
 
 /** What the public page shows, or null when the link is not active. Never throws. */
-export async function readPublicLink(token: string): Promise<PublicLink | null> {
+export async function readPublicLink(token: string): Promise<PublicLink | PausedLink | null> {
   try {
     const link = await findLink(token);
     if (!link) return null;
+    if (link.paused) return { paused: true };
     const remaining = Math.max(0, link.maxPeople - (await usedCount(link)));
     if (remaining === 0) return null;
     return { siteName: link.siteName, agencyName: link.agencyName, remaining };
@@ -184,6 +203,8 @@ export async function submitAgencyRows(
 ): Promise<{ readonly received: number }> {
   const link = await findLink(token);
   if (!link) throw notActive();
+  // NOT_FOUND, like an inactive link: a plan code (402 `plan.read_only`) would tell an outsider why.
+  if (link.paused) throw new DomainError('NOT_FOUND', LINK_PAUSED);
   const clean = cleanAgencyRows(rows);
   const ipHash = sha256(`${link.id}:${sender}`);
   return withOrg(link.orgId, () =>

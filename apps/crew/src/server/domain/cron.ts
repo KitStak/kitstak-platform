@@ -5,6 +5,8 @@
  * workspaces (`asSystem`, cron fan out by design); each site's work runs inside its own workspace.
  * One site failing never stops the others. Then, per workspace, the card notices (SPEC 4.10): once when a
  * card enters Ending soon and once when it expires, to the supervisors of the person's home site.
+ * Every step writes, so the tick runs only for workspaces where Crew is at full access (LC-2): a view
+ * only or locked workspace, or one whose access cannot be read, is skipped and logged.
  */
 import 'server-only';
 import { and, isNull } from 'drizzle-orm';
@@ -14,6 +16,8 @@ import { sites } from '@/server/db/schema';
 import { rolloverDue, rolloverSite } from './attendance-engine';
 import { sendCertNotices } from './cert-notices';
 import { syncIfStale } from '@/server/integrations/sync';
+import { jobMayRun } from '@kitstak/entitlements';
+import { orgCrewAccess } from '@/server/entitlements';
 
 /** No user acts on a cron sync; activity rows carry no actor (`actorKind = integration`). */
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
@@ -27,15 +31,30 @@ export interface TickResult {
   readonly certNotices: number;
   /** Workspaces whose connected apps were synced (SPEC 8: the cron tick keeps them fresh). */
   readonly synced: number;
+  /** Workspaces skipped because Crew is not at full access (LC-2) or their access could not be read. */
+  readonly skipped: number;
 }
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
-  const siteRows = await asSystem('cron fan out: sites due for the attendance rollover', () =>
+  const allSites = await asSystem('cron fan out: sites due for the attendance rollover', () =>
     db
       .select({ id: sites.id, orgId: sites.orgId, timezone: sites.timezone, last: sites.lastRolloverDate })
       .from(sites)
       .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
   );
+  const fullOrgs = new Set<string>();
+  let skipped = 0;
+  for (const orgId of new Set(allSites.map((site) => site.orgId))) {
+    const mayRun = await jobMayRun({
+      module: 'crew',
+      orgId,
+      job: 'scheduler tick',
+      readAccess: () => orgCrewAccess({ id: orgId, slug: '' }),
+    });
+    if (mayRun) fullOrgs.add(orgId);
+    else skipped += 1;
+  }
+  const siteRows = allSites.filter((site) => fullOrgs.has(site.orgId));
   let rolled = 0;
   let added = 0;
   let removed = 0;
@@ -58,7 +77,7 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
     }
   }
   let certNotices = 0;
-  for (const orgId of [...new Set(siteRows.map((site) => site.orgId))]) {
+  for (const orgId of fullOrgs) {
     try {
       const result = await withOrg(orgId, () => db.transaction((tx) => sendCertNotices(tx, orgId, now)));
       certNotices += result.notices;
@@ -71,7 +90,7 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
     }
   }
   let synced = 0;
-  for (const orgId of [...new Set(siteRows.map((site) => site.orgId))]) {
+  for (const orgId of fullOrgs) {
     // Connected apps (SPEC 8): Pulse classes, Projects builds, WMS work and CRM deals. Never throws.
     await withOrg(orgId, () =>
       syncIfStale(
@@ -89,12 +108,13 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
     synced += 1;
   }
   return {
-    sitesChecked: siteRows.length,
+    sitesChecked: allSites.length,
     sitesRolled: rolled,
     eventsAdded: added,
     eventsRemoved: removed,
     failed,
     certNotices,
     synced,
+    skipped,
   };
 }

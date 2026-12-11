@@ -39,7 +39,7 @@ export default async function ApiTokensPage() {
     );
   }
 
-  const manager = isTokenManager(org.role);
+  const manager = isTokenManager(org.roleString);
   const [apps, tokens] = await Promise.all([
     tokenAppsFor(org.id),
     listApiTokens(db, { orgId: org.id, userId: session.user.id, includeOthers: manager }),

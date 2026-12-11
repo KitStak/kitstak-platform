@@ -181,6 +181,8 @@ describe('handheld: jobs assigned to other counters', () => {
         })
         .returning()
     )[0];
+    // A counter must be linked to the warehouse to be given its counts (F-114).
+    await w.db.insert(schema.userWarehouses).values({ userId: other.id, warehouseId: w.warehouseId });
     const p = await mk('JR1-POOL', [w.loc.storageA]);
     expect(
       (

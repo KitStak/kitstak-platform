@@ -73,7 +73,8 @@ export async function assignableForWarehouse(db: AppDb, warehouseId: string) {
       .orderBy(asc(schema.users.name))
   )
     .filter((u) => !u.isApiUser && u.userType !== 'Client')
-    .filter((u) => u.role === 'admin' || linked.size === 0 || linked.has(u.id))
+    // Same rule as the warehouse scope: only people linked to this warehouse (F-114).
+    .filter((u) => u.role === 'admin' || linked.has(u.id))
     .filter(canExecute)
     .map((u) => ({
       id: u.id,

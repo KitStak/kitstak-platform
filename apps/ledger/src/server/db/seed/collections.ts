@@ -167,7 +167,7 @@ export async function seedCollections(
     if (nova) {
       await db.execute(
         sql`insert into ledger.promises (org_id, customer_id, invoice_ids, promised_date, note, created_by, created_at)
-            values (${orgId}::uuid, ${nova.customer_id}::uuid, ${sql.raw(`'{${nova.id}}'::uuid[]`)}, ${addDays(today, -6)}::date, 'Marcus promised payment by the end of last week.', ${ctx.userId}::uuid, now() - interval '12 days')`,
+            values (${orgId}::uuid, ${nova.customer_id}::uuid, ${`{${nova.id}}`}::uuid[], ${addDays(today, -6)}::date, 'Marcus promised payment by the end of last week.', ${ctx.userId}::uuid, now() - interval '12 days')`,
       );
       await checkPromises(ctx, today);
     }

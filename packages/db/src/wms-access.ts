@@ -9,8 +9,9 @@
  *   - What they may do there: legacy role `admin`, every permission; roles assigned, the union of
  *     their `role_permissions` (plus the self service pages); no roles yet, the default set of their
  *     legacy role; no profile, nothing.
- *   - Which warehouses they see: `admin`, all; warehouse links, those; no links, all (only with a
- *     profile).
+ *   - Which warehouses they see: `admin`, all; warehouse links, those; no links, none (F-114).
+ *     There is no fallback to every warehouse: the seeds link every user, the starter seed links
+ *     the owner, and the user wizard, API and imports all require at least one warehouse.
  *   - Who may set up an organization's first warehouse: an org owner or admin of an organization
  *     whose plan holds the WMS, is not view only, and has no warehouse yet.
  *
@@ -86,13 +87,10 @@ export function wmsWarehouseReach(input: {
   readonly legacyRole: string;
   /** How many `user_warehouses` rows they have. Not read for an admin. */
   readonly linkedCount: number;
-  /** Whether a `user_profiles` row exists. Only read with no links. */
-  readonly hasProfile: boolean;
 }): WmsWarehouseReach {
   if (isWmsAdminRole(input.legacyRole)) return 'all';
-  if (input.linkedCount > 0) return 'linked';
-  // C1: the all warehouses pre-seed fallback never applies to a person without a profile.
-  return input.hasProfile ? 'all' : 'none';
+  // F-114 (AF-26): a non-admin with no warehouse links sees no warehouse, profile or not.
+  return input.linkedCount > 0 ? 'linked' : 'none';
 }
 
 /* ------------------------------ Who may set up the first warehouse ------------------------------ */
