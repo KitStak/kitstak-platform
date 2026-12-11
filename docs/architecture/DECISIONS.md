@@ -160,3 +160,104 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   `time_entry.approved.v1` (Crew). T-21 plans one migration and reconciliation per RC-03 step. Until the owner
   confirms OR-08 and OR-09, DOM-03, DOM-04 and DOM-05 stand as the brief writes them and RC-01 and RC-02 stay
   recorded deviations; `TARGET.md` is amended only after that confirmation. Each choice can be changed on its own through its OR entry.
+
+## ADR-012: Capability registry and app manifests
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-14, OR-16, OR-17)
+- **Context:** T-16 ([`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md)) found that each app decides on its own which
+  sibling features to show, from module flags, table probes and hand-written app combinations, and that a view only
+  sibling hides integrations (AF-18). CAP-01 to CAP-05 ask for one registry, one manifest per app and one check.
+- **Decision:** The registry and the app manifests live in a new package `@kitstak/capabilities` at
+  `packages/platform/capabilities`, as typed data (CR-1). Capability ids are host app first and never equal a
+  permission id; one check, `can(ctx, { capability, permission })`, takes either or both (CR-3). A cross-app capability
+  resolves by mode: `read` is on, read only, when every required app is at least view only; `write` also needs full
+  access to the app it writes; a capability that closes a fallback needs full access on every provider (CR-4).
+- **Consequences:** One new workspace glob and CI matrix entry for `packages/platform/*`. T-05 implements CR-4 as the
+  registry's first consumer; T-09 builds the package and adds layers 2 to 6 behind the same check; T-19 and T-07 use the
+  registry as the oracle for the 64 configurations. Each choice can be changed on its own through its OR entry.
+
+## ADR-013: One Core event outbox
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-23, OR-25, OR-28)
+- **Context:** T-17 ([`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md)) found three consumer inboxes with different
+  delivery rules, emitters that swallow errors, and no failed-event recovery (AF-04, AF-57 to AF-60). EVT-01 to EVT-05
+  ask for versioned contracts, a transactional outbox, idempotent consumers and recovery.
+- **Decision:** One outbox in Core: the publisher writes `core.event_outbox` in its own transaction, with one
+  `core.event_deliveries` row per consumer app (D1). Delivery is at least once; consumers dedupe by event id and write
+  by natural key (D3). Publishing fails only on the outbox insert, which rolls the business change back; contracts are
+  checked in tests and at consume, never at publish (D6).
+- **Consequences:** A new core migration and an insert grant and row policy per app role (T-23). Today's inboxes stay
+  until each kind moves, one at a time (D8, OR-30). A missing grant fails the user's write until fixed, so per-role
+  tests come before each kind moves.
+
+## ADR-014: Central permissions
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-61, OR-62, OR-64)
+- **Context:** T-20 ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md)) mapped seven permission models with different
+  vocabularies, multi-role rules (AF-11) and one app's role raising another's (AF-51). AZ-08, AZ-09 and AZ-21 ask for one
+  registry and per-app roles.
+- **Decision:** A new package `@kitstak/permissions` holds the registry, role templates and the pure resolver; role
+  assignments and custom roles are rows in `core` (PR-2). Several roles combine as a union (PR-3). Another app's role
+  never raises access at run time; at most it suggests a role (PR-5).
+- **Consequences:** F-121 lands first. T-08 builds the package and moves one app per PR (OR-71). Only Portal changes
+  under the union rule. The WMS-derived Pulse roles above the org role mapping are listed for the owner to confirm,
+  not written as rows.
+
+## ADR-015: Subscription lifecycle: view only, then archive, never automatic deletion
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-44, OR-47, OR-48)
+- **Context:** T-18 ([`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md)) found no retention clock or removal
+  export (AF-68) and that an owner can hard-delete an org with no live subscription (AF-67). LIFE-02 to LIFE-06 ask that
+  removal stop new work, keep history, offer an export, follow a retention policy and never delete data because a
+  subscription ended.
+- **Decision:** A removed app is view only, never locked by a lifecycle step (LC-8). After the retention period it is
+  archived: read only to staff, restorable, exported on request, deleted only on a written request run by staff
+  (LC-5). Nothing is deleted automatically. Customers cannot hard-delete an org: F-120 refuses it now; the target
+  self-service close is a soft delete with a 30 day restore window before a staff purge (LC-9).
+- **Consequences:** Until the owner sets the retention period (OA-09), view only with no end stays. T-26 builds the
+  export, the archived state and the soft close on top of F-120.
+
+## ADR-016: Cross-app event contracts and delivery gating
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-24, OR-27)
+- **Context:** T-17 ([`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md) section 5.3) found twelve event kinds with no
+  version or common naming, declared separately in each consumer, and publishers deciding alone whether a consumer gets
+  an event (G-4, G-8). EVT-01 asks for versioned contracts, EVT-05 for consumers that act only when entitled,
+  configured and authorized. ADR-013 covers the outbox, not these contracts.
+- **Decision:** Event types are named `<entity>.<event>.v<major>`; a breaking payload change is a new major version
+  published next to the old one. Every event uses one envelope (type, event id, tenant, entity, source, actor, time,
+  payload). Contracts live in `@kitstak/contracts`, one zod schema per type and version, with a registry naming each
+  type's single publisher and its consumers. The publisher writes deliveries only for entitled consumer apps; the
+  consumer decides at delivery: locked skips, view only holds up to 30 days, full processes.
+- **Consequences:** A payload change is a reviewed change both sides compile against. Publishers stop reading consumers'
+  schemas. The 30 day hold follows LC-1 (T-18). F-119 holding bill notes for any Ledger state is settled at T-23.
+
+## ADR-017: Refusal status codes across apps
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-51)
+- **Context:** T-19 ([`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 6.1) found plan refusals answer 402
+  in most places but 403 in three (CRM and Projects public forms below full, CRM seat limit), and no single answer for
+  a bridge read whose provider app is off. CFG-02, CFG-03 and AZ-20 need one expected code per cause that leaks
+  nothing.
+- **Decision:** 402 for every plan refusal (app locked or absent, view only write, a plan quantity used up, a bridge
+  read or cross-app write whose provider is off), with a plan code naming the cause. 403 for a permission refusal. 404
+  for a record outside the user's org or scope and for a page of a capability that is off. Checks run in T-20's order
+  ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 5.1).
+- **Consequences:** CRM public form submit, Projects public form answer and the CRM seat limit move from 403 to 402,
+  each pinned by an API test (CM-3, X-1 to X-3).
+
+## ADR-018: Scopes and sensitive permissions
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-65, OR-67)
+- **Context:** T-20 ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 7.1) found scopes meaning opposite
+  things (an empty Crew site list means all, an empty WMS warehouse list means none after F-114), facility scope in two
+  id spaces, customer scope in WMS only (AZ-13, AZ-14), and agent actions that tokens use today reaching high-risk
+  permissions (AZ-22). ADR-014 records PR-2, PR-3 and PR-5, not PR-6 or PR-8.
+- **Decision:** A scope sits on the role assignment; `all` is explicit and an empty list means none. Facility scope
+  holds `core.facilities` ids and customer scope `core.customers` ids. The database enforces org isolation and, once
+  an app moves, facility and customer scope as row policies; permissions stay in `authorize()`. Granting a high-risk
+  permission needs an owner or admin with a fresh session and is audited. No token grants, manages roles or changes a
+  scope; a token uses a high-risk permission only through a named agent action on today's list.
+- **Consequences:** The migration writes `all` where empty means all today and rewrites warehouse and site ids to
+  facility ids one to one. Token lists stay as they are (D13). T-06 builds the org policies, T-08 the scope policies,
+  T-15 the facility master.
