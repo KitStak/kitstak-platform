@@ -1,0 +1,529 @@
+# Subscription lifecycle and standalone workflow matrix
+
+Roadmap deliverable T-18. Status: **Live**. Requirements covered: LIFE-01 to LIFE-06 and FB-01 to FB-09
+(`docs/architecture/TARGET.md:262-287`), from brief sections 9 and 10 (`docs/architecture/BRIEF.md:339-379`).
+
+This document says what happens to an organization and to each app in it when the plan changes: a trial starts or
+ends, a payment fails, an app is added or removed, the plan is canceled, or KitStak staff act by hand. It then says, for
+every cross-app workflow, what an app does when its partner app is absent, view only or locked. It ends with the
+decisions this needs and what they mean for T-19, T-07, T-26 and T-05.
+
+## 1. How to read it
+
+- **Today** is what the code does on this branch, with `file:line`. **Target** is what the brief and the decisions here
+  require. Where they differ, the row says so and links the gap.
+- **Plan phase** is the org level state from `packages/billing/src/plan-state.ts:37-47`. **Access level** is the app
+  level answer from `moduleAccess` (`packages/entitlements/src/read.ts:187-205`): `full`, `read_only` (called "view
+  only" in copy and here) or `locked`.
+- **Absent** means the app was never on the plan: access is `locked` and the app has no data. **Locked** below means
+  the app had data and staff revoked it. **View only** means the app was on the plan and lapsed or was removed.
+- Gap ids: `AF-n` are findings in `CURRENT_STATE.md`. `SL-n` are new gaps found here (section 3.8). "T-16 G-n" and
+  "T-17 G-n" are the gap lists of `CAPABILITY_REGISTRY.md` and of the T-17 integration matrix
+  (`docs/architecture/INTEGRATION_MATRIX.md` on branch `mike/t17-integration-matrix`), which use the same letters.
+- Decision ids are `LC-n` (section 5). Each is marked for owner review as `OR-?`; contract and pricing questions are
+  owner actions `OA-?`. The coordinator gives them numbers in `OWNER_REVIEW.md`.
+- In production every app is open today (`ENTITLEMENTS_DEV_ALLOW_ALL=1`, AF-01, `deploy/push-env.mjs:43`), so none of
+  the access rules below are in force there yet. They are in force in any environment without that flag.
+
+## 2. Lifecycle state machine
+
+### 2.1 Two layers
+
+The lifecycle has two layers that move together.
+
+1. **The org's plan phase.** One per org, derived from the Stripe subscription and the trial dates by `phaseOf`
+   (`packages/billing/src/plan-state.ts:251-272`). It drives the Portal billing screens and badges
+   (`plan-state.ts:1011`, `:1023`).
+2. **Each app's entitlement row.** One row per org and app in `core.entitlements`, with a status (`active`, `trialing`,
+   `past_due`, `canceled`), a source (`stripe`, `manual`, `trial`) and a period end. `moduleAccess` turns a row into an
+   access level (`read.ts:187-205`). Every app gate reads this layer, never the phase. Rows are never deleted
+   (`CURRENT_STATE.md` section 2).
+
+Only two writers set entitlement rows: the Stripe sync and the trial code (`packages/billing/src/server/sync.ts:1-9`),
+plus the staff grant helpers (`packages/entitlements/src/grant.ts:41`, `:52`). A live manual grant is never overwritten
+by the sync (`packages/entitlements/src/write.ts:327-330`).
+
+### 2.2 Org plan phases
+
+| Phase              | Entered when                                                         | Apps on the plan                       | Code                                                                             |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| `none`             | Org signed up, no trial and no subscription                          | Locked (no row), except manual grants  | `plan-state.ts:271`; `read.ts:188`                                               |
+| `trial`            | Owner starts the free trial (no card)                                | Full until the trial end               | `packages/billing/src/server/trial.ts:81`, `:118-129`; `read.ts:194-195`         |
+| `trial_ended`      | Trial end passes with no subscription                                | View only                              | `plan-state.ts:268-269`; `read.ts:195`                                           |
+| `active`           | Checkout completes or a subscription is created or updated as active | Full for every app on the subscription | `sync.ts:360-377`, `:380-400`; `read.ts:192-193`                                 |
+| `past_due`         | A payment fails; within `graceDays` (7) of the first failure         | Full (grace)                           | `plan-state.ts:256-259`; `read.ts:196-198`; `packages/billing/src/catalog.ts:92` |
+| `unpaid`           | Past due longer than 7 days, or Stripe marks the subscription unpaid | View only                              | `plan-state.ts:255-259`; `sync.ts:360-377`                                       |
+| `cancel_scheduled` | Owner cancels; the plan runs to the period end                       | Full until the period end              | `packages/billing/src/server/cancel.ts:191-235`; `plan-state.ts:265`             |
+| `pause_scheduled`  | Owner pauses a monthly plan; the pause starts at the period end      | Full until the pause starts            | `cancel.ts:274`, `:281`; `plan-state.ts:261-263`                                 |
+| `paused`           | The pause has started                                                | View only                              | `sync.ts:360-377` (row `canceled`, end = pause start); `read.ts:199-201`         |
+| `ended`            | The subscription is canceled and has ended                           | View only                              | `plan-state.ts:254`; `sync.ts:360-377` (row `canceled`, end = ended at)          |
+
+The billing spec states the same rule in words: a trial end, a late payment, a pause and an end all give view only,
+never a wall (`docs/billing/SPEC.md:1114-1118`, item 6), and view only keeps reads, exports and downloads
+(`SPEC.md:787-796`).
+
+### 2.3 App access levels
+
+| Level         | Rows that give it today                                                                                             | What people can do                                                                                                              | What the system does                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Full**      | `active`; `trialing` before its end; `past_due` within 7 days; `canceled` before its period end (`read.ts:192-201`) | Everything their role allows                                                                                                    | Background jobs, events and integrations run                                            |
+| **View only** | `trialing` after its end; `past_due` after 7 days; `canceled` from Stripe after its end (`read.ts:194-201`)         | Open, read, search, export; every write refused with `plan.read_only` (`apps/crm/src/server/api.ts:299-305`; `SPEC.md:787-796`) | Should run nothing that writes (`SPEC.md:787-796`); today several jobs still do (3.7)   |
+| **Locked**    | No row; `past_due` with no start date; `canceled` with source `manual` (`read.ts:188`, `:197`, `:200`)              | Lock screen with a link to the Portal (`apps/crm/src/server/api.ts:289-298`)                                                    | Nothing runs; public links stop (`apps/ledger/src/server/domain/public-links.ts:83-85`) |
+
+Today a paid app that lapses or is removed is **view only with no end**: nothing moves it to locked except a staff
+revoke (`grant.ts:52`). There is no retention clock and no archived or deleted state. That meets LIFE-06 by default
+and leaves LIFE-05 open (section 3.6).
+
+**Target levels.** The three levels stay. The target adds one org level fact and one app level state:
+
+- **Retention end** (owner policy, OA-? in section 5.2): the date until which a removed app's data is kept in view only.
+- **Archived** (target only): after the retention end, the app is locked for people, but the org owner can still ask
+  for the full export. Data is not deleted (LIFE-06). Deletion happens only on a written request from the customer,
+  run by a person (LC-5).
+
+### 2.4 Diagram
+
+Org plan phases (left) and the access level each gives to an app on the plan (right side labels).
+
+```mermaid
+flowchart LR
+  none["none: apps locked"]
+  trial["trial: full"]
+  trialEnded["trial_ended: view only"]
+  active["active: full"]
+  pastDue["past_due: full for 7 days"]
+  unpaid["unpaid: view only"]
+  cancelSch["cancel_scheduled: full"]
+  pauseSch["pause_scheduled: full"]
+  paused["paused: view only"]
+  ended["ended: view only"]
+  archived["archived: locked, export on request (target)"]
+
+  none ==>|start trial| trial
+  none ==>|checkout| active
+  trial ==>|trial end, no card| trialEnded
+  trial ==>|checkout| active
+  trialEnded ==>|checkout| active
+  active ==>|payment fails| pastDue
+  pastDue ==>|payment succeeds| active
+  pastDue ==>|7 days pass| unpaid
+  unpaid ==>|payment succeeds| active
+  unpaid ==>|Stripe ends it| ended
+  active ==>|owner cancels| cancelSch
+  cancelSch ==>|owner undoes| active
+  cancelSch ==>|period end| ended
+  active ==>|owner pauses| pauseSch
+  pauseSch ==>|pause starts| paused
+  paused ==>|resume| active
+  ended ==>|new checkout| active
+  ended ==>|retention end, target| archived
+  trialEnded ==>|retention end, target| archived
+```
+
+Per app, inside an `active` plan:
+
+```mermaid
+flowchart LR
+  absent["absent: locked, no data"]
+  full["full"]
+  viewOnly["view only"]
+  locked["locked by staff"]
+  archivedApp["archived (target)"]
+
+  absent ==>|add app or trial| full
+  full ==>|remove app: at once| viewOnly
+  viewOnly ==>|add app again| full
+  full ==>|staff revoke| locked
+  viewOnly ==>|staff revoke| locked
+  locked ==>|staff grant or add app| full
+  viewOnly ==>|retention end, target| archivedApp
+  archivedApp ==>|add app again| full
+```
+
+### 2.5 Transitions and triggers
+
+| Id    | Transition                 | Trigger today                                                                                                                                  | Result today                                                                                                                                | Target differs                                                                              |
+| ----- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| TR-1  | Sign up                    | Better Auth org create; public CRM sign up writes org rows directly (AF-40)                                                                    | Phase `none`; every app locked                                                                                                              | One sign up path (AF-40)                                                                    |
+| TR-2  | Start trial                | `startTrial` (`trial.ts:81`); 14 days, 30 with WMS (`trial.ts:96-97`; `catalog.ts:280-282`)                                                    | `trialing` rows for the chosen apps (`trial.ts:118-129`)                                                                                    | Same; activation steps of section 3.1 run                                                   |
+| TR-3  | Change apps during a trial | `changeTrialProducts` (`trial.ts:175-220`)                                                                                                     | A removed app becomes `canceled` now, so view only; it can be added back                                                                    | Same as TR-8                                                                                |
+| TR-4  | Trial ends without a card  | Time; no event                                                                                                                                 | View only, computed on read (`read.ts:194-195`)                                                                                             | Same; trial reminders already run (`packages/billing/src/jobs/tick.ts:1-13`)                |
+| TR-5  | Buy (checkout)             | Stripe `checkout.session.completed`, `customer.subscription.created` (`packages/billing/src/server/webhook.ts:167-405`)                        | `active` rows per subscription item (`sync.ts:380-400`); billing stamp bumped, so app caches drop within 60 s (`read.ts:11-20`, `:143-156`) | Same                                                                                        |
+| TR-6  | Add an app mid term        | `applyPlanChange` (`packages/billing/src/server/changes.ts:327`, added at `:267-272`); then the subscription update webhook                    | New `active` row, or the old `canceled` row set back to `active`                                                                            | Same; plus activation (3.1)                                                                 |
+| TR-7  | Payment fails              | `invoice.payment_failed`, `customer.subscription.updated` to `past_due` (`webhook.ts:167-405`)                                                 | Rows `past_due` with end = past due since (`sync.ts:360-377`); full for 7 days                                                              | Same                                                                                        |
+| TR-8  | Remove an app mid term     | `applyPlanChange` removed list (`changes.ts:267-272`); the sync marks products no longer on the subscription (`sync.ts:402-425`)               | Row `canceled` with period end now: view only at once, with credit (`SPEC.md:1116-1117`)                                                    | View only plus removal steps (3.6): export offered, retention clock, jobs and webhooks stop |
+| TR-9  | Grace ends                 | Time; no event                                                                                                                                 | View only for every app (`read.ts:196-198`)                                                                                                 | Same                                                                                        |
+| TR-10 | Payment recovers           | `invoice.paid`, subscription back to `active`                                                                                                  | Full again                                                                                                                                  | Plus catch-up (3.5)                                                                         |
+| TR-11 | Owner cancels              | `scheduleCancel` (`cancel.ts:191-235`); an open unpaid bill ends the plan today (`cancel.ts:199`)                                              | Full until the period end                                                                                                                   | Same; the cancel screen offers the export (LC-6)                                            |
+| TR-12 | Owner undoes the cancel    | `undoCancel` (`cancel.ts:237`)                                                                                                                 | Back to `active`                                                                                                                            | Same                                                                                        |
+| TR-13 | Plan ends                  | `customer.subscription.deleted` (`webhook.ts:167-405`)                                                                                         | Rows `canceled` with end = ended at: view only, no end date (`sync.ts:360-377`)                                                             | View only until the retention end, then archived (LC-5)                                     |
+| TR-14 | Pause and resume           | `pausePlan` (`cancel.ts:274`, monthly only `:281`); `customer.subscription.paused` and `resumed`                                               | Paused: view only; resumed: full                                                                                                            | Same; a pause does not start the retention clock                                            |
+| TR-15 | Staff grant                | `grantModule` (`grant.ts:41`)                                                                                                                  | Row with source `manual`, full; the sync never overwrites it (`write.ts:327-330`)                                                           | Same, audited                                                                               |
+| TR-16 | Staff revoke               | `revokeModule` (`grant.ts:52`)                                                                                                                 | Row `canceled`, source `manual`: locked (`read.ts:200`)                                                                                     | Same; reserved for abuse or a customer request                                              |
+| TR-17 | Re-add an app              | TR-6 on an app that has a `canceled` row                                                                                                       | Same records come back at full; no import                                                                                                   | Plus catch-up (3.5, LC-4)                                                                   |
+| TR-18 | Delete the organization    | Better Auth organization delete; guarded only by "no live paid subscription" (`packages/billing/src/server/auth-hooks.ts:418-425`, `:355-361`) | Allowed for a trial org or after a plan ends; what it removes in app schemas is unverified                                                  | Closed to customers; a staff procedure on written request (LC-9, SL-6)                      |
+
+## 3. Effects of each transition
+
+Each subsection compares today and the target for data, users, integrations, events in flight, scheduled jobs (crons),
+outbound webhooks, search and the launcher.
+
+### 3.1 Activation (TR-2, TR-5, TR-6): LIFE-01
+
+| Aspect                | Today                                                                                                                                                                                                                                                                                                                                                                               | Target                                                                                 | Gap                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------- |
+| Entitlement           | Row written by the sync or trial (`sync.ts:380-400`; `trial.ts:118-129`); caches drop by the billing stamp within 60 s (`read.ts:11-20`, `:143-156`)                                                                                                                                                                                                                                | Same                                                                                   | AF-01 in production |
+| Default configuration | Per app and uneven: CRM builds a workspace at onboarding (`apps/crm/src/server/services/onboarding.ts:87`); Ledger makes defaults on first read (`apps/ledger/src/server/domain/setup.ts:99-109`); Crew on first use (`apps/crew/src/server/domain/settings.ts:48`); WMS needs an owner to provision the warehouse schema (`apps/wms/src/server/tenancy/provision.ts:1-15`, `:105`) | One activation hook per app in its manifest, run once by the platform (T-16 manifests) | None new; T-16      |
+| Navigation            | Portal tile shows when access is not locked (`apps/portal/src/server/entitlements.ts:76-95`, `:88`); app switchers use full only (`apps/crew/src/server/entitlements.ts:73-85`)                                                                                                                                                                                                     | Nav entries resolved from the registry under CR-4                                      | AF-18               |
+| Capability resolution | Each app reads sibling flags as full only (`apps/projects/src/server/entitlements.ts:48-59`; `apps/pulse/src/server/entitlements.ts:58-63`; `apps/ledger/src/server/entitlements.ts:71-76`)                                                                                                                                                                                         | `resolveCapabilities` under CR-4 (T-16)                                                | AF-18               |
+| Onboarding            | Portal setup guide lists the apps on the plan (`apps/portal/src/server/onboarding.ts:80-91`)                                                                                                                                                                                                                                                                                        | Same, plus the new app's cross-app steps                                               | None                |
+| Historical processing | Only some flows: Pulse pulls the last 120 days of Crew hours (`apps/pulse/src/server/domain/sync-crew.ts:38`); Crew wages copy once when Pulse is added (T-17 I-28); the others start from the next change or pull                                                                                                                                                                  | Each flow states its backfill window (section 4.2)                                     | None new            |
+
+### 3.2 Lapse to view only (TR-3, TR-4, TR-8, TR-9, TR-13, TR-14): LIFE-02, LIFE-03
+
+These triggers all end in the same access level, so their effects are the same. TR-8 (remove one app) and TR-13 (plan
+ends) also start the removal steps of 3.6.
+
+| Aspect               | Today                                                                                                                                                                                                                                                                                                                                                                                                 | Target                                                                                                    | Gap                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------- |
+| Data                 | Kept. Rows are never deleted; "Nothing is deleted" (`docs/billing/SPEC.md:573-589`). Exceptions are housekeeping and trash: see the next rows                                                                                                                                                                                                                                                         | Kept (LIFE-03, LIFE-06)                                                                                   | SL-5                 |
+| Housekeeping deletes | Pulse daily cleanup runs for every org whatever its access: old report runs, read notifications, sync runs, bridge events, activity older than 7 years (`apps/pulse/src/server/domain/cron.ts:118-137`). Ledger cleanup (`apps/ledger/src/server/domain/cron.ts:203-216`). Projects inbox retention (`apps/projects/src/server/integrations/events.ts:236-238`)                                       | Allowed at any level: logs and processed queues only, never business records                              | None                 |
+| CRM trash            | Listing the trash purges items older than 30 days (`apps/crm/src/server/services/admin-trash.ts:227-228`, `:241-281`, `:283-288`; `admin-contracts.ts:332`). In view only the list still runs but restore is refused                                                                                                                                                                                  | The trash clock stops below full                                                                          | SL-5                 |
+| Users                | Members keep their seats and sign in. Reads pass; writes get 402 `plan.read_only` (`apps/crm/src/server/api.ts:299-305`; `apps/projects/src/server/plan-gate.ts:26-30`; `apps/pulse/src/server/plan-gate.ts:27-31`; `apps/crew/src/server/plan-gate.ts:26-30`; `apps/ledger/src/server/plan-gate.ts:26-33`; `apps/wms/src/server/auth/entitlements.ts:113-124`)                                       | Same; `ViewOnlyGuard` in every shell                                                                      | AF-20 (Crew, Ledger) |
+| Exports              | Work in view only: CRM board export (`apps/crm/src/app/api/v1/exports/route.ts:14-18`, `planRead`); WMS exports on the allowlist (`apps/wms/src/server/auth/entitlements.ts:85-104`); Ledger "everything" ZIP on a read gate (`apps/ledger/src/app/api/v1/export/everything.zip/route.ts:7-13`; `apps/ledger/src/server/http/api.ts:239`); Pulse and Crew export routes are GET (unverified per file) | Same, plus one full export per app (LC-6)                                                                 | SL-7                 |
+| Integrations         | Siblings read the app as off, because sibling flags are full only (AF-18). Integration panels hide instead of showing read only. Crew shows the sibling as "not on plan" (`apps/crew/src/server/integrations/sibling.ts:125-147`)                                                                                                                                                                     | Read capabilities stay on, write capabilities off (CR-4); section 4                                       | AF-18                |
+| Events in flight     | Depends on the consumer (T-17): the Projects drain processes events without an access check (T-17 G-4); notes for Pulse wait, since the Pulse tick runs only at full (`apps/pulse/src/server/domain/cron.ts:57`); Ledger drains only at full (`apps/ledger/src/server/domain/cron.ts:76-80`) and parked rows go after 30 days (T-17 I-13)                                                             | Consumer decides at delivery: locked skips, view only holds up to 30 days, full processes (T-17 D5, LC-1) | T-17 G-4, G-8        |
+| Scheduled jobs       | Mixed; see 3.7                                                                                                                                                                                                                                                                                                                                                                                        | Only at full, except housekeeping (LC-2)                                                                  | SL-1, SL-2, AF-23    |
+| Outbound webhooks    | CRM keeps delivering queued board webhooks: the worker claims across all orgs and checks only that the hook is enabled and in the same org (`apps/crm/src/server/services/automations-webhooks-outbox.ts:168-187`, `:189-198`)                                                                                                                                                                        | Held below full, up to 30 days, then dropped with a note (LC-7)                                           | SL-3                 |
+| Public links         | Ledger invoice and estimate links keep working in view only and stop when locked (`public-links.ts:83-85`; `apps/ledger/src/server/domain/estimate-links.ts:69`). A customer can still accept or decline an estimate (`apps/ledger/src/app/api/v1/public/estimates/[token]/answer/route.ts:24-53`). Crew kiosks keep taking punches (`apps/crew/src/server/domain/kiosk-public.ts:104`, `:609-610`)   | Read links on; a customer's answer to a document already sent is recorded; devices stop below full (LC-7) | SL-4                 |
+| Search               | Portal search keeps view only apps as sources (`apps/portal/src/app/api/search/route.ts:137`); in-app search is a read                                                                                                                                                                                                                                                                                | Same; results open read only                                                                              | AF-10                |
+| Launcher             | Tile stays with a plan badge (`apps/portal/src/server/entitlements.ts:88`; `SPEC.md` section 9.5)                                                                                                                                                                                                                                                                                                     | Same; no upsell clutter (B 6)                                                                             | None                 |
+
+### 3.3 Grace period (TR-7, TR-9)
+
+Today the 7 day grace is computed on every read from the first failure date: `past_due` rows are full until
+`pastDueSince + 7 days` (`read.ts:196-198`), and the Portal phase agrees (`plan-state.ts:256-259`). There is no event at
+day 7, so nothing else happens at that moment; apps simply start refusing writes. A `past_due` row with no start date is
+locked (`read.ts:197`), which is a fail closed choice. Target: the same, with the length confirmed by the owner (OA-?).
+
+### 3.4 Staff revoke to locked (TR-16)
+
+Today `revokeModule` writes a `canceled` row with source `manual` (`grant.ts:52`), which `moduleAccess` reads as locked
+(`read.ts:200`). People see the lock screen; API calls get 402 `entitlement.missing`
+(`apps/crm/src/server/api.ts:289-298`); Ledger public links stop (`public-links.ts:85`); Crew kiosks and agency links
+stop (`kiosk-public.ts:104`; `apps/crew/src/server/domain/agency-public.ts:82`). Data is kept. Background jobs that do
+not check access still run (3.7). Target: the same, with every job gated (LC-2) and the revoke audited.
+
+### 3.5 Recovery and re-adding an app (TR-10, TR-17)
+
+Today the same rows come back to full with all records intact, since nothing was deleted. Nothing is imported. What
+happens to work that the partner apps did meanwhile depends on the flow:
+
+- Notes for Pulse written while Pulse was not full stay and are drained on the next tick (T-17 G-8; one per record).
+- Pulse pulls Crew hours for the last 120 days (`sync-crew.ts:38`), so recent hours fill in.
+- WMS writes no Ledger note while Ledger is not full (`apps/wms/src/server/ledger/bridge.ts:39-48`), so bills approved
+  meanwhile need "Send to Ledger" again (unverified whether a catch-up list exists).
+- Projects events that used their 5 tries stay unprocessed (T-17 G-6).
+
+Target (LC-4): held deliveries younger than 30 days are processed; each flow backfills within its stated window
+(section 4.2); the Connected apps screen shows what was skipped while the app was off, with a retry (T-17 D9).
+
+### 3.6 Removal steps (TR-8, TR-13): LIFE-02 to LIFE-06
+
+| Requirement                    | Today                                                                                                                                       | Target                                                                                                       | Gap          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------ |
+| LIFE-02 disable new operations | Writes refused by every plan gate; some jobs and devices still write (3.7, SL-1, SL-2, SL-4)                                                | Every write path, job, device and outbound call checks full access                                           | SL-1 to SL-4 |
+| LIFE-03 preserve history       | Records and links kept; siblings hide them (AF-18)                                                                                          | Siblings show them read only (CR-4); links keep pointing at the records                                      | AF-18        |
+| LIFE-04 offer an export        | Per screen exports work in view only; only Ledger has one full export (`everything.zip/route.ts:6-13`). The removal flow does not offer one | Each app has "Export everything"; the remove and cancel screens and the confirmation email link to it (LC-6) | SL-7         |
+| LIFE-05 contractual retention  | None. View only has no end; there is no retention date anywhere in `core.entitlements`                                                      | A retention end per removed app, set from the owner's policy (OA-?), shown on the billing screen             | SL-7         |
+| LIFE-06 never auto delete      | Met for plan changes (rows never deleted). Two paths delete outside the plan: CRM trash on list (SL-5) and org delete (SL-6)                | No deletion by any lifecycle step; deletion only on a written customer request run by staff (LC-5, LC-9)     | SL-5, SL-6   |
+
+### 3.7 Scheduled jobs by access level
+
+| App      | Job                                                          | Checks access today                                                                                                                                                                                    | Target (LC-2)          |
+| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| WMS      | Scheduler tasks, every minute                                | Full only (`apps/wms/src/server/scheduler/index.ts:52-62`)                                                                                                                                             | Same                   |
+| Projects | Event drain (CRM and WMS changes)                            | No (`apps/projects/src/app/api/v1/integrations/events/route.ts:60-100`; T-17 G-4)                                                                                                                      | Full only              |
+| Projects | Automation sweep                                             | Full only (`apps/projects/src/server/domain/automation-sweep.ts:291-294`)                                                                                                                              | Same                   |
+| Projects | Program sweep: builds, charges, reminders, program events    | **No.** Cron runs it for every org with programs (`events/route.ts:84-90`; `programs/sweep.ts:63-65`), and reads start it too (`sweep.ts:360-376`; `apps/projects/src/app/api/v1/programs/route.ts:8`) | Full only              |
+| Pulse    | Tick: jobs, alerts, repeating costs                          | Full only (`apps/pulse/src/server/domain/cron.ts:57`)                                                                                                                                                  | Same                   |
+| Pulse    | Scheduled reports                                            | Full only (`apps/pulse/src/app/api/v1/cron/reports/route.ts:39`)                                                                                                                                       | Same                   |
+| Pulse    | Daily cleanup                                                | No; housekeeping only (`cron.ts:118-137`)                                                                                                                                                              | Allowed                |
+| Crew     | Tick: attendance rollover, card expiry notices, sibling sync | **No** (`apps/crew/src/server/domain/cron.ts:32-100`, sync at `:77`; route `apps/crew/src/app/api/v1/cron/tick/route.ts:20-33`)                                                                        | Full only              |
+| Ledger   | Tick: drains, program invoices, sync                         | Full only (`apps/ledger/src/server/domain/cron.ts:76-80`)                                                                                                                                              | Same                   |
+| Ledger   | Cleanup                                                      | Housekeeping (`cron.ts:203-216`)                                                                                                                                                                       | Allowed                |
+| CRM      | Notification emails, Ledger past due scan                    | No (AF-23, fix in review F-109)                                                                                                                                                                        | Full only              |
+| CRM      | Outbound webhook worker                                      | No (`automations-webhooks-outbox.ts:168-198`); started only by a new event, no cron (`:135-161`)                                                                                                       | Full only, plus a cron |
+| Portal   | Billing tick: emails, reminders, reconcile, every minute     | Not app scoped (`packages/billing/src/jobs/tick.ts:1-13`)                                                                                                                                              | Same                   |
+
+### 3.8 New gaps found here
+
+None of these is an AF finding yet. Severity uses the `CURRENT_STATE.md` scale.
+
+| Id   | Sev    | Gap                                                                                                                                                                                                                                                                                            | Where                                                                                                                                                        |
+| ---- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SL-1 | medium | The Projects program sweep has no plan check. The cron runs it for every org with programs, and any program page or GET starts it after the response. A view only or locked Projects org still gets schedule builds, settled charges, reminders and program events for Pulse and Ledger        | `apps/projects/src/app/api/v1/integrations/events/route.ts:84-90`; `programs/sweep.ts:63-65`, `:360-376`; `apps/projects/src/app/api/v1/programs/route.ts:8` |
+| SL-2 | medium | The Crew tick has no plan check. It runs the attendance rollover (writes), card expiry notices and the sibling sync for every workspace with sites                                                                                                                                             | `apps/crew/src/server/domain/cron.ts:32-100`; `apps/crew/src/app/api/v1/cron/tick/route.ts:20-33`                                                            |
+| SL-3 | low    | The CRM webhook worker delivers queued events to outside URLs with no CRM plan check, across all orgs. On Vercel it starts only when some org enqueues a new event, so one org's retries wait on another org's activity                                                                        | `apps/crm/src/server/services/automations-webhooks-outbox.ts:135-161`, `:168-187`, `:189-198`; `apps/crm/vercel.json`                                        |
+| SL-4 | medium | Crew kiosks take punches while Crew is view only: the device lookup refuses only locked, and the punch uses that lookup. Agency links use the same rule (what they write is unverified). This breaks LIFE-02 and, with OR-09, makes two places that accept time after Crew is removed          | `apps/crew/src/server/domain/kiosk-public.ts:104`, `:124-125`, `:609-610`; `apps/crew/src/server/domain/agency-public.ts:82`                                 |
+| SL-5 | low    | CRM trash hard-deletes items older than 30 days whenever the trash is listed, including in view only, where restore is refused. A lapsed org can lose deleted items it could not restore                                                                                                       | `apps/crm/src/server/services/admin-trash.ts:227-228`, `:241-281`, `:283-288`                                                                                |
+| SL-6 | medium | The Better Auth organization delete endpoint is open to an owner whenever no paid subscription is live: during a trial, after a plan ends, or for a free org. `disableOrganizationDeletion` is not set in `packages/auth`. What the delete removes or orphans in the app schemas is unverified | `packages/billing/src/server/auth-hooks.ts:355-361`, `:418-425`; `packages/auth/src/options.ts:33-61`                                                        |
+| SL-7 | medium | Removal has no export step and no retention clock. Removing an app sets view only at once; only Ledger has a full export; nothing records how long data is kept                                                                                                                                | `packages/billing/src/server/sync.ts:402-425`; `apps/ledger/src/app/api/v1/export/everything.zip/route.ts:6-13`                                              |
+| SL-8 | low    | Crew keeps plan inputs and signals from a sibling that was removed: the sync skips siblings that are not connected, and only a sync deletes stale inputs. The screen effect is unverified                                                                                                      | `apps/crew/src/server/integrations/sync.ts:187`, `:544`, `:584`, `:678`                                                                                      |
+
+## 4. Standalone workflow matrix
+
+### 4.1 Rules
+
+1. **Partner absent or locked:** the capability is off and the host shows its fallback (FB). No empty panels, no
+   upsell (B 6).
+2. **Partner view only:** read capabilities stay on and show the partner's records read only; write capabilities are
+   off, and links already made stay visible (CR-4 in `CAPABILITY_REGISTRY.md`). Today every app except Portal treats
+   view only as absent (AF-18).
+3. **Host view only:** the host's own writes stop, so its write capabilities stop whatever the partner's level.
+4. **Events:** the consumer decides at delivery (T-17 D5, LC-1).
+5. **No fallback rebuilds another app's engine** (FB-09). WMS gets a user list, not Crew's scheduling.
+
+### 4.2 Fallback workflows (FB-01 to FB-09)
+
+| Id    | Workflow                  | Partner          | Without the partner: today                                                                                                                                                                                                                          | Partner view only: target                        | Without the partner: target                             | Gap                                                            |
+| ----- | ------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------- |
+| FB-01 | Project material planning | WMS              | Projects reads WMS kits and stock when WMS exists (`apps/projects/src/server/integrations/detect.ts:74-77`); manual material needs exist only as program variant costs (`apps/projects/src/server/domain/programs/variants.ts:43`); no reservations | Stock shown read only; no new reservation        | Manual material list on the project                     | Reservations do not exist (T-16 `projects.inventory.allocate`) |
+| FB-02 | Project labor             | Crew             | Projects logs time by hand (T-17 I-19); Crew hours go to Pulse, not Projects (T-17 I-26)                                                                                                                                                            | Approved hours shown; no new pull                | Manual hours or file import                             | `projects.labor.track` does not exist                          |
+| FB-03 | Customer onboarding       | CRM              | Customers made in WMS or Ledger (AF-02, AF-36); CRM links when present (T-17 I-07)                                                                                                                                                                  | Account links shown read only                    | Core customer creation through one Core service (RC-03) | AF-02, AF-36                                                   |
+| FB-04 | WMS billing               | Ledger           | Charge export to Excel through `/api/exports` (`apps/wms/src/server/exports/providers/billing-reports.ts`; `apps/wms/src/app/api/exports/route.ts:1-24`); "Send to Ledger" says Ledger is not set up (`apps/wms/src/server/ledger/bridge.ts:91-92`) | Sent bills shown with their invoice; no new send | Same as today                                           | None                                                           |
+| FB-05 | Employee assignment       | Crew             | WMS shows its own user names (T-17 I-29; `apps/wms/src/server/crew/crew-people.ts:1-7`)                                                                                                                                                             | Crew names shown; no new sync                    | WMS user list as the directory                          | None                                                           |
+| FB-06 | Financial reporting       | Pulse            | Each app has its own reports; Pulse strips hidden (T-17 I-25)                                                                                                                                                                                       | Last Pulse figures shown, marked as of a date    | Each app's own reports                                  | AF-18                                                          |
+| FB-07 | Quote conversion          | Projects, Ledger | No CRM quote today (`docs/architecture/ENTITY_REGISTRY.md:50`); Ledger estimate PDF exists (`apps/ledger/src/app/api/v1/estimates/[id]/pdf/route.ts`); won deal recipes only with full Projects (T-17 I-02)                                         | Approved quote shown; no new project from it     | Export the approved quote (RC-06, OR-13)                | `crm.quotes.priced` target                                     |
+| FB-08 | Order fulfillment         | CRM, Projects    | WMS takes orders by hand or by API (`apps/wms/src/app/api/orders`); links to CRM and Projects when present (T-17 I-09, I-16)                                                                                                                        | Linked records shown read only                   | Same as today                                           | None                                                           |
+| FB-09 | No engine rebuilt         | All              | Held: WMS lists its users, not Crew schedules (T-17 I-29)                                                                                                                                                                                           | Same                                             | Same                                                    | None                                                           |
+
+The brief's figure 6 example (remove Crew from WMS, Projects and Ledger) maps to: Crew becomes view only (TR-8);
+approved hours already in Pulse stay (LIFE-03); Pulse reopens manual punches (OR-09, `CAPABILITY_REGISTRY.md` Crew
+manifest); Crew kiosks stop (LC-7, today SL-4).
+
+### 4.3 Per capability: onRemove and fallback
+
+This fills the `onRemove` and fallback fields T-16 asks for (`CAPABILITY_REGISTRY.md` section 7). "Partner view only"
+follows CR-4. "Absent or locked" is the T-16 fallback, confirmed. "Records already made" is what stays when either app
+is removed.
+
+| Capability                        | Mode  | Partner view only                       | Partner absent or locked           | Records already made                                        |
+| --------------------------------- | ----- | --------------------------------------- | ---------------------------------- | ----------------------------------------------------------- |
+| `crm.projects.tasks`              | write | Tasks shown; no new task                | Tab hidden                         | Tasks and links kept                                        |
+| `crm.projects.programs`           | read  | Shown                                   | Tab hidden                         | Links kept                                                  |
+| `crm.projects.deal_won`           | write | Recipe skipped (today, T-17 I-02)       | Nothing happens                    | Projects made earlier kept                                  |
+| `crm.pulse.profit`                | read  | Shown, as of the last tick              | Tab hidden                         | None                                                        |
+| `crm.ledger.balances`             | read  | Shown                                   | Not shown                          | None                                                        |
+| `crm.wms.activity`                | read  | Shown                                   | Not shown                          | None                                                        |
+| `crm.wms.client_link`             | read  | Link and peek shown                     | Identity only card                 | Link kept (T-16 G-2 for the check)                          |
+| `crm.quotes.priced`               | write | Estimate shown; no new pricing          | Quote with a total, export (FB-07) | Estimates kept in Ledger                                    |
+| `wms.crm.accounts`                | write | Link shown; no new link                 | Not shown                          | Link kept                                                   |
+| `wms.projects.tasks`              | write | Tasks shown; no new task                | Not shown                          | Tasks kept                                                  |
+| `wms.pulse.profit`                | read  | Shown, as of the last tick              | Not shown                          | None                                                        |
+| `wms.billing.to_ledger`           | write | Sent state shown; no new send           | Charge export (FB-04)              | Invoices kept in Ledger                                     |
+| `wms.people.from_crew`            | read  | Shown, no new sync                      | WMS user list (FB-05)              | Names already shown on records kept                         |
+| `wms.workorders.request`          | write | Requests shown; no new request accepted | Work orders made in WMS            | Work orders kept                                            |
+| `projects.crm.deals`              | read  | Shown                                   | Customer association only          | Links kept                                                  |
+| `projects.inventory.availability` | read  | Shown                                   | Manual material needs (FB-01)      | None                                                        |
+| `projects.inventory.allocate`     | write | Reservations shown; no new one          | Manual material needs (FB-01)      | WMS releases them by its own rule (unverified, target only) |
+| `projects.workorders.request`     | write | Linked orders shown; no new request     | Link a work order by hand          | Links kept                                                  |
+| `projects.pulse.profit`           | read  | Shown, as of the last tick              | Estimated costs                    | None                                                        |
+| `projects.crew.time_off`          | read  | Shown                                   | No marks                           | None                                                        |
+| `projects.labor.track`            | read  | Shown                                   | Manual hours (FB-02)               | Hours kept                                                  |
+| `projects.billing.generate`       | write | Drafts shown; no new draft              | Estimated costs                    | Invoices kept in Ledger                                     |
+| `projects.profitability.full`     | read  | Shown with the parts available          | Estimated costs                    | None                                                        |
+| `pulse.crm.deals`                 | read  | Shown; no new jobs from deals           | Jobs entered by hand               | Jobs kept                                                   |
+| `pulse.wms.jobs`                  | read  | Shown                                   | Jobs entered by hand               | Jobs and streams kept                                       |
+| `pulse.projects.time`             | read  | Shown                                   | Manual log                         | Hours kept                                                  |
+| `pulse.programs`                  | read  | Shown                                   | Entry hidden                       | Program jobs kept                                           |
+| `pulse.labor.from_crew`           | read  | Shown; manual punches stay closed       | Manual and file punches (OR-09)    | Crew hours kept, still marked `source = 'crew'`             |
+| `pulse.labor.from_crew.by_job`    | write | Shown; no new acceptance                | Supervisor accepts hours by hand   | Kept                                                        |
+| `pulse.ledger.feed`               | read  | Shown                                   | Pulse own figures                  | Streams kept                                                |
+| `crew.sites.from_wms`             | read  | Shown                                   | Crew own sites                     | Site links kept                                             |
+| `crew.jobs.from_pulse`            | read  | Shown                                   | No job on the punch                | Job on old punches kept                                     |
+| `crew.builds.from_projects`       | read  | Shown                                   | Plan from schedule only            | Plan inputs removed by the next sync (SL-8)                 |
+| `crew.crm.won_deals`              | read  | Shown                                   | Not shown                          | Signals removed by the next sync (SL-8)                     |
+| `crew.ledger.agency_check`        | read  | Shown                                   | Not shown                          | None                                                        |
+| `ledger.crm.accounts`             | write | Link shown; no "Add from CRM"           | Customers typed in Ledger          | Customers kept                                              |
+| `ledger.wms.bills`                | write | Drafts kept; no new draft               | WMS exports charges (FB-04)        | Invoices kept                                               |
+| `ledger.wms.purchase_orders`      | read  | Match shown                             | Bills without PO match             | Matches kept                                                |
+| `ledger.pulse.billing`            | write | Shown; no new draft from Pulse          | Invoices typed in Ledger           | Invoices kept                                               |
+| `ledger.pulse.close`              | write | Ledger closes; Pulse month lock skipped | Ledger closes alone                | Locks already set kept                                      |
+| `ledger.projects.tasks`           | write | Tasks shown; no new task                | Tasks kept in Ledger               | Tasks kept                                                  |
+| `ledger.projects.programs`        | write | Drafts kept; no new period invoices     | Invoices typed in Ledger           | Invoices kept                                               |
+| `ledger.crew.agency_hours`        | read  | Shown                                   | No comparison shown                | None                                                        |
+
+### 4.4 Per flow (T-17 I-01 to I-34)
+
+"Consumer view only, today" is almost always "as absent", because siblings read full only (AF-18). The publisher
+column matters only when the publisher lapses: a view only publisher makes no new records, so it emits nothing new,
+except where an ungated job writes (SL-1, SL-2).
+
+| Flow | Consumer         | Consumer absent (today, T-17)                   | Consumer view only: today                          | Consumer view only and locked: target                                           |
+| ---- | ---------------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| I-01 | Projects         | No row without the `pm` schema or a linked task | Processed anyway (T-17 G-4)                        | View only: held 30 days. Locked: skipped                                        |
+| I-02 | Projects         | No row without an enabled recipe                | Recipe skipped                                     | Same as I-01                                                                    |
+| I-03 | Pulse            | Note written and never drained (T-17 G-8)       | Note waits; drained when full again                | Same as I-01                                                                    |
+| I-04 | Projects         | No links, nothing to refresh                    | Cached title refreshed (link write)                | Refresh allowed: it updates a cache, not a business record                      |
+| I-05 | Crew             | Skipped                                         | Skipped                                            | View only Crew: no sync (LC-2)                                                  |
+| I-06 | WMS              | Hidden                                          | Hidden                                             | View only: linked client shown; no new client                                   |
+| I-07 | CRM, WMS, Ledger | Pickers hidden                                  | Pickers hidden                                     | View only: links shown; no new link                                             |
+| I-08 | Ledger           | Picker not offered                              | Not offered                                        | Same                                                                            |
+| I-09 | Projects         | As I-01                                         | As I-01                                            | As I-01                                                                         |
+| I-10 | Projects         | Recipes skipped                                 | Processed (T-17 G-4)                               | As I-01                                                                         |
+| I-11 | Pulse            | As I-03                                         | As I-03                                            | As I-01                                                                         |
+| I-12 | Pulse            | Pulse works without WMS numbers                 | Not pulled (tick is full only)                     | View only Pulse: no pull; last figures shown                                    |
+| I-13 | Ledger           | No note; "Send to Ledger" explains              | No note (WMS checks full Ledger)                   | Same; FB-04 export offered                                                      |
+| I-14 | Ledger           | Match hidden                                    | Hidden                                             | View only WMS: match shown                                                      |
+| I-15 | Core             | Not applicable                                  | Not applicable                                     | Core masters never lapse                                                        |
+| I-16 | Readers          | Each reader answers empty                       | Empty                                              | View only WMS: readers answer (read capability)                                 |
+| I-17 | Projects         | Buttons hidden                                  | Hidden                                             | View only Projects: tasks shown; no new task                                    |
+| I-18 | Pulse            | As I-03                                         | As I-03; still emitted by the ungated sweep (SL-1) | As I-01                                                                         |
+| I-19 | Pulse            | As I-03                                         | As I-03                                            | As I-01                                                                         |
+| I-20 | Ledger           | Nothing drafted                                 | Nothing drafted (tick is full only)                | Same; periods missed are drafted on return within one period (LC-4)             |
+| I-21 | Crew             | Skipped                                         | Skipped                                            | Same                                                                            |
+| I-22 | Readers          | Empty                                           | Empty                                              | View only Projects: shown                                                       |
+| I-23 | Crew             | Skipped                                         | Skipped                                            | View only Pulse: read, no mirror write into Crew                                |
+| I-24 | Ledger           | Picker hidden                                   | Hidden                                             | Same                                                                            |
+| I-25 | Readers          | Empty                                           | Empty                                              | View only Pulse: last figures shown                                             |
+| I-26 | Pulse            | Skipped; manual and file punches stay           | Skipped                                            | View only Crew: approved hours stay, no new pull; manual punches reopen (OR-09) |
+| I-27 | Ledger           | No comparison                                   | None                                               | View only Crew: comparison shown                                                |
+| I-28 | Pulse            | Not offered                                     | Not offered                                        | Same                                                                            |
+| I-29 | WMS, Projects    | Own names                                       | Own names                                          | View only Crew: names shown, no sync                                            |
+| I-30 | Pulse            | No note                                         | No note                                            | As I-01                                                                         |
+| I-31 | Pulse            | Close runs without the Pulse step               | Same                                               | Same; the month lock is not forced on a view only Pulse                         |
+| I-32 | CRM              | Nothing about money                             | Nothing about money                                | View only Ledger: balances shown; past due automations off                      |
+| I-33 | Core             | Not applicable                                  | Not applicable                                     | Same                                                                            |
+| I-34 | Every app        | Not applicable                                  | Not applicable                                     | The webhook and stamp stay the single source of access                          |
+
+## 5. Decisions
+
+Rules applied: meet LIFE-01 to LIFE-06 and FB-01 to FB-09; respect CR-4 (T-16), the T-17 event decisions and the T-15
+ownership decisions; never lose a money or time record; change nothing a customer pays for.
+
+### 5.1 Technical decisions
+
+**LC-1: queued events when an app is removed.**
+
+| Option | What                                                                                                | Cost   | Risk                                         |
+| ------ | --------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------- |
+| 1      | Drop every delivery for the removed app at once                                                     | Small  | A short lapse (failed card) loses events     |
+| 2      | Keep them forever and process on return                                                             | Small  | Unbounded queues; stale effects months later |
+| 3      | Consumer decides at delivery: locked skips, view only holds up to 30 days, full processes (T-17 D5) | Medium | Low; one rule for every consumer             |
+
+**Recommended: option 3.** It covers the 7 day grace and a quick card fix without loss, and bounds the queue. Events a
+removed publisher already wrote are still delivered to full consumers. Decided 2026-12-10 under autonomous execution,
+pending owner review (OR-?).
+
+**LC-2: background jobs and access level.**
+
+| Option | What                                                                                                                            | Cost  | Risk                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------- |
+| 1      | Leave each job's check as it is                                                                                                 | None  | SL-1, SL-2, SL-3, AF-23 stay             |
+| 2      | Jobs that create records, send mail or call outside URLs run only at full; housekeeping of the app's own logs runs at any level | Small | Low; matches WMS, Pulse and Ledger today |
+
+**Recommended: option 2,** through one helper in `@kitstak/entitlements` that every cron fan out uses (T-05). Reads
+started by a person never start a write job (SL-1). Decided 2026-12-10 under autonomous execution, pending owner review
+(OR-?).
+
+**LC-3: grace behavior.** Keep the computed grace: full access for `graceDays` after the first failure, then view only,
+with no event at the boundary (`read.ts:196-198`). Options were an event at day 7, or locking at day 7. An event adds a
+moving part for no new effect; locking breaks P14 ("never a wall"). The length is an owner question (OA-? below).
+Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+**LC-4: re-adding an app.**
+
+| Option | What                                                                                                                            | Cost   | Risk                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------- |
+| 1      | Same records come back; nothing else (today)                                                                                    | None   | Gaps from the time off stay unseen      |
+| 2      | Same records; held deliveries (30 days) processed; each flow backfills within its window; Connected apps lists what was skipped | Medium | Low                                     |
+| 3      | Full replay of everything since removal                                                                                         | Large  | Old effects fire long after they matter |
+
+**Recommended: option 2.** Configuration and links are kept, so the app starts where it stopped. Backfill windows: Crew
+hours 120 days (today), Ledger program periods one period, the rest the next pull. Decided 2026-12-10 under autonomous
+execution, pending owner review (OR-?).
+
+**LC-5: what happens after the retention end.**
+
+| Option | What                                                                                                             | Cost   | Risk                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------- |
+| 1      | View only forever (today)                                                                                        | None   | No contractual retention (LIFE-05) |
+| 2      | Delete at the retention end                                                                                      | Medium | Breaks LIFE-06                     |
+| 3      | Archive: locked for people; full export on the owner's request; deletion only on a written request, run by staff | Medium | Low; meets LIFE-05 and LIFE-06     |
+
+**Recommended: option 3.** Until the owner sets a retention period (OA-?), option 1 stays in force, so nothing changes
+for customers. Deletion on request follows the production rule in `CLAUDE.md`: a reviewed SQL file run by a person.
+Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+**LC-6: the export on removal.** Each app gets one "Export everything" (a ZIP of CSV per list plus its files, as Ledger
+has today), open at full, view only and archived, to owners and admins with the export right. The remove screen, the
+cancel screen and the confirmation email link to it. Options were per screen exports only (today), or one Portal export
+that reads every app's tables (breaks schema ownership). Decided 2026-12-10 under autonomous execution, pending owner
+review (OR-?).
+
+**LC-7: outbound calls, public links and devices below full.**
+
+- Outbound webhooks: held while the app is not full, up to 30 days, then dropped with a line on the webhook's log.
+  A cron drives the CRM worker so retries do not wait on other orgs (SL-3).
+- Public read links (invoice, estimate): on in view only, off when locked (today).
+- A customer's answer to a document already sent (estimate accept or decline): recorded in view only, because it is
+  the customer's act, not the org's, and the org is told.
+- Devices and agency links (Crew kiosk): off below full, with a plain message on the device (SL-4). Pulse manual
+  punches reopen when Crew is not full (OR-09).
+
+Options were "everything public stops at view only" (loses customer answers and breaks invoice links already sent) or
+"everything keeps working" (breaks LIFE-02). Decided 2026-12-10 under autonomous execution, pending owner review
+(OR-?).
+
+**LC-8: a removed app is view only, never locked by a lifecycle step.** Locked stays for staff action and for apps
+never bought. This is today's behavior (`sync.ts:402-425`) and CR-4's premise. Decided 2026-12-10 under autonomous
+execution, pending owner review (OR-?).
+
+**LC-9: organization deletion.** Turn off the Better Auth organization delete for customers
+(`disableOrganizationDeletion`) and close an org through the staff deletion procedure of LC-5. Options were to keep the
+paid plan guard only (SL-6), or to add an export and a waiting period before the delete. The second still deletes on a
+timer, which LIFE-06 forbids. Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+
+### 5.2 Owner actions
+
+These are contract or pricing policy. Each has a recommendation; none is decided here.
+
+| Id   | Question                                                                   | Recommendation                                                                                                                              |
+| ---- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| OA-? | Contractual retention: how long a removed app or ended plan keeps its data | 12 months of view only at no charge after removal or plan end, then archived (LC-5). Until set, view only with no end, as today             |
+| OA-? | Is view only free and unlimited during retention                           | Free during retention; no separate view only price                                                                                          |
+| OA-? | Grace length after a failed payment                                        | Keep 7 days (`catalog.ts:92`; `SPEC.md` P13)                                                                                                |
+| OA-? | Deletion on request: who may ask, how fast, what must be kept by law       | The org owner in writing; full export first; done within 30 days; keep records the law requires (legal check needed, unverified which laws) |
+| OA-? | Re-adding an app inside retention                                          | A normal purchase with no restore fee                                                                                                       |
+| OA-? | Terms of service wording for all of the above                              | Add a data retention and deletion section that matches the chosen policy; show the retention end on the billing screen                      |
+
+## 6. Consequences for later tasks
+
+**T-05 (one sibling access rule).** Implement CR-4 for siblings: view only partners power read capabilities (fixes
+AF-18). Add the LC-2 helper for background jobs and use it in every cron fan out: Projects drain and program sweep
+(SL-1, T-17 G-4), Crew tick (SL-2), CRM crons and webhook worker (AF-23, SL-3). Crew kiosk and agency lookups refuse
+below full (SL-4). Each fix goes into every copy of the guard in the same PR (`CLAUDE.md`).
+
+**T-19 (configuration test matrix).** Add the access level of each app as a dimension: for each configuration, each app
+at full, view only and locked. Assert, per row of section 4.3, the partner view only and absent behavior. Assert that no
+job writes below full (3.7) and that exports work in view only (3.2).
+
+**T-07 (the 64 configuration harness).** For each configuration, run the lifecycle transitions TR-8, TR-9, TR-13,
+TR-16 and TR-17 against seeded data and check: no record deleted (LIFE-06), no write below full (LIFE-02), held events
+processed on return (LC-1, LC-4), and the fallbacks of section 4.2 shown. Run with `ENTITLEMENTS_DEV_ALLOW_ALL` off.
+
+**T-26 (removal: export and retention).** Build LC-6 (one export per app, linked from remove and cancel), the
+retention end and the archived state of LC-5 once the owner answers the retention OA, the staff deletion procedure, and
+LC-9. Fix SL-5 (trash clock stops below full) and SL-7.
+
+## 7. Unverified
+
+- Pulse and Crew export routes pass in view only: they are GET routes through `apiRoute`, not checked file by file.
+- What the Crew agency link writes in view only (SL-4).
+- What a Better Auth organization delete removes or orphans in the app schemas, and whether every app mounts the route
+  (SL-6).
+- Whether WMS has a catch-up list for bills approved while Ledger was off (3.5).
+- The screen effect of frozen Crew plan inputs (SL-8).
+- How WMS would release reservations made by Projects (`projects.inventory.allocate` is target only).
+- Which laws set a minimum retention for financial records (OA on deletion).
