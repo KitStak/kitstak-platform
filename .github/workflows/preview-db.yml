@@ -1,0 +1,74 @@
+# Load the preview database that Vercel previews use (fix list F-118). Run it by hand from the
+# Actions tab before walking a pull request on its preview: it wipes the database and loads that
+# branch's migrations and the CI demo data, so the schema matches the branch being walked.
+#
+# PREVIEW_DATABASE_URL is a secret of the "preview-database" environment: the session pooler
+# address (port 5432) of the preview Supabase project. deploy/preview-db.mjs refuses anything
+# else, production above all. See "Preview deployments" in docs/DEPLOYMENT.md.
+name: Preview database
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to load. Empty loads the branch picked above.
+        required: false
+        default: ''
+      confirm:
+        description: Type wipe to replace everything in the preview database.
+        required: true
+
+# One load at a time; a second run waits instead of wiping a load in progress.
+concurrency:
+  group: preview-database
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: load
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: preview-database
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      TZ: UTC
+    steps:
+      - name: Confirm
+        if: ${{ inputs.confirm != 'wipe' }}
+        run: |
+          echo "::error::Type wipe in the confirm box to replace the preview database."
+          exit 1
+
+      # The guard and the wipe come from this workflow's own commit, so an older branch can't
+      # skip them.
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: target
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: target/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: target/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: target
+        run: pnpm install --frozen-lockfile
+
+      - name: Load the preview database
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+        run: tools/deploy/ci/preview-db.sh "$GITHUB_WORKSPACE/target"
