@@ -5,11 +5,17 @@
  * so every app builds and runs without any billing configured — the buildability
  * guarantee while Stripe integration is deferred.
  *
- * Posture per environment:
- *  - dev/test: each app's env defaults (`.env.example` → `.env.local`, seeds, CI env)
- *    set `ENTITLEMENTS_DEV_ALLOW_ALL=1`, so entitlements never block local work.
- *  - production: the variable must stay UNSET. Orgs are then gated by explicit rows in
- *    `core.entitlements` (today: manual grants via `pnpm --filter @kitstak/entitlements grant`).
+ * This is the only allow-all rule. Every app's gate (`entitlementsAllowAll` in each app) asks
+ * this function and nothing else: `1` or `true` opens every module; unset, empty or any other
+ * value enforces the gate, in every environment and whatever `NODE_ENV` says. A script or cron
+ * run outside Next is therefore gated unless it sets the flag itself.
+ *
+ * Where it is set:
+ *  - local dev: `deploy/dev/env-init.sh` and each `.env.example` write `1` into `.env.local`.
+ *  - unit tests: each app's vitest config sets `1`; gate tests stub it to `0`.
+ *  - production and previews: `deploy/push-env.mjs` keeps `1` until billing is enforced
+ *    (docs/billing/GO-LIVE.md step 11), then removes it. Orgs are then gated by rows in
+ *    `core.entitlements` (a trial, a plan or `pnpm --filter @kitstak/entitlements grant`).
  *
  * The switch is read per call (not cached at import) so tests and scripts can toggle it.
  */
@@ -23,12 +29,11 @@ export function isDevAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /**
- * Whether entitlement checks let everything through, by the rule every app gates with: a set
- * `ENTITLEMENTS_DEV_ALLOW_ALL` wins (`1` or `true` lets everything through, any other value does
- * not); left unset, everything outside production is let through and production reads
- * `core.entitlements`. One copy, so an app and the bridges that answer for it never disagree.
+ * Whether entitlement checks let everything through, by the rule every app gates with: only when
+ * `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`). Unset, blank or any other value
+ * enforces the gate in every environment, whatever `NODE_ENV` says (F-108). One copy, so an app and
+ * the bridges that answer for it never disagree.
  */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim()) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
+  return isDevAllowAll(env);
 }

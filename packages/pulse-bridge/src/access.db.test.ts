@@ -138,13 +138,13 @@ describe.skipIf(!available)('F-121: the warehouse role in Pulse (database)', () 
     });
   });
 
-  it('reads the allow-all switch by the rule Pulse uses: left unset, everything outside production counts', async () => {
+  it('reads the allow-all switch by the rule Pulse uses: only an explicit 1 or true lets everything through (F-108)', async () => {
     await inWorld(async (w) => {
       const owner = await w.person('member', 'Owner');
       await w.entitle(null);
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', undefined);
       vi.stubEnv('NODE_ENV', 'test');
-      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms' });
+      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
       vi.stubEnv('NODE_ENV', 'production');
       expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');

@@ -181,7 +181,6 @@ Before launch Crew has no entitlement row to read. One function decides access, 
 ```ts
 previewAccess('crew', orgId, env): 'full' | 'locked'
 // 'full'   when ENTITLEMENTS_DEV_ALLOW_ALL is true (1, true, yes, on)
-// 'full'   when NODE_ENV !== 'production', unless ENTITLEMENTS_DEV_ALLOW_ALL is false (everyone in local dev)
 // 'full'   when the org id is in KITSTAK_PREVIEW_ORGS (comma separated uuids, trimmed, lowercased, anything else dropped)
 //          Ids, not slugs: an owner can change a slug (review, 2026-12-01)
 // 'locked' otherwise. There is no view only state: a preview has no plan to lapse.

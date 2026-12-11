@@ -30,6 +30,9 @@ export default defineConfig({
   test: {
     restoreMocks: true,
     passWithNoTests: true,
+    // Every module is open in tests, as in local dev. Only the flag opens the plan gate (never
+    // NODE_ENV), so it is set here; gate tests stub it to '0'.
+    env: { ENTITLEMENTS_DEV_ALLOW_ALL: '1' },
     exclude: ['e2e/**/*.spec.ts', 'node_modules/**', '.next/**', '.qa/**'],
     projects: [
       {

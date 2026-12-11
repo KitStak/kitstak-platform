@@ -1,8 +1,9 @@
 /**
  * Crew module entitlement gate (docs/crew/SPEC.md 3.4, launched 2026-12-02), a copy of Pulse's.
- * `ENTITLEMENTS_DEV_ALLOW_ALL` set: that value wins; unset: allow all everywhere except
- * production. Production fails closed: access comes from a free trial, a paid plan (docs/billing)
- * or a manual grant:
+ * Allow all only when `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`, the one rule
+ * in every app); unset or anything else enforces the gate in every environment, whatever
+ * `NODE_ENV` says. Access then comes from a free trial, a paid plan (docs/billing) or a manual
+ * grant:
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> crew
  * `orgCrewAccess` is the one access check in this app; every gate (the (app) layout,
  * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
@@ -28,9 +29,7 @@ export interface AccessOrg {
 
 /** The allow all switch, the same rule every app reads (billing org options use it for seat limits). */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
-  if (explicit) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
+  return isDevAllowAll(env);
 }
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;

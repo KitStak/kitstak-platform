@@ -45,15 +45,30 @@ describe('orgLedgerAccess', () => {
     moduleAccess.calls = [];
   });
 
-  it('lets every org in outside production unless the switch says false', async () => {
-    expect(await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV: 'development' }))).toBe('full');
-    expect(moduleAccess.calls).toEqual([]);
+  it('enforces the plan in development and test when the switch is unset', async () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      expect(await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV }))).toBe('locked');
+      expect(
+        await orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '' })),
+      ).toBe('locked');
+    }
+    expect(moduleAccess.calls).toHaveLength(4);
+    expect(new Set(moduleAccess.calls)).toEqual(new Set([`${NORTHWIND}:ledger`]));
+  });
+
+  it('only 1 or true opens the gate; anything else enforces it', async () => {
     expect(
       await orgLedgerAccess(
         { id: NORTHWIND },
         env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: '0' }),
       ),
     ).toBe('locked');
+    expect(
+      await orgLedgerAccess(
+        { id: NORTHWIND },
+        env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: '1' }),
+      ),
+    ).toBe('full');
     expect(moduleAccess.calls).toEqual([`${NORTHWIND}:ledger`]);
   });
 

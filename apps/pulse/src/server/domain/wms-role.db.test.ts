@@ -130,8 +130,9 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
     bridgePool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
     const bridgeDb = drizzle(bridgePool) as unknown as BridgeExecutor;
     const cases: { switch: string | undefined; nodeEnv: string; role: string; source: string }[] = [
-      { switch: undefined, nodeEnv: 'test', role: 'admin', source: 'wms' },
-      { switch: undefined, nodeEnv: 'development', role: 'admin', source: 'wms' },
+      // F-108: left unset, the gate is enforced in every environment.
+      { switch: undefined, nodeEnv: 'test', role: 'none', source: 'org' },
+      { switch: undefined, nodeEnv: 'development', role: 'none', source: 'org' },
       { switch: undefined, nodeEnv: 'production', role: 'none', source: 'org' },
       { switch: '1', nodeEnv: 'production', role: 'admin', source: 'wms' },
       { switch: '0', nodeEnv: 'test', role: 'none', source: 'org' },

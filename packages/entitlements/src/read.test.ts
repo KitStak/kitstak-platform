@@ -298,6 +298,12 @@ describe('isDevAllowAll', () => {
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: 'yes' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({} as NodeJS.ProcessEnv)).toBe(false);
   });
+
+  it('never opens on NODE_ENV alone (the one rule every app gate follows)', () => {
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(isDevAllowAll({ NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
 });
 
 describe('entitlementsAllowAll', () => {
@@ -312,14 +318,12 @@ describe('entitlementsAllowAll', () => {
     }
   });
 
-  it('left unset (or blank), everything outside production is let through', () => {
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'production' }))).toBe(false);
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(
-      false,
-    );
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'development' }))).toBe(true);
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'test' }))).toBe(true);
-    expect(entitlementsAllowAll(env({}))).toBe(true);
+  it('left unset (or blank), the gate is enforced in every environment (F-108)', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(false);
+    }
+    expect(entitlementsAllowAll(env({}))).toBe(false);
   });
 });
 
