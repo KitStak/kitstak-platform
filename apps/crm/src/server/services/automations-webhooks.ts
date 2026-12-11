@@ -58,14 +58,14 @@ let warnedLegacyKdf = false;
  * `WEBHOOK_KDF_SECRET` so the webhook vault is decoupled from the platform-wide
  * `BETTER_AUTH_SECRET` (shared across WMS/CRM/portal envs — compromise of any of them
  * must not disclose webhook secrets, and rotating it must not brick decryption).
- * The legacy derivation stays as a fallback for existing deployments; switching to the
- * dedicated secret requires a one-time re-encrypt of `webhooks.secret_ciphertext`.
+ * The legacy derivation stays as a fallback for existing deployments. Changing the key (or moving
+ * off the legacy one) means re-encrypting `crm.webhooks.secret_ciphertext`: set the old value as
+ * `WEBHOOK_KDF_SECRET_PREVIOUS` (the old BETTER_AUTH_SECRET when moving off the legacy key, as the
+ * derivation is the same), then run `deploy/rekey-secrets.mjs --crm` (F-118).
  */
 function encryptionKey(): Buffer {
   const dedicated = env.WEBHOOK_KDF_SECRET;
-  if (dedicated) {
-    return createHash('sha256').update(`kitstak:webhook-secret:v1:${dedicated}`).digest();
-  }
+  if (dedicated) return webhookKeyFor(dedicated);
   if (!warnedLegacyKdf) {
     warnedLegacyKdf = true;
     logger.warn('webhook.kdf.legacy_secret', {
@@ -74,7 +74,21 @@ function encryptionKey(): Buffer {
         'shared BETTER_AUTH_SECRET (deprecated). Set WEBHOOK_KDF_SECRET and re-encrypt webhook secrets.',
     });
   }
-  return createHash('sha256').update(`kitstak:webhook-secret:v1:${env.BETTER_AUTH_SECRET}`).digest();
+  return webhookKeyFor(env.BETTER_AUTH_SECRET);
+}
+
+/** The AES key for one KDF input. `deploy/rekey-secrets.mjs` derives it the same way. */
+export function webhookKeyFor(kdfSecret: string): Buffer {
+  return createHash('sha256').update(`kitstak:webhook-secret:v1:${kdfSecret}`).digest();
+}
+
+/**
+ * Keys to decrypt with, in order (F-118): the current key, then the key from
+ * `WEBHOOK_KDF_SECRET_PREVIOUS` while a rotation is in progress. Encryption uses only the first.
+ */
+function decryptionKeys(): Buffer[] {
+  const previous = env.WEBHOOK_KDF_SECRET_PREVIOUS;
+  return previous ? [encryptionKey(), webhookKeyFor(previous)] : [encryptionKey()];
 }
 
 export function encryptSecret(secret: string): string {
@@ -92,7 +106,20 @@ export function encryptSecret(secret: string): string {
 export function decryptSecret(payload: string): string {
   const [version, iv, tag, ciphertext] = payload.split(':');
   if (version !== 'v1' || !iv || !tag || !ciphertext) throw new Error('Unsupported webhook secret format');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(iv, 'base64'));
+  let firstError: unknown;
+  for (const key of decryptionKeys()) {
+    try {
+      return openSecret(key, iv, tag, ciphertext);
+    } catch (error) {
+      // A value under neither key fails with the current key's error, as before F-118.
+      firstError ??= error;
+    }
+  }
+  throw firstError;
+}
+
+function openSecret(key: Buffer, iv: string, tag: string, ciphertext: string): string {
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
   decipher.setAuthTag(Buffer.from(tag, 'base64'));
   return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64')), decipher.final()]).toString(
     'utf8',

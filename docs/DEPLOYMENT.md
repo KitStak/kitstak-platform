@@ -34,8 +34,11 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 Database (Supabase project `kitstak-platform`, ref `uvrcwgyzbtcujcbdwjom`):
 
-- Pooled (runtime): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-0-us-west-1.pooler.supabase.com:6543/postgres`
-- Direct (migrations): `postgres://postgres:<PASSWORD>@db.uvrcwgyzbtcujcbdwjom.supabase.co:5432/postgres`
+- Pooled (runtime, transaction mode): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-1-us-west-1.pooler.supabase.com:6543/postgres`
+- Session pooler (migrations, `DIRECT_URL`, the CRM's `DATABASE_URL_UNPOOLED`): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-1-us-west-1.pooler.supabase.com:5432/postgres`
+
+Both go through the pooler and log in as `postgres.<project ref>`. The direct host `db.<project ref>.supabase.co` is
+IPv6 only, so it is not used. `deploy/push-env.mjs` and `deploy/with-prod-db.mjs` build exactly these two addresses.
 
 `deploy/push-env.mjs` pushes everything below from `deploy/secrets.env`. Besides the
 existing keys it needs `URL_PROJECTS` (Projects origin) and `PROJECT_PROJECTS` (the Vercel
@@ -75,21 +78,23 @@ a preview build can never charge a card or send real mail. Every other secret is
 
 ### kitstak-crm only
 
-| Var                                                                           | Value                                                                                                     |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                                                         | CRM origin                                                                                                |
-| `DATABASE_URL_UNPOOLED`                                                       | direct connection string (**required** — realtime LISTEN/NOTIFY cannot go through the transaction pooler) |
-| `WEBHOOK_KDF_SECRET`                                                          | its own random 32+ chars (webhook secret encryption)                                                      |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links)                                       |
+| Var                                                                           | Value                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                         | CRM origin                                                                                                                |
+| `DATABASE_URL_UNPOOLED`                                                       | session pooler connection string (**required**: realtime LISTEN/NOTIFY cannot go through the transaction pooler)          |
+| `WEBHOOK_KDF_SECRET`                                                          | its own random 32+ chars (webhook secret encryption). To change it, see "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY" |
+| `WEBHOOK_KDF_SECRET_PREVIOUS`                                                 | only during a rotation: the old `WEBHOOK_KDF_SECRET`. Production only, removed when the rotation is done                  |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links)                                                       |
 
 ### kitstak-wms only
 
-| Var                                                                                                   | Value                                                         |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `DIRECT_URL`                                                                                          | direct connection string (deploy-time migrations)             |
-| `INTEGRATION_KEY`                                                                                     | its own random 32+ chars (integration config encryption)      |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`                                                          | from the Supabase dashboard (file storage bucket `wms-files`) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores)    |
+| Var                                                                                                   | Value                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DIRECT_URL`                                                                                          | session pooler connection string (deploy-time migrations)                                                                                                       |
+| `INTEGRATION_KEY`                                                                                     | its own 32 random bytes as 64 hex characters or base64 (integration credential encryption). To change it, see "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY" |
+| `INTEGRATION_KEY_PREVIOUS`                                                                            | only during a rotation: the old `INTEGRATION_KEY`, same format. Production only, removed when the rotation is done                                              |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`                                                          | from the Supabase dashboard (file storage bucket `wms-files`)                                                                                                   |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores)                                                                                                      |
 
 ### projects only
 
@@ -158,14 +163,64 @@ means exactly this: what this run pushed, plus that check of what Vercel holds.
 After the first run with this change:
 
 1. Rotate every secret earlier versions pushed to preview and development, because those copies were stored
-   readable: the database password (`DB_PASSWORD`), `BETTER_AUTH_SECRET`, `WEBHOOK_KDF_SECRET`, `INTEGRATION_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY`, the Crew and Ledger health token, `CRON_SECRET` and `BLOB_READ_WRITE_TOKEN`. Then run
-   the script again so production gets the new values.
+   readable: the database password (`DB_PASSWORD`), `BETTER_AUTH_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, the Crew and
+   Ledger health token, `CRON_SECRET` and `BLOB_READ_WRITE_TOKEN`. Then run the script again so production gets the
+   new values. `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY` encrypt stored data: never just replace them, or every
+   webhook secret and integration credential becomes unreadable. Rotate them with "Rotating WEBHOOK_KDF_SECRET and
+   INTEGRATION_KEY" below.
 2. Redeploy or delete every existing preview deployment. A deployment keeps the values it was built with, so an old
    preview still holds the production secrets until it is gone.
 3. Check preview and development by hand once (`vercel env ls preview` and `vercel env ls development` per project).
    Whether `vercel env ls` pages or cuts short a long list is not verified. If it does, a variable left off the
    listing is neither removed nor checked, and adding a planned variable that is still there fails the run.
+
+### Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY
+
+`WEBHOOK_KDF_SECRET` (CRM) encrypts the webhook signing secrets in `crm.webhooks`. `INTEGRATION_KEY` (WMS) encrypts
+the channel and carrier credentials, the secret app settings and the company SMTP password in every warehouse schema.
+Each app reads with its current key and then with `WEBHOOK_KDF_SECRET_PREVIOUS` or `INTEGRATION_KEY_PREVIOUS` when
+that is set, and always writes with the current key. `deploy/rekey-secrets.mjs` re-encrypts what is stored. So a
+rotation has no downtime:
+
+1. Make the new values: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` for
+   `WEBHOOK_KDF_SECRET`, `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` for
+   `INTEGRATION_KEY`. Keep the old values until the last step.
+2. Set the new value as `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY`, and the old one as `WEBHOOK_KDF_SECRET_PREVIOUS`
+   and `INTEGRATION_KEY_PREVIOUS`, in Production only. Either put all four in `deploy/secrets.env` and run
+   `node deploy/push-env.mjs`, or set them in the Vercel dashboard (Production, sensitive). The script pushes a
+   `_PREVIOUS` key to production only and removes it from preview and development. A CRM still on the old shared key
+   (no `WEBHOOK_KDF_SECRET` yet) uses the current `BETTER_AUTH_SECRET` as `WEBHOOK_KDF_SECRET_PREVIOUS`: the key is
+   derived the same way.
+3. Redeploy CRM and WMS so they read both keys (see "Redeploying a commit that has not changed" below). From now on
+   both keys work, and everything written is on the new key.
+4. Dry run, from the repo root of the checkout that holds `deploy/secrets.env` (or set `KITSTAK_SECRETS`). Put the
+   old and new values in your shell as `OLD_WEBHOOK_KDF_SECRET`, `NEW_WEBHOOK_KDF_SECRET`, `OLD_INTEGRATION_KEY` and
+   `NEW_INTEGRATION_KEY` without echoing them (the script header shows how), then:
+   `node deploy/with-prod-db.mjs node deploy/rekey-secrets.mjs --crm --wms`. It prints, per table and warehouse
+   schema, how many values are on the new key, on the old key and unreadable, with row ids only. Nothing changes.
+   An unreadable value opens with neither key: check the keys before going on.
+5. Re-encrypt: the same command with `--apply`. One transaction per app; each new value is checked before it is
+   written, and values already on the new key are skipped, so running it again is safe. It stops before writing
+   anything while a value is unreadable. `--leave-unreadable` re-encrypts the rest and leaves those values as they
+   are (they were already unreadable; the owner of that webhook or connection must enter the secret again).
+6. Check: run the dry run again. Every location must show 0 on the old key. Then send a test delivery from a CRM
+   webhook and open an integration connection in the WMS: both still show their saved secret (`••••` and the last
+   characters).
+7. Remove `WEBHOOK_KDF_SECRET_PREVIOUS` and `INTEGRATION_KEY_PREVIOUS` from Production (`vercel env rm <name>
+production` per project, or the dashboard) and from `deploy/secrets.env`. `push-env.mjs` does not remove a
+   production key it no longer plans. Redeploy CRM and WMS.
+
+Rotate one key alone with `--crm` or `--wms`. The WMS single sign on cookie is encrypted with `INTEGRATION_KEY` too,
+but it lives ten minutes in the browser and is never stored: a sign in that is in progress during the redeploy just
+starts again.
+
+### Redeploying a commit that has not changed
+
+A changed environment variable reaches an app only when it is built again. Every project's Ignored Build Step
+(`deploy/vercel-ignore.sh`, turbo-ignore) skips a build when nothing in that app or its packages changed, and that
+includes a "Redeploy" of the same commit from the dashboard or the API. To force one: set `TURBO_FORCE` to `true` on
+the project (Production), redeploy, then set it back to `false` or delete it. turbo-ignore honours only the exact
+string `true`.
 
 ### How the apps talk to each other
 

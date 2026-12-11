@@ -41,17 +41,50 @@ const plans = (secrets = {}) => ({
     ['DATABASE_URL_UNPOOLED', PROD_DIRECT, SECRET],
     ['BETTER_AUTH_SECRET', PROD_AUTH, SECRET],
     ['WEBHOOK_KDF_SECRET', 'kdf', SECRET],
+    ...(secrets.WEBHOOK_KDF_SECRET_PREVIOUS
+      ? [['WEBHOOK_KDF_SECRET_PREVIOUS', secrets.WEBHOOK_KDF_SECRET_PREVIOUS, SECRET]]
+      : []),
     ['BETTER_AUTH_URL', 'https://crm.example.com', PUBLIC],
   ],
   wms: [
     ['DATABASE_URL', PROD_DB, SECRET],
     ['DIRECT_URL', PROD_DIRECT, SECRET],
     ['INTEGRATION_KEY', 'integration', SECRET],
+    ...(secrets.INTEGRATION_KEY_PREVIOUS
+      ? [['INTEGRATION_KEY_PREVIOUS', secrets.INTEGRATION_KEY_PREVIOUS, SECRET]]
+      : []),
     ...(secrets.CRON_SECRET ? [['CRON_SECRET', secrets.CRON_SECRET, SECRET]] : []),
   ],
 });
 
+/** A run in the middle of a key rotation (F-118): the previous keys are pushed too. */
+const ROTATING = {
+  CRON_SECRET: 'cron',
+  WEBHOOK_KDF_SECRET_PREVIOUS: 'previous-kdf',
+  INTEGRATION_KEY_PREVIOUS: 'previous-integration',
+};
+
 describe('planTargets', () => {
+  it('keeps the previous keys of a rotation in production only', () => {
+    const entries = Object.values(plans(ROTATING))
+      .flat()
+      .filter(([key]) => key.endsWith('_PREVIOUS'));
+    assert.deepEqual(entries.map(([key]) => key).sort(), [
+      'INTEGRATION_KEY_PREVIOUS',
+      'WEBHOOK_KDF_SECRET_PREVIOUS',
+    ]);
+    for (const entry of entries) {
+      const t = byTarget(entry, PREVIEW);
+      assert.deepEqual(t.production, { target: 'production', value: entry[1], sensitive: true });
+      assert.equal(t.preview.value, null);
+      assert.equal(t.development.value, null);
+      assert.deepEqual(removalsFor([], { preview: [entry[0]], development: [entry[0]] }), [
+        [entry[0], 'preview'],
+        [entry[0], 'development'],
+      ]);
+    }
+  });
+
   it('never sends a secret to preview or development without a PREVIEW_ key', () => {
     for (const vars of Object.values(plans()))
       for (const entry of vars) {
@@ -97,7 +130,7 @@ describe('planTargets', () => {
   });
 
   it('marks every pushed secret sensitive on every target', () => {
-    for (const vars of Object.values(plans({ CRON_SECRET: 'cron' })))
+    for (const vars of Object.values(plans(ROTATING)))
       for (const entry of vars)
         for (const t of planTargets(entry, PREVIEW))
           if (entry[2] === SECRET && t.value !== null)
@@ -476,14 +509,16 @@ describe('pushOrder', () => {
 
 describe('SECRET_KEYS', () => {
   it('lists every secret the plans use and the ones named in the review', () => {
-    for (const vars of Object.values(plans({ CRON_SECRET: 'cron' })))
+    for (const vars of Object.values(plans(ROTATING)))
       for (const [key, , kind] of vars) if (kind === SECRET) assert.ok(SECRET_KEYS.includes(key), key);
     for (const key of [
       'CRON_SECRET',
       'BLOB_READ_WRITE_TOKEN',
       'HEALTH_TOKEN',
       'WEBHOOK_KDF_SECRET',
+      'WEBHOOK_KDF_SECRET_PREVIOUS',
       'INTEGRATION_KEY',
+      'INTEGRATION_KEY_PREVIOUS',
       'SUPABASE_SERVICE_ROLE_KEY',
       'SUPABASE_JWT_SECRET',
       'DATABASE_URL',

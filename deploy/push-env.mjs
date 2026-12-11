@@ -117,6 +117,14 @@ if (!s.SUPABASE_SERVICE_ROLE_KEY || s.SUPABASE_SERVICE_ROLE_KEY.includes('PASTE_
 for (const k of ['BETTER_AUTH_SECRET', 'WEBHOOK_KDF_SECRET', 'INTEGRATION_KEY'])
   if (!s[k]) fail(`${k} missing from deploy/secrets.env`);
 const { BETTER_AUTH_SECRET, WEBHOOK_KDF_SECRET, INTEGRATION_KEY } = s;
+// Key rotation (F-118, docs/DEPLOYMENT.md "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY"): while
+// WEBHOOK_KDF_SECRET_PREVIOUS or INTEGRATION_KEY_PREVIOUS is in deploy/secrets.env it is pushed to
+// production only, so the CRM and WMS still read values under the old key. When the line is gone
+// the script leaves production as it is: remove the variable there by hand (vercel env rm).
+for (const k of ['WEBHOOK_KDF_SECRET', 'INTEGRATION_KEY'])
+  if (s[`${k}_PREVIOUS`] && s[`${k}_PREVIOUS`] === s[k])
+    fail(`${k}_PREVIOUS is the same as ${k} in deploy/secrets.env: it must hold the old value.`);
+const previousKey = (k) => (s[k] ? [[k, s[k], SECRET]] : []);
 
 const pooled = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:6543/postgres`;
 const direct = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:5432/postgres`; // session mode: the db.<ref> direct host is IPv6-only
@@ -274,6 +282,7 @@ const PLANS = {
     ['DATABASE_URL_UNPOOLED', direct, SECRET],
     ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
     ['WEBHOOK_KDF_SECRET', WEBHOOK_KDF_SECRET, SECRET],
+    ...previousKey('WEBHOOK_KDF_SECRET_PREVIOUS'),
     ['BETTER_AUTH_URL', urls.crm, PUBLIC],
     ['NEXT_PUBLIC_APP_URL', urls.crm, PUBLIC],
     ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
@@ -295,6 +304,7 @@ const PLANS = {
     ['DIRECT_URL', direct, SECRET],
     ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
     ['INTEGRATION_KEY', INTEGRATION_KEY, SECRET],
+    ...previousKey('INTEGRATION_KEY_PREVIOUS'),
     ['SUPABASE_SERVICE_ROLE_KEY', s.SUPABASE_SERVICE_ROLE_KEY, SECRET],
     ['SUPABASE_URL', `https://${SUPABASE_REF}.supabase.co`, PRODUCTION],
     ['BETTER_AUTH_URL', urls.wms, PUBLIC],

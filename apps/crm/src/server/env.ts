@@ -47,6 +47,16 @@ const envSchema = z.object({
    * BETTER_AUTH_SECRET derivation with a server-side deprecation warning.
    */
   WEBHOOK_KDF_SECRET: z.string().min(32, 'WEBHOOK_KDF_SECRET must be at least 32 characters').optional(),
+  /**
+   * The value WEBHOOK_KDF_SECRET had before a rotation (F-118). Decryption tries the current
+   * key first, then this one; encryption always uses the current key. Set it while
+   * `deploy/rekey-secrets.mjs --crm` re-encrypts the stored secrets, then remove it
+   * (docs/DEPLOYMENT.md, "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY").
+   */
+  WEBHOOK_KDF_SECRET_PREVIOUS: z
+    .string()
+    .min(32, 'WEBHOOK_KDF_SECRET_PREVIOUS must be at least 32 characters')
+    .optional(),
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   /** KitStak Projects origin (deep links, app switcher). */
