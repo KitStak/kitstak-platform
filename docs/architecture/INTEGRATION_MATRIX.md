@@ -34,7 +34,7 @@ EVT-07 and DATA-07 where a mechanism touches them. The brief asks for this in se
 - **Gaps:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). G-n are gaps found here that have no AF yet (section 5.1);
   they become AF findings when recorded there.
 - **Decisions:** the choices in section 5.2 were made under autonomous execution and wait for owner review in
-  [`OWNER_REVIEW.md`](OWNER_REVIEW.md). Each is marked "(OR-?)" until it gets its OR number.
+  [`OWNER_REVIEW.md`](OWNER_REVIEW.md). D1 to D9 are OR-23 to OR-31.
 
 ## 2. Integration matrix
 
@@ -278,7 +278,7 @@ record while moving.
 **Recommended: option 2.** It gives a real transactional outbox (EVT-02) with one runtime, keeps everything in the one
 database, and fits OR-11 (new platform tables go in `core` with a clear prefix). Delivery rows reuse the lease, tries and
 parking that Pulse and Ledger already run. The existing inboxes stay until each kind moves (D8). Decided 2026-12-10 under
-autonomous execution, pending owner review (OR-?).
+autonomous execution, pending owner review (OR-23).
 
 **D2: where contracts live.**
 
@@ -291,7 +291,7 @@ autonomous execution, pending owner review (OR-?).
 **Recommended: option 2.** One registry names each type's single publisher and its consumers, the compiler checks both
 sides, and the schemas are checked in tests and at consume (D6), not at publish. It uses the brief's package name (OR-12). The runtime goes in
 `packages/platform/events` (`@kitstak/events`). Decided 2026-12-10 under autonomous execution, pending owner review
-(OR-?).
+(OR-24).
 
 **D3: delivery semantics and ordering.**
 
@@ -303,7 +303,7 @@ sides, and the schemas are checked in tests and at consume (D6), not at publish.
 
 **Recommended: option 2.** The delivery row's unique `(event_id, consumer)` stops a second delivery; each handler also
 writes by a natural key (`source_ref`), as Pulse and Ledger already do. `entityVersion` lets a consumer skip a stale
-event. Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+event. Decided 2026-12-10 under autonomous execution, pending owner review (OR-25).
 
 **D4: what a payload carries.**
 
@@ -315,7 +315,7 @@ event. Decided 2026-12-10 under autonomous execution, pending owner review (OR-?
 
 **Recommended: option 3,** with the timed pulls kept as a reconciliation net until each consumer has run on events for a
 release. Money in integer cents (AF-16). No pay or private fields in any payload. Decided 2026-12-10 under autonomous
-execution, pending owner review (OR-?).
+execution, pending owner review (OR-26).
 
 **D5: entitlement and standalone behavior (EVT-05).**
 
@@ -330,7 +330,7 @@ means entitled, read from `core.entitlements` through the T-16 capability check;
 because every app schema exists in the shared database. The
 consumer's drain checks `canAccess` (T-09) for the org and, through the registry, the configuration the handler needs.
 This fixes G-4 and G-8 and keeps each app standalone (B 9). Decided 2026-12-10 under autonomous execution, pending owner
-review (OR-?).
+review (OR-27).
 
 **D6: what happens when publishing fails.**
 
@@ -347,7 +347,7 @@ an INSERT grant and a row policy on `core.event_outbox` for its own org, planned
 `asSystem` for its sibling writes, so its path is checked with care. The honest risk: a missing grant or a broken
 policy now fails the user's write in that app until it is fixed, where today it fails silently. Tests per app role
 before each kind moves keep that from reaching production. Today's fail soft emitters keep their behavior until their
-kind moves. Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+kind moves. Decided 2026-12-10 under autonomous execution, pending owner review (OR-28).
 
 **D7: who publishes the production events under RC-01.**
 
@@ -363,7 +363,7 @@ for that build, so the same units are never counted twice. Projects publishes `p
 not fed by WMS. Projects asks WMS for a work order with a command through a WMS bridge (OR-08), not an event. A
 Projects-only org still gets `production.completed.v1` (B 9).
 The brief's "Projects publishes work order released" becomes a WMS event, following OR-08. Decided 2026-12-10 under
-autonomous execution, pending owner review (OR-?).
+autonomous execution, pending owner review (OR-29).
 
 **D8: how the existing inboxes move.**
 
@@ -378,7 +378,7 @@ then the Pulse kinds (their consumers are already idempotent pulls); then the Le
 new brief events ship with the features that need them (T-11). The three unused Ledger kinds are dropped by a new
 migration (G-7). Dropping them breaks the "last day" query on Ledger's Connected apps screen, which reads all three
 (`apps/ledger/src/server/domain/connected-apps.ts:144-153`); that query is fixed in the same step. Decided 2026-12-10
-under autonomous execution, pending owner review (OR-?).
+under autonomous execution, pending owner review (OR-30).
 
 **D9: failed-event recovery.**
 
@@ -389,7 +389,7 @@ under autonomous execution, pending owner review (OR-?).
 
 **Recommended: option 2.** Pulse and Ledger already have Connected apps screens and the Ledger accounting queue already
 lists parked rows, so the pattern exists (`apps/ledger/src/server/domain/sync-reads.ts:305-308`). Decided 2026-12-10
-under autonomous execution, pending owner review (OR-?).
+under autonomous execution, pending owner review (OR-31).
 
 **Synchronous commands stay** (EVT-07, not a decision): Ledger close and Pulse month lock (I-31), task creation from a
 sibling (I-17), record link writes (I-04), Crew wages to Pulse (I-28), and the RC-01 work order request from Projects to
