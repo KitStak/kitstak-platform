@@ -22,5 +22,5 @@ export {
   type ModuleAccess,
   type ModuleEntitlement,
 } from './read';
-export { grantModule, revokeModule } from './grant';
+export { grantModule, releaseModule, revokeModule } from './grant';
 export { setEntitlement, type EntitlementWrite } from './write';

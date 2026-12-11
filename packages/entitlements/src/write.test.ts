@@ -67,6 +67,7 @@ describe('setEntitlement', () => {
       seats: 5,
       stripeSubscriptionId: 'sub_123',
       stripePriceId: 'price_123',
+      revokedAt: null,
     };
     expect(values).toHaveBeenCalledWith(expected);
     const conflict = onConflictDoUpdate.mock.calls[0][0] as {
@@ -79,7 +80,7 @@ describe('setEntitlement', () => {
     expect(conflict.set.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('guards the update so a live manual grant is never overwritten', async () => {
+  it('guards the update so a live manual grant or a staff revoke is never overwritten', async () => {
     const { db, onConflictDoUpdate } = mockDb([]);
 
     const written = await setEntitlement(db, TRIAL_WRITE);
