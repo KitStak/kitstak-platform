@@ -5,8 +5,8 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
-- **Phase:** 1 (execution under ADR-008). Done in the working tree, uncommitted: T-03 stage 1, AF-33, AF-34, and the
-  first T-00 slices (embedded Postgres on Windows, AF-28, AF-30).
+- **Phase:** 1 (execution under ADR-008). T-03 stage 1, AF-33, AF-34 and the first T-00 slices (embedded Postgres
+  on Windows, AF-28, AF-30) are in review as PRs #208 to #213; the T-01, T-02 and T-04 fixes follow below.
 - **Next task:** the PRs below are open (owner: "Yes then continue"). `/security-review` on #212 and #213 found no
   issue (one robustness fix pushed to #212). T-01 slice 1 (AF-06) is open as F-108,
   [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. T-01 slice 2 (AF-23) is open as F-109, [#217](https://github.com/KitStak/kitstak-platform/pull/217), `/security-review` clean. T-02 in progress: AF-24 is F-111 ([#218](https://github.com/KitStak/kitstak-platform/pull/218), `/security-review` clean); AF-25's role limit was dropped by the owner (tokens never exceed their creator's role) and its manager bug is F-112 ([#219](https://github.com/KitStak/kitstak-platform/pull/219)); AF-07 is F-110 ([#221](https://github.com/KitStak/kitstak-platform/pull/221); owner chose to give Supervisor the 5 Warehouse Clerk permissions and keep its role management; the first `/security-review` found a restriction bypass, fixed, the second was clean); AF-27 is F-113 ([#220](https://github.com/KitStak/kitstak-platform/pull/220)). New finding AF-35 (WMS `sql.raw` with session warehouse ids). AF-26 is F-114 ([#222](https://github.com/KitStak/kitstak-platform/pull/222); security review clean; a read-only pre-deploy check lists users who would lose access). Every T-02 finding now has a fix in review or an owner decision. T-04: AF-04 is F-115 ([#223](https://github.com/KitStak/kitstak-platform/pull/223)); AF-05 is by design per the Crew spec, and the owner chose a workspace setting (ADR-010), in progress. Next: T-24, then Phase A (T-15 onward).
