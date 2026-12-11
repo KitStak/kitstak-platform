@@ -57,13 +57,27 @@ exact state and the next step here before it ends, so the next session can resum
   still call their gaps G-n, SL-n, M-n, PG-n and NG-n and their owner actions PA-n; each should name its AF and OA ids
   when its PR is next updated. Each document's own section "Unverified" lists what is still open.
 
+## 2026-12-11: fixes raised by Phase A, continued
+
+- **Opened:** F-119 [#236](https://github.com/KitStak/kitstak-platform/pull/236) and F-121
+  [#237](https://github.com/KitStak/kitstak-platform/pull/237). F-122, background jobs and devices run only with full
+  access (AF-62 to AF-65, LC-2), [#238](https://github.com/KitStak/kitstak-platform/pull/238); F-109
+  ([#217](https://github.com/KitStak/kitstak-platform/pull/217)) raised to the same rule for CRM email. F-123, public
+  forms record answers in view only (LC-7), [#239](https://github.com/KitStak/kitstak-platform/pull/239). F-124, a
+  staff revoke sticks and past due without a start reads view only (AF-70, AF-71),
+  [#240](https://github.com/KitStak/kitstak-platform/pull/240). F-125, one WMS bill is invoiced in one place (AF-61),
+  in progress, stacked on F-119. Each had an independent `/security-review`; its findings were fixed in the PR.
+- **Decisions:** OR-72 to OR-75 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
+- **Not done:** none merged. Owner steps: the F-121 and F-124 read only audits after deploy; the Vercel preview checks
+  in each test plan.
+
 ## 2026-12-10: fixes raised by Phase A
 
 - **Started:** F-118, preview and development deployments stop receiving production secrets (AF-78, OA-06, OA-07),
   [#230](https://github.com/KitStak/kitstak-platform/pull/230). F-119, WMS bill changes reach Ledger (AF-54, with AF-55),
   in progress. F-120, customers cannot delete an organization (AF-67, LC-9), [#234](https://github.com/KitStak/kitstak-platform/pull/234). F-121, the WMS `Owner` user
   type and the Pulse role taken from WMS (AF-51, PR-5, PR-9), in progress.
-- **Not done:** F-119 and F-121 have no PR yet; none is merged. F-118 still needs the owner's rotation and clean-up
+- **Not done:** F-119 and F-121 had no PR yet (both opened 2026-12-11); none is merged. F-118 still needs the owner's rotation and clean-up
   (OA-06) and a preview database (OA-07) before previews work again.
 
 ## 2026-12-10: T-15 entity registry
