@@ -81,6 +81,6 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
-T-00 and the first fixes are in review (PRs #208 to #213). Next are T-01, T-02, T-04 and T-24, then Phase A from T-15,
+T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). Phase A is under way from T-15,
 the canonical entity registry and data ownership matrix: every later deliverable needs it, and its RC options are what
 the owner decides under B-07.
