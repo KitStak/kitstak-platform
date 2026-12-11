@@ -106,5 +106,12 @@ describe('webhook secret key rotation (F-118)', () => {
     expect(key.equals(service.webhookKeyFor(NEW))).toBe(true);
     expect(crmCodec.open(key, service.encryptSecret('whsec_app'))).toBe('whsec_app');
     expect(service.decryptSecret(crmCodec.seal(key, 'whsec_script'))).toBe('whsec_script');
+
+    // A secret pasted with a trailing line break: the CRM hashes it as given, so the script must too.
+    const padded = `${NEW}\n`;
+    const paddedService = await webhooksWith({ WEBHOOK_KDF_SECRET: padded });
+    const paddedKey = crmCodec.keyFrom(padded, 'NEW_WEBHOOK_KDF_SECRET');
+    expect(paddedKey.equals(paddedService.webhookKeyFor(padded))).toBe(true);
+    expect(paddedService.decryptSecret(crmCodec.seal(paddedKey, 'whsec_padded'))).toBe('whsec_padded');
   });
 });

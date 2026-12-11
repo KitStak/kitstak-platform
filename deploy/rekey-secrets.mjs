@@ -62,9 +62,12 @@ import { fileURLToPath } from 'node:url';
 export const crmCodec = {
   app: 'crm',
   keyName: 'WEBHOOK_KDF_SECRET',
-  /** The AES key for a KDF secret, or an error naming the variable (never the value). */
+  /**
+   * The AES key for a KDF secret, or an error naming the variable (never the value). The secret is
+   * used exactly as given, spaces and line breaks included, because the CRM hashes it untrimmed.
+   */
   keyFrom(raw, name) {
-    const text = (raw ?? '').trim();
+    const text = raw ?? '';
     if (text.length < 32) throw new Error(`${name} must be at least 32 characters, as the CRM requires.`);
     return createHash('sha256').update(`kitstak:webhook-secret:v1:${text}`).digest();
   },

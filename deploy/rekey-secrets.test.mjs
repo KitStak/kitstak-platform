@@ -1,6 +1,6 @@
 // node --test deploy/rekey-secrets.test.mjs
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { describe, it } from 'node:test';
 
 import {
@@ -28,6 +28,23 @@ const wmsEnv = { OLD_INTEGRATION_KEY: WMS_OLD, NEW_INTEGRATION_KEY: WMS_NEW };
 const crmKeys = keysFromEnv(crmCodec, crmEnv);
 const wmsKeys = keysFromEnv(wmsCodec, wmsEnv);
 const OTHER = randomBytes(32);
+
+describe('CRM secrets with spaces or a line break', () => {
+  it('derives the key from the secret exactly as given, as the CRM does', () => {
+    const padded = `${CRM_NEW}\n`;
+    const expected = createHash('sha256').update(`kitstak:webhook-secret:v1:${padded}`).digest();
+    assert.ok(crmCodec.keyFrom(padded, 'X').equals(expected));
+    assert.ok(!crmCodec.keyFrom(padded, 'X').equals(crmCodec.keyFrom(CRM_NEW, 'X')));
+  });
+
+  it('treats a secret and the same secret with a trailing line break as two keys', () => {
+    const keys = keysFromEnv(crmCodec, {
+      OLD_WEBHOOK_KDF_SECRET: CRM_NEW,
+      NEW_WEBHOOK_KDF_SECRET: `${CRM_NEW}\n`,
+    });
+    assert.ok(!keys.old.equals(keys.new));
+  });
+});
 
 describe('codecs', () => {
   it('write the formats the apps read', () => {
@@ -80,8 +97,7 @@ describe('keysFromEnv', () => {
 
   it('refuses the same key twice, also when written two ways', () => {
     assert.throws(
-      () =>
-        keysFromEnv(crmCodec, { OLD_WEBHOOK_KDF_SECRET: CRM_OLD, NEW_WEBHOOK_KDF_SECRET: ` ${CRM_OLD} ` }),
+      () => keysFromEnv(crmCodec, { OLD_WEBHOOK_KDF_SECRET: CRM_OLD, NEW_WEBHOOK_KDF_SECRET: CRM_OLD }),
       /same key/,
     );
     const raw = randomBytes(32);
