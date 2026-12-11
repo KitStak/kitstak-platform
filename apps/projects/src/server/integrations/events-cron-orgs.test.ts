@@ -3,7 +3,7 @@
  * unreadable) are skipped without taking one of the cron's slots, so more held orgs than the limit
  * never keep a full org's events waiting.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const HELD = Array.from({ length: 60 }, (_, index) => `org-h${String(index).padStart(2, '0')}`);
 const FULL = 'org-z-full';
@@ -37,7 +37,12 @@ vi.mock('./detect', () => ({ tableExists: async () => true }));
 const { orgsWithPendingEvents } = await import('./events');
 
 describe('orgsWithPendingEvents (cron) and held orgs', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   beforeEach(() => {
+    // The test config turns allow-all on for every app (F-108); the job rule honors it (F-122).
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.candidates = [...HELD, FULL];
     state.served = 0;
     state.access = { [FULL]: 'full', 'org-h01': 'locked', 'org-h02': 'error' };
