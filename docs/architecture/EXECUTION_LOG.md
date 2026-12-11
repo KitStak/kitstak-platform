@@ -9,8 +9,7 @@ exact state and the next step here before it ends, so the next session can resum
   first T-00 slices (embedded Postgres on Windows, AF-28, AF-30).
 - **Next task:** the PRs below are open (owner: "Yes then continue"). `/security-review` on #212 and #213 found no
   issue (one robustness fix pushed to #212). T-01 slice 1 (AF-06) is open as F-108,
-  [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. Next: T-01 slice 2 (AF-23,
-  CRM crons check CRM access), T-02 (with `/security-review`), T-04, T-24, then Phase A (T-15 onward).
+  [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. T-01 slice 2 (AF-23) is open as F-109, [#217](https://github.com/KitStak/kitstak-platform/pull/217), `/security-review` clean. Next: T-02 (with `/security-review`), T-04, T-24, then Phase A (T-15 onward).
 - **Open blockers:** B-02 to B-07 in [`BLOCKERS.md`](BLOCKERS.md). B-07 (six ownership conflicts with the brief)
   gates the design of T-10 and T-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
