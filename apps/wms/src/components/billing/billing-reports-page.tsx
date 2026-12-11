@@ -44,7 +44,16 @@ import {
 import { withFilterPreset } from '@/components/organization/filter-preset';
 import { permitted, permittedRowActions } from '@/components/organization/permitted';
 import { BillInfoDialog, type BillInfoTarget } from './bill-info-dialog';
-import { At, BillingPill, Day, FREQUENCY_LABELS, moneyGrid, useBillingDates } from './billing-shared';
+import {
+  At,
+  BillingPill,
+  Day,
+  FREQUENCY_LABELS,
+  moneyGrid,
+  toastExport,
+  useBillingDates,
+} from './billing-shared';
+import type { ExportOutcome } from './bill-detail-view';
 
 const PERMS = ['view', 'delete', 'approve', 'cancel'] as const;
 
@@ -389,7 +398,7 @@ export function BillingReportsPage() {
       path: '/api/billing-reports/export-integration',
       variant: 'info' as const,
       description:
-        'Pushes approved bills to the accounting integration and marks them Exported to integration. Draft, canceled and already-exported bills are skipped.',
+        'Pushes approved bills to the accounting integration and marks them Exported to integration. Draft, canceled and already-exported bills are skipped, and so are bills already invoiced in Ledger: a bill is invoiced in one place only.',
     },
     cancel: {
       title: 'Cancel',
@@ -471,11 +480,12 @@ export function BillingReportsPage() {
         }}
         onConfirm={async () => {
           if (!pending || !meta) return;
-          const result = await action.run<BulkResponse>(meta.path, 'POST', {
+          const result = await action.run<BulkResponse & ExportOutcome>(meta.path, 'POST', {
             ids: pending.rows.map((r) => r.id),
           });
           if (result) {
-            toastBulk(result, 'bill', meta.verb);
+            if (pending.kind === 'export') toastExport(result);
+            else toastBulk(result, 'bill', meta.verb);
             g.clearSelection();
           }
           setPending(null);

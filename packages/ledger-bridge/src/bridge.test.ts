@@ -12,6 +12,7 @@ import {
   rightsFor,
   roleHas,
   usesSeat,
+  wmsBillsInLedger,
   LEDGER_STATUS_LABELS,
   type BridgeExecutor,
   type ResolvedMember,
@@ -172,6 +173,20 @@ describe('reads never throw', () => {
       available: true,
     });
     await expect(ledgerAvailability(missingSchema())).resolves.toEqual({ available: false, reason: 'error' });
+  });
+
+  it('wmsBillsInLedger answers error on a failed read and not installed without Ledger (F-125)', async () => {
+    await expect(wmsBillsInLedger(missingSchema(), ORG, [USER])).resolves.toEqual({
+      available: false,
+      reason: 'error',
+    });
+    await expect(wmsBillsInLedger(fakeDb({ rows: [{ ok: false }] }), ORG, [USER])).resolves.toEqual({
+      available: false,
+      reason: 'not_installed',
+    });
+    await expect(
+      wmsBillsInLedger(fakeDb({ error: new Error('should not run') }), 'x', [USER]),
+    ).resolves.toEqual({ available: false, reason: 'error' });
   });
 });
 

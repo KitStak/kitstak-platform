@@ -33,6 +33,12 @@
  * on the send's own transaction with the bill row held (`holdWmsBillForSend`, `wmsSendBlock`), so a
  * change Ledger has not taken in yet still stops the send and a send uses one connection.
  *
+ * A bill is invoiced in one place only; the first destination wins (F-125, owner review OR-75). A bill
+ * WMS exported to accounting (`exported_to_integration`) is never drafted or redrawn here: the picker
+ * lists it as "Exported to accounting" with no action, the automatic draft and a manual draft skip it,
+ * a draft Ledger still holds is removed and cannot be sent, and a sent invoice is flagged for a person.
+ * WMS refuses to export a bill Ledger holds (`wmsBillsInLedger` in @kitstak/ledger-bridge).
+ *
  * Where the bills are (`findWarehouse`): a workspace with no warehouse (no `core.wms_tenants` row)
  * has none, and a note for it is done. A warehouse Ledger may not read now (WMS in view only or not in
  * the plan, or its entitlement could not be read) leaves the note pending without spending a try, so
@@ -89,6 +95,8 @@ export interface WmsBill {
   /** `Draft`, `Approved` or `Canceled` in WMS. */
   readonly status: string;
   readonly approved: boolean;
+  /** Exported to accounting from WMS: invoiced there, so never here (F-125). */
+  readonly exported: boolean;
   readonly totalCents: bigint;
   readonly lines: readonly WmsBillLine[];
 }
@@ -118,7 +126,7 @@ export type DraftResult =
 
 /** What WMS said changed (`payload.changes` of the note), oldest first. */
 export type WmsBillChange =
-  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted' | 'exported';
 const CHANGE_WORDS: Readonly<Record<WmsBillChange, string>> = {
   approved: 'approved',
   moved_to_draft: 'moved back to Draft',
@@ -126,6 +134,7 @@ const CHANGE_WORDS: Readonly<Record<WmsBillChange, string>> = {
   renumbered: 'renumbered',
   canceled: 'canceled',
   deleted: 'deleted',
+  exported: 'exported to accounting',
 };
 
 export interface WmsChangeNote {
@@ -262,6 +271,7 @@ const loadWmsBill = scoped(async function loadWmsBill(
       periodEnd: found.periodEnd,
       status: found.status,
       approved: found.approved,
+      exported: found.exported,
       totalCents: found.totalCents,
       lines: found.lines
         .filter((line) => Number(line.priceText) !== 0)
@@ -535,6 +545,8 @@ function sentFlagText(live: LiveInvoice, state: WmsBillState, note: WmsChangeNot
   const label = billLabel(bill?.billNumber ?? note.billNumber ?? live.drawnBillNumber);
   const invoice = live.number ? `invoice ${live.number}` : 'this invoice';
   const said = changeWords(note.changes);
+  if (bill?.exported)
+    return `${label} was exported to accounting in WMS after ${invoice} was sent, so it may be invoiced twice. The invoice was not changed. Credit this invoice or take the bill out of the accounting system, then mark this handled.`;
   let now: string;
   if (state.kind === 'missing') now = `${label} was deleted in WMS after ${invoice} was sent.`;
   else if (bill?.status === 'Canceled') now = `${label} was canceled in WMS after ${invoice} was sent.`;
@@ -573,7 +585,11 @@ async function currencyOf(tx: Transaction, ctx: DomainContext, invoiceId: string
   return result.rows[0]?.currency ?? 'USD';
 }
 
-/** Removes the draft of a bill that was canceled or deleted in WMS. */
+/** Why Ledger does not draft a bill WMS exported to accounting (F-125, OR-75). */
+const exportedText = (billNumber: string | null) =>
+  `${billLabel(billNumber)} was exported to accounting in WMS, so Ledger does not draft it. A bill is invoiced in one place only.`;
+
+/** Removes the draft of a bill that was canceled, deleted or exported to accounting in WMS. */
 async function removeDraft(
   tx: Transaction,
   ctx: DomainContext,
@@ -616,7 +632,10 @@ async function holdDraft(
 
 /**
  * Drafts, redraws, holds, flags or removes the invoice for one warehouse bill, in one transaction
- * with its activity row, from the bill as it is now. `sent` is "Send to Ledger" (or the automatic
+ * with its activity row, from the bill as it is now. The bill row is read `FOR SHARE` on a system
+ * transaction that stays open until that write has committed (F-125), so a WMS export, which locks
+ * the bill before it asks Ledger, either waits and then sees the draft, or goes first and the draft
+ * reads the bill exported. `sent` is "Send to Ledger" (or the automatic
  * draft): it drafts an approved bill on no invoice. `changed` is any later change in WMS: it acts
  * only on the invoice Ledger already holds. No rights check: callers check (`draftWmsBillNow`) or run
  * as the automation.
@@ -627,20 +646,36 @@ export const applyWmsBill = scoped(async function applyWmsBill(
   change: 'sent' | 'changed',
   note: WmsChangeNote = NO_NOTE,
 ): Promise<DraftResult> {
-  const state = await loadWmsBill(ctx, billId);
-  if (state.kind === 'unavailable')
-    return {
-      kind: 'deferred',
-      reason: 'KitStak WMS is not open to Ledger right now. Ledger takes this bill in once it is.',
-    };
-  if (state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent'))
-    return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' };
+  return asSystem('sibling read: holds this workspace own warehouse bill while Ledger drafts from it', () =>
+    db.transaction(async (hold) => {
+      const state = await loadWmsBill(ctx, billId, { access: true, holdOn: hold });
+      if (state.kind === 'unavailable')
+        return {
+          kind: 'deferred',
+          reason: 'KitStak WMS is not open to Ledger right now. Ledger takes this bill in once it is.',
+        } as const;
+      if (state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent'))
+        return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
+      return withOrg(ctx.orgId, () => writeFromBill(ctx, billId, change, note, state));
+    }),
+  );
+});
+
+/** The write half of `applyWmsBill`, in its own transaction, while the caller holds the bill row. */
+async function writeFromBill(
+  ctx: DomainContext,
+  billId: string,
+  change: 'sent' | 'changed',
+  note: WmsChangeNote,
+  state: WmsBillState,
+): Promise<DraftResult> {
   const bill = state.kind === 'found' ? state.bill : null;
   return db.transaction(async (tx) => {
     const live = await liveInvoiceFor(tx, ctx, billId);
     if (!live) {
       if (change === 'changed')
         return { kind: 'skipped', reason: 'The warehouse bill is not on an invoice here.' } as const;
+      if (bill?.exported) return { kind: 'skipped', reason: exportedText(bill.billNumber) } as const;
       if (!bill?.approved) return { kind: 'skipped', reason: 'The warehouse bill is not approved.' } as const;
     }
     const billNumber = bill?.billNumber ?? note.billNumber ?? live?.drawnBillNumber ?? null;
@@ -667,6 +702,10 @@ export const applyWmsBill = scoped(async function applyWmsBill(
         live,
         `${billLabel(billNumber)} was ${bill ? 'canceled' : 'deleted'} in WMS.`,
       );
+      return { kind: 'removed', invoiceId: live.id } as const;
+    }
+    if (live && bill?.exported) {
+      await removeDraft(tx, ctx, live, `${billLabel(billNumber)} was exported to accounting in WMS.`);
       return { kind: 'removed', invoiceId: live.id } as const;
     }
     if (!bill) return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
@@ -740,7 +779,7 @@ export const applyWmsBill = scoped(async function applyWmsBill(
     });
     return { kind: 'drafted', invoiceId: id } as const;
   });
-});
+}
 
 type DraftLineRow = {
   item_id: string | null;
@@ -1019,6 +1058,8 @@ export const wmsSendBlock = scoped(async function wmsSendBlock(
     return `${label} was deleted in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
   if (state.bill.status === 'Canceled')
     return `${label} was canceled in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
+  if (state.bill.exported)
+    return `${label} was exported to accounting in WMS, so this draft is not sent. A bill is invoiced in one place only: delete this draft.`;
   if (!state.bill.approved)
     return `This draft is not sent. ${waitingText(state.bill, draft.drawn.billNumber, 'draft')}`;
   if (await differsFromInvoice(tx, ctx, invoiceId, state.bill, draft.drawn))
@@ -1213,7 +1254,10 @@ export const markWmsChangeHandled = scoped(async function markWmsChangeHandled(
   });
 });
 
-/** Approved bills of this workspace with no live Ledger invoice. Empty without WMS or when it cannot be read. */
+/**
+ * Approved bills of this workspace with no live Ledger invoice and not exported to accounting. Empty
+ * without WMS or when it cannot be read.
+ */
 export const approvedBillsNotDrafted = scoped(async function approvedBillsNotDrafted(
   ctx: DomainContext,
 ): Promise<readonly string[]> {
@@ -1222,7 +1266,7 @@ export const approvedBillsNotDrafted = scoped(async function approvedBillsNotDra
     if (!schema) return [];
     const bills = await siblingRead<{ id: string }>(
       sql`select r.id::text as id from ${wmsTable(schema, 'billing_reports')} r
-           where r.bill_status = 'Approved' and r.calc_status = 'Successful'
+           where r.bill_status = 'Approved' and r.calc_status = 'Successful' and not coalesce(r.exported_to_integration, false)
              and not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || r.id::text and i.deleted_at is null and i.status <> 'void')
            order by r.period_end limit ${MAX_AUTO}`,
     );
@@ -1239,9 +1283,15 @@ export interface WmsBillToDraft {
   readonly clientName: string | null;
   readonly periodEnd: string;
   readonly totalCents: string;
+  /** Exported to accounting from WMS: listed with no action, never drafted here (F-125). */
+  readonly exported: boolean;
 }
 
-/** Approved warehouse bills on no live invoice, newest first, for the "From WMS" picker. Null without WMS or when it cannot be read. */
+/**
+ * Approved warehouse bills on no live invoice for the "From WMS" picker: the ones Ledger may draft
+ * first, then the ones WMS exported to accounting, newest first in each. Null without WMS or when it
+ * cannot be read.
+ */
 export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
   ctx: DomainContext,
 ): Promise<readonly WmsBillToDraft[] | null> {
@@ -1255,14 +1305,16 @@ export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
       client: string | null;
       period_end: string;
       total: string;
+      exported: boolean;
     }>(
       sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
-                 round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
+                 round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total,
+                 coalesce(r.exported_to_integration, false) as exported
             from ${wmsTable(schema, 'billing_reports')} r
             left join core.customers c on c.org_id = ${ctx.orgId}::uuid and c.id::text = r.client_id::text
            where r.bill_status = 'Approved' and r.calc_status = 'Successful'
              and not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || r.id::text and i.deleted_at is null and i.status <> 'void')
-           order by r.period_end desc, r.bill_number limit 200`,
+           order by coalesce(r.exported_to_integration, false), r.period_end desc, r.bill_number limit 200`,
     );
     return bills.rows.map((row) => ({
       id: row.id,
@@ -1270,6 +1322,7 @@ export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
       clientName: row.client,
       periodEnd: row.period_end,
       totalCents: row.total,
+      exported: row.exported === true,
     }));
   } catch (error) {
     console.error('[ledger] WMS bills read failed', error instanceof Error ? error.message : error);

@@ -1,12 +1,12 @@
 /**
  * WMS tells KitStak Ledger about every change to a bill Ledger may hold (docs/ledger/SPEC.md 9.3,
- * F-119): approved, moved back to Draft, recalculated, canceled or deleted. Each change leaves a
- * `wms_bill_changed` note through @kitstak/ledger-bridge, in the same transaction as the change, so a
- * change that rolls back leaves no note. Ledger reads the bill as it is when it takes the note in:
- * it redraws its draft invoice, keeps the draft waiting while the bill is back in Draft, removes it
- * when the bill is canceled or deleted, and flags a sent invoice instead of changing it. A new bill
- * number in Edit Info is a change too (`renumbered`): Ledger puts it on its draft, and flags a sent
- * invoice that shows the old one.
+ * F-119): approved, moved back to Draft, recalculated, renumbered, canceled, deleted or exported to
+ * accounting (F-125). Each change leaves a `wms_bill_changed` note through @kitstak/ledger-bridge, in
+ * the same transaction as the change, so a change that rolls back leaves no note. Ledger reads the
+ * bill as it is when it takes the note in: it redraws its draft invoice, keeps the draft waiting
+ * while the bill is back in Draft, removes it when the bill is canceled, deleted or exported, and
+ * flags a sent invoice instead of changing it. A new bill number in Edit Info (`renumbered`) goes on
+ * Ledger's draft, and flags a sent invoice that shows the old one.
  *
  * The note carries what changed (`changes`, kept across notes that land on one pending row) and
  * the bill number, which Ledger cannot read any more once a bill is deleted.
@@ -18,14 +18,20 @@
  * Never throws, and every read runs in a savepoint, so the WMS change never fails or aborts because
  * of Ledger.
  */
-import { emitLedgerEvent, ledgerAvailability, type BridgeExecutor } from '@kitstak/ledger-bridge';
+import {
+  emitLedgerEvent,
+  ledgerAvailability,
+  wmsBillsInLedger,
+  type BridgeExecutor,
+  type WmsBillInLedger,
+} from '@kitstak/ledger-bridge';
 import { getEntitlements, hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 
 export type BillChange =
-  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted' | 'exported';
 
 export interface BillChangeNote {
   readonly id: string;
@@ -104,4 +110,31 @@ export async function noteBillChanges(
     }
   }
   return written;
+}
+
+/** Whether Ledger holds a bill: a live draft or invoice made from it, or a read that failed. */
+export type LedgerHold =
+  { readonly kind: 'free' } | ({ readonly kind: 'held' } & WmsBillInLedger) | { readonly kind: 'unknown' };
+
+/**
+ * Does Ledger hold this bill (F-125, owner review OR-75: a bill is invoiced in one place only)? Asked
+ * before the bill is exported to accounting. It answers whatever the person's Ledger role or the
+ * plan: a bill on a Ledger draft or invoice is billed there either way. `free` without Ledger in the
+ * database; `unknown` when a read failed, and the export then refuses. Never throws; every read
+ * runs in a savepoint, so the caller's transaction never aborts because of Ledger.
+ */
+export async function ledgerHold(db: AppDb, billId: string): Promise<LedgerHold> {
+  const installed = await ledgerAvailability(bridgeDb(db));
+  if (!installed.available)
+    return installed.reason === 'not_installed' ? { kind: 'free' } : { kind: 'unknown' };
+  let orgId: string;
+  try {
+    orgId = await db.transaction(async (sp) => await warehouseOrgId(sp));
+  } catch {
+    return { kind: 'unknown' };
+  }
+  const found = await wmsBillsInLedger(bridgeDb(db), orgId, [billId]);
+  if (!found.available) return found.reason === 'not_installed' ? { kind: 'free' } : { kind: 'unknown' };
+  const held = found.held[billId.toLowerCase()];
+  return held ? { kind: 'held', draft: held.draft } : { kind: 'free' };
 }

@@ -2,7 +2,8 @@
  * Seed step 10 (docs/ledger/SPEC.md 11, the kitstak column): the invoices that come from the other
  * KitStak apps, made through the same domain functions the screens use.
  *
- *  - WMS: one draft per approved warehouse bill (`applyWmsBill`), at the bill's exact amounts. The
+ *  - WMS: one draft per approved warehouse bill not exported to accounting in WMS (`applyWmsBill`;
+ *    a bill is invoiced in one place only, F-125), at the bill's exact amounts. The
  *    demo bills end in months the close step already closed, so they stay drafts: a person re-dates
  *    one before sending it. Ledger never writes WMS.
  *  - Pulse: 4 invoices from Ready to bill (`draftFromPulse`), one job each for 4 customers, sent. Each

@@ -35,6 +35,8 @@ export interface WmsBillRecord {
   readonly status: string;
   /** Approved, with a successful calculation. */
   readonly approved: boolean;
+  /** Exported to outside accounting from WMS (F-125): Ledger must not draft it. */
+  readonly exported: boolean;
   readonly totalCents: bigint;
   /** Ordered by operation type, fee name and id. */
   readonly lines: readonly WmsBillLineRecord[];
@@ -75,6 +77,7 @@ export async function readWmsBillRecord(
     period_end: string | null;
     status: string;
     approved: boolean;
+    exported: boolean;
     total: string;
   }>(
     db,
@@ -83,6 +86,7 @@ export async function readWmsBillRecord(
                nullif(left(r.period_end::text, 10), '') as period_end,
                r.bill_status as status,
                (r.bill_status = 'Approved' and r.calc_status = 'Successful') as approved,
+               coalesce(r.exported_to_integration, false) as exported,
                round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
           from ${wmsTable(input.schemaName, 'billing_reports')} r
           left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id::text = r.client_id::text and c.deleted_at is null
@@ -110,6 +114,7 @@ export async function readWmsBillRecord(
     periodEnd: head.period_end,
     status: head.status,
     approved: Boolean(head.approved),
+    exported: head.exported === true,
     totalCents: BigInt(head.total),
     lines: lines.map((line) => ({
       id: line.id,

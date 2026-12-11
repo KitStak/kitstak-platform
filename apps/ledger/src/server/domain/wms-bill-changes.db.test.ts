@@ -19,6 +19,9 @@
  * pool of one. Third round: a bill renumbered in WMS puts its new number on the draft (its source and
  * the memo that shows it), stops a send until then, and flags a sent invoice only when its memo
  * shows the old number.
+ * F-125 (owner review OR-75, a bill is invoiced in one place only): a bill WMS exported to accounting
+ * is never drafted (Send to Ledger, the automatic draft, the picker), a later export takes an unsent
+ * draft away (and stops its send before Ledger took the note in) and flags a sent invoice.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -36,14 +39,23 @@ import { sendInvoice } from '@/server/domain/invoice-posting';
 import { needsYou } from '@/server/domain/home';
 import { isDomainError } from '@/server/errors';
 import { updateInvoiceDraft } from '@/server/domain/invoices';
-import { draftWmsBillNow, markWmsChangeHandled, takeInWmsBills, wmsChangesAfterSending } from './wms-bills';
+import {
+  approvedBillsNotDrafted,
+  draftWmsBillNow,
+  listWmsBillsToDraft,
+  markWmsChangeHandled,
+  takeInWmsBills,
+  wmsChangesAfterSending,
+} from './wms-bills';
+import { wmsBillsNotInvoiced } from './wms-purchase-orders';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
 type Status = 'Draft' | 'Approved' | 'Canceled';
-type Change = 'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
+type Change =
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted' | 'exported';
 
 interface Shop {
   readonly org: TestOrg;
@@ -138,6 +150,12 @@ async function renumber(shop: Shop, bill: { id: string; number: string }, number
   ]);
   return { id: bill.id, number };
 }
+
+/** WMS exports a bill to accounting (`exported_to_integration`), as its export route does. */
+const exportBill = (shop: Shop, billId: string) =>
+  shop.org.query(`update "${shop.schema}".billing_reports set exported_to_integration = true where id = $1`, [
+    billId,
+  ]);
 
 const setStatus = (shop: Shop, billId: string, status: Status) =>
   shop.org.query(`update "${shop.schema}".billing_reports set bill_status = $2 where id = $1`, [
@@ -412,6 +430,7 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     // Hold the draft's row so Ledger stops after it read the bill (60.00) and claimed the note.
     const holder = await wmsPool!.connect();
     let run: Promise<unknown> | null = null;
+    let change: Promise<void> | null = null;
     try {
       await holder.query('begin');
       await holder.query('select id from ledger.invoices where id = $1 for update', [draft.id]);
@@ -428,14 +447,18 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
         if (Date.now() > deadline) throw new Error('Ledger never reached the held row');
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      // Meanwhile WMS changes the bill again and notes it.
-      await writeBill(shop, bill, 'Approved', ['75.00']);
-      await note(shop.org.orgId, bill, 'recalculated');
+      // Meanwhile WMS changes the bill again and notes it. Ledger holds the bill row while it drafts
+      // (F-125), so the WMS write waits for the draft to commit.
+      change = (async () => {
+        await writeBill(shop, bill, 'Approved', ['75.00']);
+        await note(shop.org.orgId, bill, 'recalculated');
+      })();
     } finally {
       await holder.query('commit').catch(() => null);
       holder.release();
     }
     await run;
+    await change;
     // The run drew what it had read; the later note stays pending instead of being marked done.
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ total_cents: '6000' });
     const [pending] = await shop.org.query<{ n: number }>(
@@ -803,6 +826,133 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'draft', number: null });
     await sendInvoice(shop.owner, draft.id, { email: false });
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('a bill exported to accounting is never drafted: not by Send to Ledger, the automatic draft or by hand (F-125)', async () => {
+    const exported = newBill();
+    await writeBill(shop, exported, 'Approved', ['88.00']);
+    await exportBill(shop, exported.id);
+    const open = newBill();
+    await writeBill(shop, open, 'Approved', ['12.00']);
+
+    // Send to Ledger, taken in on the tick.
+    await note(shop.org.orgId, exported, 'sent');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 0, skipped: 1, failed: 0 });
+    expect(await invoiceFor(shop, exported.id)).toBeUndefined();
+
+    // The automatic draft drafts the open bill and leaves the exported one alone.
+    expect(await approvedBillsNotDrafted(shop.owner)).not.toContain(exported.id);
+    await shop.org.query(`update ledger.settings set wms_auto_draft = true where org_id = $1`, [
+      shop.org.orgId,
+    ]);
+    try {
+      await takeInWmsBills(shop.automation);
+    } finally {
+      await shop.org.query(`update ledger.settings set wms_auto_draft = false where org_id = $1`, [
+        shop.org.orgId,
+      ]);
+    }
+    expect(await invoiceFor(shop, exported.id)).toBeUndefined();
+    expect(await invoiceFor(shop, open.id)).toMatchObject({ status: 'draft', total_cents: '1200' });
+
+    // The picker lists it as exported, with nothing to do; a draft by hand is refused, naming why.
+    const picker = (await listWmsBillsToDraft(shop.owner))!;
+    expect(picker.find((bill) => bill.id === exported.id)).toMatchObject({
+      exported: true,
+      totalCents: '8800',
+    });
+    // The bills Ledger may draft come first.
+    expect(picker.slice(picker.findIndex((bill) => bill.exported)).every((bill) => bill.exported)).toBe(true);
+    expect(await draftWmsBillNow(shop.owner, exported.id)).toEqual({
+      kind: 'skipped',
+      reason: `WMS bill ${exported.number} was exported to accounting in WMS, so Ledger does not draft it. A bill is invoiced in one place only.`,
+    });
+    expect(await invoiceFor(shop, exported.id)).toBeUndefined();
+
+    // A later change in WMS does not bring it to Ledger either, and the close check does not ask for it.
+    await note(shop.org.orgId, exported, 'approved');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 0, skipped: 1, failed: 0 });
+    expect(await invoiceFor(shop, exported.id)).toBeUndefined();
+    const notInvoiced = (await wmsBillsNotInvoiced(shop.owner, '2026-11')) ?? [];
+    expect(notInvoiced.map((bill) => bill.id)).not.toContain(exported.id);
+  });
+
+  it('an export that holds the bill makes the draft wait, and then the draft sees it exported (F-125)', async () => {
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['66.00']);
+    await note(shop.org.orgId, bill, 'sent');
+    // WMS's export: the bill row locked, then the Ledger check, then the stamp (not committed yet).
+    const exporter = await wmsPool!.connect();
+    let run: Promise<unknown> | null = null;
+    try {
+      await exporter.query('begin');
+      await exporter.query(`select id from "${shop.schema}".billing_reports where id = $1 for update`, [
+        bill.id,
+      ]);
+      run = takeInWmsBills(shop.automation);
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        const [waiting] = (
+          await wmsPool!.query<{ n: number }>(
+            `select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'
+                and query ilike '%billing_reports%for share%'`,
+          )
+        ).rows;
+        if (waiting!.n > 0) break;
+        if (Date.now() > deadline) throw new Error('Ledger never waited for the bill');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await exporter.query(
+        `update "${shop.schema}".billing_reports set exported_to_integration = true where id = $1`,
+        [bill.id],
+      );
+    } finally {
+      await exporter.query('commit').catch(() => null);
+      exporter.release();
+    }
+    expect(await run).toMatchObject({ drafted: 0, skipped: 1, failed: 0 });
+    expect(await invoiceFor(shop, bill.id)).toBeUndefined();
+  });
+
+  it('a later export takes an unsent draft away, stops its send, and flags a sent invoice (F-125)', async () => {
+    const draftBill = await drafted(['55.00']);
+    const draft = (await invoiceFor(shop, draftBill.id))!;
+    await exportBill(shop, draftBill.id);
+    await note(shop.org.orgId, draftBill, 'exported');
+    // Before Ledger takes the note in, the send reads the bill itself.
+    expect(await refusal(sendInvoice(shop.owner, draft.id, { email: false }))).toBe(
+      `WMS bill ${draftBill.number} was exported to accounting in WMS, so this draft is not sent. A bill is invoiced in one place only: delete this draft.`,
+    );
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ removed: 1, drafted: 0, failed: 0 });
+    expect(await invoiceFor(shop, draftBill.id)).toMatchObject({ id: draft.id, deleted: true, number: null });
+    const [why] = await shop.org.query<{ reason: string }>(
+      `select meta ->> 'reason' as reason from ledger.activity where org_id = $1 and entity_id = $2 and verb = 'invoice.deleted'`,
+      [shop.org.orgId, draft.id],
+    );
+    expect(why!.reason).toBe(`WMS bill ${draftBill.number} was exported to accounting in WMS.`);
+    // Sent to Ledger again: still not drafted.
+    await note(shop.org.orgId, draftBill, 'sent');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 0, skipped: 1 });
+
+    const sentBill = await drafted(['90.00']);
+    const toSend = (await invoiceFor(shop, sentBill.id))!;
+    const sent = await sendInvoice(shop.owner, toSend.id, { email: false });
+    const before = (await invoiceFor(shop, sentBill.id))!;
+    await exportBill(shop, sentBill.id);
+    await note(shop.org.orgId, sentBill, 'exported');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ flagged: 1, removed: 0, failed: 0 });
+    expect(await invoiceFor(shop, sentBill.id)).toMatchObject({
+      status: 'sent',
+      number: sent.number,
+      total_cents: '9000',
+      version: before.version,
+      deleted: false,
+    });
+    const flagged = (await wmsChangesAfterSending(shop.owner)).find((row) => row.invoiceId === toSend.id);
+    expect(flagged?.text).toBe(
+      `WMS bill ${sentBill.number} was exported to accounting in WMS after invoice ${sent.number} was sent, so it may be invoiced twice. The invoice was not changed. Credit this invoice or take the bill out of the accounting system, then mark this handled.`,
+    );
+    await markWmsChangeHandled(shop.owner, toSend.id);
   });
 
   it("one org's notes never touch another org's invoices", async () => {

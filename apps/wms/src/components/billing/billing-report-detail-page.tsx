@@ -60,7 +60,13 @@ import { withFilterPreset } from '@/components/organization/filter-preset';
 import type { ReportDetail, ReportRow } from '@/server/repositories/billing-reports';
 import { BillLedgerLine, SendToLedgerButton } from './bill-ledger';
 import { BillInfoDialog } from './bill-info-dialog';
-import { exportedToIntegrationLabel, hasFoldedFees, shownFeeLines, zeroFeeNames } from './bill-detail-view';
+import {
+  exportedToIntegrationLabel,
+  hasFoldedFees,
+  shownFeeLines,
+  zeroFeeNames,
+  type ExportOutcome,
+} from './bill-detail-view';
 import {
   BillingPill,
   Day,
@@ -70,6 +76,7 @@ import {
   moneyGrid,
   moneyRail,
   printBill,
+  toastExport,
 } from './billing-shared';
 
 interface LineRow {
@@ -617,10 +624,10 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
     printBill(b, section === 'consolidated' ? [] : fetchDetailLines(id), dates, section);
   const canExport = b.billStatus === 'Approved' && !b.exportedToIntegration;
   const exportBill = async () => {
-    const r = await action.run<BulkResponse>('/api/billing-reports/export-integration', 'POST', {
+    const r = await action.run<ExportOutcome>('/api/billing-reports/export-integration', 'POST', {
       ids: [b.id],
     });
-    if (r) toastBulk(r, 'bill', 'exported to accounting');
+    if (r) toastExport(r);
   };
   // A period that hasn't ended yet (local calendar; the server re-checks in warehouse time) needs an explicit confirmation.
   const todayLocal = new Date().toLocaleDateString('en-CA');
@@ -710,9 +717,10 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                   </Button>
                 </DisabledReason>
               ) : null}
+              {/* A bill exported to accounting is invoiced there, never in Ledger too (F-125). */}
               <SendToLedgerButton
                 billId={b.id}
-                approved={b.billStatus === 'Approved'}
+                approved={b.billStatus === 'Approved' && !b.exportedToIntegration}
                 canSend={perms.approve}
               />
               {b.billStatus === 'Approved' && perms.cancel ? (
