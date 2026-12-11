@@ -3,8 +3,8 @@
  * detailed-line grid, Edit Info (bill number / status), bulk Approve / Cancel, Draft-only
  * delete, and the Calculate command that runs the billing engine for chosen contracts.
  *
- * Every change to a bill that KitStak Ledger may hold (approve, back to Draft, recalculate, cancel,
- * delete) tells Ledger in the same transaction (`noteBillChanges`, F-119).
+ * Every change to a bill that KitStak Ledger may hold (approve, back to Draft, recalculate,
+ * renumber, cancel, delete) tells Ledger in the same transaction (`noteBillChanges`, F-119).
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
@@ -344,9 +344,15 @@ export async function updateReportInfo(
     { billNumber: before.billNumber, billStatus: before.billStatus },
     { billNumber: after.billNumber, billStatus: after.billStatus },
   );
+  // A new bill number is a change too: a Ledger invoice shows the number it was drawn with.
+  const changes: BillChange[] = [];
+  if (before.billNumber !== after.billNumber) changes.push('renumbered');
   const change = statusChange(after.billStatus);
-  if (before.billStatus !== after.billStatus && change)
-    await noteBillChanges(tx, [{ id, billNumber: after.billNumber, change }]);
+  if (before.billStatus !== after.billStatus && change) changes.push(change);
+  await noteBillChanges(
+    tx,
+    changes.map((one) => ({ id, billNumber: after.billNumber, change: one })),
+  );
   return { id, billNumber: after.billNumber, billStatus: after.billStatus, version: after.version };
 }
 

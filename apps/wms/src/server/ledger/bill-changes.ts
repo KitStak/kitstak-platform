@@ -4,7 +4,9 @@
  * `wms_bill_changed` note through @kitstak/ledger-bridge, in the same transaction as the change, so a
  * change that rolls back leaves no note. Ledger reads the bill as it is when it takes the note in:
  * it redraws its draft invoice, keeps the draft waiting while the bill is back in Draft, removes it
- * when the bill is canceled or deleted, and flags a sent invoice instead of changing it.
+ * when the bill is canceled or deleted, and flags a sent invoice instead of changing it. A new bill
+ * number in Edit Info is a change too (`renumbered`): Ledger puts it on its draft, and flags a sent
+ * invoice that shows the old one.
  *
  * The note carries what changed (`changes`, kept across notes that land on one pending row) and
  * the bill number, which Ledger cannot read any more once a bill is deleted.
@@ -22,7 +24,8 @@ import type { AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 
-export type BillChange = 'approved' | 'moved_to_draft' | 'recalculated' | 'canceled' | 'deleted';
+export type BillChange =
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
 
 export interface BillChangeNote {
   readonly id: string;
@@ -70,8 +73,9 @@ export async function ledgerNoteOrg(db: AppDb): Promise<string | null> {
 }
 
 /**
- * Leaves one `wms_bill_changed` note per bill. Call it with the transaction that made the change.
- * Returns how many notes were written. Never throws.
+ * Leaves one `wms_bill_changed` note per entry. Call it with the transaction that made the change.
+ * Two entries for one bill (renumbered and approved in one edit) land on one pending row with both
+ * changes, in order. Returns how many notes were written. Never throws.
  */
 export async function noteBillChanges(
   db: AppDb,

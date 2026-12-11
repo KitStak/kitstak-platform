@@ -16,7 +16,9 @@
  * from the picker and sent before the tick is not flagged by its own approval; a redraw keeps what a
  * person added in Ledger (PO number, notes, a surcharge line) and a note with nothing new redraws
  * nothing; and a send of a draft from a WMS bill holds one connection, so sends at once go out on a
- * pool of one.
+ * pool of one. Third round: a bill renumbered in WMS puts its new number on the draft (its source and
+ * the memo that shows it), stops a send until then, and flags a sent invoice only when its memo
+ * shows the old number.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -41,7 +43,7 @@ import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
 type Status = 'Draft' | 'Approved' | 'Canceled';
-type Change = 'approved' | 'moved_to_draft' | 'recalculated' | 'canceled' | 'deleted';
+type Change = 'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
 
 interface Shop {
   readonly org: TestOrg;
@@ -126,6 +128,15 @@ async function writeBill(
        values ($1, $2, $3, 'Storage', 'Unit', 'Unit', $4, 1, $4, $4, false)`,
       [randomUUID(), bill.id, `Fee ${index + 1}`, Number(price)],
     );
+}
+
+/** WMS gives the bill a new number in Edit Info. */
+async function renumber(shop: Shop, bill: { id: string; number: string }, number: string) {
+  await shop.org.query(`update "${shop.schema}".billing_reports set bill_number = $2 where id = $1`, [
+    bill.id,
+    number,
+  ]);
+  return { id: bill.id, number };
 }
 
 const setStatus = (shop: Shop, billId: string, status: Status) =>
@@ -655,6 +666,85 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     // It goes out with the new bill amounts and the surcharge.
     await sendInvoice(shop.owner, id, { email: false });
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent', total_cents: '14250' });
+  });
+
+  it('a bill renumbered in WMS: the draft takes the new number, a sent invoice showing the old one is flagged', async () => {
+    const headOf = async (billId: string) =>
+      (
+        await shop.org.query<{ id: string; memo: string | null; version: number; drawn: string | null }>(
+          `select i.id, i.memo, i.version, s.meta ->> 'billNumber' as drawn
+             from ledger.invoices i
+             join ledger.invoice_sources s on s.invoice_id = i.id and s.source_type = 'wms_bill' and s.active
+            where i.org_id = $1 and i.source_ref = $2 and i.deleted_at is null`,
+          [shop.org.orgId, `wms:bill:${billId}`],
+        )
+      )[0]!;
+
+    // A draft: the new number (the old one followed by a 0, so a loose match would not do) stops a
+    // send until Ledger takes it in, then the draft shows it and goes out.
+    const first = await drafted(['90.00']);
+    const drawn = await headOf(first.id);
+    expect(drawn.memo).toContain(`WMS bill ${first.number}.`);
+    const renamed = await renumber(shop, first, `${first.number}0`);
+    await note(shop.org.orgId, renamed, 'renumbered');
+    expect(await refusal(sendInvoice(shop.owner, drawn.id, { email: false }))).toBe(
+      `WMS bill ${first.number} was renumbered ${renamed.number} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`,
+    );
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, flagged: 0, failed: 0 });
+    const taken = await headOf(first.id);
+    expect(taken.memo).toBe(drawn.memo!.replace(`WMS bill ${first.number}`, `WMS bill ${renamed.number}`));
+    expect(taken.drawn).toBe(renamed.number);
+    expect(await invoiceFor(shop, first.id)).toMatchObject({
+      status: 'draft',
+      total_cents: '9000',
+      flag: null,
+    });
+    const sent = await sendInvoice(shop.owner, drawn.id, { email: false });
+
+    // Sent, then renumbered again: the customer's invoice shows the old number, so it is flagged,
+    // and nothing on it changes.
+    const before = (await invoiceFor(shop, first.id))!;
+    const again = await renumber(shop, renamed, `R${first.number}`);
+    await note(shop.org.orgId, again, 'renumbered');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ flagged: 1, failed: 0 });
+    const flagged = (await invoiceFor(shop, first.id))!;
+    expect(flagged).toMatchObject({ status: 'sent', total_cents: '9000', version: before.version });
+    expect(flagged.flag).toBe(
+      `WMS bill ${renamed.number} was renumbered ${again.number} in WMS after invoice ${sent.number} was sent, and the invoice still shows ${renamed.number}. The amounts did not change, so there is nothing to credit. Tell the customer the new number if they match payments to it, then mark this handled.`,
+    );
+    expect((await headOf(first.id)).memo).toBe(taken.memo);
+    expect((await wmsChangesAfterSending(shop.owner)).map((change) => change.invoiceId)).toContain(drawn.id);
+    await markWmsChangeHandled(shop.owner, drawn.id);
+
+    // A sent invoice whose memo a person rewrote does not show the number: nothing to flag.
+    const quiet = await drafted(['91.00']);
+    const quietHead = await headOf(quiet.id);
+    await shop.org.query(`update ledger.invoices set memo = 'November storage.' where id = $1`, [
+      quietHead.id,
+    ]);
+    await sendInvoice(shop.owner, quietHead.id, { email: false });
+    await note(shop.org.orgId, await renumber(shop, quiet, `Q${quiet.number}`), 'renumbered');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ flagged: 0, failed: 0 });
+    expect(await invoiceFor(shop, quiet.id)).toMatchObject({ status: 'sent', flag: null });
+
+    // Renumbered and recalculated together: the draft is redrawn with the new amounts and number.
+    const both = await drafted(['92.00']);
+    const bothHead = await headOf(both.id);
+    const bothNew = await renumber(shop, both, `B${both.number}`);
+    await writeBill(shop, bothNew, 'Approved', ['93.00']);
+    await note(shop.org.orgId, bothNew, 'renumbered');
+    await note(shop.org.orgId, bothNew, 'recalculated');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, failed: 0 });
+    expect(await invoiceFor(shop, both.id)).toMatchObject({
+      status: 'draft',
+      total_cents: '9300',
+      flag: null,
+    });
+    const redrawn = await headOf(both.id);
+    expect(redrawn.memo).toBe(
+      bothHead.memo!.replace(`WMS bill ${both.number}`, `WMS bill ${bothNew.number}`),
+    );
+    expect(redrawn.drawn).toBe(bothNew.number);
   });
 
   it('a send holds one connection: three drafts from WMS bills go out at once on a pool of one', async () => {

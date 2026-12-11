@@ -1,8 +1,8 @@
 /**
  * F-119: every change to a WMS bill that KitStak Ledger may hold leaves a `wms_bill_changed` note
  * for Ledger, in the same transaction as the change: approved, moved back to Draft, recalculated in
- * place, canceled, deleted. Notes that land on one pending row keep every change in order. A change
- * that rolls back leaves no note. An organization whose Ledger is view only or lapsed still gets the
+ * place, renumbered in Edit Info, canceled, deleted. Notes that land on one pending row keep every
+ * change in order. A change that rolls back leaves no note. An organization whose Ledger is view only or lapsed still gets the
  * note (Ledger takes it in once it is back), and one that never had Ledger gets none.
  *
  * Ledger is not in this test database, so the test makes the three Ledger tables the bridge looks
@@ -171,6 +171,35 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     expect(pending).toHaveLength(1);
     expect(changesOf(pending[0])).toEqual(['approved', 'moved_to_draft', 'recalculated', 'approved']);
     expect(pending[0]!.payload).toMatchObject({ billNumber: bill.number, change: 'approved' });
+  });
+
+  it('a new bill number in Edit Info tells Ledger, alone or with a new status', async () => {
+    const bill = await makeBill(true);
+    const rename = async (billNumber: string, billStatus: 'Draft' | 'Approved') => {
+      const row = await loadReport(w.db, auth, bill.id);
+      await updateReportInfo(w.db, auth, actor(), bill.id, {
+        billNumber,
+        billStatus,
+        version: row.version,
+        allowOpenPeriod: true,
+      });
+    };
+
+    // The number alone: Ledger may show the old one on an invoice.
+    await rename(`${bill.number}-A`, 'Approved');
+    let [pending] = await notes(bill.id);
+    expect(changesOf(pending)).toEqual(['approved', 'renumbered']);
+    expect(pending!.payload).toMatchObject({ billNumber: `${bill.number}-A`, change: 'renumbered' });
+
+    // The number and the status in one edit: both changes, the new number.
+    await rename(`${bill.number}-B`, 'Draft');
+    [pending] = await notes(bill.id);
+    expect(changesOf(pending)).toEqual(['approved', 'renumbered', 'renumbered', 'moved_to_draft']);
+    expect(pending!.payload).toMatchObject({ billNumber: `${bill.number}-B`, change: 'moved_to_draft' });
+
+    // Saving Edit Info with nothing changed tells Ledger nothing.
+    await rename(`${bill.number}-B`, 'Draft');
+    expect(changesOf((await notes(bill.id))[0])).toHaveLength(4);
   });
 
   it('a change after Ledger took the last note in leaves a new note', async () => {

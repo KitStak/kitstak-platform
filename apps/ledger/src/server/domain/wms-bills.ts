@@ -3,8 +3,8 @@
  *
  * WMS sends an approved bill with "Send to Ledger", which leaves a `wms_bill_sent` note in
  * `ledger.bridge_events`; every later change to the bill (approved, moved back to Draft,
- * recalculated, canceled, deleted) leaves `wms_bill_changed` in the same transaction as the change
- * (F-119). Ledger takes the notes in on the cron tick and when someone opens the invoice list, and
+ * recalculated, renumbered, canceled, deleted) leaves `wms_bill_changed` in the same transaction as
+ * the change (F-119). Ledger takes the notes in on the cron tick and when someone opens the invoice list, and
  * with "Draft invoices from approved bills" on (`wms_auto_draft`) it drafts every approved bill not
  * yet on an invoice.
  *
@@ -19,12 +19,16 @@
  *                           person did in Ledger (header, their own lines, discount, tax on a bill
  *                           line); a bill that is what the draft was drawn from redraws nothing
  *   bill back in Draft      the draft stays but waits for the bill (`source_flag`); it cannot be sent
+ *   bill renumbered         the draft takes the new number: its source, and the memo where it still
+ *                           reads "WMS bill <old number>" (a memo a person rewrote is left alone)
  *   bill canceled, deleted  the draft is deleted
  *   any change, sent        the invoice is never changed: when the bill now differs from what it was
  *                           drawn from (the `wms_bill` source keeps the client, period, total and
  *                           lines) it is flagged with the bill number and what changed, listed under
  *                           Connected apps and on Home, until a person marks it handled (after a
- *                           credit note or a new invoice)
+ *                           credit note or a new invoice); a bill renumbered with nothing else
+ *                           changed is flagged only when the memo printed on the invoice shows the
+ *                           old number
  * A bill on no invoice is left alone by a change. Sending a draft from WMS also checks the bill live,
  * on the send's own transaction with the bill row held (`holdWmsBillForSend`, `wmsSendBlock`), so a
  * change Ledger has not taken in yet still stops the send and a send uses one connection.
@@ -113,11 +117,13 @@ export type DraftResult =
   | { readonly kind: 'deferred'; readonly reason: string };
 
 /** What WMS said changed (`payload.changes` of the note), oldest first. */
-export type WmsBillChange = 'approved' | 'moved_to_draft' | 'recalculated' | 'canceled' | 'deleted';
+export type WmsBillChange =
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
 const CHANGE_WORDS: Readonly<Record<WmsBillChange, string>> = {
   approved: 'approved',
   moved_to_draft: 'moved back to Draft',
   recalculated: 'recalculated',
+  renumbered: 'renumbered',
   canceled: 'canceled',
   deleted: 'deleted',
 };
@@ -327,6 +333,31 @@ function memoFor(bill: WmsBill): string {
   return `Warehouse services ${period}${bill.billNumber ? `, WMS bill ${bill.billNumber}` : ''}.`;
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** "WMS bill <number>" as a whole number in a memo: "WMS bill 12" never matches "WMS bill 123". */
+const billRefIn = (billNumber: string) =>
+  new RegExp(`WMS bill ${escapeRegExp(billNumber)}(?![0-9A-Za-z])`, 'g');
+
+/** Whether a memo shows this bill number the way `memoFor` writes it. */
+const memoShows = (memo: string | null, billNumber: string | null): boolean =>
+  Boolean(memo && billNumber && billRefIn(billNumber).test(memo));
+
+/**
+ * The memo with "WMS bill <from>" read as "WMS bill <to>" (F-119: a bill renumbered in WMS). A memo
+ * that does not show the old number (a person rewrote it) is kept as it is.
+ */
+function renumberedMemo(memo: string | null, from: string | null, to: string | null): string | null {
+  if (!memo || !from || !to || from === to) return memo;
+  return memo.replace(billRefIn(from), () => `WMS bill ${to}`);
+}
+
+/** The number the bill had when the invoice was drawn, when WMS has renumbered it since; else null. */
+function renumberedFrom(drawn: DrawnBill, bill: WmsBill): string | null {
+  return drawn.billNumber && bill.billNumber && drawn.billNumber !== bill.billNumber
+    ? drawn.billNumber
+    : null;
+}
+
 /** One bill line as an invoice is drawn from it: what it is for and its amount in cents. */
 interface DrawnLine {
   readonly operationType: string;
@@ -516,6 +547,12 @@ function sentFlagText(live: LiveInvoice, state: WmsBillState, note: WmsChangeNot
   return `${now}${history} The invoice was not changed. Send a credit note or a new invoice for the difference, then mark this handled.`;
 }
 
+/** The sentence a sent invoice is flagged with when its bill was renumbered and nothing else changed. */
+function renumberFlagText(live: LiveInvoice, from: string, to: string): string {
+  const invoice = live.number ? `invoice ${live.number}` : 'this invoice';
+  return `WMS bill ${from} was renumbered ${to} in WMS after ${invoice} was sent, and the invoice still shows ${from}. The amounts did not change, so there is nothing to credit. Tell the customer the new number if they match payments to it, then mark this handled.`;
+}
+
 /** The sentence a draft waits with while its bill is not approved in WMS. */
 function waitingText(
   bill: WmsBill | null,
@@ -611,8 +648,15 @@ export const applyWmsBill = scoped(async function applyWmsBill(
       if (change === 'sent') return { kind: 'already', invoiceId: live.id } as const;
       // Only a real difference is flagged: a note for the state the invoice was drawn from (the
       // approval of a bill drafted from the picker and sent before the tick) asks for no credit.
-      if (bill && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn)))
-        return { kind: 'unchanged', invoiceId: live.id } as const;
+      if (bill && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
+        // A bill renumbered with nothing else changed asks for no credit: it is flagged only when the
+        // invoice the customer has shows the old number (in its memo).
+        const from = renumberedFrom(live.drawn, bill);
+        if (!from || !memoShows(await memoOf(tx, ctx, live.id), from))
+          return { kind: 'unchanged', invoiceId: live.id } as const;
+        await flagSent(tx, ctx, live.id, renumberFlagText(live, from, bill.billNumber!));
+        return { kind: 'flagged', invoiceId: live.id } as const;
+      }
       await flagSent(tx, ctx, live.id, sentFlagText(live, state, note, await currencyOf(tx, ctx, live.id)));
       return { kind: 'flagged', invoiceId: live.id } as const;
     }
@@ -652,8 +696,11 @@ export const applyWmsBill = scoped(async function applyWmsBill(
       // A note that brings nothing new changes nothing: a draft is redrawn only when the bill differs
       // from what it was drawn from. A draft that waited for its bill is let go.
       if (!(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
-        if (live.waiting) await releaseDraft(tx, ctx, live, bill, note);
-        return { kind: 'unchanged', invoiceId: live.id } as const;
+        const from = renumberedFrom(live.drawn, bill);
+        if (live.waiting || from) await releaseDraft(tx, ctx, live, bill, note, from);
+        return from
+          ? ({ kind: 'redrawn', invoiceId: live.id } as const)
+          : ({ kind: 'unchanged', invoiceId: live.id } as const);
       }
       const doc = await redrawDraft(tx, ctx, live, bill);
       await logActivity(tx, ctx, {
@@ -662,7 +709,13 @@ export const applyWmsBill = scoped(async function applyWmsBill(
         entityId: live.id,
         before: { totalCents: live.totalCents },
         after: { totalCents: doc.totalCents.toString() },
-        meta: { draft: true, source: 'wms', billNumber: bill.billNumber, changes: note.changes },
+        meta: {
+          draft: true,
+          source: 'wms',
+          billNumber: bill.billNumber,
+          changes: note.changes,
+          ...(renumberedFrom(live.drawn, bill) ? { renumberedFrom: live.drawn.billNumber } : {}),
+        },
       });
       return { kind: 'redrawn', invoiceId: live.id } as const;
     }
@@ -768,7 +821,7 @@ async function redrawDraft(tx: Transaction, ctx: DomainContext, live: LiveInvoic
     termsId: was.terms_id,
     dueDate: was.due_date,
     poNumber: was.po_number,
-    memo: was.memo,
+    memo: renumberedMemo(was.memo, live.drawn.billNumber, bill.billNumber),
     internalNote: was.internal_note,
     lines,
     discount: discountRow ? discountFromRef(discountRow.source_ref) : null,
@@ -784,25 +837,54 @@ async function redrawDraft(tx: Transaction, ctx: DomainContext, live: LiveInvoic
   return doc;
 }
 
-/** Lets a waiting draft go when its bill is approved again as it was drawn: no redraw, nothing else changes. */
+/**
+ * Lets a draft whose bill is approved as it was drawn go on: a waiting draft is let go, and a bill
+ * renumbered in WMS (`renumberedFrom`) gives the draft its new number, on its `wms_bill` source and
+ * in the memo where it still shows the old one. No redraw: nothing else changes.
+ */
 async function releaseDraft(
   tx: Transaction,
   ctx: DomainContext,
   live: LiveInvoice,
   bill: WmsBill,
   note: WmsChangeNote,
+  oldNumber: string | null,
 ): Promise<void> {
   await tx.execute(
     sql`update ledger.invoices set source_flag = null, source_flagged_at = null, source_flag_cleared_at = null, source_flag_cleared_by = null,
                version = version + 1, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`,
   );
+  if (oldNumber) {
+    const memo = renumberedMemo(await memoOf(tx, ctx, live.id), oldNumber, bill.billNumber);
+    await tx.execute(
+      sql`update ledger.invoices set memo = ${memo} where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`,
+    );
+    await tx.execute(
+      sql`update ledger.invoice_sources set meta = jsonb_set(meta, '{billNumber}', to_jsonb(${bill.billNumber}::text)), updated_at = now()
+           where org_id = ${ctx.orgId}::uuid and invoice_id = ${live.id}::uuid and source_type = 'wms_bill' and active`,
+    );
+  }
   await logActivity(tx, ctx, {
     verb: 'invoice.edited',
     entityType: 'invoice',
     entityId: live.id,
-    meta: { draft: true, source: 'wms', billNumber: bill.billNumber, changes: note.changes, released: true },
+    meta: {
+      draft: true,
+      source: 'wms',
+      billNumber: bill.billNumber,
+      changes: note.changes,
+      ...(live.waiting ? { released: true } : {}),
+      ...(oldNumber ? { renumberedFrom: oldNumber } : {}),
+    },
   });
+}
+
+async function memoOf(tx: Transaction, ctx: DomainContext, invoiceId: string): Promise<string | null> {
+  const result = await tx.execute<{ memo: string | null }>(
+    sql`select memo from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid`,
+  );
+  return result.rows[0]?.memo ?? null;
 }
 
 async function flagSent(tx: Transaction, ctx: DomainContext, invoiceId: string, text: string): Promise<void> {
@@ -941,6 +1023,9 @@ export const wmsSendBlock = scoped(async function wmsSendBlock(
     return `This draft is not sent. ${waitingText(state.bill, draft.drawn.billNumber, 'draft')}`;
   if (await differsFromInvoice(tx, ctx, invoiceId, state.bill, draft.drawn))
     return `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`;
+  const from = renumberedFrom(draft.drawn, state.bill);
+  if (from)
+    return `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`;
   return null;
 }, 1);
 
