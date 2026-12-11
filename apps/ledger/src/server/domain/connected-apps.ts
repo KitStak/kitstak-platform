@@ -50,6 +50,7 @@ const FLOWS: Readonly<
     name: 'KitStak WMS',
     flows: [
       'An approved warehouse bill sent to Ledger becomes an invoice draft, one line per charge.',
+      'When a bill changes in WMS, its draft is redrawn, held while the bill is back in Draft, or removed when the bill is canceled. An invoice already sent is never changed: it is listed here to credit or invoice the difference.',
       'A bill from a supplier can be matched to a warehouse purchase order, and Ledger warns when it asks for more than the warehouse received.',
       'The close checklist checks that every approved warehouse bill is on an invoice.',
     ],

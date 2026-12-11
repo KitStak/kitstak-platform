@@ -48,6 +48,23 @@ export async function orgLedgerAccess(
   );
 }
 
+/**
+ * The org's access level to KitStak WMS. Ledger takes warehouse bills in only with `full`: a WMS in
+ * view only or not in the plan waits (F-119). Allow all answers `full`. Throws when the read fails,
+ * so a caller can tell "not now" from "no".
+ */
+export async function orgWmsAccess(
+  org: { readonly id: string | null | undefined },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModuleAccess> {
+  if (entitlementsAllowAll(env)) return 'full';
+  if (!org.id) return 'locked';
+  const orgId = org.id;
+  return asSystem('entitlement check (core.entitlements)', () =>
+    getModuleAccess(entitlementsDb(), orgId, 'wms'),
+  );
+}
+
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 const ALL_OPEN: ModuleFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };

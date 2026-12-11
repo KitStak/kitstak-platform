@@ -54,6 +54,9 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'reminder.sent': 'Payment reminder sent',
   'invoice.reminders_on': 'Reminders switched on',
   'invoice.reminders_off': 'Reminders switched off',
+  'invoice.source_flagged': 'Changed in WMS after it was sent',
+  'invoice.source_waiting': 'Waiting for the WMS bill',
+  'invoice.source_handled': 'WMS change marked handled',
 };
 
 function when(at: string, timeZone: string): string {
@@ -190,6 +193,11 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
         }
         actions={back}
       >
+        {!sent && doc.sourceFlag ? (
+          <p className="mb-3 text-sm text-warning-text" role="status" data-testid="invoice-source-waiting">
+            {doc.sourceFlag} Until then it cannot be sent.
+          </p>
+        ) : null}
         {doc.recurringInvoiceId ? (
           <p className="mb-3 text-sm text-fg-secondary">
             Made by a{' '}
@@ -336,6 +344,12 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
               <Fact label="PO number" value={doc.poNumber} />
               {doc.creditForNumber ? <Fact label="Credit for" value={doc.creditForNumber} /> : null}
             </dl>
+            {/* Sent documents only: a draft returns above (the type of doc.status here has no 'draft'). */}
+            {doc.sourceFlag && doc.status !== 'void' ? (
+              <p className="mt-3 text-sm text-warning-text" role="status" data-testid="invoice-source-flag">
+                {doc.sourceFlag}
+              </p>
+            ) : null}
             {detail.monthClosed && doc.status !== 'void' ? (
               <p className="mt-3 text-sm text-fg-secondary">
                 This {word.toLowerCase()} is in a closed month. To change it, make a credit note instead.

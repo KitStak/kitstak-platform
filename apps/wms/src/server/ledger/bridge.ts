@@ -4,47 +4,29 @@
  * @kitstak/ledger-bridge on the WMS's own database handle (one shared Postgres).
  *
  * Sending leaves a `wms_bill_sent` note in Ledger; Ledger drafts the invoice from the bill on its
- * next tick or when someone opens its invoice list, with the bill's exact amounts. A bill that is
- * canceled leaves `wms_bill_changed`, so Ledger removes its draft or flags a sent invoice.
+ * next tick or when someone opens its invoice list, with the bill's exact amounts. Every later
+ * change to the bill (approved, moved back to Draft, recalculated, canceled, deleted) leaves
+ * `wms_bill_changed` from the change itself (`bill-changes.ts`), so Ledger redraws, holds or removes
+ * its draft, or flags a sent invoice.
  *
  * Degrades quietly: no ledger schema, Ledger not in this organization's plan, or a person with no
  * Ledger role all read as `available: false` and the bill shows no Ledger line. Notes never throw.
  */
-import { eq, inArray } from 'drizzle-orm';
 import {
   emitLedgerEvent,
   getInvoiceForSource,
-  ledgerAvailability,
   ledgerUrls,
-  type BridgeExecutor,
   type InvoiceForSource,
 } from '@kitstak/ledger-bridge';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { validationError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
-import { warehouseOrgId } from '@/server/auth/credentials';
-import { billingReports } from '@/server/db/schema';
 import { loadReport } from '@/server/repositories/billing-reports';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
-
-const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
+import { bridgeDb, ledgerOrg } from './bill-changes';
 
 export function ledgerUrl(): string {
   return resolveAppOrigin('ledger', process.env.NEXT_PUBLIC_LEDGER_URL, buildAppOriginOptions());
-}
-
-/** The organization when Ledger is installed and in its plan (the `ledger` entitlement), else null. Never throws. */
-async function ledgerOrg(db: AppDb): Promise<string | null> {
-  try {
-    if (!(await ledgerAvailability(bridgeDb(db))).available) return null;
-    const orgId = await warehouseOrgId(db);
-    if (entitlementsAllowAll()) return orgId;
-    return (await hasModule(db as unknown as EntitlementsDb, orgId, 'ledger')) ? orgId : null;
-  } catch {
-    return null;
-  }
 }
 
 export interface BillLedgerDto {
@@ -102,21 +84,4 @@ export async function sendBillToLedger(
         message: `Bill ${bill.billNumber} is on its way to Ledger. A draft invoice with the same amounts appears there in a minute.`,
       }
     : { sent: false, message: 'Ledger did not take the bill. Try again in a minute.' };
-}
-
-/** Tells Ledger these bills changed status (canceled or approved again). Never throws. */
-export async function noteBillsChanged(db: AppDb, ids: readonly string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const orgId = await ledgerOrg(db);
-  if (!orgId) return;
-  try {
-    const rows = await db
-      .select({ id: billingReports.id })
-      .from(billingReports)
-      .where(ids.length === 1 ? eq(billingReports.id, ids[0]!) : inArray(billingReports.id, [...ids]));
-    for (const row of rows)
-      await emitLedgerEvent(bridgeDb(db), { orgId, kind: 'wms_bill_changed', targetId: row.id });
-  } catch (error) {
-    console.error('[wms] ledger change note failed', error instanceof Error ? error.message : error);
-  }
 }
