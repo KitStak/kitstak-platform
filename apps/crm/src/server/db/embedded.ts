@@ -11,7 +11,9 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
@@ -59,7 +61,11 @@ async function resolveBinaries(): Promise<PgBinaries> {
       `Embedded Postgres is not supported on ${key}. Set DATABASE_URL to an external Postgres.`,
     );
   }
-  return (await import(specifier)) as PgBinaries;
+  // The binary package is an optional dependency of `embedded-postgres`, not of this app. pnpm links it
+  // only next to `embedded-postgres`, so resolve it from there rather than from this file.
+  const fromApp = createRequire(import.meta.url);
+  const fromEmbedded = createRequire(fromApp.resolve('embedded-postgres'));
+  return (await import(pathToFileURL(fromEmbedded.resolve(specifier)).href)) as PgBinaries;
 }
 
 interface RunResult {
