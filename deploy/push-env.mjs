@@ -75,6 +75,7 @@ import {
   plannedKeys,
   previewLeaks,
   previewNotice,
+  pushOrder,
   removalsFor,
 } from './env-targets.mjs';
 
@@ -459,17 +460,20 @@ for (const [project, vars] of Object.entries(PLANS)) {
   );
   // Remove what is there: every planned variable on its target, and every secret ever pushed from
   // preview and development whether or not this run plans it. Then add back only what is planned.
+  // pushOrder does preview and development first and production one key at a time, so a failure
+  // part way never leaves production without its database URL or sign in secret.
   const listed = Object.fromEntries(TARGETS.map((target) => [target, listKeys(project, cwd, target)]));
-  for (const [key, target] of removalsFor(vars, listed)) remove(project, cwd, key, target);
-  for (const { key, target, value, sensitive } of planned) {
+  for (const { key, target, value } of planned)
     // A null value, or a target this variable is not meant for, stays removed.
-    if (value === null) {
-      process.stdout.write(`  ${key} -> ${target} (not set)\n`);
+    if (value === null) process.stdout.write(`  ${key} -> ${target} (not set)\n`);
+  for (const step of pushOrder(removalsFor(vars, listed), planned)) {
+    if (step.op === 'rm') {
+      remove(project, cwd, step.key, step.target);
       continue;
     }
-    const flags = sensitive ? ['--sensitive'] : [];
-    vercel(['env', 'add', key, target, ...flags, ...scope], { cwd, input: value });
-    process.stdout.write(`  ${key} -> ${target}${sensitive ? ' (sensitive)' : ''}\n`);
+    const flags = step.sensitive ? ['--sensitive'] : [];
+    vercel(['env', 'add', step.key, step.target, ...flags, ...scope], { cwd, input: step.value });
+    process.stdout.write(`  ${step.key} -> ${step.target}${step.sensitive ? ' (sensitive)' : ''}\n`);
   }
 }
 

@@ -146,7 +146,9 @@ health token, not a preview value.
 
 On every run the script first lists each project's variables per target (`vercel env ls`). It removes every
 listed planned variable, and every listed secret it has ever pushed or an app reads (`SECRET_KEYS` in
-`deploy/env-targets.mjs`) from preview and development, then adds back only the planned values. It runs
+`deploy/env-targets.mjs`) from preview and development, then adds back only the planned values. Preview and
+development go first; production goes last, one key at a time, each removed and added back before the next
+(`pushOrder`), so a run that stops part way leaves production missing at most one key. It runs
 `vercel env rm` only for a listed variable, so any failed removal stops the run. At the end it lists preview and
 development on every project again and fails, naming keys only, on any key it did not plan and on any `POSTGRES_*`
 or `SUPABASE_*` key. A planned key missing from that listing is only noted: check `vercel env ls` by hand. The Supabase integration for Vercel and team Shared Environment Variables add those

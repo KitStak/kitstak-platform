@@ -149,6 +149,31 @@ export function removalsFor(vars, listedByTarget) {
   return pairs;
 }
 
+/**
+ * The order of one project's `vercel env` calls, so a run that stops part way can never leave
+ * production without its settings. Preview and development go first, all removals then all adds:
+ * a failure there has not touched production yet. Production goes last, one key at a time, each
+ * removed and added back before the next is touched, so a failure loses at most that one key, as
+ * the script did before F-118. `removals` comes from `removalsFor`; `planned` is the `{ key,
+ * target, value, sensitive }` list from `planTargets`, where a null value means "leave removed".
+ * Returns `{ op: 'rm' | 'add', key, target, ... }` steps; an add carries `value` and `sensitive`.
+ */
+export function pushOrder(removals, planned) {
+  const steps = [];
+  for (const target of PREVIEW_TARGETS) {
+    for (const [key, t] of removals) if (t === target) steps.push({ op: 'rm', key, target });
+    for (const p of planned) if (p.target === target && p.value !== null) steps.push({ op: 'add', ...p });
+  }
+  const prodRemovals = new Set(removals.filter(([, t]) => t === 'production').map(([key]) => key));
+  for (const p of planned) {
+    if (p.target !== 'production') continue;
+    if (prodRemovals.delete(p.key)) steps.push({ op: 'rm', key: p.key, target: 'production' });
+    if (p.value !== null) steps.push({ op: 'add', ...p });
+  }
+  for (const key of prodRemovals) steps.push({ op: 'rm', key, target: 'production' });
+  return steps;
+}
+
 /** The keys one project's plan sets on one target this run. */
 export function plannedKeys(vars, target, secrets, standIns = {}) {
   const keys = new Set();

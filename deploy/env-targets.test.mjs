@@ -18,6 +18,7 @@ import {
   planTargets,
   previewLeaks,
   previewNotice,
+  pushOrder,
   standInsUsed,
 } from './env-targets.mjs';
 
@@ -392,6 +393,84 @@ describe('removalsFor', () => {
 
   it('removes nothing that is not listed', () => {
     assert.deepEqual(removalsFor(vars, { production: [], preview: [], development: [] }), []);
+  });
+});
+
+describe('pushOrder', () => {
+  const vars = [
+    ['DATABASE_URL', PROD_DB, SECRET],
+    ['BETTER_AUTH_URL', 'https://crm.example.com', PUBLIC],
+    ['EMAIL_FROM', 'mail@example.com', PRODUCTION],
+    ['KITSTAK_PREVIEW_ORGS', null, PUBLIC],
+  ];
+  const planned = vars.flatMap((entry) =>
+    planTargets(entry, PREVIEW, {}).map((t) => ({ key: entry[0], ...t })),
+  );
+  const removals = [
+    ['DATABASE_URL', 'production'],
+    ['BETTER_AUTH_URL', 'production'],
+    ['EMAIL_FROM', 'production'],
+    ['KITSTAK_PREVIEW_ORGS', 'production'],
+    ['DATABASE_URL', 'preview'],
+    ['WEBHOOK_KDF_SECRET', 'preview'],
+    ['CRON_SECRET', 'development'],
+  ];
+  const steps = pushOrder(removals, planned);
+  const names = steps.map((s) => `${s.op} ${s.key} ${s.target}`);
+
+  it('touches production only after every preview and development step', () => {
+    const firstProduction = steps.findIndex((s) => s.target === 'production');
+    assert.ok(firstProduction > 0);
+    assert.ok(steps.slice(firstProduction).every((s) => s.target === 'production'));
+  });
+
+  it('adds each production key back right after removing it', () => {
+    assert.deepEqual(
+      names.filter((n) => n.endsWith(' production')),
+      [
+        'rm DATABASE_URL production',
+        'add DATABASE_URL production',
+        'rm BETTER_AUTH_URL production',
+        'add BETTER_AUTH_URL production',
+        'rm EMAIL_FROM production',
+        'add EMAIL_FROM production',
+        'rm KITSTAK_PREVIEW_ORGS production',
+      ],
+    );
+  });
+
+  it('removes and adds preview and development as planned, values and sensitivity kept', () => {
+    assert.deepEqual(
+      names.filter((n) => !n.endsWith(' production')),
+      [
+        'rm DATABASE_URL preview',
+        'rm WEBHOOK_KDF_SECRET preview',
+        'add DATABASE_URL preview',
+        'add BETTER_AUTH_URL preview',
+        'rm CRON_SECRET development',
+        'add BETTER_AUTH_URL development',
+      ],
+    );
+    const previewDb = steps.find((s) => s.op === 'add' && s.key === 'DATABASE_URL' && s.target === 'preview');
+    assert.equal(previewDb.value, PREVIEW.PREVIEW_DATABASE_URL);
+    assert.equal(previewDb.sensitive, true);
+  });
+
+  it('a failure at any step leaves production missing at most one key', () => {
+    const prodKeys = new Set(['DATABASE_URL', 'BETTER_AUTH_URL', 'EMAIL_FROM']);
+    for (let fail = 0; fail < steps.length; fail++) {
+      const held = new Set(prodKeys);
+      for (const step of steps.slice(0, fail))
+        if (step.target === 'production') step.op === 'rm' ? held.delete(step.key) : held.add(step.key);
+      const missing = [...prodKeys].filter((key) => !held.has(key));
+      assert.ok(missing.length <= 1, `failing at step ${fail} loses ${missing.join(', ')}`);
+    }
+  });
+
+  it('still removes a listed production key the plan sets to nothing', () => {
+    assert.deepEqual(pushOrder([['OLD_FLAG', 'production']], []), [
+      { op: 'rm', key: 'OLD_FLAG', target: 'production' },
+    ]);
   });
 });
 
