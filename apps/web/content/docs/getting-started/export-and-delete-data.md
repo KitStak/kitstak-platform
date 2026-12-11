@@ -1,11 +1,11 @@
 ---
 title: Export and delete your data
-description: Your organization owns its data. Learn how to export it, what stays when a plan ends, how to remove people, and how to ask for deletion.
+description: Your organization owns its data. Learn how to export it, what stays when a plan ends, how to remove people, and how to close your organization.
 section: Security
 order: 20
 ---
 
-Your organization keeps all rights to the content it stores in KitStak. Nothing is deleted when a free trial ends, a payment is late, a plan is paused or a plan is canceled. You can export your data at any time, even when your apps are view only, and an owner can ask KitStak to delete the account.
+Your organization keeps all rights to the content it stores in KitStak. Nothing is deleted when a free trial ends, a payment is late, a plan is paused or a plan is canceled. You can export your data at any time, even when your apps are view only, and an owner can ask KitStak to close the organization.
 
 ## What stays when you stop paying
 
@@ -39,13 +39,23 @@ When (UTC),Kind,Who,What happened
 
 A person can also leave by themselves with **Leave organization** in **Danger zone**. See [Organizations](/docs/getting-started/organizations).
 
-## Delete your organization
+## Close your organization
 
-No one can delete an organization from inside KitStak, owners included, because it removes the data of every app at once. Organization owners can ask KitStak to close the whole account. A try from inside the apps is refused with **To close this organization, contact KitStak support. Your data is kept until then.**
+No one can delete an organization from inside KitStak, owners included, because it removes the data of every app at once. A try from inside the apps is refused with **To close this organization, contact KitStak support. Your data is kept until then.** An owner can ask KitStak to close it instead.
 
 1. Export anything you want to keep first.
-2. Cancel your plan. See [Cancel or pause your plan](/docs/getting-started/cancel-or-pause).
-3. Ask to close the organization through the [contact page](/contact). Write from the owner's email and name the organization.
+2. Cancel your plan. See [Cancel or pause your plan](/docs/getting-started/cancel-or-pause). Your apps stay on until the end of the period you paid for.
+3. Write to us through the [contact page](/contact) from the owner's email and name the organization.
+
+What KitStak support does:
+
+- Checks that the request comes from an owner of the organization. We do not act on a request from anyone else.
+- Waits until your plan has ended, so nothing is charged again and you keep the time you paid for.
+- Turns off every app for the organization. Nobody in it can open the apps, and invoice links, estimate links and kiosks you set up stop working.
+- Keeps your data. Closing does not delete anything, and an owner can ask us to turn the apps back on.
+- Writes back to tell you it is done.
+
+Deleting the data is a separate request. Ask for it in the same message if you want it. KitStak does not delete it yet: the rules for what must be kept by law are not final. Until they are, the data of a closed organization is kept and nobody can open it. We keep your request on file and answer it when the rules are final.
 
 ## Your personal data
 
