@@ -683,7 +683,9 @@ async function writeFromBill(
       if (change === 'sent') return { kind: 'already', invoiceId: live.id } as const;
       // Only a real difference is flagged: a note for the state the invoice was drawn from (the
       // approval of a bill drafted from the picker and sent before the tick) asks for no credit.
-      if (bill && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
+      // A bill exported to accounting is always flagged, amounts unchanged or not: the customer
+      // may be billed twice (F-125, OR-75).
+      if (bill && !bill.exported && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
         // A bill renumbered with nothing else changed asks for no credit: it is flagged only when the
         // invoice the customer has shows the old number (in its memo).
         const from = renumberedFrom(live.drawn, bill);
