@@ -503,8 +503,9 @@ review (OR-45).
 - Outbound webhooks: held while the app is not full, up to 30 days, then dropped with a line on the webhook's log.
   A cron drives the CRM worker so retries do not wait on other orgs (SL-3).
 - Public read links (invoice, estimate): on in view only, off when locked (today).
-- A customer's answer to a document already sent (estimate accept or decline): recorded in view only, because it is
-  the customer's act, not the org's, and the org is told.
+- A customer's answer to a document already sent (estimate accept or decline) and a submission to a public form the
+  org published (CRM and Projects forms): recorded in view only, because it is an outside person's act, not the org's,
+  and dropping it loses their input. The org is told. Locked stops both, with a plain message to the person.
 - Devices and agency links (Crew kiosk): off below full, with a plain message on the device (SL-4). Pulse manual
   punches reopen when Crew is not full (OR-09).
 
