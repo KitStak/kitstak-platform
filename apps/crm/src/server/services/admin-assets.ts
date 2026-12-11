@@ -1,10 +1,20 @@
 /**
- * Small public-to-members image assets (profile photos, organization logos). Stored in the
- * object store under `assets/<uuid>.<ext>`; the id is server-generated, so user input never
- * reaches storage. Content is verified by magic bytes, not by the declared MIME type.
+ * Small image assets (profile photos, organization logos). Stored in the object store under
+ * `assets/<uuid>.<ext>`; the id is server-generated, so user input never reaches storage.
+ * Content is verified by magic bytes, not by the declared MIME type.
+ *
+ * Who may see one is recorded at upload (`crm.assets`, fix list F-111), never read from where
+ * the link is used (a person can point their own photo at any link):
+ *  - uploaded inside an organization (a logo): the members of that organization,
+ *  - uploaded outside one (a profile photo, shown in every organization of its owner): the
+ *    uploader and everyone who shares an organization with them.
+ * Anyone else gets the same "not found" as for a missing asset, so ids reveal nothing.
  */
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import type { Executor } from '@/server/db';
+import { assets } from '@/server/db/schema';
 import { BadRequestError, NotFoundError, PayloadTooLargeError } from '@/server/http/errors';
 import { objectStore } from '@/server/storage';
 import type { UploadedAssetDto } from './admin-contracts';
@@ -36,7 +46,17 @@ export function detectImage(bytes: Uint8Array): Ext | null {
   return null;
 }
 
-export async function saveImageAsset(file: File): Promise<UploadedAssetDto> {
+/** The uploader, and the organization the upload belongs to (null for a profile photo). */
+export interface AssetOwner {
+  readonly userId: string;
+  readonly orgId: string | null;
+}
+
+export async function saveImageAsset(
+  file: File,
+  owner: AssetOwner,
+  executor: Executor,
+): Promise<UploadedAssetDto> {
   if (file.size === 0) throw new BadRequestError('The file is empty');
   if (file.size > ASSET_MAX_BYTES) throw new PayloadTooLargeError(ASSET_MAX_BYTES);
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -44,11 +64,43 @@ export async function saveImageAsset(file: File): Promise<UploadedAssetDto> {
   if (!ext) throw new BadRequestError('Upload a PNG, JPG, GIF or WebP image');
   const id = `${randomUUID()}.${ext}`;
   await objectStore().put(`assets/${id}`, bytes, TYPES[ext].mime);
+  await executor.insert(assets).values({ id, orgId: owner.orgId, uploadedBy: owner.userId });
   return { url: `/api/v1/assets/${id}`, mime: TYPES[ext].mime, size: bytes.byteLength };
 }
 
-export async function readImageAsset(id: string): Promise<{ body: Uint8Array; mime: string }> {
+/** Whether `viewerId` may see asset `id` (rules at the top of this file). */
+export async function canViewAsset(executor: Executor, id: string, viewerId: string): Promise<boolean> {
+  const result = await executor.execute(sql`
+    select 1
+      from crm.assets a
+     where a.id = ${id}
+       and (
+         (a.org_id is not null and exists (
+           select 1 from core.member m where m.organization_id = a.org_id and m.user_id = ${viewerId}::uuid
+         ))
+         or (a.org_id is null and a.uploaded_by is not null and (
+           a.uploaded_by = ${viewerId}::uuid
+           or exists (
+             select 1
+               from core.member mine
+               join core.member theirs on theirs.organization_id = mine.organization_id
+              where mine.user_id = ${viewerId}::uuid and theirs.user_id = a.uploaded_by
+           )
+         ))
+       )
+     limit 1
+  `);
+  return result.rows.length > 0;
+}
+
+/** The bytes of asset `id` for `viewerId`; "not found" alike when it is missing or not theirs. */
+export async function readImageAsset(
+  id: string,
+  viewerId: string,
+  executor: Executor,
+): Promise<{ body: Uint8Array; mime: string }> {
   if (!ASSET_ID_RE.test(id)) throw new NotFoundError('Asset');
+  if (!(await canViewAsset(executor, id, viewerId))) throw new NotFoundError('Asset');
   const ext = id.slice(id.lastIndexOf('.') + 1) as Ext;
   const body = await objectStore().get(`assets/${id}`);
   if (!body) throw new NotFoundError('Asset');
