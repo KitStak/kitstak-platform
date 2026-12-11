@@ -20,8 +20,8 @@ decisions this needs and what they mean for T-19, T-07, T-26 and T-05.
 - Gap ids: `AF-n` are findings in `CURRENT_STATE.md`. `SL-n` are new gaps found here (section 3.8). "T-16 G-n" and
   "T-17 G-n" are the gap lists of `CAPABILITY_REGISTRY.md` and of the T-17 integration matrix
   (`docs/architecture/INTEGRATION_MATRIX.md` on branch `mike/t17-integration-matrix`), which use the same letters.
-- Decision ids are `LC-n` (section 5). Each is marked for owner review as `OR-?`; contract and pricing questions are
-  owner actions `OA-?`. The coordinator gives them numbers in `OWNER_REVIEW.md`.
+- Decision ids are `LC-n` (section 5). LC-1 to LC-9 are OR-40 to OR-48; contract and pricing questions are
+  owner actions OA-09 to OA-14 (section 5.2), listed in `OWNER_REVIEW.md`.
 - In production every app is open today (`ENTITLEMENTS_DEV_ALLOW_ALL=1`, AF-01, `deploy/push-env.mjs:43`), so none of
   the access rules below are in force there yet. They are in force in any environment without that flag.
 
@@ -90,7 +90,7 @@ and leaves LIFE-05 open (section 3.6).
 
 **Target levels.** The three levels stay. The target adds one org level fact and one app level state:
 
-- **Retention end** (owner policy, OA-? in section 5.2): the date until which a removed app's data is kept in view only.
+- **Retention end** (owner policy, OA-09 in section 5.2): the date until which a removed app's data is kept in view only.
 - **Archived** (target only), a state of its own after the retention end: members cannot open the app; KitStak staff
   can read it; the org owner can still ask for the full export; re-adding the app restores it at full. It is not
   locked: locked means staff action or never bought. Data is not deleted (LIFE-06). Deletion happens only on a
@@ -233,7 +233,7 @@ day 7, so nothing else happens at that moment; apps simply start refusing writes
 locked (`read.ts:197`), while the Portal phase for the same case is `unpaid`, which is view only (`plan-state.ts:258`).
 The two layers disagree (SL-10); the target answer is view only, matching the phase and P14. The grace length is set
 twice: `GRACE_DAYS` (`read.ts:30`) and `CATALOG.graceDays` (`catalog.ts:74`, `:92`); a change must move both, or one
-must read the other. Target: the same behavior, with the length confirmed by the owner (OA-?).
+must read the other. Target: the same behavior, with the length confirmed by the owner (OA-11).
 
 ### 3.4 Staff revoke to locked (TR-16)
 
@@ -266,7 +266,7 @@ Target (LC-4): held deliveries younger than 30 days are processed; each flow bac
 | LIFE-02 disable new operations | Writes refused by every plan gate; some jobs and devices still write (3.7, SL-1, SL-2, SL-4)                                                | Every write path, job, device and outbound call checks full access                                           | SL-1 to SL-4 |
 | LIFE-03 preserve history       | Records and links kept; siblings hide them (AF-18)                                                                                          | Siblings show them read only (CR-4); links keep pointing at the records                                      | AF-18        |
 | LIFE-04 offer an export        | Per screen exports work in view only; only Ledger has one full export (`everything.zip/route.ts:6-13`). The removal flow does not offer one | Each app has "Export everything"; the remove and cancel screens and the confirmation email link to it (LC-6) | SL-7         |
-| LIFE-05 contractual retention  | None. View only has no end; there is no retention date anywhere in `core.entitlements`                                                      | A retention end per removed app, set from the owner's policy (OA-?), shown on the billing screen             | SL-7         |
+| LIFE-05 contractual retention  | None. View only has no end; there is no retention date anywhere in `core.entitlements`                                                      | A retention end per removed app, set from the owner's policy (OA-09), shown on the billing screen            | SL-7         |
 | LIFE-06 never auto delete      | Met for plan changes (rows never deleted). Two paths delete outside the plan: CRM trash on list (SL-5) and org delete (SL-6)                | No deletion by any lifecycle step; deletion only on a written customer request run by staff (LC-5, LC-9)     | SL-5, SL-6   |
 
 ### 3.7 Scheduled jobs by access level
@@ -448,7 +448,7 @@ ownership decisions; never lose a money or time record; change nothing a custome
 
 **Recommended: option 3.** It covers the 7 day grace and a quick card fix without loss, and bounds the queue. Events a
 removed publisher already wrote are still delivered to full consumers. Decided 2026-12-10 under autonomous execution,
-pending owner review (OR-?).
+pending owner review (OR-40).
 
 **LC-2: background jobs and access level.**
 
@@ -459,12 +459,12 @@ pending owner review (OR-?).
 
 **Recommended: option 2,** through one helper in `@kitstak/entitlements` that every cron fan out uses (T-05). Reads
 started by a person never start a write job (SL-1). Decided 2026-12-10 under autonomous execution, pending owner review
-(OR-?).
+(OR-41).
 
 **LC-3: grace behavior.** Keep the computed grace: full access for `graceDays` after the first failure, then view only,
 with no event at the boundary (`read.ts:196-198`). Options were an event at day 7, or locking at day 7. An event adds a
-moving part for no new effect; locking breaks P14 ("never a wall"). The length is an owner question (OA-? below).
-Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+moving part for no new effect; locking breaks P14 ("never a wall"). The length is an owner question (OA-11 below).
+Decided 2026-12-10 under autonomous execution, pending owner review (OR-42).
 
 **LC-4: re-adding an app.**
 
@@ -477,7 +477,7 @@ Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 **Recommended: option 2.** Configuration and links are kept, so the app starts where it stopped. Backfill windows: Crew
 hours 119 days (today), the rest the next pull. Ledger program periods are never cut to one period: every period missed
 while Ledger was off is drafted for review, never sent, and listed on Connected apps. Decided 2026-12-10 under autonomous
-execution, pending owner review (OR-?).
+execution, pending owner review (OR-43).
 
 **LC-5: what happens after the retention end.**
 
@@ -487,16 +487,16 @@ execution, pending owner review (OR-?).
 | 2      | Delete at the retention end                                                                                                                     | Medium | Breaks LIFE-06                     |
 | 3      | Archive: its own state, read only to staff and restorable; full export on the owner's request; deletion only on a written request, run by staff | Medium | Low; meets LIFE-05 and LIFE-06     |
 
-**Recommended: option 3.** Until the owner sets a retention period (OA-?), option 1 stays in force, so nothing changes
+**Recommended: option 3.** Until the owner sets a retention period (OA-09), option 1 stays in force, so nothing changes
 for customers. Archived is not locked: it can be restored by re-adding the app. Deletion on request follows the
 production rule in `CLAUDE.md`: a reviewed SQL file run by a person.
-Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+Decided 2026-12-10 under autonomous execution, pending owner review (OR-44).
 
 **LC-6: the export on removal.** Each app gets one "Export everything" (a ZIP of CSV per list plus its files, as Ledger
 has today), open at full, view only and archived, to owners and admins with the export right. The remove screen, the
 cancel screen and the confirmation email link to it. Options were per screen exports only (today), or one Portal export
 that reads every app's tables (breaks schema ownership). Decided 2026-12-10 under autonomous execution, pending owner
-review (OR-?).
+review (OR-45).
 
 **LC-7: outbound calls, public links and devices below full.**
 
@@ -510,12 +510,12 @@ review (OR-?).
 
 Options were "everything public stops at view only" (loses customer answers and breaks invoice links already sent) or
 "everything keeps working" (breaks LIFE-02). Decided 2026-12-10 under autonomous execution, pending owner review
-(OR-?).
+(OR-46).
 
 **LC-8: a removed app is view only, never locked by a lifecycle step.** Locked stays for staff action and for apps
 never bought. The rule covers the retention period; after it the app moves to archived (LC-5), which is a state of
 its own, not locked. This is today's behavior (`sync.ts:402-425`) and CR-4's premise. Decided 2026-12-10 under autonomous
-execution, pending owner review (OR-?).
+execution, pending owner review (OR-47).
 
 **LC-9: organization deletion.** Now: F-120 refuses customer org deletion in every app, with a message to contact
 support (SL-6). Target: a self-service close is a soft delete. The org is closed to members at once, the owner gets the
@@ -523,20 +523,20 @@ full export (LC-6), and a 30 day restore window starts; after it, staff run the 
 LC-5. LIFE-06 forbids deletion caused by a subscription ending. It does not forbid the owner's own decision to close,
 carried out after a waiting period in which it can be undone. Options were to keep the paid plan guard only (SL-6), or
 to close only through a written request to staff (safe but no self service). Decided 2026-12-10 by the coordinator
-under autonomous execution, owner delegated, pending owner review (OR-?).
+under autonomous execution, owner delegated, pending owner review (OR-48).
 
 ### 5.2 Owner actions
 
 These are contract or pricing policy. Each has a recommendation; none is decided here.
 
-| Id   | Question                                                                                                        | Recommendation                                                                                                                                                                                                                                          |
-| ---- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OA-? | Contractual retention: how long a removed app or ended plan keeps its data, and the purge age for archived data | 12 months of view only at no charge after removal or plan end, then archived (LC-5). Until set, view only with no end, as today. Keeping archived data forever may conflict with privacy storage limit rules; the owner picks a purge age (legal check) |
-| OA-? | Is view only free and unlimited during retention                                                                | Free during retention; no separate view only price                                                                                                                                                                                                      |
-| OA-? | Grace length after a failed payment                                                                             | Keep 7 days (`SPEC.md` P13). A change must move both `GRACE_DAYS` (`read.ts:30`) and `CATALOG.graceDays` (`catalog.ts:74`, `:92`)                                                                                                                       |
-| OA-? | Deletion on request: who may ask, how fast, what must be kept by law                                            | The org owner in writing; full export first; done within 30 days; keep records the law requires (legal check needed, unverified which laws)                                                                                                             |
-| OA-? | Re-adding an app inside retention                                                                               | A normal purchase with no restore fee                                                                                                                                                                                                                   |
-| OA-? | Terms of service wording for all of the above                                                                   | Add a data retention and deletion section that matches the chosen policy; show the retention end on the billing screen                                                                                                                                  |
+| Id    | Question                                                                                                        | Recommendation                                                                                                                                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OA-09 | Contractual retention: how long a removed app or ended plan keeps its data, and the purge age for archived data | 12 months of view only at no charge after removal or plan end, then archived (LC-5). Until set, view only with no end, as today. Keeping archived data forever may conflict with privacy storage limit rules; the owner picks a purge age (legal check) |
+| OA-10 | Is view only free and unlimited during retention                                                                | Free during retention; no separate view only price                                                                                                                                                                                                      |
+| OA-11 | Grace length after a failed payment                                                                             | Keep 7 days (`SPEC.md` P13). A change must move both `GRACE_DAYS` (`read.ts:30`) and `CATALOG.graceDays` (`catalog.ts:74`, `:92`)                                                                                                                       |
+| OA-12 | Deletion on request: who may ask, how fast, what must be kept by law                                            | The org owner in writing; full export first; done within 30 days; keep records the law requires (legal check needed, unverified which laws)                                                                                                             |
+| OA-13 | Re-adding an app inside retention                                                                               | A normal purchase with no restore fee                                                                                                                                                                                                                   |
+| OA-14 | Terms of service wording for all of the above                                                                   | Add a data retention and deletion section that matches the chosen policy; show the retention end on the billing screen                                                                                                                                  |
 
 ## 6. Consequences for later tasks
 
