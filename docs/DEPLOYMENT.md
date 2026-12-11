@@ -235,8 +235,9 @@ Production status (checked 2026-11-25): all three migrations are already applied
 database applies the billing files first, then the link graph. Never edit an applied migration: add a new one.
 
 Preview builds never migrate: every `db:migrate` script exits early when `VERCEL_ENV=preview`. Previews get no
-production database (see "Preview deployments"); a separate preview database is migrated by hand. Only production
-deploys apply migrations.
+production database only once the steps after the first run in "Preview deployments" are done (the script run,
+the production secrets rotated, old previews redeployed or deleted); until then a preview may still reach
+production. A separate preview database is migrated by hand. Only production deploys apply migrations.
 
 ### Pulse program tracker (0016)
 
