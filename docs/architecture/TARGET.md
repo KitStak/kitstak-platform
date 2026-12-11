@@ -210,16 +210,20 @@ Apps add their own fields as extensions of the core record, never as copies.
 
 ### DOM: domain ownership and single writer (B 2, B 15 step 04)
 
-| Id     | Requirement                                                                                     |
-| ------ | ----------------------------------------------------------------------------------------------- |
-| DOM-01 | WMS owns inventory, receipts, allocations, movements, shipments                                 |
-| DOM-02 | CRM owns opportunities, customer interactions, quotes, relationships                            |
-| DOM-03 | Projects owns projects, work orders, BOMs, production requirements                              |
-| DOM-04 | Pulse owns metrics, analytical models, dashboards, operational insights                         |
-| DOM-05 | Crew owns timekeeping, scheduling, attendance, workforce records                                |
-| DOM-06 | Ledger owns invoices, financial transactions, accounts, journal entries                         |
-| DOM-07 | Single writer: an app never writes records another domain owns; it reads them or asks the owner |
-| DOM-08 | Progressive enrichment: adding an app needs no import, export, sync of copies or new ids (B 3)  |
+DOM-01 to DOM-06 follow the owner's decision of 2026-12-11 (ADR-025), which replaced the brief's wording; the
+brief's version is in [`BRIEF.md`](BRIEF.md). Core owns organizations, customers, vendors, products, facilities, user
+identities and shared employee identities (ME).
+
+| Id     | Requirement                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| DOM-01 | WMS owns executable operational work orders, production execution jobs, inventory, receiving, fulfillment and shipping |
+| DOM-02 | CRM owns leads, opportunities, commercial quotes and sales activity                                                    |
+| DOM-03 | Projects owns projects, programs, planning and operational requirements                                                |
+| DOM-04 | Pulse owns performance analytics, operational reporting and derived analytical metrics                                 |
+| DOM-05 | Crew owns workforce scheduling, attendance and timekeeping                                                             |
+| DOM-06 | Ledger owns financial estimates, accounting transactions, invoices, payments and financial records                     |
+| DOM-07 | Single writer: an app never writes records another domain owns; it reads them or asks the owner                        |
+| DOM-08 | Progressive enrichment: adding an app needs no import, export, sync of copies or new ids (B 3)                         |
 
 ### CAP: capability registry and application manifests (B 4, B 5, B 16 phase 3)
 
@@ -341,6 +345,10 @@ For each of the 64 configurations, a permanent CI gate checks:
 Where the brief's recommended ownership differs from what is built. Each needs an owner decision (B-07 in
 [`BLOCKERS.md`](BLOCKERS.md)) before the related design task starts. The audit evidence is in
 [`CURRENT_STATE.md`](CURRENT_STATE.md).
+
+Owner decision of 2026-12-11 (ADR-025): RC-01 and RC-03 to RC-06 are decided as ADR-011 proposed them, with the
+owner's split of quotes (CRM) and estimates (Ledger) in RC-06. RC-02 is decided for time (Crew is the only writer of
+worked time) and open for Pulse jobs (OR-90).
 
 | Id    | Brief says                                                                               | Built today                                                                                                                                       |
 | ----- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

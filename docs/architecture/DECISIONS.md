@@ -133,9 +133,9 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 
 ## ADR-011: Data ownership: incremental move to Core master data
 
-- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-08 to OR-13). Chosen under autonomous
-  execution; RC-01 and RC-02 deviate from the brief (DOM-03, DOM-04, DOM-05) and are provisional until the owner
-  confirms them
+- **Date:** 2026-12-10 · **Status:** replaced by ADR-025 (owner decision of 2026-12-11). ADR-025 confirms RC-01 and
+  RC-03 to RC-06 as written here and leaves the Pulse jobs part of RC-02 open (OR-90). Chosen under autonomous
+  execution; RC-01 and RC-02 deviated from the brief (DOM-03, DOM-04, DOM-05)
 - **Context:** T-15 mapped every shared entity to its owner today and its target owner
   ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)). The brief puts master data in Core with one id and app extensions (ME,
   DOM-08) and gives each domain one writer (DOM-01 to DOM-08). The code differs in six places, the brief's
@@ -332,3 +332,60 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** Alerts on 5xx rates and failed crons come from the log service. Signing up for the service and the
   Supabase drain add-on (about $60 a month per drain) are owner purchases. The logger package and health routes are
   repository work under GL-6.
+
+## ADR-025: Domain and entity ownership (owner, B-07)
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner), except the Pulse jobs question (OR-90), which stays open under
+  B-07. Replaces ADR-011
+- **Context:** ADR-011 proposed one owner per entity for the six places where the brief and the code differ (RC-01 to
+  RC-06, OR-08 to OR-13). The owner decided the ownership on 2026-12-11 ([`OWNER_REVIEW.md`](OWNER_REVIEW.md), Owner
+  answers, B-07).
+- **Decision:**
+  - Core owns organizations, customers, vendors, products, facilities, user identities and shared employee identities.
+  - CRM owns leads, opportunities, commercial quotes and sales activity.
+  - Projects owns projects, programs, planning and operational requirements.
+  - WMS owns executable operational work orders, production execution jobs, inventory, receiving, fulfillment and
+    shipping.
+  - Crew owns workforce scheduling, attendance and timekeeping.
+  - Pulse owns performance analytics, operational reporting and derived analytical metrics.
+  - Ledger owns financial estimates, accounting transactions, invoices, payments and financial records.
+  - Every entity has one authoritative owner. Other apps reference canonical ids and never keep their own
+    authoritative copy. App-specific extensions of an entity stay in that app's domain.
+  - Core is available in all 64 configurations, Portal only included. Each of the six apps works on its own and
+    integrates progressively as others are turned on.
+  - A won CRM deal creates no executable WMS order unless an authorized, configured workflow requires it and every
+    operational prerequisite is met (ADR-020).
+  - Database: the shared PostgreSQL database stays, with isolated production and preview environments, a schema per
+    domain, canonical ids and enforced tenant isolation. Existing WMS tenant schemas are not restructured without a
+    separate migration proposal, impact assessment and owner approval.
+- **Reconciliation with ADR-011:**
+  - RC-01 (OR-08) confirmed: WMS owns work orders and executes; Projects plans and asks WMS through a bridge. Kit
+    recipes stay with WMS as the executable bill of materials (OR-91).
+  - RC-02 (OR-09): Crew as the single writer of worked time is confirmed. Pulse keeping jobs conflicts with "WMS owns
+    production execution jobs" and is open (OR-90). Pulse's own punch entry while Crew is off is kept as the
+    standalone fallback (OR-92).
+  - RC-03 (OR-10) confirmed for the entities the owner named, in the ADR-011 order: customers, vendors, products,
+    facilities, people (shared employee identity in Core, Crew's workforce record as its extension, OR-93). Contacts,
+    addresses, units, services, departments and documents stay where they are until decided one by one (OR-94).
+  - RC-04 (OR-11) confirmed: no `platform` schema; domain schemas in one database.
+  - RC-05 (OR-12) consistent: package boundaries are a priority (T-22); no other repository restructuring.
+  - RC-06 (OR-13) confirmed with the owner's split: the CRM commercial quote and the Ledger financial estimate, the
+    estimate as the quote's priced extension when both apps are on and a record of its own without CRM; Pulse quote
+    scenarios are models, not quotes (OR-95).
+- **Consequences:** `TARGET.md` DOM-01 to DOM-06 are reworded to the owner's wording; RC-01 and RC-03 to RC-06 are
+  marked decided. T-10 starts with customers. Any T-10 step that would change a WMS tenant schema goes to the owner as
+  its own proposal first. The jobs part of T-10 and the Pulse to WMS job link wait for OR-90. These are decisions,
+  not implementation: no compliance status changes until the work is verified.
+
+## ADR-026: Entitlement enforcement separate from billing go-live (owner, B-02)
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner)
+- **Context:** Production runs with every app open (`ENTITLEMENTS_DEV_ALLOW_ALL=1`) until billing go-live, where
+  `docs/billing/GO-LIVE.md` step 11 turns enforcement on. The entitlement gate could not be proven in production (B-02).
+- **Decision:** Technical entitlement enforcement is prepared, verified and activated apart from commercial billing.
+  Enforcement is verified in preview first; existing organizations get their access as manual entitlements before
+  billing launches; the activation procedure, access validation, dependencies, risks and rollback are written down.
+  Production enforcement and live billing are not turned on without the owner's explicit approval.
+- **Consequences:** [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) is the plan (task T-27). It needs a
+  preview-only switch in `deploy/push-env.mjs`, T-07's harness run in preview with enforcement on, one manual grant on
+  production (OA-19) and a choice for each trial (OA-20). B-02 stays open until the owner approves activation.
