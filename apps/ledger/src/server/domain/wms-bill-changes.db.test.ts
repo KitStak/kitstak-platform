@@ -21,7 +21,8 @@
  * shows the old number.
  * F-125 (owner review OR-75, a bill is invoiced in one place only): a bill WMS exported to accounting
  * is never drafted (Send to Ledger, the automatic draft, the picker), a later export takes an unsent
- * draft away (and stops its send before Ledger took the note in) and flags a sent invoice.
+ * draft away (and stops its send before Ledger took the note in) and flags a sent invoice; and a
+ * draft from a bill holds one connection, so drafts at once go through on a pool of one.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -953,6 +954,47 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
       `WMS bill ${sentBill.number} was exported to accounting in WMS after invoice ${sent.number} was sent, so it may be invoiced twice. The invoice was not changed. Credit this invoice or take the bill out of the accounting system, then mark this handled.`,
     );
     await markWmsChangeHandled(shop.owner, toSend.id);
+  });
+
+  it('a draft holds one connection: take in, automatic drafts and a draft by hand go through at once on a pool of one (F-125)', async () => {
+    // A note for a new bill, a change to a bill already drafted, an approved bill for the automatic
+    // draft, and one a person drafts by hand at the same moment.
+    const changed = await drafted(['14.00']);
+    const sentBill = newBill();
+    await writeBill(shop, sentBill, 'Approved', ['13.00']);
+    await note(shop.org.orgId, sentBill, 'sent');
+    await writeBill(shop, changed, 'Approved', ['14.50']);
+    await note(shop.org.orgId, changed, 'recalculated');
+    const auto = newBill();
+    await writeBill(shop, auto, 'Approved', ['15.00']);
+    const byHand = newBill();
+    await writeBill(shop, byHand, 'Approved', ['16.00']);
+    await shop.org.query(`update ledger.settings set wms_auto_draft = true where org_id = $1`, [
+      shop.org.orgId,
+    ]);
+    // Ledger's handle on a pool of one connection (DB_POOL_MAX=1), owner work on the same pool.
+    const slot = globalThis as { __kitstakLedgerGuardedDb?: unknown };
+    const before = slot.__kitstakLedgerGuardedDb;
+    const one = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3_000 });
+    slot.__kitstakLedgerGuardedDb = createGuardedDb(one);
+    try {
+      const [run, made] = await Promise.all([
+        takeInWmsBills(shop.automation),
+        draftWmsBillNow(shop.owner, byHand.id),
+      ]);
+      expect(run.failed).toBe(0);
+      expect(made.kind).toBe('drafted');
+    } finally {
+      slot.__kitstakLedgerGuardedDb = before;
+      await one.end();
+      await shop.org.query(`update ledger.settings set wms_auto_draft = false where org_id = $1`, [
+        shop.org.orgId,
+      ]);
+    }
+    expect(await invoiceFor(shop, sentBill.id)).toMatchObject({ status: 'draft', total_cents: '1300' });
+    expect(await invoiceFor(shop, changed.id)).toMatchObject({ status: 'draft', total_cents: '1450' });
+    expect(await invoiceFor(shop, auto.id)).toMatchObject({ status: 'draft', total_cents: '1500' });
+    expect(await invoiceFor(shop, byHand.id)).toMatchObject({ status: 'draft', total_cents: '1600' });
   });
 
   it("one org's notes never touch another org's invoices", async () => {

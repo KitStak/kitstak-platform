@@ -47,7 +47,7 @@ import {
 import { calculateContract, type CalcResult } from './billing-engine';
 import { loadContract } from './billing';
 import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
-import { ledgerHold, noteBillChanges, type BillChange } from '@/server/ledger/bill-changes';
+import { ledgerHold, noteBillChanges, type BillChange, type LedgerHold } from '@/server/ledger/bill-changes';
 
 const r = s.billingReports;
 const l = s.billingReportLines;
@@ -925,13 +925,17 @@ export interface ExportResult extends BulkResult {
 }
 
 /**
- * Why a bill Ledger holds is not exported (F-125, OR-75), naming Ledger and what to do. No invoice
- * number: the person exporting may have no Ledger role.
+ * Why a bill Ledger holds is not exported (F-125, OR-75), naming Ledger and what a person can do in
+ * Ledger's plan now. No invoice number: the person exporting may have no Ledger role. A draft holds
+ * the bill only while Ledger is in full access (`ledgerHold`).
  */
-function heldByLedgerText(billNumber: string, hold: { readonly draft: boolean }): string {
-  return hold.draft
-    ? `Bill ${billNumber} is already on a Ledger draft invoice, so it was not exported. Delete the Ledger draft first, or ask someone with Ledger access.`
-    : `Bill ${billNumber} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only.`;
+function heldByLedgerText(billNumber: string, hold: Extract<LedgerHold, { kind: 'held' }>): string {
+  if (hold.draft)
+    return `Bill ${billNumber} is already on a Ledger draft invoice, so it was not exported. Delete the Ledger draft first, or ask someone with Ledger access.`;
+  if (hold.ledgerAccess === 'full')
+    return `Bill ${billNumber} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only.`;
+  const plan = hold.ledgerAccess === 'read_only' ? 'view only' : 'locked';
+  return `Bill ${billNumber} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only. Ledger is ${plan} for this organization now, so that invoice cannot be changed there: collect it from Ledger, or put Ledger back on a full plan and void the invoice there before you export the bill.`;
 }
 
 /**
@@ -941,8 +945,9 @@ function heldByLedgerText(billNumber: string, hold: { readonly draft: boolean })
  * column and the bill change log show it.
  *
  * A bill is invoiced in one place only (F-125, owner review OR-75): a bill KitStak Ledger already
- * holds (a draft or an invoice made from it) is skipped with a message naming Ledger, and a bill
- * whose Ledger state cannot be read fails (nothing is exported). The bill row is locked before
+ * holds (an invoice made from it, or a draft while Ledger is in full access: `ledgerHold`) is skipped
+ * with a message naming Ledger, and a bill whose Ledger state cannot be read fails (nothing is
+ * exported). The bill row is locked before
  * Ledger is asked, so a Ledger send that holds the bill waits for the export or the export waits for
  * it. The export tells Ledger in the same transaction (`exported`), so a draft Ledger made at the
  * same moment is taken away and a sent invoice is flagged for a person.

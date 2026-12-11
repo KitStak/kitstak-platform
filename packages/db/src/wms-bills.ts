@@ -1,7 +1,9 @@
 /**
- * The ONE read of a WMS bill for another app (KitStak Ledger drafts its invoices from it,
- * docs/ledger/SPEC.md 9.3, F-119). Apps never reach into a sibling's schema themselves
- * (ROADMAP T-22): Ledger calls these with the org's warehouse schema from `findWmsTenantSchema`.
+ * The ONE read of WMS bills for another app (KitStak Ledger drafts its invoices from them,
+ * docs/ledger/SPEC.md 9.3, F-119): one bill with its lines (`readWmsBillRecord`) and the approved
+ * bills of a warehouse (`listApprovedWmsBills`, F-125). Apps never reach into a sibling's schema
+ * themselves (ROADMAP T-22): Ledger calls these with the org's warehouse schema from
+ * `findWmsTenantSchema`.
  *
  * Every table is qualified with the org's WMS schema (`wmsTable`), and the client is looked up in
  * `core.customers` of the same org only, so a reader never touches another org's warehouse. Read
@@ -10,7 +12,7 @@
  * WMS. The caller decides the role (Ledger runs these as the owner: WMS schemas have no Ledger
  * policy).
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { queryFirst, queryRows, type Executor } from './programs/executor';
 import { isWmsSchemaName, wmsTable } from './wms-tenants';
 
@@ -123,4 +125,93 @@ export async function readWmsBillRecord(
       priceText: line.price,
     })),
   };
+}
+
+/** One approved bill in a list (Ledger's "From WMS" picker, its automatic drafts, its close check). */
+export interface WmsBillListItem {
+  readonly id: string;
+  readonly billNumber: string | null;
+  /** The name of the bill's client in `core.customers` of this org, or null when it is not one. */
+  readonly clientName: string | null;
+  /** `YYYY-MM-DD`. */
+  readonly periodEnd: string;
+  /** The bill total in cents, as text. */
+  readonly totalCents: string;
+  /** Exported to outside accounting from WMS (F-125): invoiced there. */
+  readonly exported: boolean;
+}
+
+export interface ListApprovedWmsBillsInput {
+  readonly schemaName: string;
+  readonly orgId: string;
+  /** Leave out the bills exported to accounting. */
+  readonly withoutExported?: boolean;
+  /** `YYYY-MM`: only the bills whose period ends in this month. */
+  readonly periodMonth?: string;
+  /**
+   * The reader's own condition on each bill, handed the bill id as text (Ledger: "on no live invoice
+   * of this org"). The reader builds it with the `sql` template on its own tables; this read never
+   * names another app's tables.
+   */
+  readonly where?: (billId: SQL) => SQL;
+  /** `period_end`: oldest first. `picker`: the bills not exported first, newest first in each. Bill number breaks ties. */
+  readonly order: 'period_end' | 'picker';
+  /** At most this many bills, 1 to 1000. */
+  readonly limit: number;
+}
+
+const MONTH_RE = /^\d{4}-\d{2}$/;
+
+/**
+ * The approved bills (with a successful calculation) of the org's warehouse. Null when the schema
+ * is not a warehouse schema or has no `billing_reports` table yet. Throws when a read fails. Read
+ * only; the client is looked up in `core.customers` of the same org only.
+ */
+export async function listApprovedWmsBills(
+  db: Executor,
+  input: ListApprovedWmsBillsInput,
+): Promise<WmsBillListItem[] | null> {
+  if (!isWmsSchemaName(input.schemaName)) return null;
+  const table = await queryFirst<{ ok: boolean }>(
+    db,
+    sql`select to_regclass(${`"${input.schemaName}"."billing_reports"`}) is not null as ok`,
+  );
+  if (!table?.ok) return null;
+  if (!UUID_RE.test(input.orgId)) return [];
+  if (input.periodMonth !== undefined && !MONTH_RE.test(input.periodMonth)) return [];
+  const limit = Math.min(Math.max(Math.trunc(input.limit), 1), 1000);
+  const exported = sql`coalesce(r.exported_to_integration, false)`;
+  const filters: SQL[] = [sql`r.bill_status = 'Approved' and r.calc_status = 'Successful'`];
+  if (input.withoutExported) filters.push(sql`not ${exported}`);
+  if (input.periodMonth !== undefined) filters.push(sql`left(r.period_end::text, 7) = ${input.periodMonth}`);
+  if (input.where) filters.push(input.where(sql`r.id::text`));
+  const order =
+    input.order === 'picker'
+      ? sql`${exported}, r.period_end desc, r.bill_number`
+      : sql`r.period_end, r.bill_number`;
+  const rows = await queryRows<{
+    id: string;
+    bill_number: string | null;
+    client: string | null;
+    period_end: string;
+    total: string;
+    exported: boolean;
+  }>(
+    db,
+    sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
+               round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total,
+               ${exported} as exported
+          from ${wmsTable(input.schemaName, 'billing_reports')} r
+          left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id::text = r.client_id::text
+         where ${sql.join(filters, sql` and `)}
+         order by ${order} limit ${limit}`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    billNumber: row.bill_number,
+    clientName: row.client,
+    periodEnd: row.period_end,
+    totalCents: row.total,
+    exported: row.exported === true,
+  }));
 }

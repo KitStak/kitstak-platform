@@ -3,13 +3,17 @@
  * wins. Export to accounting skips a bill KitStak Ledger already holds (a draft or an invoice made
  * from it), with a message naming Ledger, and counts it as skipped; a bill whose Ledger state cannot
  * be read is not exported (fail closed); an exported bill tells Ledger (`exported`) in the same
- * transaction. Without Ledger in the database the export works as before.
+ * transaction. Without Ledger in the database the export works as before. Ledger's plan counts for a
+ * draft only: with Ledger view only or locked (lapsed) nobody can delete or send the draft, so it does
+ * not stop the export (Ledger removes it once it takes the export in), while a sent invoice stops it
+ * in any plan with words that fit the plan.
  *
  * Ledger is not in this test database, so the test makes the Ledger tables the bridge reads
  * (`ledger.invoices`, `ledger.member_roles` for "installed", `ledger.bridge_events` with its pending
  * key) and uses the real @kitstak/ledger-bridge.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearEntitlementsCache, setEntitlement, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { contractSchema, FEE_DEFAULTS, feeSchema } from '@/lib/grid-defs/organization/billing';
@@ -185,6 +189,70 @@ describe('Export to accounting skips a bill Ledger holds (F-125)', () => {
       expect((await loadReport(w.db, auth, id)).exportedToIntegration).toBe(false);
     for (const id of [free.id, voided.id])
       expect((await loadReport(w.db, auth, id)).exportedToIntegration).toBe(true);
+  });
+
+  it("Ledger's plan: a draft stops the export only in full access, a sent invoice in any plan", async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    // The local core.entitlements of the WMS test database predates the ledger module: let it in here.
+    const [check] = (
+      await w.t.pg.query<{ def: string }>(
+        `select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'entitlements_module_check'`,
+      )
+    ).rows;
+    if (check) await w.t.pg.exec('alter table core.entitlements drop constraint entitlements_module_check');
+    const plans = [
+      { name: 'full', status: 'active', source: 'stripe', ended: false },
+      { name: 'view only (trial over)', status: 'trialing', source: 'trial', ended: true },
+      { name: 'lapsed (canceled by hand)', status: 'canceled', source: 'manual', ended: true },
+    ] as const;
+    try {
+      for (const plan of plans) {
+        await setEntitlement(w.db as unknown as EntitlementsDb, {
+          orgId,
+          module: 'ledger',
+          status: plan.status,
+          source: plan.source,
+          periodEnd: new Date(Date.now() + (plan.ended ? -60 : 60) * 24 * 60 * 60 * 1000),
+          seats: null,
+          stripeSubscriptionId: null,
+          stripePriceId: null,
+        });
+        clearEntitlementsCache();
+        const drafted = await makeBill();
+        const invoiced = await makeBill();
+        await holdInLedger(drafted.id, 'draft');
+        await holdInLedger(invoiced.id, 'sent', 'INV-2001');
+        const result = await exportReportsToIntegration(w.db, auth, actor(), [drafted.id, invoiced.id]);
+        expect(result.failed, plan.name).toEqual([]);
+        if (plan.name === 'full') {
+          expect(result.succeeded, plan.name).toEqual([]);
+          expect(result.skipped.map((x) => x.id)).toEqual([drafted.id, invoiced.id]);
+          expect(result.skipped[1]!.message).toBe(
+            `Bill ${invoiced.number} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only.`,
+          );
+          expect(await exportedNotes(drafted.id)).toBe(0);
+        } else {
+          // Nobody can delete or send that draft now: the bill exports, and Ledger hears of it.
+          expect(result.succeeded, plan.name).toEqual([drafted.id]);
+          expect((await loadReport(w.db, auth, drafted.id)).exportedToIntegration).toBe(true);
+          expect(await exportedNotes(drafted.id)).toBe(1);
+          expect(result.skipped).toEqual([
+            {
+              id: invoiced.id,
+              message: `Bill ${invoiced.number} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only. Ledger is ${plan.status === 'trialing' ? 'view only' : 'locked'} for this organization now, so that invoice cannot be changed there: collect it from Ledger, or put Ledger back on a full plan and void the invoice there before you export the bill.`,
+            },
+          ]);
+        }
+        expect((await loadReport(w.db, auth, invoiced.id)).exportedToIntegration).toBe(false);
+      }
+    } finally {
+      await w.t.pg.query(`delete from core.entitlements where org_id = $1 and module = 'ledger'`, [orgId]);
+      if (check)
+        await w.t.pg.exec(
+          `alter table core.entitlements add constraint entitlements_module_check ${check.def}`,
+        );
+      clearEntitlementsCache();
+    }
   });
 
   it('another organization holding the same bill id does not stop the export', async () => {

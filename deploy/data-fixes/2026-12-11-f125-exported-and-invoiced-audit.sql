@@ -12,10 +12,12 @@
 -- bill, removes an unsent draft and flags a sent invoice when it hears of a later export). Bills that
 -- were already in both places are only acted on after their next change, so this lists them.
 --
--- For every warehouse schema in core.wms_tenants it prints one line per approved bill with
--- exported_to_integration set that is on a live Ledger invoice (not deleted, not void, draft or sent):
--- the org, the bill number, the customer, the bill amount, and the Ledger invoice number (none for a
--- draft) and status.
+-- For every warehouse schema in core.wms_tenants it prints one line per bill with
+-- exported_to_integration set that is on a live Ledger invoice (not deleted, not void, draft or sent),
+-- whatever the bill's status now: a bill exported while approved and later moved back to Draft or
+-- canceled in WMS can still be on a sent Ledger invoice. Each line has the org, the bill number, its
+-- status in WMS, the customer, the bill amount, and the Ledger invoice number (none for a draft) and
+-- status. A bill deleted in WMS is gone with its export stamp, so it cannot be listed here.
 --
 -- Schema names come only from core.wms_tenants, are checked against the WMS name pattern, and are
 -- quoted with format('%I'). Run it as the database owner (Ledger tables have row level security).
@@ -49,7 +51,7 @@ begin
     end if;
 
     for b in execute format(
-      'select r.id::text as bill_id, r.bill_number, coalesce(c.name, ''client '' || r.client_id) as customer,
+      'select r.id::text as bill_id, r.bill_number, r.bill_status, coalesce(c.name, ''client '' || r.client_id) as customer,
               r.total_price::numeric(14, 2)::text as amount, r.currency,
               i.number as invoice_number, i.status as invoice_status, i.id::text as invoice_id
          from %I.billing_reports r
@@ -57,13 +59,13 @@ begin
            on i.org_id = $1 and i.source = ''wms'' and i.source_ref = ''wms:bill:'' || r.id::text
           and i.deleted_at is null and i.status <> ''void''
          left join core.customers c on c.org_id = $1 and c.id::text = r.client_id::text
-        where r.bill_status = ''Approved'' and r.exported_to_integration
+        where r.exported_to_integration
         order by r.period_end, r.bill_number', t.schema_name)
       using t.org_id
     loop
       bills_found := bills_found + 1;
-      raise notice '% | org % | bill % (%) | customer % | amount % % | Ledger invoice % (%) | status %',
-        t.schema_name, t.slug, b.bill_number, b.bill_id, b.customer, b.amount, b.currency,
+      raise notice '% | org % | bill % (%) | WMS status % | customer % | amount % % | Ledger invoice % (%) | status %',
+        t.schema_name, t.slug, b.bill_number, b.bill_id, b.bill_status, b.customer, b.amount, b.currency,
         coalesce(b.invoice_number, 'none, a draft'), b.invoice_id, b.invoice_status;
     end loop;
   end loop;
