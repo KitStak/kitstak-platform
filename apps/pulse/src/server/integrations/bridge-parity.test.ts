@@ -1,18 +1,22 @@
 /**
  * Pulse and @kitstak/pulse-bridge must agree on who a person is in Pulse and on the five
  * status words, because sibling apps show Pulse numbers through the bridge. This walks every
- * combination of inputs through both resolvers and fails on the first difference.
+ * combination of inputs through both resolvers and fails on the first difference. The warehouse
+ * half of the rule and the allow-all rule are not copies: Pulse imports the bridge's and the
+ * shared package's, and this checks that it still does. src/server/domain/wms-role.db.test.ts
+ * runs both resolvers against the database in each environment.
  */
 import { describe, expect, it } from 'vitest';
+import { entitlementsAllowAll as sharedAllowAll } from '@kitstak/entitlements/dev';
 import {
   PULSE_STATUS_LABELS as BRIDGE_LABELS,
   PULSE_ROLES as BRIDGE_ROLES,
-} from '../../../../../packages/pulse-bridge/src/types';
-import {
+  WMS_ORG_ROLES as BRIDGE_WMS_ORG_ROLES,
   parseOrgRole as bridgeParseOrgRole,
   pulseRoleFromWmsUser as bridgeWmsRole,
   resolveAccess as bridgeResolve,
-} from '../../../../../packages/pulse-bridge/src/access';
+  wmsRoleCounts as bridgeWmsRoleCounts,
+} from '@kitstak/pulse-bridge';
 import { PULSE_STATUS_LABELS } from '@/lib/constants';
 import {
   ORG_ROLES,
@@ -22,9 +26,18 @@ import {
   type OrgRole,
   type PulseRole,
 } from '@/lib/permissions';
-import { pulseRoleFromWmsUser, resolveAccess } from '@/server/domain/access';
+import { WMS_ORG_ROLES, pulseRoleFromWmsUser, resolveAccess, wmsRoleCounts } from '@/server/domain/access';
+import { entitlementsAllowAll } from '@/server/entitlements';
 
 describe('bridge parity', () => {
+  it('takes the warehouse rule from the bridge and the allow-all rule from @kitstak/entitlements', () => {
+    expect(pulseRoleFromWmsUser).toBe(bridgeWmsRole);
+    expect(wmsRoleCounts).toBe(bridgeWmsRoleCounts);
+    expect(WMS_ORG_ROLES).toBe(BRIDGE_WMS_ORG_ROLES);
+    expect([...WMS_ORG_ROLES].sort()).toEqual(['admin', 'member', 'owner']);
+    expect(entitlementsAllowAll).toBe(sharedAllowAll);
+  });
+
   it('uses the same roles and the same five status words', () => {
     expect([...BRIDGE_ROLES]).toEqual([...PULSE_ROLES]);
     expect(BRIDGE_LABELS).toEqual(PULSE_STATUS_LABELS);

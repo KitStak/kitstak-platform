@@ -6,13 +6,16 @@
  *   3. their organization role (members get `pulse.settings.default_member_role`).
  * Step 2 counts only while the organization has the warehouse app (view only is enough) and only
  * for org owners, admins and members: a warehouse row never lifts a viewer or a guest (F-121).
- * `resolveAccess` is the pure half. Pulse's own resolver (apps/pulse/src/server/domain/access.ts)
- * follows the same steps, and apps/pulse/src/server/integrations/bridge-parity.test.ts proves
- * the two agree for every combination of inputs.
+ * `resolveAccess` is the pure half. This file owns the warehouse half of the rule: Pulse's own
+ * resolver (apps/pulse/src/server/domain/access.ts) imports `pulseRoleFromWmsUser`,
+ * `WMS_ORG_ROLES` and `wmsRoleCounts` from here, the warehouse app's access is read by the one
+ * rule of `@kitstak/entitlements` in both, and apps/pulse/src/server/integrations/bridge-parity.test.ts
+ * proves the two resolvers agree for every combination of inputs.
  */
 import { sql } from 'drizzle-orm';
-import { isDevAllowAll } from '@kitstak/entitlements/dev';
-import { moduleAccess, type ModuleAccess, type ModuleEntitlement } from '@kitstak/entitlements/read';
+import type { EntitlementsDb } from '@kitstak/entitlements';
+import { entitlementsAllowAll } from '@kitstak/entitlements/dev';
+import { getModuleAccess, type ModuleAccess } from '@kitstak/entitlements/read';
 import { queryOne, type BridgeExecutor } from './executor';
 import { PULSE_ROLES, type PulseAccess, type PulseReader, type PulseRole } from './types';
 
@@ -85,7 +88,7 @@ export interface AccessInputs {
  * Org roles a warehouse row may speak for. A viewer or a guest gets no Pulse role from their org
  * role, and a warehouse row does not raise them above it (F-121).
  */
-const WMS_ORG_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>(['owner', 'admin', 'member']);
+export const WMS_ORG_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>(['owner', 'admin', 'member']);
 
 /**
  * Whether step 2 decides: there is a warehouse role, the organization still has the warehouse app
@@ -188,31 +191,18 @@ export async function resolvePulseAccess(db: BridgeExecutor, who: PulseReader): 
 }
 
 /**
- * The organization's access to the warehouse app, by the one rule of `@kitstak/entitlements`
- * (`moduleAccess`; the dev allow all switch answers full). Read straight from core.entitlements,
- * as the bridge has only raw SQL. Never throws: any error reads as locked, so the warehouse
- * row is not trusted.
+ * The organization's access to the warehouse app, read exactly as Pulse reads it
+ * (`orgModuleAccess` in apps/pulse/src/server/entitlements.ts): the shared allow-all rule first,
+ * then `getModuleAccess` of `@kitstak/entitlements`, with its cache and its billing stamp check.
+ * Never throws: any error reads as locked, so the warehouse row is not trusted.
  */
 async function wmsModuleAccess(db: BridgeExecutor, orgId: string): Promise<ModuleAccess> {
-  if (isDevAllowAll()) return 'full';
+  if (entitlementsAllowAll()) return 'full';
   try {
-    const row = await queryOne<{
-      status: string;
-      source: string;
-      current_period_end: Date | string | null;
-    }>(
-      db,
-      sql`select status, source, current_period_end from core.entitlements
-           where org_id = ${orgId}::uuid and module = 'wms' limit 1`,
-    );
-    if (!row) return 'locked';
-    const end = row.current_period_end === null ? null : new Date(row.current_period_end);
-    return moduleAccess({
-      status: row.status as ModuleEntitlement['status'],
-      source: row.source as ModuleEntitlement['source'],
-      periodEnd: end && !Number.isNaN(end.getTime()) ? end : null,
-      seats: null,
-    });
+    // Every host hands the bridge its Drizzle database or a transaction of it, and both have the
+    // `select` builder `getModuleAccess` needs. The cast names what the bridge's narrow executor type
+    // leaves out; an executor without `select` throws here and reads as locked.
+    return await getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms');
   } catch {
     return 'locked';
   }

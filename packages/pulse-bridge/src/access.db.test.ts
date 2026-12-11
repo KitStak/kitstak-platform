@@ -4,7 +4,8 @@
  * and its warehouse entitlement. Skipped when the database or the pulse schema is not available.
  *
  * Proves that a warehouse row that says Owner makes a Pulse admin only while the organization has
- * the warehouse app (view only is enough), and never for an org guest or viewer.
+ * the warehouse app (view only is enough), and never for an org guest or viewer, and that the
+ * warehouse app's access is read by the allow-all rule Pulse reads it with.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,6 +135,20 @@ describe.skipIf(!available)('F-121: the warehouse role in Pulse (database)', () 
         const person = await w.person(orgRole, 'Owner', 'admin');
         expect(await w.access(person)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
       }
+    });
+  });
+
+  it('reads the allow-all switch by the rule Pulse uses: left unset, everything outside production counts', async () => {
+    await inWorld(async (w) => {
+      const owner = await w.person('member', 'Owner');
+      await w.entitle(null);
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', undefined);
+      vi.stubEnv('NODE_ENV', 'test');
+      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms' });
+      vi.stubEnv('NODE_ENV', 'production');
+      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms' });
     });
   });
 

@@ -1003,6 +1003,9 @@ importers:
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../../packages/programs-engine
+      '@kitstak/pulse-bridge':
+        specifier: workspace:*
+        version: link:../../packages/pulse-bridge
       '@kitstak/ui':
         specifier: workspace:*
         version: link:../../packages/ui

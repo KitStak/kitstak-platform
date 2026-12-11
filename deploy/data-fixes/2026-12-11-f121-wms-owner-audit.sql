@@ -20,6 +20,19 @@
 -- Legacy admin rows are listed with kind "admin" so they can be told apart from kind "Owner": the
 -- Admin role was already limited to administrators, so most of them are expected.
 --
+-- Then, for every organization with an active warehouse, it prints:
+--   4. Everyone whose Pulse role changes when F-121 ships: people with no explicit
+--      `pulse.member_roles` row whose active warehouse user row (matched by email) decided their
+--      Pulse role. Before the fix that row always counted; after it, the row counts only while the
+--      organization's warehouse app is not locked (core.entitlements, module wms, the rule of
+--      `moduleAccess` in @kitstak/entitlements) and only for org owners, admins and members. So an
+--      org viewer or guest whose warehouse row gave a Pulse role loses it, and anyone in an
+--      organization whose warehouse app is locked falls back to their org role (members get the
+--      Pulse default member role). Each line says "loses Pulse access" or "changes Pulse role", with
+--      the role before and after. Give anyone who should keep their role an explicit role in Pulse,
+--      People and roles, before the deploy. Production runs with ENTITLEMENTS_DEV_ALLOW_ALL unset,
+--      so this reads the entitlement rows as production does.
+--
 -- Schema names come only from core.wms_tenants, are checked against the WMS name pattern, and are
 -- quoted with format('%I'). Idempotent: run it as often as you like.
 --
@@ -33,6 +46,9 @@ declare
   t record;
   u record;
   e record;
+  p record;
+  loses integer := 0;
+  changes integer := 0;
   has_change_log boolean;
   has_audit_log boolean;
   has_pulse boolean := to_regclass('pulse.member_roles') is not null and to_regclass('pulse.activity') is not null;
@@ -128,7 +144,104 @@ begin
   if not has_pulse then
     raise notice 'pulse tables not found: Pulse rows were not checked';
   end if;
-  raise notice 'F-121 audit done: % user(s) to review', found;
+  raise notice 'F-121 audit: % user(s) to review', found;
+
+  -- 4. Pulse roles that change when F-121 ships. The steps below are the bridge's
+  -- (`resolvePulseAccess` in packages/pulse-bridge/src/access.ts): parseOrgRole, pulseRoleFromWmsUser,
+  -- pulseRoleFromOrgRole, and wmsRoleCounts after the fix.
+  if has_pulse and to_regclass('pulse.settings') is not null then
+    raise notice 'Pulse roles that change on deploy (people with no explicit Pulse role):';
+    for t in
+      select w.org_id, w.schema_name, o.slug,
+             case
+               when en.org_id is null then true
+               when en.status in ('active', 'trialing') then false
+               when en.status = 'past_due' then en.current_period_end is null
+               when en.status = 'canceled' then en.source = 'manual'
+               else true
+             end as wms_locked
+        from core.wms_tenants w
+        join core.organization o on o.id = w.org_id
+        left join core.entitlements en on en.org_id = w.org_id and en.module = 'wms'
+       where w.status = 'active'
+       order by o.slug
+    loop
+      if t.schema_name !~ '^wms(_[0-9a-f]{32})?$' or to_regclass(format('%I.users', t.schema_name)) is null then
+        continue;
+      end if;
+      begin
+        for p in execute format($q$
+          with people as (
+            select cu.email, m.role as raw_role, wu.user_type, wu.role as wms_role, wu.is_api_user,
+                   case when m.role like 'deactivated:%%' then null
+                        else (select x.r
+                                from unnest(array['owner', 'admin', 'member', 'viewer', 'guest'])
+                                     with ordinality as x(r, rank)
+                               where x.r = any (string_to_array(replace(m.role, ' ', ''), ','))
+                               order by x.rank
+                               limit 1)
+                   end as org_role,
+                   case when s.default_member_role in ('owner', 'admin', 'manager', 'supervisor', 'viewer', 'none')
+                        then s.default_member_role else 'none' end as default_member_role
+              from core.member m
+              join core."user" cu on cu.id = m.user_id
+              left join pulse.member_roles mr on mr.org_id = m.organization_id and mr.user_id = m.user_id
+              left join pulse.settings s on s.org_id = m.organization_id
+              cross join lateral (
+                select u.user_type, u.role, coalesce(u.is_api_user, false) as is_api_user
+                  from %I.users u
+                 where lower(u.email) = lower(cu.email) and u.is_active = true
+                 limit 1) wu
+             where m.organization_id = $1 and mr.user_id is null
+          ), mapped as (
+            select pe.*,
+                   case
+                     when pe.is_api_user then 'none'
+                     when lower(coalesce(pe.user_type, '')) = 'client' then 'none'
+                     when lower(coalesce(pe.user_type, '')) = 'owner' or lower(coalesce(pe.wms_role, '')) = 'admin' then 'admin'
+                     when lower(coalesce(pe.wms_role, '')) = 'manager' then 'manager'
+                     when lower(coalesce(pe.wms_role, '')) = 'operator' then 'supervisor'
+                     when lower(coalesce(pe.wms_role, '')) = 'viewer' and lower(coalesce(pe.user_type, '')) = 'operation' then 'viewer'
+                   end as from_wms,
+                   case pe.org_role
+                     when 'owner' then 'owner'
+                     when 'admin' then 'admin'
+                     when 'member' then pe.default_member_role
+                     else 'none'
+                   end as from_org
+              from people pe
+             where pe.org_role is not null
+          )
+          select mp.email, mp.raw_role, mp.org_role, coalesce(mp.user_type, '') as user_type,
+                 coalesce(mp.wms_role, '') as wms_role, mp.from_wms as before,
+                 case when not $2 and mp.org_role in ('owner', 'admin', 'member') then mp.from_wms
+                      else mp.from_org end as after
+            from mapped mp
+           where mp.from_wms is not null
+             and mp.from_wms is distinct from
+                 (case when not $2 and mp.org_role in ('owner', 'admin', 'member') then mp.from_wms
+                       else mp.from_org end)
+           order by mp.email$q$, t.schema_name)
+          using t.org_id, t.wms_locked
+        loop
+          if p.after = 'none' then
+            loses := loses + 1;
+          else
+            changes := changes + 1;
+          end if;
+          raise notice '% | org % | % | user % | org role % | warehouse type "%" role "%" | warehouse app % | Pulse role % to %',
+            t.schema_name, t.slug, case when p.after = 'none' then 'loses Pulse access' else 'changes Pulse role' end,
+            p.email, p.raw_role, p.user_type, p.wms_role, case when t.wms_locked then 'locked' else 'on' end,
+            p.before, p.after;
+        end loop;
+      exception when others then
+        raise notice '% | org % | skipped Pulse roles: %', t.schema_name, t.slug, sqlerrm;
+      end;
+    end loop;
+  else
+    raise notice 'pulse tables not found: Pulse role changes were not checked';
+  end if;
+  raise notice 'F-121 audit done: % user(s) to review, % lose Pulse access, % change Pulse role', found, loses, changes;
 end $$;
 
 rollback;

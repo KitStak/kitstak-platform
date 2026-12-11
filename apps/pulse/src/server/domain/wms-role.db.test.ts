@@ -8,10 +8,15 @@
  *  - With the warehouse app locked or never bought, the warehouse row is not honored.
  *  - An org guest or viewer whose warehouse row says Owner is not a Pulse admin.
  *  - People and roles reads the same rule.
+ *  - `@kitstak/pulse-bridge` (the Portal launcher and search) answers what Pulse answers, in every
+ *    environment: the allow-all switch set either way, or left unset in test and in production.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { clearEntitlementsCache } from '@kitstak/entitlements';
-import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import { resolvePulseAccess, type BridgeExecutor } from '@kitstak/pulse-bridge';
+import { TEST_DATABASE_URL, createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { freshPulseAccess, listMemberRoles, requirePulse, setMemberRole } from './test-exports';
 
@@ -24,6 +29,7 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
   let member: DomainContext;
   let guest: DomainContext;
   let viewer: DomainContext;
+  let bridgePool: pg.Pool | undefined;
 
   const emailOf = (ctx: DomainContext) => `${ctx.userId}@pulse-test.example`;
   const entitle = async (status: string | null, source = 'manual', periodEnd: string | null = null) => {
@@ -67,6 +73,7 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
   });
 
   afterAll(async () => {
+    await bridgePool?.end().catch(() => undefined);
     if (org) {
       await org.query('delete from core.wms_tenants where org_id = $1', [org.orgId]).catch(() => undefined);
       await org.query(`drop schema if exists "${schema}" cascade`).catch(() => undefined);
@@ -111,5 +118,31 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
 
     await setMemberRole(owner, member.userId, { role: 'manager' });
     expect(await freshPulseAccess(member)).toMatchObject({ role: 'manager', source: 'explicit' });
+  });
+
+  it('the bridge resolves the same role as Pulse, whatever the allow-all switch and the environment say', async () => {
+    // No warehouse entitlement row: only the allow-all rule can let the warehouse row count.
+    await entitle(null);
+    const person = await org.member('member', 'Warehouse Owner Parity');
+    await org.query(`insert into "${schema}".users (email, user_type, role) values ($1, 'Owner', 'admin')`, [
+      emailOf(person),
+    ]);
+    bridgePool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
+    const bridgeDb = drizzle(bridgePool) as unknown as BridgeExecutor;
+    const cases: { switch: string | undefined; nodeEnv: string; role: string; source: string }[] = [
+      { switch: undefined, nodeEnv: 'test', role: 'admin', source: 'wms' },
+      { switch: undefined, nodeEnv: 'development', role: 'admin', source: 'wms' },
+      { switch: undefined, nodeEnv: 'production', role: 'none', source: 'org' },
+      { switch: '1', nodeEnv: 'production', role: 'admin', source: 'wms' },
+      { switch: '0', nodeEnv: 'test', role: 'none', source: 'org' },
+    ];
+    for (const one of cases) {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', one.switch);
+      vi.stubEnv('NODE_ENV', one.nodeEnv);
+      const pulse = await freshPulseAccess(person);
+      const bridge = await resolvePulseAccess(bridgeDb, { orgId: person.orgId, userId: person.userId });
+      expect({ ...one, role: pulse.role, source: pulse.source }).toEqual(one);
+      expect({ ...one, role: bridge.role, source: bridge.source }).toEqual(one);
+    }
   });
 });

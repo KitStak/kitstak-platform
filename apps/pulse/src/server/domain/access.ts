@@ -9,7 +9,9 @@
  *   3. their org role (members get `settings.default_member_role`).
  * Step 2 counts only while the org has the warehouse app (view only is enough) and only for org
  * owners, admins and members: a warehouse row never lifts a viewer or a guest (F-121).
- * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule.
+ * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule. The warehouse
+ * half (`pulseRoleFromWmsUser`, `WMS_ORG_ROLES`, `wmsRoleCounts`) is imported from
+ * `@kitstak/pulse-bridge`, the one copy the Portal and the other apps resolve with too.
  */
 import 'server-only';
 import { cache } from 'react';
@@ -17,6 +19,7 @@ import { eq, sql } from 'drizzle-orm';
 import { user } from '@kitstak/db/schema';
 import type { ModuleAccess } from '@kitstak/entitlements';
 import { wmsTable } from '@kitstak/db/wms-tenants';
+import { pulseRoleFromWmsUser, WMS_ORG_ROLES, wmsRoleCounts } from '@kitstak/pulse-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { orgModuleAccess } from '@/server/entitlements';
@@ -54,22 +57,7 @@ export const SYSTEM_ACCESS: PulseAccess = {
   seesMoneySwitch: true,
 };
 
-/** Pure half of step 2: a WMS user row to a Pulse role. `null` means "no opinion, try the next step". */
-export function pulseRoleFromWmsUser(row: {
-  readonly userType: string | null;
-  readonly role: string | null;
-  readonly isApiUser: boolean;
-}): PulseRole | null {
-  if (row.isApiUser) return 'none';
-  const userType = (row.userType ?? '').toLowerCase();
-  const role = (row.role ?? '').toLowerCase();
-  if (userType === 'client') return 'none';
-  if (userType === 'owner' || role === 'admin') return 'admin';
-  if (role === 'manager') return 'manager';
-  if (role === 'operator') return 'supervisor';
-  if (role === 'viewer' && userType === 'operation') return 'viewer';
-  return null;
-}
+export { pulseRoleFromWmsUser, WMS_ORG_ROLES, wmsRoleCounts };
 
 export interface AccessInputs {
   /** The person's `pulse.member_roles` row, when there is one. */
@@ -80,25 +68,6 @@ export interface AccessInputs {
   readonly wmsAccess: ModuleAccess;
   readonly orgRole: OrgRole | null;
   readonly defaultMemberRole: PulseRole;
-}
-
-/**
- * Org roles a warehouse row may speak for. A viewer or a guest gets no Pulse role from their org
- * role, and a warehouse row does not raise them above it (F-121).
- */
-const WMS_ORG_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>(['owner', 'admin', 'member']);
-
-/**
- * Whether step 2 decides: there is a warehouse role, the org still has the warehouse app (full or
- * view only, not locked), and the org role is one a warehouse row may speak for.
- */
-export function wmsRoleCounts(input: Pick<AccessInputs, 'wmsRole' | 'wmsAccess' | 'orgRole'>): boolean {
-  return (
-    input.wmsRole !== null &&
-    input.wmsAccess !== 'locked' &&
-    input.orgRole !== null &&
-    WMS_ORG_ROLES.has(input.orgRole)
-  );
 }
 
 /** The org's access to the warehouse app. Fails soft to locked, so a warehouse row is not trusted. */

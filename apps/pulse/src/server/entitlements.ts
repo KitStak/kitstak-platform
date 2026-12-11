@@ -7,10 +7,10 @@
  */
 import 'server-only';
 import {
+  entitlementsAllowAll,
   getEntitlements,
   getModuleAccess,
   hasModule,
-  isDevAllowAll,
   isEntitled,
   type EntitlementsDb,
   type Module,
@@ -19,11 +19,11 @@ import {
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
-  if (explicit) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
-}
+/**
+ * The allow-all rule of `@kitstak/entitlements`, the same copy `@kitstak/pulse-bridge` uses, so the
+ * Portal and the other apps never resolve a different Pulse role than Pulse does.
+ */
+export { entitlementsAllowAll };
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
