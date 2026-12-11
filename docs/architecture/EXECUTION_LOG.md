@@ -42,7 +42,7 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## 2026-12-10: architecture brief reconciled
 
-- **Branch:** `mike/architecture-baseline`, uncommitted.
+- **Branch:** `mike/architecture-baseline` (PR #214).
 - **Done:**
   - Added the owner's brief as [`BRIEF.md`](BRIEF.md): text verbatim, tables and code rebuilt, the ten figures
     transcribed (all ten were viewed). Resolved B-01 (ADR-006, replacing ADR-003).
