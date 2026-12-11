@@ -84,8 +84,8 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
 registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
-decisions are ADR-011 (proposed) and OR-08 to OR-13, provisional and awaiting the owner, so B-07 stays open until
-the owner confirms them.
+decisions are OR-08 to OR-13, decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011); B-07 is narrowed to
+Pulse jobs (OR-90).
 
 The rest of Phase A is written, fact-checked and in review: T-16 ([#228](https://github.com/KitStak/kitstak-platform/pull/228),
 [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), OR-14 to OR-22), T-17
@@ -117,8 +117,8 @@ T-20, T-09 from T-16 and T-23 from T-17.
 - New repository work from ADR-024: a shared structured logger, health routes in all seven apps and alerting (GL-6,
   TD-39), once the owner picks the service.
 
-Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 (ADR-011,
-OR-08 to OR-13) still awaits the owner, so T-10 and T-11 do not start.
+Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 is narrowed to Pulse jobs
+(OR-90, see below), so T-10 starts with customers and T-11 still waits.
 
 **2026-12-11, owner decisions on B-07 and B-02.** The owner decided domain and entity ownership (ADR-025, replacing
 ADR-011) and separated entitlement enforcement from billing (ADR-026). What it changes:

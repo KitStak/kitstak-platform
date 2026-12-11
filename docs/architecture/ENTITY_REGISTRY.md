@@ -453,7 +453,7 @@ Notes:
 
 Rules applied to every choice: serve the brief's goals (one record, one owner, progressive enrichment, standalone
 apps), with the least risk to working software and data; prefer incremental migration over a rewrite; never move
-money, inventory or time history in one step. The decisions are recorded together as ADR-011 in [`DECISIONS.md`](DECISIONS.md) and one
+money, inventory or time history in one step. The decisions were recorded together as ADR-011 (replaced by ADR-025, the owner's decision) in [`DECISIONS.md`](DECISIONS.md) and one
 by one as OR-08 to OR-13 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 
 **Owner decision, 2026-12-11 (ADR-025, replaces ADR-011).** RC-01 and RC-03 to RC-06 are decided as chosen below, with
