@@ -31,7 +31,7 @@ export async function getSearchHintNames(orgId: string): Promise<SearchHintNames
       : sql``;
     const customers = await db.execute<{ name: unknown }>(sql`
       select name from (
-        select name from core.customers where org_id = ${orgId}
+        select name from core.customers where org_id = ${orgId} and deleted_at is null
         ${pulseClients}
       ) as names
       order by random()
