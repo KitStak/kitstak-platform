@@ -894,11 +894,11 @@ with its rendered HTML and text, newest first, so a person can read the code or 
 10. **Audit.** Every billing write records who did it and a plain sentence in `core.billing_audit_log`.
 11. **Trial farming.** One trial per organization and per starting person, the signup rate limit, and a
     verified email before paying.
-12. **Deleting an organization** with a live plan is refused with "Cancel your plan before you delete this
-    organization."
+12. **Deleting an organization** is refused for everyone, with or without a plan (F-120): "To close this
+    organization, contact KitStak support. Your data is kept until then." The refusal lives in `@kitstak/auth`.
 13. **Auth review themes** (`docs/security/auth-review-2026-11-11.md`): rules for shared `core` tables live
     in packages, so every app that mounts Better Auth passes the same billing organization hooks (seat checks,
-    invite email, delete guard). Accepted risk A1 (signup reveals that an email exists) is unchanged.
+    invite email). Accepted risk A1 (signup reveals that an email exists) is unchanged.
 
 ### 12.6 Error copy (the text of `BILLING_ERROR_COPY`)
 

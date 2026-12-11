@@ -46,7 +46,7 @@ Read in this order: `DECISIONS.md`, `SPEC.md`, `CONTRACTS.md`.
 | [`billing/CONTRACTS.md`](billing/CONTRACTS.md)                       | Names, types, routes and tables every part of billing shares            | Built      |
 | [`billing/DEV.md`](billing/DEV.md)                                   | Run signup and billing locally and take screenshots                     | Live       |
 | [`billing/TESTING.md`](billing/TESTING.md)                           | How billing is tested: unit, database and browser                       | Live       |
-| [`billing/GO-LIVE.md`](billing/GO-LIVE.md)                           | Runbook for turning on real billing, step by step                       | Live       |
+| [`billing/GO-LIVE.md`](billing/GO-LIVE.md)                           | Runbook for turning on real billing, and how staff close an org         | Live       |
 | [`billing/STRIPE-SANDBOX-RUN.md`](billing/STRIPE-SANDBOX-RUN.md)     | Record of the first run against real Stripe (2026-11-24) and what broke | Historical |
 | [`billing/research/CODEMAP.md`](billing/research/CODEMAP.md)         | Map of the code before the billing work (commit `31058fe`)              | Historical |
 | [`billing/research/COMPETITORS.md`](billing/research/COMPETITORS.md) | Teardown of the best signup and billing flows                           | Reference  |
