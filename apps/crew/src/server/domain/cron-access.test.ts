@@ -3,7 +3,7 @@
  * for workspaces where Crew is at full access (LC-2). View only, locked and a failed access read are
  * skipped; one workspace failing never stops the others.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
@@ -56,7 +56,13 @@ vi.mock('@/server/integrations/sync', () => ({
 const { runTick } = await import('./cron');
 
 describe('Crew scheduler tick and the access level (LC-2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.access = { full: 'full', other: 'full', view: 'read_only', locked: 'locked', broken: 'error' };
     state.sites = ['full', 'other', 'view', 'locked', 'broken'].map((orgId) => ({
       id: `site-${orgId}`,

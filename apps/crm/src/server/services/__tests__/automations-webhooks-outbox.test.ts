@@ -7,7 +7,7 @@
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
 
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-1234';
@@ -230,6 +230,15 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
       const created = await hooks.createWebhook(owner, board.id, { url: endpoint, events: ['item.created'] });
       setups[key] = { org, boardId: board.id, webhookId: created.webhook.id };
     }
+  });
+
+  beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   afterAll(async () => {

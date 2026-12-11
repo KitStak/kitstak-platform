@@ -3,7 +3,7 @@
  * events, so they run only while Projects is at full access (LC-2), whoever started them: the cron,
  * a page load or a GET. View only, locked and an access read that fails are all skipped.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
@@ -54,7 +54,13 @@ const ctx = (orgId: string) => ({
 });
 
 describe('program sweep and the access level (LC-2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.access = { full: 'full', view: 'read_only', locked: 'locked', broken: 'error' };
     state.generated = [];
     state.transactions = 0;

@@ -3,7 +3,7 @@
  * Projects is at full access (LC-2), whoever starts it: the cron, a CRM wake or a page load. Below
  * full, or when the access read fails, nothing is claimed and the events stay pending.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
@@ -42,7 +42,13 @@ const ctx = (orgId: string) => ({
 });
 
 describe('integration event drain and the access level (LC-2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.access = 'full';
     state.looked = 0;
     state.claims = 0;

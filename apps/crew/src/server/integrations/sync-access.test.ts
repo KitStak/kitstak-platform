@@ -3,7 +3,7 @@
  * access (LC-2), whoever starts it: the cron tick or the Connected apps page. View only, locked and
  * an access read that fails all skip it, and it never throws.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
@@ -42,7 +42,13 @@ const ctx = {
 } as Parameters<typeof syncIfStale>[0];
 
 describe('syncIfStale and the access level (LC-2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.access = 'full';
     state.looked = [];
     vi.spyOn(console, 'info').mockImplementation(() => undefined);

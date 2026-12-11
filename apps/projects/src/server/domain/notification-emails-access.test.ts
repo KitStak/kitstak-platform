@@ -7,7 +7,7 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { MailMessage, SendResult } from '@kitstak/mail';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
@@ -92,7 +92,13 @@ vi.mock('@/server/entitlements', () => ({
 const { deliverNotificationEmails } = await import('./notification-emails');
 
 describe('deliverNotificationEmails and the access level (LC-2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    // The test config opens the plan gate for every test (F-108); these tests need it closed.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.access = {
       'org-broken': 'error',
       'org-view': 'read_only',
