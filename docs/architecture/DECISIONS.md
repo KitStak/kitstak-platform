@@ -216,3 +216,48 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   self-service close is a soft delete with a 30 day restore window before a staff purge (LC-9).
 - **Consequences:** Until the owner sets the retention period (OA-09), view only with no end stays. T-26 builds the
   export, the archived state and the soft close on top of F-120.
+
+## ADR-016: Cross-app event contracts and delivery gating
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-24, OR-27)
+- **Context:** T-17 ([`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md) section 5.3) found twelve event kinds with no
+  version or common naming, declared separately in each consumer, and publishers deciding alone whether a consumer gets
+  an event (G-4, G-8). EVT-01 asks for versioned contracts, EVT-05 for consumers that act only when entitled,
+  configured and authorized. ADR-013 covers the outbox, not these contracts.
+- **Decision:** Event types are named `<entity>.<event>.v<major>`; a breaking payload change is a new major version
+  published next to the old one. Every event uses one envelope (type, event id, tenant, entity, source, actor, time,
+  payload). Contracts live in `@kitstak/contracts`, one zod schema per type and version, with a registry naming each
+  type's single publisher and its consumers. The publisher writes deliveries only for entitled consumer apps; the
+  consumer decides at delivery: locked skips, view only holds up to 30 days, full processes.
+- **Consequences:** A payload change is a reviewed change both sides compile against. Publishers stop reading consumers'
+  schemas. The 30 day hold follows LC-1 (T-18). F-119 holding bill notes for any Ledger state is settled at T-23.
+
+## ADR-017: Refusal status codes across apps
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-51)
+- **Context:** T-19 ([`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 6.1) found plan refusals answer 402
+  in most places but 403 in three (CRM and Projects public forms below full, CRM seat limit), and no single answer for
+  a bridge read whose provider app is off. CFG-02, CFG-03 and AZ-20 need one expected code per cause that leaks
+  nothing.
+- **Decision:** 402 for every plan refusal (app locked or absent, view only write, a plan quantity used up, a bridge
+  read or cross-app write whose provider is off), with a plan code naming the cause. 403 for a permission refusal. 404
+  for a record outside the user's org or scope and for a page of a capability that is off. Checks run in T-20's order
+  ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 5.1).
+- **Consequences:** CRM public form submit, Projects public form answer and the CRM seat limit move from 403 to 402,
+  each pinned by an API test (CM-3, X-1 to X-3).
+
+## ADR-018: Scopes and sensitive permissions
+
+- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-65, OR-67)
+- **Context:** T-20 ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 7.1) found scopes meaning opposite
+  things (an empty Crew site list means all, an empty WMS warehouse list means none after F-114), facility scope in two
+  id spaces, customer scope in WMS only (AZ-13, AZ-14), and agent actions that tokens use today reaching high-risk
+  permissions (AZ-22). ADR-014 records PR-2, PR-3 and PR-5, not PR-6 or PR-8.
+- **Decision:** A scope sits on the role assignment; `all` is explicit and an empty list means none. Facility scope
+  holds `core.facilities` ids and customer scope `core.customers` ids. The database enforces org isolation and, once
+  an app moves, facility and customer scope as row policies; permissions stay in `authorize()`. Granting a high-risk
+  permission needs an owner or admin with a fresh session and is audited. No token grants, manages roles or changes a
+  scope; a token uses a high-risk permission only through a named agent action on today's list.
+- **Consequences:** The migration writes `all` where empty means all today and rewrites warehouse and site ids to
+  facility ids one to one. Token lists stay as they are (D13). T-06 builds the org policies, T-08 the scope policies,
+  T-15 the facility master.
