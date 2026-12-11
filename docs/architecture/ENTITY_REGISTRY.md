@@ -442,8 +442,8 @@ Notes:
 
 Rules applied to every choice: serve the brief's goals (one record, one owner, progressive enrichment, standalone
 apps), with the least risk to working software and data; prefer incremental migration over a rewrite; never move
-money, inventory or time history in one step. Each decision below needs an ADR in [`DECISIONS.md`](DECISIONS.md) and an
-entry in [`OWNER_REVIEW.md`](OWNER_REVIEW.md) when it is recorded.
+money, inventory or time history in one step. The decisions are recorded together as ADR-011 in [`DECISIONS.md`](DECISIONS.md) and one
+by one as OR-08 to OR-13 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 
 ### RC-01: work orders, BOMs and production requirements
 
@@ -470,7 +470,7 @@ brief's own scope note says its ownership split is a recommendation to reconcile
 DOM-03 is read as "Projects owns production planning and requirements; WMS owns kitting execution". Option 4 can follow
 later if the product master (RC-03) grows a structure.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-08`).
 
 ### RC-02: jobs, job costing and time punches in Pulse
 
@@ -499,7 +499,7 @@ dependency, `BRIEF.md:343`, and Crew removal returning labor entry to the app, `
 existing job id that Ledger and Crew point at. ADR-010 already treats Crew hours as flowing into Pulse jobs, which this
 keeps.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-09`).
 
 ### RC-03: customers, employees, products and facilities as Core master data
 
@@ -534,7 +534,7 @@ Reasons: this is the only option that meets ME and DOM-08 for every app combinat
 to verify and undo. Ids are kept wherever they already match, so no app needs new ids (B 3: "No new customer IDs",
 `BRIEF.md:113`).
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-10`).
 
 ### RC-04: a `platform` schema
 
@@ -555,7 +555,7 @@ documented table list and the package boundary (T-22) give without touching bill
 money and access for no user-visible gain. The choice can be revisited once T-07 has a single owner for the module
 list.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-11`).
 
 ### RC-05: repository layout
 
@@ -573,7 +573,7 @@ Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
 **Recommended: option 2.** The brief itself says "work toward". Enforcement (T-22) gives most of the value; moving
 working packages for their own sake does not.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-12`).
 
 ### RC-06: CRM quotes
 
@@ -601,7 +601,7 @@ be exported; when Ledger is on, approving it can make or update the estimate. Th
 (`record-triggers.ts:562`) can move to "Quote approved" later. A prospect needs a core customer id only when a priced
 Ledger estimate is made, not when the CRM quote is.
 
-Decided 2026-12-10 under autonomous execution, pending owner review (`OR-?`).
+Decided 2026-12-10 under autonomous execution, pending owner review (`OR-13`).
 
 ## 5. Consequences for later tasks
 
