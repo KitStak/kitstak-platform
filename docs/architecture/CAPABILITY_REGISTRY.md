@@ -269,8 +269,12 @@ export type CapabilityId = `${AppId | 'core'}.${string}`;
 export interface CapabilityDef {
   readonly id: CapabilityId;
   readonly description: string;
-  /** Licensed apps that must be on. Empty for Core and Portal capabilities. */
-  readonly requires: readonly Module[];
+  /**
+   * Licensed apps that must be on, all of them. Empty for Core and Portal capabilities. An entry that is a list means
+   * any one of those apps (for example `[['pulse', 'ledger']]` for `portal.ask`): the group is on when at least one of
+   * its apps passes the CR-4 rule, and the host uses whichever ones are on.
+   */
+  readonly requires: readonly (Module | readonly Module[])[];
   /** read: on when every required app is at least view only. write: needs full access to `writes` (CR-4). */
   readonly mode: 'read' | 'write';
   readonly writes?: Module;
@@ -334,7 +338,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityId, CapabilityDef>> = {/* s
 - **Keyed by `Module`:** `MANIFESTS` is a `Record` over `AppId`, so a seventh module in `MODULES` without a manifest
   fails typecheck, the same guard `packages/entitlements/src/modules.ts:15-17` uses (CR-9).
 - **Unit tests check the registry:** every id in a manifest exists in `CAPABILITIES`; every `requires` entry is a
-  `Module`; a cross-app capability starts with its host's id and lists the host in `requires`; no capability id equals a
+  `Module` or a non-empty list of them; a cross-app capability starts with its host's id and lists the host in `requires`; no capability id equals a
   permission name; no manifest lists another licensed app as a hard requirement (R-1).
 
 ### 4.2 Core (platform, for reference)
@@ -484,8 +488,8 @@ Core is not an app and has no manifest of its own, but every manifest requires i
 
 ## 5. Capability registry
 
-How availability is decided, for every capability: **entitlement** is layer 1 (each app in `requires`, combined by the
-CR-4 rule: `read` mode needs each required app not locked, `write` mode also needs full access to the app it writes);
+How availability is decided, for every capability: **entitlement** is layer 1 (each entry in `requires`, all of them; an entry that lists several apps passes when any one
+of them does), combined by the CR-4 rule: `read` mode needs each required app not locked, `write` mode also needs full access to the app it writes);
 **configuration** is layer 2 (an org setting, where named); **permission** is layer 4 (the host app's permission). Layers
 3, 5 and 6 (user app access, scope, business rules) are added by `canAccess` in T-09. "Today" is the check that does the
 same job now; all of them use full access only (AF-18), except Portal, which counts view only as on
@@ -493,22 +497,22 @@ same job now; all of them use full access only (AF-18), except Portal, which cou
 
 ### 5.1 Core and Portal capabilities
 
-| Id                   | Description                                 | Requires         | Today                                                                                                                  | Status         |
-| -------------------- | ------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `core.identity`      | Sign in, sessions, one cookie across apps   | none             | `createAuth` (`packages/auth/src/create-auth.ts`)                                                                      | built          |
-| `core.org`           | Organizations, members, roles               | none             | `packages/db/src/schema/core/auth.ts:100`, `:149`                                                                      | built          |
-| `core.billing`       | Plan, entitlements, the access rule         | none             | `moduleAccess` (`packages/entitlements/src/read.ts:187`)                                                               | built          |
-| `core.customers`     | Customer master, one write service          | none             | Table `packages/db/src/schema/core/customers.ts:9`; no Core UI or service, only WMS and Ledger write it (AF-02, AF-36) | partial        |
-| `core.vendors`       | Vendor master, one write service            | none             | `packages/db/src/schema/core/vendors.ts:31`; two writers (AF-39)                                                       | partial        |
-| `core.products`      | Product master                              | none             | `packages/db/src/schema/core/items.ts:11`; needs a WMS client (AF-37)                                                  | partial        |
-| `core.facilities`    | Facility master                             | none             | None (AF-43)                                                                                                           | target (RC-03) |
-| `core.people`        | Person master                               | none             | None; Crew `people` and `core.user` (ME-05)                                                                            | target (RC-03) |
-| `core.links`         | Typed links between records                 | none             | `packages/db/src/record-links.ts:30-46`                                                                                | built (AF-13)  |
-| `portal.launcher`    | Tiles for the apps the org has              | none             | `getOrgPlan` (`apps/portal/src/server/entitlements.ts:76-95`)                                                          | built          |
-| `portal.search`      | Global search; each source requires its app | none, per source | `apps/portal/src/app/api/search/route.ts:137`; `apps/portal/src/server/search/run.ts:72`                               | built (AF-10)  |
-| `portal.ask`         | Questions over profit and overhead          | pulse or ledger  | `apps/portal/src/server/ask/overhead.ts:103-104`                                                                       | built          |
-| `portal.setup_guide` | Setup steps per app                         | none, per app    | `apps/portal/src/server/onboarding.ts:86`                                                                              | built          |
-| `portal.billing`     | Plan, payment, cancel                       | none             | `apps/portal/src/app/(app)/billing`                                                                                    | built          |
+| Id                   | Description                                 | Requires             | Today                                                                                                                  | Status         |
+| -------------------- | ------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `core.identity`      | Sign in, sessions, one cookie across apps   | none                 | `createAuth` (`packages/auth/src/create-auth.ts`)                                                                      | built          |
+| `core.org`           | Organizations, members, roles               | none                 | `packages/db/src/schema/core/auth.ts:100`, `:149`                                                                      | built          |
+| `core.billing`       | Plan, entitlements, the access rule         | none                 | `moduleAccess` (`packages/entitlements/src/read.ts:187`)                                                               | built          |
+| `core.customers`     | Customer master, one write service          | none                 | Table `packages/db/src/schema/core/customers.ts:9`; no Core UI or service, only WMS and Ledger write it (AF-02, AF-36) | partial        |
+| `core.vendors`       | Vendor master, one write service            | none                 | `packages/db/src/schema/core/vendors.ts:31`; two writers (AF-39)                                                       | partial        |
+| `core.products`      | Product master                              | none                 | `packages/db/src/schema/core/items.ts:11`; needs a WMS client (AF-37)                                                  | partial        |
+| `core.facilities`    | Facility master                             | none                 | None (AF-43)                                                                                                           | target (RC-03) |
+| `core.people`        | Person master                               | none                 | None; Crew `people` and `core.user` (ME-05)                                                                            | target (RC-03) |
+| `core.links`         | Typed links between records                 | none                 | `packages/db/src/record-links.ts:30-46`                                                                                | built (AF-13)  |
+| `portal.launcher`    | Tiles for the apps the org has              | none                 | `getOrgPlan` (`apps/portal/src/server/entitlements.ts:76-95`)                                                          | built          |
+| `portal.search`      | Global search; each source requires its app | none, per source     | `apps/portal/src/app/api/search/route.ts:137`; `apps/portal/src/server/search/run.ts:72`                               | built (AF-10)  |
+| `portal.ask`         | Questions over profit and overhead          | any of pulse, ledger | `apps/portal/src/server/ask/overhead.ts:103-104`                                                                       | built          |
+| `portal.setup_guide` | Setup steps per app                         | none, per app        | `apps/portal/src/server/onboarding.ts:86`                                                                              | built          |
+| `portal.billing`     | Plan, payment, cancel                       | none                 | `apps/portal/src/app/(app)/billing`                                                                                    | built          |
 
 ### 5.2 App capabilities
 
