@@ -16,9 +16,11 @@
  * A claim is a lease, the way Pulse and Ledger read their bridge inboxes: it sets claimed_until
  * five minutes ahead and bumps attempts, and processed_at is set only once the event was handled.
  * A drain never takes an event another drain holds. A handler that throws records its error and
- * gives the lease back, so the next drain tries again; a drain that dies leaves the lease to run
- * out, and then any drain takes the event again. An event that used its five tries is left with
- * its error. Each event is settled on its own, so one bad event never holds back the others.
+ * holds the event back for a growing wait (30 seconds, then 1, 2 and 4 minutes), after which any
+ * drain tries again; a drain that dies leaves the lease to run out, and then any drain takes the
+ * event again. Only the drain that holds the lease may set that wait. An event that used its five
+ * tries is left with its error. Each event is settled on its own, so one bad event never holds
+ * back the others.
  *
  * Retries are safe: link automations and created task automations skip a rule that already ran
  * for the same dedupe key, the deal won recipes claim each won deal once, and the inbox notes for
@@ -50,6 +52,11 @@ const BATCH = 100;
 const MAX_ATTEMPTS = 5;
 /** How long a claim holds an event. A drain that dies lets it run out; then the event is taken again. */
 const LEASE_MINUTES = 5;
+/**
+ * After a failed try the event waits before the next one: 30 seconds, then 1, 2 and 4 minutes, so
+ * its five tries span a few minutes of outage instead of a few drains.
+ */
+const RETRY_BASE_SECONDS = 30;
 const RETENTION_DAYS = 30;
 const lastDrain = new Map<string, number>();
 
@@ -67,12 +74,18 @@ function drainContext(ctx: DomainContext): DomainContext {
   return { ...ctx, orgRole: 'owner', actorKind: 'integration', userName: 'KitStak' };
 }
 
+interface Claim {
+  readonly events: EventRow[];
+  /** The lease this drain holds, as stored. Only the holder may give it back (`fail`). */
+  readonly lease: string;
+}
+
 /**
  * Takes the org's waiting events that no other drain holds (oldest first): a lease of
  * LEASE_MINUTES and one more attempt. processed_at stays empty until `complete`.
  */
-async function claim(orgId: string): Promise<EventRow[]> {
-  const result = await db.execute<{ id: string }>(sql`
+async function claim(orgId: string): Promise<Claim | null> {
+  const result = await db.execute<{ id: string; lease: string }>(sql`
     update pm.integration_events e
        set claimed_until = now() + make_interval(mins => ${LEASE_MINUTES}), attempts = e.attempts + 1
      where e.id in (
@@ -80,14 +93,16 @@ async function claim(orgId: string): Promise<EventRow[]> {
         where org_id = ${orgId} and processed_at is null and attempts < ${MAX_ATTEMPTS}
           and (claimed_until is null or claimed_until < now())
         order by created_at limit ${BATCH} for update skip locked)
-    returning e.id`);
+    returning e.id, e.claimed_until::text as lease`);
   const ids = result.rows.map((row) => row.id);
-  if (ids.length === 0) return [];
-  return db
+  const lease = result.rows[0]?.lease;
+  if (ids.length === 0 || !lease) return null;
+  const events = await db
     .select()
     .from(integrationEvents)
     .where(and(eq(integrationEvents.orgId, orgId), inArray(integrationEvents.id, ids)))
     .orderBy(integrationEvents.createdAt);
+  return { events, lease };
 }
 
 /**
@@ -118,17 +133,30 @@ async function complete(
   });
 }
 
-/** Keeps the error and gives the lease back, so the next drain tries the events again. */
-async function fail(ctx: DomainContext, ids: readonly string[], error: unknown): Promise<void> {
+/**
+ * Keeps the error and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
+ * try), after which any drain tries them again. Only while this drain still holds the lease: a
+ * drain whose lease ran out and was taken over must not release its successor's claim.
+ */
+async function fail(
+  ctx: DomainContext,
+  ids: readonly string[],
+  lease: string,
+  error: unknown,
+): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
   await db
     .update(integrationEvents)
-    .set({ claimedUntil: null, error: message.slice(0, 1000) })
+    .set({
+      claimedUntil: sql`now() + make_interval(secs => ${RETRY_BASE_SECONDS} * power(2, greatest(${integrationEvents.attempts} - 1, 0)))`,
+      error: message.slice(0, 1000),
+    })
     .where(
       and(
         eq(integrationEvents.orgId, ctx.orgId),
         inArray(integrationEvents.id, [...ids]),
         isNull(integrationEvents.processedAt),
+        sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
       ),
     )
     .catch((settleError: unknown) => console.error('[integrations] event not released', settleError));
@@ -254,8 +282,9 @@ export async function drainIntegrationEvents(
   let handled = 0;
   try {
     for (let round = 0; round < 5; round += 1) {
-      const batch = await claim(ctx.orgId);
-      if (batch.length === 0) break;
+      const claimed = await claim(ctx.orgId);
+      if (!claimed) break;
+      const { events: batch, lease } = claimed;
       let failed = false;
       for (const event of batch) {
         if (isDealWonWake(event)) continue;
@@ -267,7 +296,7 @@ export async function drainIntegrationEvents(
         } catch (error) {
           console.error('[integrations] event failed', { orgId: ctx.orgId, eventId: event.id, error });
           failed = true;
-          await fail(runCtx, [event.id], error);
+          await fail(runCtx, [event.id], lease, error);
         }
       }
       // Wake events only say "run the deal won recipes now": one run answers all of them.
@@ -279,10 +308,10 @@ export async function drainIntegrationEvents(
         } catch (error) {
           console.error('[integrations] deal won wake failed', { orgId: ctx.orgId, error });
           failed = true;
-          await fail(runCtx, wakes, error);
+          await fail(runCtx, wakes, lease, error);
         }
       }
-      // A failed event is free again at once: stop here so this drain does not spend its tries.
+      // Something failed: stop here and let the wait pass before anything is tried again.
       if (failed || batch.length < BATCH) break;
     }
     if (handled > 0) {

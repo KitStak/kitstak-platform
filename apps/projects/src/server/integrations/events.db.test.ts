@@ -40,12 +40,14 @@ interface EventState {
   readonly error: string | null;
 }
 
-function deferred(): { promise: Promise<void>; resolve: () => void } {
+function deferred(): { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } {
   let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((done) => {
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<void>((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
@@ -103,6 +105,19 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
       )
     )[0]!.n;
   const run = () => drain(owner, { force: true });
+  /** Lets a lease or a retry wait run out, as time passing would. */
+  const expire = (id: string) =>
+    org.query(`update pm.integration_events set claimed_until = now() - interval '1 second' where id = $1`, [
+      id,
+    ]);
+  /** Seconds until the event may be tried again. */
+  const waitSeconds = async (id: string): Promise<number> =>
+    (
+      await org.query<{ s: number }>(
+        `select extract(epoch from claimed_until - now())::float as s from pm.integration_events where id = $1`,
+        [id],
+      )
+    )[0]!.s;
 
   it('a handled event is processed once and its assignee gets one note', async () => {
     const id = await addEvent();
@@ -120,12 +135,13 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await run()).toBe(0);
     expect(await state(id)).toEqual({
       processed: false,
-      leased: false,
+      leased: true,
       attempts: 1,
       error: 'CRM did not answer',
     });
     expect(await notes()).toBe(0);
     hook.impl = null;
+    await expire(id);
     expect(await run()).toBe(1);
     expect(await state(id)).toEqual({ processed: true, leased: false, attempts: 2, error: null });
     expect(await notes()).toBe(1);
@@ -179,11 +195,62 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     const id = await addEvent();
     hook.impl = () => Promise.reject(new Error('Still broken'));
     for (let attempt = 1; attempt <= TRIES; attempt += 1) {
+      await expire(id);
       expect(await run()).toBe(0);
       expect(await state(id)).toMatchObject({ processed: false, attempts: attempt, error: 'Still broken' });
     }
+    await expire(id);
     expect(await run()).toBe(0);
     expect(hook.calls).toBe(TRIES);
     expect(await notes()).toBe(0);
+  });
+
+  it('a failed event waits longer after each try, so a short outage cannot use up its tries', async () => {
+    const id = await addEvent();
+    hook.impl = () => Promise.reject(new Error('CRM did not answer'));
+    expect(await run()).toBe(0);
+    expect(await waitSeconds(id)).toBeGreaterThan(25);
+    expect(await waitSeconds(id)).toBeLessThanOrEqual(30);
+    // Drains that come along during the wait leave it alone.
+    expect(await run()).toBe(0);
+    expect(await run()).toBe(0);
+    expect(hook.calls).toBe(1);
+    await expire(id);
+    expect(await run()).toBe(0);
+    expect(hook.calls).toBe(2);
+    expect(await waitSeconds(id)).toBeGreaterThan(55);
+    expect(await waitSeconds(id)).toBeLessThanOrEqual(60);
+  });
+
+  it('a drain whose lease was taken over cannot release the new holder when it fails', async () => {
+    const id = await addEvent();
+    const firstStarted = deferred();
+    const firstGate = deferred();
+    const secondStarted = deferred();
+    const secondGate = deferred();
+    hook.impl = () => {
+      if (hook.calls === 1) {
+        firstStarted.resolve();
+        return firstGate.promise;
+      }
+      secondStarted.resolve();
+      return secondGate.promise;
+    };
+    const late = run();
+    await firstStarted.promise;
+    await expire(id);
+    const current = run();
+    await secondStarted.promise;
+    expect(await state(id)).toMatchObject({ processed: false, leased: true, attempts: 2 });
+    // The first drain fails late: the second drain's lease must stay.
+    firstGate.reject(new Error('Timed out'));
+    expect(await late).toBe(0);
+    expect(await state(id)).toMatchObject({ processed: false, leased: true, attempts: 2, error: null });
+    expect(await run()).toBe(0);
+    expect(hook.calls).toBe(2);
+    secondGate.resolve();
+    expect(await current).toBe(1);
+    expect(await state(id)).toEqual({ processed: true, leased: false, attempts: 2, error: null });
+    expect(await notes()).toBe(1);
   });
 });
