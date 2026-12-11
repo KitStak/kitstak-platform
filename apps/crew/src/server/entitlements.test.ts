@@ -43,17 +43,33 @@ describe('orgCrewAccess', () => {
     moduleAccess.calls = [];
   });
 
-  it('lets everyone in outside production, unless the allow all switch says no', async () => {
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe(
-      'full',
-    );
-    expect(moduleAccess.calls).toEqual([]);
+  it('enforces the plan in development and test when the allow all switch is unset', async () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      expect(await orgCrewAccess(org, { NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe('locked');
+      expect(
+        await orgCrewAccess(org, {
+          NODE_ENV,
+          ENTITLEMENTS_DEV_ALLOW_ALL: '',
+        } as unknown as NodeJS.ProcessEnv),
+      ).toBe('locked');
+    }
+    expect(moduleAccess.calls).toHaveLength(4);
+    expect(new Set(moduleAccess.calls)).toEqual(new Set([`${org.id}:crew`]));
+  });
+
+  it('only 1 or true opens the gate; anything else enforces it', async () => {
     expect(
       await orgCrewAccess(org, {
         NODE_ENV: 'development',
         ENTITLEMENTS_DEV_ALLOW_ALL: 'false',
       } as unknown as NodeJS.ProcessEnv),
     ).toBe('locked');
+    expect(
+      await orgCrewAccess(org, {
+        NODE_ENV: 'development',
+        ENTITLEMENTS_DEV_ALLOW_ALL: '1',
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe('full');
     expect(moduleAccess.calls).toEqual([`${org.id}:crew`]);
   });
 

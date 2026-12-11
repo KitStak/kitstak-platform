@@ -17,6 +17,9 @@ export default defineConfig({
     restoreMocks: true,
     passWithNoTests: true,
     environment: 'node',
+    // Every module is open in tests, as in local dev. Only the flag opens the plan gate (never
+    // NODE_ENV), so it is set here; gate tests stub it to '0'.
+    env: { ENTITLEMENTS_DEV_ALLOW_ALL: '1' },
     // Database tests share one local Postgres. Deleting a user alone takes over a second, because the
     // cascade visits every app's schema, so the 5 s default fails when another suite runs beside this one.
     testTimeout: 30_000,

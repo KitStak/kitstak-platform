@@ -298,6 +298,12 @@ describe('isDevAllowAll', () => {
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: 'yes' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({} as NodeJS.ProcessEnv)).toBe(false);
   });
+
+  it('never opens on NODE_ENV alone (the one rule every app gate follows)', () => {
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(isDevAllowAll({ NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
 });
 
 describe('the billing stamp: a write in another process shows on the very next read', () => {
