@@ -44,5 +44,10 @@ SQL
 
 echo; echo "== load the migrations and demo data"
 cd "$target"
-DATABASE_URL="$PREVIEW_DATABASE_URL" DIRECT_URL="$PREVIEW_DATABASE_URL" deploy/ci/db-setup.sh
+# The WMS seed runs through the app's stall guard (apps/wms/src/server/db/resilient-pool.ts), which
+# gives up on a transaction after 2 minutes. Over the network one seed transaction takes longer, so
+# the load raises the budgets to the job's own 3 hour limit.
+DATABASE_URL="$PREVIEW_DATABASE_URL" DIRECT_URL="$PREVIEW_DATABASE_URL" \
+  DATABASE_TX_STALL_MS=10800000 DATABASE_STALL_MS=10800000 \
+  deploy/ci/db-setup.sh
 echo; echo "The preview database now matches $(git rev-parse --short HEAD)."
