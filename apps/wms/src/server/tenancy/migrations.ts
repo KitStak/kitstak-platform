@@ -123,6 +123,27 @@ WHERE EXISTS (
 ON CONFLICT DO NOTHING`;
 
 /**
+ * F-110: the Warehouse Clerk permissions the built-in Supervisor role lacked, so a Supervisor can
+ * still assign Warehouse Clerk now that a role can only be given by someone holding all of it.
+ * Only the built-in role (key `manager`, `is_system`) changes; custom roles keep what they have.
+ * A second run adds nothing (primary key on role and permission). Frozen copy of
+ * `SUPERVISOR_CLERK_PERMISSIONS` in `src/server/auth/permission-catalog.ts` (a test keeps them equal).
+ */
+const SUPERVISOR_CLERK_PERMISSIONS = `
+INSERT INTO __TENANT__.role_permissions (role_id, permission)
+SELECT r.id, p.permission
+FROM __TENANT__.roles r
+CROSS JOIN (VALUES
+  ('fulfillment.shipment_orders.create_return_label'),
+  ('fulfillment.job_management.print_packing_list'),
+  ('fulfillment.job_management.print_mobile_cart_layout'),
+  ('mobile.picking.alternate_license_plate'),
+  ('mobile.picking.inventory_lookup_by_lp_product')
+) AS p(permission)
+WHERE r.key = 'manager' AND r.is_system = true
+ON CONFLICT DO NOTHING`;
+
+/**
  * F-23: settings of the default ecommerce picking job type (every order, batches of up to 50).
  * Frozen copy of `defaultPickingSettings()` in `src/server/domain/default-job-types.ts` (a test
  * keeps them equal).
@@ -233,6 +254,8 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     name: '0022_plan_orders_shipped_at',
     sql: 'ALTER TABLE __TENANT__.shipment_plan_orders ADD COLUMN IF NOT EXISTS shipped_at text',
   },
+  // F-110: the built-in Supervisor role gets the Warehouse Clerk permissions it lacked.
+  { name: '0023_supervisor_clerk_permissions', sql: SUPERVISOR_CLERK_PERMISSIONS },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

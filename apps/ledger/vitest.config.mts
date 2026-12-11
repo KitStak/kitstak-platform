@@ -16,6 +16,9 @@ export default defineConfig({
   test: {
     restoreMocks: true,
     passWithNoTests: true,
+    // Every module is open in tests, as in local dev. Only the flag opens the plan gate (never
+    // NODE_ENV), so it is set here; gate tests stub it to '0'.
+    env: { ENTITLEMENTS_DEV_ALLOW_ALL: '1' },
     // Removing a throwaway org or person cascades through every app's tables on the shared local
     // database, which takes seconds when other suites run beside this one.
     testTimeout: 20_000,

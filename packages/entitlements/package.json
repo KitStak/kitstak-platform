@@ -8,6 +8,7 @@
     "./modules": "./src/modules.ts",
     "./read": "./src/read.ts",
     "./grant": "./src/grant.ts",
+    "./jobs": "./src/jobs.ts",
     "./write": "./src/write.ts",
     "./dev": "./src/dev.ts"
   },

@@ -212,15 +212,34 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set(PERMISSIONS.map((p) => p.key));
 const floorLookups = (): readonly string[] => FLOOR_LOOKUP_PERMISSIONS.filter((k) => KNOWN_KEYS.has(k));
 
 /**
+ * F-110: Warehouse Clerk permissions that Logiwa's Supervisor set leaves out. A role can only be
+ * assigned by someone who holds all of its permissions, so the Supervisor gets these too and can
+ * still assign the Warehouse Clerk role. Tenant migration `0023_supervisor_clerk_permissions`
+ * adds the same keys to existing orgs' built-in Supervisor role (a test keeps the two equal).
+ */
+export const SUPERVISOR_CLERK_PERMISSIONS: readonly string[] = [
+  'fulfillment.shipment_orders.create_return_label',
+  'fulfillment.job_management.print_packing_list',
+  'fulfillment.job_management.print_mobile_cart_layout',
+  'mobile.picking.alternate_license_plate',
+  'mobile.picking.inventory_lookup_by_lp_product',
+];
+
+/**
  * - admin: everything.
- * - manager: Logiwa's Supervisor set (everything except the ✗ items).
+ * - manager: Logiwa's Supervisor set (everything except the ✗ items), plus the Warehouse Clerk
+ *   permissions in `SUPERVISOR_CLERK_PERMISSIONS`.
  * - operator: execution + view in fulfillment / inventory / mobile, read-only automation,
  *   integrations, reports and analytics; no settings, billing or users.
  * - viewer: every `*.view` outside Settings and Mobile (+ self-service profile pages).
  */
 export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<DefaultRoleKey, readonly string[]>> = Object.freeze({
   admin: PERMISSION_KEYS,
-  manager: withSelfService(PERMISSION_KEYS.filter((k) => !SUPERVISOR_EXCLUDED.includes(k))),
+  manager: withSelfService(
+    PERMISSION_KEYS.filter(
+      (k) => !SUPERVISOR_EXCLUDED.includes(k) || SUPERVISOR_CLERK_PERMISSIONS.includes(k),
+    ),
+  ),
   operator: withSelfService([
     ...PERMISSIONS.filter(isOperatorPermission).map((p) => p.key),
     ...floorLookups(),

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { AuthContext } from '@/server/auth/context';
 import * as schema from '@/server/db/schema';
-import { PERMISSIONS } from '@/server/auth/permission-catalog';
+import { PERMISSION_KEYS, PERMISSIONS } from '@/server/auth/permission-catalog';
 import {
   requiredViewOf,
   roleSchema,
@@ -50,7 +50,8 @@ const authFor = (w: World): AuthContext => {
   return {
     scope,
     viewScope: scope,
-    permissions: new Set<string>(),
+    // The admin holds every permission (F-110: a role only gets permissions its editor has).
+    permissions: new Set(PERMISSION_KEYS),
     restrictions: [],
     user: { id: w.userId, name: 'Admin', email: 'admin@test.io' },
     context: { warehouseId: null, clientId: null },

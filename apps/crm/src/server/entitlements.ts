@@ -5,13 +5,12 @@
  * and `getPageOrgMembership()` (redirect to /[orgSlug]/locked). `hasModule` caches
  * `core.entitlements` reads for 60 seconds per process.
  *
- * Environment posture (this app's env-layer default; documented in .env.example):
- *  - `ENTITLEMENTS_DEV_ALLOW_ALL` set (non-empty)  → that explicit value wins
- *    (`1`/`true` → allow-all, anything else → gate enforced).
- *  - unset → allow-all everywhere EXCEPT production (`NODE_ENV === 'production'`).
- *    Dev, test and e2e flows therefore never touch `core.entitlements`; production
- *    fails closed: access comes from a free trial, a paid plan (docs/billing) or a manual
- *    grant (`pnpm --filter @kitstak/entitlements grant`).
+ * Allow-all (one rule in every app, see `@kitstak/entitlements` dev.ts): the gate is bypassed
+ * exactly when `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`). Unset, empty or
+ * any other value enforces the gate in every environment, whatever `NODE_ENV` says. Local dev
+ * (`deploy/dev/env-init.sh`, .env.example) and the unit tests (vitest.config.mts) set it to 1;
+ * otherwise access comes from a free trial, a paid plan (docs/billing) or a manual grant
+ * (`pnpm --filter @kitstak/entitlements grant`).
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
@@ -26,11 +25,9 @@ import {
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
-/** True when the gate is bypassed: explicit env value, else on outside production. */
+/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
-  if (explicit) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
+  return isDevAllowAll(env);
 }
 
 /** Whether the org may use the CRM module (allow-all short-circuits to true). */

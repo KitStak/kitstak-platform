@@ -236,7 +236,7 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
       }).catch((error: unknown) => error);
       expect(isDomainError(refused) && refused.code).toBe('CONFLICT');
     } finally {
-      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '');
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
       vi.stubEnv('NODE_ENV', 'test');
     }
   });

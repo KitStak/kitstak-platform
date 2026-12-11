@@ -1,8 +1,9 @@
 /**
  * Billing rules for the shared Better Auth organization endpoints (docs/billing/CONTRACTS.md section
  * 15.2). Every app that mounts Better Auth passes this to `createAuth({ organization: ... })`, so the
- * seat limit, the invite email and the delete guard hold at every door (auth review 2026-11-11: a
- * rule for the shared `core` tables belongs in a package).
+ * seat limit and the invite email hold at every door (auth review 2026-11-11: a rule for the shared
+ * `core` tables belongs in a package). Deleting an organization is closed for everyone by
+ * `@kitstak/auth` itself (F-120, `org-delete-guard.ts`), so there is no delete hook here.
  */
 import type { OrganizationPluginExtras } from '@kitstak/auth/options';
 import type { BetterAuthPlugin } from 'better-auth';
@@ -413,15 +414,6 @@ export function billingOrganizationOptions(input: {
       // Only a move from a free or deactivated role to a paid one needs a new seat.
       if (usesSeat(current.role) || !usesSeat(newRole)) return;
       await requireSeat(organization.id, newRole);
-    },
-
-    beforeDeleteOrganization: async ({ organization }) => {
-      if (await hasPaidPlan(organization.id)) {
-        throw new APIError('FORBIDDEN', {
-          code: 'PLAN_ACTIVE',
-          message: 'Cancel your plan before you delete this organization.',
-        });
-      }
     },
   };
 

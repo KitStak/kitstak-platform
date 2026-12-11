@@ -1,4 +1,4 @@
-import { Link2Off } from 'lucide-react';
+import { CirclePause, Link2Off } from 'lucide-react';
 import { CrewMark } from '@/features/shell/logo';
 import { arrivesIn, type BuildPhase } from '@/lib/pages';
 
@@ -6,8 +6,18 @@ import { arrivesIn, type BuildPhase } from '@/lib/pages';
  * A public device or agency link that cannot open (docs/crew/SPEC.md 3.4 and 6.1): no login, no
  * workspace name, nothing about who made it. The agency form (phase 1) shows it for a link that is
  * revoked, expired, full or from a workspace outside the preview; the kiosk (phase 3) still lands here.
+ * `paused` is a link that works again later (an agency link while Crew is view only, LC-7). Its words
+ * are neutral: the person holding it is outside the workspace and is never told why.
  */
-export function InactiveLink({ what, phase }: { readonly what: string; readonly phase?: BuildPhase }) {
+export function InactiveLink({
+  what,
+  phase,
+  paused,
+}: {
+  readonly what: string;
+  readonly phase?: BuildPhase;
+  readonly paused?: boolean;
+}) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-app p-6">
       <div
@@ -18,11 +28,17 @@ export function InactiveLink({ what, phase }: { readonly what: string; readonly 
           <CrewMark size={34} />
         </div>
         <h1 className="mt-5 flex items-center justify-center gap-2 text-2xl font-semibold text-fg">
-          <Link2Off aria-hidden className="size-6 text-icon" />
-          This link is not active.
+          {paused ? (
+            <CirclePause aria-hidden className="size-6 shrink-0 text-icon" />
+          ) : (
+            <Link2Off aria-hidden className="size-6 text-icon" />
+          )}
+          {paused ? 'This link is not available right now.' : 'This link is not active.'}
         </h1>
         <p className="mt-2 text-base text-fg-secondary">
-          Ask the person who sent you this {what} for a new one.
+          {paused
+            ? `Contact the company that sent you this ${what}.`
+            : `Ask the person who sent you this ${what} for a new one.`}
         </p>
         {phase ? <p className="mt-4 text-xs text-fg-muted">{arrivesIn(phase)}</p> : null}
       </div>
