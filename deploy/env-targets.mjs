@@ -1,0 +1,247 @@
+/**
+ * Which value each Vercel target gets from one deploy/push-env.mjs entry (F-118). Kept apart from
+ * push-env.mjs so it can be tested without deploy/secrets.env or the Vercel CLI:
+ * `node --test deploy/env-targets.test.mjs`.
+ *
+ * An entry is `[key, value, kind]`:
+ * - PUBLIC: not a secret (a public URL, a NEXT_PUBLIC_ value, a flag). Every target gets it.
+ * - PRODUCTION: not a secret, but a live setting (mail senders, Stripe and sign in ids). Production only.
+ * - SECRET, or no kind at all: production only, stored with --sensitive. A preview gets its own value
+ *   only from a separately named key in deploy/secrets.env (PREVIEW_KEYS), never the production one.
+ *   While such a key is absent the preview gets a stand in (STAND_IN_KEYS) so every app still builds
+ *   and boots: a database URL that can never connect, or a random sign in secret made for this run.
+ *   Development never gets a secret: Vercel stores sensitive variables only for production and
+ *   preview, and a readable copy is what this file exists to prevent.
+ * A null value removes the variable from every target.
+ *
+ * So a new secret that nobody classified stays in production. Only an explicit PUBLIC reaches the
+ * other targets.
+ */
+import { randomBytes } from 'node:crypto';
+
+export const TARGETS = ['production', 'preview', 'development'];
+
+export const PUBLIC = 'public';
+export const PRODUCTION = 'production';
+export const SECRET = 'secret';
+
+/** The only secrets a preview gets, each read from its own key in deploy/secrets.env. */
+export const PREVIEW_KEYS = {
+  DATABASE_URL: 'PREVIEW_DATABASE_URL',
+  DIRECT_URL: 'PREVIEW_DIRECT_URL',
+  DATABASE_URL_UNPOOLED: 'PREVIEW_DIRECT_URL',
+  BETTER_AUTH_SECRET: 'PREVIEW_BETTER_AUTH_SECRET',
+};
+
+/**
+ * Not a secret: a URL every app's env.ts accepts (postgres://) that can never connect (.invalid
+ * never resolves) and says why in the error it causes.
+ */
+export const NO_PREVIEW_DATABASE_URL =
+  'postgres://no-preview-database:none@preview-has-no-database.invalid:5432/none';
+
+/**
+ * The secrets some app's src/server/env.ts requires to boot (DATABASE_URL, BETTER_AUTH_SECRET at
+ * 32+ chars) and the CRM and WMS direct URL names. Every other secret is optional in every app and
+ * stays absent from previews.
+ */
+export const STAND_IN_KEYS = ['DATABASE_URL', 'DIRECT_URL', 'DATABASE_URL_UNPOOLED', 'BETTER_AUTH_SECRET'];
+
+/** Stand ins for one run. The sign in secret is new each run (64 characters) and never printed. */
+export function makeStandIns(random = randomBytes) {
+  return {
+    DATABASE_URL: NO_PREVIEW_DATABASE_URL,
+    DIRECT_URL: NO_PREVIEW_DATABASE_URL,
+    DATABASE_URL_UNPOOLED: NO_PREVIEW_DATABASE_URL,
+    BETTER_AUTH_SECRET: random(48).toString('base64url'),
+  };
+}
+
+/** The targets Vercel can store a sensitive variable for. A secret goes nowhere else. */
+const SECRET_TARGETS = ['production', 'preview'];
+
+/** The targets that must never hold a production secret. */
+export const PREVIEW_TARGETS = ['preview', 'development'];
+
+/**
+ * Every secret this script has ever pushed or an app reads, Supabase integration names included.
+ * push-env.mjs removes each one from preview and development on every project on every run, in the
+ * plan or not, then adds back only the planned preview values. So a secret dropped from the plan, or
+ * left behind by an older version of the script, never stays on a preview.
+ */
+export const SECRET_KEYS = [
+  // Databases
+  'DATABASE_URL',
+  'DATABASE_URL_UNPOOLED',
+  'DIRECT_URL',
+  'PULSE_OWNER_DATABASE_URL',
+  'CREW_OWNER_DATABASE_URL',
+  'LEDGER_OWNER_DATABASE_URL',
+  'POSTGRES_URL',
+  'POSTGRES_URL_NON_POOLING',
+  'POSTGRES_PRISMA_URL',
+  'POSTGRES_PASSWORD',
+  // Sign in and keys of our own
+  'BETTER_AUTH_SECRET',
+  'SESSION_SECRET',
+  'WEBHOOK_KDF_SECRET',
+  'INTEGRATION_KEY',
+  'LEDGER_INTEGRATION_KEY',
+  'CREW_KIOSK_PRIVATE_KEY',
+  'HEALTH_TOKEN',
+  'CRON_SECRET',
+  'BLOB_READ_WRITE_TOKEN',
+  // Supabase
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_JWT_SECRET',
+  'SUPABASE_ANON_KEY',
+  // Payment, mail and sign in providers
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'BILLING_TEST_WEBHOOK_SECRET',
+  'RESEND_API_KEY',
+  'GOOGLE_CLIENT_SECRET',
+  'MICROSOFT_CLIENT_SECRET',
+  'QBO_CLIENT_SECRET',
+  'QBO_WEBHOOK_VERIFIER',
+  // Seed and provisioning passwords
+  'SEED_PASSWORD',
+  'BOOTSTRAP_SEED_PASSWORD',
+  'PROVISION_PASSWORD',
+  'TEAM1_ADMIN_PASSWORD',
+];
+
+/**
+ * Name prefixes the Supabase integration for Vercel and team Shared Environment Variables add
+ * outside this script. Never allowed on preview or development.
+ */
+export const FORBIDDEN_PREVIEW_PREFIXES = ['POSTGRES_', 'SUPABASE_'];
+
+/**
+ * True only when the output of a failed `vercel env rm` clearly says the variable was not there.
+ * Any other failure (no access, a project that is not found, a network error, a variable an
+ * integration owns) is not fine, so push-env.mjs stops.
+ */
+export function isNotFoundError(text) {
+  return /environment variable\b[^\n]*\b(was not found|not found|does not exist|could not be found)/i.test(
+    text ?? '',
+  );
+}
+
+/**
+ * The variable names in the output of `vercel env ls <target>`: the first column of each table row.
+ * The header row ("name value environments created") and the CLI's own lines are not names.
+ */
+export function parseEnvLs(output) {
+  const names = new Set();
+  for (const line of (output ?? '').split(/\r?\n/)) {
+    const first = line.trim().split(/\s+/)[0] ?? '';
+    if (/^[A-Z][A-Z0-9_]*$/.test(first) && line.trim().length > first.length) names.add(first);
+  }
+  return [...names];
+}
+
+/** The keys one project's plan sets on one target this run. */
+export function plannedKeys(vars, target, secrets, standIns = {}) {
+  const keys = new Set();
+  for (const entry of vars)
+    for (const t of planTargets(entry, secrets, standIns))
+      if (t.target === target && t.value !== null) keys.add(entry[0]);
+  return keys;
+}
+
+/**
+ * Checks what `vercel env ls` lists on a preview or development target against the plan: every
+ * listed key must have been planned for that target, no key may start with a forbidden prefix, and
+ * every planned key must be listed (otherwise the output could not be read and nothing was proved).
+ * One line per problem, key names only.
+ */
+export function unexpectedPreviewKeys({ project, target, listed, planned }) {
+  const problems = [];
+  for (const key of listed) {
+    if (FORBIDDEN_PREVIEW_PREFIXES.some((prefix) => key.startsWith(prefix)))
+      problems.push(
+        `${key} on ${project} (${target}): added outside this script, by the Supabase integration or a team Shared Environment Variable.`,
+      );
+    else if (!planned.has(key))
+      problems.push(`${key} on ${project} (${target}): not put there by this script.`);
+  }
+  for (const key of planned)
+    if (!listed.includes(key))
+      problems.push(
+        `${key} on ${project} (${target}): pushed, but not in the vercel env ls output, so the check could not read it.`,
+      );
+  return problems;
+}
+
+/**
+ * What one entry sets on each target, as `{ target, value, sensitive, from }`. A null value means
+ * the variable is removed and not set again. `from` names where a preview secret came from: its
+ * PREVIEW_ key or "a stand in".
+ */
+export function planTargets([key, value, kind], secrets, standIns = {}) {
+  return TARGETS.map((target) => {
+    if (value === null) return { target, value: null, sensitive: false };
+    if (kind === PUBLIC) return { target, value, sensitive: false };
+    if (kind === PRODUCTION)
+      return { target, value: target === 'production' ? value : null, sensitive: false };
+    // Everything else is a secret, an entry whose kind was left out included.
+    if (target === 'production') return { target, value, sensitive: true };
+    if (!SECRET_TARGETS.includes(target)) return { target, value: null, sensitive: true };
+    const previewKey = PREVIEW_KEYS[key];
+    if (previewKey && secrets[previewKey])
+      return { target, value: secrets[previewKey], sensitive: true, from: previewKey };
+    if (STAND_IN_KEYS.includes(key) && standIns[key])
+      return { target, value: standIns[key], sensitive: true, from: 'a stand in' };
+    return { target, value: null, sensitive: true };
+  });
+}
+
+/**
+ * Preview values that would give a preview production access: one that contains any production
+ * secret in the plans (equal to it included), or one that contains a production marker (the
+ * production database password or the Supabase project ref, so a preview database URL can never
+ * point at the production database). One line per problem, naming keys only, never values. An empty
+ * list means the push may go ahead.
+ */
+export function previewLeaks(plans, secrets, productionMarkers = [], standIns = {}) {
+  const productionSecrets = new Set();
+  const markers = productionMarkers.filter((marker) => typeof marker === 'string' && marker.length > 0);
+  for (const vars of Object.values(plans))
+    for (const entry of vars)
+      for (const { target, value, sensitive } of planTargets(entry, secrets, standIns))
+        if (target === 'production' && sensitive && value) productionSecrets.add(value);
+
+  const problems = new Set();
+  for (const [project, vars] of Object.entries(plans))
+    for (const entry of vars)
+      for (const { target, value, sensitive, from } of planTargets(entry, secrets, standIns)) {
+        if (target === 'production' || !sensitive || !value) continue;
+        const where = `${from} (${entry[0]} on ${project}, ${target})`;
+        if ([...productionSecrets].some((secret) => value.includes(secret)))
+          problems.add(`${where} contains a production secret.`);
+        else if (markers.some((marker) => value.includes(marker)))
+          problems.add(`${where} names the production database (its password or project ref).`);
+      }
+  return [...problems];
+}
+
+/** The variables that get a stand in on preview this run: those whose PREVIEW_ key is absent. */
+export function standInsUsed(secrets) {
+  return STAND_IN_KEYS.filter((key) => !secrets[PREVIEW_KEYS[key]]);
+}
+
+/** The line push-env.mjs prints about previews, or null when every preview key is set. */
+export function previewNotice(secrets) {
+  const used = standInsUsed(secrets);
+  if (used.length === 0) return null;
+  const urls = used.filter((key) => key !== 'BETTER_AUTH_SECRET');
+  const parts = [
+    ...(urls.length > 0 ? [`${urls.join(', ')} get a URL that cannot connect`] : []),
+    ...(used.includes('BETTER_AUTH_SECRET') ? ['BETTER_AUTH_SECRET gets a new random value'] : []),
+  ];
+  const lead = secrets.PREVIEW_DATABASE_URL
+    ? 'Preview stand ins:'
+    : 'Previews will have no database until the owner sets up a separate preview database (PREVIEW_DATABASE_URL, PREVIEW_DIRECT_URL, PREVIEW_BETTER_AUTH_SECRET). Stand ins so previews still build:';
+  return `${lead} ${parts.join('; ')}. No production secret is pushed to preview or development; the check at the end of the run confirms what Vercel holds.`;
+}

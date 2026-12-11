@@ -1,6 +1,8 @@
 #!/usr/bin/env sh
 # Build entry point on Vercel (`npm run vercel-build`).
-# Production deploys apply pending migrations first. Preview builds have no database.
+# Production deploys apply pending migrations first. Preview builds never migrate. A preview gets a
+# database only from PREVIEW_DATABASE_URL, a separate preview database, never the production one
+# (deploy/push-env.mjs, docs/DEPLOYMENT.md "Preview deployments").
 set -e
 
 if [ "$VERCEL_ENV" = "production" ]; then

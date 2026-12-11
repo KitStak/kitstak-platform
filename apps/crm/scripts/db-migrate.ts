@@ -6,7 +6,7 @@ import { loadEnv } from '../src/server/env';
 
 async function main(): Promise<void> {
   if (process.env.VERCEL_ENV === 'preview') {
-    // Preview deploys share the production database. Unmerged branches must never change it.
+    // Preview deploys never migrate and get no production database (docs/DEPLOYMENT.md).
     process.stdout.write(
       'db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n',
     );
