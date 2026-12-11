@@ -123,8 +123,8 @@ only when it is marked public in the script: origins, `NEXT_PUBLIC_*` links, `TR
 other variable goes to production only, and every secret is stored with `--sensitive`. A variable added to the
 script without a kind counts as a secret.
 
-A preview needs its own database to work. The preview database is the Supabase project "TS1 RLS"
-(`umnaggtdhbchktjuqwef`, us-west-1), never the production project. Add these to `deploy/secrets.env` and run the
+A preview needs its own database to work. The preview database is the Supabase project "KitStak Platform
+Preview" (`umnaggtdhbchktjuqwef`, us-west-1), never the production project. Add these to `deploy/secrets.env` and run the
 script again. A run without them puts the stand ins below back, even over values set by hand in Vercel:
 
 | Key in `deploy/secrets.env`  | Pushed to preview as                                   |

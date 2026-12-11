@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 /** The production Supabase project. Never the preview database. */
 export const PRODUCTION_REF = 'uvrcwgyzbtcujcbdwjom';
 
-/** The Supabase project that holds the preview database ("TS1 RLS", us-west-1). */
+/** The Supabase project that holds the preview database ("KitStak Platform Preview", us-west-1). */
 export const PREVIEW_REF = 'umnaggtdhbchktjuqwef';
 
 /**
