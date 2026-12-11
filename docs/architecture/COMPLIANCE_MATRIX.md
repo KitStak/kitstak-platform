@@ -6,7 +6,7 @@
 Baseline: 2026-12-10, `main` `51ca1c85`, by code audit. No row is VERIFIED COMPLETE yet. A row moves to VERIFIED
 COMPLETE only through the completion gate, with its evidence listed in [`VERIFICATION.md`](VERIFICATION.md).
 
-**Totals (2026-12-10, 182 rows, after T-16 to T-21):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 91 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-11, 182 rows, after T-16 to T-21 and the review of #235):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 92 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -224,17 +224,17 @@ Database rules.
 
 Standalone fallbacks. Each row is checked in T-18.
 
-| Id    | Status                | Evidence and note                                                                                                                   | Findings | Tasks |
-| ----- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------- | ----- |
-| FB-01 | PARTIALLY IMPLEMENTED | Without WMS, manual material needs exist only as program variant costs; no inventory reservations (`SUBSCRIPTION_LIFECYCLE.md` 4.2) |          |       |
-| FB-02 | PARTIALLY IMPLEMENTED | Projects logs time by hand; Crew-approved hours go to Pulse, not Projects (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                         |          |       |
-| FB-03 | PARTIALLY IMPLEMENTED | Core customer creation happens through WMS or Ledger, not as a Core screen                                                          | AF-02    | T-18  |
-| FB-04 | PARTIALLY IMPLEMENTED | WMS billing reports exist; WMS bill to Ledger draft is by hand                                                                      | AF-16    | T-18  |
-| FB-05 | IMPLEMENTED           | Without Crew, WMS shows its own user list as the directory; with Crew it shows Crew names (`SUBSCRIPTION_LIFECYCLE.md` 4.2)         |          |       |
-| FB-06 | NOT REVIEWED          | Not audited                                                                                                                         |          | T-18  |
-| FB-07 | MISSING               | No quote, so no export or conversion                                                                                                | AF-22    | T-11  |
-| FB-08 | IMPLEMENTED           | WMS takes orders by hand or by API and links CRM and Projects records when present (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                |          |       |
-| FB-09 | IMPLEMENTED           | No fallback rebuilds another engine: WMS lists its users, not Crew schedules (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                      |          |       |
+| Id    | Status                | Evidence and note                                                                                                                                                                                           | Findings | Tasks |
+| ----- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----- |
+| FB-01 | PARTIALLY IMPLEMENTED | Without WMS, manual material needs exist only as program variant costs; no inventory reservations (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                         |          |       |
+| FB-02 | PARTIALLY IMPLEMENTED | Projects logs time by hand; Crew-approved hours go to Pulse, not Projects (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                                 |          |       |
+| FB-03 | PARTIALLY IMPLEMENTED | Core customer creation happens through WMS or Ledger, not as a Core screen                                                                                                                                  | AF-02    | T-18  |
+| FB-04 | PARTIALLY IMPLEMENTED | WMS billing reports exist; WMS bill to Ledger draft is by hand                                                                                                                                              | AF-16    | T-18  |
+| FB-05 | IMPLEMENTED           | Without Crew, WMS shows its own user list as the directory; with Crew it shows Crew names (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                 |          |       |
+| FB-06 | NOT REVIEWED          | Not audited                                                                                                                                                                                                 |          | T-18  |
+| FB-07 | MISSING               | No quote, so no export or conversion                                                                                                                                                                        | AF-22    | T-11  |
+| FB-08 | IMPLEMENTED           | WMS takes orders by hand or by API and links CRM and Projects records when present (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                        |          |       |
+| FB-09 | PARTIALLY IMPLEMENTED | Checked for one fallback only: WMS lists its users, not Crew schedules (`SUBSCRIPTION_LIFECYCLE.md` 4.2). Not judged for the others; Pulse keeps its own punches and kiosk beside Crew (RC-02, provisional) |          | T-18  |
 
 ## LIFE
 
@@ -270,14 +270,14 @@ Configuration tests (a permanent CI gate).
 
 How the work is done.
 
-| Id      | Status                | Evidence and note                                                                                                                                           | Findings | Tasks        |
-| ------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------ |
-| PROC-01 | PARTIALLY IMPLEMENTED | Audit and plan written; approval pending                                                                                                                    |          | B-08         |
-| PROC-02 | MISSING               | No characterization tests yet for the planned changes                                                                                                       |          | T-00         |
-| PROC-03 | NOT REVIEWED          | Applies to future work                                                                                                                                      |          |              |
-| PROC-04 | PARTIALLY IMPLEMENTED | This roadmap follows the brief's order; approval pending                                                                                                    |          | B-08         |
-| PROC-05 | MISSING               | No reference intelligence specs in the repository                                                                                                           |          |              |
-| PROC-06 | PARTIALLY IMPLEMENTED | 16 of 16 deliverables written: current state, target, backlog, and T-15 to T-21; T-15 to T-21 are in review (T-16 to T-21 as #227 to #229 and #231 to #233) |          | T-15 to T-21 |
+| Id      | Status                | Evidence and note                                                                                                                                                                                   | Findings | Tasks        |
+| ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------ |
+| PROC-01 | PARTIALLY IMPLEMENTED | Audit and plan written; the owner approved execution on 2026-12-10 ("No, execute the directive", ADR-008, B-08 resolved) without a line review of the documents, and they are not merged yet (#214) |          |              |
+| PROC-02 | MISSING               | No characterization tests yet for the planned changes                                                                                                                                               |          | T-00         |
+| PROC-03 | NOT REVIEWED          | Applies to future work                                                                                                                                                                              |          |              |
+| PROC-04 | PARTIALLY IMPLEMENTED | This roadmap follows the brief's order and the owner approved executing it (ADR-008, B-08 resolved); the shared foundation tasks (Phase 2) have not started                                         |          | Phase 2      |
+| PROC-05 | MISSING               | No reference intelligence specs in the repository                                                                                                                                                   |          |              |
+| PROC-06 | PARTIALLY IMPLEMENTED | 16 of 16 deliverables written: current state, target, backlog, and T-15 to T-21; T-15 to T-21 are in review (T-16 to T-21 as #227 to #229 and #231 to #233)                                         |          | T-15 to T-21 |
 
 ## Acceptance
 

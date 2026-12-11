@@ -97,8 +97,10 @@ OR-49 to OR-59), T-20 ([#233](https://github.com/KitStak/kitstak-platform/pull/2
 ([#227](https://github.com/KitStak/kitstak-platform/pull/227), [`READINESS.md`](READINESS.md), OR-32 to OR-39, OA-15 to
 OA-18). Their gaps are AF-46 to AF-90. That completes the sixteen deliverables (PROC-06) once they merge.
 
-Next: the owner reviews OR-14 to OR-75 and answers OA-06 to OA-18; the four fixes the documents raised land first:
-F-118 (preview secrets, AF-78, [#230](https://github.com/KitStak/kitstak-platform/pull/230)), F-119 (WMS bill changes
-reach Ledger, AF-54), F-120 (customers cannot delete an org, AF-67, [#234](https://github.com/KitStak/kitstak-platform/pull/234)) and F-121 (WMS Owner user type and Pulse role,
-AF-51), all in progress. Then Phase 2 starts from the designs: T-05 (CR-4 and LC-2), T-07 with T-19's matrix, T-08 from
+Next: the owner reviews OR-08 to OR-80 (OR-08 to OR-13 decide B-07) and answers OA-06 to OA-18; the four fixes the
+documents raised first land first: F-118 (preview secrets, AF-78, [#230](https://github.com/KitStak/kitstak-platform/pull/230)),
+F-119 (WMS bill changes reach Ledger, AF-54, [#236](https://github.com/KitStak/kitstak-platform/pull/236)), F-120
+(customers cannot delete an org, AF-67, [#234](https://github.com/KitStak/kitstak-platform/pull/234)) and F-121 (WMS
+Owner user type and Pulse role, AF-51, [#237](https://github.com/KitStak/kitstak-platform/pull/237)), all in review.
+The merge order for the architecture documents is in [`EXECUTION_LOG.md`](EXECUTION_LOG.md), Current state. Then Phase 2 starts from the designs: T-05 (CR-4 and LC-2), T-07 with T-19's matrix, T-08 from
 T-20, T-09 from T-16 and T-23 from T-17.

@@ -26,5 +26,9 @@ every session, then read [`EXECUTION_LOG.md`](EXECUTION_LOG.md) for the current 
 | [`evidence/`](evidence/)                                       | Evidence indexes per task                                                                                | Live        |
 | [`FINAL_VERIFICATION_REPORT.md`](FINAL_VERIFICATION_REPORT.md) | The final acceptance report                                                                              | Not started |
 
+**Merge order.** These files arrive in separate PRs and later ones link files that earlier ones add. Merge #214 (the
+baseline), then #226 (T-15), then #228 (T-16), then #227 (T-21), #229 (T-17), #231 (T-18), #232 (T-19) and #233
+(T-20) in any order, then #235 (this index and the bookkeeping) last, so every link above resolves.
+
 **Rules that matter most:** no production code, schema or migration change before the owner approved the audit and roadmap (ADR-007; approved on 2026-12-10, ADR-008); no task is complete without evidence and an independent review; never weaken a test or a
 security control to pass; never write to production; one fix or feature per PR, as the root `CLAUDE.md` says.
