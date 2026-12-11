@@ -23,6 +23,7 @@
 import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { jobAccess } from '@kitstak/entitlements';
 import { db as defaultDb, type Executor } from '@/server/db';
 import { auditLog, webhooks } from '@/server/db/schema';
 import { orgCrmAccess } from '@/server/entitlements';
@@ -204,7 +205,8 @@ async function claim(executor: Executor, now: Date): Promise<OutboxRow[]> {
 
 /**
  * Whether the org's deliveries may go out now: `full`, `below` (view only or locked: hold, and drop
- * once too old) or `unknown` (the access read failed: hold, never drop). Read once per org per drain.
+ * once too old) or `unknown` (the access read failed: hold, never drop). Read once per org per drain
+ * and decided by the background job rule of `@kitstak/entitlements` (LC-2, `jobAccess`).
  */
 type DeliveryAccess = 'full' | 'below' | 'unknown';
 type AccessCheck = (orgId: string) => Promise<DeliveryAccess>;
@@ -214,17 +216,15 @@ function accessChecker(): AccessCheck {
   return (orgId) => {
     let found = seen.get(orgId);
     if (!found) {
-      found = orgCrmAccess(orgId).then(
-        (access): DeliveryAccess => {
-          if (access === 'full') return 'full';
-          logger.info('webhooks.held', { orgId, access });
-          return 'below';
-        },
-        (error: unknown): DeliveryAccess => {
-          logger.error('webhooks.held_access_read_failed', { orgId, error });
+      found = jobAccess(() => orgCrmAccess(orgId)).then((gate): DeliveryAccess => {
+        if (gate.run) return 'full';
+        if (gate.access === null) {
+          logger.error('webhooks.held_access_read_failed', { orgId, error: gate.error });
           return 'unknown';
-        },
-      );
+        }
+        logger.info('webhooks.held', { orgId, access: gate.access });
+        return 'below';
+      });
       seen.set(orgId, found);
     }
     return found;

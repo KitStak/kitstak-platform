@@ -24,6 +24,7 @@ import {
   type EmailFrequency,
   type SendResult,
 } from '@kitstak/mail';
+import { jobAccess } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
 import { orgProjectsAccess } from '@/server/entitlements';
@@ -144,26 +145,25 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
   let handled = 0;
   let held = 0;
   let stopped: string | undefined;
+  // One read per org per run, decided by the background job rule of `@kitstak/entitlements` (LC-2).
   const accessByOrg = new Map<string, Promise<'full' | 'held' | 'unknown'>>();
   const accessOf = (orgId: string) => {
     let found = accessByOrg.get(orgId);
     if (!found) {
-      found = orgProjectsAccess(orgId).then(
-        (access) => {
-          if (access === 'full') return 'full' as const;
-          console.info(`[projects] notification emails skipped: Projects is ${access} for this org`, {
-            orgId,
-          });
-          return 'held' as const;
-        },
-        (error: unknown) => {
+      found = jobAccess(() => orgProjectsAccess(orgId)).then((gate) => {
+        if (gate.run) return 'full' as const;
+        if (gate.access === null) {
           console.error('[projects] notification emails skipped: the access read failed', {
             orgId,
-            error: error instanceof Error ? error.message : String(error),
+            error: gate.error instanceof Error ? gate.error.message : String(gate.error),
           });
           return 'unknown' as const;
-        },
-      );
+        }
+        console.info(`[projects] notification emails skipped: Projects is ${gate.access} for this org`, {
+          orgId,
+        });
+        return 'held' as const;
+      });
       accessByOrg.set(orgId, found);
     }
     return found;

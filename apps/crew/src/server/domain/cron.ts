@@ -16,7 +16,8 @@ import { sites } from '@/server/db/schema';
 import { rolloverDue, rolloverSite } from './attendance-engine';
 import { sendCertNotices } from './cert-notices';
 import { syncIfStale } from '@/server/integrations/sync';
-import { jobMayRun } from '@/server/plan-gate';
+import { jobMayRun } from '@kitstak/entitlements';
+import { orgCrewAccess } from '@/server/entitlements';
 
 /** No user acts on a cron sync; activity rows carry no actor (`actorKind = integration`). */
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
@@ -44,7 +45,13 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
   const fullOrgs = new Set<string>();
   let skipped = 0;
   for (const orgId of new Set(allSites.map((site) => site.orgId))) {
-    if (await jobMayRun({ id: orgId, slug: '' }, 'scheduler tick')) fullOrgs.add(orgId);
+    const mayRun = await jobMayRun({
+      module: 'crew',
+      orgId,
+      job: 'scheduler tick',
+      readAccess: () => orgCrewAccess({ id: orgId, slug: '' }),
+    });
+    if (mayRun) fullOrgs.add(orgId);
     else skipped += 1;
   }
   const siteRows = allSites.filter((site) => fullOrgs.has(site.orgId));

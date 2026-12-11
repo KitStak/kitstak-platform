@@ -35,10 +35,21 @@ import { runAutomationsForEvents } from '@/server/domain/automations';
 import { notify } from '@/server/domain/notifications';
 import { selectTaskSummaries } from '@/server/domain/task-queries';
 import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
-import { jobMayRun } from '@/server/plan-gate';
+import { jobMayRun } from '@kitstak/entitlements';
+import { orgProjectsAccess } from '@/server/entitlements';
 import { tableExists } from './detect';
 
 const THROTTLE_MS = 15_000;
+
+/** The background job rule of `@kitstak/entitlements` (LC-2) for the event drain. */
+const drainMayRun = (orgId: string): Promise<boolean> =>
+  jobMayRun({
+    module: 'projects',
+    orgId,
+    job: 'integration event drain',
+    readAccess: () => orgProjectsAccess(orgId),
+  });
+
 const BATCH = 100;
 const MAX_ATTEMPTS = 5;
 const RETENTION_DAYS = 30;
@@ -208,7 +219,7 @@ export async function drainIntegrationEvents(
   if (!options.force && now - (lastDrain.get(ctx.orgId) ?? 0) < THROTTLE_MS) return 0;
   lastDrain.set(ctx.orgId, now);
   if (lastDrain.size > 5000) lastDrain.clear();
-  if (!(await jobMayRun(ctx.orgId, 'integration event drain'))) return 0;
+  if (!(await drainMayRun(ctx.orgId))) return 0;
   if (!(await tableExists('pm.integration_events'))) return 0;
   const runCtx = drainContext(ctx);
   let handled = 0;
@@ -301,7 +312,7 @@ export async function orgsWithPendingEvents(limit = 50): Promise<string[]> {
       .limit(ORG_PAGE);
     for (const { orgId } of rows) {
       scanned += 1;
-      if (await jobMayRun(orgId, 'integration event drain')) chosen.push(orgId);
+      if (await drainMayRun(orgId)) chosen.push(orgId);
       if (chosen.length >= limit) break;
     }
     if (rows.length < ORG_PAGE) break;

@@ -1,7 +1,8 @@
 /**
- * Devices and agency links work only while Crew is at full access (LC-7, SL-4). In view only or
- * when Crew is not in the plan, the kiosk and the agency link answer "This link is not active."
- * and nothing is written.
+ * Devices and agency links work only while Crew is at full access (LC-7, SL-4). In view only the
+ * kiosk is paused (the org's own tablet says why) and the agency link answers a neutral "not
+ * available right now" (agency staff are outsiders); when Crew is not in the plan both answer
+ * "This link is not active." Nothing is written in either case.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,10 +111,15 @@ describe('Crew devices and agency links need full access', () => {
     expect(state.writes).toBe(1);
   });
 
-  it('an agency link is paused in view only, with the plan message, and stores nothing', async () => {
+  it('an agency link is paused in view only, stores nothing and never tells the agency why', async () => {
     state.access = 'read_only';
     expect(await readPublicLink(TOKEN)).toEqual({ paused: true });
-    await expect(sendRows()).rejects.toMatchObject({ code: 'plan.read_only', message: LINK_PAUSED });
+    // Agency staff are outsiders: no plan code (402 `plan.read_only`) and no plan words.
+    await expect(sendRows()).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404, message: LINK_PAUSED });
+    expect(LINK_PAUSED).toBe(
+      'This link is not available right now. Contact the company that sent it to you.',
+    );
+    expect(LINK_PAUSED).not.toMatch(/plan|crew|workspace|paused/i);
     expect(state.writes).toBe(0);
   });
 

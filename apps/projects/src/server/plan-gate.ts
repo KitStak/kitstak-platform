@@ -28,25 +28,3 @@ export async function assertPlanAllows(orgId: string, kind: { readonly write: bo
   if (access === 'locked') throw new DomainError('NOT_ENTITLED', PLAN_LOCKED_MESSAGE);
   if (access === 'read_only' && kind.write) throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);
 }
-
-/**
- * Background work (docs/architecture/SUBSCRIPTION_LIFECYCLE.md LC-2): a job that writes, sends
- * mail or calls outside runs for an org only while Projects is at full access. View only and
- * locked orgs are skipped, with a log line. A failed access read skips the org too (fails closed)
- * and never throws, so one org never stops the others. Housekeeping of Projects' own logs does not
- * need this.
- */
-export async function jobMayRun(orgId: string, job: string): Promise<boolean> {
-  try {
-    const access = await orgProjectsAccess(orgId);
-    if (access === 'full') return true;
-    console.info(`[projects] ${job} skipped: Projects is ${access} for this org`, { orgId });
-    return false;
-  } catch (error) {
-    console.error(`[projects] ${job} skipped: the access read failed`, {
-      orgId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return false;
-  }
-}

@@ -6,7 +6,8 @@ import { arrivesIn, type BuildPhase } from '@/lib/pages';
  * A public device or agency link that cannot open (docs/crew/SPEC.md 3.4 and 6.1): no login, no
  * workspace name, nothing about who made it. The agency form (phase 1) shows it for a link that is
  * revoked, expired, full or from a workspace outside the preview; the kiosk (phase 3) still lands here.
- * `paused` replaces the words for a link that works again once the workspace's Crew plan is back (LC-7).
+ * `paused` is a link that works again later (an agency link while Crew is view only, LC-7). Its words
+ * are neutral: the person holding it is outside the workspace and is never told why.
  */
 export function InactiveLink({
   what,
@@ -15,7 +16,7 @@ export function InactiveLink({
 }: {
   readonly what: string;
   readonly phase?: BuildPhase;
-  readonly paused?: string;
+  readonly paused?: boolean;
 }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-app p-6">
@@ -32,13 +33,13 @@ export function InactiveLink({
           ) : (
             <Link2Off aria-hidden className="size-6 text-icon" />
           )}
-          {paused ?? 'This link is not active.'}
+          {paused ? 'This link is not available right now.' : 'This link is not active.'}
         </h1>
-        {paused ? null : (
-          <p className="mt-2 text-base text-fg-secondary">
-            Ask the person who sent you this {what} for a new one.
-          </p>
-        )}
+        <p className="mt-2 text-base text-fg-secondary">
+          {paused
+            ? `Contact the company that sent you this ${what}.`
+            : `Ask the person who sent you this ${what} for a new one.`}
+        </p>
         {phase ? <p className="mt-4 text-xs text-fg-muted">{arrivesIn(phase)}</p> : null}
       </div>
     </main>

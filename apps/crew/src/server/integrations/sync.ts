@@ -19,6 +19,7 @@
  */
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { jobMayRun } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { laborClasses, people, planInputs, planSignals, settings, sites } from '@/server/db/schema';
@@ -26,7 +27,7 @@ import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
-import { jobMayRun } from '@/server/plan-gate';
+import { orgCrewAccess } from '@/server/entitlements';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
@@ -668,7 +669,13 @@ export const syncIfStale = scoped(async function syncIfStale(
   ctx: DomainContext,
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
-  if (!(await jobMayRun({ id: ctx.orgId, slug: ctx.orgSlug }, 'connected apps sync'))) return;
+  const mayRun = await jobMayRun({
+    module: 'crew',
+    orgId: ctx.orgId,
+    job: 'connected apps sync',
+    readAccess: () => orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug }),
+  });
+  if (!mayRun) return;
   try {
     const states = await siblingStates(ctx.orgId);
     const fresh = new Set(
