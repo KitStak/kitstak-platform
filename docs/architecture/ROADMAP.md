@@ -81,6 +81,8 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
-T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). Phase A is under way from T-15,
-the canonical entity registry and data ownership matrix: every later deliverable needs it, and its RC options are what
-the owner decides under B-07.
+T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
+registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
+decisions are ADR-011 (proposed) and OR-08 to OR-13, provisional and awaiting the owner, so B-07 stays open until
+the owner confirms them. Phase A continues with T-16, T-17
+and T-21, which build on it.

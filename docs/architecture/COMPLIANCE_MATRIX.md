@@ -6,7 +6,7 @@
 Baseline: 2026-12-10, `main` `51ca1c85`, by code audit. No row is VERIFIED COMPLETE yet. A row moves to VERIFIED
 COMPLETE only through the completion gate, with its evidence listed in [`VERIFICATION.md`](VERIFICATION.md).
 
-**Totals (2026-12-10, 182 rows, after adding the brief's requirements):** IMPLEMENTED 16 · PARTIALLY IMPLEMENTED 88 · INCONSISTENT 21 · MISSING 36 · NOT REVIEWED 21 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-10, 182 rows, after T-15):** IMPLEMENTED 16 · PARTIALLY IMPLEMENTED 88 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 18 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -146,35 +146,35 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 
 Shared master data. Owner, writers and consumers per entity are T-15.
 
-| Id    | Status                | Evidence and note                                                                                              | Findings            | Tasks      |
-| ----- | --------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
-| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                        |                     |            |
-| ME-02 | INCONSISTENT          | `core.customers` written by WMS (write-through) and Ledger (direct); CRM, Pulse and Ledger keep their own rows | AF-02, AF-03, AF-12 | T-03, T-10 |
-| ME-03 | PARTIALLY IMPLEMENTED | `core.vendors` exists; WMS tenant vendors are not linked to it                                                 |                     | T-10       |
-| ME-04 | MISSING               | No contacts in `core`; contacts are CRM rows                                                                   |                     | T-15       |
-| ME-05 | MISSING               | No employees in `core`; Crew `people`, `wms.users` and Pulse punch copies                                      |                     | T-15       |
-| ME-06 | PARTIALLY IMPLEMENTED | WMS `products` mirrored to `core.items`; `pulse.items` and `ledger.items` unlinked                             |                     | T-10       |
-| ME-07 | MISSING               | No facilities in `core`; WMS warehouses, `crew.sites`, `pulse.sites` with no link                              |                     | T-10       |
-| ME-08 | MISSING               | No shared addresses; each app stores its own (for example Ledger `billing_address` jsonb)                      |                     | T-15       |
-| ME-09 | NOT REVIEWED          | Unit columns found in `core.items` and the WMS catalog; not audited                                            |                     | T-15       |
-| ME-10 | NOT REVIEWED          | Not audited                                                                                                    |                     | T-15       |
-| ME-11 | NOT REVIEWED          | Department-like tables found in Crew and Ledger; not audited                                                   |                     | T-15       |
-| ME-12 | MISSING               | Same as CORE-16                                                                                                |                     | T-15       |
+| Id    | Status                | Evidence and note                                                                                                               | Findings                   | Tasks      |
+| ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                                         | AF-40                      |            |
+| ME-02 | INCONSISTENT          | `core.customers` written by WMS (write-through) and Ledger (direct); CRM, Pulse and Ledger keep their own rows                  | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
+| ME-03 | PARTIALLY IMPLEMENTED | `core.vendors` exists; WMS tenant vendors are not linked to it                                                                  | AF-39                      | T-10       |
+| ME-04 | MISSING               | No contacts in `core`; contacts are CRM rows                                                                                    |                            | T-10       |
+| ME-05 | MISSING               | No employees in `core`; Crew `people`, `wms.users` and Pulse punch copies                                                       |                            | T-10       |
+| ME-06 | PARTIALLY IMPLEMENTED | WMS `products` mirrored to `core.items`; `pulse.items` and `ledger.items` unlinked                                              | AF-37                      | T-10       |
+| ME-07 | MISSING               | No facilities in `core`; WMS warehouses, `crew.sites`, `pulse.sites` with no link                                               | AF-43                      | T-10       |
+| ME-08 | MISSING               | No shared addresses; each app stores its own (for example Ledger `billing_address` jsonb)                                       |                            | T-10       |
+| ME-09 | MISSING               | No core unit list; free text per table with different case (`Each`, `each`) (`ENTITY_REGISTRY.md`)                              | AF-42                      | T-10       |
+| ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`) |                            | T-10       |
+| ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                     | AF-42                      | T-10       |
+| ME-12 | MISSING               | Same as CORE-16                                                                                                                 |                            | T-10       |
 
 ## DOM
 
 Domain ownership and single writer.
 
-| Id     | Status                | Evidence and note                                                                                                                                    | Findings            | Tasks      |
-| ------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
-| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements and shipments                                                                                                |                     |            |
-| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns opportunities and interactions; no CRM quote (RC-06)                                                                                        | AF-22               | T-11       |
-| DOM-03 | INCONSISTENT          | Work orders and kit components live in WMS (RC-01)                                                                                                   |                     | T-15       |
-| DOM-04 | INCONSISTENT          | Pulse owns jobs, job costing, its own time punches and kiosk (RC-02)                                                                                 |                     | T-15       |
-| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping and scheduling; Pulse keeps a second timekeeping path (RC-02)                                                                  | AF-04               | T-15       |
-| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                             |                     |            |
-| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                            | AF-02, AF-03, AF-17 | T-03, T-10 |
-| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching | AF-12, AF-13        | T-10       |
+| Id     | Status                | Evidence and note                                                                                                                                                                 | Findings            | Tasks      |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
+| DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements and shipments                                                                                                                             |                     |            |
+| DOM-02 | PARTIALLY IMPLEMENTED | CRM owns opportunities and interactions; no CRM quote. RC-06 proposed, pending the owner: a thin CRM quote with the Ledger estimate as its priced extension (ADR-011, OR-13)      | AF-22               | T-11       |
+| DOM-03 | INCONSISTENT          | Work orders and kit components live in WMS. RC-01 proposed, pending the owner: WMS executes, Projects plans and requests (ADR-011, OR-08)                                         |                     | T-10, T-11 |
+| DOM-04 | INCONSISTENT          | Pulse owns jobs, job costing, its own time punches and kiosk. RC-02 proposed, pending the owner: Pulse keeps jobs and costing (ADR-011, OR-09)                                    |                     | T-10       |
+| DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping and scheduling; Pulse keeps a second timekeeping path. RC-02 proposed, pending the owner: Crew is the single writer of worked time when on (ADR-011, OR-09) | AF-04               | T-10       |
+| DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                                          |                     |            |
+| DOM-07 | INCONSISTENT          | WMS deletes and Ledger writes core customers; Projects and Pulse read CRM tables directly                                                                                         | AF-02, AF-03, AF-17 | T-03, T-10 |
+| DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching                              | AF-12, AF-13        | T-10       |
 
 ## CAP
 
@@ -270,14 +270,14 @@ Configuration tests (a permanent CI gate).
 
 How the work is done.
 
-| Id      | Status                | Evidence and note                                           | Findings | Tasks        |
-| ------- | --------------------- | ----------------------------------------------------------- | -------- | ------------ |
-| PROC-01 | PARTIALLY IMPLEMENTED | Audit and plan written; approval pending                    |          | B-08         |
-| PROC-02 | MISSING               | No characterization tests yet for the planned changes       |          | T-00         |
-| PROC-03 | NOT REVIEWED          | Applies to future work                                      |          |              |
-| PROC-04 | PARTIALLY IMPLEMENTED | This roadmap follows the brief's order; approval pending    |          | B-08         |
-| PROC-05 | MISSING               | No reference intelligence specs in the repository           |          |              |
-| PROC-06 | PARTIALLY IMPLEMENTED | 3 of 16 deliverables exist (current state, target, backlog) |          | T-15 to T-21 |
+| Id      | Status                | Evidence and note                                                            | Findings | Tasks        |
+| ------- | --------------------- | ---------------------------------------------------------------------------- | -------- | ------------ |
+| PROC-01 | PARTIALLY IMPLEMENTED | Audit and plan written; approval pending                                     |          | B-08         |
+| PROC-02 | MISSING               | No characterization tests yet for the planned changes                        |          | T-00         |
+| PROC-03 | NOT REVIEWED          | Applies to future work                                                       |          |              |
+| PROC-04 | PARTIALLY IMPLEMENTED | This roadmap follows the brief's order; approval pending                     |          | B-08         |
+| PROC-05 | MISSING               | No reference intelligence specs in the repository                            |          |              |
+| PROC-06 | PARTIALLY IMPLEMENTED | 4 of 16 deliverables exist (current state, target, backlog, entity registry) |          | T-16 to T-21 |
 
 ## Acceptance
 
