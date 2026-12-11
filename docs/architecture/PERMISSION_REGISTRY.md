@@ -724,17 +724,17 @@ Existing tests that stay and feed test 1: `apps/crm/src/server/rbac/permissions.
 
 ## 7. Decisions
 
-Each choice is **Decided 2026-12-10 under autonomous execution, pending owner review (OR-?)**. The rules applied: serve
+Each choice is **Decided 2026-12-10 under autonomous execution, pending owner review (PR-1 to PR-12 are OR-60 to OR-71)**. The rules applied: serve
 the brief, least risk to working software, no change to what a person can do until a test proves it.
 
-**PR-1: names.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-1: names.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-60).
 
 - Options: (a) rename to the brief's verbs now (`read`, `create`, `approve`); (b) map today's names one to one into
   `app.resource.action`, keeping today's verbs, with an alias table for later renames; (c) keep today's strings.
 - **Recommended: (b).** The golden test compares sets mechanically, and nothing a person sees changes. (a) mixes a
   rename into a security migration; (c) fails AZ-21.
 
-**PR-2: where the registry and roles live.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-2: where the registry and roles live.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-61).
 
 - Options: (a) inside `@kitstak/capabilities` (T-16 CR-1); (b) a new package `@kitstak/permissions` for the registry,
   templates and the pure resolver, with role assignments and custom roles as rows in `core`; (c) everything in tables.
@@ -742,20 +742,20 @@ the brief, least risk to working software, no change to what a person can do unt
   separate package keeps the CR-3 test simple (it imports both). Assignments are per org data, so they are rows
   (`core.roles`, `core.role_permissions`, `core.member_roles` with scope columns; names proposed, T-08 designs them).
 
-**PR-3: several roles.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-3: several roles.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-62).
 
 - Options: (a) union; (b) highest; (c) first in list.
 - **Recommended: (a).** AZ-08 and the brief ("do not force one global role"). For the ranked models union equals
   highest, so only Portal changes (D2), and F-112 already moves tokens there.
 
-**PR-4: fallback roles become assignments.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-4: fallback roles become assignments.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-63).
 
 - Options: (a) keep runtime fallbacks (default member role, WMS legacy role, no-role default); (b) write each
   person's current fallback role as an explicit assignment once, and keep a default template only for new members.
 - **Recommended: (b).** Effective access is then visible and editable in one place, and the golden test proves the
   write changed nothing (D3 to D5).
 
-**PR-5: a role from another app.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-5: a role from another app.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-64).
 
 - Options: (a) keep Pulse's WMS step; (b) a sibling app's role never raises access at run time; at most it suggests a
   role on the People screen; (c) allow it, capped at what the org role and the app role allow, and only while the
@@ -766,20 +766,20 @@ the brief, least risk to working software, no change to what a person can do unt
   mapping for the owner to confirm, for every org role, not only viewers and guests (D1). Writing them all as explicit
   rows would make PG-1 permanent and lose today's revoke when the WMS role is lowered.
 
-**PR-6: scopes.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-6: scopes.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-65).
 
 - Options: (a) keep each app's meaning of empty; (b) scopes live on the role assignment; `all` is an explicit value;
   an empty list means none.
 - **Recommended: (b).** Default deny (AZ-20) and one meaning everywhere. Crew `null` becomes explicit `all` (D6); WMS
   follows F-114 (D7).
 
-**PR-7: field rules.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-7: field rules.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-66).
 
 - Options: (a) only grants; (b) grants, plus deny rules where today's model subtracts.
 - **Recommended: (b).** Turning WMS restrictions into grants would reveal fields to people with one restricted and one
   open role. Grants (`*.money.read`, `*.pay.read`) and WMS denies are both registry entries of kind `field`.
 
-**PR-8: sensitive permissions (AZ-22).** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-8: sensitive permissions (AZ-22).** Decided 2026-12-10 under autonomous execution, pending owner review (OR-67).
 
 - Options: (a) no extra control; (b) every H permission is `sensitive`: granting it needs an owner or admin with a
   fresh session, is audited, cannot come from a default member role or a token, and the role editor shows it apart.
@@ -788,7 +788,7 @@ the brief, least risk to working software, no change to what a person can do unt
   may be `manager` and a Crew default `supervisor`, both holding H permissions, so the default rule narrows access:
   existing defaults are written as explicit assignments first and listed for the owner (D11, D12).
 
-**PR-9: who may grant.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-9: who may grant.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-68).
 
 - Options: (a) per app rules as today; (b) F-110's rule as shipped, in every app: you grant only permissions, and lift
   only restrictions, that you hold; you may edit your own role, but it can only gain what you already hold
@@ -797,7 +797,7 @@ the brief, least risk to working software, no change to what a person can do unt
 - **Recommended: (b).** It adopts F-110 as the owner decided it for WMS rather than a stricter rule, and closes the
   user type path of PG-1.
 
-**PR-10: tokens and kiosks.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-10: tokens and kiosks.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-69).
 
 - Options: (a) keep scopes per app as today; (b) scopes stay `app:read` and `app:write`, defined as sets of registry
   entries by their `token` level; CRM personal tokens fold into platform tokens later; kiosks are device principals with
@@ -807,14 +807,14 @@ the brief, least risk to working software, no change to what a person can do unt
   gains access; widening any list is a later owner decision. WMS gets `wms:read` and `wms:write` when its agent
   endpoint is built (not in scope here).
 
-**PR-11: unchecked permissions.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-11: unchecked permissions.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-70).
 
 - Options: (a) drop them; (b) keep them marked (U), shown as "not enforced yet" in role editors, each wired or removed
   in a later task.
 - **Recommended: (b).** Dropping 80 keys from saved WMS roles is itself an access change to review; marking is safe and
   honest.
 
-**PR-12: how T-08 is adopted.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**PR-12: how T-08 is adopted.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-71).
 
 - Options: (a) one change replacing seven models; (b) registry and golden snapshot first (no behavior change), then one
   app per PR swaps its checks to `authorize()`, smallest first (Ledger, Crew, Pulse, Projects, CRM, WMS), each passing
