@@ -117,7 +117,7 @@ export function mismatchText(m: Pick<CustomerMismatch, 'customer' | 'fact' | 'ta
 const EMPTY = { rows: [], mismatches: [] } as const;
 
 export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> {
-  const available = await integrationAvailability(ctx);
+  const available = await integrationAvailability(ctx, 'read');
   const sources = { deals: available.crm && (await orgHasDeals(ctx)), warehouse: available.wms };
   if (!available.crm && !available.wms) return { available, sources, ...EMPTY };
   const projects = (await listProjects(ctx)).filter(
@@ -291,7 +291,7 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
       limit 200`);
     const dealIds = result.rows.map((row) => row.deal_id);
     const [deals, accounts, closeDates, facts] = await Promise.all([
-      getCrmItems(ctx, dealIds),
+      getCrmItems(ctx, dealIds, 'read'),
       dealAccountNames(ctx, dealIds),
       dealCloseDates(ctx, dealIds),
       dealFacts(ctx, dealIds),

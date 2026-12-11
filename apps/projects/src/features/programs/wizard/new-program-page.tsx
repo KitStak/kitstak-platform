@@ -63,7 +63,7 @@ export async function NewProgramPage({
       crew: false,
       ledger: false,
     }),
-    safe(integrationAvailability(ctx), { crm: false, wms: false }),
+    safe(integrationAvailability(ctx), { crm: false, wms: false, readOnly: { crm: false, wms: false } }),
   ]);
   const crmOn = Boolean(flags.crm && availability.crm);
   const pulseOn = Boolean(flags.pulse);
