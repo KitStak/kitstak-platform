@@ -5,7 +5,7 @@
  * switch. No gateway code lives here; `@kitstak/billing` owns checkout, webhooks and sync.
  */
 export { MODULES, isModule, type Module } from './modules';
-export { isDevAllowAll } from './dev';
+export { entitlementsAllowAll, isDevAllowAll } from './dev';
 export type { EntitlementsDb } from './db';
 export {
   GRACE_DAYS,

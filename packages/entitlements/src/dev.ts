@@ -27,3 +27,13 @@ export function isDevAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim().toLowerCase() ?? '';
   return TRUTHY.has(value);
 }
+
+/**
+ * Whether entitlement checks let everything through, by the rule every app gates with: only when
+ * `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`). Unset, blank or any other value
+ * enforces the gate in every environment, whatever `NODE_ENV` says (F-108). One copy, so an app and
+ * the bridges that answer for it never disagree.
+ */
+export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isDevAllowAll(env);
+}
