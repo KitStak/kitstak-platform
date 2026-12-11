@@ -261,3 +261,74 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** The migration writes `all` where empty means all today and rewrites warehouse and site ids to
   facility ids one to one. Token lists stay as they are (D13). T-06 builds the org policies, T-08 the scope policies,
   T-15 the facility master.
+
+## ADR-019: Independent review and human approval
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner, resolves B-04)
+- **Context:** The directive forbids an implementer approving its own work (STEP 6, ACC-08). Until now the Claude PR
+  review covered code, and nobody was named to review evidence.
+- **Decision:** Every task that is to reach VERIFIED COMPLETE gets an independent reviewing agent, started fresh, that
+  did not implement it and reads the code and evidence, not the implementer's summary. The implementing agent never
+  approves its own work. Changes to security (auth, sessions, tokens, permissions, tenancy, secrets) and to money
+  (billing, entitlements, invoices, payments, tax) also need a person's approval before they merge or deploy.
+- **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. A security or financial
+  PR is not merged on an agent's review alone.
+
+## ADR-020: A won deal does not create a WMS order by default
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner, resolves the last part of B-05)
+- **Context:** B-05 asked whether a won CRM deal creates a WMS order (T-11, ACC-05).
+- **Decision:** No order is created by default. Creating downstream records (a WMS order, a project, an invoice) from
+  a won deal is an opt-in workflow the org configures, and it runs only when the target app is entitled, the acting
+  user holds the target app's create permission, and the deal's data passes the target's validation (customer linked,
+  items known, ship-to set). A failure leaves the deal won and reports what is missing; it never creates a partial
+  record.
+- **Consequences:** T-11 builds a configurable "on deal won" workflow on the T-23 event layer
+  (`deal.won.v1`), checked by `canAccess` (T-09) and `authorize()` (T-08). The standalone CRM is unchanged.
+
+## ADR-021: Tax reporting thresholds are configuration
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner, resolves B-06 as a design rule)
+- **Context:** Ledger fixes the 1099 threshold at $600 with no tax year (AF-31, MAINT-04).
+- **Decision:** Reporting thresholds are data keyed by tax year, jurisdiction and form type (for example 2026, US
+  federal, 1099-NEC), each row citing its source. A report uses the row for the payment's tax year. No threshold is
+  hardcoded.
+- **Consequences:** Before the values are entered, the applicable requirements for each year and form are confirmed
+  against the regulator's published guidance and by the owner's accountant; until then the current value stays and is
+  labeled unconfirmed. Built under T-09 (organization configuration).
+
+## ADR-022: Data retention: configurable, with a 90 day recovery period
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner, answers OA-09 to OA-14)
+- **Context:** LIFE-05 found no retention policy; T-18 proposed 12 months of view only (OA-09 to OA-14).
+- **Decision:** Retention is a configurable policy, not a constant. The default recovery period after an app is
+  removed, a plan ends or a record is archived is 90 days, extended where a contract, regulation or legal hold needs
+  longer. No job deletes production customer data automatically until a written policy is approved by the owner;
+  until then expiry only marks data as eligible and reports it.
+- **Consequences:** T-26 builds the policy table, the eligibility report and export; purge stays off. OA-10 to OA-13
+  (price of view only, grace, deletion on request, re-add price) are covered only as far as this decision goes, and the
+  terms of service text (OA-14) waits for the approved policy. Supersedes the 12 month recommendation in T-18 for the
+  default only.
+
+## ADR-023: Evidence retention
+
+- **Date:** 2026-12-11 · **Status:** accepted (owner, resolves B-03 and OA-16)
+- **Context:** Evidence must outlive default GitHub artifact retention (90 days or less) to reach the final report.
+- **Decision:** Routine verification evidence (screenshots, test output, review records) is kept 12 months. Acceptance
+  reports for a major release are kept for the supported lifetime of that release.
+- **Consequences:** Evidence is stored where it lasts that long (repository paths under the evidence index or a
+  storage location with that retention), not only as CI artifacts; `VERIFICATION.md` links each item.
+
+## ADR-024: Centralized structured logging
+
+- **Date:** 2026-12-11 · **Status:** proposed (recommendation for OA-15; the owner asked for one)
+- **Context:** No app reports errors centrally (TD-39, GL-6, RD-8). The platform runs on Vercel and Supabase; WMS has
+  a logger (`apps/wms/src/server/log.ts`) and the other apps log to the console.
+- **Decision:** One shared logger package built from the WMS logger, writing JSON lines with app, org, request id,
+  user id, route and level, with a `reportError` hook; a Vercel log drain from all seven projects and a Supabase log
+  drain from the production project into one log service. Recommended service: Axiom, which both Vercel and Supabase
+  support as a native drain destination. Alternatives with the same fit: Datadog (both native, higher cost) and an
+  OpenTelemetry endpoint (Supabase OTLP drain, Vercel OpenTelemetry), for example Grafana Cloud.
+- **Consequences:** Alerts on 5xx rates and failed crons come from the log service. Signing up for the service and the
+  Supabase drain add-on (about $60 a month per drain) are owner purchases. The logger package and health routes are
+  repository work under GL-6.
