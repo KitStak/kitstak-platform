@@ -4,7 +4,7 @@ import { PERMISSIONS, type Permission } from '@/server/rbac/permissions';
 export const PERMISSION_LABEL: Readonly<Record<Permission, string>> = {
   'org:read': 'See the organization',
   'org:update': 'Change organization settings',
-  'org:delete': 'Delete the organization',
+  'org:delete': 'Ask KitStak to close the organization',
   'org:billing': 'Manage billing & plan',
   'member:read': 'See members',
   'member:invite': 'Invite people',
