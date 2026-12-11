@@ -1,16 +1,17 @@
 /**
- * Pulse module entitlement gate (CRM pattern). `ENTITLEMENTS_DEV_ALLOW_ALL` set → that value
- * wins; unset → allow-all everywhere except production. Production fails closed: access comes from
- * a free trial, a paid plan (docs/billing) or a manual grant:
+ * Pulse module entitlement gate (CRM pattern). Allow-all only when `ENTITLEMENTS_DEV_ALLOW_ALL` is
+ * `1` or `true` (`isDevAllowAll`, the one rule in every app); unset or anything else enforces the
+ * gate in every environment, whatever `NODE_ENV` says. Access then comes from a free trial, a paid
+ * plan (docs/billing) or a manual grant:
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> pulse
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
 import 'server-only';
 import {
+  entitlementsAllowAll,
   getEntitlements,
   getModuleAccess,
   hasModule,
-  isDevAllowAll,
   isEntitled,
   type EntitlementsDb,
   type Module,
@@ -19,11 +20,12 @@ import {
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
-  if (explicit) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
-}
+/**
+ * The allow-all rule of `@kitstak/entitlements` (only when the flag is `1` or `true`, never by
+ * default), the same copy `@kitstak/pulse-bridge` uses, so the Portal and the other apps never
+ * resolve a different Pulse role than Pulse does.
+ */
+export { entitlementsAllowAll };
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
@@ -39,9 +41,14 @@ export async function orgHasPulseModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgPulseAccess(orgId: string): Promise<ModuleAccess> {
+  return orgModuleAccess(orgId, 'pulse');
+}
+
+/** The org's access level to any module, by the same rule as `orgPulseAccess`. */
+export async function orgModuleAccess(orgId: string, module: Module): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, 'pulse'),
+    getModuleAccess(entitlementsDb(), orgId, module),
   );
 }
 

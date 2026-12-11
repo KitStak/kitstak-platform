@@ -10,6 +10,7 @@ export * from './options';
 export * from './access-control';
 export * from './create-auth';
 export * from './org-metadata';
+export * from './org-delete-guard';
 export * from './org-metadata-guard';
 export * from './password-compat';
 export * from './password-policy-plugin';

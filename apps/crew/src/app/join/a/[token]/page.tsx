@@ -18,6 +18,7 @@ export default async function Page({ params }: { readonly params: Promise<{ toke
   const { token } = await params;
   const link = await readPublicLink(token);
   if (!link) return <InactiveLink what="agency link" />;
+  if ('paused' in link) return <InactiveLink what="agency link" paused />;
   return (
     <AgencyJoinForm
       token={token}

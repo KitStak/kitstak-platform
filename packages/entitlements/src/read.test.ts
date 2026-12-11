@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { billingStamps } from '@kitstak/db/schema';
 import type { EntitlementsDb } from './db';
-import { isDevAllowAll } from './dev';
+import { entitlementsAllowAll, isDevAllowAll } from './dev';
 import {
   GRACE_DAYS,
   clearEntitlementsCache,
@@ -297,6 +297,33 @@ describe('isDevAllowAll', () => {
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: '0' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: 'yes' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({} as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  it('never opens on NODE_ENV alone (the one rule every app gate follows)', () => {
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(isDevAllowAll({ NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
+});
+
+describe('entitlementsAllowAll', () => {
+  const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+
+  it('a set switch wins in every environment', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '1' }))).toBe(true);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe(true);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '0' }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: 'no' }))).toBe(false);
+    }
+  });
+
+  it('left unset (or blank), the gate is enforced in every environment (F-108)', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(false);
+    }
+    expect(entitlementsAllowAll(env({}))).toBe(false);
   });
 });
 

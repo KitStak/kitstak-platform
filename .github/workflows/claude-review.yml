@@ -31,7 +31,7 @@ jobs:
         if: ${{ env.HAS_CLAUDE_AUTH != 'true' }}
         run: echo "::notice::Claude review skipped. Add CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY as a repo secret."
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: ${{ env.HAS_CLAUDE_AUTH == 'true' }}
         with:
           fetch-depth: 1

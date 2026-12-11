@@ -11,6 +11,7 @@ import { db } from '@/server/db';
 import { orgProjectsAccess } from '@/server/entitlements';
 import { formSubmissions, forms, projects, tasks, type Form } from '@/server/db/schema';
 import { DomainError, invalid, notFound } from '@/server/errors';
+import { PLAN_READ_ONLY_MESSAGE } from '@/server/plan-gate';
 import { resolveWmsCodes, wmsCodesIn, type WmsCodeTarget } from '@/server/integrations/wms-code-links';
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { isIsoDate } from '@/lib/dates';
@@ -310,11 +311,20 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
   const { form, project } = row;
   if (!form.isPublic && !input.viewer?.orgIds.includes(form.orgId))
     throw new DomainError('UNAUTHENTICATED', 'Sign in to fill out this form.');
-  // A form answer becomes a task. While the org's plan is view only, or Projects is not in its
-  // plan, nothing may be written (docs/billing/SPEC.md section 9.4).
-  if ((await orgProjectsAccess(form.orgId)) !== 'full') {
+  // An answer to a public form is an outside person's act (architecture decision LC-7, owner review
+  // OR-46 and OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1): it is recorded while
+  // Projects is view only and refused only when Projects is not in the plan. Below full access the
+  // answer is stored and the org is told in the app, but what it would set off runs only at full
+  // access (LC-2): no default assignee (and so no "assigned you" email) and no automations. An
+  // internal form is a member's own write, so in view only it is refused like any other write.
+  const access = await orgProjectsAccess(form.orgId);
+  if (access === 'locked') {
     throw new DomainError('FORBIDDEN', 'This form is not taking answers right now. Please try again later.');
   }
+  if (access === 'read_only' && !form.isPublic) {
+    throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);
+  }
+  const fullAccess = access === 'full';
   const errors: Record<string, string> = {};
   const answers: Record<string, unknown> = {};
   for (const field of form.fields) {
@@ -518,7 +528,7 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         description: descriptionParts.join('') || null,
         statusId: form.settings.statusId ?? null,
         sectionId: form.settings.sectionId ?? null,
-        assigneeId: form.settings.assigneeId ?? null,
+        assigneeId: fullAccess ? (form.settings.assigneeId ?? null) : null,
         priority,
         dueDate: dueField && isIsoDate(answers[dueField.id]) ? (answers[dueField.id] as string) : null,
         labelIds: form.settings.labelIds ?? [],
@@ -566,15 +576,19 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     );
   }
   // Rules like "When a task is created, assign it to…" also apply to form submissions.
-  try {
-    const { selectTaskSummary } = await import('./task-queries');
-    const { engineTaskFromSummary } = await import('./automation-sweep');
-    const { runAutomationsForEvents } = await import('./automations');
-    const summary = await selectTaskSummary(task.id);
-    if (summary)
-      await runAutomationsForEvents(ctx, [{ type: 'task_created', task: engineTaskFromSummary(summary) }]);
-  } catch (error) {
-    console.error('[forms] automations after submit failed', error);
+  if (fullAccess) {
+    try {
+      const { selectTaskSummary } = await import('./task-queries');
+      const { engineTaskFromSummary } = await import('./automation-sweep');
+      const { runAutomationsForEvents } = await import('./automations');
+      const summary = await selectTaskSummary(task.id);
+      if (summary)
+        await runAutomationsForEvents(ctx, [{ type: 'task_created', task: engineTaskFromSummary(summary) }]);
+    } catch (error) {
+      console.error('[forms] automations after submit failed', error);
+    }
+  } else {
+    console.info(`[forms] automations skipped: Projects is ${access} for this org`, { orgId: form.orgId });
   }
   return { confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.' };
 }
