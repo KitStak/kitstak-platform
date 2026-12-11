@@ -24,6 +24,7 @@ import { session as coreSession, userProfiles } from '@kitstak/db/schema';
 import { desc } from '@/server/db/order';
 import { users } from '@/server/db/schema';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
+import { wmsWarehouseAccess } from '@kitstak/db/wms-access';
 import { getTenantDbFor, type AppDb } from '@/server/api/db';
 import {
   listWmsOrgs,
@@ -187,7 +188,9 @@ type WarehouseAccess =
 
 /**
  * Whether a user may work in one warehouse: an ACTIVE `users` row (if any) and a
- * `user_profiles` row in that schema. `platformDb` serves the platform schema itself.
+ * `user_profiles` row in that schema. `platformDb` serves the platform schema itself. The
+ * decision is the shared `wmsWarehouseAccess` (`@kitstak/db/wms-access`), which the Portal's WMS
+ * tile uses too.
  */
 export async function loadWarehouseAccess(
   platformDb: AppDb,
@@ -214,17 +217,17 @@ export async function loadWarehouseAccess(
       .where(eq(users.id, userId))
       .limit(1),
   ]);
-  if (legacy && !legacy.isActive) return { ok: false, reason: 'user_inactive' };
-  // No user_profiles row (e.g. a CRM-only platform user): EXPLICIT DENY (auth review
-  // 2026-11-11, C1). A shared-session identity without a WMS profile gets zero WMS access —
-  // never viewer defaults, which exposed every viewer-visible screen to any core user.
-  if (!profile) return { ok: false, reason: 'no_profile' };
+  // An inactive `users` row refuses. No user_profiles row (e.g. a CRM-only platform user) is an
+  // EXPLICIT DENY (auth review 2026-11-11, C1): never viewer defaults.
+  const access = wmsWarehouseAccess(profile, legacy);
+  if (!access.ok) return access;
+  const { profile: found } = access;
   return {
     ok: true,
-    role: profile.legacyRole as LegacyRole,
-    userType: (profile.userType ?? legacy?.userType ?? 'Operation') as UserType,
-    allClients: profile.allClients,
-    isApiUser: profile.isApiUser,
+    role: found.legacyRole as LegacyRole,
+    userType: (found.userType ?? legacy?.userType ?? 'Operation') as UserType,
+    allClients: found.allClients,
+    isApiUser: found.isApiUser,
   };
 }
 

@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { seesSite } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { breakRules, people, punches, siteRules, sites } from '@/server/db/schema';
@@ -50,9 +51,7 @@ export const listLaborRules = scoped(async function listLaborRules(
     .from(sites)
     .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
     .orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
-  const mine = siteRows.filter(
-    (site) => access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(site.id),
-  );
+  const mine = siteRows.filter((site) => seesSite(access, site.id));
   if (mine.length === 0) return [];
   const ruleRows = await db
     .select()

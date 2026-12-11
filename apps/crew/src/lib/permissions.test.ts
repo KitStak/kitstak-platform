@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canApproveHours } from '@kitstak/crew-bridge';
 import {
   assignableRoles,
   canCrew,
@@ -119,5 +120,11 @@ describe('roles', () => {
 
   it('every role has a label', () => {
     for (const role of CREW_ROLES) expect(CREW_ROLE_LABELS[role]).toBeTruthy();
+  });
+});
+
+describe('the bridge agrees with the action table', () => {
+  it('canApproveHours is hours:approve for every role', () => {
+    for (const role of CREW_ROLES) expect(canApproveHours(role)).toBe(canCrew(role, 'hours:approve'));
   });
 });
