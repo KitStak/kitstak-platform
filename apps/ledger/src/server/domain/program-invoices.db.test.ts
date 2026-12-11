@@ -289,7 +289,7 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     try {
       expect(await programsToBill(owner)).toEqual({ available: false });
     } finally {
-      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '');
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
       vi.stubEnv('NODE_ENV', 'test');
     }
   });

@@ -9,6 +9,7 @@ import { asc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { assertCanGrant, assertCanLiftRestrictions } from '@/server/auth/grant-limit';
 import { getPermission, PERMISSION_KEYS } from '@/server/auth/permission-catalog';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
@@ -263,6 +264,9 @@ export async function createRole(
   actor: Actor,
   input: RoleSave,
 ): Promise<{ id: string; name: string }> {
+  // F-110: a role can only hold permissions the person creating it has.
+  const perms = withImpliedViews(input.permissions);
+  assertCanGrant(auth, perms, { field: 'permissions' });
   await assertNameFree(tx, input.name);
   const row = (
     await tx
@@ -273,13 +277,14 @@ export async function createRole(
         description: input.description,
         category: input.category,
         isSystem: false,
-        restrictions: [],
+        // F-110: a new role hides what its creator can't see, so it can't be used to lift that.
+        restrictions: [...auth.restrictions],
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
       .returning({ id: r.id, name: r.name })
   )[0];
-  await writePermissions(tx, row.id, withImpliedViews(input.permissions));
+  await writePermissions(tx, row.id, perms);
   await logCreate(tx, domainCtxOf(actor, auth), {
     entityType: ROLE_ENTITY,
     entityId: row.id,
@@ -308,6 +313,15 @@ export async function updateRole(
   assertVersion(before.version, input.version);
   await assertNameFree(tx, input.name, id);
   const prevPerms = await rolePermissionKeys(tx, id);
+  // F-110: the role can only gain permissions the editor has (their own role included).
+  // Permissions it already holds may stay or be removed.
+  const perms = withImpliedViews(input.permissions);
+  const held = new Set(prevPerms);
+  assertCanGrant(
+    auth,
+    perms.filter((k) => !held.has(k)),
+    { field: 'permissions' },
+  );
   const after = (
     await tx
       .update(r)
@@ -322,7 +336,6 @@ export async function updateRole(
       .where(eq(r.id, id))
       .returning()
   )[0];
-  const perms = withImpliedViews(input.permissions);
   await writePermissions(tx, id, perms);
   const ctx = domainCtxOf(actor, auth);
   await logUpdate(
@@ -343,6 +356,9 @@ export async function duplicateRole(
   id: string,
 ): Promise<{ id: string; name: string }> {
   const source = await loadRole(tx, id);
+  // F-110: the copy grants everything the source holds, so the copier must hold it all.
+  const perms = withImpliedViews(await rolePermissionKeys(tx, id));
+  assertCanGrant(auth, perms, { source: `The ${source.name} role` });
   let name = `${source.name} (copy)`;
   for (
     let i = 2;
@@ -365,13 +381,14 @@ export async function duplicateRole(
         description: source.description ?? `Copy of ${source.name}`,
         category: source.category,
         isSystem: false,
-        restrictions: source.restrictions ?? [],
+        // F-110: the copy keeps the source's restrictions and adds the copier's own.
+        restrictions: [...new Set([...(source.restrictions ?? []), ...auth.restrictions])],
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
       .returning({ id: r.id, name: r.name })
   )[0];
-  await writePermissions(tx, row.id, withImpliedViews(await rolePermissionKeys(tx, id)));
+  await writePermissions(tx, row.id, perms);
   await logCreate(tx, domainCtxOf(actor, auth), {
     entityType: ROLE_ENTITY,
     entityId: row.id,
@@ -394,6 +411,11 @@ export async function setRestrictions(
     const row = await loadRole(inner, id);
     if (row.key === 'admin') throw new AppError('INVALID_STATE', 'The Admin role always sees every field');
     const next = [...new Set(restrictions)];
+    // F-110: lifting a restriction that hides fields from the actor would show them to its holders.
+    assertCanLiftRestrictions(
+      auth,
+      (row.restrictions ?? []).filter((k) => !next.includes(k)),
+    );
     await inner
       .update(r)
       .set({

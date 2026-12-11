@@ -279,7 +279,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     });
   });
 
-  it('organization hooks: the seat limit, the invite email and the delete guard hold at every door', async () => {
+  it('organization hooks: the seat limit and the invite email hold at every door', async () => {
     const seatOrg = await createTestOrg(pool, ['member']);
     orgs.push(seatOrg);
     const owner = seatOrg.people[0]!;
@@ -305,9 +305,10 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
         organization,
       });
 
-    // No paid plan: no limits, and an org with no plan can be deleted.
+    // No paid plan: no limits.
     await expect(invite('one@kitstak-test.example', 'member')).resolves.toBeUndefined();
-    await expect(hooks.beforeDeleteOrganization!({ organization, user: ownerUser })).resolves.toBeUndefined();
+    // Billing has no delete hook: deleting an organization is closed for everyone in @kitstak/auth (F-120).
+    expect(hooks.beforeDeleteOrganization).toBeUndefined();
 
     // A plan with exactly the 2 seats in use.
     const checkout = await createCheckout(rt, {
@@ -383,11 +384,6 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
         organization,
       }),
     ).resolves.toBeUndefined();
-
-    await expect(hooks.beforeDeleteOrganization!({ organization, user: ownerUser })).rejects.toMatchObject({
-      status: 'FORBIDDEN',
-      body: { code: 'PLAN_ACTIVE', message: 'Cancel your plan before you delete this organization.' },
-    });
 
     const expiresAt = new Date(Date.now() + 7 * DAY);
     // The outbox dedupe key is unique across all orgs. A fixed id here collided with the row of an

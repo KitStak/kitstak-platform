@@ -19,7 +19,7 @@ import type { IntegrationLinkDTO, ProjectSummary, TaskSummary } from '@/lib/type
 import { toIntegrationLinkDTO, type DomainContext } from './_shared';
 import { requireProject, requireTask, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
-import { listProjects } from './projects';
+import { assertCustomerInWorkspace, listProjects } from './projects';
 import { selectTaskSummaries } from './task-queries';
 
 export async function listLinks(
@@ -77,6 +77,9 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
     await requireProject(ctx, { id: input.projectId as string }, 'project:update');
     projectId = input.projectId as string;
   }
+  // The customer lookup keeps archived customers so old links still show their names; a new link
+  // needs a live customer of this workspace, the same as the project's own customer field (AF-33).
+  if (input.targetType === 'core_customer') await assertCustomerInWorkspace(db, ctx, input.targetId);
   const target = await resolveTarget(ctx, input.targetType, input.targetId);
   if (!target)
     throw invalid(

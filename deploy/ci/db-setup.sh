@@ -6,6 +6,9 @@ set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL must point at the CI database}"
 export DIRECT_URL="${DIRECT_URL:-$DATABASE_URL}"
 export NODE_ENV="${NODE_ENV:-development}"
+# The seeds run outside Next and write to every app, so they open every module the way the dev
+# servers do (.env.local). The plan gate opens only on this flag (fix list F-108).
+export ENTITLEMENTS_DEV_ALLOW_ALL="${ENTITLEMENTS_DEV_ALLOW_ALL:-1}"
 # Test-only values. Not secrets: CI has no real sign-in.
 export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-ci-only-auth-secret-not-used-anywhere-real}"
 export BETTER_AUTH_URL="${BETTER_AUTH_URL:-http://localhost:3000}"

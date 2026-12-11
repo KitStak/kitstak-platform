@@ -414,6 +414,27 @@ function validateDates(start: string | null | undefined, due: string | null | un
     });
 }
 
+const CUSTOMER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A project can link only a live customer of its own workspace. The shared registry keeps archived
+ * customers (a deleted WMS client, an archived Ledger customer) and other workspaces' rows, and some
+ * readers look a linked customer up by id alone (architecture finding AF-33).
+ */
+export async function assertCustomerInWorkspace(
+  executor: Executor,
+  ctx: DomainContext,
+  customerId: string,
+): Promise<void> {
+  // Link ids come in as any string; one that is not a uuid would make Postgres refuse the comparison.
+  if (!CUSTOMER_ID_PATTERN.test(customerId)) throw invalid('That client is not in this workspace.');
+  const [customer] = await executor
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.id, customerId), eq(customers.orgId, ctx.orgId), isNull(customers.deletedAt)));
+  if (!customer) throw invalid('That client is not in this workspace.');
+}
+
 /** Inserts the project row + default structure inside `tx` (shared by templates and duplicate). */
 export async function insertProject(
   tx: Executor,
@@ -447,13 +468,7 @@ export async function insertProject(
       .where(and(eq(spaces.id, input.spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
     if (!space) throw invalid('That space no longer exists.');
   }
-  if (input.crmCustomerId) {
-    const [customer] = await tx
-      .select({ id: customers.id })
-      .from(customers)
-      .where(and(eq(customers.id, input.crmCustomerId), eq(customers.orgId, ctx.orgId)));
-    if (!customer) throw invalid('That client is not in this workspace.');
-  }
+  if (input.crmCustomerId) await assertCustomerInWorkspace(tx, ctx, input.crmCustomerId);
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;
   if (ownerId !== ctx.userId && !(await isOrgMember(ctx, ownerId, tx)))
@@ -671,6 +686,9 @@ export async function updateProject(
       next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(project[field] ?? null),
   );
   if (changed.length === 0) return getProjectDetail(ctx, { id: projectId });
+  // Only a newly linked customer is checked, so a project whose customer was archived later still saves.
+  if (changed.includes('crmCustomerId') && next.crmCustomerId)
+    await assertCustomerInWorkspace(db, ctx, next.crmCustomerId as string);
   const set: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
   for (const field of changed) (set as Record<string, unknown>)[field] = next[field];
   if (changed.includes('status')) {

@@ -22,7 +22,10 @@ export interface ServiceContext {
   readonly userId: string | null;
   readonly roles: readonly OrgRole[];
   readonly automation?: AutomationActor;
-  /** When true, item events are not dispatched to the automations engine. */
+  /**
+   * When true, item events are not dispatched at all: no automations, no board webhooks and no
+   * sibling app bridges (seed, public form answers below full access).
+   */
   readonly skipAutomations?: boolean;
 }
 

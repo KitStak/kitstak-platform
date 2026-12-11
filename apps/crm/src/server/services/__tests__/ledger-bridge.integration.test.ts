@@ -30,6 +30,12 @@ async function ledgerInstalled(): Promise<boolean> {
   }
 }
 
+// Passes through to the real access check; one test forces view only to prove the scan asks for it.
+vi.mock('@/server/entitlements', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/server/entitlements')>();
+  return { ...actual, orgCrmAccess: vi.fn(actual.orgCrmAccess) };
+});
+
 const available = await ledgerInstalled();
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
@@ -236,6 +242,24 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       const again = await runLedgerPastDueScan(system, today);
       expect(again.runs).toHaveLength(0);
     });
+  });
+
+  it('runs no past due automation while the CRM is view only, though Ledger is open', async () => {
+    const { orgCrmAccess } = await import('@/server/entitlements');
+    const owner = await ctxFor(org, 'owner');
+    await createAutomation(owner, boardId, {
+      name: 'Late while view only',
+      trigger: { type: 'account_past_due', config: { days: 1 } },
+      conditions: [],
+      actions: [{ type: 'move_to_group', config: { groupId: groupIds[0]! } }],
+      enabled: true,
+    });
+    vi.mocked(orgCrmAccess).mockResolvedValueOnce('read_only');
+    const summary = await inLedgerWorld((as) =>
+      runLedgerPastDueScan({ ...as('owner'), userId: null }, today),
+    );
+    expect(vi.mocked(orgCrmAccess)).toHaveBeenCalledWith(org.orgId);
+    expect(summary).toMatchObject({ automationsScanned: 0, runs: [] });
   });
 
   it('does nothing for the trigger when the preview gate is shut', async () => {

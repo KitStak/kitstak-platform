@@ -13,6 +13,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
+import { getPasswordPolicy } from '@/server/auth/password-policy';
 import { hasWarehouse } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
 import { DomainError } from '@/server/domain/errors';
@@ -181,7 +182,8 @@ export async function importUserRow(
     if (!role) fail('Role is required for a new user');
     if (!warehouse) fail('Default Warehouse Code is required for a new user');
     if (!allClients) fail('Set All Clients to Yes, then assign clients with the User-Client import');
-    const password = generateTemporaryPassword();
+    // Drawn for this email and policy, so the policy check in createUser cannot refuse it.
+    const password = generateTemporaryPassword({ email }, await getPasswordPolicy(db));
     const created = await createUser(db, auth, actor, {
       firstName,
       lastName,

@@ -69,8 +69,9 @@ script pushes the other four apps exactly as before, so it keeps working until t
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL`                                             | optional links (marketing site, legal pages)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 The full list with meanings, and the order to set them in, is `docs/billing/GO-LIVE.md`. The payment, mail
-and sign in secrets are pushed to the production target only and removed from preview and development, so
-a preview build can never charge a card or send real mail.
+and sign in settings are pushed to the production target only and removed from preview and development, so
+a preview build can never charge a card or send real mail. Every other secret is production only too (see
+"Preview deployments").
 
 ### kitstak-crm only
 
@@ -113,6 +114,78 @@ a preview build can never charge a card or send real mail.
 The other four apps each need `NEXT_PUBLIC_PULSE_URL` (app switcher row, the Profit tab in CRM, the Job profit card
 in WMS, the Job profit strip in Projects, the Portal tile) and the Pulse origin in `TRUSTED_ORIGINS`.
 `deploy/push-env.mjs` adds both once `URL_PULSE` and `PROJECT_PULSE` are set.
+
+### Preview deployments
+
+Previews never get a production secret (F-118). `deploy/push-env.mjs` sends a variable to preview and development
+only when it is marked public in the script: origins, `NEXT_PUBLIC_*` links, `TRUSTED_ORIGINS`,
+`AUTH_COOKIE_DOMAIN`, `WMS_PLATFORM_ORG_SLUG`, the database guard flags and `ENTITLEMENTS_DEV_ALLOW_ALL`. Every
+other variable goes to production only, and every secret is stored with `--sensitive`. A variable added to the
+script without a kind counts as a secret.
+
+A preview needs its own database to work. The preview database is the Supabase project "KitStak Platform
+Preview" (`umnaggtdhbchktjuqwef`, us-west-1), never the production project. Add these to `deploy/secrets.env` and run the
+script again. A run without them puts the stand ins below back, even over values set by hand in Vercel:
+
+| Key in `deploy/secrets.env`  | Pushed to preview as                                   |
+| ---------------------------- | ------------------------------------------------------ |
+| `PREVIEW_DATABASE_URL`       | `DATABASE_URL`                                         |
+| `PREVIEW_DIRECT_URL`         | `DIRECT_URL`, and `DATABASE_URL_UNPOOLED` on the CRM   |
+| `PREVIEW_BETTER_AUTH_SECRET` | `BETTER_AUTH_SECRET` (its own random value, 32+ chars) |
+
+`PREVIEW_DATABASE_URL` is the preview project's transaction pooler (port 6543) and `PREVIEW_DIRECT_URL` its session
+pooler (port 5432), both on `aws-1-us-west-1.pooler.supabase.com` as user `postgres.umnaggtdhbchktjuqwef`, the same
+shape as production.
+
+**Loading the preview database.** It holds only the CI demo data, and every preview shares it. The "Preview
+database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
+one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
+request on its preview: put the branch in "ref" and type `wipe` in "confirm". A load takes about 1.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the job stops at 3 hours); previews are unusable until it finishes. Supabase's own schemas (auth, storage
+and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
+environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
+run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
+5432, database `postgres`, with no query parameters (libpq lets `?user=` or `?host=` override the rest), so a wrong
+secret can never wipe production. The branch's own scripts run with that secret set, so the workflow loads only a
+commit on `main` or the head of an open pull request from this repository, and the environment must also have the
+owner as a required reviewer and allow deployments from `main` only. Every run then waits for that approval. The
+recreated `public` schema gives `anon` and `authenticated` no table rights, so Supabase's Data API and its
+publishable key can't read the demo data; the apps sign in as `postgres` and don't need them. The demo sign ins use the password in `apps/crm/src/server/db/seed/index.ts`, which is in the
+repository, so keep Vercel Authentication on for preview deployments.
+
+While a key is missing, previews have no database. So that every app still builds and boots, each missing key gets a stand in on
+preview: `DATABASE_URL`, `DIRECT_URL` and `DATABASE_URL_UNPOOLED` get
+`postgres://no-preview-database:none@preview-has-no-database.invalid:5432/none`, which every app accepts and which can
+never connect, and `BETTER_AUTH_SECRET` gets a random value made for that run, never printed. The script prints one
+line naming the stand ins it used. No other secret is required to boot, so no other secret gets a stand in. The
+script refuses to push anything when a `PREVIEW_` value equals a production secret, the production database
+password or the production Supabase project ref, or contains one of them that is 12 characters or longer. The
+stand ins are made by the script and are not checked. Development gets none of them: Vercel stores sensitive variables
+only for production and preview, so local work uses the local database (`deploy/dev`). No other secret (Stripe,
+mail, sign in providers, cron, health, blob, integration and Supabase service keys) ever reaches a preview. `PREVIEW_HEALTH_TOKEN` is an older name for the production Crew and Ledger
+health token, not a preview value.
+
+On every run the script first lists each project's variables per target (`vercel env ls`). It removes every
+listed planned variable, and every listed secret it has ever pushed or an app reads (`SECRET_KEYS` in
+`deploy/env-targets.mjs`) from preview and development, then adds back only the planned values. Preview and
+development go first; production goes last, one key at a time, each removed and added back before the next
+(`pushOrder`), so a run that stops part way leaves production missing at most one key. It runs
+`vercel env rm` only for a listed variable, so any failed removal stops the run. At the end it lists preview and
+development on every project again and fails, naming keys only, on any key it did not plan and on any `POSTGRES_*`
+or `SUPABASE_*` key. A planned key missing from that listing is only noted: check `vercel env ls` by hand. The Supabase integration for Vercel and team Shared Environment Variables add those
+outside the script: limit them to Production, then run the script again. The printed "no production secret" line
+means exactly this: what this run pushed, plus that check of what Vercel holds.
+
+After the first run with this change:
+
+1. Rotate every secret earlier versions pushed to preview and development, because those copies were stored
+   readable: the database password (`DB_PASSWORD`), `BETTER_AUTH_SECRET`, `WEBHOOK_KDF_SECRET`, `INTEGRATION_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, the Crew and Ledger health token, `CRON_SECRET` and `BLOB_READ_WRITE_TOKEN`. Then run
+   the script again so production gets the new values.
+2. Redeploy or delete every existing preview deployment. A deployment keeps the values it was built with, so an old
+   preview still holds the production secrets until it is gone.
+3. Check preview and development by hand once (`vercel env ls preview` and `vercel env ls development` per project).
+   Whether `vercel env ls` pages or cuts short a long list is not verified. If it does, a variable left off the
+   listing is neither removed nor checked, and adding a planned variable that is still there fails the run.
 
 ### How the apps talk to each other
 
@@ -181,8 +254,10 @@ Production status (checked 2026-11-25): all three migrations are already applied
 `0007_core_billing` to `0011_core_sign_in_round4`, because the two were written in parallel. A fresh
 database applies the billing files first, then the link graph. Never edit an applied migration: add a new one.
 
-Preview builds never migrate: every `db:migrate` script exits early when `VERCEL_ENV=preview`, because
-previews share the production database. Only production deploys apply migrations.
+Preview builds never migrate: every `db:migrate` script exits early when `VERCEL_ENV=preview`. Previews get no
+production database only once the steps after the first run in "Preview deployments" are done (the script run,
+the production secrets rotated, old previews redeployed or deleted); until then a preview may still reach
+production. A separate preview database is migrated by hand. Only production deploys apply migrations.
 
 ### Pulse program tracker (0016)
 

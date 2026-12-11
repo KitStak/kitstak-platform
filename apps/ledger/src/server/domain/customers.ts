@@ -206,6 +206,26 @@ async function assertUnique(
   });
 }
 
+/**
+ * An archived customer keeps its code: other apps still point at it (WMS archives the customer of a
+ * deleted client). A new customer cannot take that code, in any case, as WMS compares codes; without
+ * this check an exact match hits the unique constraint and the person sees a server error.
+ */
+async function assertCodeNotArchived(tx: Executor, orgId: string, code: string): Promise<void> {
+  const result = await tx.execute<{ code: string; name: string }>(
+    sql`select code, name from core.customers where org_id = ${orgId}::uuid and deleted_at is not null and lower(code) = lower(${code}) limit 1`,
+  );
+  const archived = result.rows[0];
+  if (archived)
+    throw new DomainError(
+      'CONFLICT',
+      `The code ${archived.code} belonged to ${archived.name}, which was deleted. Use another code.`,
+      {
+        code: 'Already used.',
+      },
+    );
+}
+
 async function writeProfile(
   tx: Transaction,
   ctx: DomainContext,
@@ -241,6 +261,7 @@ export const insertCustomer = scoped(async function insertCustomer(
 ): Promise<string> {
   const input = normalize(raw);
   await assertUnique(tx, ctx.orgId, input, null);
+  await assertCodeNotArchived(tx, ctx.orgId, input.code);
   const result = await tx.execute<{ id: string }>(
     sql`insert into core.customers (org_id, code, name, phone, contact_name, contact_email, created_by, updated_by)
         values (${ctx.orgId}::uuid, ${input.code}, ${input.name}, ${input.phone}, ${input.billingContactName}, ${input.billingEmails[0] ?? null},

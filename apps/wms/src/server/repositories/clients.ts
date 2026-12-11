@@ -4,7 +4,7 @@
  * deactivate and guarded delete. Every write logs field-level change_log on "client".
  *
  * Shared core registry (BLUEPRINT.md §2.4, adapted): every write path here ALSO upserts
- * (or removes) the client's core.customers copy in the same transaction via
+ * (or archives) the client's core.customers copy in the same transaction via
  * repositories/core-sync.ts. Read paths deliberately stay on wms.clients — the
  * blueprint's "replace wms.clients with a view over core.customers" idea was rejected as
  * higher risk (a view breaks drizzle table metadata and puts a shared table in the hot
@@ -51,7 +51,8 @@ import {
   type OwnedAddress,
 } from './clients-shared';
 import { contractsForClient, logContractEvent, type ContractRow } from './billing';
-import { removeClientFromCore, syncClientToCore } from './core-sync';
+import { coreCodeHolder, removeClientFromCore, syncClientToCore } from './core-sync';
+import { warehouseOrgId } from '@/server/auth/credentials';
 import { dbAll, dbGet, dbRun } from '@/server/db/sql';
 
 const c = s.clients;
@@ -329,7 +330,7 @@ function snapshot(row: typeof c.$inferSelect): Record<string, unknown> {
   return out;
 }
 
-const codeTaken = async (db: AppDb, code: string, exceptId?: string): Promise<boolean> => {
+const codeTaken = async (db: AppDb, code: string, exceptId?: string, orgId?: string): Promise<boolean> => {
   const clash = (
     await db
       .select({ id: c.id })
@@ -337,12 +338,15 @@ const codeTaken = async (db: AppDb, code: string, exceptId?: string): Promise<bo
       .where(sql`upper(${c.code}) = upper(${code})`)
       .limit(1)
   )[0];
-  return Boolean(clash && clash.id !== exceptId);
+  if (clash && clash.id !== exceptId) return true;
+  // A customer another app made, or a deleted client, keeps its code in the shared registry.
+  return (await coreCodeHolder(db, code, exceptId, orgId)) !== null;
 };
 
 /**
  * Wizard step 1: is `code` free (case-insensitive, across every client, not only the caller's
- * scope, since codes are globally unique), and the nearest free variant (APX → APX2 … APX99).
+ * scope, since codes are globally unique, and across the shared customer registry), and the
+ * nearest free variant (APX → APX2 … APX99).
  */
 export async function clientCodeCheck(
   db: AppDb,
@@ -351,12 +355,14 @@ export async function clientCodeCheck(
 ): Promise<{ code: string; available: boolean; suggestion: string | null }> {
   const code = raw.trim().toUpperCase();
   if (!code) return { code, available: false, suggestion: null };
-  const available = !(await codeTaken(db, code, exceptId));
+  // Looked up once: the suggestion loop below can check many codes.
+  const orgId = await warehouseOrgId(db);
+  const available = !(await codeTaken(db, code, exceptId, orgId));
   if (available) return { code, available, suggestion: code };
   for (let n = 2; n < 1000; n += 1) {
     const tail = String(n);
     const candidate = `${code.slice(0, Math.max(2, 20 - tail.length))}${tail}`;
-    if (!(await codeTaken(db, candidate, exceptId))) return { code, available, suggestion: candidate };
+    if (!(await codeTaken(db, candidate, exceptId, orgId))) return { code, available, suggestion: candidate };
   }
   return { code, available, suggestion: null };
 }
@@ -373,6 +379,19 @@ async function assertCodeFree(db: AppDb, code: string, exceptId?: string): Promi
     throw new AppError('DUPLICATE', `Client code ${code} is already used`, {
       fieldErrors: { code: ['This client code is already used'] },
     });
+}
+
+/** A new client cannot take a code the shared customer registry already holds (AF-02). */
+async function assertCodeFreeInCore(db: AppDb, code: string): Promise<void> {
+  const holder = await coreCodeHolder(db, code);
+  if (!holder) return;
+  throw new AppError(
+    'DUPLICATE',
+    holder.archived
+      ? `Client code ${code} belonged to ${holder.name}, which was deleted. Use another code.`
+      : `Client code ${code} is already used by the customer ${holder.name} in another KitStak app`,
+    { fieldErrors: { code: ['This client code is already used'] } },
+  );
 }
 
 async function assertNameFree(db: AppDb, name: string, exceptId?: string): Promise<void> {
@@ -430,6 +449,7 @@ export async function createClient(
   if (auth.scope.clientIds !== 'all')
     throw new AppError('FORBIDDEN', 'Only users with access to all clients can create clients');
   await assertCodeFree(tx, input.code);
+  await assertCodeFreeInCore(tx, input.code);
   await assertNameFree(tx, input.name.trim());
   const row = (
     await tx

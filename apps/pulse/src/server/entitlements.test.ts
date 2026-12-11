@@ -1,0 +1,61 @@
+/**
+ * The allow-all rule, the same in every app: only `ENTITLEMENTS_DEV_ALLOW_ALL=1` or `true` opens the
+ * plan gate. Unset, the gate is enforced in development and test as well as in production, so a
+ * script or cron run outside Next never opens every module by accident.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const moduleAccess = vi.hoisted(() => ({ calls: [] as string[] }));
+
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  getModuleAccess: async (_db: unknown, orgId: string, module: string) => {
+    moduleAccess.calls.push(`${orgId}:${module}`);
+    return 'locked';
+  },
+}));
+vi.mock('@/server/db', () => ({ db: {} }));
+vi.mock('@/server/db/scope', () => ({ asSystem: (_reason: string, run: () => unknown) => run() }));
+
+const { entitlementsAllowAll, orgPulseAccess } = await import('./entitlements');
+
+const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as unknown as NodeJS.ProcessEnv;
+const ORG = '11111111-1111-4111-8111-111111111111';
+
+describe('entitlementsAllowAll', () => {
+  beforeEach(() => {
+    moduleAccess.calls = [];
+  });
+
+  it('enforces the gate when the flag is unset or empty, whatever NODE_ENV says', () => {
+    expect(entitlementsAllowAll(env({}))).toBe(false);
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '' }))).toBe(false);
+    }
+  });
+
+  it('opens only on 1 or true', () => {
+    for (const value of ['1', 'true', ' TRUE ']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: value }))).toBe(
+        true,
+      );
+    }
+    for (const value of ['0', 'false', 'yes']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: value }))).toBe(
+        false,
+      );
+    }
+  });
+
+  it('reads the entitlement in development when the flag is unset', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', undefined);
+    vi.stubEnv('NODE_ENV', 'development');
+    try {
+      expect(await orgPulseAccess(ORG)).toBe('locked');
+      expect(moduleAccess.calls).toEqual([`${ORG}:pulse`]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
