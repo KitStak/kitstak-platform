@@ -2,8 +2,10 @@
  * The kiosk endpoints (docs/crew/SPEC.md 6.2, 8.8 `/api/v1/kiosk/*`). No login: the tablet's device
  * link token is the key. Finding the workspace from a token is cross workspace by design, so that one
  * lookup runs `asSystem`; everything after it runs inside the device's workspace. A revoked link, a
- * deleted site or a workspace outside the preview answers "This link is not active." Never any pay
- * or private field: the roster is first name, last initial, number, badge hash, language and today.
+ * deleted site or a workspace without Crew in its plan answers "This link is not active." While Crew
+ * is view only the device is paused (LC-7): every call answers `KIOSK_PAUSED`, and the tablet keeps
+ * the punches already saved on it until Crew is back. Never any pay or private field: the roster is first name, last initial,
+ * number, badge hash, language and today.
  */
 import 'server-only';
 import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
@@ -41,6 +43,9 @@ import {
 } from './punches';
 
 export const KIOSK_NOT_ACTIVE = 'This link is not active.';
+/** What every kiosk call answers while Crew is view only (LC-7). */
+export const KIOSK_PAUSED =
+  "Punches are paused because this workspace's Crew plan is not active. Punches already saved on this tablet are kept and sent when it is back.";
 /** Wrong PINs before a person is locked out, and for how long (the Pulse rule). */
 export const PIN_TRIES = 5;
 export const PIN_LOCK_MINUTES = 5;
@@ -69,8 +74,16 @@ export interface FoundDevice {
 }
 
 const notActive = (): DomainError => new DomainError('NOT_FOUND', KIOSK_NOT_ACTIVE);
+const paused = (): DomainError => new DomainError('plan.read_only', KIOSK_PAUSED);
 
-export async function findDevice(token: string): Promise<FoundDevice | null> {
+export interface DeviceLookup {
+  readonly device: FoundDevice;
+  /** Crew is view only for the device's workspace: the device answers `KIOSK_PAUSED`. */
+  readonly paused: boolean;
+}
+
+/** The device of a token, or null when the link is unknown, revoked or its workspace lacks Crew. */
+export async function lookupDevice(token: string): Promise<DeviceLookup | null> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
   const [row] = await asSystem('kiosk: find the workspace of a device token', () =>
     db
@@ -101,9 +114,12 @@ export async function findDevice(token: string): Promise<FoundDevice | null> {
       .limit(1),
   );
   if (!row) return null;
-  if ((await orgCrewAccess({ id: row.device.orgId, slug: row.orgSlug })) === 'locked') return null;
+  // A device works only while Crew is at full access (LC-7). Locked answers "not active"; view
+  // only pauses the device, and the tablet keeps its queued punches until access is back.
+  const access = await orgCrewAccess({ id: row.device.orgId, slug: row.orgSlug });
+  if (access === 'locked') return null;
   const d = row.device;
-  return {
+  const device: FoundDevice = {
     id: d.id,
     orgId: d.orgId,
     siteId: d.siteId,
@@ -119,12 +135,20 @@ export async function findDevice(token: string): Promise<FoundDevice | null> {
     privateKeyEnc: d.privateKeyEnc,
     clockSkewSeconds: d.clockSkewSeconds,
   };
+  return { device, paused: access !== 'full' };
+}
+
+/** The device of a token when it may take punches now (Crew at full access), else null. */
+export async function findDevice(token: string): Promise<FoundDevice | null> {
+  const found = await lookupDevice(token);
+  return found && !found.paused ? found.device : null;
 }
 
 async function requireDevice(token: string): Promise<FoundDevice> {
-  const device = await findDevice(token);
-  if (!device) throw notActive();
-  return device;
+  const found = await lookupDevice(token);
+  if (!found) throw notActive();
+  if (found.paused) throw paused();
+  return found.device;
 }
 
 /* State and roster --------------------------------------------------------------------------- */

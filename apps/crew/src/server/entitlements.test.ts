@@ -136,7 +136,7 @@ describe('every gate goes through orgCrewAccess', () => {
     expect(read('server/agent/endpoint.ts')).toContain('assertPlanAllows({ id: orgId');
   });
 
-  it('the public agency link checks the gate of the link workspace (a locked org answers "not active")', () => {
+  it('the public agency link checks the gate of the link workspace (locked answers "not active", view only "paused")', () => {
     expect(read('app/api/v1/agency/[token]/route.ts')).toContain('submitAgencyRows(');
     expect(read('app/join/a/[token]/page.tsx')).toContain('readPublicLink(');
     expect(read('server/domain/agency-public.ts')).toContain(
@@ -144,13 +144,13 @@ describe('every gate goes through orgCrewAccess', () => {
     );
   });
 
-  it('the public kiosk endpoints and page check the gate of the device workspace (a locked org answers "not active")', () => {
+  it('the public kiosk endpoints and page check the gate of the device workspace (locked answers "not active", view only "paused")', () => {
     for (const route of ['state', 'identify', 'punch', 'photo'])
       expect(read(`app/api/v1/kiosk/${route}/route.ts`)).toContain('kioskRoute(');
     expect(read('server/domain/kiosk-public.ts')).toContain(
       'orgCrewAccess({ id: row.device.orgId, slug: row.orgSlug })',
     );
-    expect(read('app/kiosk/t/[token]/page.tsx')).toContain('findDevice(');
+    expect(read('app/kiosk/t/[token]/page.tsx')).toContain('lookupDevice(');
   });
 
   it('every server action file runs through runAction (and so the gate)', () => {
