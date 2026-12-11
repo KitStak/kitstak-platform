@@ -795,6 +795,14 @@ app's store (CRM boards and invites, Projects quick add) opens one small dialog 
 the banner's button. A create screen opened by its address shows the same message over the page. `CONTRACTS.md` section 18 lists the choke points and
 error codes per app. If a path cannot be made view only safely, it is locked, never left open.
 
+One exception: an answer to a public form (a CRM board form or a Projects form) is an outside person's act, not
+the org's, so in view only it is stored and the org is told as usual. What it would set off is skipped, not held:
+CRM automations and board webhooks, and the Projects default assignee and automations, so a task that arrives in
+view only stays unassigned. When the app is locked the form refuses the answer. A form only members can fill is a
+member's own write and is refused in view only like any other. Architecture decision LC-7 in
+`docs/architecture/SUBSCRIPTION_LIFECYCLE.md` and owner review OR-46 and OR-73 in `docs/architecture/OWNER_REVIEW.md`
+record the rule.
+
 ### 9.5 Other integration points
 
 - **App switcher.** Each row shows its badge: Trial, Active, Payment due, View only, Not in your plan,
@@ -894,11 +902,11 @@ with its rendered HTML and text, newest first, so a person can read the code or 
 10. **Audit.** Every billing write records who did it and a plain sentence in `core.billing_audit_log`.
 11. **Trial farming.** One trial per organization and per starting person, the signup rate limit, and a
     verified email before paying.
-12. **Deleting an organization** with a live plan is refused with "Cancel your plan before you delete this
-    organization."
+12. **Deleting an organization** is refused for everyone, with or without a plan (F-120): "To close this
+    organization, contact KitStak support. Your data is kept until then." The refusal lives in `@kitstak/auth`.
 13. **Auth review themes** (`docs/security/auth-review-2026-11-11.md`): rules for shared `core` tables live
     in packages, so every app that mounts Better Auth passes the same billing organization hooks (seat checks,
-    invite email, delete guard). Accepted risk A1 (signup reveals that an email exists) is unchanged.
+    invite email). Accepted risk A1 (signup reveals that an email exists) is unchanged.
 
 ### 12.6 Error copy (the text of `BILLING_ERROR_COPY`)
 

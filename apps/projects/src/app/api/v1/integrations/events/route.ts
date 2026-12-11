@@ -18,6 +18,9 @@ import { EVENT_WAKE_HEADER, verifyEventWake } from '@kitstak/pm-bridge/wake';
  *      recipes (deal won, receipt discrepancy, count variance) for every org with such a rule, then
  *   3. emails each active member their new notifications (server/domain/notification-emails.ts),
  * so automations fire even when nobody has Projects open. Signed-in use also does both lazily.
+ * The event drain, scheduled automations, the program sweep and the emails run only for orgs where
+ * Projects is at full access (LC-2); the gate lives in each job, so a page load cannot get around
+ * it. One org failing never stops the rest.
  */
 function authorized(request: Request): boolean {
   const secret = env.CRON_SECRET;
@@ -75,18 +78,20 @@ export async function GET(request: Request) {
   const orgIds = [...new Set([...eventOrgs, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
   let handled = 0;
   let checked = 0;
+  let programsSkipped = 0;
   for (const orgId of orgIds) {
-    const ctx = await orgContext(orgId);
-    if (!ctx) continue;
-    if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
-    checked += await sweepAutomations(ctx, { force: true });
-    // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
-    if (programSet.has(orgId)) {
-      try {
-        await runProgramSweep(ctx);
-      } catch (error) {
-        console.warn('[projects] program sweep failed', error instanceof Error ? error.message : error);
-      }
+    try {
+      const ctx = await orgContext(orgId);
+      if (!ctx) continue;
+      if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
+      checked += await sweepAutomations(ctx, { force: true });
+      // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
+      if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;
+    } catch (error) {
+      console.warn('[projects] scheduler run failed for an org', {
+        orgId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   // Last, so the reminders made above go out on this run. A mail failure never fails the heartbeat.
@@ -95,7 +100,7 @@ export async function GET(request: Request) {
     return null;
   });
   return NextResponse.json(
-    { data: { orgs: orgIds.length, handled, checked, emails } },
+    { data: { orgs: orgIds.length, handled, checked, programsSkipped, emails } },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

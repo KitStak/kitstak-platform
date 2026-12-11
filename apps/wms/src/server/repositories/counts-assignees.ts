@@ -50,7 +50,8 @@ export async function countAssignees(db: AppDb, scope: Scope, warehouseId: strin
   return (
     await filterSeq(
       users.filter(
-        (u) => u.role === 'admin' || !byUser.has(u.id) || (byUser.get(u.id) ?? []).includes(warehouseId),
+        // Same rule as the warehouse scope: no links means no warehouses (F-114).
+        (u) => u.role === 'admin' || (byUser.get(u.id) ?? []).includes(warehouseId),
       ),
       async (u) => {
         const perms = (await loadPermissions(db, { id: u.id, role: u.role }))

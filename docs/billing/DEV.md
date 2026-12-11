@@ -17,8 +17,8 @@ deploy/dev/status.sh               # what is up, on which port, where the logs a
 That is all you need for signup and billing work. Start the other apps when you need them:
 
 ```bash
-deploy/dev/app-start.sh crm wms projects pulse web
-deploy/dev/app-start.sh all        # same as naming all six
+deploy/dev/app-start.sh crm wms projects pulse crew ledger web
+deploy/dev/app-start.sh all        # same as naming all eight
 ```
 
 Stop things:
@@ -65,6 +65,8 @@ go to `deploy/dev/.run/`, which is gitignored.
 | Projects        | http://localhost:3400                                 | `deploy/dev/.run/logs/projects.log` |
 | Pulse           | http://localhost:3500                                 | `deploy/dev/.run/logs/pulse.log`    |
 | Web (marketing) | http://localhost:3600                                 | `deploy/dev/.run/logs/web.log`      |
+| Ledger          | http://localhost:3700                                 | `deploy/dev/.run/logs/ledger.log`   |
+| Crew            | http://localhost:3800                                 | `deploy/dev/.run/logs/crew.log`     |
 | Postgres        | `postgres://postgres:postgres@127.0.0.1:5544/kitstak` | `apps/crm/.data/pg.log`             |
 
 Follow a log with `tail -f deploy/dev/.run/logs/portal.log`.

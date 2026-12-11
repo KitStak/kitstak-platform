@@ -20,7 +20,7 @@ PG_DATA="$PG_ROOT/pg"
 PG_LOG="$PG_ROOT/pg.log"
 export DEV_DATABASE_URL="postgres://$PG_USER:$PG_PASSWORD@127.0.0.1:$PG_PORT/$PG_DATABASE"
 
-ALL_APPS="portal crm wms projects pulse web"
+ALL_APPS="portal crm wms projects pulse crew ledger web"
 
 # Real Stripe TEST mode for the Portal (docs/billing/DEV.md, "Real Stripe test mode"). The env file
 # is written by deploy/dev/stripe-env.sh and is never committed. The mode file says which billing
@@ -63,6 +63,8 @@ app_port() {
     projects) echo 3400 ;;
     pulse) echo 3500 ;;
     web) echo 3600 ;;
+    ledger) echo 3700 ;;
+    crew) echo 3800 ;;
     *) return 1 ;;
   esac
 }
@@ -71,7 +73,7 @@ app_port() {
 app_ready_path() {
   case "$1" in
     crm) echo /api/v1/health ;;
-    pulse) echo /api/health ;;
+    pulse | crew | ledger) echo /api/health ;;
     portal | wms | projects) echo /login ;;
     *) echo / ;;
   esac
@@ -79,9 +81,9 @@ app_ready_path() {
 
 # app_mem_cap_mb <app>: the memory budget of one dev server and its helpers, in MB. Over it,
 # app-supervise.sh restarts the server. KITSTAK_DEV_MEM_MB_<APP> sets one app, KITSTAK_DEV_MEM_MB
-# all of them. The defaults add up to 13 GB. A fresh server uses about a third of its budget, and when
-# the machine itself runs short the biggest server is restarted first (KITSTAK_DEV_MIN_FREE_MB), so six
-# apps and a browser fit in 16 GB.
+# all of them. The defaults add up to 15.4 GB for all eight apps. A fresh server uses about a third of its
+# budget, and when the machine itself runs short the biggest server is restarted first
+# (KITSTAK_DEV_MIN_FREE_MB), so all eight apps and a browser fit in 16 GB.
 app_mem_cap_mb() {
   local name value
   name="KITSTAK_DEV_MEM_MB_$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"

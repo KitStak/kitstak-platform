@@ -28,7 +28,7 @@ import {
 import { automationRuns, automations, items } from '@/server/db/schema';
 import { parseAutomation, runAutomation, type RunResult } from '@/server/automations-engine/engine';
 import { db as appDb } from '@/server/db';
-import { entitlementsAllowAll } from '@/server/entitlements';
+import { entitlementsAllowAll, orgCrmAccess } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { logger } from '@/server/logger';
 import { isLedgerBalanceColumn, LEDGER_BALANCE_SOURCE, ledgerHeadline } from '@/lib/ledger-balance';
@@ -315,6 +315,8 @@ export async function runLedgerPastDueScan(
       ),
     );
   if (rows.length === 0) return { date: today, automationsScanned: 0, runs: [] };
+  // Automations write to the CRM, so they run only with full CRM access, like every other scheduled job.
+  if ((await orgCrmAccess(ctx.orgId)) !== 'full') return { date: today, automationsScanned: 0, runs: [] };
   const gate = await ledgerOpen(ctx);
   if (!gate.open) return { date: today, automationsScanned: 0, runs: [] };
   const runs: RunResult[] = [];

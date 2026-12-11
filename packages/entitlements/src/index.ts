@@ -1,11 +1,12 @@
 /**
  * @kitstak/entitlements: per-module entitlements for KitStak orgs (BLUEPRINT.md §3,
  * docs/billing/CONTRACTS.md section 8): cached reads of core.entitlements, the one access rule
- * (`moduleAccess`), manual grants, the full-row writer the billing sync uses, and the dev allow-all
- * switch. No gateway code lives here; `@kitstak/billing` owns checkout, webhooks and sync.
+ * (`moduleAccess`), the background job rule (`jobMayRun`), manual grants, the full-row writer the
+ * billing sync uses, and the dev allow-all switch. No gateway code lives here; `@kitstak/billing`
+ * owns checkout, webhooks and sync.
  */
 export { MODULES, isModule, type Module } from './modules';
-export { isDevAllowAll } from './dev';
+export { entitlementsAllowAll, isDevAllowAll } from './dev';
 export type { EntitlementsDb } from './db';
 export {
   GRACE_DAYS,
@@ -22,5 +23,6 @@ export {
   type ModuleAccess,
   type ModuleEntitlement,
 } from './read';
+export { jobAccess, jobMayRun, type JobAccess, type JobLog, type JobMayRunInput } from './jobs';
 export { grantModule, releaseModule, revokeModule } from './grant';
 export { setEntitlement, type EntitlementWrite } from './write';

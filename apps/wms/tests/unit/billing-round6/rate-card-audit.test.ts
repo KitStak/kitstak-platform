@@ -241,6 +241,9 @@ describe('auditRateCards on a warehouse database', () => {
         })
         .returning()
     )[0]!;
+    // Fees are listed in the order they were made. Rows made within the same millisecond would tie and
+    // fall back to their random ids, so each fee gets its own second (architecture finding AF-30).
+    let made = 0;
     const fee = async (
       name: string,
       conditions: { field: string; comparator: string; value: unknown }[],
@@ -253,6 +256,7 @@ describe('auditRateCards on a warehouse database', () => {
           .values({
             contractId: contract.id,
             name,
+            createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, made++)).toISOString(),
             operationType: 'Receiving',
             feeBy: 'Receipt',
             chargeBy: 'Unit',

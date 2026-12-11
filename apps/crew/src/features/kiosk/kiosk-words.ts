@@ -62,6 +62,8 @@ export interface Words {
   readonly tryAgain: string;
   readonly linkInactive: string;
   readonly linkInactiveHelp: string;
+  readonly paused: string;
+  readonly pausedHelp: string;
   readonly unverified: string;
   readonly tapToStart: string;
   readonly loading: string;
@@ -139,6 +141,8 @@ const EN: Words = {
   tryAgain: 'Try again',
   linkInactive: 'This link is not active.',
   linkInactiveHelp: 'Ask your manager for a new time clock link.',
+  paused: "Punches are paused because this workspace's Crew plan is not active.",
+  pausedHelp: 'Punches already saved on this tablet are kept and sent when it is back.',
   unverified: 'Saved. Your supervisor will check the PIN later.',
   tapToStart: 'Tap anywhere to start',
   loading: 'Getting the time clock ready',
@@ -217,6 +221,8 @@ const ES: Words = {
   tryAgain: 'Intentar otra vez',
   linkInactive: 'Este enlace no está activo.',
   linkInactiveHelp: 'Pida a su gerente un enlace nuevo para el reloj.',
+  paused: 'Las marcas están en pausa porque el plan de Crew de este espacio de trabajo no está activo.',
+  pausedHelp: 'Las marcas ya guardadas en esta tableta se conservan y se envían cuando vuelva.',
   unverified: 'Guardado. Su supervisor revisará el PIN después.',
   tapToStart: 'Toque la pantalla para empezar',
   loading: 'Preparando el reloj',

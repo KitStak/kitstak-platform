@@ -43,17 +43,33 @@ describe('orgCrewAccess', () => {
     moduleAccess.calls = [];
   });
 
-  it('lets everyone in outside production, unless the allow all switch says no', async () => {
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe(
-      'full',
-    );
-    expect(moduleAccess.calls).toEqual([]);
+  it('enforces the plan in development and test when the allow all switch is unset', async () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      expect(await orgCrewAccess(org, { NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe('locked');
+      expect(
+        await orgCrewAccess(org, {
+          NODE_ENV,
+          ENTITLEMENTS_DEV_ALLOW_ALL: '',
+        } as unknown as NodeJS.ProcessEnv),
+      ).toBe('locked');
+    }
+    expect(moduleAccess.calls).toHaveLength(4);
+    expect(new Set(moduleAccess.calls)).toEqual(new Set([`${org.id}:crew`]));
+  });
+
+  it('only 1 or true opens the gate; anything else enforces it', async () => {
     expect(
       await orgCrewAccess(org, {
         NODE_ENV: 'development',
         ENTITLEMENTS_DEV_ALLOW_ALL: 'false',
       } as unknown as NodeJS.ProcessEnv),
     ).toBe('locked');
+    expect(
+      await orgCrewAccess(org, {
+        NODE_ENV: 'development',
+        ENTITLEMENTS_DEV_ALLOW_ALL: '1',
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe('full');
     expect(moduleAccess.calls).toEqual([`${org.id}:crew`]);
   });
 
@@ -120,7 +136,7 @@ describe('every gate goes through orgCrewAccess', () => {
     expect(read('server/agent/endpoint.ts')).toContain('assertPlanAllows({ id: orgId');
   });
 
-  it('the public agency link checks the gate of the link workspace (a locked org answers "not active")', () => {
+  it('the public agency link checks the gate of the link workspace (locked answers "not active", view only "paused")', () => {
     expect(read('app/api/v1/agency/[token]/route.ts')).toContain('submitAgencyRows(');
     expect(read('app/join/a/[token]/page.tsx')).toContain('readPublicLink(');
     expect(read('server/domain/agency-public.ts')).toContain(
@@ -128,13 +144,13 @@ describe('every gate goes through orgCrewAccess', () => {
     );
   });
 
-  it('the public kiosk endpoints and page check the gate of the device workspace (a locked org answers "not active")', () => {
+  it('the public kiosk endpoints and page check the gate of the device workspace (locked answers "not active", view only "paused")', () => {
     for (const route of ['state', 'identify', 'punch', 'photo'])
       expect(read(`app/api/v1/kiosk/${route}/route.ts`)).toContain('kioskRoute(');
     expect(read('server/domain/kiosk-public.ts')).toContain(
       'orgCrewAccess({ id: row.device.orgId, slug: row.orgSlug })',
     );
-    expect(read('app/kiosk/t/[token]/page.tsx')).toContain('findDevice(');
+    expect(read('app/kiosk/t/[token]/page.tsx')).toContain('lookupDevice(');
   });
 
   it('every server action file runs through runAction (and so the gate)', () => {

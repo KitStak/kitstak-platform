@@ -4,7 +4,7 @@
 #
 #   deploy/dev/app-start.sh portal            start Portal on 3300
 #   deploy/dev/app-start.sh portal crm wms    start several
-#   deploy/dev/app-start.sh all               portal crm wms projects pulse web
+#   deploy/dev/app-start.sh all               portal crm wms projects pulse crew ledger web
 #
 #   KITSTAK_STRIPE=1 deploy/dev/app-start.sh portal
 #                                             start Portal in real Stripe TEST mode. The settings
@@ -20,13 +20,13 @@
 #                                             not end with the machine out of memory.
 #                                             KITSTAK_DEV_SUPERVISE=0 starts the bare server instead.
 #
-# Ports: portal 3300, crm 3100, wms 3000, projects 3400, pulse 3500, web 3600.
+# Ports: portal 3300, crm 3100, wms 3000, projects 3400, pulse 3500, web 3600, ledger 3700, crew 3800.
 # Logs:  deploy/dev/.run/logs/<app>.log
 # The script waits until the app answers a real page, so when it prints READY you can use it.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-[ $# -eq 0 ] && { echo "Usage: deploy/dev/app-start.sh <portal|crm|wms|projects|pulse|web|all> ..." >&2; exit 2; }
+[ $# -eq 0 ] && { echo "Usage: deploy/dev/app-start.sh <portal|crm|wms|projects|pulse|crew|ledger|web|all> ..." >&2; exit 2; }
 apps="$*"
 [ "$1" = "all" ] && apps="$ALL_APPS"
 TIMEOUT="${KITSTAK_START_TIMEOUT:-240}"
