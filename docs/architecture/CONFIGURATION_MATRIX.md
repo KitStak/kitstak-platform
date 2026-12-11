@@ -486,16 +486,16 @@ configuration, so no two shards share entitlement rows.
 
 ## 6. Decisions
 
-Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+Each is Decided 2026-12-10 under autonomous execution, pending owner review (CM-1 to CM-11 are OR-49 to OR-59).
 
-**CM-1: how to cut the state space.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-1: how to cut the state space.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-49).
 
 - Options: (a) run all 4096 state vectors end to end; (b) run only the 64 app sets at full; (c) exhaustive pure unit
   tests on 729 vectors, all 64 sets at full through the API, and a pairwise covering array (22 rows) for the states.
 - **Recommended: (c).** Every built capability needs two apps, so pairwise coverage reaches each state of each
   capability (2.3). (a) costs hours per run for no extra coverage; (b) never tests view only or locked with data.
 
-**CM-2: the CI set and the release set.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-2: the CI set and the release set.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-50).
 
 - Options: (a) everything on every PR; (b) anchors and pairwise rows only in CI, the rest before a release; (c) CI runs
   the 729 unit vectors, all 64 app sets at the API layer and the 8 Browser anchors; release adds the 22 pairwise rows,
@@ -506,7 +506,7 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
   sets ([`BRIEF.md`](BRIEF.md) section 13), inside the budget in 5.3. View only and locked are covered in CI by the
   unit layer and at the API layer in the release run.
 
-**CM-3: status codes for refusals.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-3: status codes for refusals.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-51).
 
 - Options: (a) 403 for every refusal; (b) keep 402 for plan refusals, 403 for permission refusals, 404 for ids outside
   the user's org or scope; (c) 404 for everything.
@@ -515,14 +515,14 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
   stay an in-place frame or a redirect per app; the matrix accepts both and checks that nothing of the app renders.
   Three answers change from 403 to 402 (X-1 to X-3 in 3.6), and a forced bridge read answers 402 (X-4).
 
-**CM-4: how a test puts an app in view only.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-4: how a test puts an app in view only.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-52).
 
 - Options: (a) drive the real billing flow (trial, then skip days in the test gateway); (b) write the entitlement row
   directly through `setEntitlement` in a harness helper; (c) add a view-only command to the grant CLI.
 - **Recommended: (b)** for the matrix, with (a) kept for the billing suite. (b) is fast and exact. (c) can follow if
   people need it by hand; T-00's plan-state command is the place for it.
 
-**CM-5: which gate the matrix runs against.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-5: which gate the matrix runs against.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-53).
 
 - Options: (a) dev servers and Vitest as they are; (b) production builds with allow-all off, and Vitest with
   `ENTITLEMENTS_DEV_ALLOW_ALL` stubbed to `0` in every matrix test.
@@ -530,7 +530,7 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
   would pass while proving nothing. Turning
   the gate on in production stays the owner's call (OA-05); the matrix only needs it off in the test environment.
 
-**CM-6: the oracle, and known failures.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-6: the oracle, and known failures.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-54).
 
 - Options: (a) hand-written expectations per configuration; (b) expectations computed from the T-16 registry under
   CR-4, starting with a characterization snapshot of today (CR-7), with known mismatches listed as expected failures
@@ -539,21 +539,21 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
   expected-failure list keeps the gate green while the AF and M items are open, and fails when one is fixed without
   updating it.
 
-**CM-7: locked versus absent.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-7: locked versus absent.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-55).
 
 - Options: (a) test locked only, since the gate treats both the same; (b) test both, locked on an org with data.
 - **Recommended: (b).** Leaks happen through data left behind (G-2 and M-6 are both of this kind). Absent proves the
   empty paths; locked proves nothing leaks.
 
 **CM-8: launcher tiles and the user's app role.** Decided 2026-12-10 under autonomous execution, pending owner review
-(OR-?).
+(OR-56).
 
 - Options: (a) tiles follow the plan only; (b) tiles follow the plan and the user's app role, as search already does.
 - **Recommended: (b).** CFG-01 says only entitled and authorized apps. A tile that opens a no-access screen is the
   disabled-feature pattern the brief rules out (section 6). This is M-4.
 
 **CM-9: background and public writers in view only.** Decided 2026-12-10 under autonomous execution, pending owner
-review (OR-?).
+review (OR-57).
 
 - Options: (a) view only lets background and public writers continue; (b) view only stops every write, public answers
   included; (c) the matrix tests T-18's rules: jobs that write, mail or call out stop below full and housekeeping of
@@ -563,12 +563,12 @@ review (OR-?).
   stopping it breaks documents already sent. The matrix checks M-1, M-2, M-3 and M-5 against it, and X-1 and X-2 move
   the CRM and Projects forms to it.
 
-**CM-10: where results are recorded.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-10: where results are recorded.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-58).
 
 - Options: (a) a committed results table; (b) an index file in the evidence folder plus CI artifacts.
 - **Recommended: (b).** ADR-002 keeps binaries out of the repository. The index points at the run and artifact.
 
-**CM-11: runtime budget.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
+**CM-11: runtime budget.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-59).
 
 - Options: (a) no budget; (b) the targets in 5.3, with the matrix as its own CI job.
 - **Recommended: (b).** A gate that is slow gets skipped. If the Browser layer passes 15 minutes in CI, the anchors
