@@ -116,6 +116,22 @@ export interface CrewApprovedHoursRow {
   /** regular + overtime + double time, each converted once, then added. */
   readonly totalHours: string;
   readonly approvedAt: string;
+  /**
+   * Paid minutes of the day's time segments (work and paid breaks), on a job or not. The base for a
+   * reader that shares the approved hours out over jobs. 0 when the day has no segments.
+   */
+  readonly segmentMinutes: number;
+  /**
+   * Paid segment minutes per Pulse job the person clocked onto that day (SPEC 8.2). The job id is what
+   * the time clock stored and is not checked here: a reader keeps only ids of its own jobs.
+   */
+  readonly jobMinutes: readonly CrewJobMinutes[];
+}
+
+/** Paid segment minutes on one Pulse job, for one person and day. */
+export interface CrewJobMinutes {
+  readonly pulseJobId: string;
+  readonly minutes: number;
 }
 
 /** A site week's approval state inside the asked range: a reader drops rows of a week that is no longer approved. */

@@ -1,11 +1,17 @@
 import type { MailMessage, SendResult } from '@kitstak/mail';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROFILE_PREFS, type ProfilePrefs } from './admin-contracts';
 
 const fakeDb = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn() }));
 vi.mock('@/server/db', () => ({ db: fakeDb }));
 vi.mock('./admin-org', () => ({ readOrgMetadata: async () => ({ profiles: {} }) }));
 vi.mock('@/server/env', () => ({ appUrl: () => 'https://crm.kitstak.app' }));
+const crmAccess = vi.hoisted(() =>
+  vi.fn<(orgId: string) => Promise<'full' | 'read_only' | 'locked'>>(async () => 'full'),
+);
+vi.mock('@/server/entitlements', () => ({ orgCrmAccess: crmAccess }));
+const log = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+vi.mock('@/server/logger', () => ({ logger: log }));
 
 const { automationEmailOf, deliverNotificationEmails, emailsKind, lineFor, renderAutomationEmail, sortRows } =
   await import('./notification-emails');
@@ -145,9 +151,72 @@ describe('lineFor', () => {
 });
 
 describe('deliverNotificationEmails', () => {
+  beforeEach(() => {
+    fakeDb.execute.mockReset();
+    fakeDb.transaction.mockReset();
+    crmAccess.mockReset();
+    crmAccess.mockResolvedValue('full');
+    for (const write of Object.values(log)) write.mockReset();
+  });
+
   it('does nothing when mail is not set up', async () => {
     const result = await deliverNotificationEmails({ ready: false });
     expect(result.stopped).toMatch(/not set up/);
+  });
+
+  it('emails nothing for an org without the CRM, and marks its rows handled so they stop coming back', async () => {
+    crmAccess.mockResolvedValueOnce('locked');
+    fakeDb.execute
+      .mockResolvedValueOnce({ rows: [{ org_id: 'org-locked', user_id: 'user-1' }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 3 });
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>();
+    const result = await deliverNotificationEmails({ ready: true, send, sleep: async () => {} });
+    expect(crmAccess).toHaveBeenCalledWith('org-locked');
+    expect(send).not.toHaveBeenCalled();
+    expect(fakeDb.transaction).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, failed: 0, handled: 3 });
+  });
+
+  it('emails nothing while the CRM is view only, sets the rows aside and logs it (LC-2)', async () => {
+    crmAccess.mockResolvedValueOnce('read_only');
+    fakeDb.execute
+      .mockResolvedValueOnce({ rows: [{ org_id: 'org-view', user_id: 'user-1' }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 2 });
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>();
+    const result = await deliverNotificationEmails({ ready: true, send, sleep: async () => {} });
+    expect(send).not.toHaveBeenCalled();
+    expect(fakeDb.transaction).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, failed: 0, handled: 2 });
+    expect(log.info).toHaveBeenCalledWith('notifications.email_held', {
+      orgId: 'org-view',
+      access: 'read_only',
+    });
+  });
+
+  it('skips an org whose access read fails, leaves its rows waiting, and goes on to the next org', async () => {
+    crmAccess.mockImplementation(async (orgId: string) => {
+      if (orgId === 'org-broken') throw new Error('billing read failed');
+      return 'locked';
+    });
+    fakeDb.execute
+      .mockResolvedValueOnce({
+        rows: [
+          { org_id: 'org-broken', user_id: 'user-1' },
+          { org_id: 'org-broken', user_id: 'user-2' },
+          { org_id: 'org-locked', user_id: 'user-3' },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [], rowCount: 2 });
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>();
+    const result = await deliverNotificationEmails({ ready: true, send, sleep: async () => {} });
+    expect(crmAccess).toHaveBeenCalledTimes(2);
+    expect(fakeDb.execute).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, failed: 0, handled: 2 });
+    expect(log.error).toHaveBeenCalledWith(
+      'notifications.email_access_read_failed',
+      expect.objectContaining({ orgId: 'org-broken' }),
+    );
   });
 
   it('sends a Send email automation at once with its own subject, even before the digest is due', async () => {

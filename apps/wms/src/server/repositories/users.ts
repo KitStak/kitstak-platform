@@ -26,6 +26,7 @@ import {
   upsertCoreIdentity,
   warehouseOrgId,
 } from '@/server/auth/credentials';
+import { assertCanGrant, assertCanLiftRestrictions } from '@/server/auth/grant-limit';
 import { hashPassword } from '@/server/auth/password';
 import {
   DEFAULT_PASSWORD_POLICY,
@@ -34,6 +35,7 @@ import {
   type PasswordContext,
   type PasswordPolicy,
 } from '@/server/auth/password-policy';
+import type { Restriction } from '@/server/auth/permissions';
 import { hasWarehouse } from '@/server/auth/scope';
 import {
   bumpSessionVersion,
@@ -289,6 +291,68 @@ async function resolveRoles(
   return rows;
 }
 
+/**
+ * F-110: a role can only be given to someone by a user who holds every permission in it.
+ * Only roles the person doesn't have yet are checked, so editing someone who already holds a
+ * stronger role (their name, warehouses) still works.
+ */
+async function assertCanAssignRoles(
+  db: AppDb,
+  auth: AuthContext,
+  roles: readonly { id: string; name: string }[],
+  currentRoleIds: readonly string[] = [],
+): Promise<void> {
+  const current = new Set(currentRoleIds);
+  const added = roles.filter((r) => !current.has(r.id));
+  if (added.length === 0) return;
+  const rows = await db
+    .select({ roleId: s.rolePermissions.roleId, permission: s.rolePermissions.permission })
+    .from(s.rolePermissions)
+    .where(
+      inArray(
+        s.rolePermissions.roleId,
+        added.map((r) => r.id),
+      ),
+    );
+  for (const role of added)
+    assertCanGrant(
+      auth,
+      rows.filter((x) => x.roleId === role.id).map((x) => x.permission),
+      { source: `The ${role.name} role`, field: 'roleIds' },
+    );
+}
+
+/** Union of the restrictions of `roleIds` (a user's restrictions, as `loadPermissions` reads them). */
+async function restrictionsOfRoles(db: AppDb, roleIds: readonly string[]): Promise<Set<Restriction>> {
+  if (roleIds.length === 0) return new Set();
+  const rows = await db
+    .select({ restrictions: s.roles.restrictions })
+    .from(s.roles)
+    .where(inArray(s.roles.id, [...new Set(roleIds)]));
+  return new Set(rows.flatMap((r) => r.restrictions ?? []));
+}
+
+/**
+ * F-110: a role change may not lift a restriction that applies to the actor. Compared with the
+ * person's restrictions before the change, or for a new person with the actor's own. Removing a
+ * role is otherwise allowed, and an actor without restrictions (Admin, owner) is unaffected.
+ */
+async function assertKeepsRestrictions(
+  db: AppDb,
+  auth: AuthContext,
+  nextRoleIds: readonly string[],
+  currentRoleIds?: readonly string[],
+): Promise<void> {
+  if (auth.restrictions.length === 0) return;
+  const before = currentRoleIds ? await restrictionsOfRoles(db, currentRoleIds) : new Set(auth.restrictions);
+  const after = await restrictionsOfRoles(db, nextRoleIds);
+  assertCanLiftRestrictions(
+    auth,
+    [...before].filter((k) => !after.has(k)),
+    { field: 'roleIds' },
+  );
+}
+
 async function resolveWarehouses(
   db: AppDb,
   auth: AuthContext,
@@ -441,6 +505,12 @@ export async function createUser(
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
   if (!input.allClients) await resolveClients(tx, input.clientIds);
+  await assertCanAssignRoles(tx, auth, roles);
+  await assertKeepsRestrictions(
+    tx,
+    auth,
+    roles.map((r) => r.id),
+  );
   if (
     roles.some((r) => r.key === 'admin') &&
     !auth.roleKeys.includes('admin') &&
@@ -564,6 +634,16 @@ export async function updateUser(
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
   if (!input.allClients) await resolveClients(tx, input.clientIds);
+  const currentRoleIds = (
+    await tx.select({ id: s.userRoles.roleId }).from(s.userRoles).where(eq(s.userRoles.userId, id))
+  ).map((x) => x.id);
+  await assertCanAssignRoles(tx, auth, roles, currentRoleIds);
+  await assertKeepsRestrictions(
+    tx,
+    auth,
+    roles.map((r) => r.id),
+    currentRoleIds,
+  );
   const role = legacyRoleFor(roles.map((r) => r.key));
   if (role === 'admin' && before.role !== 'admin' && auth.user.role !== 'admin')
     throw fieldError('roleIds', 'Only an administrator can assign the Admin role');

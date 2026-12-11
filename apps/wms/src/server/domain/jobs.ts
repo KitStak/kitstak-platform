@@ -605,7 +605,8 @@ export async function assertUserInWarehouse(tx: Tx, userId: string, warehouseId:
     .select({ wh: schema.userWarehouses.warehouseId })
     .from(schema.userWarehouses)
     .where(eq(schema.userWarehouses.userId, userId));
-  if (links.length > 0 && !links.some((l) => l.wh === warehouseId)) {
+  // Same rule as the warehouse scope: no links means no warehouses (F-114).
+  if (!links.some((l) => l.wh === warehouseId)) {
     throw new DomainError('VALIDATION', `${user.name} is not assigned to this job's warehouse.`);
   }
 }

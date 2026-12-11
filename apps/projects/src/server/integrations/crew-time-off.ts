@@ -8,7 +8,7 @@
  */
 import 'server-only';
 import { getTimeOff, type BridgeExecutor } from '@kitstak/crew-bridge';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { db, type Executor } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
@@ -39,7 +39,8 @@ export async function readCrewTimeOff(
   const userIds = [...new Set(input.userIds.filter((id) => UUID.test(id)))].slice(0, TIME_OFF_MAX_PEOPLE);
   if (userIds.length === 0) return NONE;
   try {
-    if (!(await orgModuleFlags(ctx.orgId)).crew) return NONE;
+    // Time off is a read: a view only Crew still shows it (CR-4, F-127).
+    if ((await orgSiblingLevel(ctx.orgId, 'crew', 'read')) === 'off') return NONE;
     const answer = await getTimeOff(executor as unknown as BridgeExecutor, {
       orgId: ctx.orgId,
       userIds,

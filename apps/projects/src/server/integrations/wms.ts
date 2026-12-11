@@ -10,6 +10,7 @@ import { db } from '@/server/db';
 import { env } from '@/server/env';
 import type { DomainContext } from '@/server/domain/_shared';
 import { wmsTable } from '@kitstak/db/wms-tenants';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { wmsSchemaFor, wmsTableExists } from './detect';
 
 export type WmsTargetType = 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count';
@@ -71,8 +72,12 @@ function query(schema: string, type: WmsTargetType, where: SQL, limit: number): 
 }
 
 /** The org's WMS schema when it holds this record type's table, else null (WMS not installed). */
-async function schemaFor(ctx: DomainContext, type: WmsTargetType): Promise<string | null> {
-  const schema = await wmsSchemaFor(ctx);
+async function schemaFor(
+  ctx: DomainContext,
+  type: WmsTargetType,
+  use: SiblingUse = 'write',
+): Promise<string | null> {
+  const schema = await wmsSchemaFor(ctx, use);
   return schema && (await wmsTableExists(schema, SOURCES[type].table)) ? schema : null;
 }
 
@@ -111,9 +116,11 @@ export async function getWmsRecords(
   ctx: DomainContext,
   type: WmsTargetType,
   ids: readonly string[],
+  /** `write` (the default) for linking and link refreshes; `read` only for display (CR-4, F-127). */
+  use: SiblingUse = 'write',
 ): Promise<Map<string, WmsRecordRef>> {
   if (ids.length === 0) return new Map();
-  const schema = await schemaFor(ctx, type);
+  const schema = await schemaFor(ctx, type, use);
   if (!schema) return new Map();
   try {
     const result = await db.execute<Row>(

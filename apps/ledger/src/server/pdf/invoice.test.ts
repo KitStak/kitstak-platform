@@ -92,6 +92,8 @@ const doc = (patch: Partial<InvoiceDocument> = {}): InvoiceDocument => ({
     billingContactName: 'Owen Caldwell',
     billingEmails: ['ap@harborroast.example'],
     billingAddress: null,
+    sentTo: ['ap@harborroast.example'],
+    current: { name: 'Harbor Roast Collective', billingContactName: 'Owen Caldwell' },
   },
   shop: { name: 'KitStak Fulfillment', address: null, remitText: 'Pay by ACH.', footer: true, logo: null },
   lines: [

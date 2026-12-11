@@ -31,7 +31,8 @@ jobs:
   load:
     name: load
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Seeding over the network is slow: about 1.5 hours against Supabase, where CI seeds in 3 minutes.
+    timeout-minutes: 180
     environment: preview-database
     env:
       TURBO_TELEMETRY_DISABLED: '1'

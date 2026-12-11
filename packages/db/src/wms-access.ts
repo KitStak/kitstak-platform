@@ -1,0 +1,121 @@
+/**
+ * The ONE WMS access rule, shared by the WMS (session-store.ts `loadWarehouseAccess`,
+ * permissions.ts `loadPermissions`, scope.ts `getScope`, tenancy/registry.ts `setupCandidates`) and
+ * the Portal (the launcher's WMS tile and Portal search). Each app reads the rows with its own
+ * handle; the decision is made here, so the two never disagree on who opens the WMS or what they
+ * may see in it.
+ *
+ *   - Who works in a warehouse: a `user_profiles` row in it and no switched off `users` row.
+ *   - What they may do there: legacy role `admin`, every permission; roles assigned, the union of
+ *     their `role_permissions` (plus the self service pages); no roles yet, the default set of their
+ *     legacy role; no profile, nothing.
+ *   - Which warehouses they see: `admin`, all; warehouse links, those; no links, none (F-114).
+ *     There is no fallback to every warehouse: the seeds link every user, the starter seed links
+ *     the owner, and the user wizard, API and imports all require at least one warehouse.
+ *   - Who may set up an organization's first warehouse: an org owner or admin of an organization
+ *     whose plan holds the WMS, is not view only, and has no warehouse yet.
+ *
+ * Pure: no database, no server imports.
+ */
+import {
+  DEFAULT_ROLE_KEYS,
+  DEFAULT_ROLE_PERMISSIONS,
+  PERMISSION_KEYS,
+  SELF_SERVICE_PERMISSIONS,
+  isPermissionKey,
+  type DefaultRoleKey,
+} from './wms-permission-catalog';
+
+/** The legacy profile role that holds every permission and every warehouse. */
+export const WMS_ADMIN_ROLE = 'admin';
+
+export const isWmsAdminRole = (legacyRole: string): boolean => legacyRole === WMS_ADMIN_ROLE;
+
+/* ------------------------------ Who works in a warehouse ------------------------------ */
+
+export type WmsWarehouseAccess<P> =
+  | { readonly ok: true; readonly profile: P }
+  | { readonly ok: false; readonly reason: 'user_inactive' | 'no_profile' };
+
+/**
+ * Whether a person may work in one warehouse, from their `user_profiles` row and their legacy
+ * `users` row there (either may be missing). A switched off `users` row refuses first. No profile
+ * is an explicit deny (auth review 2026-11-11, C1): never viewer defaults.
+ */
+export function wmsWarehouseAccess<P>(
+  profile: P | null | undefined,
+  user: { readonly isActive: boolean } | null | undefined,
+): WmsWarehouseAccess<P> {
+  if (user && !user.isActive) return { ok: false, reason: 'user_inactive' };
+  if (!profile) return { ok: false, reason: 'no_profile' };
+  return { ok: true, profile };
+}
+
+/* ------------------------------ What they may do there ------------------------------ */
+
+export interface WmsPermissionInputs {
+  /** `user_profiles.legacy_role`. */
+  readonly legacyRole: string;
+  /** Whether a `user_profiles` row exists. Only read when no roles are assigned. */
+  readonly hasProfile: boolean;
+  /** How many roles are assigned (`user_roles` joined to `roles`). */
+  readonly roleCount: number;
+  /** The `role_permissions` keys of those roles. Unknown keys are dropped. */
+  readonly granted: readonly (string | null)[];
+}
+
+const isDefaultRoleKey = (value: string): value is DefaultRoleKey =>
+  (DEFAULT_ROLE_KEYS as readonly string[]).includes(value);
+
+/** A person's effective WMS permissions in one warehouse. */
+export function wmsEffectivePermissions(input: WmsPermissionInputs): ReadonlySet<string> {
+  if (isWmsAdminRole(input.legacyRole)) return new Set(PERMISSION_KEYS);
+  if (input.roleCount === 0) {
+    // The pre-seed fallback applies only to real WMS identities (C1).
+    if (!input.hasProfile || !isDefaultRoleKey(input.legacyRole)) return new Set<string>();
+    return new Set(DEFAULT_ROLE_PERMISSIONS[input.legacyRole]);
+  }
+  return new Set([...input.granted.filter(isPermissionKey), ...SELF_SERVICE_PERMISSIONS]);
+}
+
+/* ------------------------------ Which warehouses they see ------------------------------ */
+
+/** `all`: every warehouse; `linked`: their `user_warehouses` rows; `none`: no warehouse. */
+export type WmsWarehouseReach = 'all' | 'linked' | 'none';
+
+export function wmsWarehouseReach(input: {
+  readonly legacyRole: string;
+  /** How many `user_warehouses` rows they have. Not read for an admin. */
+  readonly linkedCount: number;
+}): WmsWarehouseReach {
+  if (isWmsAdminRole(input.legacyRole)) return 'all';
+  // F-114 (AF-26): a non-admin with no warehouse links sees no warehouse, profile or not.
+  return input.linkedCount > 0 ? 'linked' : 'none';
+}
+
+/* ------------------------------ Who may set up the first warehouse ------------------------------ */
+
+/** Org roles allowed to set up an organization's warehouse. */
+export const WMS_SETUP_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
+
+/** True when a `core.member.role` string ('owner', 'warehouse,billing') holds a setup role. */
+export const isWmsSetupRole = (memberRole: string): boolean =>
+  memberRole.split(',').some((role) => WMS_SETUP_ROLES.has(role.trim()));
+
+export interface WmsSetupCandidate {
+  /** The person's `core.member.role` string. */
+  readonly memberRole: string;
+  /** The WMS is in the organization's plan (full access or view only). */
+  readonly entitled: boolean;
+  /** The plan is view only right now. */
+  readonly viewOnly?: boolean;
+  /** The organization's active warehouse schema, null when it has none yet. */
+  readonly schemaName: string | null;
+}
+
+/**
+ * Whether this person may set up the organization's warehouse. Setting one up is a change, so a
+ * view only plan offers no setup.
+ */
+export const maySetUpWmsWarehouse = (org: WmsSetupCandidate): boolean =>
+  org.entitled && !org.viewOnly && org.schemaName === null && isWmsSetupRole(org.memberRole);

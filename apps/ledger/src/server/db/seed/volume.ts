@@ -19,16 +19,12 @@ import { sendInvoice } from '@/server/domain/invoice-posting';
 import { readInvoiceDocument } from '@/server/domain/invoice-document';
 import { recordPayment } from '@/server/domain/payments';
 import { addDays, daysInMonth, isoOf } from '@/lib/dates';
+import { monthChecks, runsIn } from './volume-runs';
 
 /** The profit each month aims for, in turn. */
 const MARGINS = [0.16, 0.13, 0.19, 0.15, 0.18] as const;
-/** Clients billed in turn, and the share of the month's billing on each of the three runs. */
+/** Clients billed in turn. */
 const CLIENTS = ['APX', 'NVF', 'HRB', 'SMT', 'BLB', 'CPL', 'VLT'] as const;
-const RUNS = [
-  { day: 6, share: 0.4 },
-  { day: 15, share: 0.35 },
-  { day: 24, share: 0.25 },
-] as const;
 /** Below this the month is close enough already. */
 const SMALLEST_CENTS = BigInt(50_000);
 /**
@@ -151,13 +147,15 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
       if (need < SMALLEST_CENTS) continue;
       const [y, m] = [Number(row.month.slice(0, 4)), Number(row.month.slice(5, 7))];
       const monthEnd = isoOf(y, m, daysInMonth(y, m));
-      for (const run of RUNS) {
-        const issueDate = isoOf(y, m, run.day);
-        if (issueDate < firstDay || issueDate > lastMonthEnd) continue;
-        const code = CLIENTS[turn % CLIENTS.length]!;
-        turn += 1;
-        const customerId = customers.get(code);
-        if (!customerId) continue;
+      for (const run of runsIn(y, m, firstDay, lastMonthEnd)) {
+        const issueDate = run.date;
+        // The next client in turn that the customers step made; skipping a run would lose its share.
+        let customerId: string | undefined;
+        for (let tries = 0; !customerId && tries < CLIENTS.length; tries += 1) {
+          customerId = customers.get(CLIENTS[turn % CLIENTS.length]!);
+          turn += 1;
+        }
+        if (!customerId) throw new Error('Seed volume: none of the fulfillment clients is a customer.');
         const id = await createInvoiceDraft(owner, 'invoice', {
           customerId,
           issueDate,
@@ -199,13 +197,7 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
       invoices: made,
       months,
       checks: {
-        everyMonthProfitable: after.every((row) => row.revenue > row.costs),
-        marginsBetween10And25: after.every(
-          (row) =>
-            row.revenue > BigInt(0) &&
-            Number(row.revenue - row.costs) * 100 >= Number(row.revenue) * 10 &&
-            Number(row.revenue - row.costs) * 100 <= Number(row.revenue) * 25,
-        ),
+        ...monthChecks(after),
         allPaidInFull: open.rows[0]!.n === 0,
       },
     };

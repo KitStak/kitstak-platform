@@ -142,6 +142,8 @@ export interface SettingsDTO {
   readonly wmsContractPrices: boolean;
   readonly crmSuggestJobs: boolean;
   readonly projectsTimeImport: boolean;
+  /** Approved Crew job hours become Log work lines by themselves (docs/crew/SPEC.md 8.2). */
+  readonly crewAutoJobHours: boolean;
   readonly recalcStartedAt: string | null;
   readonly onboarding: Readonly<Record<string, unknown>>;
   readonly sampleLoadedAt: string | null;

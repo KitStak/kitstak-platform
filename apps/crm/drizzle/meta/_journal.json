@@ -71,6 +71,13 @@
       "when": 1796688000000,
       "tag": "0009_items_name_trgm",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796860800000,
+      "tag": "0010_asset_owners",
+      "breakpoints": true
     }
   ]
 }

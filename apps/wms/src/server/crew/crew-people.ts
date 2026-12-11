@@ -23,7 +23,7 @@ const platformSource: CrewDbSource = async () => {
   return (await getPlatformDb()) as unknown as BridgeExecutor;
 };
 
-/** Crew is in this org's plan (the `crew` entitlement; allow-all outside production). Never throws. */
+/** Crew is in this org's plan (the `crew` entitlement; allow-all under ENTITLEMENTS_DEV_ALLOW_ALL). Never throws. */
 async function crewOpen(orgId: string, db: BridgeExecutor): Promise<boolean> {
   if (entitlementsAllowAll()) return true;
   return hasModule(db as unknown as EntitlementsDb, orgId, 'crew').catch(() => false);

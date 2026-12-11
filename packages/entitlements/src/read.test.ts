@@ -133,7 +133,7 @@ describe('moduleAccess (the one access rule, row by row)', () => {
       entitlement({ status: 'trialing', source: 'trial', periodEnd: past }),
       'read_only',
     ],
-    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'locked'],
+    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'read_only'],
     [
       'past_due, inside the grace days',
       entitlement({ status: 'past_due', source: 'stripe', periodEnd: past }),
@@ -221,8 +221,9 @@ describe('isEntitled', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd }), NOW)).toBe(false);
   });
 
-  it('fails closed when past_due has no recorded period end', () => {
+  it('past_due with no recorded period end is view only, never full (SL-10)', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe(false);
+    expect(moduleAccess(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe('read_only');
   });
 });
 
@@ -298,6 +299,12 @@ describe('isDevAllowAll', () => {
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: 'yes' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({} as NodeJS.ProcessEnv)).toBe(false);
   });
+
+  it('never opens on NODE_ENV alone (the one rule every app gate follows)', () => {
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(isDevAllowAll({ NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
 });
 
 describe('entitlementsAllowAll', () => {
@@ -312,14 +319,12 @@ describe('entitlementsAllowAll', () => {
     }
   });
 
-  it('left unset (or blank), everything outside production is let through', () => {
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'production' }))).toBe(false);
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(
-      false,
-    );
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'development' }))).toBe(true);
-    expect(entitlementsAllowAll(env({ NODE_ENV: 'test' }))).toBe(true);
-    expect(entitlementsAllowAll(env({}))).toBe(true);
+  it('left unset (or blank), the gate is enforced in every environment (F-108)', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(false);
+    }
+    expect(entitlementsAllowAll(env({}))).toBe(false);
   });
 });
 

@@ -407,13 +407,14 @@ export async function getRecordDetail(
   if (type === 'core_customer' || !id || id.length > 100) return null;
   try {
     if (!(await isLinked(ctx, type, id))) return null;
-    const availability = await integrationAvailability(ctx);
+    // Detail of an already linked record is a read: a view only app still shows it (CR-4, F-127).
+    const availability = await integrationAvailability(ctx, 'read');
     if (type === 'crm_item' || type === 'crm_account')
       return availability.crm ? tidy(await crmDetail(ctx, type, id)) : null;
     // Ledger links carry no detail here: Projects shows nothing with money (docs/ledger/SPEC.md 9.5).
     if (type === 'ledger_invoice' || type === 'ledger_close_task') return null;
     if (!availability.wms) return null;
-    const schema = await wmsSchemaFor(ctx);
+    const schema = await wmsSchemaFor(ctx, 'read');
     return schema ? tidy(await wmsDetail(schema, type, id)) : null;
   } catch (error) {
     console.error('[projects] record detail read failed', error);

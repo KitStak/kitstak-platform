@@ -74,6 +74,8 @@ export const integrationEvents = pmSchema.table(
       .default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     processedAt: tstz('processed_at'),
+    /** A drain holds the event until then (its lease); after that any drain may take it again. */
+    claimedUntil: tstz('claimed_until'),
     attempts: integer('attempts').notNull().default(0),
     error: text('error'),
   },

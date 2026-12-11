@@ -39,6 +39,11 @@ export const entitlements = coreSchema.table(
     stripePriceId: text('stripe_price_id'),
     seats: integer('seats'),
     currentPeriodEnd: timestamp('current_period_end', { withTimezone: true, mode: 'date' }),
+    /**
+     * Set by a staff revoke (`revokeModule`, migration 0020). While set, trials and the billing sync
+     * never change the row; only a manual write (a grant, or a release) clears it.
+     */
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

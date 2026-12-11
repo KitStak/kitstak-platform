@@ -1,14 +1,28 @@
 /**
  * Webhook outbox + transport: pure retry / concurrency helpers, DNS-pinned private-address
  * blocking, capped response reads, and (against the dev DB, skipped when unreachable) that a
- * rolled-back item mutation never reaches the endpoint while a committed one does.
+ * rolled-back item mutation never reaches the endpoint while a committed one does, and that
+ * deliveries of an org below full access are held (not dropped, not failed) and go out once access
+ * is back, or are dropped with a log line after 30 days (LC-2, LC-7).
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
 
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-1234';
+
+type Access = 'full' | 'read_only' | 'locked' | 'error';
+const crmAccess = vi.hoisted(() => ({ byOrg: new Map<string, string>() }));
+vi.mock('@/server/entitlements', async (original) => ({
+  ...(await original<typeof import('@/server/entitlements')>()),
+  orgCrmAccess: async (orgId: string) => {
+    const access = crmAccess.byOrg.get(orgId) ?? 'full';
+    if (access === 'error') throw new Error('entitlements down');
+    return access;
+  },
+}));
+const setAccess = (orgId: string, access: Access) => crmAccess.byOrg.set(orgId, access);
 
 describe('outbox helpers (pure)', async () => {
   const { afterFailure, mapLimit, MAX_ATTEMPTS, RETRY_BACKOFF_MS } =
@@ -156,5 +170,166 @@ describe.skipIf(!available)('outbox delivery (integration)', async () => {
       { timeout: 5_000 },
     );
     await hooks.deleteWebhook(owner, created.webhook.id);
+  });
+});
+
+describe.skipIf(!available)('outbox delivery below full access (integration)', async () => {
+  const { createWorkspace } = await import('../workspaces');
+  const { createBoard } = await import('../boards');
+  const { createItem } = await import('../items');
+  const hooks = await import('../automations-webhooks');
+  const outbox = await import('../automations-webhooks-outbox');
+  const { db } = await import('@/server/db');
+  const { auditLog } = await import('@/server/db/schema');
+  const { and, eq } = await import('drizzle-orm');
+
+  let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
+  let server: Server;
+  let endpoint: string;
+  const received: string[] = [];
+  const setups: Record<'held' | 'full', { org: TestOrg; boardId: string; webhookId: string }> = {} as never;
+
+  const outboxRows = (webhookId: string) =>
+    db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, outbox.OUTBOX_ACTION), eq(auditLog.targetId, webhookId)));
+  const deliveryLog = (webhookId: string) =>
+    db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'webhook.delivery'), eq(auditLog.targetId, webhookId)));
+  const delivered = (text: string) => received.some((body) => body.includes(text));
+
+  // The test config turns allow-all on for every app (F-108), and the outbox's job rule honors it
+  // (F-122). The fixture is set up with it on; the deliveries below run with it off.
+  beforeEach(() => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        received.push(body);
+        response.end('ok');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`;
+    fixture = await createTestOrgs([
+      { key: 'held', users: { owner: 'owner' } },
+      { key: 'full', users: { owner: 'owner' } },
+    ]);
+    for (const key of ['held', 'full'] as const) {
+      const org = fixture.orgs[key] as TestOrg;
+      const owner = await ctxFor(org, 'owner');
+      const workspace = await createWorkspace(owner, { name: 'Ops', color: 'blue', kind: 'open' });
+      const board = await createBoard(owner, {
+        workspaceId: workspace.id,
+        name: 'Outbox',
+        templateId: 'crm-deals',
+        privacy: 'main',
+        withSampleData: false,
+      });
+      const created = await hooks.createWebhook(owner, board.id, { url: endpoint, events: ['item.created'] });
+      setups[key] = { org, boardId: board.id, webhookId: created.webhook.id };
+    }
+  });
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    crmAccess.byOrg.clear();
+    await fixture?.cleanup();
+    await new Promise<void>((resolve) => server?.close(() => resolve()));
+  });
+
+  it('holds a view only, locked or unreadable org, delivers the full org, then delivers the held rows once access is back', async () => {
+    const held = setups.held;
+    const full = setups.full;
+    const heldOwner = await ctxFor(held.org, 'owner');
+    const fullOwner = await ctxFor(full.org, 'owner');
+    const heldIds: string[] = [];
+    for (const access of ['read_only', 'locked', 'error'] as const) {
+      setAccess(held.org.orgId, access);
+      const heldItem = await createItem(heldOwner, held.boardId, { name: `Held while ${access}` });
+      heldIds.push(heldItem.id);
+      const fullItem = await createItem(fullOwner, full.boardId, { name: `Full next to ${access}` });
+      await vi.waitFor(
+        async () => {
+          await outbox.drainWebhookOutbox();
+          expect(delivered(fullItem.id)).toBe(true);
+        },
+        { timeout: 5_000 },
+      );
+      expect(delivered(heldItem.id)).toBe(false);
+    }
+    // Held, not dropped and not failed: still pending, attempts unchanged, nothing on the delivery log.
+    const rows = await outboxRows(held.webhookId);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.metadata).toMatchObject({ state: 'pending', attempts: 0 });
+    expect(await deliveryLog(held.webhookId)).toHaveLength(0);
+
+    // Access is back: once the hold time has passed, every held row goes out.
+    setAccess(held.org.orgId, 'full');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + outbox.HOLD_RECHECK_MS + 60_000 });
+    await vi.waitFor(
+      async () => {
+        await outbox.drainWebhookOutbox();
+        for (const id of heldIds) expect(delivered(id)).toBe(true);
+      },
+      { timeout: 5_000 },
+    );
+    vi.useRealTimers();
+    expect(await outboxRows(held.webhookId)).toHaveLength(0);
+  });
+
+  it('drops a delivery held for more than 30 days, with a line on the webhook log, never on a failed read', async () => {
+    const held = setups.held;
+    const owner = await ctxFor(held.org, 'owner');
+    // The access read fails: an old delivery is held again, never dropped.
+    setAccess(held.org.orgId, 'error');
+    const item = await createItem(owner, held.boardId, { name: 'Held too long' });
+    const [row] = await outboxRows(held.webhookId);
+    expect(row).toBeDefined();
+    await db
+      .update(auditLog)
+      .set({ createdAt: new Date(Date.now() - (outbox.HOLD_MAX_DAYS + 1) * 24 * 60 * 60_000) })
+      .where(eq(auditLog.id, row!.id));
+    // A background drain may have held it already: wait past the hold time.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + outbox.HOLD_RECHECK_MS + 60_000 });
+    await vi.waitFor(
+      async () => {
+        await outbox.drainWebhookOutbox();
+        const [after] = await outboxRows(held.webhookId);
+        expect(
+          new Date((after!.metadata as { nextAttemptAt: string }).nextAttemptAt).getTime(),
+        ).toBeGreaterThan(Date.now());
+      },
+      { timeout: 5_000 },
+    );
+    expect(await outboxRows(held.webhookId)).toHaveLength(1);
+    const droppedNote = async () =>
+      (await deliveryLog(held.webhookId)).some(
+        (entry) => (entry.metadata as { error?: string }).error === outbox.HOLD_DROPPED_MESSAGE,
+      );
+    expect(await droppedNote()).toBe(false);
+    // Read as view only: now it is dropped.
+    setAccess(held.org.orgId, 'read_only');
+    vi.setSystemTime(Date.now() + outbox.HOLD_RECHECK_MS + 60_000);
+    await vi.waitFor(
+      async () => {
+        await outbox.drainWebhookOutbox();
+        expect(await outboxRows(held.webhookId)).toHaveLength(0);
+      },
+      { timeout: 5_000 },
+    );
+    vi.useRealTimers();
+    expect(delivered(item.id)).toBe(false);
+    expect(await droppedNote()).toBe(true);
   });
 });

@@ -12,6 +12,8 @@
     "./password-change": "./src/password-change.ts",
     "./wms-tenants": "./src/wms-tenants.ts",
     "./wms-free-stock": "./src/wms-free-stock.ts",
+    "./wms-access": "./src/wms-access.ts",
+    "./wms-permission-catalog": "./src/wms-permission-catalog.ts",
     "./record-links": "./src/record-links.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",

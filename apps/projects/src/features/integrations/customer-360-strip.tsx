@@ -274,7 +274,7 @@ function CrmStrip({
               : `Your CRM has no deals pipeline yet. Set one up from a template, then link the deal for ${who} to see its stage, value and contacts here.`
           }
           action={
-            !data.crmReady ? (
+            !data.crmReady && !data.readOnly.crm ? (
               <a
                 href={data.urls.crmTemplates}
                 {...external}
@@ -743,8 +743,12 @@ export function Customer360Strip({
             'md:grid-cols-2 md:divide-x md:divide-border-subtle [&>*+*]:md:pl-4',
         )}
       >
-        {data.available.crm ? <CrmStrip data={data} canEdit={editable} onLink={setLinking} /> : null}
-        {data.available.wms ? <WmsStrip data={data} canEdit={editable} onLink={setLinking} /> : null}
+        {data.available.crm ? (
+          <CrmStrip data={data} canEdit={editable && !data.readOnly.crm} onLink={setLinking} />
+        ) : null}
+        {data.available.wms ? (
+          <WmsStrip data={data} canEdit={editable && !data.readOnly.wms} onLink={setLinking} />
+        ) : null}
       </div>
       {projectId ? (
         <LinkRecordDialog

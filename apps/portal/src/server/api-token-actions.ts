@@ -126,7 +126,7 @@ export async function revokeApiTokenAction(input: unknown): Promise<ApiTokenActi
       orgId: org.id,
       tokenId: parsed.data.tokenId,
       actorId: session.user.id,
-      actorIsManager: isTokenManager(org.role),
+      actorIsManager: isTokenManager(org.roleString),
     });
     revalidatePath(PAGE);
     return { ok: true };

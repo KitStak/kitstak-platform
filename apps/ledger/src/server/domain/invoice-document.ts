@@ -67,13 +67,23 @@ export interface InvoiceDocument {
   readonly source: string;
   readonly version: number;
   readonly lastEntryId: string | null;
+  /**
+   * Who the paper is made out to. Code, name, contact and address are the copy taken when it was
+   * sent or issued (AF-32), so editing the customer later never rewrites a sent invoice; a draft,
+   * and a row issued before the copy existed, read the customer as it is now.
+   */
   readonly customer: {
     readonly id: string;
     readonly code: string;
     readonly name: string;
     readonly billingContactName: string | null;
+    /** The customer's invoice emails today: where Resend and reminders go. */
     readonly billingEmails: readonly string[];
     readonly billingAddress: PostalAddress | null;
+    /** The invoice emails when it was sent or issued; null on a draft or a row with no copy. */
+    readonly sentTo: readonly string[] | null;
+    /** The customer as it is now, for mail sent now (Resend greets today's contact, not the paper's). */
+    readonly current: { readonly name: string; readonly billingContactName: string | null };
   };
   readonly shop: {
     readonly name: string;
@@ -139,6 +149,9 @@ type HeadRow = {
   billing_contact_name: string | null;
   billing_emails: string[] | null;
   billing_address: PostalAddress | null;
+  sent_to: string[] | null;
+  current_name: string;
+  current_contact: string | null;
   company_name: string | null;
   org_name: string;
   company_address: PostalAddress | null;
@@ -182,7 +195,12 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
                i.currency, i.subtotal_cents::text, i.tax_cents::text, i.total_cents::text, i.applied_cents::text, i.credited_cents::text, i.written_off_cents::text,
                i.balance_cents::text, i.sent_at::text, i.send_count, i.void_reason, i.credit_for_invoice_id, f.number as credit_for_number, i.recurring_invoice_id,
                i.source, i.version, i.last_entry_id,
-               c.id as customer_id, c.code as customer_code, c.name as customer_name, p.billing_contact_name, p.billing_emails, p.billing_address,
+               c.id as customer_id, coalesce(i.bill_to_code, c.code) as customer_code, coalesce(i.bill_to_name, c.name) as customer_name,
+               case when i.bill_to_name is null then p.billing_contact_name else i.bill_to_contact end as billing_contact_name,
+               p.billing_emails,
+               case when i.bill_to_name is null then p.billing_address else i.bill_to_address end as billing_address,
+               case when i.bill_to_name is null then null else coalesce(i.bill_to_emails, '{}'::text[]) end as sent_to,
+               c.name as current_name, p.billing_contact_name as current_contact,
                s.company_name, o.name as org_name, s.company_address, s.remit_text, s.pdf_footer_enabled,
                a.content_type as logo_type, case when a.storage = 'db' then a.data end as logo_data
           from ledger.invoices i
@@ -286,6 +304,8 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
       billingContactName: row.billing_contact_name,
       billingEmails: row.billing_emails ?? [],
       billingAddress: row.billing_address,
+      sentTo: row.sent_to,
+      current: { name: row.current_name, billingContactName: row.current_contact },
     },
     shop: {
       name: row.company_name?.trim() || row.org_name,
