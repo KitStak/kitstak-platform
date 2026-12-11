@@ -1680,6 +1680,9 @@ importers:
 
   packages/pulse-bridge:
     dependencies:
+      '@kitstak/entitlements':
+        specifier: workspace:*
+        version: link:../entitlements
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../programs-engine

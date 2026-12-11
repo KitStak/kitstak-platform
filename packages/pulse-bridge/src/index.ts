@@ -27,6 +27,7 @@ export {
   resolveAccess,
   pulseRoleFromWmsUser,
   pulseRoleFromOrgRole,
+  wmsRoleCounts,
   parseOrgRole,
   isPulseRole,
   type AccessInputs,

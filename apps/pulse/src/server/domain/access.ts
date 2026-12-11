@@ -7,15 +7,19 @@
  *   1. their explicit row in `pulse.member_roles`,
  *   2. their role in the org's own warehouse (WMS users, matched by email),
  *   3. their org role (members get `settings.default_member_role`).
+ * Step 2 counts only while the org has the warehouse app (view only is enough) and only for org
+ * owners, admins and members: a warehouse row never lifts a viewer or a guest (F-121).
  * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule.
  */
 import 'server-only';
 import { cache } from 'react';
 import { eq, sql } from 'drizzle-orm';
 import { user } from '@kitstak/db/schema';
+import type { ModuleAccess } from '@kitstak/entitlements';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
+import { orgModuleAccess } from '@/server/entitlements';
 import { forbidden } from '@/server/errors';
 import { siblingDb, wmsTableExists, wmsTenantSchemaFor } from '@/server/integrations/detect';
 import {
@@ -72,9 +76,39 @@ export interface AccessInputs {
   readonly explicit: { readonly role: string; readonly seesMoney: boolean } | null;
   /** The role their warehouse user row gives, or null for "no opinion". */
   readonly wmsRole: PulseRole | null;
+  /** The org's access to the warehouse app (`@kitstak/entitlements`). */
+  readonly wmsAccess: ModuleAccess;
   readonly orgRole: OrgRole | null;
   readonly defaultMemberRole: PulseRole;
 }
+
+/**
+ * Org roles a warehouse row may speak for. A viewer or a guest gets no Pulse role from their org
+ * role, and a warehouse row does not raise them above it (F-121).
+ */
+const WMS_ORG_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>(['owner', 'admin', 'member']);
+
+/**
+ * Whether step 2 decides: there is a warehouse role, the org still has the warehouse app (full or
+ * view only, not locked), and the org role is one a warehouse row may speak for.
+ */
+export function wmsRoleCounts(input: Pick<AccessInputs, 'wmsRole' | 'wmsAccess' | 'orgRole'>): boolean {
+  return (
+    input.wmsRole !== null &&
+    input.wmsAccess !== 'locked' &&
+    input.orgRole !== null &&
+    WMS_ORG_ROLES.has(input.orgRole)
+  );
+}
+
+/** The org's access to the warehouse app. Fails soft to locked, so a warehouse row is not trusted. */
+export const wmsAccessFor = scoped(async function wmsAccessFor(orgId: string): Promise<ModuleAccess> {
+  try {
+    return await orgModuleAccess(orgId, 'wms');
+  } catch {
+    return 'locked';
+  }
+});
 
 /** The whole resolver as one pure function (SPEC section 3). */
 export function resolveAccess(input: AccessInputs): PulseAccess {
@@ -85,7 +119,7 @@ export function resolveAccess(input: AccessInputs): PulseAccess {
   if (explicitRole) {
     role = explicitRole;
     source = 'explicit';
-  } else if (input.wmsRole) {
+  } else if (input.wmsRole && wmsRoleCounts(input)) {
     role = input.wmsRole;
     source = 'wms';
   } else {
@@ -181,9 +215,11 @@ async function explicitRow(
 
 async function resolveNow(orgId: string, userId: string, orgRole: OrgRole): Promise<PulseAccess> {
   const { explicit, defaultMemberRole } = await explicitRow(orgId, userId);
-  // The warehouse is only asked when no explicit row decides.
-  const fromWms = explicit ? null : await wmsRole(orgId, userId);
-  return resolveAccess({ explicit, wmsRole: fromWms, orgRole, defaultMemberRole });
+  // The warehouse is only asked when no explicit row decides and its answer could count.
+  const wmsAccess: ModuleAccess =
+    explicit || !WMS_ORG_ROLES.has(orgRole) ? 'locked' : await wmsAccessFor(orgId);
+  const fromWms = wmsAccess === 'locked' ? null : await wmsRole(orgId, userId);
+  return resolveAccess({ explicit, wmsRole: fromWms, wmsAccess, orgRole, defaultMemberRole });
 }
 
 const resolve = cache(resolveNow);

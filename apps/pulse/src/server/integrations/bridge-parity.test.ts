@@ -34,40 +34,44 @@ describe('bridge parity', () => {
     const explicitRoles: (string | null)[] = [null, ...PULSE_ROLES, 'not-a-role'];
     const wmsRoles: (PulseRole | null)[] = [null, ...PULSE_ROLES];
     const orgRoles: (OrgRole | null)[] = [null, ...ORG_ROLES];
+    const WMS_ACCESS = ['full', 'read_only', 'locked'] as const;
     let checked = 0;
     for (const explicitRole of explicitRoles) {
       for (const seesMoney of [false, true]) {
         for (const wmsRole of wmsRoles) {
           for (const orgRole of orgRoles) {
             for (const defaultMemberRole of PULSE_ROLES) {
-              const input = {
-                explicit: explicitRole === null ? null : { role: explicitRole, seesMoney },
-                wmsRole,
-                orgRole,
-                defaultMemberRole,
-              };
-              const ours = resolveAccess(input);
-              const theirs = bridgeResolve(input);
-              expect({
-                role: theirs.role,
-                source: theirs.source,
-                seesMoney: theirs.seesMoney,
-                seesWages: theirs.seesWages,
-              }).toEqual({
-                role: ours.role,
-                source: ours.source,
-                seesMoney: ours.seesMoney,
-                seesWages: ours.seesWages,
-              });
-              expect(theirs.canLog).toBe(canPulse(ours.role, 'production:log'));
-              expect(theirs.canManageJobs).toBe(canPulse(ours.role, 'job:manage'));
-              checked += 1;
+              for (const wmsAccess of WMS_ACCESS) {
+                const input = {
+                  explicit: explicitRole === null ? null : { role: explicitRole, seesMoney },
+                  wmsRole,
+                  wmsAccess,
+                  orgRole,
+                  defaultMemberRole,
+                };
+                const ours = resolveAccess(input);
+                const theirs = bridgeResolve(input);
+                expect({
+                  role: theirs.role,
+                  source: theirs.source,
+                  seesMoney: theirs.seesMoney,
+                  seesWages: theirs.seesWages,
+                }).toEqual({
+                  role: ours.role,
+                  source: ours.source,
+                  seesMoney: ours.seesMoney,
+                  seesWages: ours.seesWages,
+                });
+                expect(theirs.canLog).toBe(canPulse(ours.role, 'production:log'));
+                expect(theirs.canManageJobs).toBe(canPulse(ours.role, 'job:manage'));
+                checked += 1;
+              }
             }
           }
         }
       }
     }
-    expect(checked).toBeGreaterThan(3000);
+    expect(checked).toBeGreaterThan(9000);
   });
 
   it('reads warehouse users and org role lists the same way', () => {

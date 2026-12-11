@@ -39,9 +39,14 @@ export async function orgHasPulseModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgPulseAccess(orgId: string): Promise<ModuleAccess> {
+  return orgModuleAccess(orgId, 'pulse');
+}
+
+/** The org's access level to any module, by the same rule as `orgPulseAccess`. */
+export async function orgModuleAccess(orgId: string, module: Module): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, 'pulse'),
+    getModuleAccess(entitlementsDb(), orgId, module),
   );
 }
 

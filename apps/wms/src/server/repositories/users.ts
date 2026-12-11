@@ -42,6 +42,7 @@ import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
 import { mayResendInvite } from '@/server/repositories/users-org-invite';
+import { assertMayChangeUserType } from '@/server/auth/user-type-guard';
 import {
   PENDING_BILLING_INVITE_MESSAGE,
   PENDING_INVITE_MESSAGE,
@@ -428,6 +429,8 @@ export async function createUser(
   input: UserSave,
 ): Promise<{ id: string; name: string; email: string }> {
   await assertEmailFree(tx, input.email);
+  // F-121: only the account owner may make someone an owner.
+  await assertMayChangeUserType(tx, auth, { targetId: null, previous: null, next: input.userType });
   await assertPasswordPolicy(tx, input.password, input.email);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
@@ -531,6 +534,8 @@ export async function updateUser(
 ): Promise<UpdateUserResult> {
   const before = await loadUser(tx, id);
   assertVersion(before.version, input.version);
+  // F-121: nobody changes their own type, and only the account owner sets or removes Owner.
+  await assertMayChangeUserType(tx, auth, { targetId: id, previous: before.userType, next: input.userType });
   await assertEmailFree(tx, input.email, id);
   if (input.password) await assertPasswordPolicy(tx, input.password, input.email);
   // A KitStak account shared with another org keeps its own password and email.
