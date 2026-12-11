@@ -230,6 +230,26 @@ Pulse migrates last: `@kitstak/db` migration `0006_core_pulse_module` must alrea
 (CRM's and WMS's `vercel-build.sh` also run their migrations on every production deploy;
 for WMS that includes each new `TENANT_MIGRATIONS` entry on every warehouse schema. Seeding is optional — `db:seed` in each app for demo data.)
 
+## Core 0020 before the F-124 deploy (staff revokes)
+
+`@kitstak/db` migration `0020_core_entitlement_revokes` adds the nullable column `core.entitlements.revoked_at`
+(F-124: a staff revoke sticks). Core migrations are run by hand, and from F-124 on every insert into
+`core.entitlements` names that column: `setEntitlement` in `packages/entitlements/src/write.ts` (the Portal billing
+sync and trial starts) and `grantModule`, `revokeModule` and `releaseModule` (the grant CLI, the CRM provision
+script, the billing backfill and seeds). Until 0020 has run, those writes fail, so the Portal stops recording
+Stripe changes and new trials. Reads are not affected: they name their columns. Run it before the F-124 code
+deploys:
+
+```bash
+node deploy/with-prod-db.mjs pnpm --filter @kitstak/db db:migrate   # 0020_core_entitlement_revokes
+```
+
+Running it first is safe. The column is nullable with no default, and the code that is live before F-124 does not
+know it: its writes leave it empty and its reads never select it, so nothing changes until the new code ships.
+The WMS mirror `0014_core_entitlement_revokes` adds the same column with `IF NOT EXISTS` on the WMS production
+deploy, so whichever runs first adds it and the other does nothing. Do not count on the WMS deploy to add it in
+time: the Portal and the other apps deploy at the same moment.
+
 ## Programs release (migration and seed order)
 
 The Programs feature (docs/programs/SPEC.md section 2) adds `@kitstak/db` migration `0007_core_record_links`,

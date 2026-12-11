@@ -133,7 +133,7 @@ describe('moduleAccess (the one access rule, row by row)', () => {
       entitlement({ status: 'trialing', source: 'trial', periodEnd: past }),
       'read_only',
     ],
-    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'locked'],
+    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'read_only'],
     [
       'past_due, inside the grace days',
       entitlement({ status: 'past_due', source: 'stripe', periodEnd: past }),
@@ -221,8 +221,9 @@ describe('isEntitled', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd }), NOW)).toBe(false);
   });
 
-  it('fails closed when past_due has no recorded period end', () => {
+  it('past_due with no recorded period end is view only, never full (SL-10)', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe(false);
+    expect(moduleAccess(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe('read_only');
   });
 });
 

@@ -4,13 +4,14 @@
  * when the database or the tables are not available.
  *
  * Proves with real SQL what the mock test can only describe: every column is written, a live manual
- * grant survives a trial write and a gateway write, and a manual revoke can be replaced.
+ * grant and a staff revoke survive a trial write and a gateway write, a grant or a release lifts a
+ * revoke, and a released row can be replaced.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { EntitlementsDb } from './db';
-import { grantModule, revokeModule } from './grant';
+import { grantModule, releaseModule, revokeModule } from './grant';
 import { getEntitlementsFresh, moduleAccess } from './read';
 import { setEntitlement } from './write';
 
@@ -122,12 +123,36 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
     expect(moduleAccess(snapshot.wms)).toBe('full');
   });
 
-  it('replaces a manual revoke, and a manual write replaces anything', async () => {
-    await revokeModule(db, orgId, 'projects', 'manual');
+  /** A gateway write for a subscription that still bills the app. */
+  const billed = (
+    module: 'projects' | 'pulse' | 'crew' | 'ledger',
+    status: 'active' | 'canceled' = 'active',
+  ) =>
+    setEntitlement(db, {
+      orgId,
+      module,
+      status,
+      source: 'stripe',
+      periodEnd:
+        status === 'active' ? new Date(Date.now() + 30 * 86_400_000) : new Date(Date.now() - 86_400_000),
+      seats: 3,
+      stripeSubscriptionId: 'sub_test_revoke',
+      stripePriceId: 'price_test_revoke',
+    });
+  const access = async (module: 'projects' | 'pulse' | 'crew' | 'ledger') =>
+    moduleAccess((await getEntitlementsFresh(db, orgId))[module]);
+
+  it('a staff revoke sticks: neither a Stripe sync that still bills the app nor a trial opens it', async () => {
+    await expect(billed('pulse')).resolves.toBe(true);
+    await revokeModule(db, orgId, 'pulse', 'manual');
+    expect(await access('pulse')).toBe('locked');
+
+    await expect(billed('pulse')).resolves.toBe(false);
+    await expect(billed('pulse', 'canceled')).resolves.toBe(false);
     await expect(
       setEntitlement(db, {
         orgId,
-        module: 'projects',
+        module: 'pulse',
         status: 'trialing',
         source: 'trial',
         periodEnd: new Date(Date.now() + 86_400_000),
@@ -135,13 +160,24 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
         stripeSubscriptionId: null,
         stripePriceId: null,
       }),
-    ).resolves.toBe(true);
-    expect(moduleAccess((await getEntitlementsFresh(db, orgId)).projects)).toBe('full');
+    ).resolves.toBe(false);
+    expect((await getEntitlementsFresh(db, orgId)).pulse).toMatchObject({
+      status: 'canceled',
+      source: 'manual',
+    });
+    expect(await access('pulse')).toBe('locked');
+  });
 
+  it('a grant lifts a revoke, and a manual write replaces anything', async () => {
+    await revokeModule(db, orgId, 'crew', 'manual');
+    await grantModule(db, orgId, 'crew', 'manual');
+    expect(await access('crew')).toBe('full');
+
+    await revokeModule(db, orgId, 'crew', 'manual');
     await expect(
       setEntitlement(db, {
         orgId,
-        module: 'projects',
+        module: 'crew',
         status: 'active',
         source: 'manual',
         periodEnd: null,
@@ -150,9 +186,49 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
         stripePriceId: null,
       }),
     ).resolves.toBe(true);
-    expect((await getEntitlementsFresh(db, orgId)).projects).toMatchObject({
+    expect((await getEntitlementsFresh(db, orgId)).crew).toMatchObject({
       status: 'active',
       source: 'manual',
+    });
+    // The manual write cleared the revoke: a later revoke and release behave as new.
+    const { rows } = await client.query(
+      `select revoked_at from core.entitlements where org_id = $1 and module = 'crew'`,
+      [orgId],
+    );
+    expect(rows[0].revoked_at).toBeNull();
+  });
+
+  it('a release hands a revoked app or an ended manual grant back to billing', async () => {
+    // A revoke, released: locked until the next billing write, which then decides.
+    await revokeModule(db, orgId, 'projects', 'manual');
+    await expect(releaseModule(db, orgId, 'projects')).resolves.toBe(true);
+    expect(await access('projects')).toBe('locked');
+    await expect(billed('projects')).resolves.toBe(true);
+    expect(await access('projects')).toBe('full');
+
+    // A manual grant ended by staff: the same, and a trial may follow.
+    await grantModule(db, orgId, 'ledger', 'manual');
+    await expect(releaseModule(db, orgId, 'ledger')).resolves.toBe(true);
+    expect(await access('ledger')).toBe('locked');
+    await expect(
+      setEntitlement(db, {
+        orgId,
+        module: 'ledger',
+        status: 'trialing',
+        source: 'trial',
+        periodEnd: new Date(Date.now() + 86_400_000),
+        seats: 3,
+        stripeSubscriptionId: null,
+        stripePriceId: null,
+      }),
+    ).resolves.toBe(true);
+    expect(await access('ledger')).toBe('full');
+
+    // A row billing owns is not touched by a release.
+    await expect(releaseModule(db, orgId, 'projects')).resolves.toBe(false);
+    expect((await getEntitlementsFresh(db, orgId)).projects).toMatchObject({
+      status: 'active',
+      source: 'stripe',
     });
   });
 });
