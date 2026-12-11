@@ -289,15 +289,17 @@ scheduled check of RD-5 during the dual read month. Each prints one notice per p
   `wms_product_id` pointers (`apps/pulse/src/server/db/schema/setup.ts:158-170`); `ledger.items` has none
   (`apps/ledger/src/server/db/schema/setup.ts:98-111`).
 - **Report:** WMS products with no `core_item_id` or with a core row of another org (R-2, R-5); `pulse.items` with no
-  `core_item_id`, split into one exact SKU match in the org, several, or none; units that differ only by case (AF-42).
+  `core_item_id`, split by customer: the Pulse item's customer is its client's `core_customer_id` (`apps/pulse/src/server/db/schema/setup.ts:107`, `:166`), and core items are unique on org, customer and SKU (`packages/db/src/schema/core/items.ts:37`), so each item is one exact match on org, that customer and SKU, a match only under another customer or at org level, several, or none; units that differ only by case (AF-42).
   Ledger items are sales items; only those that sell a physical product are in scope here, services wait for step 6.
 - **Expand:** core migration makes `core.items.customer_id` nullable and replaces the cascade with `ON DELETE
 RESTRICT` (a new migration that drops and re-adds the FK). Uniqueness for org-level items with no customer needs a
   second unique index on `(org_id, sku)` where `customer_id` is null **(unverified: the production Postgres version
   decides whether `NULLS NOT DISTINCT` is available; CI uses 16, `.github/workflows/ci.yml:50`)**. Ledger migration
   (runs last) adds a nullable `core_item_id` with an FK to `core.items`.
-- **Backfill:** `pulse.items.core_item_id` on one exact SKU match; for a Pulse item with no match, an org-level core
-  item (no customer) with the marker. Ledger product items mapped by a person from the report, applied by a repair
+- **Backfill:** `pulse.items.core_item_id` only on one exact match on org, the item's resolved customer and SKU. An
+  item whose customer cannot be resolved, whose SKU matches only another customer's product, or that has several
+  matches is left for a person to map from the report; it is never linked by SKU alone. For a Pulse item with no match
+  anywhere, an org-level core item (no customer) with the marker. Ledger product items mapped by a person from the report, applied by a repair
   data fix.
 - **Verify:** R-1 per org and customer, R-2, R-3 on SKU, name and unit (lower case), R-6 on WMS inventory and Pulse
   job lines per item.
