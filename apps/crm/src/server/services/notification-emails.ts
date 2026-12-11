@@ -25,6 +25,7 @@ import { renderContent, type RenderedEmail } from '@kitstak/mail/layout';
 import { describeNotification, notificationHref } from '@/features/notifications/describe';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
+import { orgCrmAccess } from '@/server/entitlements';
 import { defaultChannels, EVENT_FOR_KIND, type ProfilePrefs } from './admin-contracts';
 import { readOrgMetadata } from './admin-org';
 import { profileFor } from './admin-policy';
@@ -201,12 +202,23 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
     limit ${RECIPIENTS_PER_RUN}`);
 
   const prefsByOrg = new Map<string, Awaited<ReturnType<typeof readOrgMetadata>>>();
+  const crmOpenByOrg = new Map<string, boolean>();
   let sent = 0;
   let failed = 0;
   let handled = 0;
   let stopped: string | undefined;
   for (const { org_id: orgId, user_id: userId } of recipients.rows) {
     if (stopped) break;
+    if (!crmOpenByOrg.has(orgId)) crmOpenByOrg.set(orgId, (await orgCrmAccess(orgId)) !== 'locked');
+    if (!crmOpenByOrg.get(orgId)) {
+      // The CRM is not in this org's plan: nothing is emailed. The rows are marked handled so they
+      // stop taking a place in every run. View only still emails: people can read the CRM.
+      const skipped = await db.execute(sql`
+        update crm.notifications set email_handled_at = now()
+        where org_id = ${orgId} and user_id = ${userId} and email_handled_at is null`);
+      handled += skipped.rowCount ?? 0;
+      continue;
+    }
     if (!prefsByOrg.has(orgId)) prefsByOrg.set(orgId, await readOrgMetadata(db, orgId));
     const prefs = profileFor(prefsByOrg.get(orgId)!, userId);
     const outcome = await db.transaction(async (tx) => {

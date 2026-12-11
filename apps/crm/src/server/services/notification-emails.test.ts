@@ -1,11 +1,15 @@
 import type { MailMessage, SendResult } from '@kitstak/mail';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROFILE_PREFS, type ProfilePrefs } from './admin-contracts';
 
 const fakeDb = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn() }));
 vi.mock('@/server/db', () => ({ db: fakeDb }));
 vi.mock('./admin-org', () => ({ readOrgMetadata: async () => ({ profiles: {} }) }));
 vi.mock('@/server/env', () => ({ appUrl: () => 'https://crm.kitstak.app' }));
+const crmAccess = vi.hoisted(() =>
+  vi.fn<(orgId: string) => Promise<'full' | 'read_only' | 'locked'>>(async () => 'full'),
+);
+vi.mock('@/server/entitlements', () => ({ orgCrmAccess: crmAccess }));
 
 const { automationEmailOf, deliverNotificationEmails, emailsKind, lineFor, renderAutomationEmail, sortRows } =
   await import('./notification-emails');
@@ -145,9 +149,28 @@ describe('lineFor', () => {
 });
 
 describe('deliverNotificationEmails', () => {
+  beforeEach(() => {
+    fakeDb.execute.mockReset();
+    fakeDb.transaction.mockReset();
+    crmAccess.mockResolvedValue('full');
+  });
+
   it('does nothing when mail is not set up', async () => {
     const result = await deliverNotificationEmails({ ready: false });
     expect(result.stopped).toMatch(/not set up/);
+  });
+
+  it('emails nothing for an org without the CRM, and marks its rows handled so they stop coming back', async () => {
+    crmAccess.mockResolvedValueOnce('locked');
+    fakeDb.execute
+      .mockResolvedValueOnce({ rows: [{ org_id: 'org-locked', user_id: 'user-1' }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 3 });
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>();
+    const result = await deliverNotificationEmails({ ready: true, send, sleep: async () => {} });
+    expect(crmAccess).toHaveBeenCalledWith('org-locked');
+    expect(send).not.toHaveBeenCalled();
+    expect(fakeDb.transaction).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, failed: 0, handled: 3 });
   });
 
   it('sends a Send email automation at once with its own subject, even before the digest is due', async () => {
