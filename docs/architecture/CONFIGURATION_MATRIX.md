@@ -4,7 +4,7 @@
 must check: for every set of apps an organization can subscribe to, what each app's gate, navigation, direct URLs, APIs,
 bridges, Portal search, launcher, crons and integration cards must do, and which roles, scopes and negative cases run
 on top. T-07 builds the harness from it ([`ROADMAP.md`](ROADMAP.md) line 65). Requirements covered (ids in
-[`TARGET.md`](TARGET.md)): CFG-01 to CFG-10 (lines 311 to 326) as the test design, AZ-20 default deny (line 149), and the
+[`TARGET.md`](TARGET.md)): CFG-01 to CFG-10 (lines 311 to 326) as the test design (section 3.7 maps each id to its checks), AZ-20 default deny (line 149), and the
 test half of ACC-01 (line 361). The directive asks for "all 63 non-empty application subscription combinations and the
 portal-only configuration" ([`DIRECTIVE.md`](DIRECTIVE.md) line 40) and accepts the work on "Successful automated
 validation of all 64 subscription configurations" (line 738, again at line 802). The brief gives the generator and
@@ -26,7 +26,8 @@ the split between light tests on all 64 and full workflows on chosen sets ([`BRI
   rendered, no upsell, [`BRIEF.md`](BRIEF.md) section 6), **locked screen** (the app's own locked page or redirect),
   **402**, **403**, **404**. Section 6 explains why a plan refusal is 402 and not 403.
 - **Findings:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). G-n and CR-n are in
-  [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) (T-16). New mismatches found here are **M-1 to M-6** (section 3.4).
+  [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) (T-16). Mismatches are **M-1 to M-6** (section 3.5); M-1, M-2, M-3 and M-5 repeat T-18 findings SL-1, SL-2 and SL-4
+  ([`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md)) and say so. LC-n are T-18 decisions in the same file.
 - **Decisions** CM-1 to CM-11 in section 6 were made under autonomous execution and wait for owner review in
   [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 - **Credentials:** the seeded logins and passwords are in `docs/billing/DEV.md:375-385`. This file names the users and
@@ -82,8 +83,8 @@ This is how the coverage holds without running 4096 vectors:
 
 1. **Unit layer, exhaustive.** The pure functions (the access rule, the capability resolver, nav filters, the switcher,
    the setup guide, the plan badges) run on all 729 three-level vectors. Pure code makes this cheap (CM-1).
-2. **API layer, all 64 sets at F**, plus the 22 pairwise rows, plus one view-only and one locked-with-data row per app.
-   That is every app set once and every state pair once (CM-1).
+2. **API layer, all 64 sets at F** in CI; the release run adds the 22 pairwise rows and one view-only and one
+   locked-with-data row per app. That is every app set once and every state pair once (CM-1, CM-2).
 3. **Browser layer** on chosen sets: Portal only, the six single apps, all six, the six "all but one" sets and the five
    pairs with the most capabilities (CM-2).
 
@@ -95,7 +96,7 @@ combination of its four apps at F and V (16 rows) is added to the release set. A
 | Layer   | CI set (every PR)                                                   | Release set (before each production release)                                       |
 | ------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Unit    | 729 state vectors x every capability, nav filter and Portal surface | Same                                                                               |
-| API     | 30 configurations: 8 anchors at F + 22 pairwise rows                | 98 configurations: all 64 sets at F + 22 pairwise rows + 6 V rows + 6 L rows       |
+| API     | 64 configurations: all 64 sets at F                                 | 98 configurations: all 64 sets at F + 22 pairwise rows + 6 V rows + 6 L rows       |
 | Browser | 8 anchors: C-00, C-01, C-02, C-04, C-08, C-16, C-32, C-63           | 19: the 8 anchors + 6 "all but one" (C-31, C-47, C-55, C-59, C-61, C-62) + 5 pairs |
 | Roles   | Section 4 role rows on C-63 at F, and on each app's single set at V | Section 4 role rows on every Browser configuration                                 |
 
@@ -104,8 +105,11 @@ CRM and WMS (C-03, 3), WMS and Ledger (C-34, 3), Pulse and Ledger (C-40, 3), Pro
 the requires column of [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 5.3. The "all but one" sets test what
 every other app does when one app is missing, which is where a hidden dependency shows (MOD-02, R-1 in T-16).
 
-The "6 V rows" put one app at V and the other five at F; the "6 L rows" put one app at L with its data in place and the
-other five at F. They are the removal tests of LIFE-03 and MOD-06 for one app at a time.
+The "6 V rows" put one app at V and the other five at F. They are the removal tests of LIFE-03 and MOD-06 for one app
+at a time: removing an app from a plan makes it view only, never locked (T-18 LC-8; `packages/billing/src/server/sync.ts:402-425`
+writes a `canceled` row with the period ending now). The "6 L rows" put one app at L with its data in place and the
+other five at F. L is a staff revoke or an app never bought, not a removal; T-18 SL-9 notes a revoke does not stick
+across the next Stripe sync today, so L rows use orgs with no subscription.
 
 ### 2.5 The pairwise rows
 
@@ -145,7 +149,7 @@ T-07 checks coverage in a unit test rather than trusting this table.
 "Caps on" is the number of built cross-app capabilities whose required apps are all in the set, at F
 ([`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 5.3; the CRM WMS peek is counted as needing both).
 
-| Id   | Apps                                    | Size | Caps on | Runs in        |
+| Id   | Apps                                    | Size | Caps on | Browser layer  |
 | ---- | --------------------------------------- | ---- | ------- | -------------- |
 | C-00 | Portal only                             | 0    | 0       | CI and release |
 | C-01 | CRM                                     | 1    | 0       | CI and release |
@@ -153,66 +157,66 @@ T-07 checks coverage in a unit test rather than trusting this table.
 | C-03 | CRM, WMS                                | 2    | 3       | Release        |
 | C-04 | Projects                                | 1    | 0       | CI and release |
 | C-05 | CRM, Projects                           | 2    | 4       | Release        |
-| C-06 | WMS, Projects                           | 2    | 2       | Release        |
-| C-07 | CRM, WMS, Projects                      | 3    | 9       | Release        |
+| C-06 | WMS, Projects                           | 2    | 2       | None           |
+| C-07 | CRM, WMS, Projects                      | 3    | 9       | None           |
 | C-08 | Pulse                                   | 1    | 0       | CI and release |
-| C-09 | CRM, Pulse                              | 2    | 2       | Release        |
-| C-10 | WMS, Pulse                              | 2    | 2       | Release        |
-| C-11 | CRM, WMS, Pulse                         | 3    | 7       | Release        |
+| C-09 | CRM, Pulse                              | 2    | 2       | None           |
+| C-10 | WMS, Pulse                              | 2    | 2       | None           |
+| C-11 | CRM, WMS, Pulse                         | 3    | 7       | None           |
 | C-12 | Projects, Pulse                         | 2    | 3       | Release        |
-| C-13 | CRM, Projects, Pulse                    | 3    | 9       | Release        |
-| C-14 | WMS, Projects, Pulse                    | 3    | 7       | Release        |
-| C-15 | CRM, WMS, Projects, Pulse               | 4    | 16      | Release        |
+| C-13 | CRM, Projects, Pulse                    | 3    | 9       | None           |
+| C-14 | WMS, Projects, Pulse                    | 3    | 7       | None           |
+| C-15 | CRM, WMS, Projects, Pulse               | 4    | 16      | None           |
 | C-16 | Crew                                    | 1    | 0       | CI and release |
-| C-17 | CRM, Crew                               | 2    | 1       | Release        |
-| C-18 | WMS, Crew                               | 2    | 2       | Release        |
-| C-19 | CRM, WMS, Crew                          | 3    | 6       | Release        |
-| C-20 | Projects, Crew                          | 2    | 2       | Release        |
-| C-21 | CRM, Projects, Crew                     | 3    | 7       | Release        |
-| C-22 | WMS, Projects, Crew                     | 3    | 6       | Release        |
-| C-23 | CRM, WMS, Projects, Crew                | 4    | 14      | Release        |
-| C-24 | Pulse, Crew                             | 2    | 2       | Release        |
-| C-25 | CRM, Pulse, Crew                        | 3    | 5       | Release        |
-| C-26 | WMS, Pulse, Crew                        | 3    | 6       | Release        |
-| C-27 | CRM, WMS, Pulse, Crew                   | 4    | 12      | Release        |
-| C-28 | Projects, Pulse, Crew                   | 3    | 7       | Release        |
-| C-29 | CRM, Projects, Pulse, Crew              | 4    | 14      | Release        |
-| C-30 | WMS, Projects, Pulse, Crew              | 4    | 13      | Release        |
+| C-17 | CRM, Crew                               | 2    | 1       | None           |
+| C-18 | WMS, Crew                               | 2    | 2       | None           |
+| C-19 | CRM, WMS, Crew                          | 3    | 6       | None           |
+| C-20 | Projects, Crew                          | 2    | 2       | None           |
+| C-21 | CRM, Projects, Crew                     | 3    | 7       | None           |
+| C-22 | WMS, Projects, Crew                     | 3    | 6       | None           |
+| C-23 | CRM, WMS, Projects, Crew                | 4    | 14      | None           |
+| C-24 | Pulse, Crew                             | 2    | 2       | None           |
+| C-25 | CRM, Pulse, Crew                        | 3    | 5       | None           |
+| C-26 | WMS, Pulse, Crew                        | 3    | 6       | None           |
+| C-27 | CRM, WMS, Pulse, Crew                   | 4    | 12      | None           |
+| C-28 | Projects, Pulse, Crew                   | 3    | 7       | None           |
+| C-29 | CRM, Projects, Pulse, Crew              | 4    | 14      | None           |
+| C-30 | WMS, Projects, Pulse, Crew              | 4    | 13      | None           |
 | C-31 | CRM, WMS, Projects, Pulse, Crew         | 5    | 23      | Release        |
 | C-32 | Ledger                                  | 1    | 0       | CI and release |
-| C-33 | CRM, Ledger                             | 2    | 2       | Release        |
+| C-33 | CRM, Ledger                             | 2    | 2       | None           |
 | C-34 | WMS, Ledger                             | 2    | 3       | Release        |
-| C-35 | CRM, WMS, Ledger                        | 3    | 8       | Release        |
-| C-36 | Projects, Ledger                        | 2    | 2       | Release        |
-| C-37 | CRM, Projects, Ledger                   | 3    | 8       | Release        |
-| C-38 | WMS, Projects, Ledger                   | 3    | 7       | Release        |
-| C-39 | CRM, WMS, Projects, Ledger              | 4    | 16      | Release        |
+| C-35 | CRM, WMS, Ledger                        | 3    | 8       | None           |
+| C-36 | Projects, Ledger                        | 2    | 2       | None           |
+| C-37 | CRM, Projects, Ledger                   | 3    | 8       | None           |
+| C-38 | WMS, Projects, Ledger                   | 3    | 7       | None           |
+| C-39 | CRM, WMS, Projects, Ledger              | 4    | 16      | None           |
 | C-40 | Pulse, Ledger                           | 2    | 3       | Release        |
-| C-41 | CRM, Pulse, Ledger                      | 3    | 7       | Release        |
-| C-42 | WMS, Pulse, Ledger                      | 3    | 8       | Release        |
-| C-43 | CRM, WMS, Pulse, Ledger                 | 4    | 15      | Release        |
-| C-44 | Projects, Pulse, Ledger                 | 3    | 8       | Release        |
-| C-45 | CRM, Projects, Pulse, Ledger            | 4    | 16      | Release        |
-| C-46 | WMS, Projects, Pulse, Ledger            | 4    | 15      | Release        |
+| C-41 | CRM, Pulse, Ledger                      | 3    | 7       | None           |
+| C-42 | WMS, Pulse, Ledger                      | 3    | 8       | None           |
+| C-43 | CRM, WMS, Pulse, Ledger                 | 4    | 15      | None           |
+| C-44 | Projects, Pulse, Ledger                 | 3    | 8       | None           |
+| C-45 | CRM, Projects, Pulse, Ledger            | 4    | 16      | None           |
+| C-46 | WMS, Projects, Pulse, Ledger            | 4    | 15      | None           |
 | C-47 | CRM, WMS, Projects, Pulse, Ledger       | 5    | 26      | Release        |
-| C-48 | Crew, Ledger                            | 2    | 2       | Release        |
-| C-49 | CRM, Crew, Ledger                       | 3    | 5       | Release        |
-| C-50 | WMS, Crew, Ledger                       | 3    | 7       | Release        |
-| C-51 | CRM, WMS, Crew, Ledger                  | 4    | 13      | Release        |
-| C-52 | Projects, Crew, Ledger                  | 3    | 6       | Release        |
-| C-53 | CRM, Projects, Crew, Ledger             | 4    | 13      | Release        |
-| C-54 | WMS, Projects, Crew, Ledger             | 4    | 13      | Release        |
+| C-48 | Crew, Ledger                            | 2    | 2       | None           |
+| C-49 | CRM, Crew, Ledger                       | 3    | 5       | None           |
+| C-50 | WMS, Crew, Ledger                       | 3    | 7       | None           |
+| C-51 | CRM, WMS, Crew, Ledger                  | 4    | 13      | None           |
+| C-52 | Projects, Crew, Ledger                  | 3    | 6       | None           |
+| C-53 | CRM, Projects, Crew, Ledger             | 4    | 13      | None           |
+| C-54 | WMS, Projects, Crew, Ledger             | 4    | 13      | None           |
 | C-55 | CRM, WMS, Projects, Crew, Ledger        | 5    | 23      | Release        |
-| C-56 | Pulse, Crew, Ledger                     | 3    | 7       | Release        |
-| C-57 | CRM, Pulse, Crew, Ledger                | 4    | 12      | Release        |
-| C-58 | WMS, Pulse, Crew, Ledger                | 4    | 14      | Release        |
+| C-56 | Pulse, Crew, Ledger                     | 3    | 7       | None           |
+| C-57 | CRM, Pulse, Crew, Ledger                | 4    | 12      | None           |
+| C-58 | WMS, Pulse, Crew, Ledger                | 4    | 14      | None           |
 | C-59 | CRM, WMS, Pulse, Crew, Ledger           | 5    | 22      | Release        |
-| C-60 | Projects, Pulse, Crew, Ledger           | 4    | 14      | Release        |
+| C-60 | Projects, Pulse, Crew, Ledger           | 4    | 14      | None           |
 | C-61 | CRM, Projects, Pulse, Crew, Ledger      | 5    | 23      | Release        |
 | C-62 | WMS, Projects, Pulse, Crew, Ledger      | 5    | 23      | Release        |
 | C-63 | CRM, WMS, Projects, Pulse, Crew, Ledger | 6    | 35      | CI and release |
 
-"Runs in" is the API and Browser layers. The unit layer runs every set in CI.
+Every set runs in the unit and API layers on every PR. "Browser layer" says where it also runs in Playwright.
 
 ## 3. What each configuration must do
 
@@ -231,22 +235,23 @@ T-07 checks coverage in a unit test rather than trusting this table.
 
 The rule for every app X in every configuration. "Today" cites the code; "Gap" names the finding when today differs.
 
-| Surface                      | F                     | V                                                | L (data kept)     | A                 | Today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Gap                                                         |
-| ---------------------------- | --------------------- | ------------------------------------------------ | ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Gate (app shell)             | shown                 | read only, view-only banner, write controls off  | locked screen     | locked screen     | Projects, Pulse, Crew, Ledger render `LockedFrame` in place (`apps/projects/src/app/(app)/layout.tsx:26`; `apps/pulse/src/app/(app)/layout.tsx:32`; `apps/crew/src/app/(app)/layout.tsx:20`; `apps/ledger/src/app/(app)/layout.tsx:20`). CRM redirects to `/[orgSlug]/locked` (`apps/crm/src/server/auth/session.ts:191-192`). WMS redirects to `/locked` (`apps/wms/src/server/shell/shell-props.ts:149`)                                                                                                                                                    | AF-20: no `ViewOnlyGuard` in Crew and Ledger                |
-| Own nav                      | shown                 | shown                                            | hidden (no shell) | hidden (no shell) | The shell is replaced by the locked screen, so no nav renders (same lines)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | None                                                        |
-| Direct URL to any app page   | shown                 | read only                                        | locked screen     | locked screen     | Same as the gate: the layout runs for every page. Ledger answers 404 for an unknown route (`apps/ledger/src/app/(app)/layout.tsx:31`)                                                                                                                                                                                                                                                                                                                                                                                                                         | None                                                        |
-| API read                     | 200                   | 200                                              | 402               | 402               | Projects, Pulse, Crew, Ledger throw `NOT_ENTITLED` when locked (`apps/projects/src/server/plan-gate.ts:26-29`; `apps/pulse/src/server/plan-gate.ts:27-30`; `apps/crew/src/server/plan-gate.ts:26-29`; `apps/ledger/src/server/plan-gate.ts:26-32`), mapped to 402 (`packages/auth/src/domain-errors.ts:12-23`). CRM 402 `entitlement.missing` (`apps/crm/src/server/api.ts:288-303`; `apps/crm/src/server/plan-gate.ts:13-14`). WMS 402 `ENTITLEMENT_MISSING` (`apps/wms/src/server/auth/entitlements.ts:113-124`; `apps/wms/src/server/api/errors.ts:49-50`) | None                                                        |
-| API write                    | 2xx                   | 402 read only                                    | 402               | 402               | Same gates throw `plan.read_only` on a write when view only; WMS `PLAN_READ_ONLY` with a fixed list of writes allowed in view only (`apps/wms/src/server/auth/entitlements.ts:90-104`)                                                                                                                                                                                                                                                                                                                                                                        | None                                                        |
-| Platform API token           | as API read and write | as API read and write                            | 402               | 402               | Agent endpoints call `assertPlanAllows` (`apps/projects/src/server/agent/endpoint.ts:32`; `apps/pulse/src/server/agent/endpoint.ts:35`; `apps/crew/src/server/agent/endpoint.ts:36`; `apps/ledger/src/server/agent/endpoint.ts:37`); CRM handles platform tokens in `withApi` (`apps/crm/src/server/api.ts:67-68`, `:333`). WMS has no platform token (`packages/db/src/schema/core/api-tokens.ts:11-12`)                                                                                                                                                     | None                                                        |
-| Crons and background writers | run                   | no writes                                        | do not run        | do not run        | WMS scheduler full only (`apps/wms/src/server/scheduler/index.ts:55-60`); Pulse full only (`apps/pulse/src/server/domain/cron.ts:57`); Ledger full only (`apps/ledger/src/server/domain/cron.ts:76-78`); Projects drain and automation sweep full only (`apps/projects/src/server/integrations/events.ts:94-95`; `apps/projects/src/server/domain/automation-sweep.ts:293-294`)                                                                                                                                                                               | AF-23 (CRM); M-1 (Crew); M-2 (Projects programs)            |
-| Kiosk and public links       | work                  | read only: reading sent documents yes, writes no | refused           | refused           | Pulse devices treat view only as locked (`apps/pulse/src/server/domain/devices.ts:304`). CRM public forms full only (`apps/crm/src/server/services/board-views-forms.ts:185`). Projects forms full only (`apps/projects/src/server/domain/forms.ts:315`). Ledger invoice links keep reading in view only, by design (`apps/ledger/src/server/domain/public-links.ts:83-85`)                                                                                                                                                                                   | M-3 (Crew kiosk), M-5 (Crew agency, Ledger estimate answer) |
-| Exempt paths                 | answer                | answer                                           | answer            | answer            | WMS exempts health, cron tick and bootstrap (`apps/wms/src/server/auth/entitlements.ts:35`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | None                                                        |
+| Surface                      | F                     | V                                                                                                                                                          | L (data kept)     | A                 | Today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Gap                                                                                   |
+| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Gate (app shell)             | shown                 | read only, view-only banner, write controls off                                                                                                            | locked screen     | locked screen     | Projects, Pulse, Crew, Ledger render `LockedFrame` in place (`apps/projects/src/app/(app)/layout.tsx:26`; `apps/pulse/src/app/(app)/layout.tsx:32`; `apps/crew/src/app/(app)/layout.tsx:20`; `apps/ledger/src/app/(app)/layout.tsx:20`). CRM redirects to `/[orgSlug]/locked` (`apps/crm/src/server/auth/session.ts:191-192`). WMS redirects to `/locked` (`apps/wms/src/server/shell/shell-props.ts:149`)                                                                                                                                                    | AF-20: no `ViewOnlyGuard` in Crew and Ledger                                          |
+| Own nav                      | shown                 | shown                                                                                                                                                      | hidden (no shell) | hidden (no shell) | The shell is replaced by the locked screen, so no nav renders (same lines)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | None                                                                                  |
+| Direct URL to any app page   | shown                 | read only                                                                                                                                                  | locked screen     | locked screen     | Same as the gate: the layout runs for every page. Ledger answers 404 for an unknown route (`apps/ledger/src/app/(app)/layout.tsx:31`)                                                                                                                                                                                                                                                                                                                                                                                                                         | None                                                                                  |
+| API read                     | 200                   | 200                                                                                                                                                        | 402               | 402               | Projects, Pulse, Crew, Ledger throw `NOT_ENTITLED` when locked (`apps/projects/src/server/plan-gate.ts:26-29`; `apps/pulse/src/server/plan-gate.ts:27-30`; `apps/crew/src/server/plan-gate.ts:26-29`; `apps/ledger/src/server/plan-gate.ts:26-32`), mapped to 402 (`packages/auth/src/domain-errors.ts:12-23`). CRM 402 `entitlement.missing` (`apps/crm/src/server/api.ts:288-303`; `apps/crm/src/server/plan-gate.ts:13-14`). WMS 402 `ENTITLEMENT_MISSING` (`apps/wms/src/server/auth/entitlements.ts:113-124`; `apps/wms/src/server/api/errors.ts:49-50`) | None                                                                                  |
+| API write                    | 2xx                   | 402 read only                                                                                                                                              | 402               | 402               | Same gates throw `plan.read_only` on a write when view only; WMS `PLAN_READ_ONLY` with a fixed list of writes allowed in view only (`apps/wms/src/server/auth/entitlements.ts:90-104`)                                                                                                                                                                                                                                                                                                                                                                        | None                                                                                  |
+| Platform API token           | as API read and write | as API read and write                                                                                                                                      | 402               | 402               | Agent endpoints call `assertPlanAllows` (`apps/projects/src/server/agent/endpoint.ts:32`; `apps/pulse/src/server/agent/endpoint.ts:35`; `apps/crew/src/server/agent/endpoint.ts:36`; `apps/ledger/src/server/agent/endpoint.ts:37`); CRM handles platform tokens in `withApi` (`apps/crm/src/server/api.ts:67-68`, `:333`). WMS has no platform token (`packages/db/src/schema/core/api-tokens.ts:11-12`)                                                                                                                                                     | None                                                                                  |
+| Crons and background writers | run                   | no writes, no mail; housekeeping of the app's own logs only (T-18 LC-2)                                                                                    | housekeeping only | housekeeping only | WMS scheduler full only (`apps/wms/src/server/scheduler/index.ts:55-60`); Pulse full only (`apps/pulse/src/server/domain/cron.ts:57`); Ledger full only (`apps/ledger/src/server/domain/cron.ts:76-78`); Projects drain and automation sweep full only (`apps/projects/src/server/integrations/events.ts:94-95`; `apps/projects/src/server/domain/automation-sweep.ts:293-294`). Projects notification mail has no plan check (`apps/projects/src/server/domain/notification-emails.ts:122-160`)                                                              | AF-23 (CRM); M-1 (Crew, same as SL-2); M-2 (Projects programs and mail, same as SL-1) |
+| Kiosk and public links       | work                  | public read links on; a customer's own answer (estimate accept or decline, form submission) recorded; kiosks, devices and agency links refused (T-18 LC-7) | refused, 402      | refused, 402      | Pulse devices treat view only as locked (`apps/pulse/src/server/domain/devices.ts:304`). Ledger invoice and estimate links read in view only (`apps/ledger/src/server/domain/public-links.ts:83-85`) and record the estimate answer (`apps/ledger/src/server/domain/estimate-links.ts:69`, `:177-197`), as LC-7 wants. CRM and Projects public forms refuse below full with 403 (`apps/crm/src/server/services/board-views-forms.ts:185-186`; `apps/projects/src/server/domain/forms.ts:315-316`)                                                             | M-3 and M-5 (Crew kiosk and agency, same as SL-4); X-1 and X-2 (forms)                |
+| Exempt paths                 | answer                | answer                                                                                                                                                     | answer            | answer            | WMS exempts health, cron tick and bootstrap (`apps/wms/src/server/auth/entitlements.ts:35`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | None                                                                                  |
 
-The rule for view only comes from the billing contract: "If a path cannot be made view only safely, treat `read_only`
-as `locked` for that path" (`docs/billing/CONTRACTS.md:2267`), and its table says Pulse cron and kiosk links treat
-view only as locked (`docs/billing/CONTRACTS.md:2505`). The spec says every write is refused in view only
-(`docs/billing/SPEC.md:787-796`).
+The rule for view only: the billing spec refuses every write by the org in view only (`docs/billing/SPEC.md:787-796`)
+and the contract treats a path that cannot be made view only safely as locked (`docs/billing/CONTRACTS.md:2267`).
+T-18 settles the edges: jobs that create records, send mail or call out run only at full, housekeeping of an app's own
+logs runs at any level (LC-2); public read links stay on in view only and a customer's own answer is recorded, because
+it is the customer's act, while devices and agency links stop (LC-7).
 
 ### 3.3 Cross-app capabilities, by the states of the required apps
 
@@ -261,6 +266,10 @@ app P (CR-4):
 | V       | F or V  | read only                           | 200                       | 402 (C is view only)   | shown                            |
 | V       | L or A  | hidden                              | not called                | not offered            | hidden                           |
 | L or A  | any     | C shows its locked screen (3.2)     | 402                       | 402                    | hidden                           |
+
+A forced bridge read with the provider off answers 402, as every plan refusal does (CM-3). T-20's refusal order says 404
+for a capability that is off ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) line 637, step 4); it will be aligned
+there.
 
 Today, against that table:
 
@@ -285,36 +294,66 @@ Today, against that table:
 
 ### 3.4 Portal surfaces, by configuration
 
-| Surface                  | Expected                                                                                    | Today                                                                                                                                                                                                                                                                        | Gap             |
-| ------------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Launcher tiles           | One tile per app at F or V that the user may open (org role and app role); none for L and A | Tiles filtered by "not locked" and by the warehouse-only role (`apps/portal/src/app/(app)/page.tsx:241-251`; `apps/portal/src/server/entitlements.ts:76-95`). App role `none` is not checked                                                                                 | M-4             |
-| Tile badge               | Trial, Active, Payment due, View only, Included, from the plan state                        | `planBadgeFor` (`packages/billing/src/plan-state.ts:1023-1032`); under allow-all every tile shows Included (`apps/portal/src/server/entitlements.ts:70-73`)                                                                                                                  | AF-01, AF-06    |
-| "Add more" apps          | Lists apps not in the plan; never shown to warehouse-only users                             | `apps/portal/src/app/(app)/page.tsx:264`                                                                                                                                                                                                                                     | None            |
-| C-00 Portal only         | No tiles; the empty state points to the plan                                                | `NoAppsOnPlan` (`apps/portal/src/app/(app)/page.tsx:114`, `:270`)                                                                                                                                                                                                            | None            |
-| App switcher (every app) | Same list as the tiles; V opens                                                             | `canOpenApp` (`packages/ui/src/app-switcher/model.ts:123-133`), view only opens (`packages/ui/src/app-switcher/app-switcher.test.ts:60`). Whether every app passes plan badges to it **(unverified)**                                                                        | M-4 applies too |
-| Global search            | One source per app at F or V; none for L and A; none when the user's app role is `none`     | Sources come from entitled modules (`apps/portal/src/app/api/search/route.ts:137`; `apps/portal/src/server/search/run.ts:69-92`); Crew, Ledger and Pulse return nothing for role `none` (`apps/portal/src/server/search/sources/crew.ts:33`; `ledger.ts:126`; `pulse.ts:43`) | AF-10           |
-| Search hints             | Same rule as search                                                                         | Reads `pulse.clients` with only a table probe, no entitlement or role check (`apps/portal/src/server/search-hints.ts:23-45`)                                                                                                                                                 | M-6             |
-| Ask                      | Pulse and Ledger answers only when that app is at F or V and the user may see money         | `hasPulse` and `hasLedger` from entitled (`apps/portal/src/app/api/ask/route.ts:98-99`); "no access" answers (`apps/portal/src/server/ask/overhead.ts:106`, `:131`)                                                                                                          | None            |
-| Setup guide              | Steps for apps in the plan or granted by hand                                               | `chosenProducts` (`apps/portal/src/server/onboarding.ts:79-91`); WMS steps only for the platform org or a real WMS row                                                                                                                                                       | None            |
-| Billing-only role        | Billing page only                                                                           | Redirect to `/billing` (`apps/portal/src/app/(app)/page.tsx:172`)                                                                                                                                                                                                            | None            |
+| Surface                  | Expected                                                                                                                                  | Today                                                                                                                                                                                                                                                                                                                                         | Gap             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Launcher tiles           | One tile per app at F or V that the user may open (org role and app role); none for L and A; live numbers only for users who may see them | Tiles filtered by "not locked" and by the warehouse-only role (`apps/portal/src/app/(app)/page.tsx:241-251`; `apps/portal/src/server/entitlements.ts:76-95`). App role `none` is not checked, and the Crew and Projects tiles show org-wide live counts whatever the user's app role (`apps/portal/src/app/(app)/page.tsx:70-73`, `:228-235`) | M-4             |
+| Tile badge               | Trial, Active, Payment due, View only, Included, from the plan state                                                                      | `planBadgeFor` (`packages/billing/src/plan-state.ts:1023-1032`); under allow-all every tile shows Included (`apps/portal/src/server/entitlements.ts:70-73`)                                                                                                                                                                                   | AF-01, AF-06    |
+| "Add more" apps          | Lists apps not in the plan; never shown to warehouse-only users                                                                           | `apps/portal/src/app/(app)/page.tsx:264`                                                                                                                                                                                                                                                                                                      | None            |
+| C-00 Portal only         | No tiles; the empty state points to the plan                                                                                              | `NoAppsOnPlan` (`apps/portal/src/app/(app)/page.tsx:114`, `:270`)                                                                                                                                                                                                                                                                             | None            |
+| App switcher (every app) | Same list as the tiles; V opens                                                                                                           | `canOpenApp` (`packages/ui/src/app-switcher/model.ts:123-133`), view only opens (`packages/ui/src/app-switcher/app-switcher.test.ts:60`). Whether every app passes plan badges to it **(unverified)**                                                                                                                                         | M-4 applies too |
+| Global search            | One source per app at F or V; none for L and A; none when the user's app role is `none`                                                   | Sources come from entitled modules (`apps/portal/src/app/api/search/route.ts:137`; `apps/portal/src/server/search/run.ts:69-92`); Crew, Ledger and Pulse return nothing for role `none` (`apps/portal/src/server/search/sources/crew.ts:33`; `ledger.ts:126`; `pulse.ts:43`)                                                                  | AF-10           |
+| Search hints             | Same rule as search                                                                                                                       | Reads `pulse.clients` with only a table probe, and `core.customers`, with no entitlement, role or scope check (`apps/portal/src/server/search-hints.ts:23-45`, `:34`). Scoped to the org                                                                                                                                                      | M-6             |
+| Ask                      | Pulse and Ledger answers only when that app is at F or V and the user may see money                                                       | `hasPulse` and `hasLedger` from entitled (`apps/portal/src/app/api/ask/route.ts:98-99`); "no access" answers (`apps/portal/src/server/ask/overhead.ts:106`, `:131`)                                                                                                                                                                           | None            |
+| Setup guide              | Steps for apps in the plan or granted by hand                                                                                             | `chosenProducts` (`apps/portal/src/server/onboarding.ts:79-91`); WMS steps only for the platform org or a real WMS row                                                                                                                                                                                                                        | None            |
+| Billing-only role        | Billing page only                                                                                                                         | Redirect to `/billing` (`apps/portal/src/app/(app)/page.tsx:172`)                                                                                                                                                                                                                                                                             | None            |
 
 ### 3.5 Mismatches found here
 
-Not yet recorded as AF findings. T-07 turns each into a failing test with the fix id once the fix list has one.
+Not yet recorded as AF findings. M-1, M-2, M-3 and M-5 are the same as T-18 SL items and are counted there; only M-4
+and M-6 are new here. T-07 turns each into a failing test with the fix id once the fix list has one.
 
-| Id  | Sev    | Mismatch                                                                                                                                                                                                                                                             | Where                                                                                                                                                                                                          | Req             |
-| --- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| M-1 | medium | The Crew cron runs the attendance rollover, certificate notices and connected-apps sync for every org with sites, with no Crew access check. An org that dropped Crew keeps getting writes and mail. The plan-gate comment says background work stops without access | `apps/crew/src/server/domain/cron.ts:32-89`; compare `apps/crew/src/server/plan-gate.ts:2-4` and `docs/billing/CONTRACTS.md:2505`                                                                              | MOD-06, LIFE-03 |
-| M-2 | medium | The Projects heartbeat runs the program sweep (schedule generation, due charges, reminders) for every org with live programs, with no Projects access check, while the event drain and automation sweep beside it check for full access                              | `apps/projects/src/app/api/v1/integrations/events/route.ts:84-89`; `apps/projects/src/server/domain/programs/sweep.ts:63-67`; compare `events.ts:94-95`, `automation-sweep.ts:293-294`                         | MOD-06, LIFE-03 |
-| M-3 | medium | The Crew kiosk refuses only when Crew is locked, so a view-only org keeps writing punches. The spec refuses every write in view only, and the contract says kiosk links treat view only as locked                                                                    | `apps/crew/src/server/domain/kiosk-public.ts:104`; `docs/billing/SPEC.md:787-796`; `docs/billing/CONTRACTS.md:2267`, `:2505`                                                                                   | LIFE-03, CFG-08 |
-| M-4 | medium | The Portal launcher shows a tile for an app where the user's app role is `none`. The app then shows its no-access screen. CFG-01 asks for only entitled and authorized apps, and Portal search already hides those sources                                           | `apps/portal/src/app/(app)/page.tsx:241-251`; compare `apps/pulse/src/app/(app)/layout.tsx:33-38` and `apps/pulse/src/lib/permissions.ts:146-154` (a member gets the workspace default, `none` unless changed) | CFG-01, AZ-20   |
-| M-5 | low    | Two more public writers refuse only when locked: the Crew agency link lets an agency submit rows, and the Ledger estimate link records a customer's accept or decline                                                                                                | `apps/crew/src/server/domain/agency-public.ts:82`, `:180`; `apps/ledger/src/server/domain/estimate-links.ts:69`, `:177-197`                                                                                    | LIFE-03         |
-| M-6 | low    | Portal search hints read `pulse.clients` names for any signed-in member, whatever the Pulse state and the user's Pulse role                                                                                                                                          | `apps/portal/src/server/search-hints.ts:23-45`                                                                                                                                                                 | CFG-07, AZ-20   |
+| Id  | Sev    | Mismatch                                                                                                                                                                                                                                                                                                                                                                                          | Where                                                                                                                                                                                                                                                                                                                                                                            | Req              |
+| --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| M-1 | medium | Same as SL-2. The Crew cron runs the attendance rollover, certificate notices and connected-apps sync for every org with sites, with no Crew access check. An org that dropped Crew keeps getting writes and mail                                                                                                                                                                                 | `apps/crew/src/server/domain/cron.ts:32-89`; compare `apps/crew/src/server/plan-gate.ts:2-4`                                                                                                                                                                                                                                                                                     | MOD-06, LIFE-03  |
+| M-2 | medium | Same as SL-1. The program sweep (schedule generation, due charges, reminders) has no Projects access check. The heartbeat runs it for every org with live programs, and program pages and the programs GET start it after the response, so a read starts writes. The heartbeat's notification mail has no plan check either. The event drain and automation sweep beside it check for full access | `apps/projects/src/app/api/v1/integrations/events/route.ts:84-89`; `apps/projects/src/server/domain/programs/sweep.ts:63-67`, `:360`; `apps/projects/src/app/(app)/programs/[key]/layout.tsx:67`; `apps/projects/src/app/api/v1/programs/route.ts:8`; `apps/projects/src/server/domain/notification-emails.ts:122-160`; compare `events.ts:94-95`, `automation-sweep.ts:293-294` | MOD-06, LIFE-03  |
+| M-3 | medium | Same as SL-4 (kiosk half). The Crew kiosk refuses only when Crew is locked, so a view-only org keeps writing punches. The spec refuses every write in view only, and the Crew plan gate says the same                                                                                                                                                                                             | `apps/crew/src/server/domain/kiosk-public.ts:104`; `docs/billing/SPEC.md:787-796` (section 9.4); `apps/crew/src/server/plan-gate.ts:2-4`                                                                                                                                                                                                                                         | LIFE-03, CFG-08  |
+| M-4 | medium | The Portal launcher shows a tile for an app where the user's app role is `none`; the app then shows its no-access screen. The Crew and Projects tiles also show org-wide live counts to those users. CFG-01 asks for only entitled and authorized apps, and Portal search already hides those sources                                                                                             | `apps/portal/src/app/(app)/page.tsx:241-251`, `:70-73`, `:228-235`; compare `apps/pulse/src/app/(app)/layout.tsx:33-38` and `apps/pulse/src/lib/permissions.ts:146-154` (a member gets the workspace default, `none` unless changed)                                                                                                                                             | CFG-01, AZ-20    |
+| M-5 | low    | Same as SL-4 (agency half). The Crew agency link refuses only when locked, so an agency can submit rows while Crew is view only. The Ledger estimate answer, which also refuses only when locked, is not a mismatch: LC-7 records a customer's own answer in view only                                                                                                                            | `apps/crew/src/server/domain/agency-public.ts:82`, `:180`; compare `apps/ledger/src/server/domain/estimate-links.ts:69`                                                                                                                                                                                                                                                          | LIFE-02, LIFE-03 |
+| M-6 | low    | Portal search hints read `pulse.clients` and `core.customers` names for any signed-in member of the org, whatever the Pulse state, the user's app roles and the user's scope. The names stay within the org                                                                                                                                                                                       | `apps/portal/src/server/search-hints.ts:23-45`, `:34`                                                                                                                                                                                                                                                                                                                            | CFG-07, AZ-20    |
 
 Already recorded, and checked by the matrix as known failures: AF-01 and AF-06 (allow-all), AF-10 (search re-implements
 authorization), AF-14 (module list redefined by five runners), AF-18 (view-only sibling hides integrations), AF-20
 (no view-only guard in Crew and Ledger), AF-21 (no e2e step in CI), AF-23 (CRM crons), AF-26 (WMS scope fallback), G-2
 (CRM WMS peek).
+
+### 3.6 Responses T-07 changes
+
+CM-3 sets 402 for every plan refusal. Three places answer 403 for a plan refusal today; WMS `PLAN_SEAT_LIMIT` and
+Crew `plan.people_limit` are already 402 (`apps/wms/src/server/api/errors.ts:52`; `apps/crew/src/server/errors.ts:13`).
+T-07 changes these, each pinned by an API-layer test:
+
+| Id  | Today                                                                                                                                                                                                       | Target                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| X-1 | CRM public form submit throws `ForbiddenError` with reason `plan` below full, which is 403 (`apps/crm/src/server/services/board-views-forms.ts:185-186`; `apps/crm/src/server/http/errors.ts:12`, `:82-85`) | At L or A: 402. At V: the submission is recorded (LC-7) |
+| X-2 | Projects public form answer throws `FORBIDDEN` below full, which is 403 (`apps/projects/src/server/domain/forms.ts:315-316`; `packages/auth/src/domain-errors.ts:14`)                                       | At L or A: 402. At V: the answer is recorded (LC-7)     |
+| X-3 | CRM seat limit throws `ForbiddenError` with code `SEAT_LIMIT_REACHED`, which is 403 (`apps/crm/src/server/services/seat-limit.ts:70-77`)                                                                    | 402, like WMS and Crew                                  |
+| X-4 | A bridge read with the provider off has no single answer; T-20 step 4 says 404 ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) line 637)                                                                | 402 (3.3); T-20 aligns its step 4                       |
+
+### 3.7 Requirement map
+
+| Req    | Checked by                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CFG-01 | 3.4 launcher, switcher and badges; N-2                                                                                                                                                                                                                                                                                                                                                         |
+| CFG-02 | 3.2 gate and direct URL; N-4, N-10 to N-12                                                                                                                                                                                                                                                                                                                                                     |
+| CFG-03 | 3.2 API read, write and token rows; N-3 to N-6                                                                                                                                                                                                                                                                                                                                                 |
+| CFG-04 | In every API configuration, each present app reads the org's core customers, items and vendors it uses, per the ownership matrix of [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) section 3, and a record made in one present app is reachable in the others that read it. Known failures: P-1 (AF-36, WMS does not list customers made in Ledger) and P-2 (AF-37, no product master without WMS) |
+| CFG-05 | K-1 standalone sets; K-5 "all but one" sets                                                                                                                                                                                                                                                                                                                                                    |
+| CFG-06 | 3.3 capability table over every pairwise row; G-2 as N-14                                                                                                                                                                                                                                                                                                                                      |
+| CFG-07 | 3.4 search and hints; S-6; N-15                                                                                                                                                                                                                                                                                                                                                                |
+| CFG-08 | The 6 V rows (removal) and 6 L rows; N-7 to N-9                                                                                                                                                                                                                                                                                                                                                |
+| CFG-09 | N-1 in every configuration; one data org per configuration (5.1)                                                                                                                                                                                                                                                                                                                               |
+| CFG-10 | Section 4: roles, S-1 to S-6, N-1 to N-15                                                                                                                                                                                                                                                                                                                                                      |
+| AZ-20  | N-13; M-4 and M-6                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## 4. Roles, scopes and negative cases
 
@@ -352,23 +391,23 @@ so Crew and Ledger roles need their seeds added to the CI setup first (T-07, sec
 Each runs in the CI set on C-63 and on the single-app set of the app under test, and in the release set on every
 Browser configuration.
 
-| Id   | Case                                                                                                         | Expected                                                   | Today and notes                                                                                                                                                                                     |
-| ---- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N-1  | Another org's record id on every app API (read, update, delete), and in link fields                          | 404; nothing written                                       | `NOT_FOUND` maps to 404 (`packages/auth/src/domain-errors.ts:12-23`). AF-33 (Projects customer link) is the known case, F-107                                                                       |
-| N-2  | A user whose app role is `none` opens the app, its API, the tile and search                                  | No-access screen; 403; no tile; no results                 | Screen and search correct (3.4); tile wrong (M-4)                                                                                                                                                   |
-| N-3  | A write in a view-only app, by UI and by API                                                                 | Control disabled; 402 `plan.read_only` or `PLAN_READ_ONLY` | Gates correct (3.2); UI guard missing in Crew and Ledger (AF-20)                                                                                                                                    |
-| N-4  | A direct URL and API call into a locked app, and into an absent app                                          | Locked screen; 402                                         | Correct (3.2)                                                                                                                                                                                       |
-| N-5  | A platform API token for an app the org lacks; a read token used to write; a token of a viewer used to write | 402; 403; 403                                              | Plan part correct (3.2). Scope and role parts **(unverified per app)**. A token never exceeds its creator's role (AF-25 owner decision)                                                             |
-| N-6  | A WMS API user calls a route outside its rights; a platform token is sent to WMS                             | 403; 401                                                   | WMS has its own API users (`apps/wms/src/server/db/seed/access.ts:280`), no platform tokens (`api-tokens.ts:11-12`). **(unverified 401)**                                                           |
-| N-7  | Kiosk and public links with the app at V and at L                                                            | V: reads only; L: refused                                  | Pulse correct; Crew kiosk and agency, Ledger estimate answer write at V (M-3, M-5)                                                                                                                  |
-| N-8  | Every cron run for an org at V, at L and at A                                                                | No write, no mail for that org                             | WMS, Pulse, Ledger correct; CRM (AF-23), Crew (M-1), Projects programs (M-2) wrong                                                                                                                  |
-| N-9  | Remove an app while a user is signed in, then act                                                            | Refused on the next request                                | The cache re-reads after a billing stamp change (`packages/entitlements/src/read.ts:11`; trigger in `packages/db/drizzle/0010_core_billing_round3.sql:71`)                                          |
-| N-10 | Warehouse-only user opens Projects, Pulse, CRM or Ledger by URL                                              | No access                                                  | Portal hides them (`apps/portal/src/app/(app)/page.tsx:175-176`). The pm-bridge role parser ignores `warehouse` (`packages/pm-bridge/src/permissions.ts:18-27`); each app's result **(unverified)** |
-| N-11 | Billing-only user opens any app                                                                              | No access                                                  | Portal redirects (`page.tsx:172`); apps **(unverified)**                                                                                                                                            |
-| N-12 | Deactivated member signs in to any app                                                                       | No access                                                  | Role parses to none (`packages/pm-bridge/src/permissions.ts:19`); each app **(unverified)**                                                                                                         |
-| N-13 | No entitlement row, an unknown module, an unknown role string (AZ-20)                                        | Locked; locked; no access                                  | No row is locked (`packages/entitlements/src/read.ts:187-205`); the module list guard at `modules.ts:15-17`                                                                                         |
-| N-14 | CRM account card with WMS at L (G-2)                                                                         | No WMS counts                                              | Counts shown (`apps/crm/src/server/services/wms-link.ts:55-57`)                                                                                                                                     |
-| N-15 | Portal search hints with Pulse at L, and with Pulse role `none`                                              | No Pulse names                                             | Names shown (M-6)                                                                                                                                                                                   |
+| Id   | Case                                                                                                         | Expected                                                                                                                                   | Today and notes                                                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N-1  | Another org's record id on every app API (read, update, delete), and in link fields                          | 404; nothing written                                                                                                                       | `NOT_FOUND` maps to 404 (`packages/auth/src/domain-errors.ts:12-23`). AF-33 (Projects customer link) is the known case, F-107                                                                       |
+| N-2  | A user whose app role is `none` opens the app, its API, the tile and search                                  | No-access screen; 403; no tile; no results                                                                                                 | Screen and search correct (3.4); tile wrong (M-4)                                                                                                                                                   |
+| N-3  | A write in a view-only app, by UI and by API                                                                 | Control disabled; 402 `plan.read_only` or `PLAN_READ_ONLY`                                                                                 | Gates correct (3.2); UI guard missing in Crew and Ledger (AF-20)                                                                                                                                    |
+| N-4  | A direct URL and API call into a locked app, and into an absent app                                          | Locked screen; 402                                                                                                                         | Correct (3.2)                                                                                                                                                                                       |
+| N-5  | A platform API token for an app the org lacks; a read token used to write; a token of a viewer used to write | 402; 403; 403                                                                                                                              | Plan part correct (3.2). Scope and role parts **(unverified per app)**. A token never exceeds its creator's role (AF-25 owner decision)                                                             |
+| N-6  | A WMS API user calls a route outside its rights; a platform token is sent to WMS                             | 403; 401                                                                                                                                   | WMS has its own API users (`apps/wms/src/server/db/seed/access.ts:280`), no platform tokens (`api-tokens.ts:11-12`). **(unverified 401)**                                                           |
+| N-7  | Kiosk and public links with the app at V and at L                                                            | V: read links work and a customer's own answer (estimate, form) is recorded; kiosks, devices and agency links refused. L: all refused, 402 | Pulse devices correct; Ledger estimate answer correct; Crew kiosk and agency write at V (M-3, M-5, same as SL-4); CRM and Projects forms refuse at V with 403 (X-1, X-2)                            |
+| N-8  | Every cron run for an org at V, at L and at A, with a fixed `now`                                            | No write and no mail for that org, except housekeeping of the app's own logs (LC-2)                                                        | WMS, Pulse, Ledger correct; CRM (AF-23), Crew (M-1, same as SL-2), Projects programs and notification mail (M-2, same as SL-1) wrong                                                                |
+| N-9  | Remove an app while a user is signed in, then act                                                            | Refused on the next request                                                                                                                | The cache re-reads after a billing stamp change (`packages/entitlements/src/read.ts:11`; trigger in `packages/db/drizzle/0010_core_billing_round3.sql:71`)                                          |
+| N-10 | Warehouse-only user opens Projects, Pulse, CRM or Ledger by URL                                              | No access                                                                                                                                  | Portal hides them (`apps/portal/src/app/(app)/page.tsx:175-176`). The pm-bridge role parser ignores `warehouse` (`packages/pm-bridge/src/permissions.ts:18-27`); each app's result **(unverified)** |
+| N-11 | Billing-only user opens any app                                                                              | No access                                                                                                                                  | Portal redirects (`page.tsx:172`); apps **(unverified)**                                                                                                                                            |
+| N-12 | Deactivated member signs in to any app                                                                       | No access                                                                                                                                  | Role parses to none (`packages/pm-bridge/src/permissions.ts:19`); each app **(unverified)**                                                                                                         |
+| N-13 | No entitlement row, an unknown module, an unknown role string (AZ-20)                                        | Locked; locked; no access                                                                                                                  | No row is locked (`packages/entitlements/src/read.ts:187-205`); an unknown module fails `isModule` (`packages/entitlements/src/modules.ts:19-21`)                                                   |
+| N-14 | CRM account card with WMS at L (G-2)                                                                         | No WMS counts                                                                                                                              | Counts shown (`apps/crm/src/server/services/wms-link.ts:55-57`)                                                                                                                                     |
+| N-15 | Portal search hints with Pulse at L, with Pulse role `none`, and for a scoped user                           | No Pulse names; no customer names outside the user's rights and scope                                                                      | Names shown (M-6)                                                                                                                                                                                   |
 
 ## 5. How T-07 implements it
 
@@ -378,15 +417,23 @@ Browser configuration.
   whenever `NODE_ENV` is not production (for example `apps/projects/src/server/entitlements.ts:21-25`; AF-06, fix F-108
   in review), and the package reads the flag in `packages/entitlements/src/dev.ts:20`. A test run under allow-all proves
   nothing (CM-5).
-- **Orgs.** One "full data" org with records in all six apps (the seeded demo org) is used for every L state, so a locked
-  app has data that could leak. Fresh orgs are made per configuration for A states, with data seeded only for the apps
-  at F, V or L. The Ledger e2e support already creates orgs and grants (`apps/ledger/e2e/support/db.ts:94-118`).
+- **Vitest.** The unit and API layers run under `NODE_ENV=test`, where allow-all is on. Every matrix test calls
+  `vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0')` and clears the cache before it runs, as
+  `apps/crm/src/server/api-entitlements.test.ts:126-128` does. Cron tests pass a fixed `now` (for example
+  `runTick(now)` at `apps/crew/src/server/domain/cron.ts:32`).
+- **Orgs.** One data org per configuration, made by the harness, with records seeded for every app at F, V or L and
+  none for an app at A. A pairwise row mixes L and A in one org, and each shard owns its orgs (5.3), so no shared demo
+  org is used for L states. A second org with data in all six apps is the target of the cross-org cases (N-1). The
+  Ledger e2e support already creates orgs and grants (`apps/ledger/e2e/support/db.ts:94-118`).
 - **Setting each state** (CM-4):
   - F: `grantModule`, an `active` row (`packages/entitlements/src/grant.ts:30-38`); the CLI does the same with source
     `manual` (`packages/entitlements/scripts/grant.ts:6-8`).
-  - V: `setEntitlement` with a `trialing` row of source `trial` and a period end in the past, which the access rule reads
-    as `read_only` (`packages/entitlements/src/write.ts:31`; `read.ts:187-205`). There is no CLI for it today.
-  - L: `revokeModule`, a `canceled` manual row, which reads as `locked` (`packages/entitlements/src/grant.ts:41-48`).
+  - V: `setEntitlement` (`packages/entitlements/src/write.ts:31`) with the row a removal writes: `canceled`, source
+    `stripe`, the period ending now (`packages/billing/src/server/sync.ts:415-424`). An ended trial (`trialing`, source
+    `trial`, period end in the past) also reads as `read_only` (`read.ts:187-205`) and covers the trial path. There is no
+    CLI for either today.
+  - L: `revokeModule`, a `canceled` manual row, which reads as `locked` (`packages/entitlements/src/grant.ts:41-48`), on
+    an org with no subscription (SL-9).
   - A: no row and no data.
   - Then `clearEntitlementsCache` in process (`packages/entitlements/src/read.ts:97-100`). Running servers re-read
     through the billing stamp (N-9).
@@ -414,11 +461,11 @@ lands the test passes, the expected-failure entry fails the run, and the entry i
 
 Targets, not measured (CM-11):
 
-| Layer   | CI                                     | Release                              |
-| ------- | -------------------------------------- | ------------------------------------ |
-| Unit    | Under 30 seconds                       | Same                                 |
-| API     | Under 10 minutes for 30 configurations | Under 30 minutes for 98              |
-| Browser | Under 15 minutes for 8, after build    | Under 45 minutes for 19, after build |
+| Layer   | CI                                                  | Release                              |
+| ------- | --------------------------------------------------- | ------------------------------------ |
+| Unit    | Under 30 seconds                                    | Same                                 |
+| API     | Under 15 minutes for 64 configurations, in 4 shards | Under 30 minutes for 98, in 4 shards |
+| Browser | Under 15 minutes for 8, after build                 | Under 45 minutes for 19, after build |
 
 The per-app CI jobs have timeouts of 20 to 40 minutes today (`.github/workflows/ci.yml:39-47`). The matrix runs as its
 own job so one app's job does not grow past its timeout. Configurations run in parallel shards, one org per
@@ -450,10 +497,14 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
 
 **CM-2: the CI set and the release set.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 
-- Options: (a) everything on every PR; (b) anchors only, the full set by hand before a release; (c) CI runs 729 unit
-  vectors, 30 API configurations and 8 Browser configurations; release runs 729, 98 and 19.
-- **Recommended: (c).** It matches the brief's split of light tests on all 64 and expensive workflows on standalone,
-  key pairs and the full suite ([`BRIEF.md`](BRIEF.md) section 13), and keeps PR runs inside the budget in 5.3.
+- Options: (a) everything on every PR; (b) anchors and pairwise rows only in CI, the rest before a release; (c) CI runs
+  the 729 unit vectors, all 64 app sets at the API layer and the 8 Browser anchors; release adds the 22 pairwise rows,
+  the 12 V and L rows and 11 more Browser configurations (729, 98 and 19).
+- **Recommended: (c),** set by the coordinator. TARGET.md asks for a permanent CI gate for each of the 64
+  configurations ([`TARGET.md`](TARGET.md) line 313) and T-07 is that gate ([`ROADMAP.md`](ROADMAP.md) line 65), so
+  every set runs on every PR. It keeps the brief's split of light tests on all 64 and expensive workflows on chosen
+  sets ([`BRIEF.md`](BRIEF.md) section 13), inside the budget in 5.3. View only and locked are covered in CI by the
+  unit layer and at the API layer in the release run.
 
 **CM-3: status codes for refusals.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 
@@ -462,6 +513,7 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
 - **Recommended: (b).** It is what the shared error map does today (`packages/auth/src/domain-errors.ts:12-23`), the
   three causes need different messages, and 404 does not reveal that another org's record exists. The locked page may
   stay an in-place frame or a redirect per app; the matrix accepts both and checks that nothing of the app renders.
+  Three answers change from 403 to 402 (X-1 to X-3 in 3.6), and a forced bridge read answers 402 (X-4).
 
 **CM-4: how a test puts an app in view only.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 
@@ -472,8 +524,10 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
 
 **CM-5: which gate the matrix runs against.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 
-- Options: (a) dev servers as they are; (b) production builds with allow-all off.
-- **Recommended: (b).** Under (a) every app is open (AF-06), so the matrix would pass while proving nothing. Turning
+- Options: (a) dev servers and Vitest as they are; (b) production builds with allow-all off, and Vitest with
+  `ENTITLEMENTS_DEV_ALLOW_ALL` stubbed to `0` in every matrix test.
+- **Recommended: (b).** Under (a) every app is open (AF-06, and `NODE_ENV=test` turns allow-all on), so the matrix
+  would pass while proving nothing. Turning
   the gate on in production stays the owner's call (OA-05); the matrix only needs it off in the test environment.
 
 **CM-6: the oracle, and known failures.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
@@ -501,11 +555,13 @@ Each is Decided 2026-12-10 under autonomous execution, pending owner review (OR-
 **CM-9: background and public writers in view only.** Decided 2026-12-10 under autonomous execution, pending owner
 review (OR-?).
 
-- Options: (a) view only lets background and public writers continue; (b) view only stops every write, from crons,
-  kiosks and public links; reading a document already sent still works.
-- **Recommended: (b).** It is the billing spec and contract (`docs/billing/SPEC.md:787-796`;
-  `docs/billing/CONTRACTS.md:2267`) and what Pulse does. A Ledger customer opening a sent invoice keeps working; an
-  estimate answer shows a message to contact the company. This covers M-1, M-2, M-3 and M-5.
+- Options: (a) view only lets background and public writers continue; (b) view only stops every write, public answers
+  included; (c) the matrix tests T-18's rules: jobs that write, mail or call out stop below full and housekeeping of
+  an app's own logs runs at any level (LC-2); public read links stay on and a customer's own answer (estimate accept or
+  decline, form submission) is recorded in view only, while kiosks, devices and agency links stop (LC-7).
+- **Recommended: (c).** LC-7 stands, as the coordinator decided: the answer is the customer's act, not the org's, and
+  stopping it breaks documents already sent. The matrix checks M-1, M-2, M-3 and M-5 against it, and X-1 and X-2 move
+  the CRM and Projects forms to it.
 
 **CM-10: where results are recorded.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-?).
 
@@ -524,7 +580,6 @@ review (OR-?).
 - Per-endpoint scope checks for S-1, S-3 and S-4; the threshold at which Pulse hides money.
 - What a warehouse-only, billing-only or deactivated user sees when opening each app by URL (N-10 to N-12).
 - Token scope and role refusals per app (N-5) and the WMS answer to a platform token (N-6).
-- Whether Projects' notification mail in the heartbeat checks Projects access.
 - Which seeded Projects users to use for project roles.
 - The runtime figures in 5.3 are targets; nothing has been timed.
 - T-16 citations reused here were spot-checked (`detect.ts`, `sibling.ts`, `wms-link.ts`, `wms-activity.ts:417`,
