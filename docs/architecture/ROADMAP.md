@@ -84,5 +84,21 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
 registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
 decisions are ADR-011 (proposed) and OR-08 to OR-13, provisional and awaiting the owner, so B-07 stays open until
-the owner confirms them. Phase A continues with T-16, T-17
-and T-21, which build on it.
+the owner confirms them.
+
+The rest of Phase A is written, fact-checked and in review: T-16 ([#228](https://github.com/KitStak/kitstak-platform/pull/228),
+[`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), OR-14 to OR-22), T-17
+([#229](https://github.com/KitStak/kitstak-platform/pull/229), [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md), OR-23
+to OR-31), T-18 ([#231](https://github.com/KitStak/kitstak-platform/pull/231),
+[`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md), OR-40 to OR-48, OA-09 to OA-14), T-19
+([#232](https://github.com/KitStak/kitstak-platform/pull/232), [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md),
+OR-49 to OR-59), T-20 ([#233](https://github.com/KitStak/kitstak-platform/pull/233),
+[`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md), OR-60 to OR-71) and T-21
+([#227](https://github.com/KitStak/kitstak-platform/pull/227), [`READINESS.md`](READINESS.md), OR-32 to OR-39, OA-15 to
+OA-18). Their gaps are AF-46 to AF-90. That completes the sixteen deliverables (PROC-06) once they merge.
+
+Next: the owner reviews OR-14 to OR-71 and answers OA-06 to OA-18; the four fixes the documents raised land first:
+F-118 (preview secrets, AF-78, [#230](https://github.com/KitStak/kitstak-platform/pull/230)), F-119 (WMS bill changes
+reach Ledger, AF-54), F-120 (customers cannot delete an org, AF-67, [#234](https://github.com/KitStak/kitstak-platform/pull/234)) and F-121 (WMS Owner user type and Pulse role,
+AF-51), all in progress. Then Phase 2 starts from the designs: T-05 (CR-4 and LC-2), T-07 with T-19's matrix, T-08 from
+T-20, T-09 from T-16 and T-23 from T-17.

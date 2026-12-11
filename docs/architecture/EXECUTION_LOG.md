@@ -9,11 +9,62 @@ exact state and the next step here before it ends, so the next session can resum
   on Windows, AF-28, AF-30) are in review as PRs #208 to #213; the T-01, T-02 and T-04 fixes follow below.
 - **Next task:** the PRs below are open (owner: "Yes then continue"). `/security-review` on #212 and #213 found no
   issue (one robustness fix pushed to #212). T-01 slice 1 (AF-06) is open as F-108,
-  [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. T-01 slice 2 (AF-23) is open as F-109, [#217](https://github.com/KitStak/kitstak-platform/pull/217), `/security-review` clean. T-02 in progress: AF-24 is F-111 ([#218](https://github.com/KitStak/kitstak-platform/pull/218), `/security-review` clean); AF-25's role limit was dropped by the owner (tokens never exceed their creator's role) and its manager bug is F-112 ([#219](https://github.com/KitStak/kitstak-platform/pull/219)); AF-07 is F-110 ([#221](https://github.com/KitStak/kitstak-platform/pull/221); owner chose to give Supervisor the 5 Warehouse Clerk permissions and keep its role management; the first `/security-review` found a restriction bypass, fixed, the second was clean); AF-27 is F-113 ([#220](https://github.com/KitStak/kitstak-platform/pull/220)). New finding AF-35 (WMS `sql.raw` with session warehouse ids). AF-26 is F-114 ([#222](https://github.com/KitStak/kitstak-platform/pull/222); security review clean; a read-only pre-deploy check lists users who would lose access). Every T-02 finding now has a fix in review or an owner decision. T-04: AF-04 is F-115 ([#223](https://github.com/KitStak/kitstak-platform/pull/223)); AF-05 is by design per the Crew spec, and the owner chose a workspace setting (ADR-010), now F-116 ([#225](https://github.com/KitStak/kitstak-platform/pull/225)). T-24 (AF-32) is F-117 ([#224](https://github.com/KitStak/kitstak-platform/pull/224)). Phase A has started: the T-15 entity registry is drafted and under independent review. Next: T-15 with the B-07 decisions, then T-16 to T-21.
+  [#216](https://github.com/KitStak/kitstak-platform/pull/216), with `/security-review` clean. T-01 slice 2 (AF-23) is open as F-109, [#217](https://github.com/KitStak/kitstak-platform/pull/217), `/security-review` clean. T-02 in progress: AF-24 is F-111 ([#218](https://github.com/KitStak/kitstak-platform/pull/218), `/security-review` clean); AF-25's role limit was dropped by the owner (tokens never exceed their creator's role) and its manager bug is F-112 ([#219](https://github.com/KitStak/kitstak-platform/pull/219)); AF-07 is F-110 ([#221](https://github.com/KitStak/kitstak-platform/pull/221); owner chose to give Supervisor the 5 Warehouse Clerk permissions and keep its role management; the first `/security-review` found a restriction bypass, fixed, the second was clean); AF-27 is F-113 ([#220](https://github.com/KitStak/kitstak-platform/pull/220)). New finding AF-35 (WMS `sql.raw` with session warehouse ids). AF-26 is F-114 ([#222](https://github.com/KitStak/kitstak-platform/pull/222); security review clean; a read-only pre-deploy check lists users who would lose access). Every T-02 finding now has a fix in review or an owner decision. T-04: AF-04 is F-115 ([#223](https://github.com/KitStak/kitstak-platform/pull/223)); AF-05 is by design per the Crew spec, and the owner chose a workspace setting (ADR-010), now F-116 ([#225](https://github.com/KitStak/kitstak-platform/pull/225)). T-24 (AF-32) is F-117 ([#224](https://github.com/KitStak/kitstak-platform/pull/224)). Phase A is written: T-15 and T-16 to T-21 are in review (#227 to #229, #231 to #233), with OR-08 to OR-71 waiting for owner review. F-118 ([#230](https://github.com/KitStak/kitstak-platform/pull/230)) and F-120 ([#234](https://github.com/KitStak/kitstak-platform/pull/234)) are open; F-119 and F-121 are in progress. Next: the owner review of the OR and OA lists, then Phase 2 from the designs (see [`ROADMAP.md`](ROADMAP.md), Next).
 - **Open blockers:** B-02 to B-06 in [`BLOCKERS.md`](BLOCKERS.md). B-07 is decided provisionally by T-15 and awaits the
   owner (ADR-011 proposed, OR-08 to OR-13); B-05 keeps only the deal to WMS order question.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-10: Phase A, T-16 to T-21
+
+- **Branches:** one per document, each stacked on `mike/t15-entity-registry` (T-18, T-19 and T-20 also carry the first
+  T-16 commit): `mike/t16-capability-registry`, `mike/t17-integration-matrix`, `mike/t18-subscription-lifecycle`,
+  `mike/t19-configuration-matrix`, `mike/t20-permission-registry`, `mike/t21-debt-and-readiness`. This bookkeeping is
+  on `mike/phase-a-bookkeeping`.
+- **Done:**
+  - T-16 [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), [#228](https://github.com/KitStak/kitstak-platform/pull/228):
+    the dependency graph of today with its edge table, the target dependency rules R-1 to R-8, one manifest per app
+    and the capability registry. Decisions CR-1 to CR-9 (OR-14 to OR-22); gaps G-1 to G-8. After review, a capability
+    may require any one of several apps (`portal.ask`).
+  - T-17 [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md), [#229](https://github.com/KitStak/kitstak-platform/pull/229):
+    38 cross-app flows, the events of today and the ones the brief requires, one naming rule and contract format, and
+    reliability per mechanism. Decisions D1 to D9 (OR-23 to OR-31); gaps G-1 to G-9, G-1 high. After review, CRM's
+    daily past due scan stays beside `invoice.paid.v1`.
+  - T-18 [`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md), [#231](https://github.com/KitStak/kitstak-platform/pull/231):
+    the plan and access state machine, the effects of each transition, and the standalone workflow matrix per fallback,
+    capability and flow. Decisions LC-1 to LC-9 (OR-40 to OR-48; LC-9 by the coordinator, owner delegated); owner
+    actions OA-09 to OA-14; gaps SL-1 to SL-10, SL-6 high. After review, public form submissions are recorded in view
+    only (LC-7).
+  - T-19 [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md), [#232](https://github.com/KitStak/kitstak-platform/pull/232):
+    the 64 configurations, the state space cut (729 unit vectors, 22 pairwise rows), the expected result per surface,
+    roles, scopes and negative cases, and how T-07 builds it. Decisions CM-1 to CM-11 (OR-49 to OR-59); mismatches M-1
+    to M-6, of which M-1, M-2, M-3 and M-5 repeat SL-2, SL-1 and SL-4.
+  - T-20 [`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md), [#233](https://github.com/KitStak/kitstak-platform/pull/233):
+    the seven permission models compared, every permission named `app.resource.action`, role templates, the policy
+    matrix and the role regression test plan. Decisions PR-1 to PR-12 (OR-60 to OR-71); gaps PG-1 to PG-5, PG-1 high.
+  - T-21 [`READINESS.md`](READINESS.md), [#227](https://github.com/KitStak/kitstak-platform/pull/227): the technical
+    debt register, the migration and reconciliation strategy per RC-03 step, and the production readiness scorecard
+    with go-live blockers GL-1 to GL-9. Decisions RD-1 to RD-8 (OR-32 to OR-39); proposed owner actions PA-1 to PA-6;
+    gaps NG-1 to NG-13. After review, the product backfill matches on customer as well as SKU.
+  - Each document was fact-checked, and the fixes were applied on its branch before the decisions were numbered.
+  - Bookkeeping: OR-14 to OR-71 and OA-09 to OA-18 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). PA-1 is folded into OA-08,
+    PA-2 into OA-06 and OA-07; PA-3 to PA-6 are OA-15 to OA-18 (PA-4 is the same choice as B-03). New findings AF-46 to
+    AF-90 in [`CURRENT_STATE.md`](CURRENT_STATE.md); T-16 G-1 and T-17 G-7 are one finding (AF-46), T-16 G-6 and T-20
+    PG-1 are one (AF-51), and the T-19 mismatches that repeat T-18 gaps are folded into AF-62, AF-63 and AF-65. Index
+    rows in [`README.md`](README.md). Compliance matrix: FB-01, FB-02, FB-05, FB-08 and FB-09 audited from T-18, PROC-06
+    at 16 of 16 written.
+- **Not done:** no code changed. ADR-012 to ADR-015 record the main choices of T-16, T-17, T-20 and T-18 as proposed; the other decisions have only their OR entries. The source documents
+  still call their gaps G-n, SL-n, M-n, PG-n and NG-n and their owner actions PA-n; each should name its AF and OA ids
+  when its PR is next updated. Each document's own section "Unverified" lists what is still open.
+
+## 2026-12-10: fixes raised by Phase A
+
+- **Started:** F-118, preview and development deployments stop receiving production secrets (AF-78, OA-06, OA-07),
+  [#230](https://github.com/KitStak/kitstak-platform/pull/230). F-119, WMS bill changes reach Ledger (AF-54, with AF-55),
+  in progress. F-120, customers cannot delete an organization (AF-67, LC-9), [#234](https://github.com/KitStak/kitstak-platform/pull/234). F-121, the WMS `Owner` user
+  type and the Pulse role taken from WMS (AF-51, PR-5, PR-9), in progress.
+- **Not done:** F-119 and F-121 have no PR yet; none is merged. F-118 still needs the owner's rotation and clean-up
+  (OA-06) and a preview database (OA-07) before previews work again.
 
 ## 2026-12-10: T-15 entity registry
 

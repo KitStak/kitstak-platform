@@ -160,3 +160,59 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   `time_entry.approved.v1` (Crew). T-21 plans one migration and reconciliation per RC-03 step. Until the owner
   confirms OR-08 and OR-09, DOM-03, DOM-04 and DOM-05 stand as the brief writes them and RC-01 and RC-02 stay
   recorded deviations; `TARGET.md` is amended only after that confirmation. Each choice can be changed on its own through its OR entry.
+
+## ADR-012: Capability registry and app manifests
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-14, OR-16, OR-17)
+- **Context:** T-16 ([`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md)) found that each app decides on its own which
+  sibling features to show, from module flags, table probes and hand-written app combinations, and that a view only
+  sibling hides integrations (AF-18). CAP-01 to CAP-05 ask for one registry, one manifest per app and one check.
+- **Decision:** The registry and the app manifests live in a new package `@kitstak/capabilities` at
+  `packages/platform/capabilities`, as typed data (CR-1). Capability ids are host app first and never equal a
+  permission id; one check, `can(ctx, { capability, permission })`, takes either or both (CR-3). A cross-app capability
+  resolves by mode: `read` is on, read only, when every required app is at least view only; `write` also needs full
+  access to the app it writes; a capability that closes a fallback needs full access on every provider (CR-4).
+- **Consequences:** One new workspace glob and CI matrix entry for `packages/platform/*`. T-05 implements CR-4 as the
+  registry's first consumer; T-09 builds the package and adds layers 2 to 6 behind the same check; T-19 and T-07 use the
+  registry as the oracle for the 64 configurations. Each choice can be changed on its own through its OR entry.
+
+## ADR-013: One Core event outbox
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-23, OR-25, OR-28)
+- **Context:** T-17 ([`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md)) found three consumer inboxes with different
+  delivery rules, emitters that swallow errors, and no failed-event recovery (AF-04, AF-57 to AF-60). EVT-01 to EVT-05
+  ask for versioned contracts, a transactional outbox, idempotent consumers and recovery.
+- **Decision:** One outbox in Core: the publisher writes `core.event_outbox` in its own transaction, with one
+  `core.event_deliveries` row per consumer app (D1). Delivery is at least once; consumers dedupe by event id and write
+  by natural key (D3). Publishing fails only on the outbox insert, which rolls the business change back; contracts are
+  checked in tests and at consume, never at publish (D6).
+- **Consequences:** A new core migration and an insert grant and row policy per app role (T-23). Today's inboxes stay
+  until each kind moves, one at a time (D8, OR-30). A missing grant fails the user's write until fixed, so per-role
+  tests come before each kind moves.
+
+## ADR-014: Central permissions
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-61, OR-62, OR-64)
+- **Context:** T-20 ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md)) mapped seven permission models with different
+  vocabularies, multi-role rules (AF-11) and one app's role raising another's (AF-51). AZ-08, AZ-09 and AZ-21 ask for one
+  registry and per-app roles.
+- **Decision:** A new package `@kitstak/permissions` holds the registry, role templates and the pure resolver; role
+  assignments and custom roles are rows in `core` (PR-2). Several roles combine as a union (PR-3). Another app's role
+  never raises access at run time; at most it suggests a role (PR-5).
+- **Consequences:** F-121 lands first. T-08 builds the package and moves one app per PR (OR-71). Only Portal changes
+  under the union rule. The WMS-derived Pulse roles above the org role mapping are listed for the owner to confirm,
+  not written as rows.
+
+## ADR-015: Subscription lifecycle: view only, then archive, never automatic deletion
+
+- **Date:** 2026-12-10 · **Status:** proposed, pending owner review (OR-44, OR-47, OR-48)
+- **Context:** T-18 ([`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md)) found no retention clock or removal
+  export (AF-68) and that an owner can hard-delete an org with no live subscription (AF-67). LIFE-02 to LIFE-06 ask that
+  removal stop new work, keep history, offer an export, follow a retention policy and never delete data because a
+  subscription ended.
+- **Decision:** A removed app is view only, never locked by a lifecycle step (LC-8). After the retention period it is
+  archived: read only to staff, restorable, exported on request, deleted only on a written request run by staff
+  (LC-5). Nothing is deleted automatically. Customers cannot hard-delete an org: F-120 refuses it now; the target
+  self-service close is a soft delete with a 30 day restore window before a staff purge (LC-9).
+- **Consequences:** Until the owner sets the retention period (OA-09), view only with no end stays. T-26 builds the
+  export, the archived state and the soft close on top of F-120.
