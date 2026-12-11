@@ -5,8 +5,12 @@ import { created } from '../_lib/route-helpers';
 
 const MULTIPART_OVERHEAD = 16 * 1024;
 
-/** Upload a profile photo or organization logo (multipart `file`, image only, 2 MB). */
-export const POST = withApi({ org: 'none' }, async (ctx) => {
+/**
+ * Upload a profile photo or organization logo (multipart `file`, image only, 2 MB). Sent with the
+ * org header (a logo) it is visible to that organization's members; without it (a profile photo)
+ * to everyone who shares an organization with the uploader.
+ */
+export const POST = withApi({ org: 'optional' }, async (ctx) => {
   const contentType = ctx.request.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().startsWith('multipart/form-data'))
     throw new BadRequestError('Expected multipart/form-data');
@@ -22,5 +26,7 @@ export const POST = withApi({ org: 'none' }, async (ctx) => {
   }
   const file = form.get('file');
   if (!(file instanceof File)) throw new BadRequestError('Attach an image in the "file" field');
-  return created(await saveImageAsset(file));
+  return created(
+    await saveImageAsset(file, { userId: ctx.user.id, orgId: ctx.org?.organization.id ?? null }, ctx.db),
+  );
 });

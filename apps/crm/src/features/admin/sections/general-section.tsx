@@ -166,6 +166,7 @@ export function GeneralSection() {
                     size={64}
                     label="Change organization logo"
                     onChange={setLogo}
+                    orgId={org.id}
                     testId="admin-logo-upload"
                   />
                 </SettingRow>
