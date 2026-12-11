@@ -35,7 +35,7 @@ exact state and the next step here before it ends, so the next session can resum
 - The owner answered B-03 to B-06 and the owner actions (ADR-019 to ADR-024). The brief sent again was reconciled with
   `BRIEF.md`: an earlier version, nothing new (B-01).
 - Read-only production checks for F-114 and F-106 found nobody affected (OA-02, OA-17). Backups: daily physical
-  backups confirmed; point-in-time recovery off; the test restore needs the owner's go-ahead on cost (OA-08).
+  backups confirmed; point-in-time recovery off; the owner deferred point-in-time recovery and the test restore until there are customers (OA-08).
 - The preview database ("KitStak Platform Preview", OR-89) was loaded by the Preview database workflow (#247).
 
 ## 2026-12-11: review findings round
