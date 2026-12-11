@@ -130,3 +130,30 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** The Crew spec records the setting as an owner-approved exception. Hours synced before the setting
   is turned on are not backfilled, and closed months stay as they are. The overtime split is a default the owner can
   change.
+
+## ADR-011: Data ownership: incremental move to Core master data
+
+- **Date:** 2026-12-10 · **Status:** decided under autonomous execution, pending owner review (OR-08 to OR-13)
+- **Context:** T-15 mapped every shared entity to its owner today and its target owner
+  ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)). The brief puts master data in Core with one id and app extensions (ME,
+  DOM-08) and gives each domain one writer (DOM-01 to DOM-08). The code differs in six places, the brief's
+  reconciliation rows RC-01 to RC-06: WMS owns work orders, Pulse owns jobs and punches, `core.customers` has two
+  writers and other masters live in apps, platform tables share `core`, the package layout differs, and CRM has no
+  quote. The brief says its ownership split is a recommendation to reconcile with the code.
+- **Decision:** Six choices, each detailed with its options in `ENTITY_REGISTRY.md` section 4:
+  - RC-01 (OR-08): WMS owns kitting work orders and kit recipes; Projects plans and asks WMS for a work order through a
+    WMS bridge command, linked by the existing `created_from` edge.
+  - RC-02 (OR-09): Pulse keeps jobs and job costing; Crew is the single writer of worked time when Crew is on; manual
+    and file punches stay the fallback without Crew.
+  - RC-03 (OR-10): master data moves to Core one entity at a time, each behind one Core write service, ids kept:
+    customers, vendors, products, facilities, people, then contacts, addresses, units, services, departments and
+    documents. WMS keeps reading `wms.clients` and gets an extension row for every core customer.
+  - RC-04 (OR-11): no `platform` schema; `core` holds platform services and master data, documented apart.
+  - RC-05 (OR-12): the repository grows toward the brief's layout; new shared code uses its names; T-22 enforces the
+    dependency direction.
+  - RC-06 (OR-13): CRM gets a thin quote record; the Ledger estimate is its priced extension when Ledger is on.
+- **Consequences:** No data moves in one step and every app keeps its standalone behavior. T-10 builds the Core write
+  services in the RC-03 order and addresses AF-36, AF-37, AF-39 and AF-41 to AF-45 with them; AF-38 needs the WMS bridge, and AF-40 belongs to the auth work. T-16 manifests list owned, extended and read entities
+  from the matrix. T-17 catalogues `quote.approved.v1` (CRM), `work_order.released.v1`, `production.completed.v1` and
+  `time_entry.approved.v1` (Crew). T-21 plans one migration and reconciliation per RC-03 step. DOM-03 and DOM-04 are read
+  as above; TARGET.md is amended with them in T-10. Each choice can be changed on its own through its OR entry.
