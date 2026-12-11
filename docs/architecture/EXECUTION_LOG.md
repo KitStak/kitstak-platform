@@ -66,7 +66,8 @@ exact state and the next step here before it ends, so the next session can resum
   forms record answers in view only (LC-7), [#239](https://github.com/KitStak/kitstak-platform/pull/239). F-124, a
   staff revoke sticks and past due without a start reads view only (AF-70, AF-71),
   [#240](https://github.com/KitStak/kitstak-platform/pull/240). F-125, one WMS bill is invoiced in one place (AF-61),
-  [#241](https://github.com/KitStak/kitstak-platform/pull/241), stacked on F-119. Each had an independent `/security-review`; its findings were fixed in the PR.
+  [#241](https://github.com/KitStak/kitstak-platform/pull/241), stacked on F-119. F-126, Portal tiles show only apps the person may
+  open (AF-72), [#242](https://github.com/KitStak/kitstak-platform/pull/242). Each had an independent `/security-review`; its findings were fixed in the PR.
 - **Decisions:** OR-72 to OR-75 in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 - **Not done:** none merged. Owner steps: the F-121, F-124 and F-125 read only audits after deploy; the Vercel preview checks
   in each test plan.
