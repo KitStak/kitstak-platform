@@ -152,6 +152,7 @@ describe('deliverNotificationEmails', () => {
   beforeEach(() => {
     fakeDb.execute.mockReset();
     fakeDb.transaction.mockReset();
+    crmAccess.mockReset();
     crmAccess.mockResolvedValue('full');
   });
 
@@ -171,6 +172,28 @@ describe('deliverNotificationEmails', () => {
     expect(send).not.toHaveBeenCalled();
     expect(fakeDb.transaction).not.toHaveBeenCalled();
     expect(result).toMatchObject({ sent: 0, failed: 0, handled: 3 });
+  });
+
+  it('skips an org whose access read fails, leaves its rows waiting, and goes on to the next org', async () => {
+    crmAccess.mockImplementation(async (orgId: string) => {
+      if (orgId === 'org-broken') throw new Error('billing read failed');
+      return 'locked';
+    });
+    fakeDb.execute
+      .mockResolvedValueOnce({
+        rows: [
+          { org_id: 'org-broken', user_id: 'user-1' },
+          { org_id: 'org-broken', user_id: 'user-2' },
+          { org_id: 'org-locked', user_id: 'user-3' },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [], rowCount: 2 });
+    const send = vi.fn<(message: MailMessage) => Promise<SendResult>>();
+    const result = await deliverNotificationEmails({ ready: true, send, sleep: async () => {} });
+    expect(crmAccess).toHaveBeenCalledTimes(2);
+    expect(fakeDb.execute).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, failed: 0, handled: 2 });
   });
 
   it('sends a Send email automation at once with its own subject, even before the digest is due', async () => {

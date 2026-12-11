@@ -202,15 +202,22 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
     limit ${RECIPIENTS_PER_RUN}`);
 
   const prefsByOrg = new Map<string, Awaited<ReturnType<typeof readOrgMetadata>>>();
-  const crmOpenByOrg = new Map<string, boolean>();
+  // true: email; false: not in the plan; null: the access read failed, so skip and retry next run.
+  const crmOpenByOrg = new Map<string, boolean | null>();
   let sent = 0;
   let failed = 0;
   let handled = 0;
   let stopped: string | undefined;
   for (const { org_id: orgId, user_id: userId } of recipients.rows) {
     if (stopped) break;
-    if (!crmOpenByOrg.has(orgId)) crmOpenByOrg.set(orgId, (await orgCrmAccess(orgId)) !== 'locked');
-    if (!crmOpenByOrg.get(orgId)) {
+    if (!crmOpenByOrg.has(orgId)) {
+      const access = await orgCrmAccess(orgId).catch(() => null);
+      crmOpenByOrg.set(orgId, access === null ? null : access !== 'locked');
+    }
+    const crmOpen = crmOpenByOrg.get(orgId);
+    // A failed read skips the org this run and leaves its rows waiting, so one org never stops the rest.
+    if (crmOpen === null) continue;
+    if (!crmOpen) {
       // The CRM is not in this org's plan: nothing is emailed. The rows are marked handled so they
       // stop taking a place in every run. View only still emails: people can read the CRM.
       const skipped = await db.execute(sql`
