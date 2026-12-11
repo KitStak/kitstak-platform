@@ -10,22 +10,31 @@
  * number and what changed until a person marks it handled; a change noted while Ledger worked on
  * the bill is not dropped (the latest state wins); and one org's notes never touch another org.
  * Review round: a warehouse Ledger cannot read now (view only, tables away, a failed read) keeps the
- * note pending until a later run flags the sent invoice; a view only Ledger takes nothing in; a bill
- * that cannot be read stops the send; and "Mark handled" needs the right to change invoices.
+ * note pending until a later run flags the sent invoice; a view only Ledger takes nothing in, and the
+ * changes WMS noted meanwhile are taken in once it is back; a bill that cannot be read stops the
+ * send; and "Mark handled" needs the right to change invoices. Second review round: a bill drafted
+ * from the picker and sent before the tick is not flagged by its own approval; a redraw keeps what a
+ * person added in Ledger (PO number, notes, a surcharge line) and a note with nothing new redraws
+ * nothing; and a send of a draft from a WMS bill holds one connection, so sends at once go out on a
+ * pool of one.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { clearEntitlementsCache } from '@kitstak/entitlements';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { emitLedgerEvent, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { dbGuardStatus } from '@/server/db/system';
+import { createGuardedDb, db, narrowToWorkspace } from '@/server/db';
+import { asSystem, DB_GUARD_ROLE } from '@/server/db/scope';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
 import { sendInvoice } from '@/server/domain/invoice-posting';
 import { needsYou } from '@/server/domain/home';
 import { isDomainError } from '@/server/errors';
-import { markWmsChangeHandled, takeInWmsBills, wmsChangesAfterSending } from './wms-bills';
+import { updateInvoiceDraft } from '@/server/domain/invoices';
+import { draftWmsBillNow, markWmsChangeHandled, takeInWmsBills, wmsChangesAfterSending } from './wms-bills';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
@@ -478,11 +487,17 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     expect((await invoiceFor(shop, bill.id))!.flag).toContain('the bill total is now $140.00');
   });
 
-  it('a view only Ledger takes nothing in: the draft and the note stay as they are', async () => {
-    const bill = await drafted(['33.00']);
-    await setStatus(shop, bill.id, 'Draft');
-    await note(shop.org.orgId, bill, 'moved_to_draft');
+  it('a view only Ledger takes nothing in; what WMS noted meanwhile is taken in once Ledger is back', async () => {
+    const draftBill = await drafted(['33.00']);
+    const sentBill = await drafted(['44.00']);
+    await sendInvoice(shop.owner, (await invoiceFor(shop, sentBill.id))!.id, { email: false });
     await withPlan(shop, { ledger: 'view_only', wms: 'full' }, async () => {
+      // WMS changes both bills while Ledger is view only and notes each change: it notes them for an
+      // org that has or had Ledger, whatever its plan says now (apps/wms/src/server/ledger/bill-changes.ts).
+      await writeBill(shop, draftBill, 'Approved', ['35.00']);
+      await note(shop.org.orgId, draftBill, 'recalculated');
+      await writeBill(shop, sentBill, 'Approved', ['46.00']);
+      await note(shop.org.orgId, sentBill, 'recalculated');
       expect(await takeInWmsBills(shop.automation)).toEqual({
         drafted: 0,
         waiting: 0,
@@ -492,10 +507,195 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
         deferred: 0,
         failed: 0,
       });
-      expect(await noteFor(shop, bill.id)).toMatchObject({ processed: false, attempts: 0, claimed: false });
-      expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'draft', flag: null });
+      for (const bill of [draftBill, sentBill])
+        expect(await noteFor(shop, bill.id)).toMatchObject({ processed: false, attempts: 0, claimed: false });
+      expect(await invoiceFor(shop, draftBill.id)).toMatchObject({ status: 'draft', total_cents: '3300' });
+      expect(await invoiceFor(shop, sentBill.id)).toMatchObject({ status: 'sent', flag: null });
     });
-    expect(await takeInWmsBills(shop.automation)).toMatchObject({ waiting: 1 });
+    // Ledger is back in full: the notes it held are taken in.
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, flagged: 1, failed: 0 });
+    expect(await invoiceFor(shop, draftBill.id)).toMatchObject({ status: 'draft', total_cents: '3500' });
+    const sent = (await invoiceFor(shop, sentBill.id))!;
+    expect(sent).toMatchObject({ status: 'sent', total_cents: '4400' });
+    expect(sent.flag).toContain('the bill total is now $46.00');
+    for (const bill of [draftBill, sentBill])
+      expect(await noteFor(shop, bill.id)).toMatchObject({ processed: true });
+  });
+
+  it('a bill drafted from the picker and sent before the tick is not flagged by its own approval', async () => {
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['150.00']);
+    // Approving in WMS left this note; Ledger has not taken it in when a person drafts and sends.
+    await note(shop.org.orgId, bill, 'approved');
+    const made = await draftWmsBillNow(shop.owner, bill.id);
+    if (made.kind !== 'drafted') throw new Error(`not drafted: ${made.kind}`);
+    await sendInvoice(shop.owner, made.invoiceId, { email: false });
+
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ flagged: 0, failed: 0 });
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({
+      status: 'sent',
+      total_cents: '15000',
+      flag: null,
+    });
+    expect(await noteFor(shop, bill.id)).toMatchObject({ processed: true });
+    expect((await wmsChangesAfterSending(shop.owner)).map((change) => change.invoiceId)).not.toContain(
+      made.invoiceId,
+    );
+
+    // A real change after sending is still flagged, and so is a line that changed under the same total.
+    await writeBill(shop, bill, 'Approved', ['100.00', '50.00']);
+    await note(shop.org.orgId, bill, 'recalculated');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ flagged: 1, failed: 0 });
+    expect((await invoiceFor(shop, bill.id))!.flag).toContain('The total is still $150.00; check the lines.');
+  });
+
+  it('a redraw keeps what a person added in Ledger, and a note with nothing new redraws nothing', async () => {
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['100.00', '20.00']);
+    await note(shop.org.orgId, bill, 'approved');
+    const made = await draftWmsBillNow(shop.owner, bill.id);
+    if (made.kind !== 'drafted') throw new Error(`not drafted: ${made.kind}`);
+    const id = made.invoiceId;
+
+    // A person adds a PO number, notes and a surcharge line to the draft.
+    const [head] = await shop.org.query<{ customer_id: string; issue_date: string; version: number }>(
+      `select customer_id, issue_date::text as issue_date, version from ledger.invoices where id = $1`,
+      [id],
+    );
+    const lines = await shop.org.query<{
+      item_id: string | null;
+      description: string;
+      quantity: string;
+      unit_price: string;
+      account_id: string;
+      service_date: string | null;
+    }>(
+      `select item_id, description, quantity::text as quantity, unit_price::text as unit_price, account_id, service_date::text as service_date
+         from ledger.invoice_lines where invoice_id = $1 order by position`,
+      [id],
+    );
+    await updateInvoiceDraft(
+      shop.owner,
+      id,
+      {
+        customerId: head!.customer_id,
+        issueDate: head!.issue_date,
+        termsId: null,
+        dueDate: null,
+        poNumber: 'PO-7731',
+        memo: 'November storage, as agreed.',
+        internalNote: 'Fuel surcharge agreed by phone.',
+        lines: [
+          ...lines.map((line) => ({
+            itemId: line.item_id,
+            description: line.description,
+            quantity: line.quantity,
+            unitPrice: line.unit_price,
+            accountId: line.account_id,
+            taxRateId: null,
+            serviceDate: line.service_date,
+          })),
+          {
+            itemId: null,
+            description: 'Fuel surcharge',
+            quantity: '1',
+            unitPrice: '12.50',
+            accountId: lines[0]!.account_id,
+            taxRateId: null,
+            serviceDate: null,
+          },
+        ],
+      },
+      head!.version,
+    );
+    const edited = (await invoiceFor(shop, bill.id))!;
+    expect(edited).toMatchObject({ total_cents: '13250', lines: ['1250', '2000', '10000'] });
+
+    const headOf = async () =>
+      (
+        await shop.org.query<{ po_number: string | null; memo: string | null; internal_note: string | null }>(
+          `select po_number, memo, internal_note from ledger.invoices where id = $1`,
+          [id],
+        )
+      )[0];
+
+    // Opening the invoice list takes the approval note in: nothing new, so nothing is redrawn.
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 0, failed: 0 });
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({
+      version: edited.version,
+      total_cents: '13250',
+      lines: ['1250', '2000', '10000'],
+    });
+    expect(await headOf()).toEqual({
+      po_number: 'PO-7731',
+      memo: 'November storage, as agreed.',
+      internal_note: 'Fuel surcharge agreed by phone.',
+    });
+    expect(await noteFor(shop, bill.id)).toMatchObject({ processed: true });
+
+    // WMS recalculates: the bill lines change, and everything the person added stays.
+    await writeBill(shop, bill, 'Approved', ['110.00', '20.00']);
+    await note(shop.org.orgId, bill, 'recalculated');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, failed: 0 });
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({
+      status: 'draft',
+      total_cents: '14250',
+      lines: ['1250', '2000', '11000'],
+    });
+    expect(await headOf()).toEqual({
+      po_number: 'PO-7731',
+      memo: 'November storage, as agreed.',
+      internal_note: 'Fuel surcharge agreed by phone.',
+    });
+    const [surcharge] = await shop.org.query<{ position: number; source_ref: string | null }>(
+      `select position, source_ref from ledger.invoice_lines where invoice_id = $1 and description = 'Fuel surcharge'`,
+      [id],
+    );
+    expect(surcharge).toEqual({ position: 2, source_ref: null });
+    // It goes out with the new bill amounts and the surcharge.
+    await sendInvoice(shop.owner, id, { email: false });
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent', total_cents: '14250' });
+  });
+
+  it('a send holds one connection: three drafts from WMS bills go out at once on a pool of one', async () => {
+    const bills = [await drafted(['10.00']), await drafted(['11.00']), await drafted(['12.00'])];
+    const ids: string[] = [];
+    for (const bill of bills) ids.push((await invoiceFor(shop, bill.id))!.id);
+    // Ledger's handle on a pool of one connection (DB_POOL_MAX=1), owner work on the same pool.
+    const slot = globalThis as { __kitstakLedgerGuardedDb?: unknown };
+    const before = slot.__kitstakLedgerGuardedDb;
+    const one = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3_000 });
+    slot.__kitstakLedgerGuardedDb = createGuardedDb(one);
+    try {
+      const sent = await Promise.all(ids.map((id) => sendInvoice(shop.owner, id, { email: false })));
+      expect(sent.every((result) => /\S/.test(result.number))).toBe(true);
+    } finally {
+      slot.__kitstakLedgerGuardedDb = before;
+      await one.end();
+    }
+    for (const bill of bills) expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('the send transaction reads WMS as the owner, then runs as the plain role of its workspace only', async () => {
+    const seen = await asSystem('test: the send transaction of a WMS draft', () =>
+      db.transaction(async (tx) => {
+        const owner = (await tx.execute<{ role: string }>(sql`select current_user::text as role`)).rows[0]!;
+        await narrowToWorkspace(tx, shop.org.orgId);
+        const after = (
+          await tx.execute<{ role: string; org: string | null }>(
+            sql`select current_user::text as role, nullif(current_setting('ledger.org_id', true), '') as org`,
+          )
+        ).rows[0]!;
+        // Another org's rows are out of reach from here on.
+        const others = await tx.execute<{ n: number }>(
+          sql`select count(*)::int as n from ledger.invoices where org_id <> ${shop.org.orgId}::uuid`,
+        );
+        return { owner: owner.role, after, others: others.rows[0]!.n };
+      }),
+    );
+    expect(seen.owner).not.toBe(DB_GUARD_ROLE);
+    expect(seen.after).toEqual({ role: DB_GUARD_ROLE, org: shop.org.orgId });
+    expect(seen.others).toBe(0);
   });
 
   it('a bill that cannot be read stops the send', async () => {

@@ -15,14 +15,19 @@
  * makes a second draft.
  *
  * A change reads the bill as it is now (the latest state wins), for the invoice Ledger holds:
- *   bill approved           the draft is redrawn from the bill's current amounts
+ *   bill approved           the draft is redrawn from the bill's current amounts, keeping what a
+ *                           person did in Ledger (header, their own lines, discount, tax on a bill
+ *                           line); a bill that is what the draft was drawn from redraws nothing
  *   bill back in Draft      the draft stays but waits for the bill (`source_flag`); it cannot be sent
  *   bill canceled, deleted  the draft is deleted
- *   any change, sent        the invoice is never changed: it is flagged with the bill number and what
- *                           changed, listed under Connected apps and on Home, until a person marks it
- *                           handled (after a credit note or a new invoice)
- * A bill on no invoice is left alone by a change. Sending a draft from WMS also checks the bill live
- * (`holdWmsBillForSend`, `wmsSendBlock`), so a change Ledger has not taken in yet still stops the send.
+ *   any change, sent        the invoice is never changed: when the bill now differs from what it was
+ *                           drawn from (the `wms_bill` source keeps the client, period, total and
+ *                           lines) it is flagged with the bill number and what changed, listed under
+ *                           Connected apps and on Home, until a person marks it handled (after a
+ *                           credit note or a new invoice)
+ * A bill on no invoice is left alone by a change. Sending a draft from WMS also checks the bill live,
+ * on the send's own transaction with the bill row held (`holdWmsBillForSend`, `wmsSendBlock`), so a
+ * change Ledger has not taken in yet still stops the send and a send uses one connection.
  *
  * Where the bills are (`findWarehouse`): a workspace with no warehouse (no `core.wms_tenants` row)
  * has none, and a note for it is done. A warehouse Ledger may not read now (WMS in view only or not in
@@ -32,20 +37,33 @@
  * nothing).
  *
  * WMS schemas have no Ledger policy (the plain role has no grant on them), so the reads run
- * `asSystem` with this workspace's own schema (`core.wms_tenants`) and its own org filter. Ledger
- * never writes a warehouse schema.
+ * `asSystem` with this workspace's own schema (`core.wms_tenants`) and its own org filter. The bill
+ * itself is read through @kitstak/db/wms-bills, never by Ledger SQL on a WMS table. Ledger never
+ * writes a warehouse schema. WMS leaves its notes for any org that has or had Ledger, so notes left
+ * while Ledger was view only or lapsed are taken in once it is back in full.
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
-import { db, type Executor, type Transaction } from '@/server/db';
+import { readWmsBillRecord, wmsBillTablesExist } from '@kitstak/db/wms-bills';
+import { db, narrowToWorkspace, type Executor, type Transaction } from '@/server/db';
 import { asSystem, scoped, withOrg } from '@/server/db/scope';
-import { conflict, notFound } from '@/server/errors';
-import { formatCents } from '@/lib/money';
+import { currentUnitOfWork } from '@/server/db/unit-of-work';
+import { notFound } from '@/server/errors';
+import { formatCents, mulQuantityPrice } from '@/lib/money';
+import { discountFromRef } from '@/lib/calc/discount';
 import { orgLedgerAccess, orgWmsAccess } from '@/server/entitlements';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { insertDraft, prepareDocument, writeHeader, writeLines, type InvoiceLineInput } from './invoice-core';
+import {
+  insertDraft,
+  prepareDocument,
+  ratesInUse,
+  writeHeader,
+  writeLines,
+  type InvoiceInput,
+  type InvoiceLineInput,
+} from './invoice-core';
 import { isUuid, type DomainContext } from './_shared';
 
 const MAX_EVENTS = 50;
@@ -88,6 +106,8 @@ export type DraftResult =
   | { readonly kind: 'flagged'; readonly invoiceId: string }
   | { readonly kind: 'removed'; readonly invoiceId: string }
   | { readonly kind: 'already'; readonly invoiceId: string }
+  /** The bill is what the invoice was drawn from: nothing to redraw or flag (a draft that waited is let go). */
+  | { readonly kind: 'unchanged'; readonly invoiceId: string }
   | { readonly kind: 'skipped'; readonly reason: string }
   /** WMS is not open to Ledger now: nothing changed, and the note waits for it. */
   | { readonly kind: 'deferred'; readonly reason: string };
@@ -151,16 +171,17 @@ type Warehouse =
  * is asked for and WMS is not in full access (view only, not in the plan, or the entitlement read
  * failed) or its bill tables are not there yet, else its schema. Throws when a read fails. The send
  * check reads the bill without `access`: a draft from a WMS that went view only still goes out only
- * as the bill says.
+ * as the bill says. `on` is a system transaction to read on (the send's own), else the pool.
  */
-async function findWarehouse(ctx: DomainContext, access: boolean): Promise<Warehouse> {
+async function findWarehouse(ctx: DomainContext, access: boolean, on?: Executor): Promise<Warehouse> {
   const exists = await siblingRead<{ ok: boolean }>(
     sql`select to_regclass('core.wms_tenants') is not null as ok`,
+    on,
   );
   if (!exists.rows[0]?.ok) return { kind: 'none' };
   const schema = await asSystem(
     'sibling read: where this workspace keeps its warehouse bills (core.wms_tenants)',
-    () => findWmsTenantSchema(db, ctx.orgId),
+    () => findWmsTenantSchema(on ?? db, ctx.orgId),
   );
   if (!schema || !isWmsSchemaName(schema)) return { kind: 'none' };
   if (access) {
@@ -173,10 +194,11 @@ async function findWarehouse(ctx: DomainContext, access: boolean): Promise<Wareh
     }
     if (level !== 'full') return { kind: 'unavailable' };
   }
-  const tables = await siblingRead<{ ok: boolean }>(
-    sql`select (to_regclass(${`"${schema}"."billing_reports"`}) is not null and to_regclass(${`"${schema}"."billing_report_lines"`}) is not null) as ok`,
+  const tables = await asSystem(
+    'sibling read: whether this workspace own warehouse has its bill tables yet (@kitstak/db/wms-bills)',
+    () => wmsBillTablesExist(on ?? db, schema),
   );
-  return tables.rows[0]?.ok ? { kind: 'ready', schema } : { kind: 'unavailable' };
+  return tables ? { kind: 'ready', schema } : { kind: 'unavailable' };
 }
 
 /**
@@ -191,7 +213,10 @@ export const wmsBillSchema = scoped(async function wmsBillSchema(ctx: DomainCont
 interface LoadOptions {
   /** Ask for WMS in full access (take in, drafting); the send check reads without it. */
   readonly access: boolean;
-  /** A system transaction to read on, with the bill row held `FOR SHARE` until it ends. */
+  /**
+   * A system transaction to do every read on, with the bill row held `FOR SHARE` until it ends (the
+   * send's own transaction). Left out, the reads use the pool and hold nothing.
+   */
   readonly holdOn?: Executor;
 }
 
@@ -199,72 +224,46 @@ interface LoadOptions {
  * One warehouse bill with its consolidated lines, `missing` when the warehouse is there but the bill
  * is not (deleted, or not this workspace's), `no_wms` without a warehouse, `unavailable` while WMS is
  * not open to Ledger. A failed read throws, so the note that asked is tried again instead of being
- * taken as done.
+ * taken as done. The bill itself is read through @kitstak/db/wms-bills (apps never read each other's
+ * schema themselves, ROADMAP T-22).
  */
 const loadWmsBill = scoped(async function loadWmsBill(
   ctx: DomainContext,
   billId: string,
   options: LoadOptions = { access: true },
 ): Promise<WmsBillState> {
-  const warehouse = await findWarehouse(ctx, options.access);
+  const warehouse = await findWarehouse(ctx, options.access, options.holdOn);
   if (warehouse.kind === 'none') return { kind: 'no_wms' };
   if (warehouse.kind === 'unavailable') return { kind: 'unavailable' };
-  const schema = warehouse.schema;
   if (!isUuid(billId)) return { kind: 'missing' };
-  const head = await siblingRead<{
-    id: string;
-    bill_number: string | null;
-    customer_id: string | null;
-    period_start: string | null;
-    period_end: string;
-    status: string;
-    approved: boolean;
-    total: string;
-  }>(
-    sql`select r.id::text as id, r.bill_number, c.id::text as customer_id,
-               nullif(left(r.period_start::text, 10), '') as period_start,
-               nullif(left(r.period_end::text, 10), '') as period_end,
-               r.bill_status as status,
-               (r.bill_status = 'Approved' and r.calc_status = 'Successful') as approved,
-               round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
-          from ${wmsTable(schema, 'billing_reports')} r
-          left join core.customers c on c.org_id = ${ctx.orgId}::uuid and c.id::text = r.client_id::text and c.deleted_at is null
-         where r.id::text = ${billId}${options.holdOn ? sql` for share of r` : sql``}`,
-    options.holdOn,
+  const found = await asSystem(
+    'sibling read: this workspace own warehouse bill and its lines (@kitstak/db/wms-bills)',
+    () =>
+      readWmsBillRecord(
+        options.holdOn ?? db,
+        { schemaName: warehouse.schema, orgId: ctx.orgId, billId },
+        options.holdOn ? { lock: 'share' } : {},
+      ),
   );
-  const bill = head.rows[0];
-  if (!bill || !bill.period_end) return { kind: 'missing' };
-  const lines = await siblingRead<{
-    id: string;
-    operation_type: string | null;
-    fee_name: string | null;
-    price: string;
-  }>(
-    sql`select l.id::text as id, l.operation_type, l.fee_name,
-               round(coalesce(nullif(l.adjusted_price::text, '')::numeric, nullif(l.total_price::text, '')::numeric, 0), 2)::text as price
-          from ${wmsTable(schema, 'billing_report_lines')} l
-         where l.report_id::text = ${billId} and not coalesce(l.is_detail, false)
-         order by l.operation_type, l.fee_name, l.id`,
-    options.holdOn,
-  );
+  if (!found) return { kind: 'missing' };
   return {
     kind: 'found',
     bill: {
-      id: bill.id,
-      billNumber: bill.bill_number,
-      customerId: bill.customer_id,
-      periodStart: bill.period_start,
-      periodEnd: bill.period_end,
-      status: bill.status,
-      approved: bill.approved,
-      totalCents: BigInt(bill.total),
-      lines: lines.rows
-        .filter((line) => Number(line.price) !== 0)
+      id: found.id,
+      billNumber: found.billNumber,
+      customerId: found.customerId,
+      periodStart: found.periodStart,
+      periodEnd: found.periodEnd,
+      status: found.status,
+      approved: found.approved,
+      totalCents: found.totalCents,
+      lines: found.lines
+        .filter((line) => Number(line.priceText) !== 0)
         .map((line) => ({
           id: line.id,
-          operationType: (line.operation_type ?? '').trim() || 'Warehouse',
-          feeName: (line.fee_name ?? '').trim(),
-          priceText: line.price,
+          operationType: (line.operationType ?? '').trim() || 'Warehouse',
+          feeName: (line.feeName ?? '').trim(),
+          priceText: line.priceText,
         })),
     },
   };
@@ -328,6 +327,98 @@ function memoFor(bill: WmsBill): string {
   return `Warehouse services ${period}${bill.billNumber ? `, WMS bill ${bill.billNumber}` : ''}.`;
 }
 
+/** One bill line as an invoice is drawn from it: what it is for and its amount in cents. */
+interface DrawnLine {
+  readonly operationType: string;
+  readonly feeName: string;
+  readonly cents: string;
+}
+
+/**
+ * What an invoice was last drawn from (the `meta` of its active `wms_bill` source). `lines` and
+ * `customerId` are null on a source written before F-119 kept them.
+ */
+interface DrawnBill {
+  readonly billNumber: string | null;
+  readonly periodEnd: string | null;
+  readonly totalCents: string | null;
+  readonly customerId: string | null;
+  readonly lines: readonly DrawnLine[] | null;
+}
+
+const drawnLinesOf = (bill: WmsBill): DrawnLine[] =>
+  bill.lines.map((line) => ({
+    operationType: line.operationType,
+    feeName: line.feeName,
+    cents: mulQuantityPrice('1', line.priceText).toString(),
+  }));
+
+/** The `meta` of a `wms_bill` source as a DrawnBill; anything it does not carry reads as null. */
+function drawnOf(meta: unknown): DrawnBill {
+  const body = (meta ?? {}) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  const lines = Array.isArray(body.lines)
+    ? body.lines.flatMap((entry) => {
+        const line = (entry ?? {}) as Record<string, unknown>;
+        const cents = text(line.cents);
+        return cents === null
+          ? []
+          : [{ operationType: text(line.operationType) ?? '', feeName: text(line.feeName) ?? '', cents }];
+      })
+    : null;
+  return {
+    billNumber: text(body.billNumber),
+    periodEnd: text(body.periodEnd),
+    totalCents: text(body.totalCents),
+    customerId: lines === null ? null : text(body.customerId),
+    lines,
+  };
+}
+
+/** Lines compared as a set with repeats, whatever their order. */
+const printOf = (lines: readonly DrawnLine[]): string =>
+  JSON.stringify(lines.map((line) => [line.operationType, line.feeName, line.cents]).sort());
+
+const centsPrint = (cents: readonly string[]): string =>
+  [...cents].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0)).join(',');
+
+/**
+ * Whether the bill as WMS has it now differs from what the invoice was drawn from: not approved,
+ * another total, client, period end or lines. Null when the source does not say which lines it was
+ * drawn from (written before F-119) and the totals agree: `differsFromInvoice` then reads the
+ * invoice's own lines.
+ */
+function billDiffersFromDrawn(bill: WmsBill, drawn: DrawnBill): boolean | null {
+  if (!bill.approved) return true;
+  if (drawn.totalCents === null || drawn.totalCents !== bill.totalCents.toString()) return true;
+  if (drawn.lines === null) return null;
+  if (drawn.customerId !== bill.customerId || drawn.periodEnd !== bill.periodEnd) return true;
+  return printOf(drawn.lines) !== printOf(drawnLinesOf(bill));
+}
+
+/**
+ * Whether the bill differs from what the invoice holds. A source written before F-119 has no lines,
+ * so the amounts of the invoice's own warehouse lines are compared (Ledger never changes those:
+ * their amount belongs to WMS, `amount_from_source`).
+ */
+async function differsFromInvoice(
+  tx: Transaction,
+  ctx: DomainContext,
+  invoiceId: string,
+  bill: WmsBill,
+  drawn: DrawnBill,
+): Promise<boolean> {
+  const found = billDiffersFromDrawn(bill, drawn);
+  if (found !== null) return found;
+  const held = await tx.execute<{ cents: string }>(
+    sql`select amount_cents::text as cents from ledger.invoice_lines
+         where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid and source_ref like 'wms:line:%'`,
+  );
+  return (
+    centsPrint(held.rows.map((row) => row.cents)) !== centsPrint(drawnLinesOf(bill).map((line) => line.cents))
+  );
+}
+
 async function writeSources(
   tx: Transaction,
   ctx: DomainContext,
@@ -339,7 +430,7 @@ async function writeSources(
   );
   await tx.execute(
     sql`insert into ledger.invoice_sources (org_id, invoice_id, source_type, source_ref, meta)
-        values (${ctx.orgId}::uuid, ${invoiceId}::uuid, 'wms_bill', ${billRef(bill.id)}, ${JSON.stringify({ billNumber: bill.billNumber, periodEnd: bill.periodEnd, totalCents: bill.totalCents.toString() })}::jsonb)`,
+        values (${ctx.orgId}::uuid, ${invoiceId}::uuid, 'wms_bill', ${billRef(bill.id)}, ${JSON.stringify({ billNumber: bill.billNumber, periodEnd: bill.periodEnd, totalCents: bill.totalCents.toString(), customerId: bill.customerId, lines: drawnLinesOf(bill) })}::jsonb)`,
   );
   for (const line of bill.lines) {
     await tx.execute(
@@ -360,6 +451,10 @@ interface LiveInvoice {
   /** The bill number and total the invoice was last drawn from (its active `wms_bill` source). */
   readonly drawnBillNumber: string | null;
   readonly drawnTotalCents: string | null;
+  /** Everything the invoice was last drawn from. */
+  readonly drawn: DrawnBill;
+  /** A draft waiting for its bill (a source flag nobody cleared). */
+  readonly waiting: boolean;
 }
 
 async function liveInvoiceFor(
@@ -373,11 +468,11 @@ async function liveInvoiceFor(
     number: string | null;
     version: number;
     total_cents: string;
-    bill_number: string | null;
-    drawn_total: string | null;
+    meta: unknown;
+    flagged: boolean;
   }>(
-    sql`select i.id, i.status, i.number, i.version, i.total_cents::text,
-               s.meta ->> 'billNumber' as bill_number, s.meta ->> 'totalCents' as drawn_total
+    sql`select i.id, i.status, i.number, i.version, i.total_cents::text, s.meta,
+               (i.source_flag is not null and i.source_flag_cleared_at is null) as flagged
           from ledger.invoices i
           left join lateral (select meta from ledger.invoice_sources s
                               where s.org_id = i.org_id and s.invoice_id = i.id and s.source_type = 'wms_bill' and s.active
@@ -386,17 +481,19 @@ async function liveInvoiceFor(
          order by i.created_at desc limit 1 for update of i`,
   );
   const row = result.rows[0];
-  return row
-    ? {
-        id: row.id,
-        status: row.status,
-        number: row.number,
-        version: row.version,
-        totalCents: row.total_cents,
-        drawnBillNumber: row.bill_number,
-        drawnTotalCents: row.drawn_total,
-      }
-    : null;
+  if (!row) return null;
+  const drawn = drawnOf(row.meta);
+  return {
+    id: row.id,
+    status: row.status,
+    number: row.number,
+    version: row.version,
+    totalCents: row.total_cents,
+    drawnBillNumber: drawn.billNumber,
+    drawnTotalCents: drawn.totalCents,
+    drawn,
+    waiting: row.status === 'draft' && row.flagged,
+  };
 }
 
 const billLabel = (billNumber: string | null) => (billNumber ? `WMS bill ${billNumber}` : 'The WMS bill');
@@ -512,6 +609,10 @@ export const applyWmsBill = scoped(async function applyWmsBill(
     const billNumber = bill?.billNumber ?? note.billNumber ?? live?.drawnBillNumber ?? null;
     if (live && live.status !== 'draft') {
       if (change === 'sent') return { kind: 'already', invoiceId: live.id } as const;
+      // Only a real difference is flagged: a note for the state the invoice was drawn from (the
+      // approval of a bill drafted from the picker and sent before the tick) asks for no credit.
+      if (bill && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn)))
+        return { kind: 'unchanged', invoiceId: live.id } as const;
       await flagSent(tx, ctx, live.id, sentFlagText(live, state, note, await currencyOf(tx, ctx, live.id)));
       return { kind: 'flagged', invoiceId: live.id } as const;
     }
@@ -547,25 +648,14 @@ export const applyWmsBill = scoped(async function applyWmsBill(
               : 'The warehouse bill is not approved.',
       } as const;
     }
-    const input = {
-      customerId: bill.customerId!,
-      issueDate: bill.periodEnd,
-      termsId: null,
-      dueDate: null,
-      poNumber: null,
-      memo: memoFor(bill),
-      internalNote: null,
-      lines: await linesFor(tx, ctx, bill),
-    };
-    const doc = await prepareDocument(tx, ctx, input);
     if (live) {
-      await writeHeader(tx, ctx, live.id, doc, null);
-      await writeLines(tx, ctx, live.id, doc.lines);
-      await writeSources(tx, ctx, live.id, bill);
-      await tx.execute(
-        sql`update ledger.invoices set source_flag = null, source_flagged_at = null, source_flag_cleared_at = null, source_flag_cleared_by = null
-             where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid and source_flag is not null`,
-      );
+      // A note that brings nothing new changes nothing: a draft is redrawn only when the bill differs
+      // from what it was drawn from. A draft that waited for its bill is let go.
+      if (!(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
+        if (live.waiting) await releaseDraft(tx, ctx, live, bill, note);
+        return { kind: 'unchanged', invoiceId: live.id } as const;
+      }
+      const doc = await redrawDraft(tx, ctx, live, bill);
       await logActivity(tx, ctx, {
         verb: 'invoice.edited',
         entityType: 'invoice',
@@ -576,6 +666,16 @@ export const applyWmsBill = scoped(async function applyWmsBill(
       });
       return { kind: 'redrawn', invoiceId: live.id } as const;
     }
+    const doc = await prepareDocument(tx, ctx, {
+      customerId: bill.customerId!,
+      issueDate: bill.periodEnd,
+      termsId: null,
+      dueDate: null,
+      poNumber: null,
+      memo: memoFor(bill),
+      internalNote: null,
+      lines: await linesFor(tx, ctx, bill),
+    });
     const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'wms', sourceRef: billRef(bill.id) });
     if (!id) return { kind: 'skipped', reason: 'This warehouse bill is already on an invoice.' } as const;
     await writeSources(tx, ctx, id, bill);
@@ -588,6 +688,122 @@ export const applyWmsBill = scoped(async function applyWmsBill(
     return { kind: 'drafted', invoiceId: id } as const;
   });
 });
+
+type DraftLineRow = {
+  item_id: string | null;
+  description: string;
+  quantity: string;
+  unit_price: string;
+  account_id: string;
+  tax_rate_id: string | null;
+  service_date: string | null;
+  source_ref: string | null;
+  pulse_job_id: string | null;
+  amount_from_source: boolean;
+};
+
+const isBillLine = (sourceRef: string | null) => Boolean(sourceRef?.startsWith('wms:line:'));
+
+/**
+ * Redraws a draft from its bill, keeping what a person did in Ledger: the header (date, terms, due
+ * date, PO number, memo, internal note), the lines that did not come from the bill (a surcharge, a
+ * Pulse job) in their place, the discount, and on each bill line the tax rate, item and income
+ * account of the line with the same description before. Only the bill's lines and amounts change.
+ */
+async function redrawDraft(tx: Transaction, ctx: DomainContext, live: LiveInvoice, bill: WmsBill) {
+  const head = await tx.execute<{
+    issue_date: string;
+    due_date: string | null;
+    terms_id: string | null;
+    po_number: string | null;
+    memo: string | null;
+    internal_note: string | null;
+  }>(
+    sql`select issue_date::text as issue_date, due_date::text as due_date, terms_id, po_number, memo, internal_note
+          from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`,
+  );
+  const was = head.rows[0]!;
+  const rows = await tx.execute<DraftLineRow>(
+    sql`select item_id, description, quantity::text as quantity, unit_price::text as unit_price, account_id, tax_rate_id,
+               service_date::text as service_date, source_ref, pulse_job_id::text as pulse_job_id, amount_from_source
+          from ledger.invoice_lines where org_id = ${ctx.orgId}::uuid and invoice_id = ${live.id}::uuid order by position`,
+  );
+  const before = new Map<string, DraftLineRow>();
+  for (const row of rows.rows)
+    if (isBillLine(row.source_ref) && !before.has(row.description.trim()))
+      before.set(row.description.trim(), row);
+  const billLines = (await linesFor(tx, ctx, bill)).map((line): InvoiceLineInput => {
+    const kept = before.get(line.description.trim());
+    return kept
+      ? { ...line, itemId: kept.item_id, accountId: kept.account_id, taxRateId: kept.tax_rate_id }
+      : line;
+  });
+  const lines: InvoiceLineInput[] = [];
+  let placed = false;
+  for (const row of rows.rows) {
+    if (discountFromRef(row.source_ref)) continue;
+    if (isBillLine(row.source_ref)) {
+      if (!placed) lines.push(...billLines);
+      placed = true;
+      continue;
+    }
+    lines.push({
+      itemId: row.item_id,
+      description: row.description,
+      quantity: row.quantity,
+      unitPrice: row.unit_price,
+      accountId: row.account_id,
+      taxRateId: row.tax_rate_id,
+      serviceDate: row.service_date,
+      sourceRef: row.source_ref,
+      pulseJobId: row.pulse_job_id,
+      amountFromSource: row.amount_from_source,
+    });
+  }
+  if (!placed) lines.unshift(...billLines);
+  const discountRow = rows.rows.find((row) => discountFromRef(row.source_ref) !== null);
+  const input: InvoiceInput = {
+    customerId: bill.customerId!,
+    issueDate: was.issue_date,
+    termsId: was.terms_id,
+    dueDate: was.due_date,
+    poNumber: was.po_number,
+    memo: was.memo,
+    internalNote: was.internal_note,
+    lines,
+    discount: discountRow ? discountFromRef(discountRow.source_ref) : null,
+  };
+  const doc = await prepareDocument(tx, ctx, input, await ratesInUse(tx, ctx, live.id));
+  await writeHeader(tx, ctx, live.id, doc, null);
+  await writeLines(tx, ctx, live.id, doc.lines);
+  await writeSources(tx, ctx, live.id, bill);
+  await tx.execute(
+    sql`update ledger.invoices set source_flag = null, source_flagged_at = null, source_flag_cleared_at = null, source_flag_cleared_by = null
+         where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid and source_flag is not null`,
+  );
+  return doc;
+}
+
+/** Lets a waiting draft go when its bill is approved again as it was drawn: no redraw, nothing else changes. */
+async function releaseDraft(
+  tx: Transaction,
+  ctx: DomainContext,
+  live: LiveInvoice,
+  bill: WmsBill,
+  note: WmsChangeNote,
+): Promise<void> {
+  await tx.execute(
+    sql`update ledger.invoices set source_flag = null, source_flagged_at = null, source_flag_cleared_at = null, source_flag_cleared_by = null,
+               version = version + 1, updated_at = now()
+         where org_id = ${ctx.orgId}::uuid and id = ${live.id}::uuid`,
+  );
+  await logActivity(tx, ctx, {
+    verb: 'invoice.edited',
+    entityType: 'invoice',
+    entityId: live.id,
+    meta: { draft: true, source: 'wms', billNumber: bill.billNumber, changes: note.changes, released: true },
+  });
+}
 
 async function flagSent(tx: Transaction, ctx: DomainContext, invoiceId: string, text: string): Promise<void> {
   await tx.execute(
@@ -614,15 +830,14 @@ export const draftWmsBillNow = scoped(async function draftWmsBillNow(
 const cannotRead = (label: string) =>
   `Ledger could not read ${label} in WMS just now, so this draft is not sent. Try again in a minute.`;
 
-/** The WMS bill a draft was made from, with the bill number it was drawn with, or null. */
+/** The WMS bill a draft was made from, with what it was drawn from, or null. */
 async function draftBillOf(
   on: Executor,
   ctx: DomainContext,
   invoiceId: string,
 ): Promise<{
   readonly billId: string;
-  readonly billNumber: string | null;
-  readonly drawnTotal: string | null;
+  readonly drawn: DrawnBill;
   readonly flag: string | null;
 } | null> {
   const head = await on.execute<{
@@ -631,11 +846,9 @@ async function draftBillOf(
     status: string;
     source_flag: string | null;
     cleared: boolean;
-    bill_number: string | null;
-    drawn_total: string | null;
+    meta: unknown;
   }>(
-    sql`select i.source, i.source_ref, i.status, i.source_flag, i.source_flag_cleared_at is not null as cleared,
-               s.meta ->> 'billNumber' as bill_number, s.meta ->> 'totalCents' as drawn_total
+    sql`select i.source, i.source_ref, i.status, i.source_flag, i.source_flag_cleared_at is not null as cleared, s.meta
           from ledger.invoices i
           left join lateral (select meta from ledger.invoice_sources s
                               where s.org_id = i.org_id and s.invoice_id = i.id and s.source_type = 'wms_bill' and s.active
@@ -647,72 +860,86 @@ async function draftBillOf(
     return null;
   return {
     billId: row.source_ref.slice('wms:bill:'.length),
-    billNumber: row.bill_number,
-    drawnTotal: row.drawn_total,
+    drawn: drawnOf(row.meta),
     flag: row.source_flag && !row.cleared ? row.source_flag : null,
   };
 }
 
+/** The WMS bill of a draft as the send read it, with the bill row held until the send ends. */
+export interface HeldWmsBill {
+  readonly billId: string;
+  /** Null when the read failed: the send is refused. */
+  readonly state: WmsBillState | null;
+}
+
 /**
- * Runs the send of one draft with its WMS bill held. The bill row is read `FOR SHARE` on a system
- * transaction that stays open until `send` (the send transaction) has committed, so WMS cannot
- * change the bill between the check and the send: its write waits, and its note then finds the
- * invoice sent and flags it. The hold is a transaction of its own because the plain role of the send
- * transaction has no grant on warehouse schemas. A bill that cannot be read stops the send. A draft
- * not from WMS just runs `send`.
+ * Runs the send of one draft on ONE transaction and one connection. For a draft from a WMS bill the
+ * transaction starts as the owner (WMS schemas have no Ledger policy), reads the bill with its row
+ * `FOR SHARE`, then narrows to this workspace's plain role (`narrowToWorkspace`) and runs `send` on
+ * it with the bill it read. WMS cannot change the bill until the send commits: its write waits, and
+ * its note then finds the invoice sent. Every read of the send runs on that transaction, so a send
+ * never waits for a second connection while it holds the first. A draft not from WMS runs `send` in
+ * a plain transaction with no bill.
  */
 export const holdWmsBillForSend = scoped(async function holdWmsBillForSend<T>(
   ctx: DomainContext,
   invoiceId: string,
-  send: () => Promise<T>,
+  send: (tx: Transaction, held: HeldWmsBill | null) => Promise<T>,
 ): Promise<T> {
-  const draft = await draftBillOf(db, ctx, invoiceId);
-  if (!draft) return send();
+  const draft = isUuid(invoiceId) ? await draftBillOf(db, ctx, invoiceId) : null;
+  if (!draft) return db.transaction((tx) => send(tx, null));
+  // An agent write is one transaction of the plain role, which cannot read WMS. Agents never send
+  // (agent/actions.ts); were one to, it must not commit a send outside its write.
+  if (currentUnitOfWork()) throw new Error('A draft from a WMS bill is not sent inside an agent write.');
   return asSystem('sibling read: holds this workspace own warehouse bill while its invoice is sent', () =>
     db.transaction(async (hold) => {
+      let state: WmsBillState | null;
       try {
-        await loadWmsBill(ctx, draft.billId, { access: false, holdOn: hold });
+        // A savepoint: a failed read leaves the transaction usable, and the send refuses with words.
+        state = await hold.transaction((read) =>
+          loadWmsBill(ctx, draft.billId, { access: false, holdOn: read }),
+        );
       } catch (error) {
         console.error('[ledger] WMS bill read failed', error instanceof Error ? error.message : error);
-        throw conflict(cannotRead(billLabel(draft.billNumber)));
+        state = null;
       }
-      return withOrg(ctx.orgId, send);
+      await narrowToWorkspace(hold, ctx.orgId);
+      return withOrg(ctx.orgId, () => send(hold, { billId: draft.billId, state }));
     }),
   );
 });
 
 /**
  * Why a draft from a WMS bill may not be sent now, or null when it may. Runs inside the send
- * transaction: the draft waits for its bill (back in Draft in WMS), or the bill as WMS has it now is
- * gone, not approved, or has another total than the draft (a change Ledger has not taken in yet). A
- * bill that cannot be read stops the send. Without a warehouse (no `core.wms_tenants` row), only
- * the draft's own mark counts. `sendInvoice` holds the bill (`holdWmsBillForSend`) while this runs.
+ * transaction with the bill `holdWmsBillForSend` read and holds: the draft waits for its bill (back
+ * in Draft in WMS), or the bill as WMS has it now is gone, not approved, or differs from what the
+ * draft was drawn from (a change Ledger has not taken in yet). A bill that was not read, or could not
+ * be, stops the send. Without a warehouse (no `core.wms_tenants` row), only the draft's own mark
+ * counts.
  */
 export const wmsSendBlock = scoped(async function wmsSendBlock(
   tx: Transaction,
   ctx: DomainContext,
   invoiceId: string,
+  held: HeldWmsBill | null = null,
 ): Promise<string | null> {
   const draft = await draftBillOf(tx, ctx, invoiceId);
   if (!draft) return null;
   if (draft.flag) return `This draft is not sent. ${draft.flag}`;
-  let state: WmsBillState;
-  try {
-    state = await loadWmsBill(ctx, draft.billId, { access: false });
-  } catch (error) {
-    console.error('[ledger] WMS bill read failed', error instanceof Error ? error.message : error);
-    return cannotRead(billLabel(draft.billNumber));
-  }
+  const label0 = billLabel(draft.drawn.billNumber);
+  // Sent only with the bill held: a send that did not read it (or read another bill) cannot go out.
+  if (!held || held.billId !== draft.billId || held.state === null) return cannotRead(label0);
+  const state = held.state;
   if (state.kind === 'no_wms') return null;
-  if (state.kind === 'unavailable') return cannotRead(billLabel(draft.billNumber));
-  const label = billLabel(state.kind === 'found' ? state.bill.billNumber : draft.billNumber);
+  if (state.kind === 'unavailable') return cannotRead(label0);
+  const label = billLabel(state.kind === 'found' ? state.bill.billNumber : draft.drawn.billNumber);
   if (state.kind === 'missing')
     return `${label} was deleted in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
   if (state.bill.status === 'Canceled')
     return `${label} was canceled in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
   if (!state.bill.approved)
-    return `This draft is not sent. ${waitingText(state.bill, draft.billNumber, 'draft')}`;
-  if (draft.drawnTotal !== null && draft.drawnTotal !== state.bill.totalCents.toString())
+    return `This draft is not sent. ${waitingText(state.bill, draft.drawn.billNumber, 'draft')}`;
+  if (await differsFromInvoice(tx, ctx, invoiceId, state.bill, draft.drawn))
     return `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`;
   return null;
 }, 1);

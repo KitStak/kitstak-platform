@@ -2,7 +2,8 @@
  * F-119: every change to a WMS bill that KitStak Ledger may hold leaves a `wms_bill_changed` note
  * for Ledger, in the same transaction as the change: approved, moved back to Draft, recalculated in
  * place, canceled, deleted. Notes that land on one pending row keep every change in order. A change
- * that rolls back leaves no note, and an organization without Ledger in its plan gets none.
+ * that rolls back leaves no note. An organization whose Ledger is view only or lapsed still gets the
+ * note (Ledger takes it in once it is back), and one that never had Ledger gets none.
  *
  * Ledger is not in this test database, so the test makes the three Ledger tables the bridge looks
  * for (`ledger.invoices` and `ledger.member_roles` for "installed", `ledger.bridge_events` with its
@@ -10,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
+import { clearEntitlementsCache, setEntitlement, type EntitlementsDb } from '@kitstak/entitlements';
 import * as schema from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
@@ -24,6 +26,7 @@ import {
   updateReportInfo,
 } from '@/server/repositories/billing-reports';
 import { createContract, createFee } from '@/server/repositories/billing';
+import { warehouseOrgId } from '@/server/auth/credentials';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
 const NOW = new Date('2026-11-06T12:00:00.000Z');
@@ -253,6 +256,56 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     await moveTo(bill.id, 'Approved');
     expect(changesOf((await notes(bill.id))[0])).toEqual(['approved']);
+  });
+
+  it('with Ledger view only, lapsed or canceled the change is still noted, so Ledger takes it in once it is back', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    const orgId = await warehouseOrgId(w.db);
+    // The local core.entitlements of the WMS test database predates the ledger module: let it in here.
+    const [check] = (
+      await w.t.pg.query<{ def: string }>(
+        `select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'entitlements_module_check'`,
+      )
+    ).rows;
+    if (check) await w.t.pg.exec('alter table core.entitlements drop constraint entitlements_module_check');
+    const ledgerIs = async (status: 'trialing' | 'past_due' | 'canceled', ended: boolean) => {
+      await setEntitlement(w.db as unknown as EntitlementsDb, {
+        orgId,
+        module: 'ledger',
+        status,
+        source: status === 'canceled' ? 'manual' : 'trial',
+        periodEnd: new Date(NOW.getTime() + (ended ? -60 : 60) * 24 * 60 * 60 * 1000),
+        seats: null,
+        stripeSubscriptionId: null,
+        stripePriceId: null,
+      });
+      clearEntitlementsCache();
+    };
+    try {
+      // A trial that ended: Ledger is view only and takes nothing in, but the bill may be on its invoice.
+      await ledgerIs('trialing', true);
+      const bill = await makeBill(true);
+      await moveTo(bill.id, 'Draft');
+      expect(changesOf((await notes(bill.id))[0])).toEqual(['approved', 'moved_to_draft']);
+      // Past due long ago (view only), then canceled by hand (locked): still noted, on the same pending row.
+      await ledgerIs('past_due', true);
+      await moveTo(bill.id, 'Approved');
+      await ledgerIs('canceled', true);
+      expect((await cancelReports(w.db, auth, actor(), [bill.id])).failed).toEqual([]);
+      expect(changesOf((await notes(bill.id))[0])).toEqual([
+        'approved',
+        'moved_to_draft',
+        'approved',
+        'canceled',
+      ]);
+    } finally {
+      await w.t.pg.query(`delete from core.entitlements where org_id = $1 and module = 'ledger'`, [orgId]);
+      if (check)
+        await w.t.pg.exec(
+          `alter table core.entitlements add constraint entitlements_module_check ${check.def}`,
+        );
+      clearEntitlementsCache();
+    }
   });
 
   it('without Ledger in the database nothing is queued and the change still goes through', async () => {

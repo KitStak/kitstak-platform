@@ -10,11 +10,14 @@
  * the bill number, which Ledger cannot read any more once a bill is deleted.
  *
  * Only for the organization that owns this warehouse schema, and only when Ledger is installed and
- * in its plan: otherwise nothing is written, as before. Never throws, and every read runs in a
- * savepoint, so the WMS change never fails or aborts because of Ledger.
+ * the organization has Ledger, or had it (`ledgerNoteOrg`): a bill may be on a Ledger invoice even
+ * while Ledger is view only or lapsed, so the note is kept and Ledger takes it in once it is back in
+ * full (it takes nothing in before). An organization that never had Ledger gets nothing, as before.
+ * Never throws, and every read runs in a savepoint, so the WMS change never fails or aborts because
+ * of Ledger.
  */
 import { emitLedgerEvent, ledgerAvailability, type BridgeExecutor } from '@kitstak/ledger-bridge';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import { getEntitlements, hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
@@ -48,6 +51,25 @@ export async function ledgerOrg(db: AppDb): Promise<string | null> {
 }
 
 /**
+ * The organization when Ledger is installed and the organization has a Ledger entitlement in any
+ * state (full, view only, lapsed, canceled: the row is kept as history), else null. Any Ledger it
+ * ever had may hold this warehouse's bills on invoices, so their changes are noted whatever the plan
+ * says now. Never throws; the reads run in a savepoint.
+ */
+export async function ledgerNoteOrg(db: AppDb): Promise<string | null> {
+  try {
+    return await db.transaction(async (sp) => {
+      if (!(await ledgerAvailability(bridgeDb(sp))).available) return null;
+      const orgId = await warehouseOrgId(sp);
+      if (entitlementsAllowAll()) return orgId;
+      return (await getEntitlements(sp as unknown as EntitlementsDb, orgId)).ledger ? orgId : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Leaves one `wms_bill_changed` note per bill. Call it with the transaction that made the change.
  * Returns how many notes were written. Never throws.
  */
@@ -57,7 +79,7 @@ export async function noteBillChanges(
   now: Date = new Date(),
 ): Promise<number> {
   if (notes.length === 0) return 0;
-  const orgId = await ledgerOrg(db);
+  const orgId = await ledgerNoteOrg(db);
   if (!orgId) return 0;
   let written = 0;
   for (const note of notes) {
