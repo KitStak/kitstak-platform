@@ -8,12 +8,13 @@ import {
   type PulseAction,
   type PulseRole,
 } from '@/lib/permissions';
-import { pulseRoleFromWmsUser, resolveAccess } from './access';
+import { pulseRoleFromWmsUser, resolveAccess, wmsRoleCounts } from './access';
 import { ACTIVITY_SAFE_FIELDS } from './activity';
 
 const base = {
   explicit: null,
   wmsRole: null,
+  wmsAccess: 'full' as const,
   orgRole: 'member' as const,
   defaultMemberRole: 'none' as const,
 };
@@ -23,6 +24,7 @@ describe('resolveAccess (SPEC section 3)', () => {
     const access = resolveAccess({
       explicit: { role: 'viewer', seesMoney: false },
       wmsRole: 'admin',
+      wmsAccess: 'full',
       orgRole: 'owner',
       defaultMemberRole: 'manager',
     });
@@ -35,6 +37,42 @@ describe('resolveAccess (SPEC section 3)', () => {
       source: 'wms',
       seesMoney: false,
     });
+  });
+
+  it('F-121: uses the warehouse role only while the warehouse app is on, view only included', () => {
+    const owner = { ...base, wmsRole: 'admin' as const };
+    expect(resolveAccess({ ...owner, wmsAccess: 'full' })).toMatchObject({
+      role: 'admin',
+      source: 'wms',
+      seesWages: true,
+    });
+    expect(resolveAccess({ ...owner, wmsAccess: 'read_only' })).toMatchObject({
+      role: 'admin',
+      source: 'wms',
+    });
+    expect(resolveAccess({ ...owner, wmsAccess: 'locked' })).toMatchObject({
+      role: 'none',
+      source: 'org',
+      seesWages: false,
+    });
+  });
+
+  it('F-121: a warehouse row never lifts an org viewer or guest above their org role', () => {
+    for (const orgRole of ['viewer', 'guest'] as const) {
+      expect(
+        resolveAccess({ ...base, wmsRole: 'admin', orgRole, defaultMemberRole: 'manager' }),
+      ).toMatchObject({ role: 'none', source: 'org', seesMoney: false, seesWages: false });
+    }
+    expect(wmsRoleCounts({ wmsRole: 'admin', wmsAccess: 'full', orgRole: null })).toBe(false);
+    // An explicit row is kept as it is.
+    expect(
+      resolveAccess({
+        ...base,
+        explicit: { role: 'manager', seesMoney: false },
+        wmsRole: 'admin',
+        orgRole: 'guest',
+      }),
+    ).toMatchObject({ role: 'manager', source: 'explicit' });
   });
 
   it('maps org roles: owner, admin, member to the workspace default, viewer and guest to none', () => {

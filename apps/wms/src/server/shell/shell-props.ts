@@ -80,7 +80,7 @@ export interface ShellPlan {
   readonly warehouseOnly?: boolean;
 }
 
-/** Sibling modules the org holds (allow-all outside production, like the WMS gate). */
+/** Sibling modules the org holds (allow-all under ENTITLEMENTS_DEV_ALLOW_ALL, like the WMS gate). */
 async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
   if (entitlementsAllowAll())
     return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };

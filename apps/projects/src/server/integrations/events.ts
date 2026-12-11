@@ -13,11 +13,13 @@
  * There is no job runner, so draining is lazy (after the unread-count poll, throttled per org)
  * plus an optional cron route (`/api/v1/integrations/events`, CRON_SECRET). Rows are claimed by
  * setting processed_at first, so concurrent drains never double-process; a failing batch is
- * released for retry (max 5 attempts) with its error recorded.
+ * released for retry (max 5 attempts) with its error recorded. Every drain, from the cron, a
+ * CRM wake or a page load, runs only while Projects is at full access for the org (LC-2); below
+ * full nothing is claimed, so the events stay pending and run once access is back.
  */
 import 'server-only';
 import { routes } from '@/lib/routes';
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { after } from 'next/server';
 import { db } from '@/server/db';
 import { integrationEvents, integrationLinks, projects, statuses, tasks } from '@/server/db/schema';
@@ -33,9 +35,21 @@ import { runAutomationsForEvents } from '@/server/domain/automations';
 import { notify } from '@/server/domain/notifications';
 import { selectTaskSummaries } from '@/server/domain/task-queries';
 import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
+import { jobMayRun } from '@kitstak/entitlements';
+import { orgProjectsAccess } from '@/server/entitlements';
 import { tableExists } from './detect';
 
 const THROTTLE_MS = 15_000;
+
+/** The background job rule of `@kitstak/entitlements` (LC-2) for the event drain. */
+const drainMayRun = (orgId: string): Promise<boolean> =>
+  jobMayRun({
+    module: 'projects',
+    orgId,
+    job: 'integration event drain',
+    readAccess: () => orgProjectsAccess(orgId),
+  });
+
 const BATCH = 100;
 const MAX_ATTEMPTS = 5;
 const RETENTION_DAYS = 30;
@@ -194,7 +208,8 @@ async function createdTasks(ctx: DomainContext, events: readonly EventRow[]): Pr
 
 /**
  * Processes pending events for the org. Returns how many were handled. Never throws.
- * `force` skips the per-org throttle (cron, tests).
+ * `force` skips the per-org throttle (cron, tests). Below full access, or when the access read
+ * fails, nothing is claimed and 0 is returned (LC-2).
  */
 export async function drainIntegrationEvents(
   ctx: DomainContext,
@@ -204,6 +219,7 @@ export async function drainIntegrationEvents(
   if (!options.force && now - (lastDrain.get(ctx.orgId) ?? 0) < THROTTLE_MS) return 0;
   lastDrain.set(ctx.orgId, now);
   if (lastDrain.size > 5000) lastDrain.clear();
+  if (!(await drainMayRun(ctx.orgId))) return 0;
   if (!(await tableExists('pm.integration_events'))) return 0;
   const runCtx = drainContext(ctx);
   let handled = 0;
@@ -267,13 +283,40 @@ export function scheduleIntegrationEvents(ctx: DomainContext): void {
   }
 }
 
-/** Orgs with pending events (cron route). */
+/** Candidate orgs read per query, and the most the cron looks at in one run. */
+const ORG_PAGE = 200;
+const MAX_ORGS_SCANNED = 5_000;
+
+/**
+ * Orgs with pending events that may drain now (cron route), at most `limit`. The orgs are walked
+ * in id order and the ones below full access (or whose access cannot be read) are skipped without
+ * taking a slot (LC-2): their events stay pending, and they never keep a full org waiting.
+ */
 export async function orgsWithPendingEvents(limit = 50): Promise<string[]> {
   if (!(await tableExists('pm.integration_events'))) return [];
-  const rows = await db
-    .selectDistinct({ orgId: integrationEvents.orgId })
-    .from(integrationEvents)
-    .where(and(isNull(integrationEvents.processedAt), sql`${integrationEvents.attempts} < ${MAX_ATTEMPTS}`))
-    .limit(limit);
-  return rows.map((row) => row.orgId);
+  const chosen: string[] = [];
+  let after: string | null = null;
+  let scanned = 0;
+  while (chosen.length < limit && scanned < MAX_ORGS_SCANNED) {
+    const rows: { orgId: string }[] = await db
+      .selectDistinct({ orgId: integrationEvents.orgId })
+      .from(integrationEvents)
+      .where(
+        and(
+          isNull(integrationEvents.processedAt),
+          sql`${integrationEvents.attempts} < ${MAX_ATTEMPTS}`,
+          after ? gt(integrationEvents.orgId, after) : undefined,
+        ),
+      )
+      .orderBy(integrationEvents.orgId)
+      .limit(ORG_PAGE);
+    for (const { orgId } of rows) {
+      scanned += 1;
+      if (await drainMayRun(orgId)) chosen.push(orgId);
+      if (chosen.length >= limit) break;
+    }
+    if (rows.length < ORG_PAGE) break;
+    after = rows[rows.length - 1]!.orgId;
+  }
+  return chosen;
 }

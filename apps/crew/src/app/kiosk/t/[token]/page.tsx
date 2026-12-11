@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { InactiveLink } from '@/features/phase/inactive-link';
 import { KioskApp } from '@/features/kiosk/kiosk-app';
-import { findDevice } from '@/server/domain/kiosk-public';
+import { lookupDevice } from '@/server/domain/kiosk-public';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;
 
@@ -33,12 +33,14 @@ export const viewport: Viewport = {
 
 /**
  * `/kiosk/t/[token]` (docs/crew/SPEC.md 6.2): the time clock, opened from a device link. Public, no
- * login (src/proxy.ts does not gate it). A revoked link or a workspace outside the preview answers
- * "This link is not active." The token is never echoed into the page text.
+ * login (src/proxy.ts does not gate it). A revoked link or a workspace without Crew in its plan
+ * answers "This link is not active." While Crew is view only the time clock still loads, so the
+ * tablet keeps its saved punches, and shows that punches are paused (LC-7). The token is never
+ * echoed into the page text.
  */
 export default async function Page({ params }: { readonly params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const device = TOKEN_RE.test(token) ? await findDevice(token).catch(() => null) : null;
-  if (!device) return <InactiveLink what="time clock link" />;
+  const found = TOKEN_RE.test(token) ? await lookupDevice(token).catch(() => null) : null;
+  if (!found) return <InactiveLink what="time clock link" />;
   return <KioskApp token={token} deviceKey={token.slice(0, 12)} />;
 }

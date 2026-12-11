@@ -132,7 +132,6 @@ and Ledger use one rule). It answers `full` or `locked`, never view only:
 
 ```
 ENTITLEMENTS_DEV_ALLOW_ALL is true                         full
-NODE_ENV is not production and the switch is not false     full   (local dev, tests)
 otherwise                                                  full when org.id is in KITSTAK_PREVIEW_ORGS (comma list of uuids,
                                                            anything else dropped), else locked. Ids, not slugs: an
                                                            owner can change a slug (review, 2026-12-01)

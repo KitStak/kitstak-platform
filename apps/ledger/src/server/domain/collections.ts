@@ -582,11 +582,11 @@ export const makePromise = scoped(async function makePromise(
         });
       await tx.execute(
         sql`update ledger.promises set status = 'cancelled', resolved_at = now(), updated_at = now()
-             where org_id = ${ctx.orgId}::uuid and customer_id = ${input.customerId}::uuid and status = 'pending' and invoice_ids && ${sql.raw(`'{${ids.join(',')}}'::uuid[]`)}`,
+             where org_id = ${ctx.orgId}::uuid and customer_id = ${input.customerId}::uuid and status = 'pending' and invoice_ids && ${`{${ids.join(',')}}`}::uuid[]`,
       );
       const inserted = await tx.execute<{ id: string }>(
         sql`insert into ledger.promises (org_id, customer_id, invoice_ids, promised_date, amount_cents, note, is_sample, created_by, created_at)
-            values (${ctx.orgId}::uuid, ${input.customerId}::uuid, ${sql.raw(`'{${ids.join(',')}}'::uuid[]`)}, ${promisedDate}::date,
+            values (${ctx.orgId}::uuid, ${input.customerId}::uuid, ${`{${ids.join(',')}}`}::uuid[], ${promisedDate}::date,
                     ${input.amountCents?.toString() ?? null}::bigint, ${textOrNull(input.note)?.slice(0, 1000) ?? null}, ${options.isSample ?? false}, ${actorUserId(ctx)}::uuid,
                     coalesce(${options.createdAt ?? null}::timestamptz, now()))
             returning id`,

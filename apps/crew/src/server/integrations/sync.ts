@@ -19,6 +19,7 @@
  */
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { jobMayRun } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { laborClasses, people, planInputs, planSignals, settings, sites } from '@/server/db/schema';
@@ -26,6 +27,7 @@ import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
+import { orgCrewAccess } from '@/server/entitlements';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
@@ -659,11 +661,21 @@ export const syncNow = scoped(async function syncNow(
   return out;
 });
 
-/** Background refresh (page load or cron): every connected app whose last run is older than 10 minutes. Never throws. */
+/**
+ * Background refresh (page load or cron): every connected app whose last run is older than 10 minutes.
+ * Never throws. It writes, so it runs only while Crew is at full access for the workspace (LC-2).
+ */
 export const syncIfStale = scoped(async function syncIfStale(
   ctx: DomainContext,
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
+  const mayRun = await jobMayRun({
+    module: 'crew',
+    orgId: ctx.orgId,
+    job: 'connected apps sync',
+    readAccess: () => orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug }),
+  });
+  if (!mayRun) return;
   try {
     const states = await siblingStates(ctx.orgId);
     const fresh = new Set(
