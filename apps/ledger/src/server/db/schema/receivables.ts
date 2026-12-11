@@ -36,6 +36,15 @@ export const invoices = ledgerSchema.table('invoices', {
   sourceFlaggedAt: tstz('source_flagged_at'),
   sourceFlagClearedAt: tstz('source_flag_cleared_at'),
   sourceFlagClearedBy: uuid('source_flag_cleared_by'),
+  /**
+   * Who the invoice was made out to, copied when it is sent or issued (0018, AF-32): later customer
+   * edits never rewrite an issued header. Null on a draft and on a row issued before the copy existed.
+   */
+  billToCode: text('bill_to_code'),
+  billToName: text('bill_to_name'),
+  billToContact: text('bill_to_contact'),
+  billToEmails: text('bill_to_emails').array(),
+  billToAddress: jsonb('bill_to_address').$type<Record<string, string>>(),
   ...posting(),
   ...deletedAt(),
   ...version(),

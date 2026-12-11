@@ -193,6 +193,8 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
       billingContactName: row.billing_contact_name,
       billingEmails: row.billing_emails ?? [],
       billingAddress: row.billing_address,
+      sentTo: null,
+      current: { name: row.customer_name, billingContactName: row.billing_contact_name },
     },
     shop: {
       name: row.company_name?.trim() || row.org_name,
