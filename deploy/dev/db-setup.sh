@@ -15,6 +15,9 @@ MODE="${1:-auto}"
 "$DEV_DIR/db-start.sh"
 
 export NODE_ENV=development
+# The seeds run outside Next and write to every app, so they open every module the way the dev
+# servers do (.env.local). The plan gate opens only on this flag (fix list F-108).
+export ENTITLEMENTS_DEV_ALLOW_ALL="${ENTITLEMENTS_DEV_ALLOW_ALL:-1}"
 export DATABASE_URL="$DEV_DATABASE_URL" DIRECT_URL="$DEV_DATABASE_URL"
 # The seeds read the shared sign-in secret; take it from the generated env files.
 "$DEV_DIR/env-init.sh" >/dev/null
