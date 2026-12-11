@@ -8,9 +8,12 @@
  *   2. People who never signed in, left the org, or chose "Never email me" have every row marked
  *      handled, so a first sign in does not bring a pile of old mail.
  *   3. If their next email is due (email frequency and quiet hours), one email lists what is left.
- * Mail goes out only for orgs where the CRM is at full access (docs/architecture/SUBSCRIPTION_LIFECYCLE.md
- * LC-2). Rows of a view only or locked org are marked handled without an email (they stay in the
- * inbox), with a log line; an org whose access cannot be read is logged and left for the next run.
+ * Mail goes out only for orgs where the CRM is at full access: background work that sends mail runs
+ * only at full access (architecture decision LC-2, owner review OR-41, in
+ * docs/architecture/SUBSCRIPTION_LIFECYCLE.md once PR #231 merges). Rows of a view only or locked org
+ * are marked handled without an email, on purpose: the notifications stay in the inbox, and mailing a
+ * backlog of stale notices when access returns would help no one. A log line records it. An org whose
+ * access cannot be read is logged and left for the next run.
  * Rows are locked with SKIP LOCKED, so two runs at once never send the same row twice, and each email
  * carries an idempotency key built from its row ids.
  */
