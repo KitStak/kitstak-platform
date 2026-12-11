@@ -19,22 +19,22 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 node "$here/deploy/preview-db.mjs"
 
 echo; echo "== wipe the platform schemas"
+# One schema per transaction: dropping every schema in one transaction runs out of lock slots
+# (max_locks_per_transaction) once the database is loaded. psql runs each \gexec statement on its
+# own in autocommit mode. A run that stops part way leaves fewer schemas, and the next run drops
+# the rest.
 psql "$PREVIEW_DATABASE_URL" --no-psqlrc --quiet --set ON_ERROR_STOP=1 <<'SQL'
-begin;
-do $$
-declare s text;
-begin
-  for s in
-    select nspname from pg_namespace
-    where nspname in ('core', 'crm', 'crew', 'drizzle', 'ledger', 'pm', 'pulse', 'wms')
-       or nspname ~ '^wms_[0-9a-f]+$'
-  loop
-    execute format('drop schema %I cascade', s);
-  end loop;
-end $$;
+set client_min_messages = warning;
+select format('drop schema %I cascade', nspname)
+from pg_namespace
+where nspname in ('core', 'crm', 'crew', 'drizzle', 'ledger', 'pm', 'pulse', 'wms')
+   or nspname ~ '^wms_[0-9a-f]+$'
+order by nspname
+\gexec
 -- Recreated without Supabase's default grants to anon and authenticated, on purpose: the apps
 -- sign in as postgres, and the Data API must not read demo data with the publishable key.
 -- Extensions the migrations need (pg_trgm) are created again by the migrations themselves.
+begin;
 drop schema if exists public cascade;
 create schema public;
 grant usage on schema public to anon, authenticated, service_role;
