@@ -115,3 +115,18 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** A client deleted by mistake comes back under a new code until a restore exists. Restoring an
   archived customer under its own code is part of T-10 (explicit linking and one owner per customer). Renaming
   archived rows to free codes is ruled out: other apps' history points at them.
+
+## ADR-010: Crew job hours can reach Pulse jobs through a workspace setting
+
+- **Date:** 2026-12-10 · **Status:** decided
+- **Context:** AF-05 found Crew hours reach Pulse with no job, so job labor cost looks too low until a supervisor
+  accepts the suggested hours with "Use these hours". That is by design: the Crew spec (decision 0.2 item 3, section
+  8.2) says Crew only suggests job hours. Options: keep the design, keep it and warn about hours nobody accepted, split
+  approved hours by job always, or add a workspace setting that does it.
+- **Decision:** The owner chose a workspace setting in Pulse, off by default, that writes approved Crew job hours into
+  the Log work lines automatically. A day's regular, overtime and double time hours are split across its jobs in
+  proportion to each job's share of the clocked minutes; hours on no job stay "not on a job". Only jobs of the same
+  org count. Lines a supervisor saved by hand are never overwritten or added to.
+- **Consequences:** The Crew spec records the setting as an owner-approved exception. Hours synced before the setting
+  is turned on are not backfilled, and closed months stay as they are. The overtime split is a default the owner can
+  change.
