@@ -144,7 +144,7 @@ export const lockInvoice = scoped(async function lockInvoice(
 ): Promise<InvoiceHead> {
   if (!isUuid(id)) throw notFound('That invoice');
   const result = await tx.execute<HeadRow>(
-    sql`select i.id, i.kind, i.number, i.status, i.customer_id, c.name as customer_name, i.issue_date::text, i.due_date::text,
+    sql`select i.id, i.kind, i.number, i.status, i.customer_id, coalesce(i.bill_to_name, c.name) as customer_name, i.issue_date::text, i.due_date::text,
                i.total_cents::text, i.subtotal_cents::text, i.tax_cents::text, i.applied_cents::text, i.credited_cents::text,
                i.written_off_cents::text, i.balance_cents::text, i.send_count, i.posting_seq, i.last_entry_id, i.credit_for_invoice_id, i.is_sample, i.version
           from ledger.invoices i join core.customers c on c.id = i.customer_id
@@ -213,6 +213,26 @@ export const customerFacts = scoped(async function customerFacts(
   const row = result.rows[0];
   if (!row) throw invalid('That customer is not in this workspace.', { customerId: 'Pick a customer.' });
   return { name: row.name, termsId: row.terms_id, billingEmails: row.billing_emails ?? [] };
+}, 1);
+
+/**
+ * Copies who the invoice is made out to onto the invoice (AF-32, 0018): the customer code, name,
+ * invoice contact, billing address and invoice emails as they are now. Called when a draft is sent,
+ * marked as sent or issued, so later customer edits never rewrite the header of a sent invoice.
+ */
+export const takeBillTo = scoped(async function takeBillTo(
+  tx: Transaction,
+  ctx: DomainContext,
+  invoiceId: string,
+): Promise<void> {
+  await tx.execute(
+    sql`update ledger.invoices i
+           set bill_to_code = c.code, bill_to_name = c.name, bill_to_contact = p.billing_contact_name,
+               bill_to_emails = coalesce(p.billing_emails, '{}'::text[]), bill_to_address = p.billing_address
+          from core.customers c
+          left join ledger.customer_profiles p on p.org_id = c.org_id and p.customer_id = c.id
+         where i.org_id = ${ctx.orgId}::uuid and i.id = ${invoiceId}::uuid and c.org_id = i.org_id and c.id = i.customer_id`,
+  );
 }, 1);
 
 type TermsRow = { id: string; kind: TermsKind; days: number | null; day_of_month: number | null };
