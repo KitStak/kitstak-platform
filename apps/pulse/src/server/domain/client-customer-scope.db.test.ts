@@ -118,6 +118,12 @@ describe.skipIf(!ready)('a client points only at a customer of its own workspace
       notes: 'Still ours',
     });
     expect(saved).toMatchObject({ coreCustomerId: client.coreCustomerId, notes: 'Still ours' });
+    // The same id in upper case is the same link.
+    const again = await updateClient(owner, client.id, {
+      coreCustomerId: client.coreCustomerId!.toUpperCase(),
+      notes: 'Still ours, again',
+    });
+    expect(again).toMatchObject({ coreCustomerId: client.coreCustomerId, notes: 'Still ours, again' });
     expect(read).not.toHaveBeenCalled();
   });
 

@@ -661,7 +661,7 @@ export const updateClient = scoped(async function updateClient(
     }
     // A new link points only at a live customer of this workspace, checked before the code check
     // below trusts it (fix list F-129). An unchanged link stays, even when its customer was deleted.
-    if (patch.coreCustomerId && patch.coreCustomerId !== before.coreCustomerId)
+    if (patch.coreCustomerId && patch.coreCustomerId.toLowerCase() !== before.coreCustomerId?.toLowerCase())
       await assertOwnCustomer(ctx, patch.coreCustomerId);
     // A new code a person types gets the same check as on a new client (fix list F-29). An unchanged
     // code, or the code of the shared customer this client links to, stays allowed.
