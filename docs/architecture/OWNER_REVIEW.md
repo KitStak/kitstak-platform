@@ -208,8 +208,8 @@ the file named.
 | ADR-019 | Amended: an independent reviewing agent, green CI and an answered Claude review are enough to merge any PR, security and money included; the owner reviews in batches afterwards. Production actions still need the owner's approval | ADR-019; B-04 |
 
 **Merging.** The `main` ruleset still asks for a person's approval on changes not attributed to a person, a
-repository setting. Until the owner changes it (OA-22), the owner presses merge on pull requests that meet ADR-019 as
-amended. Sessions never use the administrator bypass.
+repository setting. On 2026-12-12 the owner authorized sessions to merge with the administrator bypass, only for pull
+requests that meet ADR-019 as amended (OA-22).
 
 ## Remaining owner actions, 2026-12-12
 
@@ -217,14 +217,14 @@ Everything still waiting on the owner, in three kinds. Nothing here is done from
 
 **Decisions**
 
-| Item  | What                                                                                                                                                                            | Blocks                        |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| OA-21 | Final approval of production entitlement enforcement, once every go criterion of [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9 passes                      | B-02                          |
-| GL-B  | Authorize the commercial launch and live billing (`docs/billing/GO-LIVE.md`), after OA-21                                                                                       | Commercial launch             |
-| OA-01 | Press merge on each PR that meets ADR-019 as amended (independent agent review, CI, Claude review answered), while the `main` ruleset needs a person for AI-attributed changes  | Every open PR                 |
-| OA-22 | Optional: change the `main` ruleset's extra approval for AI-attributed changes, so PRs that meet ADR-019 can merge without you. A repository setting; sessions do not change it | Merging without the owner     |
-| OR    | Batch review of OR-01 to OR-89 and OR-96, deferred by the owner; the provisional decisions stand                                                                                | Nothing; each can be reversed |
-| Each  | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                                 | Deploys with migrations       |
+| Item  | What                                                                                                                                                                                                                | Blocks                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| OA-21 | Final approval of production entitlement enforcement, once every go criterion of [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9 passes                                                          | B-02                          |
+| GL-B  | Authorize the commercial launch and live billing (`docs/billing/GO-LIVE.md`), after OA-21                                                                                                                           | Commercial launch             |
+| OA-01 | Nothing to press: sessions merge PRs that meet ADR-019 as amended, with the administrator bypass where the ruleset asks for a person (OA-22). The owner reviews merged work in batches                              | Nothing                       |
+| OA-22 | **Answered 2026-12-12:** sessions may merge with the administrator bypass, only for PRs that meet ADR-019 as amended (CI green, findings answered, independent agent review clean). The ruleset itself is unchanged | Nothing                       |
+| OR    | Batch review of OR-01 to OR-89 and OR-96, deferred by the owner; the provisional decisions stand                                                                                                                    | Nothing; each can be reversed |
+| Each  | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                                                                     | Deploys with migrations       |
 
 **Operational tasks (a person runs them)**
 

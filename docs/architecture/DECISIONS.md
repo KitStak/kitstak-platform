@@ -283,6 +283,10 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   applies to those production actions. The `main` ruleset, a repository setting only the owner changes, still asks a
   person to approve AI-attributed pull requests; until it changes, the owner presses merge on PRs that meet this rule,
   and sessions never use the administrator bypass.
+- **Merging, 2026-12-12 (owner):** the owner authorized sessions to merge with the administrator bypass, so work
+  keeps moving. Only a PR that meets the rule above is merged that way: CI green, every Claude and Codex finding
+  answered or fixed, and an independent reviewing agent with no open finding. A PR stacked on an unmerged branch, a
+  draft, or one with a failing check is never merged with the bypass.
 
 ## ADR-020: A won deal does not create a WMS order by default
 
