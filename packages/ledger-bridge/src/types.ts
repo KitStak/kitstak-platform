@@ -158,6 +158,20 @@ export interface InvoiceForSource {
 }
 
 /**
+ * A WMS bill Ledger holds (F-125): only whether its live invoice is still a draft. No invoice number,
+ * status or amount: the asker may have no Ledger role.
+ */
+export interface WmsBillInLedger {
+  readonly draft: boolean;
+}
+
+/** Which WMS bills Ledger holds, by bill id (bills Ledger does not hold are left out). */
+export interface WmsBillsInLedger {
+  readonly available: true;
+  readonly held: Readonly<Record<string, WmsBillInLedger>>;
+}
+
+/**
  * What it cost to keep the doors open over a date range (Portal overhead answer, docs/integration/OVERHEAD.md 4):
  * posted expense net (debit minus credit) on expense accounts in a company cost category, by entry date, sample
  * entries left out; the same lines as `/reports/overhead`. `byCategory` lists every company category in order,

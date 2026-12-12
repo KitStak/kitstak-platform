@@ -77,6 +77,7 @@ import {
   hoursEachFrom,
   lineProblem,
   toPayload,
+  extraCells,
   valuesFromEntry,
   type LineValues,
 } from './log-math';
@@ -813,6 +814,8 @@ function EditEntry({
   readonly onClose: () => void;
 }) {
   const [values, setValues] = useState<LineValues>(() => valuesFromEntry(entry));
+  // A job a program feeds hides Scrap, Rework and Overtime unless the line already holds one (F-27).
+  const extras = extraCells(Boolean(entry.unitsFrom), values, valuesFromEntry(entry));
   const [date, setDate] = useState(entry.workDate);
   const [error, setError] = useState<string | null>(null);
   const save = useServerAction(saveProductionEntryAction, {
@@ -909,8 +912,8 @@ function EditEntry({
             </div>
             <div className="grid grid-cols-3 gap-3">
               {numberField('unitsGood', 'Units good')}
-              {numberField('unitsScrap', 'Scrap')}
-              {numberField('unitsRework', 'Rework')}
+              {extras.scrap ? numberField('unitsScrap', 'Scrap') : null}
+              {extras.rework ? numberField('unitsRework', 'Rework') : null}
             </div>
             <div className="grid grid-cols-3 gap-3">
               {numberField('people', 'People')}
@@ -918,9 +921,14 @@ function EditEntry({
               {numberField('hours', 'Labor hours', 'People times hours each')}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {numberField('overtime', 'Overtime hours', 'Part of the labor hours')}
+              {extras.overtime ? numberField('overtime', 'Overtime hours', 'Part of the labor hours') : null}
               {numberField('setup', 'Setup hours', 'Do not count in the pace')}
             </div>
+            {entry.unitsFrom ? (
+              <p data-testid="entry-units-from" className="text-xs text-fg-muted">
+                {entry.unitsFrom} Scrap, Rework and Overtime are not logged on this job.
+              </p>
+            ) : null}
             <Field label="Note">
               {({ inputId }) => (
                 <Input
@@ -1007,10 +1015,16 @@ function EditDay({
           icon={<Pencil aria-hidden />}
         />
         <DialogBody>
+          {item.first.unitsFrom ? (
+            <p data-testid="day-units-from" className="mb-3 text-xs text-fg-muted">
+              {item.first.unitsFrom} Scrap and Overtime are not logged on this job.
+            </p>
+          ) : null}
           <WorkEntryForm
             jobId={item.jobId}
             unit="units"
             day={item.day}
+            extrasHidden={Boolean(item.first.unitsFrom)}
             days={days}
             today={today}
             shiftHours={shiftHours}

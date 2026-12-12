@@ -208,7 +208,7 @@ async function FromSourcePage({
     return (
       <Page
         title="Invoice from WMS"
-        subtitle="Approved warehouse bills that are on no invoice yet. A draft gets the bill's exact lines and amounts."
+        subtitle="Approved warehouse bills that are on no invoice yet. A draft gets the bill's exact lines and amounts. A bill exported to accounting from WMS is invoiced there, so it is not drafted here."
         actions={allInvoices}
       >
         {bills === null ? (

@@ -1,6 +1,8 @@
 /**
- * Round 9: every seeded billing contract carries a September (Approved, exported) and an October
- * bill, with Detailed lines (activity date, reference, SKU) so the contract and bill pages are never empty.
+ * Round 9: every seeded billing contract carries a September (Approved) and an October bill, with
+ * Detailed lines (activity date, reference, SKU) so the contract and bill pages are never empty.
+ * A bill is invoiced in one place only (F-125): the approved bills of the clients Ledger invoices
+ * (Apparel and Wholesale) are never exported to accounting; every other contract has an exported bill.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -36,8 +38,17 @@ describe.skipIf(!hasMigrations())('seeded billing', () => {
     expect(rows.some((r) => r.name.startsWith('Copperline') && r.name.endsWith('· Ambient DTC 2026'))).toBe(
       true,
     );
-    for (const r of rows)
-      expect([r.name, r.n, r.sep, r.oct, r.exported >= 1]).toEqual([r.name, 2, 1, 1, true]);
+    for (const r of rows) {
+      const inLedger = /· (Apparel 3PL|Wholesale) 2026$/.test(r.name);
+      expect([
+        r.name,
+        r.n,
+        r.sep,
+        r.oct,
+        inLedger ? Number(r.exported) === 0 : Number(r.exported) >= 1,
+      ]).toEqual([r.name, 2, 1, 1, true]);
+    }
+    expect(rows.filter((r) => /· (Apparel 3PL|Wholesale) 2026$/.test(r.name))).toHaveLength(2);
   });
 
   it('writes Detailed lines with reference numbers and SKUs', async () => {

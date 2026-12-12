@@ -29,6 +29,7 @@ import type {
   LedgerUnavailable,
   OpenInvoices,
   PastDueCustomers,
+  WmsBillsInLedger,
 } from './types';
 
 const unavailable = (reason: LedgerUnavailable['reason']): LedgerUnavailable => ({
@@ -543,6 +544,51 @@ export async function customersForCrmItems(
            where p.org_id = ${orgId}::uuid and p.crm_account_item_id::text in ${list(ids)}`,
     );
     return { available: true, byItem: Object.fromEntries(rows.map((row) => [row.item_id, row.customer_id])) };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/**
+ * Which of these WMS bills Ledger holds (F-125, owner review OR-75: a bill is invoiced in one place
+ * only): a live draft or invoice made from the bill (`wms:bill:<id>`, not deleted, not void). WMS
+ * asks before it exports a bill to an outside accounting system. It answers for the organization
+ * whatever the asker's Ledger role or plan, because a bill Ledger holds is billed there either way,
+ * so it carries only whether the invoice is still a draft: no number, status or amount. At most 1000
+ * ids per read; bad ids are dropped.
+ *
+ * Runs in a savepoint, so a failed read never aborts the caller's transaction. Never throws: a
+ * database without Ledger answers `not_installed` (Ledger holds nothing), a failed read answers
+ * `error`, and the caller must then refuse the export.
+ */
+export async function wmsBillsInLedger(
+  db: BridgeExecutor,
+  orgId: string,
+  billIds: readonly string[],
+): Promise<WmsBillsInLedger | LedgerUnavailable> {
+  if (!isUuid(orgId)) return unavailable('error');
+  const ids = [...new Set(billIds.map((id) => id.trim().toLowerCase()).filter(isUuid))].slice(0, 1000);
+  try {
+    return await db.transaction(async (sp) => {
+      const present = await queryOne<{ ok: boolean }>(
+        sp,
+        sql`select to_regclass('ledger.invoices') is not null as ok`,
+      );
+      if (present?.ok !== true) return unavailable('not_installed');
+      if (ids.length === 0) return { available: true, held: {} };
+      // Every Ledger path that invoices a WMS bill makes the invoice with source 'wms' and source_ref
+      // 'wms:bill:<id>' (apps/ledger wms-bills.ts). A new path that ties a bill to an invoice only
+      // through ledger.invoice_sources must be read here too, or it would not stop an export.
+      const rows = await query<{ source_ref: string; draft: boolean }>(
+        sp,
+        sql`select i.source_ref, (i.status = 'draft') as draft from ledger.invoices i
+             where i.org_id = ${orgId}::uuid and i.source = 'wms' and i.deleted_at is null and i.status <> 'void'
+               and i.source_ref in ${list(ids.map((id) => `wms:bill:${id}`))}`,
+      );
+      const held: Record<string, WmsBillsInLedger['held'][string]> = {};
+      for (const row of rows) held[row.source_ref.slice('wms:bill:'.length)] = { draft: row.draft === true };
+      return { available: true as const, held };
+    });
   } catch {
     return unavailable('error');
   }

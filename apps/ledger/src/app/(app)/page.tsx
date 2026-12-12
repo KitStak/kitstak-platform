@@ -125,6 +125,11 @@ export default async function HomePage() {
       text: `${plural(needs.autoSendFailed, 'recurring invoice', 'recurring invoices')} could not send on ${needs.autoSendFailed === 1 ? 'its' : 'their'} own. The ${needs.autoSendFailed === 1 ? 'draft waits' : 'drafts wait'} for you`,
       tone: 'danger',
     },
+    needs.wmsChangedAfterSending > 0 && {
+      href: `${routes.settings('apps')}#wms-changes`,
+      text: `${plural(needs.wmsChangedAfterSending, 'sent invoice has a WMS bill', 'sent invoices have WMS bills')} that changed after sending. Credit or invoice the difference`,
+      tone: 'warning',
+    },
     needs.drafts > 0 && {
       href: routes.invoices('drafts'),
       text: `${plural(needs.drafts, 'invoice draft is', 'invoice drafts are')} waiting to be sent`,

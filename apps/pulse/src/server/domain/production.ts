@@ -70,6 +70,13 @@ import {
   feedOf,
   unitsSourceRefusal,
 } from './program-feed';
+import {
+  DAY_TOTAL_EXTRAS,
+  lineExtrasRefusal,
+  raisedDayTotals,
+  raisedLineExtras,
+  type LineExtraField,
+} from '@/lib/line-extras';
 
 type EntryRow = typeof productionEntries.$inferSelect;
 type Access = Pick<PulseAccess, 'seesMoney'>;
@@ -215,6 +222,11 @@ export interface SaveOptions {
    * still saves line by line, and a second labor class it adds to a day it shows is fine.
    */
   readonly knownDayIds?: readonly string[];
+  /**
+   * The day save already checked these extras as day totals (F-27): the day form moves Scrap and
+   * Rework onto the first line, so a line may hold more than it did while the day holds no more.
+   */
+  readonly dayTotalsChecked?: readonly LineExtraField[];
 }
 
 const STALE_ROW = 'Someone else changed this row. Here is the new one.';
@@ -494,12 +506,23 @@ async function writeEntry(
         )
       )
         throw conflict(programLineRefusal(existing));
-    } else if (
-      num(values.unitsGood) > 0 &&
-      (!existing || num(existing.unitsGood) !== num(values.unitsGood) || existing.jobId !== job.id)
-    ) {
-      const refused = unitsSourceRefusal((await jobFeed(tx, ctx, job.id)).fed, job.revenueSource);
-      if (refused) throw invalid(refused, { [at('unitsGood')]: refused });
+    } else {
+      const typesUnits =
+        num(values.unitsGood) > 0 &&
+        (!existing || num(existing.unitsGood) !== num(values.unitsGood) || existing.jobId !== job.id);
+      // Scrap, Rework and Overtime: a new or higher value on a fed job is refused, a saved one stays (F-27).
+      const raised = raisedLineExtras(values, existing && existing.jobId === job.id ? existing : null).filter(
+        (field) => !options.dayTotalsChecked?.includes(field),
+      );
+      if (typesUnits || raised.length > 0) {
+        const { fed } = await jobFeed(tx, ctx, job.id);
+        const refused = typesUnits ? unitsSourceRefusal(fed, job.revenueSource) : null;
+        if (refused) throw invalid(refused, { [at('unitsGood')]: refused });
+        if (fed && raised.length > 0) {
+          const message = lineExtrasRefusal(raised);
+          throw invalid(message, Object.fromEntries(raised.map((field) => [at(field), message])));
+        }
+      }
     }
   }
   let row: EntryRow;
@@ -895,6 +918,21 @@ export const saveProductionDay = scoped(async function saveProductionDay(
       const ids: string[] = [];
       const seen = new Map<string, number>();
       const byId = new Map(current.map((row) => [row.id, row]));
+      // Scrap and Rework on a fed job (F-27): the form sends them as day totals on the first line,
+      // so the day total is checked, not each line. A line that leaves a field out keeps its saved
+      // value, and the day as read counts every row the save replaces, removed rows included.
+      const saving = input.lines.map((line) => {
+        const row = line.id ? byId.get(line.id) : undefined;
+        return {
+          unitsScrap: line.unitsScrap ?? row?.unitsScrap,
+          unitsRework: line.unitsRework ?? row?.unitsRework,
+        };
+      });
+      const dayRaised = raisedDayTotals(saving, current);
+      if (dayRaised.length > 0 && (await jobFeed(tx, ctx, job.id)).fed) {
+        const message = lineExtrasRefusal(dayRaised);
+        throw invalid(message, Object.fromEntries(dayRaised.map((field) => [`entries.0.${field}`, message])));
+      }
       let created = 0;
       // Rows taken off the day go first, so a line may take over the labor type of a removed row.
       const kept = new Set(input.lines.map((line) => line.id).filter((id): id is string => Boolean(id)));
@@ -976,7 +1014,7 @@ export const saveProductionDay = scoped(async function saveProductionDay(
             touched,
             fixedJobs,
             ids,
-            { requireVersion: true },
+            { requireVersion: true, dayTotalsChecked: DAY_TOTAL_EXTRAS },
             seen,
             index,
           );
@@ -1208,7 +1246,12 @@ async function queryProduction(
   if (filters.needsHours) where.push(eq(productionEntries.hoursConfirmed, false));
   const closed = await closedMonths(db, ctx.orgId);
   const found = await db
-    .select({ row: productionEntries, number: jobs.number, name: jobs.name })
+    .select({
+      row: productionEntries,
+      number: jobs.number,
+      name: jobs.name,
+      revenueSource: jobs.revenueSource,
+    })
     .from(productionEntries)
     .innerJoin(jobs, eq(jobs.id, productionEntries.jobId))
     .where(and(...where))
@@ -1220,7 +1263,12 @@ async function queryProduction(
     )
     .limit(limit)
     .offset(offset);
-  return found.map((item) => toProductionDTO(item.row, item, access, closed));
+  // Where units come from on a fed job, so Edit hides Scrap, Rework and Overtime there too (F-27).
+  const mirrors = await programMirrorsByJob(db, ctx, [...new Set(found.map((item) => item.row.jobId))]);
+  return found.map((item) => ({
+    ...toProductionDTO(item.row, item, access, closed),
+    unitsFrom: unitsSourceRefusal(feedOf(mirrors.get(item.row.jobId) ?? []).fed, item.revenueSource),
+  }));
 }
 
 /**

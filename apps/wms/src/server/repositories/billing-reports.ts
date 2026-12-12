@@ -2,6 +2,9 @@
  * Billing Report repository (M11): bill grid, detail (header strip + consolidated lines),
  * detailed-line grid, Edit Info (bill number / status), bulk Approve / Cancel, Draft-only
  * delete, and the Calculate command that runs the billing engine for chosen contracts.
+ *
+ * Every change to a bill that KitStak Ledger may hold (approve, back to Draft, recalculate,
+ * renumber, cancel, delete) tells Ledger in the same transaction (`noteBillChanges`, F-119).
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
@@ -44,6 +47,7 @@ import {
 import { calculateContract, type CalcResult } from './billing-engine';
 import { loadContract } from './billing';
 import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
+import { ledgerHold, noteBillChanges, type BillChange, type LedgerHold } from '@/server/ledger/bill-changes';
 
 const r = s.billingReports;
 const l = s.billingReportLines;
@@ -340,7 +344,24 @@ export async function updateReportInfo(
     { billNumber: before.billNumber, billStatus: before.billStatus },
     { billNumber: after.billNumber, billStatus: after.billStatus },
   );
+  // A new bill number is a change too: a Ledger invoice shows the number it was drawn with.
+  const changes: BillChange[] = [];
+  if (before.billNumber !== after.billNumber) changes.push('renumbered');
+  const change = statusChange(after.billStatus);
+  if (before.billStatus !== after.billStatus && change) changes.push(change);
+  await noteBillChanges(
+    tx,
+    changes.map((one) => ({ id, billNumber: after.billNumber, change: one })),
+  );
   return { id, billNumber: after.billNumber, billStatus: after.billStatus, version: after.version };
+}
+
+/** What Ledger is told when a bill moves to this status. */
+function statusChange(to: ReportRow['billStatus']): BillChange | null {
+  if (to === 'Approved') return 'approved';
+  if (to === 'Canceled') return 'canceled';
+  if (to === 'Draft') return 'moved_to_draft';
+  return null;
 }
 
 async function setStatus(
@@ -377,6 +398,9 @@ async function setStatus(
       { billStatus: row.billStatus },
       { billStatus: to },
     );
+    await noteBillChanges(inner, [
+      { id, billNumber: row.billNumber, change: to === 'Approved' ? 'approved' : 'canceled' },
+    ]);
   });
 }
 
@@ -410,6 +434,7 @@ export async function deleteReports(
       );
     await inner.delete(r).where(eq(r.id, id));
     await logDelete(inner, ctx, REPORT_ENTITY, id, row.billNumber);
+    await noteBillChanges(inner, [{ id, billNumber: row.billNumber, change: 'deleted' }]);
   });
 }
 
@@ -660,7 +685,8 @@ export async function calculateContracts(
         .orderBy(sql`${r.calculatedAt} DESC`)
         .limit(1)
     )[0];
-    await inner
+    const notes: { id: string; billNumber: string; change: BillChange }[] = [];
+    const failedGone = await inner
       .delete(r)
       .where(
         and(
@@ -670,7 +696,9 @@ export async function calculateContracts(
           sql`substr(${r.periodStart}, 1, 10) <= ${p.periodEnd}`,
           sql`substr(${r.periodEnd}, 1, 10) >= ${p.periodStart}`,
         ),
-      );
+      )
+      .returning({ id: r.id, billNumber: r.billNumber });
+    for (const gone of failedGone) notes.push({ ...gone, change: 'deleted' });
     const drafts = p.conflicts.filter((c) => c.billStatus === 'Draft');
     if (drafts.length && !input.replaceDrafts) {
       throw new AppError(
@@ -688,7 +716,13 @@ export async function calculateContracts(
       drafts.at(-1);
     const keep = keepDraft?.reportId ?? failedPrior?.id;
     // The kept Draft now carries this period, so an earlier Failed run for it is superseded too.
-    if (keepDraft && failedPrior) await inner.delete(r).where(eq(r.id, failedPrior.id));
+    if (keepDraft && failedPrior) {
+      const gone = await inner
+        .delete(r)
+        .where(eq(r.id, failedPrior.id))
+        .returning({ id: r.id, billNumber: r.billNumber });
+      for (const row of gone) notes.push({ ...row, change: 'deleted' });
+    }
     for (const d of drafts.filter((x) => x.reportId !== keep)) {
       await inner
         .update(r)
@@ -703,8 +737,12 @@ export async function calculateContracts(
         { billStatus: 'Draft' },
         { billStatus: 'Canceled (replaced by a new calculation)' },
       );
+      notes.push({ id: d.reportId, billNumber: d.billNumber, change: 'canceled' });
     }
     const out = await calculateContract(inner, ctx, id, p.period, now, { replaceReportId: keep });
+    // The kept bill was recalculated in place: Ledger may hold it (a bill moved back to Draft).
+    if (keep) notes.push({ id: keep, billNumber: out.billNumber, change: 'recalculated' });
+    await noteBillChanges(inner, notes, now);
     reports.push({
       ...out,
       contractId: id,
@@ -743,7 +781,6 @@ export async function normalizeBillingReports(
       frequency: frequencySql,
     })
     .from(r);
-  void now;
   // Issued bill numbers are never renumbered (auditors expect sequence order = issue order), so `renumbered` stays 0.
   for (const row of rows) {
     const endDay = row.periodEnd.slice(0, 10);
@@ -786,19 +823,22 @@ export async function normalizeBillingReports(
           x.periodStart.slice(0, 10) <= k.periodEnd.slice(0, 10),
       );
       if (clash && x.billStatus === 'Draft') {
-        await db
-          .update(r)
-          .set({ billStatus: 'Canceled', version: sql`${r.version} + 1` })
-          .where(eq(r.id, x.id));
-        await logUpdate(
-          db,
-          { userId: null, source: 'Scheduler' },
-          REPORT_ENTITY,
-          x.id,
-          x.billNumber,
-          { billStatus: 'Draft' },
-          { billStatus: 'Canceled (overlapping bill for the same period)' },
-        );
+        await db.transaction(async (tx) => {
+          await tx
+            .update(r)
+            .set({ billStatus: 'Canceled', version: sql`${r.version} + 1` })
+            .where(eq(r.id, x.id));
+          await logUpdate(
+            tx,
+            { userId: null, source: 'Scheduler' },
+            REPORT_ENTITY,
+            x.id,
+            x.billNumber,
+            { billStatus: 'Draft' },
+            { billStatus: 'Canceled (overlapping bill for the same period)' },
+          );
+          await noteBillChanges(tx, [{ id: x.id, billNumber: x.billNumber, change: 'canceled' }], now);
+        });
         canceledIds.add(x.id);
         out.canceled += 1;
       } else kept.push(x);
@@ -811,7 +851,10 @@ export async function normalizeBillingReports(
       .sort((a, b) => b.calculatedAt.localeCompare(a.calculatedAt));
     for (const [i, x] of failed.entries()) {
       if (keep || i > 0 || /no fees/i.test(x.errorMessage ?? '')) {
-        await db.delete(r).where(eq(r.id, x.id));
+        await db.transaction(async (tx) => {
+          await tx.delete(r).where(eq(r.id, x.id));
+          await noteBillChanges(tx, [{ id: x.id, billNumber: x.billNumber, change: 'deleted' }], now);
+        });
         out.deleted += 1;
       }
     }
@@ -876,11 +919,38 @@ export async function autoCalculateDue(
   return { calculated, failed, skipped };
 }
 
+/** The export result: what went, what failed, and the bills left out because Ledger holds them. */
+export interface ExportResult extends BulkResult {
+  readonly skipped: readonly { readonly id: string; readonly message: string }[];
+}
+
+/**
+ * Why a bill Ledger holds is not exported (F-125, OR-75), naming Ledger and what a person can do in
+ * Ledger's plan now. No invoice number: the person exporting may have no Ledger role. A draft holds
+ * the bill only while Ledger is in full access (`ledgerHold`).
+ */
+function heldByLedgerText(billNumber: string, hold: Extract<LedgerHold, { kind: 'held' }>): string {
+  if (hold.draft)
+    return `Bill ${billNumber} is already on a Ledger draft invoice, so it was not exported. Delete the Ledger draft first, or ask someone with Ledger access.`;
+  if (hold.ledgerAccess === 'full')
+    return `Bill ${billNumber} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only.`;
+  const plan = hold.ledgerAccess === 'read_only' ? 'view only' : 'locked';
+  return `Bill ${billNumber} is already invoiced in Ledger, so it was not exported. A bill is invoiced in one place only. Ledger is ${plan} for this organization now, so that invoice cannot be changed there: collect it from Ledger, or put Ledger back on a full plan and void the invoice there before you export the bill.`;
+}
+
 /**
  * Push approved bills to the accounting integration (R2-7). Only Approved, successfully calculated
  * bills can be exported; a bill already exported is refused unless `force` (re-push). The export
  * stamps `exported_to_integration` and writes an audit row, so the list's "Exported to integration"
  * column and the bill change log show it.
+ *
+ * A bill is invoiced in one place only (F-125, owner review OR-75): a bill KitStak Ledger already
+ * holds (an invoice made from it, or a draft while Ledger is in full access: `ledgerHold`) is skipped
+ * with a message naming Ledger, and a bill whose Ledger state cannot be read fails (nothing is
+ * exported). The bill row is locked before
+ * Ledger is asked, so a Ledger send that holds the bill waits for the export or the export waits for
+ * it. The export tells Ledger in the same transaction (`exported`), so a draft Ledger made at the
+ * same moment is taken away and a sent invoice is flagged for a person.
  */
 export async function exportReportsToIntegration(
   tx: AppDb,
@@ -888,9 +958,11 @@ export async function exportReportsToIntegration(
   actor: Actor,
   ids: readonly string[],
   opts: { readonly force?: boolean } = {},
-): Promise<BulkResult> {
+): Promise<ExportResult> {
   const ctx = domainCtxOf(actor, auth);
-  return await runBulk(tx, ids, async (inner, id) => {
+  const skipped: { id: string; message: string }[] = [];
+  const result = await runBulk(tx, ids, async (inner, id) => {
+    await inner.select({ id: r.id }).from(r).where(eq(r.id, id)).for('update');
     const row = await loadReport(inner, auth, id);
     if (row.calcStatus === 'Failed')
       throw new AppError('INVALID_STATE', `Bill ${row.billNumber} failed to calculate; it can't be exported`);
@@ -901,6 +973,16 @@ export async function exportReportsToIntegration(
       );
     if (row.exportedToIntegration && !opts.force)
       throw new AppError('INVALID_STATE', `Bill ${row.billNumber} was already exported to the integration`);
+    const hold = await ledgerHold(inner, id);
+    if (hold.kind === 'unknown')
+      throw new AppError(
+        'CONFLICT',
+        `WMS could not check Ledger for bill ${row.billNumber} just now, so it was not exported. Try again in a minute.`,
+      );
+    if (hold.kind === 'held') {
+      skipped.push({ id, message: heldByLedgerText(row.billNumber, hold) });
+      return;
+    }
     await inner
       .update(r)
       .set({ exportedToIntegration: true, updatedBy: actor.userId, version: sql`${r.version} + 1` })
@@ -914,7 +996,10 @@ export async function exportReportsToIntegration(
       { exportedToIntegration: Boolean(row.exportedToIntegration) },
       { exportedToIntegration: true },
     );
+    await noteBillChanges(inner, [{ id, billNumber: row.billNumber, change: 'exported' }]);
   });
+  const left = new Set(skipped.map((x) => x.id));
+  return { succeeded: result.succeeded.filter((id) => !left.has(id)), failed: result.failed, skipped };
 }
 
 /** Hourly cadence of the "billing-periods" scheduler task (scheduler/tasks/billing-periods.ts). */

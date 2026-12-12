@@ -9,6 +9,8 @@
  *     without a reference, a bill with the same vendor, amount and date asks "This looks like
  *     BILL-1043 from Nov 3. Add it anyway?" (a CONFLICT with `fields.duplicate`, then
  *     `allowDuplicate`);
+ *   - a line only points at a purchase order line of the workspace's own warehouse, with the
+ *     warehouse's code (F-128, `ownPoLinks`), and only at a Pulse job of its own;
  *   - the receipt match against WMS purchase order lines (4.7.2) is stored on `checks.receipt`;
  *   - the auto approve rule (4.7.1) approves a bill on entry when it is under
  *     `settings.auto_approve_below_cents` and the vendor is marked auto approve.
@@ -33,7 +35,9 @@ import { approveInTx, requestApprovalInTx } from './bill-approval';
 import { nextNumber } from './numbering';
 import { asDomainError } from './posting';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { poLineFacts } from './wms-purchase-orders';
+import { pulseJobLabels, pulseJobsAvailable } from './pulse-jobs';
+import { poLineFacts, type PoLineFacts } from './wms-purchase-orders';
+import { wmsWarehouseState } from './wms-warehouse-state';
 import { actorUserId, assertSingleLines, isUuid, pgError, textOrNull, type DomainContext } from './_shared';
 
 export const MAX_BILL_LINES = 300;
@@ -49,8 +53,9 @@ export interface BillLineInput {
   /** A client tag: the line counts as cost for that client (Pulse, 9.4). */
   readonly customerId?: string | null;
   readonly pulseJobId?: string | null;
-  /** A WMS purchase order line, for the receipt match. */
+  /** A WMS purchase order line, for the receipt match. Only one of the workspace's own warehouse (F-128). */
   readonly wmsPoLineId?: string | null;
+  /** Not trusted: the saved code is the warehouse's (or, for a link the bill already had, the stored one). */
   readonly wmsPoCode?: string | null;
 }
 
@@ -122,7 +127,12 @@ interface Prepared {
 
 const LINE_ACCOUNT_SUBTYPES_REFUSED = ['bank', 'card', 'undeposited', 'receivable', 'payable'];
 
-async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): Promise<Prepared> {
+async function prepare(
+  tx: Transaction,
+  ctx: DomainContext,
+  input: BillInput,
+  billId: string | null = null,
+): Promise<Prepared> {
   if (!isUuid(input.vendorId))
     throw invalid('Pick the vendor who sent the bill.', { vendorId: 'Pick a vendor.' });
   if (!isIsoDate(input.billDate)) throw invalid('Pick the date on the bill.', { billDate: 'Pick a date.' });
@@ -194,8 +204,33 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
         ).rows.map((row) => row.id),
       )
     : new Set<string>();
+  // No screen or import sets a job on a bill line today. The rule is the expense one anyway,
+  // because approving the bill feeds the job's cost in Pulse: ids in lower case, a job the bill
+  // already had is kept as stored, a new one must be this workspace's own job and needs Pulse at full
+  // access (CR-4).
+  const jobIds = [
+    ...new Set(
+      input.lines.map((line) => line.pulseJobId?.toLowerCase()).filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  if (jobIds.some((id) => !isUuid(id)))
+    throw invalid('Pick the job again.', { lines: 'Pick the job again.' });
+  const keptJobIds =
+    billId && jobIds.length
+      ? new Set(
+          (
+            await tx.execute<{ id: string }>(
+              sql`select distinct pulse_job_id::text as id from ledger.bill_lines
+                   where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid and pulse_job_id is not null`,
+            )
+          ).rows.map((row) => row.id),
+        )
+      : new Set<string>();
+  const newJobIds = jobIds.filter((id) => !keptJobIds.has(id));
+  const jobs = newJobIds.length ? await pulseJobLabels(ctx, newJobIds) : new Map<string, string>();
+  const canTagNew = newJobIds.length === 0 || (await pulseJobsAvailable(ctx));
 
-  const lines = input.lines.map((line, index): PreparedLine => {
+  const prepared = input.lines.map((line, index): PreparedLine => {
     const field = `lines.${index}`;
     const account = accounts.get(line.accountId);
     if (!account || account.archived)
@@ -222,8 +257,16 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
       throw invalid('That client is not in this workspace.', {
         [`${field}.customerId`]: 'Pick the client again.',
       });
-    if (line.pulseJobId && !isUuid(line.pulseJobId))
-      throw invalid('Pick the job again.', { [`${field}.pulseJobId`]: 'Pick the job again.' });
+    const jobId = line.pulseJobId ? line.pulseJobId.toLowerCase() : null;
+    if (jobId && !keptJobIds.has(jobId) && !jobs.has(jobId))
+      throw invalid('That job is not in Pulse for this workspace. Pick the client instead.', {
+        [`${field}.pulseJobId`]: 'Pick the job again.',
+      });
+    if (jobId && !keptJobIds.has(jobId) && !canTagNew)
+      throw invalid(
+        'KitStak Pulse is view only for this workspace, so a new job cannot be tagged. Keep the job it had, or pick the client instead.',
+        { [`${field}.pulseJobId`]: 'Pick the client instead.' },
+      );
     if (line.wmsPoLineId && !isUuid(line.wmsPoLineId))
       throw invalid('Pick the purchase order line again.', { [`${field}.wmsPoLineId`]: 'Pick it again.' });
     const description = line.description.trim().slice(0, 500);
@@ -237,11 +280,13 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
       unitLabel: textOrNull(line.unitLabel)?.slice(0, 40) ?? null,
       amountCents: amount,
       customerId: line.customerId ?? null,
-      pulseJobId: line.pulseJobId ?? null,
-      wmsPoLineId: line.wmsPoLineId ?? null,
-      wmsPoCode: line.wmsPoLineId ? (textOrNull(line.wmsPoCode)?.slice(0, 60) ?? null) : null,
+      pulseJobId: jobId,
+      // Lower case, as the uuid column stores it, so a link the bill already had is recognised.
+      wmsPoLineId: line.wmsPoLineId ? line.wmsPoLineId.toLowerCase() : null,
+      wmsPoCode: null,
     };
   });
+  const lines = await ownPoLinks(tx, ctx, prepared, billId);
   const total = lines.reduce((sum, line) => sum + line.amountCents, ZERO);
   if (total < ZERO || !inCentsBounds(total))
     throw invalid(
@@ -269,6 +314,68 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: BillInput): P
     totalCents: total,
     lines,
   };
+}
+
+/**
+ * F-128: a bill line points only at a purchase order line of this workspace's own warehouse, and
+ * the code saved with it is the warehouse's, never the one the screen sent. A link the bill already
+ * had is kept as stored, code included, so editing an old bill never breaks its lines; a new or
+ * changed one is looked up in the org's own WMS schema (`poLineFacts`) and refused when it is not
+ * there or the workspace has no warehouse (a locked WMS says so), or, when the warehouse could
+ * not be read, with "try again" (`wmsWarehouseState`).
+ */
+async function ownPoLinks(
+  tx: Transaction,
+  ctx: DomainContext,
+  lines: readonly PreparedLine[],
+  billId: string | null,
+): Promise<PreparedLine[]> {
+  if (!lines.some((line) => line.wmsPoLineId)) return [...lines];
+  const kept = new Map<string, string | null>();
+  if (billId) {
+    const stored = await tx.execute<{ id: string; code: string | null }>(
+      sql`select distinct on (wms_po_line_id) wms_po_line_id::text as id, wms_po_code as code from ledger.bill_lines
+           where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid and wms_po_line_id is not null
+           order by wms_po_line_id, position`,
+    );
+    for (const row of stored.rows) kept.set(row.id, row.code);
+  }
+  const fresh = [
+    ...new Set(
+      lines
+        .map((line) => line.wmsPoLineId)
+        .filter((id): id is string => typeof id === 'string' && !kept.has(id)),
+    ),
+  ];
+  const facts = fresh.length ? await poLineFacts(ctx, fresh) : new Map<string, PoLineFacts>();
+  // The reader reads null for "no warehouse" and for a failed read alike: ask which it was.
+  const state = facts === null ? await wmsWarehouseState(ctx) : null;
+  return lines.map((line, index) => {
+    const id = line.wmsPoLineId;
+    if (!id) return line;
+    if (kept.has(id)) return { ...line, wmsPoCode: kept.get(id) ?? null };
+    const field = `lines.${index}.wmsPoLineId`;
+    if (state === 'unreadable')
+      throw invalid('Ledger could not check the purchase order line in the warehouse just now. Try again.', {
+        [field]: 'Could not check it. Try again.',
+      });
+    if (state === 'locked')
+      throw invalid(
+        'KitStak WMS is locked for this workspace, so this line cannot be matched to a purchase order now. Take the purchase order off the line, or save it again once WMS is open.',
+        { [field]: 'WMS is locked.' },
+      );
+    if (facts === null)
+      throw invalid(
+        'This workspace has no warehouse purchase orders to match, so this line cannot point at one. Take the purchase order off the line.',
+        { [field]: 'No warehouse to match.' },
+      );
+    const fact = facts.get(id);
+    if (!fact)
+      throw invalid("That purchase order line is not in this workspace's warehouse. Pick it again.", {
+        [field]: 'Pick it again.',
+      });
+    return { ...line, wmsPoCode: fact.poCode.slice(0, 60) };
+  });
 }
 
 /** Refuses a second bill with the same vendor reference, and asks about a look alike without one. */
@@ -544,7 +651,7 @@ export const updateBill = scoped(async function updateBill(
           `${head.number ?? 'This bill'} is ${head.status === 'void' ? 'void' : 'approved'}, so it cannot be changed. Void it and enter it again if it is wrong.`,
         );
       if (head.version !== version) throw conflict('Someone else changed this. Here is the new one.');
-      const doc = await prepare(tx, ctx, { ...input, kind: head.kind });
+      const doc = await prepare(tx, ctx, { ...input, kind: head.kind }, id);
       await assertNewPoMatchesAllowed(tx, ctx, id, doc.lines);
       await checkDuplicates(tx, ctx, head.kind, doc, id, options.allowDuplicate ?? false);
       await tx.execute(

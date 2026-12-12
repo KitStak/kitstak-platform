@@ -5,9 +5,10 @@
  *
  * Proves: the note WMS leaves with "Send to Ledger" becomes one draft with the bill's exact cents,
  * one line per consolidated bill line at its adjusted price, dated the period end, for the bill's
- * customer, each line carrying its source key and the operation for Pulse; a second note makes no
- * second draft; a changed bill redraws the draft; a form save keeps the source and refuses a new
- * price on a warehouse line; and a bill id from nowhere is skipped without an error.
+ * customer, each line carrying its source key and the operation for Pulse; a second note, or a
+ * change that brings nothing new, makes no second draft and redraws nothing (F-119); a form save
+ * keeps the source and refuses a new price on a warehouse line; and a bill id from nowhere is skipped
+ * without an error.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
@@ -185,11 +186,11 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
     expect(billSource!.n).toBe(1);
   });
 
-  it('a second send or a change redraws the one draft, never a second', async () => {
+  it('a second send or a change with nothing new keeps the one draft as it is, never a second', async () => {
     await sendFromWms('wms_bill_sent');
-    expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 1, failed: 0 });
+    expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
     await sendFromWms('wms_bill_changed');
-    expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 1, failed: 0 });
+    expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
     const live = await q<{ id: string; total_cents: string }>(
       "select id, total_cents::text from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $2 and deleted_at is null",
       [seed!.orgId, `wms:bill:${BILL}`],
@@ -197,7 +198,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
     expect(live).toHaveLength(1);
     expect(live[0]!.total_cents).toBe(seed!.billCents);
     const again = await draftWmsBillNow(admin, BILL);
-    expect(again.kind).toBe('redrawn');
+    expect(again.kind).toBe('unchanged');
   });
 
   it('a form save keeps the source and refuses a new price on a warehouse line', async () => {

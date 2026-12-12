@@ -18,10 +18,12 @@ export {
   type CrmDeal,
 } from './crm';
 export {
+  isWarehouseClient,
   listBilledRevenue,
   listContractPrices,
   listVasRecords,
   listWorkOrders,
+  warehouseClientIds,
   wmsReady,
   workOrderBuildsByDay,
   type WmsBilledLine,

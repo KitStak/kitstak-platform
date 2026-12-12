@@ -6,7 +6,8 @@
  * Proves: a balance equals open invoices less open credits less unapplied money, worked out here
  * from the rows; a person without `money:read` gets counts and no amounts; a stranger and a bad id
  * get `{ available: false }`; the feed carries only sent documents and never a labor account; an
- * event folds into one pending row; and a database without Ledger answers not installed.
+ * event folds into one pending row; WMS learns which of its bills Ledger holds (a live draft or
+ * invoice, this org only, whoever asks); and a database without Ledger answers not installed.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
@@ -23,6 +24,7 @@ import {
   getSetupSignals,
   listOpenInvoices,
   resetLedgerAvailability,
+  wmsBillsInLedger,
   type BridgeExecutor,
 } from './index';
 
@@ -297,6 +299,75 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
       await emitLedgerEvent(db, { orgId: seed!.orgId, kind: 'not_a_kind' as never, targetId: 'x' }),
     ).toBe(false);
   });
+  it('a later note keeps the earlier changes and makes a claimed row run again (F-119)', async () => {
+    const target = 'bridge-test-changed-bill';
+    await expect(
+      db.transaction(async (tx) => {
+        const note = (change: string) =>
+          emitLedgerEvent(tx, {
+            orgId: seed!.orgId,
+            kind: 'wms_bill_changed',
+            targetId: target,
+            payload: { billNumber: 'B-1', change, changes: [{ change, at: '2026-12-10T00:00:00.000Z' }] },
+          });
+        expect(await note('moved_to_draft')).toBe(true);
+        // Ledger claims the row, as its tick does.
+        await tx.execute(
+          sql`update ledger.bridge_events set claimed_until = now() + interval '2 minutes', attempts = attempts + 1
+               where org_id = ${seed!.orgId}::uuid and target_id = ${target} and processed_at is null`,
+        );
+        expect(await note('recalculated')).toBe(true);
+        expect(await note('approved')).toBe(true);
+        const result = await tx.execute(
+          sql`select count(*)::int as n, max(attempts) as attempts, bool_and(claimed_until is not null) as claimed,
+                     (select jsonb_agg(c ->> 'change') from ledger.bridge_events e, jsonb_array_elements(e.payload -> 'changes') c
+                       where e.org_id = ${seed!.orgId}::uuid and e.target_id = ${target} and e.processed_at is null) as changes,
+                     max(payload ->> 'change') as last
+                from ledger.bridge_events where org_id = ${seed!.orgId}::uuid and target_id = ${target} and processed_at is null`,
+        );
+        const row = (result as unknown as { rows: Record<string, unknown>[] }).rows[0];
+        // One pending row, every change in order, latest payload on top, and `attempts` back to 0 so
+        // the claim that started before the later notes cannot mark it processed.
+        expect(row).toEqual({
+          n: 1,
+          attempts: 0,
+          claimed: true,
+          changes: ['moved_to_draft', 'recalculated', 'approved'],
+          last: 'approved',
+        });
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+  });
+
+  it('tells WMS which bills Ledger holds: a live draft or invoice of this org only (F-125)', async () => {
+    const held = '5f0c2a8e-1b7d-4c39-9a51-6e2d8b4f7a10';
+    const free = '5f0c2a8e-1b7d-4c39-9a51-6e2d8b4f7a11';
+    await expect(
+      db.transaction(async (tx) => {
+        const drafts = await tx.execute(
+          sql`select id::text as id from ledger.invoices where org_id = ${seed!.orgId}::uuid and kind = 'invoice' and status = 'draft' and deleted_at is null limit 1`,
+        );
+        const draft = (drafts as unknown as { rows: { id: string }[] }).rows[0];
+        expect(draft, 'the seed has a draft invoice').toBeDefined();
+        await tx.execute(
+          sql`update ledger.invoices set source = 'wms', source_ref = ${`wms:bill:${held}`} where id = ${draft!.id}::uuid`,
+        );
+        expect(await wmsBillsInLedger(tx, seed!.orgId, [held, free.toUpperCase(), 'not-a-bill'])).toEqual({
+          available: true,
+          held: { [held]: { draft: true } },
+        });
+        // Another organization does not see it, and a deleted draft holds nothing.
+        expect(await wmsBillsInLedger(tx, '00000000-0000-4000-8000-000000000001', [held])).toEqual({
+          available: true,
+          held: {},
+        });
+        await tx.execute(sql`update ledger.invoices set deleted_at = now() where id = ${draft!.id}::uuid`);
+        expect(await wmsBillsInLedger(tx, seed!.orgId, [held])).toEqual({ available: true, held: {} });
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+  });
 });
 
 describe('a database without Ledger', () => {
@@ -328,6 +399,10 @@ describe('a database without Ledger', () => {
       await expect(
         emitLedgerEvent(bareDb, { orgId: who.orgId, kind: 'wms_bill_sent', targetId: 'b' }),
       ).resolves.toBe(false);
+      await expect(wmsBillsInLedger(bareDb, who.orgId, [who.userId])).resolves.toEqual({
+        available: false,
+        reason: 'not_installed',
+      });
     } finally {
       resetLedgerAvailability(bareDb);
       await bare.end();

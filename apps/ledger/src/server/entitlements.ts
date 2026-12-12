@@ -94,15 +94,27 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
  * `orgSiblingLevel` in Projects, Pulse and CRM.
  */
 export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
   try {
-    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    const access = await asSystem('entitlement check (core.entitlements)', () =>
-      getModuleAccess(entitlementsDb(), orgId, module),
-    );
-    return siblingLevel(access, use);
+    return await orgSiblingLevelOrThrow(orgId, module, use);
   } catch (error) {
     console.error('[ledger] sibling access read failed', error instanceof Error ? error.message : error);
     return 'off';
   }
+}
+
+/**
+ * `orgSiblingLevel` that throws when the entitlement read fails, for a caller that must tell a
+ * failed read from a locked app (F-128: a bill save says "try again", not "no warehouse").
+ */
+export async function orgSiblingLevelOrThrow(
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+  const access = await asSystem('entitlement check (core.entitlements)', () =>
+    getModuleAccess(entitlementsDb(), orgId, module),
+  );
+  return siblingLevel(access, use);
 }

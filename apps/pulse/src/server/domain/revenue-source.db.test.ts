@@ -9,7 +9,7 @@
  *  - Leaving the bill removes its bill rows in open months and gives the billed rows back to the client.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
@@ -23,6 +23,13 @@ import {
   setJobStatus,
   updateJob,
 } from './test-exports';
+
+// This file tests the bill itself, not which client is a warehouse client (warehouse-client.db.test.ts
+// does): the warehouse has every shared customer as a client.
+vi.mock('@/server/integrations/wms', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/integrations/wms')>()),
+  warehouseClientIds: async (_ctx: unknown, ids: readonly string[]) => new Set(ids),
+}));
 
 const ready = await databaseReady();
 

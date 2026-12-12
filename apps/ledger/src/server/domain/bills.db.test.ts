@@ -862,15 +862,45 @@ describe.skipIf(!ready)('purchase order matches with WMS view only (CR-4, F-127)
       )
     ).map((row) => row.id);
 
+  let schema = '';
+
   beforeAll(async () => {
     w = await makeWorld('bills-wms-view-only', ['bookkeeper']);
     vendor = await w.vendor('View Only Packaging');
+    // The org's own warehouse holds both lines: a line must be in it to be matched at all (F-128).
+    schema = `wms_${w.org.orgId.replace(/-/g, '')}`;
+    await w.org.query(`create schema "${schema}"`);
+    for (const table of ['purchase_orders', 'purchase_order_lines', 'receipts', 'products'])
+      await w.org.query(`create table "${schema}"."${table}" (like wms."${table}" including defaults)`);
+    await w.org.query(
+      `insert into core.wms_tenants (org_id, schema_name, status) values ($1, $2, 'active')`,
+      [w.org.orgId, schema],
+    );
+    const po = '6b6b6b6b-7777-4888-9999-aaaaaaaaaaa0';
+    await w.org.query(`insert into "${schema}".purchase_orders select * from wms.purchase_orders limit 1`);
+    await w.org.query(
+      `update "${schema}".purchase_orders set id = $1, code = 'PO-TEST-1', cancelled_at = null`,
+      [po],
+    );
+    for (const id of PO_LINE) {
+      await w.org.query(
+        `insert into "${schema}".purchase_order_lines select * from wms.purchase_order_lines limit 1`,
+      );
+      await w.org.query(
+        `update "${schema}".purchase_order_lines set id = $1, purchase_order_id = $2 where id not in (select unnest($3::text[]))`,
+        [id, po, PO_LINE],
+      );
+    }
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
   }, 120_000);
   afterAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     const { clearEntitlementsCache } = await import('@kitstak/entitlements');
     clearEntitlementsCache();
+    await w?.org
+      .query(`delete from core.wms_tenants where org_id = $1`, [w.org.orgId])
+      .catch(() => undefined);
+    if (schema) await w?.org.query(`drop schema if exists "${schema}" cascade`).catch(() => undefined);
     await w?.org.destroy();
   });
 
