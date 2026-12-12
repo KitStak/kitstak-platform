@@ -54,11 +54,19 @@ function fail(message: string): never {
   process.exit(2);
 }
 
-async function call(base: string, app: Module, route: string, method: 'GET' | 'POST'): Promise<string> {
+async function call(
+  base: string,
+  app: Module,
+  route: string,
+  method: 'GET' | 'POST',
+  orgId: string,
+): Promise<string> {
   const headers: Record<string, string> = {
     cookie: process.env.CONFIG_MATRIX_COOKIE ?? '',
     origin: base,
     'content-type': 'application/json',
+    // The CRM API reads the organization from this header (apps/crm/src/server/api.ts).
+    'x-org-id': orgId,
   };
   if (process.env.CONFIG_MATRIX_BYPASS)
     headers['x-vercel-protection-bypass'] = process.env.CONFIG_MATRIX_BYPASS;
@@ -102,6 +110,7 @@ async function main(): Promise<void> {
   if (!process.env.CONFIG_MATRIX_COOKIE)
     fail("set CONFIG_MATRIX_COOKIE to the signed in owner's Cookie header.");
   if (!values.org) fail('pass --org <id> of the test organization.');
+  const orgId = values.org;
   const bases = new Map<Module, string>();
   for (const entry of values.url ?? []) {
     const [app, base] = entry.split('=', 2) as [Module, string | undefined];
@@ -112,6 +121,11 @@ async function main(): Promise<void> {
   const routes: Partial<Record<Module, Route>> = values.routes
     ? (JSON.parse(await readFile(values.routes, 'utf8')) as Partial<Record<Module, Route>>)
     : DEFAULT_ROUTES;
+  for (const app of bases.keys()) {
+    const route = routes[app];
+    if (!route?.read && !route?.write)
+      fail(`no read or write route for ${app}: add it to a --routes file (the defaults have none).`);
+  }
   let set: readonly Configuration[] = values.set === 'ci' ? CI_SET : RELEASE_SET;
   if (values.only) {
     const wanted = new Set(values.only.split(','));
@@ -144,7 +158,7 @@ async function main(): Promise<void> {
             app,
             surface: 'api.read',
             expected: expectedApi(configuration.states, app, 'read'),
-            actual: await call(base, app, route.read, 'GET'),
+            actual: await call(base, app, route.read, 'GET', orgId),
           });
         if (route?.write)
           results.push({
@@ -152,7 +166,7 @@ async function main(): Promise<void> {
             app,
             surface: 'api.write',
             expected: expectedApi(configuration.states, app, 'write'),
-            actual: await call(base, app, route.write, 'POST'),
+            actual: await call(base, app, route.write, 'POST', orgId),
           });
       }
     }

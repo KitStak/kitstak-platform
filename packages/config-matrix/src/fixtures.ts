@@ -164,10 +164,16 @@ export async function deleteMatrixOrg(pool: pg.Pool, org: MatrixOrg): Promise<vo
   if (org.warehouseSchema) {
     const hex = org.warehouseSchema.slice('wms_'.length);
     if (UUID_HEX.test(hex)) {
-      await pool.query(`select set_config('kitstak.matrix_schema', $1, false)`, [org.warehouseSchema]);
-      await pool.query(
-        `do $$ begin execute format('drop schema if exists %I cascade', current_setting('kitstak.matrix_schema')); end $$`,
-      );
+      // One client: the setting lives on its connection, so the drop must run on the same one.
+      const client = await pool.connect();
+      try {
+        await client.query(`select set_config('kitstak.matrix_schema', $1, false)`, [org.warehouseSchema]);
+        await client.query(
+          `do $$ begin execute format('drop schema if exists %I cascade', current_setting('kitstak.matrix_schema')); end $$`,
+        );
+      } finally {
+        client.release();
+      }
     }
   }
   await pool.query('delete from core.organization where id = $1', [org.orgId]);
