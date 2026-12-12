@@ -19,9 +19,19 @@ import { programMonthStats as bridgeMonthStats } from '../../../../../packages/p
 import type { BridgeExecutor } from '../../../../../packages/pm-bridge/src/executor';
 import type { DomainContext } from './_shared';
 
+/** Projects is full unless a test puts it in view only: then only the `read` use finds it (CR-4). */
+const projectsAccess = vi.hoisted(() => ({ viewOnly: false }));
 vi.mock('@/server/integrations/detect', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/integrations/detect')>();
-  return { ...real, integrationAvailability: async () => ({ crm: false, wms: false, projects: true }) };
+  return {
+    ...real,
+    integrationAvailability: async (_ctx: unknown, use: string = 'write') => ({
+      crm: false,
+      wms: false,
+      projects: !projectsAccess.viewOnly || use === 'read',
+      readOnly: { crm: false, wms: false, projects: projectsAccess.viewOnly && use === 'read' },
+    }),
+  };
 });
 
 const domain = await import('./test-exports');
@@ -463,6 +473,28 @@ describe.skipIf(!ready)('the program tracker reads a program the way Projects do
     expect(
       await q(`select 1 from pulse.job_plans where job_id = $1 and plan = 'quote'`, [job.id]),
     ).toHaveLength(1);
+  }, 60_000);
+
+  it('a recompute reads the program plan while Projects is view only, as the Programs page does', async () => {
+    // F-127: the plan is a display read of Projects (CR-4 `read`), so the job's stats (risk,
+    // progress, projection) use the same plan the Programs page shows while Projects is view only.
+    // Readiness is cached a minute: step past it each time.
+    const { programPlansFor } = await import('./job-stats');
+    const step = () => vi.setSystemTime(new Date(Date.now() + 61_000));
+    const programJob = { id: job.id, program_job: true, program_id: glove.programId };
+    projectsAccess.viewOnly = true;
+    step();
+    try {
+      expect(await domain.getProgramsAvailability(owner)).toMatchObject({ available: true, readOnly: true });
+      const page = await domain.getProgramMonth(owner, 'GLOVE', '2026-11');
+      expect(page.plan).not.toBeNull();
+      const plan = (await programPlansFor(owner, [programJob])).get(job.id);
+      expect(plan?.plannedUnits).toBe(page.plan!.plannedUnits);
+      expect(String(plan?.forecastCents)).toBe(String(page.plan!.forecastCents));
+    } finally {
+      projectsAccess.viewOnly = false;
+      step();
+    }
   }, 60_000);
 
   it('convertToProgramJob is idempotent and writes one activity line', async () => {

@@ -1078,6 +1078,9 @@ function JobFact({
   );
 }
 
+/** Links into Projects (programs and builds are kept in Projects and never removed here). */
+const PROJECTS_LINKS: ReadonlySet<string> = new Set(['pm_project', 'pm_task']);
+
 function LinkedRecords({
   job,
   canManage,
@@ -1200,7 +1203,9 @@ function LinkedRecords({
                     <Lock aria-hidden className="size-3.5" />
                   </span>
                 </Tooltip>
-              ) : canManage ? (
+              ) : canManage &&
+                // A project or task link changes only at full access to Projects (CR-4, F-127).
+                (!PROJECTS_LINKS.has(link.targetType) || shell.integrations.projects) ? (
                 <IconButton
                   label={`Remove the link to ${link.title ?? 'this record'}`}
                   icon={<Unlink aria-hidden />}

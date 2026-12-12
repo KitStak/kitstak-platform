@@ -40,6 +40,9 @@ const { getLedgerConnection } = await import('@/server/domain/sync-ledger');
 const { ledgerMakesRepeats } = await import('@/server/domain/overhead');
 const { getProgramsAvailability, trackProgram } = await import('@/server/domain/programs');
 const { syncPrograms } = await import('@/server/domain/sync-programs');
+const { setLinkImportsTime } = await import('@/server/domain/sync');
+const { addJobLink, createJob, removeJobLink } = await import('@/server/domain/jobs');
+const { createClient } = await import('@/server/domain/catalog');
 const { navFor } = await import('@/lib/nav');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
@@ -88,6 +91,43 @@ async function syncGate(org: MatrixOrg): Promise<string> {
     if (error instanceof Error && error.message === PAST_THE_GATE) return 'on';
     throw error;
   }
+}
+
+/**
+ * A Projects link on a job of the matrix workspace (made in `setup`), for the link change probe.
+ * An unlink that passes its gate removes it, so the probe makes it again (Projects is full then).
+ */
+const MATRIX_PROJECT = '00000000-0000-4000-8000-0000000000b7';
+const matrixLink = { jobId: '', linkId: '' };
+async function makeProjectLink(org: MatrixOrg): Promise<void> {
+  const links = await addJobLink(ctx(org), matrixLink.jobId, {
+    targetType: 'pm_project',
+    targetId: MATRIX_PROJECT,
+    importsTime: true,
+    title: 'Matrix project',
+  });
+  matrixLink.linkId = links.find((link) => link.targetType === 'pm_project')?.id ?? '';
+}
+
+/**
+ * "Count its time" and unlink on that Projects link: `off` when the server refuses them for
+ * Projects' access, `on` when they pass. Neither changes anything but Pulse's own link row.
+ */
+const LINK_REFUSED = /^KitStak Projects is not active on your plan right now/;
+async function linkChangeGate(org: MatrixOrg): Promise<string> {
+  const gate = async (run: () => Promise<unknown>): Promise<string> => {
+    try {
+      await run();
+      return 'on';
+    } catch (error) {
+      if (error instanceof Error && LINK_REFUSED.test(error.message)) return 'off';
+      throw error;
+    }
+  };
+  const time = await gate(() => setLinkImportsTime(ctx(org), matrixLink.linkId, true));
+  const unlink = await gate(() => removeJobLink(ctx(org), matrixLink.linkId));
+  if (unlink === 'on') await makeProjectLink(org);
+  return time === unlink ? time : `setLinkImportsTime ${time}, removeJobLink ${unlink}`;
 }
 
 const sibling = (id: string, app: 'crm' | 'wms' | 'projects', use: 'read' | 'write'): MatrixCheck => ({
@@ -140,7 +180,19 @@ const checks: MatrixCheck[] = [
   sibling('pulse.wms.jobs', 'wms', 'read'),
   sibling('pulse.wms.jobs', 'wms', 'write'),
   sibling('pulse.projects.time', 'projects', 'read'),
-  sibling('pulse.projects.time', 'projects', 'write'),
+  {
+    // Projects at the write use, two ways: what `integrationAvailability` answers (syncs, pickers,
+    // Connected apps), and the server gates of a Projects link's "Count its time" and unlink. A
+    // gate dropped or moved below full access answers `on` while Projects is view only.
+    surface: 'cap:pulse.projects.time#write',
+    expected: (s) => expectedCapability('pulse.projects.time', s, { use: 'write', answers: 'level' }),
+    actual: async (org) => {
+      const found = await integrationAvailability(ctx(org), 'write');
+      const level = levelOf(found.projects, found.readOnly.projects);
+      const links = await linkChangeGate(org);
+      return links === (level === 'full' ? 'on' : 'off') ? level : `${level}, but the link changes ${links}`;
+    },
+  },
   {
     // The Programs entry of the menu, as the shell builds it.
     surface: 'cap:pulse.programs',
@@ -191,6 +243,19 @@ await describeMatrix(vitest, {
   app: 'pulse',
   warehouse: true,
   checks,
+  setup: async (org) => {
+    // The job and its Projects link are made with every app open, then the gate goes back on.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    try {
+      const client = await createClient(ctx(org), { name: 'Matrix client' });
+      const job = await createJob(ctx(org), { name: 'Matrix job', clientId: client.id, status: 'active' });
+      matrixLink.jobId = job.id;
+      await makeProjectLink(org);
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    }
+    if (!matrixLink.linkId) throw new Error('The matrix job has no Projects link.');
+  },
   beforeEach: (org) => {
     session.current = ownerContext(org);
     clockOffset += 61_000;

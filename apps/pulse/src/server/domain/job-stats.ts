@@ -623,15 +623,23 @@ function programPlanTotals(plan: ProgramMonthPlan | null): PlanTotals | null {
  * This month's plan of every program job in the batch, read from Projects once per job per
  * recompute (one directory read for the batch, then one plan per program). Fail soft: a job whose
  * plan cannot be read gets none, and its quote or budget is still never used.
+ *
+ * A display read of Projects (CR-4 `read`), so a view only Projects still gives the plan and the
+ * risk badge agrees with the Programs page (F-127). The directory and the plan only select from
+ * `pm.*` and `core.record_links`; the plan feeds only Pulse's own `job_stats` row, never a write
+ * into Projects. A locked Projects gives no plan, as the Programs page shows none.
  */
-async function programPlansFor(
+export const programPlansFor = scoped(async function programPlansFor(
   ctx: DomainContext,
-  jobs: readonly JobRow[],
+  jobs: readonly Pick<JobRow, 'id' | 'program_job' | 'program_id'>[],
 ): Promise<Map<string, ProgramMonthPlan>> {
   const out = new Map<string, ProgramMonthPlan>();
   const programJobs = jobs.filter((job) => job.program_job && job.program_id);
   if (programJobs.length === 0) return out;
-  const directory = await programDirectory(ctx, { ids: programJobs.map((job) => job.program_id as string) });
+  const directory = await programDirectory(ctx, {
+    ids: programJobs.map((job) => job.program_id as string),
+    use: 'read',
+  });
   const byId = new Map(directory.map((program) => [program.id, program]));
   for (const job of programJobs) {
     const program = byId.get(job.program_id as string);
@@ -640,4 +648,4 @@ async function programPlansFor(
     if (loaded) out.set(job.id, loaded.plan);
   }
   return out;
-}
+});

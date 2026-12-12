@@ -31,6 +31,7 @@ import { ProgramMonths } from './program-months';
 import { ProgramOverview } from './program-overview';
 import { ProgramReportDialog, type ProgramReportTarget } from './program-report-dialog';
 import { ProgramVariants } from './program-variants';
+import { ProjectsViewOnlyNote } from './projects-view-only-note';
 import { MonthPicker, PlaceLink, SectionSkeleton, StatusPill } from './program-ui';
 import { useProgramMonth } from './use-programs';
 
@@ -134,12 +135,15 @@ export function ProgramFrame({
   initialMonth,
   currentMonth,
   initial,
+  projectsViewOnly = false,
 }: {
   readonly programKey: string;
   readonly initialTab: ProgramTab;
   readonly initialMonth: string;
   readonly currentMonth: string;
   readonly initial: ProgramInitial;
+  /** Projects is view only (CR-4): the page shows what came in, read only, with a note. */
+  readonly projectsViewOnly?: boolean;
 }) {
   const { appUrls, seesMoney } = useShell();
   const { tab, month, href, go } = useProgramPlace(programKey, initialTab, initialMonth, currentMonth);
@@ -225,6 +229,7 @@ export function ProgramFrame({
     >
       <DashboardLinkProvider component={PlaceLink}>
         <div className="flex flex-col gap-4">
+          {projectsViewOnly ? <ProjectsViewOnlyNote where="program" /> : null}
           {header?.deleted ? (
             <div
               role="status"

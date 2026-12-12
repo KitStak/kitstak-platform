@@ -25,6 +25,7 @@ import {
 import { isDomainError } from '@/server/errors';
 import { pulsePage } from '@/server/page';
 import { ProgramFrame } from './program-frame';
+import { ProjectsViewOnlyNote } from './projects-view-only-note';
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
@@ -82,6 +83,7 @@ export async function ProgramPage({
             title={untracked.name}
             breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: untracked.key }]}
           >
+            {availability?.readOnly ? <ProjectsViewOnlyNote where="program" className="mb-4" /> : null}
             <Panel>
               <Teach
                 testId="program-not-tracked"
@@ -134,6 +136,7 @@ export async function ProgramPage({
       initialMonth={shownMonth || currentMonth}
       currentMonth={currentMonth}
       initial={{ overview, variants, months, days, labor }}
+      projectsViewOnly={Boolean(availability?.readOnly)}
     />
   );
 }

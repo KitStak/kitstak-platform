@@ -50,7 +50,7 @@ import { requirePulse } from './access';
 import { logActivity } from './activity';
 import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
 import { recomputeJobs } from './job-stats';
-import { setJobStatus } from './jobs';
+import { requireLinkWrite, setJobStatus } from './jobs';
 import { pullWmsUsage } from './ledger';
 import { deleteProductionEntries, saveProductionEntry } from './production';
 import {
@@ -1551,6 +1551,9 @@ export const setLinkImportsTime = scoped(async function setLinkImportsTime(
   importsTime: boolean,
 ): Promise<void> {
   await requirePulse(ctx, 'job:manage');
+  // Which project's time counts on a job is a Projects link write: full access only (CR-4, F-127),
+  // refused on the server as well as hidden on Connected apps.
+  await requireLinkWrite(ctx, ['pm_project'], 'change');
   await inTx(async (tx) => {
     const [row] = await rows<{ id: string; job_id: string; imports_time: boolean }>(
       tx,

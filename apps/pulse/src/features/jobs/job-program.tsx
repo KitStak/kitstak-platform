@@ -32,6 +32,7 @@ import '@/components/charts/charts.css';
 import { Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { RelativeTime } from '@/components/pulse/local-time';
+import { ProjectsViewOnlyNote } from '@/features/programs/projects-view-only-note';
 import { useShell } from '@/features/shell/shell-context';
 import { formatMoney, formatNumber, formatPercentBp, formatUnitPrice } from '@/lib/format';
 import { useJobProgram, useProgramsToLink } from '@/lib/hooks/use-data';
@@ -716,6 +717,7 @@ export function JobProgramPanels({
   if (!job.program || !data?.available || data.blocks.length === 0) return null;
   return (
     <div className="flex flex-col gap-5" data-testid="job-program">
+      {data.readOnly ? <ProjectsViewOnlyNote where="job" /> : null}
       <ProgramCard job={job} data={data} holdsProgram={holdsProgram} />
       <ByVariant data={data} unitLabel={job.unitLabel.charAt(0).toUpperCase() + job.unitLabel.slice(1)} />
     </div>
