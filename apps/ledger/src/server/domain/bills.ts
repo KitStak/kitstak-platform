@@ -35,7 +35,7 @@ import { approveInTx, requestApprovalInTx } from './bill-approval';
 import { nextNumber } from './numbering';
 import { asDomainError } from './posting';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { pulseJobLabels } from './pulse-jobs';
+import { pulseJobLabels, pulseJobsAvailable } from './pulse-jobs';
 import { poLineFacts, type PoLineFacts } from './wms-purchase-orders';
 import { wmsWarehouseState } from './wms-warehouse-state';
 import { actorUserId, assertSingleLines, isUuid, pgError, textOrNull, type DomainContext } from './_shared';
@@ -204,14 +204,31 @@ async function prepare(
         ).rows.map((row) => row.id),
       )
     : new Set<string>();
-  // No screen or import sets a job on a bill line today; a job that is not this workspace's own is
-  // refused anyway, like on an expense, because approving the bill feeds the job's cost in Pulse.
+  // No screen or import sets a job on a bill line today. The rule is the expense one anyway,
+  // because approving the bill feeds the job's cost in Pulse: ids in lower case, a job the bill
+  // already had is kept as stored, a new one must be this workspace's own job and needs Pulse at full
+  // access (CR-4).
   const jobIds = [
-    ...new Set(input.lines.map((line) => line.pulseJobId).filter((id): id is string => Boolean(id))),
+    ...new Set(
+      input.lines.map((line) => line.pulseJobId?.toLowerCase()).filter((id): id is string => Boolean(id)),
+    ),
   ];
   if (jobIds.some((id) => !isUuid(id)))
     throw invalid('Pick the job again.', { lines: 'Pick the job again.' });
-  const jobs = jobIds.length ? await pulseJobLabels(ctx, jobIds) : new Map<string, string>();
+  const keptJobIds =
+    billId && jobIds.length
+      ? new Set(
+          (
+            await tx.execute<{ id: string }>(
+              sql`select distinct pulse_job_id::text as id from ledger.bill_lines
+                   where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid and pulse_job_id is not null`,
+            )
+          ).rows.map((row) => row.id),
+        )
+      : new Set<string>();
+  const newJobIds = jobIds.filter((id) => !keptJobIds.has(id));
+  const jobs = newJobIds.length ? await pulseJobLabels(ctx, newJobIds) : new Map<string, string>();
+  const canTagNew = newJobIds.length === 0 || (await pulseJobsAvailable(ctx));
 
   const prepared = input.lines.map((line, index): PreparedLine => {
     const field = `lines.${index}`;
@@ -240,10 +257,16 @@ async function prepare(
       throw invalid('That client is not in this workspace.', {
         [`${field}.customerId`]: 'Pick the client again.',
       });
-    if (line.pulseJobId && !jobs.has(line.pulseJobId))
+    const jobId = line.pulseJobId ? line.pulseJobId.toLowerCase() : null;
+    if (jobId && !keptJobIds.has(jobId) && !jobs.has(jobId))
       throw invalid('That job is not in Pulse for this workspace. Pick the client instead.', {
         [`${field}.pulseJobId`]: 'Pick the job again.',
       });
+    if (jobId && !keptJobIds.has(jobId) && !canTagNew)
+      throw invalid(
+        'KitStak Pulse is view only for this workspace, so a new job cannot be tagged. Keep the job it had, or pick the client instead.',
+        { [`${field}.pulseJobId`]: 'Pick the client instead.' },
+      );
     if (line.wmsPoLineId && !isUuid(line.wmsPoLineId))
       throw invalid('Pick the purchase order line again.', { [`${field}.wmsPoLineId`]: 'Pick it again.' });
     const description = line.description.trim().slice(0, 500);
@@ -257,7 +280,7 @@ async function prepare(
       unitLabel: textOrNull(line.unitLabel)?.slice(0, 40) ?? null,
       amountCents: amount,
       customerId: line.customerId ?? null,
-      pulseJobId: line.pulseJobId ?? null,
+      pulseJobId: jobId,
       // Lower case, as the uuid column stores it, so a link the bill already had is recognised.
       wmsPoLineId: line.wmsPoLineId ? line.wmsPoLineId.toLowerCase() : null,
       wmsPoCode: null,
@@ -298,8 +321,8 @@ async function prepare(
  * the code saved with it is the warehouse's, never the one the screen sent. A link the bill already
  * had is kept as stored, code included, so editing an old bill never breaks its lines; a new or
  * changed one is looked up in the org's own WMS schema (`poLineFacts`) and refused when it is not
- * there or the workspace has no warehouse, or, when the warehouse could not be read, with "try
- * again" (`wmsWarehouseState`).
+ * there or the workspace has no warehouse (a locked WMS says so), or, when the warehouse could
+ * not be read, with "try again" (`wmsWarehouseState`).
  */
 async function ownPoLinks(
   tx: Transaction,
@@ -336,6 +359,11 @@ async function ownPoLinks(
       throw invalid('Ledger could not check the purchase order line in the warehouse just now. Try again.', {
         [field]: 'Could not check it. Try again.',
       });
+    if (state === 'locked')
+      throw invalid(
+        'KitStak WMS is locked for this workspace, so this line cannot be matched to a purchase order now. Take the purchase order off the line, or save it again once WMS is open.',
+        { [field]: 'WMS is locked.' },
+      );
     if (facts === null)
       throw invalid(
         'This workspace has no warehouse purchase orders to match, so this line cannot point at one. Take the purchase order off the line.',

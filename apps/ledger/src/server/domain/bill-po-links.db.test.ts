@@ -10,10 +10,13 @@
  *   - on an edit, a link the bill already had is kept as stored, code included;
  *   - an org without a warehouse cannot add a new link;
  *   - when its own warehouse cannot be read, the save is refused with "try again", not "no warehouse";
- *   - a Pulse job that is not the org's own is refused on a bill line.
+ *   - a locked WMS, or a failed entitlement read, gets words that are true for it;
+ *   - a Pulse job on a bill line follows the expense rule: another org's real job is refused, a job
+ *     the bill already had is kept, an id in upper case is the same job, and a new job needs Pulse at
+ *     full access.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createVendor } from '@/server/domain/vendors';
@@ -22,6 +25,19 @@ import { isDomainError } from '@/server/errors';
 import { todayInZone } from '@/lib/dates';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+
+// The WMS entitlement read can be made to fail, to show the save says "try again" (F-128).
+const entitlementFault = vi.hoisted(() => ({ wms: false }));
+vi.mock('@kitstak/entitlements', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@kitstak/entitlements')>();
+  return {
+    ...actual,
+    getModuleAccess: async (...args: Parameters<typeof actual.getModuleAccess>) => {
+      if (entitlementFault.wms && args[2] === 'wms') throw new Error('entitlement read failed (test)');
+      return actual.getModuleAccess(...args);
+    },
+  };
+});
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const today = todayInZone('UTC');
@@ -273,14 +289,180 @@ describe.skipIf(!ready)('a bill line only links the org own purchase order line 
     }
   });
 
-  it('refuses a Pulse job that is not the org own on a bill line', async () => {
-    const refused = await failure(
-      createBill(
+  /** Plan rows as production reads them (allow all off): none is locked, a trial that ended is view only. */
+  async function access(b: Books, module: 'wms' | 'pulse', level: 'locked' | 'view_only' | 'full') {
+    await b.org.query(`delete from core.entitlements where org_id = $1 and module = $2`, [
+      b.org.orgId,
+      module,
+    ]);
+    if (level !== 'locked')
+      await b.org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
+         values ($1, $2, $3, $4, case when $3 = 'trialing' then now() - interval '1 day' end)`,
+        [
+          b.org.orgId,
+          module,
+          level === 'view_only' ? 'trialing' : 'active',
+          level === 'view_only' ? 'trial' : 'manual',
+        ],
+      );
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    clearEntitlementsCache();
+  }
+
+  async function withPlans(run: () => Promise<void>): Promise<void> {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      await run();
+    } finally {
+      entitlementFault.wms = false;
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+      clearEntitlementsCache();
+    }
+  }
+
+  it('says WMS is locked, not no warehouse, when a warehouse is there but WMS is locked', async () => {
+    await withPlans(async () => {
+      await access(mine, 'wms', 'locked');
+      const refused = await failure(
+        createBill(mine.owner, bill(mine, 'F128-LOCKED', [poLine(mine, myLine, 'PO-MINE-1')])),
+      );
+      expect(refused?.code).toBe('VALIDATION');
+      expect(refused?.message).toBe(
+        'KitStak WMS is locked for this workspace, so this line cannot be matched to a purchase order now. Take the purchase order off the line, or save it again once WMS is open.',
+      );
+      expect(refused?.fields?.['lines.0.wmsPoLineId']).toBe('WMS is locked.');
+    });
+  });
+
+  it('says try again when the WMS entitlement read fails', async () => {
+    await withPlans(async () => {
+      await access(mine, 'wms', 'full');
+      entitlementFault.wms = true;
+      const refused = await failure(
+        createBill(mine.owner, bill(mine, 'F128-ENT', [poLine(mine, myLine, 'PO-MINE-1')])),
+      );
+      expect(refused?.code).toBe('VALIDATION');
+      expect(refused?.message).toBe(
+        'Ledger could not check the purchase order line in the warehouse just now. Try again.',
+      );
+      expect(refused?.fields?.['lines.0.wmsPoLineId']).toBe('Could not check it. Try again.');
+      entitlementFault.wms = false;
+      await access(mine, 'wms', 'locked');
+    });
+  });
+
+  describe('Pulse jobs on bill lines', () => {
+    let myJob = '';
+    let myOtherJob = '';
+    let theirJob = '';
+
+    /** Real Pulse jobs of the org (a client, a job type and a site first). */
+    async function jobs(b: Books, numbers: readonly string[]): Promise<string[]> {
+      const q = b.org.query;
+      const [client] = await q<{ id: string }>(
+        `insert into pulse.clients (org_id, code, name) values ($1, 'F128', 'F128 client') returning id`,
+        [b.org.orgId],
+      );
+      const [type] = await q<{ id: string }>(
+        `insert into pulse.job_types (org_id, code, name) values ($1, 'KIT', 'Kitting') returning id`,
+        [b.org.orgId],
+      );
+      const [site] = await q<{ id: string }>(
+        `insert into pulse.sites (org_id, code, name, timezone) values ($1, 'MAIN', 'Main', 'UTC') returning id`,
+        [b.org.orgId],
+      );
+      const ids: string[] = [];
+      for (const number of numbers) {
+        const [row] = await q<{ id: string }>(
+          `insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status)
+           values ($1, $2, $3, $4, $5, $6, 'active') returning id`,
+          [b.org.orgId, number, `Job ${number}`, client!.id, type!.id, site!.id],
+        );
+        ids.push(row!.id);
+      }
+      return ids;
+    }
+
+    async function storedJobs(b: Books, billId: string) {
+      return (
+        await b.org.query<{ id: string | null }>(
+          `select pulse_job_id::text as id from ledger.bill_lines where org_id = $1 and bill_id = $2 order by position`,
+          [b.org.orgId, billId],
+        )
+      ).map((row) => row.id);
+    }
+
+    beforeAll(async () => {
+      [myJob, myOtherJob] = (await jobs(mine, ['J-F128-1', 'J-F128-2'])) as [string, string];
+      [theirJob] = (await jobs(theirs, ['J-F128-9'])) as [string];
+    });
+
+    it("refuses another org's real Pulse job", async () => {
+      const refused = await failure(
+        createBill(
+          mine.owner,
+          bill(mine, 'F128-JOB', [{ ...poLine(mine, null, null), pulseJobId: theirJob }]),
+        ),
+      );
+      expect(refused?.code).toBe('VALIDATION');
+      expect(refused?.message).toBe('That job is not in Pulse for this workspace. Pick the client instead.');
+      expect(refused?.fields?.['lines.0.pulseJobId']).toBe('Pick the job again.');
+    });
+
+    it('takes an own job in upper case, and keeps a job the bill already had on an edit', async () => {
+      const saved = await createBill(
         mine.owner,
-        bill(mine, 'F128-JOB', [{ ...poLine(mine, null, null), pulseJobId: randomUUID() }]),
-      ),
-    );
-    expect(refused?.code).toBe('VALIDATION');
-    expect(refused?.fields?.['lines.0.pulseJobId']).toBe('Pick the job again.');
+        bill(mine, 'F128-JOB-OWN', [{ ...poLine(mine, null, null), pulseJobId: myJob.toUpperCase() }]),
+      );
+      expect(await storedJobs(mine, saved.id)).toEqual([myJob]);
+      // An old row from before the check: another org's job.
+      await mine.org.query(
+        `update ledger.bill_lines set pulse_job_id = $3 where org_id = $1 and bill_id = $2`,
+        [mine.org.orgId, saved.id, theirJob],
+      );
+      await updateBill(
+        mine.owner,
+        saved.id,
+        bill(mine, 'F128-JOB-OWN', [
+          { ...poLine(mine, null, null), description: 'Edited', pulseJobId: theirJob.toUpperCase() },
+        ]),
+        await version(mine, saved.id),
+      );
+      expect(await storedJobs(mine, saved.id)).toEqual([theirJob]);
+    });
+
+    it('refuses a new job while Pulse is view only, and keeps the job the bill had', async () => {
+      const saved = await createBill(
+        mine.owner,
+        bill(mine, 'F128-JOB-VIEW', [{ ...poLine(mine, null, null), pulseJobId: myJob }]),
+      );
+      await withPlans(async () => {
+        await access(mine, 'pulse', 'view_only');
+        const refused = await failure(
+          updateBill(
+            mine.owner,
+            saved.id,
+            bill(mine, 'F128-JOB-VIEW', [{ ...poLine(mine, null, null), pulseJobId: myOtherJob }]),
+            await version(mine, saved.id),
+          ),
+        );
+        expect(refused?.code).toBe('VALIDATION');
+        expect(refused?.message).toBe(
+          'KitStak Pulse is view only for this workspace, so a new job cannot be tagged. Keep the job it had, or pick the client instead.',
+        );
+        await updateBill(
+          mine.owner,
+          saved.id,
+          bill(mine, 'F128-JOB-VIEW', [
+            { ...poLine(mine, null, null), description: 'Kept', pulseJobId: myJob },
+          ]),
+          await version(mine, saved.id),
+        );
+        expect(await storedJobs(mine, saved.id)).toEqual([myJob]);
+        await access(mine, 'pulse', 'locked');
+      });
+    });
   });
 });
