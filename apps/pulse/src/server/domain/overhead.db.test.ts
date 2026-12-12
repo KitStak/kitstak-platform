@@ -279,9 +279,21 @@ describe.skipIf(!ready)('repeating company costs (database)', () => {
     expect(insurance).toMatchObject({ active: true, lastMadeMonth: null, nextRunDate: month(5) });
     const first = await domain.runDueRecurringCosts(owner, today);
     // Five months back to this month is six months; four months back is closed.
-    expect(first).toEqual({ made: 5, skippedClosed: 1, refused: 0, ledgerConnected: false });
+    expect(first).toEqual({
+      made: 5,
+      skippedClosed: 1,
+      refused: 0,
+      ledgerConnected: false,
+      ledgerUnknown: false,
+    });
     const second = await domain.runDueRecurringCosts(owner, today);
-    expect(second).toEqual({ made: 0, skippedClosed: 1, refused: 0, ledgerConnected: false });
+    expect(second).toEqual({
+      made: 0,
+      skippedClosed: 1,
+      refused: 0,
+      ledgerConnected: false,
+      ledgerUnknown: false,
+    });
     const made = await refsOf(insurance.id);
     expect(made.map((row) => row.date)).toEqual([month(5), month(3), month(2), month(1), month(0)]);
     expect(made.every((row) => row.cents === '12000' && !row.deleted)).toBe(true);
@@ -376,6 +388,7 @@ describe.skipIf(!ready)('repeating company costs (database)', () => {
         skippedClosed: 0,
         refused: 0,
         ledgerConnected: true,
+        ledgerUnknown: false,
       });
       expect(await refsOf(other.id)).toEqual([]);
       await expect(

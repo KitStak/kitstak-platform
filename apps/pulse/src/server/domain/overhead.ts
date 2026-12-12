@@ -60,7 +60,7 @@ import { getSiteRow } from './catalog';
 import { saveCost } from './entries';
 import { closedMonths } from './recalc';
 import { defaultSiteId, loadSettings } from './settings';
-import { ledgerReady } from './sync-ledger';
+import { ledgerReadiness, ledgerReady } from './sync-ledger';
 
 type RecurringRow = typeof recurringCosts.$inferSelect;
 
@@ -88,6 +88,16 @@ export const ledgerMakesRepeats = scoped(async function ledgerMakesRepeats(
   ctx: DomainContext,
 ): Promise<boolean> {
   return ledgerReady(ctx, 'write');
+});
+
+/**
+ * The same switch for the tick, which saves what it finds (the hand over, F-130): `null` when the
+ * check failed, so a passing error is never taken for Ledger going view only.
+ */
+const ledgerMakesRepeatsNow = scoped(async function ledgerMakesRepeatsNow(
+  ctx: DomainContext,
+): Promise<boolean | null> {
+  return ledgerReadiness(ctx, 'write');
 });
 
 const zeroCounts = (): Record<OverheadSourceKind, number> => ({
@@ -698,6 +708,8 @@ export interface RecurringRunTally {
   readonly refused: number;
   /** True when Ledger is connected and nothing was made on purpose. */
   readonly ledgerConnected: boolean;
+  /** True when Ledger's access could not be checked: nothing was made or recorded, the next tick tries again. */
+  readonly ledgerUnknown: boolean;
 }
 
 /**
@@ -709,18 +721,20 @@ export interface RecurringRunTally {
  * Every run first records who makes the repeating costs (F-130), with or without a repeating cost,
  * so one added later is held to it too. After Ledger made them, Pulse makes only the runs dated on
  * or after the day it took them back: a month Ledger's recurring bills covered is never made twice.
+ * When Ledger's access cannot be checked (an error), it records nothing and makes nothing this tick.
  */
 export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(
   ctx: DomainContext,
   today?: string,
 ): Promise<RecurringRunTally> {
-  const tally = { made: 0, skippedClosed: 0, refused: 0, ledgerConnected: false };
+  const tally = { made: 0, skippedClosed: 0, refused: 0, ledgerConnected: false, ledgerUnknown: false };
   const templates = await db
     .select()
     .from(recurringCosts)
     .where(and(eq(recurringCosts.orgId, ctx.orgId), eq(recurringCosts.active, true)));
   const day = today && isIsoDate(today) ? today : await orgToday(ctx.orgId);
-  const ledgerMakes = await ledgerMakesRepeats(ctx);
+  const ledgerMakes = await ledgerMakesRepeatsNow(ctx);
+  if (ledgerMakes === null) return { ...tally, ledgerUnknown: true };
   const handover = await recordHandover(ctx.orgId, ledgerMakes, day);
   if (templates.length === 0) return tally;
   if (ledgerMakes) return { ...tally, ledgerConnected: true };

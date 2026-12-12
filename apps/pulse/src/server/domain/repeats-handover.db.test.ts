@@ -17,6 +17,22 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { addMonths, startOfMonth } from '@/lib/profit/calendar';
 import { todayInZone, type DomainContext } from './_shared';
 
+// A passing error in Ledger's access check (the review of #287): `failLedgerCheck.times` calls throw.
+const failLedgerCheck = vi.hoisted(() => ({ times: 0 }));
+vi.mock('@/server/entitlements', async (original) => {
+  const actual = await original<typeof import('@/server/entitlements')>();
+  return {
+    ...actual,
+    orgSiblingLevels: (async (...args: Parameters<typeof actual.orgSiblingLevels>) => {
+      if (args[1].includes('ledger') && failLedgerCheck.times > 0) {
+        failLedgerCheck.times -= 1;
+        throw new Error('entitlements read timed out');
+      }
+      return actual.orgSiblingLevels(...args);
+    }) as typeof actual.orgSiblingLevels,
+  };
+});
+
 const domain = await import('./test-exports');
 const ready = await databaseReady();
 
@@ -140,6 +156,7 @@ describe.skipIf(!ready)('F-130: Ledger full, then view only, then full again (da
       skippedClosed: 0,
       refused: 0,
       ledgerConnected: false,
+      ledgerUnknown: false,
     });
     expect(await handover(org)).toEqual({ madeBy: 'pulse', since: day(3, '10') });
     // The page shows the next run Pulse really makes, not the months Ledger covered.
@@ -257,5 +274,70 @@ describe.skipIf(!ready)('F-130: a repeating cost added while Ledger is view only
         cents: 4000,
         rows: 1,
       });
+  });
+});
+
+describe.skipIf(!ready)('F-130: a passing error in the Ledger check records nothing (database)', () => {
+  let org: TestOrg;
+  let owner: DomainContext;
+
+  beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    ({ org, owner } = await orgWithLedger('pulse-f130-unknown'));
+    await setLedger(org, 'view_only');
+    await domain.saveRecurringCost(owner, {
+      category: 'rent',
+      amountCents: 150000,
+      dayOfMonth: 1,
+      startsOn: month(3),
+    });
+    await setLedger(org, 'full');
+  }, 120_000);
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    failLedgerCheck.times = 0;
+    if (org) {
+      clearEntitlementsCache(org.orgId);
+      await org.destroy();
+    }
+  }, 60_000);
+
+  it('makes no cost and keeps Ledger as the maker when the check fails, then goes on as usual', async () => {
+    expect(await domain.runDueRecurringCosts(owner, day(1, '05'))).toMatchObject({
+      made: 0,
+      ledgerConnected: true,
+    });
+    expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
+
+    failLedgerCheck.times = 1;
+    expect(await domain.runDueRecurringCosts(owner, day(1, '10'))).toEqual({
+      made: 0,
+      skippedClosed: 0,
+      refused: 0,
+      ledgerConnected: false,
+      ledgerUnknown: true,
+    });
+    expect(failLedgerCheck.times).toBe(0);
+    expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
+    expect(await rowsByMonth(org, 'rent')).toEqual({});
+
+    // The next healthy tick at full access: still Ledger's, nothing made.
+    expect(await domain.runDueRecurringCosts(owner, day(1, '15'))).toMatchObject({
+      made: 0,
+      ledgerConnected: true,
+      ledgerUnknown: false,
+    });
+    expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
+    expect(await rowsByMonth(org, 'rent')).toEqual({});
+
+    // A real move to view only still hands over on that day.
+    await setLedger(org, 'view_only');
+    expect(await domain.runDueRecurringCosts(owner, today)).toMatchObject({
+      ledgerUnknown: false,
+      refused: 0,
+    });
+    expect(await handover(org)).toEqual({ madeBy: 'pulse', since: today });
+    expect(Object.keys(await rowsByMonth(org, 'rent'))).toEqual(today.endsWith('-01') ? [month(0)] : []);
   });
 });
