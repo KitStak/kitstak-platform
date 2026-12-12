@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { listRecentShipments } from '@/server/integrations/wms';
 import type { JobShipmentsDTO } from '@/lib/types';
 import { rows, type DomainContext } from './_shared';
@@ -28,15 +28,16 @@ export const getJobShipments = scoped(async function getJobShipments(
     sql`SELECT target_id, cached_title FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${job.id} AND target_type = 'wms_client' ORDER BY created_at LIMIT 1`,
   );
   if (!link) return { available: false, linked: false, clientName: null, rows: [], moneyHidden };
+  // Display only (CR-4 `read`): a view only warehouse still shows its shipments, read only.
   let wmsOn = false;
   try {
-    wmsOn = (await orgModuleFlags(ctx.orgId)).wms;
+    wmsOn = (await orgSiblingLevel(ctx.orgId, 'wms', 'read')) !== 'off';
   } catch {
     wmsOn = false;
   }
   // Links to the warehouse app only when it has an address; the rows read either way.
   const base = wmsOn ? appUrls().wms || null : null;
-  const shipments = wmsOn ? await listRecentShipments(ctx, link.target_id, 20) : null;
+  const shipments = wmsOn ? await listRecentShipments(ctx, link.target_id, 20, 'read') : null;
   if (!shipments)
     return { available: false, linked: true, clientName: link.cached_title, rows: [], moneyHidden };
   return {

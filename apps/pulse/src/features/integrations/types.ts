@@ -64,7 +64,11 @@ export interface RecordOptionDTO {
   readonly linkedJobNumber: string | null;
 }
 
-export type ConnectionState = 'connected' | 'not_set_up' | 'not_on_plan';
+/**
+ * `view_only`: the app is on the plan but view only (CR-4): what it already sent stays in Pulse
+ * and its records still show, but nothing syncs and nothing new can be linked from it.
+ */
+export type ConnectionState = 'connected' | 'view_only' | 'not_set_up' | 'not_on_plan';
 
 export interface SyncRunDTO {
   readonly id: string;

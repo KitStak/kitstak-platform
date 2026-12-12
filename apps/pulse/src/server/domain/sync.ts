@@ -1435,9 +1435,11 @@ export const getConnectedApps = scoped(async function getConnectedApps(
   ctx: DomainContext,
 ): Promise<ConnectedAppsDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const [modules, available, settings] = await Promise.all([
+  // `available` (write) decides what syncs and links; `shown` (read) finds a view only app (CR-4).
+  const [modules, available, shown, settings] = await Promise.all([
     orgModuleFlags(ctx.orgId),
     integrationAvailability(ctx),
+    integrationAvailability(ctx, 'read'),
     loadSettings(ctx.orgId),
   ]);
   const [state, runs, linked] = await Promise.all([
@@ -1473,7 +1475,13 @@ export const getConnectedApps = scoped(async function getConnectedApps(
     const run = runs.find((item) => item.source === app);
     return {
       app,
-      state: available[app] ? 'connected' : modules[app] ? 'not_set_up' : 'not_on_plan',
+      state: available[app]
+        ? 'connected'
+        : shown.readOnly[app]
+          ? 'view_only'
+          : modules[app]
+            ? 'not_set_up'
+            : 'not_on_plan',
       url: urls[app],
       lastSyncedAt: row?.last_ok_at ?? null,
       lastStatus: row?.last_status ?? null,

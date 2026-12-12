@@ -1984,7 +1984,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Put an org's CRM, WMS, Pulse or Crew in view only (trial over, payment late, paused): every Projects card and link that reads that app disappears, as if the app were locked. Customer 360, linked record names and detail, kit capacity, Pulse profit and Crew time off all hide.
 - **Why it matters:** View only is meant to keep history readable (LIFE-03, MOD-06); hiding it reads as data loss and differs from Portal, which already shows view only apps.
 - **Suggested fix:** One sibling rule in `@kitstak/entitlements` (`siblingLevel`, CR-4): a read shows a view only app read only, a write (link pickers, prefill, jobs) needs full access, a locked app is off; a link that closes a host fallback needs full access.
-- **Source / status notes:** Architecture T-05, CAPABILITY_REGISTRY CR-4, finding AF-18. Projects first; CRM, WMS, Pulse, Crew and Ledger follow, one PR per app. The Projects slice is in its own PR; the item closes when every app uses the rule.
+- **Source / status notes:** Architecture T-05, CAPABILITY_REGISTRY CR-4, finding AF-18. Projects first; CRM, WMS, Pulse, Crew and Ledger follow, one PR per app. Projects merged in #255. Pulse is next: job link chips, link-outs, shipments, task costs and the client page's app links read a view only app; Connected apps shows it as View only; a new job link needs full access to its app on the server too; link pickers, deal prefill, syncs, invoice links and the fallbacks it closes (Crew punches, Ledger recurring costs) stay at full access. The item closes when every app uses the rule.
 
 ## Fixed in PR #87, and excluded
 
