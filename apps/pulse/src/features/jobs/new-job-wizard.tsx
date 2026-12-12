@@ -361,7 +361,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
   const matchedClient = clients.find((item) => item.name.toLowerCase() === form.client.trim().toLowerCase());
   // A program job earns from its builds, so only a job without one can earn from the warehouse bill.
   const showRevenueSource = warehouseBill && !form.program;
-  const warehouseClient = Boolean(matchedClient?.coreCustomerId);
+  const warehouseClient = Boolean(matchedClient?.warehouseClient);
   const fromBill = showRevenueSource && form.revenueSource === 'wms_bill';
   const suggestion = useStandardSuggestion(
     {

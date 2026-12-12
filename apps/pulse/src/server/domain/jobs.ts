@@ -83,6 +83,7 @@ import {
 } from './catalog';
 import { getDeals } from '@/server/integrations/crm';
 import { isLiveSharedCustomer } from '@/server/integrations/customers';
+import { isWarehouseClient, warehouseClientIds } from '@/server/integrations/wms';
 import { recomputeJobs } from './job-stats';
 import { filterOrgMembers, getPeople } from './people';
 import { loadPlans, upsertPlan, type PlanInput } from './plans';
@@ -692,16 +693,18 @@ async function detail(
   const modules = links.length > 0 ? await linkModules(ctx) : { crm: false, wms: false, projects: false };
   const people = await getPeople(row.job.ownerId ? [row.job.ownerId] : [], executor);
   const plan = plans.budget ?? plans.quote;
-  const [inherited] = await rows<{ owner: string; warehouse: boolean }>(
+  const [inherited] = await rows<{ owner: string; customer: string | null }>(
     executor,
-    sql`SELECT COALESCE(cl.parts_owner, s.default_parts_owner, 'us') AS owner, cl.core_customer_id IS NOT NULL AS warehouse
+    sql`SELECT COALESCE(cl.parts_owner, s.default_parts_owner, 'us') AS owner, cl.core_customer_id::text AS customer
           FROM pulse.clients cl LEFT JOIN pulse.settings s ON s.org_id = cl.org_id
          WHERE cl.org_id = ${ctx.orgId} AND cl.id = ${row.job.clientId}`,
   );
+  const customer = inherited?.customer ?? null;
+  const warehouse = customer ? isWarehouseClient(customer, await warehouseClientIds(ctx, [customer])) : false;
   return {
     ...toJobDTO(row, access),
     inheritedPartsOwner: inherited?.owner === 'client' ? 'client' : 'us',
-    warehouseClient: Boolean(inherited?.warehouse),
+    warehouseClient: warehouse,
     stats: toJobStatsDTO(row.stats, access, row.job.unitLabel),
     planLaborHours: plan?.laborHours ?? null,
     prices: prices.map((price) => toPriceDTO(price, access)),
@@ -919,20 +922,35 @@ export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT =
 
 /**
  * Ties a job that earns from the warehouse bill to its warehouse client (SPEC 4.8): the job's
- * client must be a warehouse client (its `core_customer_id` is the WMS client id), the job gets a
+ * client must be a warehouse client (its `core_customer_id` is the id of a client in the org's
+ * warehouse, `warehouseClientIds`; a customer only Ledger or CRM made is not one), the job gets a
  * `wms_client` link to it when it has none, and no other live job may earn from the same client's
  * bill. The check holds an advisory lock per client for the rest of the transaction, because the
  * client sits on the link, so no index can say "one per client".
+ *
+ * Every claim needs the warehouse to say the customer is its client. The one exception is
+ * `restoring`: a deleted bill job that comes back with its own warehouse link keeps its claim while
+ * the warehouse cannot be read (not installed or away). A create or a switch to the warehouse bill
+ * never gets it, since the same request can write the link it would trust.
  */
 async function claimWarehouseBill(
   tx: Executor,
   ctx: DomainContext,
   jobId: string,
   clientId: string,
+  options: { restoring?: boolean } = {},
 ): Promise<void> {
   const client = await getClientRow(ctx, clientId, tx, true);
   const customer = client.coreCustomerId;
-  if (!customer)
+  const linked = await rows<{ target_id: string }>(
+    tx,
+    sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
+  );
+  const found = customer ? await warehouseClientIds(ctx, [customer]) : null;
+  const known = found
+    ? isWarehouseClient(customer, found)
+    : options.restoring === true && linked.some((link) => link.target_id === customer);
+  if (!customer || !known)
     throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pulse:wms_bill:${ctx.orgId}:${customer}`}, 0))`,
@@ -948,10 +966,6 @@ async function claimWarehouseBill(
     throw conflict(
       `${other.number} already takes its revenue from ${client.name}'s warehouse bill. A warehouse client has one such job, so the bill is never counted twice.`,
     );
-  const linked = await rows<{ target_id: string }>(
-    tx,
-    sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
-  );
   if (linked.some((link) => link.target_id !== customer))
     throw conflict(
       'This job is linked to another warehouse client. Remove that link first, so the job earns from one bill.',
@@ -1650,7 +1664,8 @@ export const restoreJob = scoped(async function restoreJob(
       throw conflict(`Another job now uses the number ${before.number}. Change that number first.`);
     await restoreRow(tx, ctx.orgId, 'jobs', before.id, 'That job');
     // A warehouse client earns through one job: a restored bill job must not be a second one.
-    if (before.revenueSource === 'wms_bill') await claimWarehouseBill(tx, ctx, before.id, before.clientId);
+    if (before.revenueSource === 'wms_bill')
+      await claimWarehouseBill(tx, ctx, before.id, before.clientId, { restoring: true });
     await logActivity(tx, ctx, {
       verb: 'job.restored',
       entityType: 'job',

@@ -27,6 +27,8 @@ interface ComboboxBaseProps {
   readonly className?: string;
   /** Shows a footer action (e.g. "+ Create “query”"). Receives the current search text. */
   readonly renderFooter?: (query: string, close: () => void) => ReactNode;
+  /** Hears the search text as it changes, for options the server finds (it is '' again on close). */
+  readonly onQueryChange?: (query: string) => void;
 }
 
 export interface ComboboxSingleProps extends ComboboxBaseProps {
@@ -55,9 +57,14 @@ export function Combobox(props: ComboboxProps) {
     id,
     className,
     renderFooter,
+    onQueryChange,
   } = props;
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQueryState] = useState('');
+  const setQuery = (next: string) => {
+    setQueryState(next);
+    onQueryChange?.(next);
+  };
   const listId = useId();
 
   const selectedValues = useMemo<readonly string[]>(

@@ -21,6 +21,7 @@ import {
 import {
   Badge,
   Button,
+  Combobox,
   ConfirmDialog,
   Dialog,
   DialogBody,
@@ -49,12 +50,13 @@ import {
   useItems,
   useJobTypes,
   useLaborClasses,
+  useLinkableCustomers,
   useSites,
 } from '@/lib/hooks/use-data';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
-import type { ClientDTO, ItemDTO, JobTypeDTO, SiteDTO } from '@/lib/types';
+import type { ClientDTO, ItemDTO, JobTypeDTO, LinkableCustomerDTO, SiteDTO } from '@/lib/types';
 import type { ActionResult } from '@/server/actions/_action';
 import {
   createClientAction,
@@ -766,11 +768,68 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
   const [codeTyped, setCodeTyped] = useState(false);
   const settledName = useDebouncedValue(form.name, 300);
   const suggestion = useClientCodeSuggestion(settledName, { enabled: editing === 'new' && !codeTyped });
+  /**
+   * The shared KitStak customer a new client stands for (F-29, ADR-025): the one picked, or the one
+   * with exactly the typed name. The server links the same way, so Pulse never keeps a second copy.
+   */
+  const [customerQuery, setCustomerQuery] = useState('');
+  const settledCustomerQuery = useDebouncedValue(customerQuery, 300);
+  const linkable = useLinkableCustomers(settledCustomerQuery, { enabled: editing === 'new' });
+  const [picked, setPicked] = useState<LinkableCustomerDTO | null>(null);
+  const found = linkable.data ?? [];
+  /** What the search found, and the pick even when the search no longer finds it. */
+  const customers =
+    picked && !found.some((customer) => customer.id === picked.id) ? [picked, ...found] : found;
+  /** The shared customers called exactly the typed name, asked of the server (the picker shows one search only). */
+  const named = useLinkableCustomers(settledName, {
+    enabled: editing === 'new' && !picked && settledName.trim() !== '',
+  });
+  const freeNamed =
+    editing === 'new' && !picked && settledName === form.name
+      ? (named.data ?? []).filter(
+          (customer) =>
+            customer.clientId === null &&
+            customer.name.trim().toLowerCase() === form.name.trim().toLowerCase(),
+        )
+      : [];
+  /** Exactly one free customer with the typed name: the server links to it. Two or more need a pick. */
+  const sameName = freeNamed.length === 1 ? freeNamed[0]! : null;
+  const shared = editing === 'new' ? (picked ?? sameName) : null;
+  /** The shared customer's own code, when no Pulse client has it. */
+  const sharedCode =
+    shared &&
+    !(everyClient.data ?? []).some((client) => client.code.toLowerCase() === shared.code.toLowerCase())
+      ? shared.code
+      : null;
   const suggestedCode =
     editing === 'new' && !codeTyped && settledName.trim() !== '' && settledName === form.name
       ? (suggestion.data?.code ?? '')
       : '';
-  const codeValue = editing === 'new' && !codeTyped ? suggestedCode : form.code;
+  const codeValue = editing === 'new' && !codeTyped ? (sharedCode ?? suggestedCode) : form.code;
+  const customerOptions = customers.map((customer) => ({
+    value: customer.id,
+    label: customer.name,
+    description: customer.clientName
+      ? `${customer.code} · already your client ${customer.clientName}`
+      : customer.code,
+    keywords: [customer.code],
+    disabled: customer.clientId !== null,
+  }));
+  /** Pick a shared customer: its name and contact fill the form. Clearing the pick empties them again. */
+  const pickCustomer = (customer: LinkableCustomerDTO | null): void => {
+    setPicked(customer);
+    setCodeTyped(false);
+    setLookAlike(null);
+    setErrors({});
+    setForm({
+      ...form,
+      name: customer?.name ?? '',
+      code: '',
+      contactName: customer?.contactName ?? '',
+      contactEmail: customer?.contactEmail ?? '',
+      phone: customer?.phone ?? '',
+    });
+  };
   const lookAlikeStands = editing !== null && lookAlike !== null && lookAlike === form.name.trim();
   const closest = lookAlikeStands
     ? (matchClientName(
@@ -782,6 +841,8 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
   const open = (client: ClientDTO | 'new'): void => {
     setLookAlike(null);
     setCodeTyped(false);
+    setPicked(null);
+    setCustomerQuery('');
     setForm(
       client === 'new'
         ? {
@@ -837,9 +898,13 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
     // A refusal that names a box shows once, under that box: no toast on top of it.
     const result =
       editing === 'new'
-        ? await run(() => createClientAction({ ...input, confirmNew }), 'Could not add the client', {
-            inline: true,
-          })
+        ? await run(
+            () => createClientAction({ ...input, coreCustomerId: picked?.id ?? null, confirmNew }),
+            'Could not add the client',
+            {
+              inline: true,
+            },
+          )
         : await run(
             () =>
               updateClientAction({
@@ -1012,7 +1077,48 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                 void save();
               }}
             >
-              <Field label="Name" required error={errors.name ?? null}>
+              {editing === 'new' && (customers.length > 0 || settledCustomerQuery !== '') ? (
+                <Field
+                  label="KitStak customer"
+                  hint={
+                    picked
+                      ? 'The client stands for this customer in every KitStak app.'
+                      : 'Pick one your other KitStak apps already have, or leave it empty for a new customer.'
+                  }
+                  error={errors.coreCustomerId ?? null}
+                  className="sm:col-span-2"
+                >
+                  {({ inputId, invalid }) => (
+                    <Combobox
+                      id={inputId}
+                      aria-label="KitStak customer"
+                      invalid={invalid}
+                      options={customerOptions}
+                      value={picked?.id ?? null}
+                      onValueChange={(value) =>
+                        pickCustomer(customers.find((customer) => customer.id === value) ?? null)
+                      }
+                      placeholder="A new customer"
+                      onQueryChange={setCustomerQuery}
+                      searchPlaceholder="Find a customer by name or code"
+                      emptyMessage="No customer matches"
+                      data-testid="client-shared-customer"
+                    />
+                  )}
+                </Field>
+              ) : null}
+              <Field
+                label="Name"
+                required
+                hint={
+                  sameName
+                    ? `${sameName.name} is already a KitStak customer. This client will stand for it.`
+                    : freeNamed.length > 1
+                      ? 'More than one KitStak customer has this name. Pick the one this client stands for.'
+                      : undefined
+                }
+                error={errors.name ?? null}
+              >
                 {({ inputId, invalid, describedBy }) => (
                   <Input
                     ref={nameInput}
@@ -1032,7 +1138,9 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                 label="Short code"
                 hint={
                   editing === 'new' && !codeTyped
-                    ? 'Made from the name, and free in every KitStak app. You can change it.'
+                    ? sharedCode
+                      ? 'The code this customer has in your other KitStak apps.'
+                      : 'Made from the name, and free in every KitStak app. You can change it.'
                     : 'Leave it empty and Pulse makes one.'
                 }
                 error={errors.code ?? null}

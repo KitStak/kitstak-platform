@@ -115,7 +115,7 @@ const UNIQUE_MESSAGES: Readonly<Record<string, string>> = {
     'There is already an entry for this job, day, shift, labor class and task. Edit that one instead.',
   jobs_number_key: 'Another job already uses that number.',
   clients_code_key: 'Another client already uses that code.',
-  clients_core_customer_key: 'Another client is already linked to that customer.',
+  clients_core_customer_key: 'That KitStak customer is already one of your clients. Use that client.',
   clients_crm_account_key: 'Another client is already linked to that CRM account.',
   job_types_code_key: 'Another job type already uses that code.',
   labor_classes_code_key: 'Another labor class already uses that code.',
