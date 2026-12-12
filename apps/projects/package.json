@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:matrix": "vitest run --config vitest.matrix.config.mts",
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx --conditions=react-server src/server/db/seed/index.ts",
@@ -80,6 +81,7 @@
   },
   "devDependencies": {
     "@kitstak/config": "workspace:*",
+    "@kitstak/config-matrix": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/turbopack": "^4",
