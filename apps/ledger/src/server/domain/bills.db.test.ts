@@ -14,7 +14,7 @@
  * And the rest of 4.7: posting accounts, send back, auto approve, duplicates, schedule, vendor
  * credits, void and void payment, the pay run, attachment access.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createVendor } from '@/server/domain/vendors';
@@ -810,5 +810,134 @@ describe.skipIf(!ready)('receipt match against a WMS purchase order (4.7.2)', ()
       await w.org.query(`drop schema if exists "${schema}" cascade`).catch(() => undefined);
       await w.org.destroy();
     }
+  });
+});
+
+/** CR-4 (F-127): a view only WMS keeps the purchase order matches a bill has; a new or changed match needs full access. */
+describe.skipIf(!ready)('purchase order matches with WMS view only (CR-4, F-127)', () => {
+  let w: World;
+  let vendor: string;
+  const PO_LINE = ['6a6a6a6a-7777-4888-9999-aaaaaaaaaaa1', '6a6a6a6a-7777-4888-9999-aaaaaaaaaaa2'];
+
+  /** WMS's entitlement row: none is locked, a trial that ended yesterday is view only, an active plan is full. */
+  const setWms = async (level: 'locked' | 'view_only' | 'full') => {
+    await w.org.query(`delete from core.entitlements where org_id = $1 and module = 'wms'`, [w.org.orgId]);
+    if (level !== 'locked')
+      await w.org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
+       values ($1, 'wms', $2, $3, case when $2 = 'trialing' then now() - interval '1 day' end)`,
+        [
+          w.org.orgId,
+          level === 'view_only' ? 'trialing' : 'active',
+          level === 'view_only' ? 'trial' : 'manual',
+        ],
+      );
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    clearEntitlementsCache();
+  };
+  const matched = (poLineId: string | null, cents = 5000) =>
+    bill(w, vendor, cents, today, {
+      lines: [
+        {
+          description: 'Paper filters',
+          accountId: w.account['5200']!,
+          quantity: null,
+          unitPrice: null,
+          amountCents: B(cents),
+          wmsPoLineId: poLineId,
+          wmsPoCode: poLineId ? 'PO-TEST-1' : null,
+        },
+      ],
+    });
+  const versionOf = async (id: string) =>
+    Number(
+      (await w.org.query<{ version: number }>('select version from ledger.bills where id = $1', [id]))[0]!
+        .version,
+    );
+  const matchesOf = async (id: string) =>
+    (
+      await w.org.query<{ id: string | null }>(
+        'select wms_po_line_id::text as id from ledger.bill_lines where bill_id = $1',
+        [id],
+      )
+    ).map((row) => row.id);
+
+  beforeAll(async () => {
+    w = await makeWorld('bills-wms-view-only', ['bookkeeper']);
+    vendor = await w.vendor('View Only Packaging');
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+  }, 120_000);
+  afterAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    clearEntitlementsCache();
+    await w?.org.destroy();
+  });
+
+  it('keeps the match a bill already has, and refuses a new or changed match', async () => {
+    await setWms('full');
+    const saved = await createBill(w.roles.bookkeeper, matched(PO_LINE[0]!), { draftOnly: true });
+    await setWms('view_only');
+    const fresh = await failure(createBill(w.roles.bookkeeper, matched(PO_LINE[1]!), { draftOnly: true }));
+    expect(fresh).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/view only/) });
+    const changed = await failure(
+      updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[1]!), await versionOf(saved.id), {
+        draftOnly: true,
+      }),
+    );
+    expect(changed).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/view only/) });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
+    await updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[0]!, 5200), await versionOf(saved.id), {
+      draftOnly: true,
+    });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
+    // The same line sent in upper case is still the match it had.
+    await updateBill(
+      w.roles.bookkeeper,
+      saved.id,
+      matched(PO_LINE[0]!.toUpperCase(), 5300),
+      await versionOf(saved.id),
+      { draftOnly: true },
+    );
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
+    // Removing the match and entering a bill with none both stay open.
+    await updateBill(w.roles.bookkeeper, saved.id, matched(null, 5200), await versionOf(saved.id), {
+      draftOnly: true,
+    });
+    expect(await matchesOf(saved.id)).toEqual([null]);
+    const plain = await createBill(w.roles.bookkeeper, matched(null), { draftOnly: true });
+    expect(await matchesOf(plain.id)).toEqual([null]);
+  });
+
+  it('refuses a new match while WMS is locked, and keeps the match a bill already has', async () => {
+    await setWms('full');
+    const saved = await createBill(w.roles.bookkeeper, matched(PO_LINE[0]!, 7100), { draftOnly: true });
+    await setWms('locked');
+    expect(
+      (await failure(createBill(w.roles.bookkeeper, matched(PO_LINE[1]!, 7200), { draftOnly: true })))?.code,
+    ).toBe('VALIDATION');
+    expect(
+      (
+        await failure(
+          updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[1]!, 7100), await versionOf(saved.id), {
+            draftOnly: true,
+          }),
+        )
+      )?.code,
+    ).toBe('VALIDATION');
+    await updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[0]!, 7300), await versionOf(saved.id), {
+      draftOnly: true,
+    });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
+  });
+
+  it('saves a new or changed match with WMS at full access', async () => {
+    await setWms('full');
+    const saved = await createBill(w.roles.bookkeeper, matched(PO_LINE[1]!, 6100), { draftOnly: true });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[1]]);
+    await updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[0]!, 6100), await versionOf(saved.id), {
+      draftOnly: true,
+    });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
   });
 });
