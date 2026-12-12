@@ -37,6 +37,7 @@ import { RecordChip, findLive } from './record-chip';
 import {
   SIBLING_APP_NAMES,
   TARGET_WORDS,
+  appOfTarget,
   type AppConnectionDTO,
   type ConnectedAppsDTO,
   type LinkedJobDTO,
@@ -437,12 +438,13 @@ function AppCard({
   );
 }
 
-function LinkRow({
+export function LinkRow({
   link,
   live,
   loading,
   appUrl,
   canManage,
+  appFull,
   onRemove,
   onImportsTime,
 }: {
@@ -451,9 +453,16 @@ function LinkRow({
   readonly loading: boolean;
   readonly appUrl: string | null;
   readonly canManage: boolean;
+  /**
+   * The link's app is at full access. A Projects link's "Count its time" and unlink are link
+   * writes (CR-4, F-127): they show only then, and the server refuses them below it too.
+   */
+  readonly appFull: boolean;
   readonly onRemove: () => void;
   readonly onImportsTime: (value: boolean) => void;
 }) {
+  const projectsLink = appOfTarget(link.targetType) === 'projects';
+  const canChange = canManage && (!projectsLink || appFull);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5" data-testid="linked-row">
       <Link
@@ -478,7 +487,7 @@ function LinkRow({
           size="sm"
         />
       </span>
-      {link.targetType === 'pm_project' ? (
+      {link.targetType === 'pm_project' && appFull ? (
         <Switch
           size="sm"
           checked={link.importsTime}
@@ -488,7 +497,7 @@ function LinkRow({
           data-testid="imports-time"
         />
       ) : null}
-      {canManage ? (
+      {canChange ? (
         <IconButton
           label={`Remove the link between ${link.jobNumber} and ${link.title ?? 'this record'}`}
           icon={<Unlink aria-hidden />}
@@ -758,11 +767,7 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
           ) : (
             <ul className="divide-y divide-border-subtle" data-testid="linked-list">
               {shown.map((link) => {
-                const app: SiblingApp = link.targetType.startsWith('crm_')
-                  ? 'crm'
-                  : link.targetType.startsWith('wms_')
-                    ? 'wms'
-                    : 'projects';
+                const app = appOfTarget(link.targetType);
                 return (
                   <LinkRow
                     key={link.linkId}
@@ -771,6 +776,7 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
                     loading={live.isPending}
                     appUrl={urlOf(app)}
                     canManage={data.canManage}
+                    appFull={connected[app]}
                     onRemove={() => void remove(link)}
                     onImportsTime={(value) => void setImportsTime(link, value)}
                   />

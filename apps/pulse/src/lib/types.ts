@@ -1911,6 +1911,11 @@ export interface JobProgramDTO {
   readonly lastSyncAt: string | null;
   /** The reader may run "Sync now". */
   readonly canSync: boolean;
+  /**
+   * Projects is view only (CR-4): the block shows what came in, read only, with a note and no
+   * Sync now. False at full access and when nothing is shown.
+   */
+  readonly readOnly: boolean;
 }
 
 /** A program in the Link a program picker, with why it cannot be linked to this job. */

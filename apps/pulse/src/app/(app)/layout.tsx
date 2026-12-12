@@ -4,6 +4,7 @@ import { AppShell, LockedFrame, NoAccessScreen } from '@/features/shell';
 import { jobRouteMissing } from '@/features/jobs/server/job-exists';
 import { importRouteMissing } from '@/features/imports/server/batch-exists';
 import { profitRecordMissing } from '@/features/profit/server/record-exists';
+import { programsRouteMissing } from '@/features/programs/server/programs-route';
 import { loadShell } from '@/features/shell/shell-frame';
 import { listOrgPeople } from '@/server/domain';
 import { requirePageContext } from '@/server/session';
@@ -40,12 +41,13 @@ export default async function AppLayout({ children }: { readonly children: React
   // Unknown report URLs must answer a real 404. The (app) loading boundary starts streaming
   // (status 200) before the page runs, so check here, before any Suspense. The root not-found
   // page renders this same shell around the message. Record pages (jobs, clients) add their own
-  // existence check here the same way.
+  // existence check here the same way, and so do the program pages while the tracker is hidden.
   const report = /^\/reports\/([^/?#]+)/.exec(path);
   if (report && !reportInfo(decodeURIComponent(report[1] ?? ''))) notFound();
   if (await jobRouteMissing(shell.ctx, path)) notFound();
   if (await profitRecordMissing(shell.ctx, path)) notFound();
   if (await importRouteMissing(shell.ctx, path)) notFound();
+  if (await programsRouteMissing(shell.ctx, path)) notFound();
   // Org people ride along with the first HTML so names (job owners, who logged a row) render on
   // the server instead of a placeholder that swaps in on the client.
   const people = await loadPeople(shell.ctx);

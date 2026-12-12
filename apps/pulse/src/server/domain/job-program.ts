@@ -155,12 +155,14 @@ export const getJobProgram = scoped(async function getJobProgram(
     pendingSince: null,
     lastSyncAt: null,
     canSync: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
+    readOnly: false,
   };
   const mirrors = await jobProgramMirrors(db, ctx, job.id);
   // The block only shows what came in, so a view only Projects still shows it (CR-4 `read`).
   if (mirrors.length === 0 || !(await programsReady(ctx, 'read'))) return empty;
-  // Sync now runs the program sync, a write: full access only.
-  const canSync = empty.canSync && (await programsReady(ctx));
+  // Sync now runs the program sync, a write: full access only. Below it the block is read only.
+  const writable = await programsReady(ctx);
+  const canSync = empty.canSync && writable;
 
   const programIds = [
     ...new Set(mirrors.map((mirror) => mirror.programId).filter((id): id is string => Boolean(id))),
@@ -410,5 +412,6 @@ export const getJobProgram = scoped(async function getJobProgram(
     pendingSince: events.since,
     lastSyncAt: state?.last_ok_at ?? null,
     canSync,
+    readOnly: !writable,
   };
 });

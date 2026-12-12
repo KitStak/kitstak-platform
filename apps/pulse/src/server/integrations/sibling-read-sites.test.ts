@@ -15,7 +15,7 @@ const LOOKUPS =
   /\b(integrationAvailability|wmsSchemaFor|crmReady|wmsReady|projectsReady|programsReady|programDirectory|ledgerReady|getDeals|getAccounts|listWorkOrders|listRecentShipments|getProjects|tasksOfProjects|orgSiblingLevel|orgSiblingLevels)\b/;
 
 /**
- * Reviewed as display only (the PR for the Pulse slice of F-127, its follow up, and the OR-100
+ * Reviewed as display only (the PR for the Pulse slice of F-127, its follow ups, and the OR-100
  * follow up for the Programs tracker and the Ledger card): each entry is one `read`, named
  * `file#function`. A function with two entries passes `read` twice. The program sync, "Track in
  * Pulse", the program picker, Ledger's feed sync, its invoice links and the switch for Pulse's own
@@ -27,6 +27,9 @@ const DISPLAY_ONLY = [
   'server/domain/job-program.ts#getJobProgram',
   'server/domain/job-shipments.ts#getJobShipments',
   'server/domain/job-shipments.ts#getJobShipments',
+  // A recompute's program plans: they only select from Projects and feed Pulse's own job stats,
+  // so the risk badge agrees with the Programs page while Projects is view only.
+  'server/domain/job-stats.ts#programPlansFor',
   'server/domain/job-tasks.ts#getJobTaskCosts',
   'server/domain/jobs.ts#hidesProgramJobs',
   'server/domain/jobs.ts#linkModules',
