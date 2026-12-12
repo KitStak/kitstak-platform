@@ -321,17 +321,26 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 
 ## ADR-024: Centralized structured logging
 
-- **Date:** 2026-12-11 · **Status:** proposed (recommendation for OA-15; the owner asked for one)
+- **Date:** 2026-12-11 · **Status:** accepted (owner, 2026-12-12) in the form below: the repository part now, on
+  existing infrastructure; every paid logging service deferred
 - **Context:** No app reports errors centrally (TD-39, GL-6, RD-8). The platform runs on Vercel and Supabase; WMS has
-  a logger (`apps/wms/src/server/log.ts`) and the other apps log to the console.
-- **Decision:** One shared logger package built from the WMS logger, writing JSON lines with app, org, request id,
-  user id, route and level, with a `reportError` hook; a Vercel log drain from all seven projects and a Supabase log
-  drain from the production project into one log service. Recommended service: Axiom, which both Vercel and Supabase
-  support as a native drain destination. Alternatives with the same fit: Datadog (both native, higher cost) and an
-  OpenTelemetry endpoint (Supabase OTLP drain, Vercel OpenTelemetry), for example Grafana Cloud.
-- **Consequences:** Alerts on 5xx rates and failed crons come from the log service. Signing up for the service and the
-  Supabase drain add-on (about $60 a month per drain) are owner purchases. The logger package and health routes are
-  repository work under GL-6.
+  a logger (`apps/wms/src/server/log.ts`) and the other apps log to the console. The proposal of 2026-12-11 added
+  Vercel and Supabase log drains into a paid log service (Axiom recommended).
+- **Decision:** Build for scale now, pay for scale when revenue justifies it.
+  - Repository work, approved: one shared logger package built from the WMS logger, writing JSON lines with app, org,
+    request id, user id, route and level, sensitive keys redacted, with a `reportError` hook that a log service or
+    error tracker can be attached to later without touching the apps; health routes in all seven apps.
+  - Interim, at no added cost: the logs go to standard output and error, where Vercel runtime logs (dashboard, CLI and
+    API) keep them, and the database, auth and API logs stay in the Supabase dashboard. No log drain on either
+    platform.
+  - Deferred until after the first paying customer: Axiom or any other log service, Vercel log drains, the Supabase
+    log drain add-on and a hosted error tracker. Each needs the owner's explicit approval, as does any other
+    recurring expense.
+  - Paid centralized logging blocks neither entitlement activation (OA-21) nor the first commercial launch.
+- **Consequences:** Searching logs and alerting stay limited to what Vercel and Supabase show on the current plans
+  (how long Vercel keeps runtime logs on the current plan is unverified). Alerts on 5xx rates and failed crons wait
+  for the log service. Because every app writes one JSON format through one hook, attaching a drain or tracker later
+  is configuration plus one adapter.
 
 ## ADR-025: Domain and entity ownership (owner, B-07)
 

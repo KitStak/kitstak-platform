@@ -179,21 +179,32 @@ The owner approved the recommended readings for OR-90 to OR-95. ADR-025 is accep
 | OR-95 | CRM owns commercial quotes; Ledger owns financial estimates; a governed relationship when both are on; each works standalone                                | ADR-025, RC-06                                                    |
 | B-07  | Close if no conflict remains                                                                                                                                | Closed: no conflict left; one reading recorded for review (OR-96) |
 
+## Owner answers, 2026-12-12: ADR-024
+
+The owner approved ADR-024's repository implementation on existing infrastructure and deferred every paid logging
+service. Standing rule from this answer: build for scale now, pay for scale when revenue justifies it.
+
+| Id      | Owner answer                                                                                                     | Done                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| ADR-024 | Build the shared logger and health routes now, using the existing Vercel and Supabase logs in the interim        | ADR-024 accepted; GL-6 repository work |
+| OA-15   | Defer Axiom and all other paid logging, including the Supabase log drains, until after the first paying customer | Deferred expenditures, Log service     |
+| Launch  | Paid centralized logging blocks neither entitlement activation (OA-21) nor the first commercial launch           | ADR-024                                |
+| Cost    | No additional recurring expense without the owner's explicit approval                                            | Standing rule                          |
+
 ## Remaining owner actions, 2026-12-11
 
 Everything still waiting on the owner, in three kinds. Nothing here is done from a session.
 
 **Decisions**
 
-| Item    | What                                                                                                                                                                    | Blocks                        |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| OA-20   | Each trial that ends while billing is off: `test-walker-co` CRM ends 2026-12-17, `veda-test` Projects ends 2026-12-18 (test organizations). End, extend or make manual  | Activation (OA-21)            |
-| OA-21   | Approve production entitlement enforcement, after [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) sections 3 and 4 are done (section 9 lists what is approved) | B-02                          |
-| GL-B    | Approve live billing: its own approval after OA-21 (`docs/billing/GO-LIVE.md`)                                                                                          | Commercial launch             |
-| PR      | Approve the billing PRs #236 (F-119) and #241 (F-125): financial changes need a person's approval (ADR-019)                                                             | F-119, F-125                  |
-| OR      | Review the decisions made under autonomous execution, OR-01 to OR-89 and OR-96, in a batch. Most relevant now: OR-17 (CR-4, built for Projects in #255) and OR-96       | Nothing; each can be reversed |
-| ADR-024 | Approve the logging design (shared logger, log drains into Axiom). The repository part can start before the purchase                                                    | GL-6                          |
-| Each    | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                         | Deploys with migrations       |
+| Item  | What                                                                                                                                                                    | Blocks                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| OA-20 | Each trial that ends while billing is off: `test-walker-co` CRM ends 2026-12-17, `veda-test` Projects ends 2026-12-18 (test organizations). End, extend or make manual  | Activation (OA-21)            |
+| OA-21 | Approve production entitlement enforcement, after [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) sections 3 and 4 are done (section 9 lists what is approved) | B-02                          |
+| GL-B  | Approve live billing: its own approval after OA-21 (`docs/billing/GO-LIVE.md`)                                                                                          | Commercial launch             |
+| PR    | Approve the billing PRs #236 (F-119) and #241 (F-125): financial changes need a person's approval (ADR-019)                                                             | F-119, F-125                  |
+| OR    | Review the decisions made under autonomous execution, OR-01 to OR-89 and OR-96, in a batch. Most relevant now: OR-17 (CR-4, built for Projects in #255) and OR-96       | Nothing; each can be reversed |
+| Each  | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                         | Deploys with migrations       |
 
 **Operational tasks (a person runs them)**
 
@@ -206,9 +217,9 @@ Everything still waiting on the owner, in three kinds. Nothing here is done from
 
 **Deferred expenditures (not bought; the owner chose to wait)**
 
-| Item          | What                                                                                                               | When to revisit                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| PITR, restore | Supabase point-in-time recovery add-on and a timed restore drill into a new project (OA-08, GL-1)                  | Before the first paying customer |
-| Log service   | Axiom (or an equal) for logs and alerts, plus the Supabase log drain add-on, about $60 a month per drain (ADR-024) | When ADR-024 is approved         |
-| Error tracker | A hosted error tracker after the log service (RD-8, OR-39)                                                         | After the log service            |
-| Stripe live   | Live payment processing and its fees (`docs/billing/GO-LIVE.md`)                                                   | With the live billing approval   |
+| Item          | What                                                                                                                                | When to revisit                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| PITR, restore | Supabase point-in-time recovery add-on and a timed restore drill into a new project (OA-08, GL-1)                                   | Before the first paying customer                            |
+| Log service   | Axiom (or an equal) for logs and alerts, Vercel log drains and the Supabase log drain add-on, about $60 a month per drain (ADR-024) | After the first paying customer; needs the owner's approval |
+| Error tracker | A hosted error tracker after the log service (RD-8, OR-39)                                                                          | After the log service                                       |
+| Stripe live   | Live payment processing and its fees (`docs/billing/GO-LIVE.md`)                                                                    | With the live billing approval                              |
