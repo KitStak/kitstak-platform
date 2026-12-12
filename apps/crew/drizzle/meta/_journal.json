@@ -14,6 +14,7 @@
     { "idx": 9, "version": "7", "when": 1797033600000, "tag": "0009_crew_plan", "breakpoints": true },
     { "idx": 10, "version": "7", "when": 1797120000000, "tag": "0010_crew_payroll_codes", "breakpoints": true },
     { "idx": 11, "version": "7", "when": 1797206400000, "tag": "0011_crew_availability", "breakpoints": true },
-    { "idx": 12, "version": "7", "when": 1797292800000, "tag": "0012_crew_salary", "breakpoints": true }
+    { "idx": 12, "version": "7", "when": 1797292800000, "tag": "0012_crew_salary", "breakpoints": true },
+    { "idx": 13, "version": "7", "when": 1797379200000, "tag": "0013_crew_module_check_owner", "breakpoints": true }
   ]
 }

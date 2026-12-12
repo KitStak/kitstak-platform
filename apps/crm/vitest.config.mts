@@ -41,7 +41,8 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'e2e/support/**/*.test.ts'],
-          exclude: ['**/*.dom.test.ts', 'node_modules/**'],
+          // The configuration matrix runs on its own: `pnpm test:matrix` (vitest.matrix.config.mts).
+          exclude: ['**/*.dom.test.ts', '**/*.matrix.test.ts', 'node_modules/**'],
         },
       },
       {

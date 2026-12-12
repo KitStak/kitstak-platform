@@ -104,6 +104,63 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
 
+  # The configuration matrix (T-07, docs/architecture/CONFIGURATION_MATRIX.md section 5): every
+  # configuration of the release set at the server layer, with the plan gate on (each test stubs
+  # ENTITLEMENTS_DEV_ALLOW_ALL to 0). Its own job, so no app job grows past its timeout. A wrong
+  # answer fails the job unless packages/config-matrix/src/known-failures.ts lists it; a listed one
+  # that no longer happens fails it too. The results are kept as an artifact for the evidence index.
+  config-matrix:
+    name: config-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only database and values. Not secrets: nothing here reaches a real service.
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
+      DIRECT_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+      BETTER_AUTH_URL: http://localhost:3000
+      CONFIG_MATRIX_RESULTS_DIR: ${{ github.workspace }}/config-matrix-results
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Database
+        run: deploy/ci/db-setup.sh
+
+      - name: Configuration matrix
+        run: pnpm exec turbo run test:matrix --ui=stream --continue
+
+      - name: Results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: config-matrix-results
+          path: config-matrix-results/
+          if-no-files-found: warn
+          retention-days: 30
+
   # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
   format:
     name: format

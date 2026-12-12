@@ -49,8 +49,10 @@ export const entitlements = coreSchema.table(
   },
   (t) => [
     unique('entitlements_org_id_module_unique').on(t.orgId, t.module),
+    // One owner for the app list (AF-14): migration 0021. src/entitlement-module-check.test.ts keeps
+    // this text, that migration and ENTITLEMENT_MODULES equal.
     check(
-      'entitlements_module_check',
+      'entitlements_module_known',
       sql`${t.module} IN ('crm', 'wms', 'projects', 'pulse', 'crew', 'ledger')`,
     ),
     check('entitlements_status_check', sql`${t.status} IN ('active', 'trialing', 'past_due', 'canceled')`),

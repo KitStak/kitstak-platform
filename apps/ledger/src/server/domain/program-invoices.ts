@@ -250,6 +250,30 @@ export const saveProgramBilling = scoped(async function saveProgramBilling(
     throw invalid('Pick the customer this program bills before turning it on.', {
       customerId: 'Needed to bill.',
     });
+  // A program bills only a live customer of this workspace (fix list F-129). The database trigger
+  // refuses another workspace's customer too, but not a deleted one, and not with a plain message.
+  // The one save that skips the read: turning billing off and keeping the customer already saved
+  // (`program.customerId` is the Projects default, so the saved row is what counts), so a program
+  // whose customer was deleted can still be switched off. Billing on always needs a live customer.
+  const [saved] = (
+    await db.execute<{ customer_id: string | null }>(
+      sql`select customer_id::text as customer_id from ledger.program_billing
+           where org_id = ${ctx.orgId}::uuid and program_id = ${programId}::uuid`,
+    )
+  ).rows;
+  const keepsSaved =
+    !input.active &&
+    input.customerId !== null &&
+    input.customerId.toLowerCase() === saved?.customer_id?.toLowerCase();
+  if (input.customerId !== null && !keepsSaved) {
+    const found = await db.execute(
+      sql`select 1 from core.customers where org_id = ${ctx.orgId}::uuid and id = ${input.customerId}::uuid and deleted_at is null`,
+    );
+    if (found.rows.length === 0)
+      throw invalid('That customer was deleted or is not in this workspace. Pick another one.', {
+        customerId: 'Pick a customer.',
+      });
+  }
   await db.transaction(async (tx) => {
     await tx.execute(
       sql`insert into ledger.program_billing (org_id, program_id, customer_id, cadence, weekday, active)

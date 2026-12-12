@@ -66,6 +66,7 @@ import {
   type ImportStreamSummaryDTO,
   type ImportWillCreate,
 } from '@/features/imports/types';
+import type { LinkTargetType } from '@/lib/constants';
 import { cleanCell } from '@/lib/csv/coerce';
 import { headerSignature, mapHeaders, mappingToPreset } from '@/lib/csv/headers';
 import { readStreamRows } from '@/lib/csv/read';
@@ -104,7 +105,7 @@ import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
 import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
-import { insertJob, type JobInput } from './jobs';
+import { insertJob, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
 import { recomputeJobs } from './job-stats';
 import { insertLaborClass } from './labor';
 import { getPeople } from './people';
@@ -125,6 +126,7 @@ import {
   touchJob,
 } from './recalc';
 import { TYPED_UNITS_REFUSED } from './program-feed';
+import { lineExtrasRefusal } from '@/lib/line-extras';
 import { loadSettings, type SettingsRow } from './settings';
 
 type BatchRow = typeof importBatches.$inferSelect;
@@ -823,13 +825,21 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           otherCents: has('quote_other_cost') ? (cents(rec.quoteOtherCost) ?? undefined) : undefined,
         });
       }
-      const links: [string, string, unknown][] = [
+      const links: [string, LinkTargetType, unknown][] = [
         ['wms_work_order', 'wms_work_order', rec.wmsWorkOrder],
         ['crm_deal_id', 'crm_deal', rec.crmDealId],
         ['project_key', 'pm_project', rec.projectKey],
       ];
-      for (const [column, targetType, value] of links) {
-        if (!has(column) || typeof value !== 'string') continue;
+      const replaced = links.filter(([column, , value]) => has(column) && typeof value === 'string');
+      // A new link is a write into the sibling app (CR-4, F-127), the same as on a new job: every
+      // app is checked before any old link is removed, so a refusal keeps the link the job has.
+      // `has` holds only the columns that differ from the job (a blank cell reads as no value),
+      // so a file that sends back the link the job already has writes and checks nothing here.
+      await requireLinkWrite(
+        env.ctx,
+        replaced.map(([, targetType]) => targetType),
+      );
+      for (const [, targetType, value] of replaced) {
         await tx
           .delete(jobLinks)
           .where(
@@ -843,7 +853,7 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           orgId: env.ctx.orgId,
           jobId: existing.id,
           targetType,
-          targetId: value,
+          targetId: String(value),
           cachedAt: new Date(),
           createdBy: env.ctx.userId,
         });
@@ -914,6 +924,13 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           if (rec[field] !== null && rec[field] !== undefined && Number(rec[field]) !== 0)
             issues.push({ level: 'error', column, message: TYPED_UNITS_REFUSED });
         }
+        // Overtime is not logged on a fed job either (F-27), the same rule as Log work.
+        if (rec.overtimeHours !== null && rec.overtimeHours !== undefined && Number(rec.overtimeHours) !== 0)
+          issues.push({
+            level: 'error',
+            column: 'overtime_hours',
+            message: lineExtrasRefusal(['overtimeHours']),
+          });
       }
       taskRef(env, job, rec, issues);
       return {
@@ -1905,6 +1922,11 @@ async function planBatch(
     }
   }
 
+  // A new link is a write into its app (CR-4, F-127), and the save refuses it unless the app has
+  // full access. The check marks such a row bad here, so the preview names it and "Skip bad rows"
+  // leaves it out instead of the whole file being refused.
+  if (stream === 'jobs') await planLinkWrites(ctx, plans);
+
   // 5. Say which missing records would be added, on the rows that use them.
   const used = new Set<Ent>();
   for (const plan of plans) {
@@ -1937,6 +1959,43 @@ async function planBatch(
     layout,
     env,
   };
+}
+
+/** Job file columns that write a link: the column, its record field and the link it writes. */
+const JOB_LINK_COLUMNS: readonly (readonly [string, string, LinkTargetType])[] = [
+  ['wms_work_order', 'wmsWorkOrder', 'wms_work_order'],
+  ['crm_deal_id', 'crmDealId', 'crm_deal'],
+  ['project_key', 'projectKey', 'pm_project'],
+];
+
+/**
+ * Marks bad each job row that would write a link its app does not take now (`linkWriteRefusal`),
+ * the same rule the save applies: a new job writes every link it names, an updated job only the
+ * link columns that differ from the job.
+ */
+async function planLinkWrites(ctx: DomainContext, plans: RowPlan[]): Promise<void> {
+  const wanted = new Map<RowPlan, (typeof JOB_LINK_COLUMNS)[number][]>();
+  for (const plan of plans) {
+    if ((plan.action !== 'create' && plan.action !== 'update') || plan.planned === null) continue;
+    const rec = plan.planned.rec;
+    const changed = new Set(plan.changes.map((change) => change.column));
+    const writes = JOB_LINK_COLUMNS.filter(
+      ([column, field]) =>
+        typeof rec[field] === 'string' && (plan.action === 'create' || changed.has(column)),
+    );
+    if (writes.length > 0) wanted.set(plan, writes);
+  }
+  if (wanted.size === 0) return;
+  const used = new Set([...wanted.values()].flatMap((writes) => writes.map(([, , type]) => type)));
+  const refusals = new Map<LinkTargetType, string | null>();
+  for (const type of used) refusals.set(type, await linkWriteRefusal(ctx, [type]));
+  for (const [plan, writes] of wanted) {
+    const refused = writes.filter(([, , type]) => refusals.get(type));
+    if (refused.length === 0) continue;
+    plan.action = 'error';
+    for (const [column, , type] of refused)
+      plan.messages.push({ level: 'error', column, text: refusals.get(type) as string });
+  }
 }
 
 /** Line by line plans: all lines of a job and plan in the file replace the lines of that plan. */

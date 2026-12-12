@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:matrix": "vitest run --config vitest.matrix.config.mts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
@@ -90,6 +91,7 @@
   },
   "devDependencies": {
     "@kitstak/config": "workspace:*",
+    "@kitstak/config-matrix": "workspace:*",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^24.19.2",

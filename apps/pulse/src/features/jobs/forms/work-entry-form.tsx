@@ -11,7 +11,14 @@ import { useMemo, useRef, useState } from 'react';
 import { Check, Info, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react';
 import { Button, Field, IconButton, Input, IsoDatePicker, Select, toast } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
-import { applyField, crewQuestion, hoursEachFrom, parseTyped, tidy } from '@/features/log/log-math';
+import {
+  applyField,
+  crewQuestion,
+  extraCells,
+  hoursEachFrom,
+  parseTyped,
+  tidy,
+} from '@/features/log/log-math';
 import { formatHours, formatNumber, formatPace } from '@/lib/format';
 import { unitsPerHour } from '@/lib/profit/pace';
 import { shortDate } from '@/lib/profit/calendar';
@@ -90,9 +97,16 @@ export function WorkEntryForm({
   onOpenDay,
   onStale,
   unitsFrom = null,
+  extrasHidden = Boolean(unitsFrom),
 }: {
   /** Set on a job a KitStak program feeds: units come from builds, so the form takes hours and crew only. */
   readonly unitsFrom?: string | null;
+  /**
+   * Hide Scrapped and Overtime: a program in Projects feeds the job, so they mean nothing for its
+   * 3PL work (F-27). A value the day already holds still shows, so nothing saved goes out of sight.
+   * Defaults to on whenever `unitsFrom` is set.
+   */
+  readonly extrasHidden?: boolean;
   readonly jobId: string;
   readonly unit: string;
   /** The day being edited. Leave it out to add a new day. */
@@ -135,6 +149,19 @@ export function WorkEntryForm({
         }))
       : [blankLine(firstClass)],
   );
+  // Scrapped and Overtime on a fed job: shown only while the day holds or gets a value (F-27).
+  const savedOvertime = new Map((day?.rows ?? []).map((row) => [row.id, tidy(row.overtimeHours)]));
+  const scrapShown = extraCells(
+    extrasHidden,
+    { unitsScrap: scrap, unitsRework: '', overtime: '' },
+    { unitsScrap: tidy(day?.unitsScrap), unitsRework: '', overtime: '' },
+  ).scrap;
+  const overtimeShown = (line: LineState) =>
+    extraCells(
+      extrasHidden,
+      { unitsScrap: '', unitsRework: '', overtime: line.overtime },
+      { unitsScrap: '', unitsRework: '', overtime: (line.id && savedOvertime.get(line.id)) || '' },
+    ).overtime;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   /** A day the server said already has work, before the list on screen knew about it. */
@@ -295,7 +322,8 @@ export function WorkEntryForm({
         : {}),
       lines: planDayLines({
         unitsGood: unitsFrom ? '0.000' : fixed(good, 3),
-        unitsScrap: unitsFrom ? '0.000' : fixed(scrap, 3),
+        // A saved Scrapped value is kept on a fed job; the field is hidden only while it is 0.
+        unitsScrap: fixed(scrap, 3),
         unitsRework: day
           ? day.rows.reduce((total, row) => total + Number(row.unitsRework), 0).toFixed(3)
           : '0',
@@ -444,21 +472,22 @@ export function WorkEntryForm({
             />
           )}
         </Field>
-        <Field label="Scrapped">
-          {({ inputId }) => (
-            <Input
-              id={inputId}
-              value={unitsFrom ? '' : scrap}
-              placeholder={unitsFrom ? 'From builds' : undefined}
-              invalid={Boolean(errors.unitsScrap)}
-              disabled={Boolean(clash) || Boolean(unitsFrom)}
-              onChange={(event) => setScrap(event.target.value)}
-              inputMode="decimal"
-              containerClassName={TOUCH}
-              data-testid="work-scrap"
-            />
-          )}
-        </Field>
+        {scrapShown ? (
+          <Field label="Scrapped">
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                value={scrap}
+                invalid={Boolean(errors.unitsScrap)}
+                disabled={Boolean(clash)}
+                onChange={(event) => setScrap(event.target.value)}
+                inputMode="decimal"
+                containerClassName={TOUCH}
+                data-testid="work-scrap"
+              />
+            )}
+          </Field>
+        ) : null}
       </div>
 
       {unitsFrom ? (
@@ -564,7 +593,11 @@ export function WorkEntryForm({
                 {box('hoursEach', 'Hours each', 'hoursEach', 'hours-each')}
                 {box('hours', 'Labor hours', 'hours', 'hours')}
                 {box('setup', 'Setup hours', 'setupHours', 'setup')}
-                {box('overtime', 'Overtime', 'overtimeHours', 'overtime')}
+                {overtimeShown(line) ? (
+                  box('overtime', 'Overtime', 'overtimeHours', 'overtime')
+                ) : (
+                  <span aria-hidden className="hidden md:block" />
+                )}
                 {lines.length > 1 ? (
                   <IconButton
                     label={`Remove labor class, line ${index + 1}`}
