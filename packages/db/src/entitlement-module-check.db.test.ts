@@ -1,33 +1,19 @@
 /**
  * What a full migration run leaves on `core.entitlements.module` (AF-14): exactly one check, the
  * owner's `entitlements_module_known`, with the list of `ENTITLEMENT_MODULES`. Runs against
- * DATABASE_URL after `deploy/ci/db-setup.sh` (every runner, in the documented order); skipped when
- * the database does not answer.
+ * DATABASE_URL after `deploy/ci/db-setup.sh` (every runner, in the documented order). Skips with a
+ * warning locally when the database does not answer, and fails in CI (`CI=true`).
  */
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
+import { databaseReady, TEST_DATABASE_URL } from './programs/test-support';
 import { ENTITLEMENT_MODULES } from './schema/core/billing';
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak',
-  max: 1,
-  connectionTimeoutMillis: 1_500,
-});
+const ready = await databaseReady(['core.entitlements']);
 
-async function ready(): Promise<boolean> {
-  try {
-    const { rows } = await pool.query<{ ok: boolean }>(
-      "select to_regclass('core.entitlements') is not null as ok",
-    );
-    return rows[0]?.ok === true;
-  } catch {
-    return false;
-  }
-}
+describe.skipIf(!ready)('core.entitlements module check (database)', () => {
+  const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
 
-const available = await ready();
-
-describe.skipIf(!available)('core.entitlements module check (database)', () => {
   afterAll(async () => {
     await pool.end();
   });
