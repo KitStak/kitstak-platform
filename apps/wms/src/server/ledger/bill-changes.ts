@@ -28,12 +28,14 @@ import {
 import {
   getEntitlements,
   getModuleAccess,
-  hasModule,
+  siblingLevel,
   type EntitlementsDb,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { entitlementsAllowAll, siblingAccessForOrg } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 
 export type BillChange =
@@ -47,18 +49,29 @@ export interface BillChangeNote {
 
 export const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
 
+/** Ledger for one use (CR-4, F-127): the organization, the level and whether Ledger is view only. */
+export interface LedgerReach {
+  readonly orgId: string;
+  /** `full`, `read_only` (shown read only) or `off`. */
+  readonly level: SiblingLevel;
+  /** Ledger is view only: a write is refused with that reason, not as "not set up". */
+  readonly viewOnly: boolean;
+}
+
 /**
- * The organization when Ledger is installed and in its plan (the `ledger` entitlement), else null.
- * Never throws. The reads run in a savepoint: a failed read inside the caller's transaction rolls
- * back only the savepoint, never the caller's work.
+ * The organization and Ledger's level for `use` when Ledger is installed, else null (CR-4, F-127).
+ * `read` (the bill's Ledger line) shows a view only Ledger read only; `write` (Send to Ledger) needs
+ * full access; a locked Ledger, or a failed read, is `off` for both. Never throws. The reads run in
+ * a savepoint: a failed read inside the caller's transaction rolls back only the savepoint, never
+ * the caller's work.
  */
-export async function ledgerOrg(db: AppDb): Promise<string | null> {
+export async function ledgerLevel(db: AppDb, use: SiblingUse): Promise<LedgerReach | null> {
   try {
     return await db.transaction(async (sp) => {
       if (!(await ledgerAvailability(bridgeDb(sp))).available) return null;
       const orgId = await warehouseOrgId(sp);
-      if (entitlementsAllowAll()) return orgId;
-      return (await hasModule(sp as unknown as EntitlementsDb, orgId, 'ledger')) ? orgId : null;
+      const access = await siblingAccessForOrg(sp, orgId, 'ledger');
+      return { orgId, level: siblingLevel(access, use), viewOnly: access === 'read_only' };
     });
   } catch {
     return null;

@@ -121,6 +121,7 @@ describe('Send to Ledger on a WMS bill', () => {
     expect(status.status).toBe(200);
     expect(status.data).toEqual({
       available: false,
+      readOnly: false,
       invoice: null,
       ledgerUrl: 'http://ledger.localhost:3700/',
     });
@@ -198,6 +199,7 @@ describe('Send to Ledger on a WMS bill', () => {
     const after = await call(route.GET, req('GET', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(after.data).toMatchObject({
       available: true,
+      readOnly: false,
       invoice: { number: 'INV-1050', url: 'http://ledger.localhost:3700/invoices/INV-1050' },
     });
     expect(bridge.getInvoiceForSource.mock.calls.at(-1)![2]).toEqual({ type: 'wms_bill', id: bill.id });
