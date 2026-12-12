@@ -271,8 +271,8 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   did not implement it and reads the code and evidence, not the implementer's summary. The implementing agent never
   approves its own work. Changes to security (auth, sessions, tokens, permissions, tenancy, secrets) and to money
   (billing, entitlements, invoices, payments, tax) also need a person's approval before they merge or deploy.
-- **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. A security or financial
-  PR is not merged on an agent's review alone.
+- **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. Until the amendment below,
+  a security or financial PR was not merged on an agent's review alone.
 - **Amended 2026-12-12 (owner):** a person's approval is no longer needed to merge a pull request, security and money
   changes included. A PR merges when CI is green, the Claude review's findings are answered or fixed, and an
   independent reviewing agent (started fresh, not the implementer) has reviewed the code and evidence and found

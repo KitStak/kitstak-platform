@@ -25,7 +25,7 @@ exact state and the next step here before it ends, so the next session can resum
   rollback rehearsal and targeted environment changes, with final approval before production activation (OA-21); the
   business behavior of #236 and #241 is approved; live billing waits for the owner's launch authorization; the OR
   batch review is deferred. Recorded in `OWNER_REVIEW.md`, ADR-026 and B-02. ADR-019 amended: an independent
-  reviewing agent, green CI and an answered Claude review are enough to merge any PR; the owner reviews in batches and
+  reviewing agent, green CI and every Claude and Codex finding answered or fixed are enough to merge any PR; the owner reviews in batches and
   approves production actions only. The `main` ruleset still asks a person to approve; the owner then let sessions merge such PRs with the
   administrator bypass (OA-22).
 - **Owner decision of 2026-12-12:** ADR-024 accepted for the repository work (shared logger, health routes) on
