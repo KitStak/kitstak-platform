@@ -65,10 +65,11 @@ export const settings = pulseSchema.table('settings', {
   crewAutoJobHours: boolean('crew_auto_job_hours').notNull().default(false),
   /** When `crewAutoJobHours` was last turned on: only Crew weeks approved after it make new lines (0022). */
   crewAutoJobHoursSince: tstz('crew_auto_job_hours_since'),
-  /** Who made repeating company costs at the last run: 'pulse' or 'ledger' (migration 0023, F-130). Null before the first. */
-  repeatsMadeBy: text('repeats_made_by'),
-  /** The day Pulse made repeating costs again after Ledger made them: no run dated before it (0023). */
-  repeatsPulseSince: date('repeats_pulse_since'),
+  // Not mirrored here on purpose: `repeats_made_by` and `repeats_pulse_since` (migration 0023, F-130).
+  // Every select, insert and returning of this table names each column listed here, so a column the
+  // database does not have yet would break every Pulse page until 0023 runs. They are read and written
+  // with plain SQL in `server/domain/overhead.ts` (`readHandover`, `recordHandover`), which works the
+  // same way as before the hand over when the columns are missing.
   recalcStartedAt: tstz('recalc_started_at'),
   /** When the alert rules were last checked (migration 0021). Pages check again when numbers changed after it. */
   alertsCheckedAt: tstz('alerts_checked_at'),

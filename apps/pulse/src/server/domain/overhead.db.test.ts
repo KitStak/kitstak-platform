@@ -399,9 +399,10 @@ describe.skipIf(!ready)('repeating company costs (database)', () => {
       fake.ledger = false;
     }
     // The tick runs the same step. Ledger made the months while it was connected, so Pulse makes
-    // only the runs from today on (F-130), never the past months Ledger covered.
+    // none of the months before this one (F-130), and this month (the takeover month) only because
+    // no Ledger cost of the same category counts in it.
     const tick = await domain.tickOrg(org.orgId);
     expect(tick?.repeatingCosts).toMatchObject({ refused: 0, ledgerConnected: false });
-    expect((await refsOf(other.id)).map((row) => row.date)).toEqual(today === month(0) ? [month(0)] : []);
+    expect((await refsOf(other.id)).map((row) => row.date)).toEqual([month(0)]);
   }, 120_000);
 });

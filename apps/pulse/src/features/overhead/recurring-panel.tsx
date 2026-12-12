@@ -23,6 +23,7 @@ import {
 } from '@/components/ui';
 import { centsText, readMoney } from '@/features/costs/ledger-kit';
 import { COMPANY_COST_CATEGORIES } from '@/lib/constants';
+import { takeoverMonth } from '@/lib/overhead';
 import { shortDate } from '@/lib/profit/calendar';
 import type { CompanyCostCategoryKey, OverheadDTO, RecurringCostDTO } from '@/lib/types';
 import { saveRecurringCostAction, setRecurringCostActiveAction } from '@/server/actions/overhead';
@@ -270,6 +271,7 @@ export function RecurringPanel({
           start={draft}
           sites={sites}
           today={data.today}
+          pulseSince={data.repeatsPulseSince}
           onClose={() => setDraft(null)}
           onSaved={async (saved, wasNew) => {
             setDraft(null);
@@ -293,12 +295,15 @@ function RecurringDialog({
   start,
   sites,
   today,
+  pulseSince,
   onClose,
   onSaved,
 }: {
   readonly start: Draft;
   readonly sites: readonly Site[];
   readonly today: string;
+  /** The day Pulse took the repeating costs back from KitStak Ledger (F-130), or null. */
+  readonly pulseSince: string | null;
   readonly onClose: () => void;
   readonly onSaved: (saved: RecurringCostDTO, wasNew: boolean) => Promise<void>;
 }) {
@@ -306,6 +311,7 @@ function RecurringDialog({
   const [error, setError] = useState<{ field: FieldName; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const editing = start.id !== null;
+  const takeover = takeoverMonth(pulseSince);
   const errorFor = (field: FieldName) => (error?.field === field ? error.message : null);
   const update = (patch: Partial<Draft>) => {
     setDraft({ ...draft, ...patch });
@@ -473,8 +479,9 @@ function RecurringDialog({
             </Field>
             {draft.startsOn && draft.startsOn < today && !editing ? (
               <p className="rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary">
-                The first day is in the past, so Pulse also adds the months since then, up to 12 at a time.
-                Closed months are skipped.
+                {takeover && draft.startsOn < takeover
+                  ? `The first day is before ${monthLabel(takeover)}, when Pulse took the repeating costs back from KitStak Ledger. Pulse adds the months from ${monthLabel(takeover)} on, up to 12 at a time, and leaves ${monthLabel(takeover)} out if Ledger already counted this kind of cost there. Closed months are skipped.`
+                  : 'The first day is in the past, so Pulse also adds the months since then, up to 12 at a time. Closed months are skipped.'}
               </p>
             ) : null}
             {error?.field === 'form' ? (

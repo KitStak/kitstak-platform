@@ -1,13 +1,15 @@
 -- F-130 audit: months where a repeating company cost counts twice in Pulse, once from Pulse's own
--- repeating cost and once from a KitStak Ledger bill, and Ledger recurring drafts still waiting for a
--- month Pulse already counted.
+-- repeating cost and once from a KitStak Ledger bill, and Ledger recurring bills for a month Pulse
+-- already counted that have not reached Pulse yet (drafts, and approved bills not synced yet).
 --
 -- READ ONLY. Changes nothing: it runs in a read only transaction and ends with ROLLBACK. A person
 -- reads the notices and decides each month by hand:
 --   - the Ledger bill is the real one (it is in the books): delete Pulse's repeating cost row for that
 --     month in Pulse, Overhead (the month's company costs), so the month counts once;
 --   - a Ledger draft listed in part 2 that Pulse's row already covers: open it in Ledger, Bills, and
---     either delete the draft or approve it and delete Pulse's row. Its page says the same since F-130.
+--     either delete the draft or approve it and delete Pulse's row. Its page says the same since F-130;
+--   - an approved, scheduled or paid bill listed in part 2 will count in Pulse at the next Ledger sync:
+--     delete Pulse's repeating cost row for that month, or void the bill if it should not be there.
 -- A row in a month closed in Pulse cannot be deleted there: reopen the month first, or leave it and
 -- note it in the month's close.
 --
@@ -22,9 +24,11 @@
 --   (`pulse.cost_entries`, source `ledger`) both count. It prints both amounts and the Ledger refs.
 --   A pair is a prompt to look, not proof: a Ledger bill in the same category can be a different
 --   cost (a second site's rent).
--- Part 2: for each Ledger recurring draft (`ledger.bills`, source `recurring`, status `draft`) with a
---   line on a company category account, a line when Pulse's own repeating cost counted that category
---   in the draft's month.
+-- Part 2: for each Ledger recurring bill (`ledger.bills`, source `recurring`) with a line on a company
+--   category account, a line when Pulse's own repeating cost counted that category in the bill's month
+--   and the bill is either a draft, or approved, scheduled or paid with a line Pulse has not synced yet
+--   (no live `source = 'ledger'` row with `source_ref = ledger:line:<id>`): the next Ledger sync brings
+--   that line in and the month counts twice. Run Part 2 again after a Ledger sync if in doubt.
 -- Each line names the org slug, the month, the category and the amounts in dollars.
 --
 -- No identifier is built from data: every table name is fixed in this file. Idempotent: run it as
@@ -83,34 +87,40 @@ begin
     return;
   end if;
 
-  raise notice 'Part 2: Ledger recurring drafts for a month Pulse already counted';
+  raise notice 'Part 2: Ledger recurring bills, drafts or not yet synced, for a month Pulse already counted';
   for r in
-    select org.slug, b.number, b.bill_date, a.pulse_cost_category as category, sum(bl.amount_cents) as bill_cents,
+    select org.slug, b.number, b.bill_date, b.status, a.pulse_cost_category as category, sum(bl.amount_cents) as bill_cents,
            (select sum(c.amount_cents) from pulse.cost_entries c
              where c.org_id = b.org_id and c.source = 'system' and c.source_ref like 'repeat:%' and c.deleted_at is null
-               and c.category = a.pulse_cost_category
+               and c.scope = 'company' and c.category = a.pulse_cost_category
                and c.cost_date >= date_trunc('month', b.bill_date)::date
                and c.cost_date < (date_trunc('month', b.bill_date) + interval '1 month')::date) as pulse_cents
       from ledger.bills b
       join ledger.bill_lines bl on bl.org_id = b.org_id and bl.bill_id = b.id
       join ledger.accounts a on a.org_id = bl.org_id and a.id = bl.account_id
       join core.organization org on org.id = b.org_id
-     where b.source = 'recurring' and b.status = 'draft' and b.kind = 'bill' and b.deleted_at is null and not b.is_sample
+     where b.source = 'recurring' and b.kind = 'bill' and b.deleted_at is null and not b.is_sample
        and a.pulse_cost_category in ('rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other')
-     group by org.slug, b.org_id, b.number, b.bill_date, a.pulse_cost_category
+       and (b.status = 'draft'
+            or (b.status in ('approved', 'scheduled', 'paid')
+                and not exists (select 1 from pulse.cost_entries s
+                                 where s.org_id = bl.org_id and s.source = 'ledger' and s.deleted_at is null
+                                   and s.source_ref = 'ledger:line:' || bl.id::text)))
+     group by org.slug, b.org_id, b.number, b.bill_date, b.status, a.pulse_cost_category
     having (select count(*) from pulse.cost_entries c
              where c.org_id = b.org_id and c.source = 'system' and c.source_ref like 'repeat:%' and c.deleted_at is null
-               and c.category = a.pulse_cost_category
+               and c.scope = 'company' and c.category = a.pulse_cost_category
                and c.cost_date >= date_trunc('month', b.bill_date)::date
                and c.cost_date < (date_trunc('month', b.bill_date) + interval '1 month')::date) > 0
      order by org.slug, b.bill_date, b.number
   loop
     drafts := drafts + 1;
-    raise notice 'org % | draft % dated % | % | Ledger $% | Pulse repeating cost $%',
-      r.slug, coalesce(r.number, '(no number)'), r.bill_date, r.category,
+    raise notice 'org % | bill % (%) dated % | % | Ledger $% | Pulse repeating cost $%',
+      r.slug, coalesce(r.number, '(no number)'),
+      case when r.status = 'draft' then 'draft' else r.status || ', not synced to Pulse yet' end, r.bill_date, r.category,
       to_char(r.bill_cents / 100.0, 'FM999999999990.00'), to_char(r.pulse_cents / 100.0, 'FM999999999990.00');
   end loop;
-  raise notice 'Part 2: % draft line(s) for a month Pulse already counted', drafts;
+  raise notice 'Part 2: % bill line(s) for a month Pulse already counted', drafts;
 end $$;
 
 rollback;

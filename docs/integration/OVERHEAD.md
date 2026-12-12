@@ -67,10 +67,15 @@ to change overhead per hour (links to Labor, Rates).
   tick. Pause logs `repeating_cost.paused`, start again logs `repeating_cost.resumed`.
 - Who makes them (F-130, migration `0023_repeats_handover.sql`): every run records on `pulse.settings` whether Ledger made them
   (`repeats_made_by`, written only when it changes, with or without a repeating cost). When a run first finds Ledger not making them
-  after it did (Ledger view only or locked), `repeats_pulse_since` becomes that day and Pulse makes no run dated before it, so a month
-  Ledger's recurring bills covered is never made twice, and a repeating cost whose first month is earlier starts at that day. Back at
-  full access Pulse stops again and keeps the months it made; the day stays until the next time Ledger stops. A workspace where
-  Ledger never made them has no day, and Pulse makes every month from the first, as before.
+  after it did (Ledger view only or locked), `repeats_pulse_since` becomes that day. Pulse makes no month before the one that day
+  falls in (the takeover month), so a month Ledger's recurring bills covered is never made twice. In the takeover month it makes a
+  repeating cost's run only when no live Ledger cost (`source = 'ledger'`, company scope) of the same category counts in that month:
+  whether Ledger covered it depends on Ledger's run day, not Pulse's, so the month is decided by what counts in it. The limit: any
+  other Ledger bill of that category in the takeover month holds the run back too, and the check never reaches past that one month.
+  Months after it are made as usual. Back at full access Pulse stops again and keeps the months it made; the day stays until the
+  next time Ledger stops. A workspace where Ledger never made them has no day, and Pulse makes every month from the first, as before.
+  Pulse reads the two columns as JSON of the settings row, not through the Drizzle table, so before 0023 runs every page and the
+  tick work as before the hand over (no day, nothing written): the migration can run before or after the deploy.
 - `getOverhead(ctx, { months })` (scoped) returns per month and category cost and source counts, absorbed overhead, indirect hours and cost,
   the duplicates, and whether Ledger is connected. `GET /api/v1/overhead`. Months are newest first. A month's covered or not numbers follow the
   whole month rule of `getCompanyBridge` (with no company costs the gap is null).

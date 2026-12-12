@@ -9,6 +9,8 @@ import {
   overheadMonths,
   pulseSchedule,
   pulseSinceOn,
+  takeoverMonth,
+  takeoverSkips,
   repeatRef,
   repeatRefMonth,
   runDateFor,
@@ -174,14 +176,37 @@ describe('the hand over between Pulse and Ledger (F-130)', () => {
     expect(nextHandover(never, true, '2026-09-10')).toEqual({ madeBy: 'ledger', pulseSince: null });
   });
 
-  it('starts the schedule no earlier than the hand over day', () => {
+  it('starts the schedule no earlier than the takeover month', () => {
     const schedule = { startsOn: '2026-06-01', endsOn: null, dayOfMonth: 1 };
     expect(pulseSchedule(schedule, null)).toBe(schedule);
     expect(pulseSchedule(schedule, '2026-05-20')).toBe(schedule);
-    expect(pulseSchedule(schedule, '2026-09-10')).toEqual({ ...schedule, startsOn: '2026-09-10' });
-    // September 1 was Ledger's run; October 1 is the first Pulse makes.
+    expect(pulseSchedule(schedule, '2026-09-10')).toEqual({ ...schedule, startsOn: '2026-09-01' });
+    // A first day later in the takeover month is kept.
+    const late = { ...schedule, startsOn: '2026-09-20', dayOfMonth: 28 };
+    expect(pulseSchedule(late, '2026-09-10')).toBe(late);
+    // No month before the takeover month; the takeover month is in, unless Ledger counted it.
     const due = dueRuns(pulseSchedule(schedule, '2026-09-10'), '2026-12-12', none, none);
-    expect(due.runs.map((run) => run.runDate)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+    expect(due.runs.map((run) => run.runDate)).toEqual([
+      '2026-09-01',
+      '2026-10-01',
+      '2026-11-01',
+      '2026-12-01',
+    ]);
+  });
+
+  it('leaves out the takeover month only when Ledger counted the same category there', () => {
+    const schedule = pulseSchedule({ startsOn: '2026-06-01', endsOn: null, dayOfMonth: 28 }, '2026-09-10');
+    const rent = new Set(['rent']);
+    const skips = takeoverSkips(none, '2026-09-10', 'rent', rent);
+    expect([...skips]).toEqual(['2026-09-01']);
+    expect(dueRuns(schedule, '2026-12-12', skips, none).runs.map((run) => run.month)).toEqual([
+      '2026-10-01',
+      '2026-11-01',
+    ]);
+    expect(takeoverSkips(none, '2026-09-10', 'utilities', rent)).toBe(none);
+    expect(takeoverSkips(none, null, 'rent', rent)).toBe(none);
+    expect(takeoverMonth('2026-09-10')).toBe('2026-09-01');
+    expect(takeoverMonth(null)).toBeNull();
   });
 
   it('counts the page from today while the last run still found Ledger making them', () => {

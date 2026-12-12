@@ -19,6 +19,21 @@ import { todayInZone, type DomainContext } from './_shared';
 
 // A passing error in Ledger's access check (the review of #287): `failLedgerCheck.times` calls throw.
 const failLedgerCheck = vi.hoisted(() => ({ times: 0 }));
+// A passing error in Ledger's table check: `ledgerAvailability` never throws, it answers `reason: 'error'`.
+const failLedgerTable = vi.hoisted(() => ({ times: 0 }));
+vi.mock('@kitstak/ledger-bridge', async (original) => {
+  const actual = await original<typeof import('@kitstak/ledger-bridge')>();
+  return {
+    ...actual,
+    ledgerAvailability: (async (...args: Parameters<typeof actual.ledgerAvailability>) => {
+      if (failLedgerTable.times > 0) {
+        failLedgerTable.times -= 1;
+        return { available: false, reason: 'error' };
+      }
+      return actual.ledgerAvailability(...args);
+    }) as typeof actual.ledgerAvailability,
+  };
+});
 vi.mock('@/server/entitlements', async (original) => {
   const actual = await original<typeof import('@/server/entitlements')>();
   return {
@@ -297,6 +312,7 @@ describe.skipIf(!ready)('F-130: a passing error in the Ledger check records noth
   afterAll(async () => {
     vi.unstubAllEnvs();
     failLedgerCheck.times = 0;
+    failLedgerTable.times = 0;
     if (org) {
       clearEntitlementsCache(org.orgId);
       await org.destroy();
@@ -322,6 +338,19 @@ describe.skipIf(!ready)('F-130: a passing error in the Ledger check records noth
     expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
     expect(await rowsByMonth(org, 'rent')).toEqual({});
 
+    // The table check failing reads the same way: not known, so nothing is recorded or made.
+    failLedgerTable.times = 1;
+    expect(await domain.runDueRecurringCosts(owner, day(1, '12'))).toEqual({
+      made: 0,
+      skippedClosed: 0,
+      refused: 0,
+      ledgerConnected: false,
+      ledgerUnknown: true,
+    });
+    expect(failLedgerTable.times).toBe(0);
+    expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
+    expect(await rowsByMonth(org, 'rent')).toEqual({});
+
     // The next healthy tick at full access: still Ledger's, nothing made.
     expect(await domain.runDueRecurringCosts(owner, day(1, '15'))).toMatchObject({
       made: 0,
@@ -338,6 +367,80 @@ describe.skipIf(!ready)('F-130: a passing error in the Ledger check records noth
       refused: 0,
     });
     expect(await handover(org)).toEqual({ madeBy: 'pulse', since: today });
-    expect(Object.keys(await rowsByMonth(org, 'rent'))).toEqual(today.endsWith('-01') ? [month(0)] : []);
+    // This month is the takeover month, and no Ledger rent counts in it, so Pulse makes it.
+    expect(Object.keys(await rowsByMonth(org, 'rent'))).toEqual([month(0)]);
+  });
+});
+
+describe.skipIf(!ready)('F-130: the takeover month is decided by what counts in it (database)', () => {
+  let org: TestOrg;
+  let owner: DomainContext;
+
+  beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    ({ org, owner } = await orgWithLedger('pulse-f130-takeover'));
+  }, 120_000);
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    if (org) {
+      clearEntitlementsCache(org.orgId);
+      await org.destroy();
+    }
+  }, 60_000);
+
+  it('counts the takeover month once, whichever run day comes first', async () => {
+    // Ledger at full access makes the months: rent on the 1st, utilities on the 15th.
+    expect(await domain.runDueRecurringCosts(owner, day(2, '05'))).toMatchObject({ made: 0 });
+    expect(await handover(org)).toEqual({ madeBy: 'ledger', since: null });
+    for (const back of [4, 3, 2]) await ledgerCost(owner, day(back, '01'), 'rent', 150000);
+    for (const back of [4, 3]) await ledgerCost(owner, day(back, '15'), 'utilities', 4000);
+    // View only from the 10th, 2 months back: Ledger made that month's rent (the 1st) but not its utilities (the 15th).
+    await setLedger(org, 'view_only');
+    expect(await domain.runDueRecurringCosts(owner, day(2, '10'))).toMatchObject({ made: 0 });
+    expect(await handover(org)).toEqual({ madeBy: 'pulse', since: day(2, '10') });
+    // Pulse's own: rent on the 28th, utilities on the 1st, both from before Ledger stopped.
+    await domain.saveRecurringCost(owner, {
+      category: 'rent',
+      amountCents: 150000,
+      dayOfMonth: 28,
+      startsOn: month(4),
+    });
+    await domain.saveRecurringCost(owner, {
+      category: 'utilities',
+      amountCents: 4000,
+      dayOfMonth: 1,
+      startsOn: month(4),
+    });
+
+    await domain.runDueRecurringCosts(owner, today);
+    expect(await domain.runDueRecurringCosts(owner, today)).toMatchObject({ made: 0, refused: 0 });
+    const rentThisMonth = day(0, '28') <= today;
+    // Rent: Ledger counted the takeover month (its run on the 1st), so Pulse's run on the 28th is left out.
+    expect(await rowsByMonth(org, 'rent')).toEqual({
+      [month(4)]: ['ledger'],
+      [month(3)]: ['ledger'],
+      [month(2)]: ['ledger'],
+      [month(1)]: ['system'],
+      ...(rentThisMonth ? { [month(0)]: ['system'] } : {}),
+    });
+    // Utilities: Ledger's run on the 15th never came, so Pulse makes the takeover month (dated the 1st).
+    expect(await rowsByMonth(org, 'utilities')).toEqual({
+      [month(4)]: ['ledger'],
+      [month(3)]: ['ledger'],
+      [month(2)]: ['system'],
+      [month(1)]: ['system'],
+      [month(0)]: ['system'],
+    });
+    const view = await domain.getOverhead(owner, { today });
+    expect(view.repeatsPulseSince).toBe(day(2, '10'));
+    for (const back of [4, 3, 2, 1]) {
+      const one = view.months.find((row) => row.month === month(back))!;
+      expect(one.cells.rent).toEqual({ cents: 150000, rows: 1 });
+      expect(one.cells.utilities).toEqual({ cents: 4000, rows: 1 });
+    }
+    expect(view.duplicates.filter((row) => row.category === 'rent' || row.category === 'utilities')).toEqual(
+      [],
+    );
   });
 });

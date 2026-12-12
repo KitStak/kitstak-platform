@@ -115,9 +115,11 @@ export interface RepeatHandover {
   /** Who made them at the last run. Null before the first run that looked. */
   readonly madeBy: RepeatsMadeBy | null;
   /**
-   * The first day Pulse made them again after Ledger made them. Pulse makes no run dated before it,
-   * so a month Ledger's recurring bill covered is never made by Pulse too. Null when Ledger never
-   * made them: then Pulse makes every month from each repeating cost's first month.
+   * The first day Pulse made them again after Ledger made them. Pulse makes no month before the one
+   * this day falls in (the takeover month), so a month Ledger's recurring bill covered is never made
+   * by Pulse too; in the takeover month itself Pulse makes its run only when no Ledger cost of the
+   * same category counts there (`takeoverSkips`). Null when Ledger never made them: then Pulse makes
+   * every month from each repeating cost's first month.
    */
   readonly pulseSince: string | null;
 }
@@ -140,13 +142,37 @@ export function nextHandover(
   return { madeBy: 'pulse', pulseSince: current.pulseSince };
 }
 
+/** The month the hand over day falls in (`YYYY-MM-01`), or null with no hand over day. */
+export function takeoverMonth(pulseSince: string | null): string | null {
+  return pulseSince ? startOfMonth(pulseSince) : null;
+}
+
 /**
- * The schedule Pulse runs: the repeating cost's own, starting no earlier than the day Pulse took the
- * repeating costs back from Ledger. A first month inside the time Ledger made them starts at that day.
+ * The schedule Pulse runs: the repeating cost's own, starting no earlier than the first day of the
+ * takeover month. Whether Ledger covered that month depends on Ledger's own run day, not Pulse's, so
+ * the month is decided by what counts in it (`takeoverSkips`), not by comparing run days.
  */
 export function pulseSchedule(schedule: RepeatSchedule, pulseSince: string | null): RepeatSchedule {
-  if (!pulseSince || pulseSince <= schedule.startsOn) return schedule;
-  return { ...schedule, startsOn: pulseSince };
+  const from = takeoverMonth(pulseSince);
+  if (!from || from <= schedule.startsOn) return schedule;
+  return { ...schedule, startsOn: from };
+}
+
+/**
+ * The months a repeating cost of `category` must not make: the ones already made, plus the takeover
+ * month when a live Ledger cost of the same category counts in it (`ledgerCategories`, read from that
+ * month only). Kept to that one month so a different bill in the same category cannot hold back any
+ * other month.
+ */
+export function takeoverSkips(
+  made: ReadonlySet<string>,
+  pulseSince: string | null,
+  category: string,
+  ledgerCategories: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const month = takeoverMonth(pulseSince);
+  if (!month || !ledgerCategories.has(category) || made.has(month)) return made;
+  return new Set([...made, month]);
 }
 
 /**

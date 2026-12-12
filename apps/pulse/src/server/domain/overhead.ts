@@ -26,6 +26,8 @@ import {
   overheadMonths,
   pulseSchedule,
   pulseSinceOn,
+  takeoverMonth,
+  takeoverSkips,
   repeatRef,
   repeatRefMonth,
   OVERHEAD_FULL_MONTHS,
@@ -220,13 +222,46 @@ const toHandover = (row: HandoverRow | undefined): RepeatHandover => ({
   pulseSince: row?.pulse_since ?? null,
 });
 
-/** Who made the workspace's repeating costs at the last run, and since when Pulse makes them (F-130). */
-async function readHandover(executor: Executor, orgId: string): Promise<RepeatHandover> {
-  const [row] = await rows<HandoverRow>(
+/**
+ * Who made the workspace's repeating costs at the last run, and since when Pulse makes them (F-130).
+ * Null when the columns are not there yet (Pulse deployed before migration 0023 ran): then Pulse
+ * works as before the hand over existed, and nothing is written. The row is read as JSON, so a
+ * missing column reads as absent instead of failing with undefined_column (42703), which would also
+ * abort any transaction the read runs in.
+ */
+async function readHandover(executor: Executor, orgId: string): Promise<RepeatHandover | null> {
+  const [row] = await rows<HandoverRow & { present: boolean }>(
     executor,
-    sql`SELECT repeats_made_by AS made_by, repeats_pulse_since::text AS pulse_since FROM pulse.settings WHERE org_id = ${orgId}`,
+    sql`SELECT to_jsonb(s) ->> 'repeats_made_by' AS made_by, to_jsonb(s) ->> 'repeats_pulse_since' AS pulse_since,
+               to_jsonb(s) ? 'repeats_pulse_since' AS present
+          FROM pulse.settings s WHERE s.org_id = ${orgId}`,
   );
+  if (row && !row.present) return null;
   return toHandover(row);
+}
+
+/** The day the page and the tick count Pulse's runs from; null with no hand over (or before 0023). */
+const sinceOn = (handover: RepeatHandover | null, today: string): string | null =>
+  handover ? pulseSinceOn(handover, today) : null;
+
+/**
+ * The company cost categories a live Ledger cost counts in, in the takeover month only (F-130): the
+ * month the hand over day falls in. Empty with no hand over day.
+ */
+async function ledgerCategoriesIn(
+  executor: Executor,
+  orgId: string,
+  pulseSince: string | null,
+): Promise<ReadonlySet<string>> {
+  const month = takeoverMonth(pulseSince);
+  if (!month) return new Set();
+  const found = await rows<{ category: string }>(
+    executor,
+    sql`SELECT DISTINCT category FROM pulse.cost_entries
+         WHERE org_id = ${orgId} AND source = 'ledger' AND scope = 'company' AND deleted_at IS NULL
+           AND cost_date >= ${month}::date AND cost_date < (${month}::date + interval '1 month')`,
+  );
+  return new Set(found.map((row) => row.category));
 }
 
 /**
@@ -234,9 +269,14 @@ async function readHandover(executor: Executor, orgId: string): Promise<RepeatHa
  * when the maker changes, and only once when two runs race (the update holds only while the maker
  * is still the one read), so the day Pulse took them back is set once and never moves on a rerun.
  */
-async function recordHandover(orgId: string, ledgerMakes: boolean, today: string): Promise<RepeatHandover> {
+async function recordHandover(
+  orgId: string,
+  ledgerMakes: boolean,
+  today: string,
+): Promise<RepeatHandover | null> {
   await loadSettings(orgId); // the settings row the hand over lives on (made on first use)
   const current = await readHandover(db, orgId);
+  if (!current) return null; // before migration 0023: nothing to record, Pulse works as before
   const next = nextHandover(current, ledgerMakes, today);
   if (!next) return current;
   const [saved] = await rows<HandoverRow>(
@@ -255,6 +295,7 @@ function toRecurringDTO(
   made: ReadonlySet<string>,
   closed: ReadonlySet<string>,
   pulseSince: string | null,
+  ledgerCategories: ReadonlySet<string>,
 ): RecurringCostDTO {
   const last = [...made].sort().at(-1) ?? null;
   return {
@@ -277,7 +318,7 @@ function toRecurringDTO(
             pulseSince,
           ),
           today,
-          made,
+          takeoverSkips(made, pulseSince, row.category, ledgerCategories),
           closed,
         )
       : null,
@@ -305,9 +346,20 @@ export const listRecurringCosts = scoped(async function listRecurringCosts(
     .orderBy(asc(recurringCosts.category), asc(recurringCosts.createdAt));
   const made = await madeMonths(db, ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);
-  const since = pulseSinceOn(await readHandover(db, ctx.orgId), today);
+  const since = sinceOn(await readHandover(db, ctx.orgId), today);
+  const ledgerCategories = await ledgerCategoriesIn(db, ctx.orgId, since);
   return found
-    .map((row) => toRecurringDTO(row, access.seesMoney, today, made.get(row.id) ?? new Set(), closed, since))
+    .map((row) =>
+      toRecurringDTO(
+        row,
+        access.seesMoney,
+        today,
+        made.get(row.id) ?? new Set(),
+        closed,
+        since,
+        ledgerCategories,
+      ),
+    )
     .sort(
       (a, b) =>
         Number(b.active) - Number(a.active) ||
@@ -521,6 +573,7 @@ export const getOverhead = scoped(async function getOverhead(
     },
     duplicates,
     ledgerConnected,
+    repeatsPulseSince: sinceOn(await readHandover(db, ctx.orgId), today),
     recurring,
     moneyHidden: !money,
   };
@@ -595,13 +648,15 @@ async function toDTOAfterWrite(
 ): Promise<RecurringCostDTO> {
   const made = (await madeMonths(executor, ctx.orgId)).get(row.id) ?? new Set<string>();
   const today = await orgToday(ctx.orgId);
+  const since = sinceOn(await readHandover(executor, ctx.orgId), today);
   return toRecurringDTO(
     row,
     seesMoney,
     today,
     made,
     await closedMonths(executor, ctx.orgId),
-    pulseSinceOn(await readHandover(executor, ctx.orgId), today),
+    since,
+    await ledgerCategoriesIn(executor, ctx.orgId, since),
   );
 }
 
@@ -719,8 +774,10 @@ export interface RecurringRunTally {
  * `today`, at most 12 months per repeating cost per run. Does nothing at all while Ledger is connected.
  *
  * Every run first records who makes the repeating costs (F-130), with or without a repeating cost,
- * so one added later is held to it too. After Ledger made them, Pulse makes only the runs dated on
- * or after the day it took them back: a month Ledger's recurring bills covered is never made twice.
+ * so one added later is held to it too. After Ledger made them, Pulse makes no month before the one
+ * it took them back in (the takeover month), and makes the takeover month's run only when no live
+ * Ledger cost of the same category counts in that month: whether Ledger covered it depends on
+ * Ledger's own run day, so the month is decided by what counts in it. Months after are made as usual.
  * When Ledger's access cannot be checked (an error), it records nothing and makes nothing this tick.
  */
 export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(
@@ -738,16 +795,18 @@ export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(
   const handover = await recordHandover(ctx.orgId, ledgerMakes, day);
   if (templates.length === 0) return tally;
   if (ledgerMakes) return { ...tally, ledgerConnected: true };
+  const since = handover?.pulseSince ?? null;
   const made = await madeMonths(db, ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);
+  const ledgerCategories = await ledgerCategoriesIn(db, ctx.orgId, since);
   for (const template of templates) {
     const due = dueRuns(
       pulseSchedule(
         { startsOn: template.startsOn, endsOn: template.endsOn, dayOfMonth: template.dayOfMonth },
-        handover.pulseSince,
+        since,
       ),
       day,
-      made.get(template.id) ?? new Set(),
+      takeoverSkips(made.get(template.id) ?? new Set(), since, template.category, ledgerCategories),
       closed,
     );
     tally.skippedClosed += due.closed.length;
