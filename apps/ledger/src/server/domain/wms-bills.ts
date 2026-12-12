@@ -38,9 +38,9 @@
  * Ledger from WMS, so each asks for the CR-4 `write` use (F-127): WMS in full access. A warehouse
  * below that (view only, not in the plan, or its entitlement could not be read) leaves the note
  * pending without spending a try, so it runs when WMS is back, and stops the send of a draft from
- * it. Display reads (Connected apps) use `read`, which also finds a view only WMS. Any other failed read throws: the note is tried again and parked after
- * five tries. Only take in runs, and only with Ledger itself in full access (view only changes
- * nothing).
+ * it. Display reads (Connected apps) use `read`, which also finds a view only WMS. Any other failed
+ * read throws: the note is tried again and parked after five tries. Only take in runs, and only with
+ * Ledger itself in full access (view only changes nothing).
  *
  * WMS schemas have no Ledger policy (the plain role has no grant on them), so the reads run
  * `asSystem` with this workspace's own schema (`core.wms_tenants`) and its own org filter. The bill
