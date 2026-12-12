@@ -17,7 +17,8 @@ import {
   type BridgeExecutor,
 } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { asSystem, scoped } from '@/server/db/scope';
 import { addDays } from '@/lib/dates';
 import { isUuid, type DomainContext } from './_shared';
@@ -46,12 +47,16 @@ function softFail(where: string, error: unknown): void {
   console.error(`[ledger] Crew read failed (${where})`, error instanceof Error ? error.message : error);
 }
 
-/** Can Ledger read Crew for this workspace? Never throws. */
+/**
+ * Can Ledger use Crew for this workspace? Never throws. The agency hours check only reads Crew, so it
+ * asks `read`, which a view only Crew allows (CR-4); `write` (the strict default) needs full access.
+ */
 export const crewAvailability = scoped(async function crewAvailability(
   ctx: DomainContext,
+  use: SiblingUse = 'write',
 ): Promise<{ readonly available: boolean }> {
   try {
-    if (!(await orgModuleFlags(ctx.orgId)).crew) return OFF;
+    if ((await orgSiblingLevel(ctx.orgId, 'crew', use)) === 'off') return OFF;
     const state = await asSystem('sibling read: is the crew schema installed (agency hours check)', () =>
       bridgeCrewAvailability(bridgeDb()),
     );
@@ -80,7 +85,7 @@ export const readAgencyHours = scoped(async function readAgencyHours(
   input: { readonly vendorId: string; readonly weekStart: string },
 ): Promise<CrewAgencyHoursRead> {
   if (!isUuid(input.vendorId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.weekStart)) return OFF;
-  if (!(await crewAvailability(ctx)).available) return OFF;
+  if (!(await crewAvailability(ctx, 'read')).available) return OFF;
   try {
     for (const candidate of crewWeekCandidates(input.weekStart)) {
       const answer = await asSystem(

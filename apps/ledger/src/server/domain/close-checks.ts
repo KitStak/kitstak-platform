@@ -19,6 +19,7 @@ import type { CloseStepKey, StepStatus, Tick } from '@/lib/calc/close';
 import { formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { pulseMonthState, type PulseMonthState } from './pulse-jobs';
 import { wmsBillsNotInvoiced, type WmsBillNotInvoiced } from './wms-purchase-orders';
 import type { DomainContext } from './_shared';
@@ -61,6 +62,11 @@ export interface SiblingFacts {
   readonly wms: readonly WmsBillNotInvoiced[] | null;
   readonly pulse: PulseMonthState | null;
   readonly pulseUrl: string;
+  /**
+   * Pulse is in the plan but view only (CR-4): its month is not part of this close, so Ledger closes
+   * alone and leaves the Pulse month as it is. Absent reads as false.
+   */
+  readonly pulseViewOnly?: boolean;
 }
 
 /** "2 entries with no labor rate and 1 day with units and no hours", or null when Pulse is clear. */
@@ -92,8 +98,12 @@ export const siblingFacts = scoped(async function siblingFacts(
   month: string,
   pulseUrl: string,
 ): Promise<SiblingFacts> {
-  const [wms, pulse] = await Promise.all([wmsBillsNotInvoiced(ctx, month), pulseMonthState(ctx, month)]);
-  return { wms, pulse, pulseUrl };
+  const [wms, pulse, pulseRead] = await Promise.all([
+    wmsBillsNotInvoiced(ctx, month),
+    pulseMonthState(ctx, month),
+    orgSiblingLevel(ctx.orgId, 'pulse', 'read'),
+  ]);
+  return { wms, pulse, pulseUrl, pulseViewOnly: pulse === null && pulseRead === 'read_only' };
 });
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -381,7 +391,17 @@ export const closeSteps = scoped(async function closeSteps(
 
   // pulse_checks
   const pulse = input.siblings.pulse;
-  if (pulse === null) out.push(step('pulse_checks', 'warning', 'na', 'Pulse is not used in this workspace.'));
+  if (pulse === null)
+    out.push(
+      step(
+        'pulse_checks',
+        'warning',
+        'na',
+        input.siblings.pulseViewOnly
+          ? 'Pulse is view only for this workspace, so this month closes in Ledger alone and the Pulse month stays as it is.'
+          : 'Pulse is not used in this workspace.',
+      ),
+    );
   else if (pulse.closed)
     out.push(
       step(

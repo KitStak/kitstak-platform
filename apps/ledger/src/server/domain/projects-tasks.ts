@@ -6,7 +6,8 @@
  * money). The task's chip in Projects opens the invoice or the close in Ledger.
  *
  * Fail soft: without the Projects entitlement or the `pm` schema, `projectsForTasks` answers
- * `available: false` and the buttons are hidden. The pm schema has no Ledger policy, so the reads
+ * `available: false` and the buttons are hidden. Making a task writes into Projects, so it needs full
+ * access; a view only Projects (CR-4) still shows the chips of tasks already made (`closeTaskLinks`). The pm schema has no Ledger policy, so the reads
  * and the write run `asSystem`, always with this workspace's org id and the signed in person as the
  * actor (the bridge checks they may add tasks to the project they picked).
  */
@@ -25,7 +26,8 @@ import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
 import { DomainError, forbidden, invalid, notFound } from '@/server/errors';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { monthLabel } from '@/features/close/months';
 import { formatIsoDate } from '@/lib/dates';
 import { requireRight } from './access';
@@ -63,13 +65,13 @@ function softFail(where: string, error: unknown): void {
   console.error(`[ledger] Projects read failed (${where})`, error instanceof Error ? error.message : error);
 }
 
-/** True when the workspace has Projects and the database has its tables. Never throws. */
+/** True when the workspace may use Projects this way and the database has its tables. Never throws. */
 export const projectsAvailable = scoped(async function projectsAvailable(
   ctx: DomainContext,
+  use: SiblingUse = 'write',
 ): Promise<boolean> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.projects) return false;
+    if ((await orgSiblingLevel(ctx.orgId, 'projects', use)) === 'off') return false;
     const state = await asSystem('sibling read: is the pm schema installed (Ledger tasks in Projects)', () =>
       pmAvailability(bridgeDb()),
     );
@@ -280,7 +282,7 @@ export const closeTaskLinks = scoped(async function closeTaskLinks(
   pmTaskIds: readonly string[],
 ): Promise<ReadonlyMap<string, MadeTask>> {
   const ids = [...new Set(pmTaskIds.filter(isUuid))];
-  if (ids.length === 0 || !(await projectsAvailable(ctx))) return new Map();
+  if (ids.length === 0 || !(await projectsAvailable(ctx, 'read'))) return new Map();
   try {
     const rows = await asSystem(
       'sibling read: keys of this workspace own Projects tasks made from close tasks (the pm schema has no Ledger policy)',
