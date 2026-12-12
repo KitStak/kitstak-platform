@@ -31,8 +31,10 @@ jobs:
   load:
     name: load
     runs-on: ubuntu-latest
-    # Seeding over the network is slow: about 1.5 hours against Supabase, where CI seeds in 3 minutes.
-    timeout-minutes: 180
+    # Seeding over the network is slow: the WMS demo seed alone took 2 hours 42 minutes against
+    # Supabase on 2026-12-11 (run 48889354020, cancelled at 3 hours in the Projects seed), where CI
+    # seeds everything in 3 minutes. Six hours is the most a hosted runner allows.
+    timeout-minutes: 360
     environment: preview-database
     env:
       TURBO_TELEMETRY_DISABLED: '1'
