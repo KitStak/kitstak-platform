@@ -10,13 +10,20 @@ exact state and the next step here before it ends, so the next session can resum
   2026-12-11 at the owner's request (CRM 0010 and WMS 0014 through their deploys; core 0020, Projects 0011, Pulse 0022,
   Ledger 0017 and 0018 by hand), each checked after. No task is VERIFIED COMPLETE: every fix waits for its live
   retest (OA-18) and an independent review (ADR-019).
-- **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing, need a person's approval; #192 (dependency
-  bump, CRM and packages checks fail). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
+- **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing: business behavior approved by the owner on
+  2026-12-12, conflicts and independent financial verification in progress, then a person approves the code; #257
+  (F-127, Pulse); #192 (dependency bump, CRM and packages checks fail). The `main` ruleset needs a person to approve
+  AI-attributed changes, so the owner merges every session PR. Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
   #255 (F-127, T-05 for Projects).
 - **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
   approves activation (OA-21, `ENTITLEMENT_ACTIVATION.md` section 9). Remaining owner actions are listed in
   `OWNER_REVIEW.md`, "Remaining owner actions".
+- **Owner decisions of 2026-12-12 (second set):** both test trials expire naturally, with expiry, view only, data
+  retention and restoration verified (OA-20); the activation and rollback plan is approved on condition of a preview
+  rollback rehearsal and targeted environment changes, with final approval before production activation (OA-21); the
+  business behavior of #236 and #241 is approved; live billing waits for the owner's launch authorization; the OR
+  batch review is deferred. Recorded in `OWNER_REVIEW.md`, ADR-026 and B-02.
 - **Owner decision of 2026-12-12:** ADR-024 accepted for the repository work (shared logger, health routes) on
   existing Vercel and Supabase logging; every paid logging service waits until after the first paying customer and
   blocks neither activation nor launch.
@@ -26,6 +33,20 @@ exact state and the next step here before it ends, so the next session can resum
 - **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-12: owner decisions on OA-20, OA-21 and the billing PRs
+
+- Recorded the owner's answers (`OWNER_REVIEW.md`, Owner answers, 2026-12-12: OA-20, OA-21, billing PRs and the batch
+  review; ADR-026; B-02) and rewrote the remaining owner actions as of 2026-12-12.
+- `docs/MASTER_FIX_LIST.md`: F-102 to F-117, F-122 to F-124 and F-126 were merged on 2026-12-11 but still read open;
+  they now read needs retest and are listed under Fixed Dec 11, 2026. Open items: F-33, F-119 and F-125; F-127 in
+  progress.
+- Merging #262 (GL-6 health routes in Portal and Projects) was refused by the ruleset (a person approves AI-attributed
+  changes); it waits for the owner.
+- Started in parallel, each in its own worktree and local database: the billing PRs #236 then #241 (conflicts,
+  independent financial verification); T-05 for CRM and Ledger, and for WMS and Crew; T-27's preview-only switch,
+  targeted flag changes, the rollback rehearsal procedure and the OA-20 trial expiry checks; T-07's 64-configuration
+  harness.
 
 ## 2026-12-12: ADR-024 accepted without paid logging
 

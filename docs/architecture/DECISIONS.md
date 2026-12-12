@@ -403,3 +403,9 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) is the plan (task T-27). It needs a
   preview-only switch in `deploy/push-env.mjs`, T-07's harness run in preview with enforcement on, one manual grant on
   production (OA-19) and a choice for each trial (OA-20). B-02 stays open until the owner approves activation.
+- **Owner answer, 2026-12-12:** the activation and rollback plan (`ENTITLEMENT_ACTIVATION.md` sections 6 and 8) is
+  approved on two conditions: a successful rollback rehearsal in preview, and targeted environment changes, so
+  activation and rollback change the entitlement flag and nothing else. Every prerequisite is completed first, and
+  production activation still needs the owner's final approval once every go criterion passes. Both test trials
+  expire naturally (OA-20); the expiry, view only, data retention and restoration are verified. Live billing stays
+  deferred until the owner authorizes the commercial launch.
