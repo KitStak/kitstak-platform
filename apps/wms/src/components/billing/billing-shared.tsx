@@ -33,8 +33,15 @@ import { errorMessage } from '@/components/admin/admin-shared';
 import type { BulkResponse } from '@/components/facility/facility-shared';
 import type { ContractDetail } from '@/server/repositories/billing';
 import type { ReportDetail } from '@/server/repositories/billing-reports';
+import { exportToast, type ExportOutcome } from './bill-detail-view';
 
 export { moneyGrid, moneyRail };
+
+/** Toasts the answer of Export to accounting, with the bills skipped because Ledger holds them (F-125). */
+export function toastExport(result: ExportOutcome): void {
+  const t = exportToast(result);
+  toast[t.tone](t.title, t.message);
+}
 
 const PILL: Readonly<Record<string, string>> = {
   Draft: 'bg-neutral-soft text-neutral',

@@ -3,7 +3,8 @@
  * (session, CSRF, permission, params): `POST /api/billing-reports/[id]/ledger` sends an approved bill
  * and `GET` reads which Ledger invoice it is on ("On invoice"). Ledger itself is not in this test
  * database, so @kitstak/ledger-bridge is stood in for: first "not installed" (the bill shows no Ledger
- * line and nothing is sent), then installed (the note is left and the invoice link comes back).
+ * line and nothing is sent), then installed (the note is left and the invoice link comes back). A bill
+ * exported to accounting is refused (F-125: a bill is invoiced in one place only).
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContext } from '@/server/auth/context';
@@ -142,6 +143,25 @@ describe('Send to Ledger on a WMS bill', () => {
     );
     expect(sent.status).toBe(400);
     expect(JSON.stringify(sent.json)).toContain('Approve the bill first');
+    expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
+  });
+
+  it('refuses a bill exported to accounting: it is invoiced there, never in Ledger too (F-125)', async () => {
+    bridge.installed = true;
+    const bill = await makeBill(true);
+    bridge.emitLedgerEvent.mockClear();
+    await current().t.pg.query(`update billing_reports set exported_to_integration = true where id = $1`, [
+      bill.id,
+    ]);
+    const sent = await call(
+      route.POST,
+      req('POST', URL_OF(bill.id), { cookie: await cookieFor(current().userId) }),
+      { id: bill.id },
+    );
+    expect(sent.status).toBe(400);
+    expect(JSON.stringify(sent.json)).toContain(
+      `Bill ${bill.number} was exported to accounting, so it does not go to Ledger. A bill is invoiced in one place only.`,
+    );
     expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
   });
 

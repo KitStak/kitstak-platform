@@ -33,6 +33,12 @@
  * on the send's own transaction with the bill row held (`holdWmsBillForSend`, `wmsSendBlock`), so a
  * change Ledger has not taken in yet still stops the send and a send uses one connection.
  *
+ * A bill is invoiced in one place only; the first destination wins (F-125, owner review OR-75). A bill
+ * WMS exported to accounting (`exported_to_integration`) is never drafted or redrawn here: the picker
+ * lists it as "Exported to accounting" with no action, the automatic draft and a manual draft skip it,
+ * a draft Ledger still holds is removed and cannot be sent, and a sent invoice is flagged for a person.
+ * WMS refuses to export a bill Ledger holds (`wmsBillsInLedger` in @kitstak/ledger-bridge).
+ *
  * Where the bills are (`findWarehouse`): a workspace with no warehouse (no `core.wms_tenants` row)
  * has none, and a note for it is done. Drafting, redrawing and sending from a bill are writes into
  * Ledger from WMS, so each asks for the CR-4 `write` use (F-127): WMS in full access. A warehouse
@@ -43,16 +49,18 @@
  * Ledger itself in full access (view only changes nothing).
  *
  * WMS schemas have no Ledger policy (the plain role has no grant on them), so the reads run
- * `asSystem` with this workspace's own schema (`core.wms_tenants`) and its own org filter. The bill
- * itself is read through @kitstak/db/wms-bills, never by Ledger SQL on a WMS table. Ledger never
+ * `asSystem` with this workspace's own schema (`core.wms_tenants`) and its own org filter. The bills
+ * themselves (one bill with its lines, and the approved bills the picker and the automatic drafts
+ * list) are read through @kitstak/db/wms-bills, never by Ledger SQL on a WMS table; "on no live
+ * invoice here" is Ledger's own condition on its own tables, handed to that read. Ledger never
  * writes a warehouse schema. WMS leaves its notes for any org that has or had Ledger, so notes left
  * while Ledger was view only or lapsed are taken in once it is back in full.
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
-import { readWmsBillRecord, wmsBillTablesExist } from '@kitstak/db/wms-bills';
-import type { SiblingUse } from '@kitstak/entitlements';
+import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
+import { listApprovedWmsBills, readWmsBillRecord, wmsBillTablesExist } from '@kitstak/db/wms-bills';
+import type { SiblingLevel, SiblingUse } from '@kitstak/entitlements';
 import { db, narrowToWorkspace, type Executor, type Transaction } from '@/server/db';
 import { asSystem, scoped, withOrg } from '@/server/db/scope';
 import { currentUnitOfWork } from '@/server/db/unit-of-work';
@@ -92,6 +100,8 @@ export interface WmsBill {
   /** `Draft`, `Approved` or `Canceled` in WMS. */
   readonly status: string;
   readonly approved: boolean;
+  /** Exported to accounting from WMS: invoiced there, so never here (F-125). */
+  readonly exported: boolean;
   readonly totalCents: bigint;
   readonly lines: readonly WmsBillLine[];
 }
@@ -122,7 +132,7 @@ export type DraftResult =
 
 /** What WMS said changed (`payload.changes` of the note), oldest first. */
 export type WmsBillChange =
-  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted' | 'exported';
 const CHANGE_WORDS: Readonly<Record<WmsBillChange, string>> = {
   approved: 'approved',
   moved_to_draft: 'moved back to Draft',
@@ -130,6 +140,7 @@ const CHANGE_WORDS: Readonly<Record<WmsBillChange, string>> = {
   renumbered: 'renumbered',
   canceled: 'canceled',
   deleted: 'deleted',
+  exported: 'exported to accounting',
 };
 
 export interface WmsChangeNote {
@@ -185,9 +196,18 @@ type Unavailable = 'plan' | 'tables';
  * view only, not in the plan, or the entitlement read failed) or its bill tables are not there yet,
  * else its schema. Every path that drafts, redraws or sends from a bill asks for `write`, so a view
  * only WMS never puts a bill into Ledger. Throws when a read fails. `on` is a system transaction to
- * read on (the send's own), else the pool.
+ * read on (the send's or the draft's own), else the pool. `known` is WMS's `write` level read before
+ * that transaction opened (`wmsWriteLevel`), so the entitlement read never waits for a second
+ * connection while `on` holds one; a `write` read on a transaction must pass it.
  */
-async function findWarehouse(ctx: DomainContext, write: boolean, on?: Executor): Promise<Warehouse> {
+async function findWarehouse(
+  ctx: DomainContext,
+  write: boolean,
+  on?: Executor,
+  known?: SiblingLevel,
+): Promise<Warehouse> {
+  if (write && on && known === undefined)
+    throw new Error('Read the WMS level before the transaction that holds the bill (wmsWriteLevel).');
   const exists = await siblingRead<{ ok: boolean }>(
     sql`select to_regclass('core.wms_tenants') is not null as ok`,
     on,
@@ -198,13 +218,21 @@ async function findWarehouse(ctx: DomainContext, write: boolean, on?: Executor):
     () => findWmsTenantSchema(on ?? db, ctx.orgId),
   );
   if (!schema || !isWmsSchemaName(schema)) return { kind: 'none' };
-  if (write && (await orgSiblingLevel(ctx.orgId, 'wms', 'write')) !== 'full')
-    return { kind: 'unavailable', why: 'plan' };
+  if (write && (known ?? (await wmsWriteLevel(ctx))) !== 'full') return { kind: 'unavailable', why: 'plan' };
   const tables = await asSystem(
     'sibling read: whether this workspace own warehouse has its bill tables yet (@kitstak/db/wms-bills)',
     () => wmsBillTablesExist(on ?? db, schema),
   );
   return tables ? { kind: 'ready', schema } : { kind: 'unavailable', why: 'tables' };
+}
+
+/**
+ * WMS's level for the CR-4 `write` use here (drafting, redrawing and sending from its bills): `full`
+ * only at full access; `off` in view only, not in the plan, or when the entitlement read failed.
+ * Never throws.
+ */
+function wmsWriteLevel(ctx: DomainContext): Promise<SiblingLevel> {
+  return orgSiblingLevel(ctx.orgId, 'wms', 'write');
 }
 
 /**
@@ -229,6 +257,8 @@ export const wmsBillSchema = scoped(async function wmsBillSchema(
 });
 
 interface LoadOptions {
+  /** WMS's `write` level read before `holdOn` opened (`wmsWriteLevel`); left out, it is read when asked for. */
+  readonly wmsLevel?: SiblingLevel;
   /**
    * A system transaction to do every read on, with the bill row held `FOR SHARE` until it ends (the
    * send's own transaction). Left out, the reads use the pool and hold nothing.
@@ -248,7 +278,7 @@ const loadWmsBill = scoped(async function loadWmsBill(
   billId: string,
   options: LoadOptions = {},
 ): Promise<WmsBillState> {
-  const warehouse = await findWarehouse(ctx, true, options.holdOn);
+  const warehouse = await findWarehouse(ctx, true, options.holdOn, options.wmsLevel);
   if (warehouse.kind === 'none') return { kind: 'no_wms' };
   if (warehouse.kind === 'unavailable') return { kind: 'unavailable', why: warehouse.why };
   if (!isUuid(billId)) return { kind: 'missing' };
@@ -272,6 +302,7 @@ const loadWmsBill = scoped(async function loadWmsBill(
       periodEnd: found.periodEnd,
       status: found.status,
       approved: found.approved,
+      exported: found.exported,
       totalCents: found.totalCents,
       lines: found.lines
         .filter((line) => Number(line.priceText) !== 0)
@@ -545,6 +576,8 @@ function sentFlagText(live: LiveInvoice, state: WmsBillState, note: WmsChangeNot
   const label = billLabel(bill?.billNumber ?? note.billNumber ?? live.drawnBillNumber);
   const invoice = live.number ? `invoice ${live.number}` : 'this invoice';
   const said = changeWords(note.changes);
+  if (bill?.exported)
+    return `${label} was exported to accounting in WMS after ${invoice} was sent, so it may be invoiced twice. The invoice was not changed. Credit this invoice or take the bill out of the accounting system, then mark this handled.`;
   let now: string;
   if (state.kind === 'missing') now = `${label} was deleted in WMS after ${invoice} was sent.`;
   else if (bill?.status === 'Canceled') now = `${label} was canceled in WMS after ${invoice} was sent.`;
@@ -583,7 +616,11 @@ async function currencyOf(tx: Transaction, ctx: DomainContext, invoiceId: string
   return result.rows[0]?.currency ?? 'USD';
 }
 
-/** Removes the draft of a bill that was canceled or deleted in WMS. */
+/** Why Ledger does not draft a bill WMS exported to accounting (F-125, OR-75). */
+const exportedText = (billNumber: string | null) =>
+  `${billLabel(billNumber)} was exported to accounting in WMS, so Ledger does not draft it. A bill is invoiced in one place only.`;
+
+/** Removes the draft of a bill that was canceled, deleted or exported to accounting in WMS. */
 async function removeDraft(
   tx: Transaction,
   ctx: DomainContext,
@@ -626,10 +663,19 @@ async function holdDraft(
 
 /**
  * Drafts, redraws, holds, flags or removes the invoice for one warehouse bill, in one transaction
- * with its activity row, from the bill as it is now. `sent` is "Send to Ledger" (or the automatic
- * draft): it drafts an approved bill on no invoice. `changed` is any later change in WMS: it acts
- * only on the invoice Ledger already holds. No rights check: callers check (`draftWmsBillNow`) or run
- * as the automation.
+ * with its activity row, from the bill as it is now. The bill row is read `FOR SHARE` on a system
+ * transaction that stays open until that write has committed (F-125), so a WMS export, which locks
+ * the bill before it asks Ledger, either waits and then sees the draft, or goes first and the draft
+ * reads the bill exported. `sent` is "Send to Ledger" (or the automatic draft): it drafts an
+ * approved bill on no invoice. `changed` is any later change in WMS: it acts only on the invoice
+ * Ledger already holds. No rights check: callers check (`draftWmsBillNow`) or run as the automation.
+ *
+ * ONE transaction and one connection, like a send (`holdWmsBillForSend`): the bill is read as the
+ * owner (WMS schemas have no Ledger policy), then the transaction narrows to this workspace's plain
+ * role (`narrowToWorkspace`) and the draft is written on it. WMS's `write` level is read before the
+ * transaction opens. So a draft never holds one connection while it waits for another, and drafts
+ * at once (the take in loop, the automatic drafts on opening the invoice list, a draft by hand) go
+ * through on a pool of one.
  */
 export const applyWmsBill = scoped(async function applyWmsBill(
   ctx: DomainContext,
@@ -637,120 +683,141 @@ export const applyWmsBill = scoped(async function applyWmsBill(
   change: 'sent' | 'changed',
   note: WmsChangeNote = NO_NOTE,
 ): Promise<DraftResult> {
-  const state = await loadWmsBill(ctx, billId);
-  if (state.kind === 'unavailable')
-    return {
-      kind: 'deferred',
-      reason: 'KitStak WMS is not open to Ledger right now. Ledger takes this bill in once it is.',
-    };
-  if (state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent'))
-    return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' };
+  // An agent write is one transaction of the plain role, which cannot read WMS. Agents never draft
+  // from WMS; were one to, it must not commit a draft outside its write.
+  if (currentUnitOfWork()) throw new Error('A WMS bill is not drafted inside an agent write.');
+  const wmsLevel = await wmsWriteLevel(ctx);
+  return asSystem('sibling read: holds this workspace own warehouse bill while Ledger drafts from it', () =>
+    db.transaction(async (hold) => {
+      const state = await loadWmsBill(ctx, billId, { wmsLevel, holdOn: hold });
+      if (state.kind === 'unavailable')
+        return {
+          kind: 'deferred',
+          reason: 'KitStak WMS is not open to Ledger right now. Ledger takes this bill in once it is.',
+        } as const;
+      if (state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent'))
+        return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
+      await narrowToWorkspace(hold, ctx.orgId);
+      return withOrg(ctx.orgId, () => writeFromBill(hold, ctx, billId, change, note, state));
+    }),
+  );
+});
+
+/** The write half of `applyWmsBill`, on the transaction that holds the bill row (narrowed to the workspace). */
+async function writeFromBill(
+  tx: Transaction,
+  ctx: DomainContext,
+  billId: string,
+  change: 'sent' | 'changed',
+  note: WmsChangeNote,
+  state: WmsBillState,
+): Promise<DraftResult> {
   const bill = state.kind === 'found' ? state.bill : null;
-  return db.transaction(async (tx) => {
-    const live = await liveInvoiceFor(tx, ctx, billId);
-    if (!live) {
-      if (change === 'changed')
-        return { kind: 'skipped', reason: 'The warehouse bill is not on an invoice here.' } as const;
-      if (!bill?.approved) return { kind: 'skipped', reason: 'The warehouse bill is not approved.' } as const;
-    }
-    const billNumber = bill?.billNumber ?? note.billNumber ?? live?.drawnBillNumber ?? null;
-    if (live && live.status !== 'draft') {
-      if (change === 'sent') return { kind: 'already', invoiceId: live.id } as const;
-      // Only a real difference is flagged: a note for the state the invoice was drawn from (the
-      // approval of a bill drafted from the picker and sent before the tick) asks for no credit.
-      if (bill && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
-        // A bill renumbered with nothing else changed asks for no credit: it is flagged only when the
-        // invoice the customer has shows the old number (in its memo).
-        const from = renumberedFrom(live.drawn, bill);
-        if (!from || !memoShows(await memoOf(tx, ctx, live.id), from))
-          return { kind: 'unchanged', invoiceId: live.id } as const;
-        await flagSent(tx, ctx, live.id, renumberFlagText(live, from, bill.billNumber!));
-        return { kind: 'flagged', invoiceId: live.id } as const;
-      }
-      await flagSent(tx, ctx, live.id, sentFlagText(live, state, note, await currencyOf(tx, ctx, live.id)));
+  const live = await liveInvoiceFor(tx, ctx, billId);
+  if (!live) {
+    if (change === 'changed')
+      return { kind: 'skipped', reason: 'The warehouse bill is not on an invoice here.' } as const;
+    if (bill?.exported) return { kind: 'skipped', reason: exportedText(bill.billNumber) } as const;
+    if (!bill?.approved) return { kind: 'skipped', reason: 'The warehouse bill is not approved.' } as const;
+  }
+  const billNumber = bill?.billNumber ?? note.billNumber ?? live?.drawnBillNumber ?? null;
+  if (live && live.status !== 'draft') {
+    if (change === 'sent') return { kind: 'already', invoiceId: live.id } as const;
+    // Only a real difference is flagged: a note for the state the invoice was drawn from (the
+    // approval of a bill drafted from the picker and sent before the tick) asks for no credit.
+    // A bill exported to accounting is always flagged, amounts unchanged or not: the customer
+    // may be billed twice (F-125, OR-75).
+    if (bill && !bill.exported && !(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
+      // A bill renumbered with nothing else changed asks for no credit: it is flagged only when the
+      // invoice the customer has shows the old number (in its memo).
+      const from = renumberedFrom(live.drawn, bill);
+      if (!from || !memoShows(await memoOf(tx, ctx, live.id), from))
+        return { kind: 'unchanged', invoiceId: live.id } as const;
+      await flagSent(tx, ctx, live.id, renumberFlagText(live, from, bill.billNumber!));
       return { kind: 'flagged', invoiceId: live.id } as const;
     }
-    if (live && (!bill || bill.status === 'Canceled')) {
-      await removeDraft(
-        tx,
-        ctx,
-        live,
-        `${billLabel(billNumber)} was ${bill ? 'canceled' : 'deleted'} in WMS.`,
-      );
-      return { kind: 'removed', invoiceId: live.id } as const;
-    }
-    if (!bill) return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
-    const hold = !bill.approved
-      ? 'draft'
-      : !bill.customerId
-        ? 'no_customer'
-        : bill.lines.length === 0
-          ? 'no_lines'
-          : null;
-    if (hold) {
-      if (live) {
-        await holdDraft(tx, ctx, live, waitingText(bill, billNumber, hold));
-        return { kind: 'waiting', invoiceId: live.id } as const;
-      }
-      return {
-        kind: 'skipped',
-        reason:
-          hold === 'no_customer'
-            ? 'The warehouse client is not a customer in this workspace.'
-            : hold === 'no_lines'
-              ? 'The warehouse bill has no lines.'
-              : 'The warehouse bill is not approved.',
-      } as const;
-    }
+    await flagSent(tx, ctx, live.id, sentFlagText(live, state, note, await currencyOf(tx, ctx, live.id)));
+    return { kind: 'flagged', invoiceId: live.id } as const;
+  }
+  if (live && (!bill || bill.status === 'Canceled')) {
+    await removeDraft(tx, ctx, live, `${billLabel(billNumber)} was ${bill ? 'canceled' : 'deleted'} in WMS.`);
+    return { kind: 'removed', invoiceId: live.id } as const;
+  }
+  if (live && bill?.exported) {
+    await removeDraft(tx, ctx, live, `${billLabel(billNumber)} was exported to accounting in WMS.`);
+    return { kind: 'removed', invoiceId: live.id } as const;
+  }
+  if (!bill) return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
+  const hold = !bill.approved
+    ? 'draft'
+    : !bill.customerId
+      ? 'no_customer'
+      : bill.lines.length === 0
+        ? 'no_lines'
+        : null;
+  if (hold) {
     if (live) {
-      // A note that brings nothing new changes nothing: a draft is redrawn only when the bill differs
-      // from what it was drawn from. A draft that waited for its bill is let go.
-      if (!(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
-        const from = renumberedFrom(live.drawn, bill);
-        if (live.waiting || from) await releaseDraft(tx, ctx, live, bill, note, from);
-        return from
-          ? ({ kind: 'redrawn', invoiceId: live.id } as const)
-          : ({ kind: 'unchanged', invoiceId: live.id } as const);
-      }
-      const doc = await redrawDraft(tx, ctx, live, bill);
-      await logActivity(tx, ctx, {
-        verb: 'invoice.edited',
-        entityType: 'invoice',
-        entityId: live.id,
-        before: { totalCents: live.totalCents },
-        after: { totalCents: doc.totalCents.toString() },
-        meta: {
-          draft: true,
-          source: 'wms',
-          billNumber: bill.billNumber,
-          changes: note.changes,
-          ...(renumberedFrom(live.drawn, bill) ? { renumberedFrom: live.drawn.billNumber } : {}),
-        },
-      });
-      return { kind: 'redrawn', invoiceId: live.id } as const;
+      await holdDraft(tx, ctx, live, waitingText(bill, billNumber, hold));
+      return { kind: 'waiting', invoiceId: live.id } as const;
     }
-    const doc = await prepareDocument(tx, ctx, {
-      customerId: bill.customerId!,
-      issueDate: bill.periodEnd,
-      termsId: null,
-      dueDate: null,
-      poNumber: null,
-      memo: memoFor(bill),
-      internalNote: null,
-      lines: await linesFor(tx, ctx, bill),
-    });
-    const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'wms', sourceRef: billRef(bill.id) });
-    if (!id) return { kind: 'skipped', reason: 'This warehouse bill is already on an invoice.' } as const;
-    await writeSources(tx, ctx, id, bill);
+    return {
+      kind: 'skipped',
+      reason:
+        hold === 'no_customer'
+          ? 'The warehouse client is not a customer in this workspace.'
+          : hold === 'no_lines'
+            ? 'The warehouse bill has no lines.'
+            : 'The warehouse bill is not approved.',
+    } as const;
+  }
+  if (live) {
+    // A note that brings nothing new changes nothing: a draft is redrawn only when the bill differs
+    // from what it was drawn from. A draft that waited for its bill is let go.
+    if (!(await differsFromInvoice(tx, ctx, live.id, bill, live.drawn))) {
+      const from = renumberedFrom(live.drawn, bill);
+      if (live.waiting || from) await releaseDraft(tx, ctx, live, bill, note, from);
+      return from
+        ? ({ kind: 'redrawn', invoiceId: live.id } as const)
+        : ({ kind: 'unchanged', invoiceId: live.id } as const);
+    }
+    const doc = await redrawDraft(tx, ctx, live, bill);
     await logActivity(tx, ctx, {
-      verb: 'invoice.created',
+      verb: 'invoice.edited',
       entityType: 'invoice',
-      entityId: id,
-      meta: { source: 'wms', billNumber: bill.billNumber, totalCents: bill.totalCents.toString() },
+      entityId: live.id,
+      before: { totalCents: live.totalCents },
+      after: { totalCents: doc.totalCents.toString() },
+      meta: {
+        draft: true,
+        source: 'wms',
+        billNumber: bill.billNumber,
+        changes: note.changes,
+        ...(renumberedFrom(live.drawn, bill) ? { renumberedFrom: live.drawn.billNumber } : {}),
+      },
     });
-    return { kind: 'drafted', invoiceId: id } as const;
+    return { kind: 'redrawn', invoiceId: live.id } as const;
+  }
+  const doc = await prepareDocument(tx, ctx, {
+    customerId: bill.customerId!,
+    issueDate: bill.periodEnd,
+    termsId: null,
+    dueDate: null,
+    poNumber: null,
+    memo: memoFor(bill),
+    internalNote: null,
+    lines: await linesFor(tx, ctx, bill),
   });
-});
+  const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'wms', sourceRef: billRef(bill.id) });
+  if (!id) return { kind: 'skipped', reason: 'This warehouse bill is already on an invoice.' } as const;
+  await writeSources(tx, ctx, id, bill);
+  await logActivity(tx, ctx, {
+    verb: 'invoice.created',
+    entityType: 'invoice',
+    entityId: id,
+    meta: { source: 'wms', billNumber: bill.billNumber, totalCents: bill.totalCents.toString() },
+  });
+  return { kind: 'drafted', invoiceId: id } as const;
+}
 
 type DraftLineRow = {
   item_id: string | null;
@@ -985,12 +1052,14 @@ export const holdWmsBillForSend = scoped(async function holdWmsBillForSend<T>(
   // An agent write is one transaction of the plain role, which cannot read WMS. Agents never send
   // (agent/actions.ts); were one to, it must not commit a send outside its write.
   if (currentUnitOfWork()) throw new Error('A draft from a WMS bill is not sent inside an agent write.');
+  // Read before the transaction opens, so the send never holds one connection while it waits for another.
+  const wmsLevel = await wmsWriteLevel(ctx);
   return asSystem('sibling read: holds this workspace own warehouse bill while its invoice is sent', () =>
     db.transaction(async (hold) => {
       let state: WmsBillState | null;
       try {
         // A savepoint: a failed read leaves the transaction usable, and the send refuses with words.
-        state = await hold.transaction((read) => loadWmsBill(ctx, draft.billId, { holdOn: read }));
+        state = await hold.transaction((read) => loadWmsBill(ctx, draft.billId, { holdOn: read, wmsLevel }));
       } catch (error) {
         console.error('[ledger] WMS bill read failed', error instanceof Error ? error.message : error);
         state = null;
@@ -1029,15 +1098,39 @@ export const wmsSendBlock = scoped(async function wmsSendBlock(
     return `${label} was deleted in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
   if (state.bill.status === 'Canceled')
     return `${label} was canceled in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;
+  if (state.bill.exported)
+    return `${label} was exported to accounting in WMS, so this draft is not sent. A bill is invoiced in one place only: delete this draft.`;
   if (!state.bill.approved)
     return `This draft is not sent. ${waitingText(state.bill, draft.drawn.billNumber, 'draft')}`;
   if (await differsFromInvoice(tx, ctx, invoiceId, state.bill, draft.drawn))
-    return `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`;
+    return (await noteWaitingFor(tx, ctx, draft.billId))
+      ? `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`
+      : `${label} changed in WMS since this draft was made, so it is not sent. ${draftAgain}`;
   const from = renumberedFrom(draft.drawn, state.bill);
   if (from)
-    return `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`;
+    return (await noteWaitingFor(tx, ctx, draft.billId))
+      ? `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`
+      : `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. ${draftAgain}`;
   return null;
 }, 1);
+
+/** The way out when no note from WMS will bring the change to this draft. */
+const draftAgain =
+  'Delete this draft, then draft the bill again with From WMS on the Invoices page, so the invoice says what the bill says now.';
+
+/**
+ * Whether a note from WMS for this bill is waiting to be taken in (not processed, not parked): only
+ * then does a later tick redraw the draft. A bill changed in WMS without a note (an old row whose
+ * period end the WMS clean up moved) gets no redraw, so the send says how to draft it again.
+ */
+async function noteWaitingFor(tx: Transaction, ctx: DomainContext, billId: string): Promise<boolean> {
+  const found = await tx.execute<{ ok: boolean }>(
+    sql`select exists (select 1 from ledger.bridge_events
+                        where org_id = ${ctx.orgId}::uuid and kind in ('wms_bill_sent', 'wms_bill_changed')
+                          and target_id = ${billId} and processed_at is null and parked_at is null) as ok`,
+  );
+  return Boolean(found.rows[0]?.ok);
+}
 
 export interface WmsEventRun {
   readonly drafted: number;
@@ -1209,7 +1302,7 @@ export const markWmsChangeHandled = scoped(async function markWmsChangeHandled(
   await db.transaction(async (tx) => {
     const result = await tx.execute<{ id: string }>(
       sql`update ledger.invoices set source_flag_cleared_at = now(), source_flag_cleared_by = ${ctx.actorKind === 'user' ? ctx.userId : null}::uuid, updated_at = now()
-           where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid and status <> 'draft' and deleted_at is null
+           where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid and source = 'wms' and status <> 'draft' and deleted_at is null
              and source_flag is not null and source_flag_cleared_at is null
          returning id`,
     );
@@ -1223,20 +1316,35 @@ export const markWmsChangeHandled = scoped(async function markWmsChangeHandled(
   });
 });
 
-/** Approved bills of this workspace with no live Ledger invoice. Empty without WMS or when it cannot be read. */
+/** Ledger's own condition on a WMS bill (its id as text): on no live invoice of this workspace. */
+const notOnLiveInvoice =
+  (ctx: DomainContext) =>
+  (billId: SQL): SQL =>
+    sql`not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || ${billId} and i.deleted_at is null and i.status <> 'void')`;
+
+/**
+ * Approved bills of this workspace with no live Ledger invoice and not exported to accounting. Empty
+ * without WMS or when it cannot be read.
+ */
 export const approvedBillsNotDrafted = scoped(async function approvedBillsNotDrafted(
   ctx: DomainContext,
 ): Promise<readonly string[]> {
   try {
     const schema = await wmsBillSchema(ctx);
     if (!schema) return [];
-    const bills = await siblingRead<{ id: string }>(
-      sql`select r.id::text as id from ${wmsTable(schema, 'billing_reports')} r
-           where r.bill_status = 'Approved' and r.calc_status = 'Successful'
-             and not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || r.id::text and i.deleted_at is null and i.status <> 'void')
-           order by r.period_end limit ${MAX_AUTO}`,
+    const bills = await asSystem(
+      'sibling read: this workspace own approved warehouse bills to draft (@kitstak/db/wms-bills)',
+      () =>
+        listApprovedWmsBills(db, {
+          schemaName: schema,
+          orgId: ctx.orgId,
+          withoutExported: true,
+          where: notOnLiveInvoice(ctx),
+          order: 'period_end',
+          limit: MAX_AUTO,
+        }),
     );
-    return bills.rows.map((row) => row.id);
+    return (bills ?? []).map((bill) => bill.id);
   } catch (error) {
     console.error('[ledger] WMS bills read failed', error instanceof Error ? error.message : error);
     return [];
@@ -1249,9 +1357,15 @@ export interface WmsBillToDraft {
   readonly clientName: string | null;
   readonly periodEnd: string;
   readonly totalCents: string;
+  /** Exported to accounting from WMS: listed with no action, never drafted here (F-125). */
+  readonly exported: boolean;
 }
 
-/** Approved warehouse bills on no live invoice, newest first, for the "From WMS" picker. Null without WMS or when it cannot be read. */
+/**
+ * Approved warehouse bills on no live invoice for the "From WMS" picker: the ones Ledger may draft
+ * first, then the ones WMS exported to accounting, newest first in each. Null without WMS or when it
+ * cannot be read.
+ */
 export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
   ctx: DomainContext,
 ): Promise<readonly WmsBillToDraft[] | null> {
@@ -1259,28 +1373,18 @@ export const listWmsBillsToDraft = scoped(async function listWmsBillsToDraft(
   try {
     const schema = await wmsBillSchema(ctx);
     if (!schema) return null;
-    const bills = await siblingRead<{
-      id: string;
-      bill_number: string | null;
-      client: string | null;
-      period_end: string;
-      total: string;
-    }>(
-      sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
-                 round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
-            from ${wmsTable(schema, 'billing_reports')} r
-            left join core.customers c on c.org_id = ${ctx.orgId}::uuid and c.id::text = r.client_id::text
-           where r.bill_status = 'Approved' and r.calc_status = 'Successful'
-             and not exists (select 1 from ledger.invoices i where i.org_id = ${ctx.orgId}::uuid and i.source = 'wms' and i.source_ref = 'wms:bill:' || r.id::text and i.deleted_at is null and i.status <> 'void')
-           order by r.period_end desc, r.bill_number limit 200`,
+    const bills = await asSystem(
+      'sibling read: this workspace own approved warehouse bills for the picker (@kitstak/db/wms-bills)',
+      () =>
+        listApprovedWmsBills(db, {
+          schemaName: schema,
+          orgId: ctx.orgId,
+          where: notOnLiveInvoice(ctx),
+          order: 'picker',
+          limit: 200,
+        }),
     );
-    return bills.rows.map((row) => ({
-      id: row.id,
-      billNumber: row.bill_number,
-      clientName: row.client,
-      periodEnd: row.period_end,
-      totalCents: row.total,
-    }));
+    return bills;
   } catch (error) {
     console.error('[ledger] WMS bills read failed', error instanceof Error ? error.message : error);
     return null;

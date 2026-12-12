@@ -1,12 +1,12 @@
 /**
  * WMS tells KitStak Ledger about every change to a bill Ledger may hold (docs/ledger/SPEC.md 9.3,
- * F-119): approved, moved back to Draft, recalculated, canceled or deleted. Each change leaves a
- * `wms_bill_changed` note through @kitstak/ledger-bridge, in the same transaction as the change, so a
- * change that rolls back leaves no note. Ledger reads the bill as it is when it takes the note in:
- * it redraws its draft invoice, keeps the draft waiting while the bill is back in Draft, removes it
- * when the bill is canceled or deleted, and flags a sent invoice instead of changing it. A new bill
- * number in Edit Info is a change too (`renumbered`): Ledger puts it on its draft, and flags a sent
- * invoice that shows the old one.
+ * F-119): approved, moved back to Draft, recalculated, renumbered, canceled, deleted or exported to
+ * accounting (F-125). Each change leaves a `wms_bill_changed` note through @kitstak/ledger-bridge, in
+ * the same transaction as the change, so a change that rolls back leaves no note. Ledger reads the
+ * bill as it is when it takes the note in: it redraws its draft invoice, keeps the draft waiting
+ * while the bill is back in Draft, removes it when the bill is canceled, deleted or exported, and
+ * flags a sent invoice instead of changing it. A new bill number in Edit Info (`renumbered`) goes on
+ * Ledger's draft, and flags a sent invoice that shows the old one.
  *
  * The note carries what changed (`changes`, kept across notes that land on one pending row) and
  * the bill number, which Ledger cannot read any more once a bill is deleted.
@@ -18,14 +18,26 @@
  * Never throws, and every read runs in a savepoint, so the WMS change never fails or aborts because
  * of Ledger.
  */
-import { emitLedgerEvent, ledgerAvailability, type BridgeExecutor } from '@kitstak/ledger-bridge';
-import { getEntitlements, hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import {
+  emitLedgerEvent,
+  ledgerAvailability,
+  wmsBillsInLedger,
+  type BridgeExecutor,
+  type WmsBillInLedger,
+} from '@kitstak/ledger-bridge';
+import {
+  getEntitlements,
+  getModuleAccess,
+  hasModule,
+  type EntitlementsDb,
+  type ModuleAccess,
+} from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 
 export type BillChange =
-  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted';
+  'approved' | 'moved_to_draft' | 'recalculated' | 'renumbered' | 'canceled' | 'deleted' | 'exported';
 
 export interface BillChangeNote {
   readonly id: string;
@@ -104,4 +116,49 @@ export async function noteBillChanges(
     }
   }
   return written;
+}
+
+/** Whether Ledger holds a bill: a live draft or invoice made from it, or a read that failed. */
+export type LedgerHold =
+  | { readonly kind: 'free' }
+  | ({ readonly kind: 'held'; readonly ledgerAccess: ModuleAccess } & WmsBillInLedger)
+  | { readonly kind: 'unknown' };
+
+const FREE: LedgerHold = { kind: 'free' };
+const UNKNOWN: LedgerHold = { kind: 'unknown' };
+
+/**
+ * Does Ledger hold this bill (F-125, owner review OR-75: a bill is invoiced in one place only)? Asked
+ * before the bill is exported to accounting. It answers whatever the person's Ledger role: a bill on
+ * a Ledger draft or invoice is billed there either way. `free` without Ledger in the database;
+ * `unknown` when a read failed, and the export then refuses.
+ *
+ * Ledger's plan counts for a draft only. With Ledger in full access its draft holds the bill (someone
+ * can delete it or send it). With Ledger view only or locked (a lapsed plan) nobody can do either, so
+ * an unsent draft does not hold the bill: the export goes ahead and leaves its `exported` note, and
+ * Ledger removes that draft when it takes the note in (and refuses to send it before). A sent invoice
+ * holds the bill in any plan; `ledgerAccess` lets the export say what a person can do about it.
+ *
+ * Never throws. Every read runs in one savepoint, so a failed read rolls back only the savepoint and
+ * the caller's transaction never aborts because of Ledger.
+ */
+export async function ledgerHold(db: AppDb, billId: string): Promise<LedgerHold> {
+  try {
+    return await db.transaction(async (sp) => {
+      const installed = await ledgerAvailability(bridgeDb(sp));
+      if (!installed.available) return installed.reason === 'not_installed' ? FREE : UNKNOWN;
+      const orgId = await warehouseOrgId(sp);
+      const found = await wmsBillsInLedger(bridgeDb(sp), orgId, [billId]);
+      if (!found.available) return found.reason === 'not_installed' ? FREE : UNKNOWN;
+      const held = found.held[billId.toLowerCase()];
+      if (!held) return FREE;
+      const ledgerAccess = entitlementsAllowAll()
+        ? 'full'
+        : await getModuleAccess(sp as unknown as EntitlementsDb, orgId, 'ledger');
+      if (held.draft && ledgerAccess !== 'full') return FREE;
+      return { kind: 'held', draft: held.draft, ledgerAccess };
+    });
+  } catch {
+    return UNKNOWN;
+  }
 }

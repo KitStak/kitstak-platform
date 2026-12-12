@@ -27,6 +27,8 @@ export interface WmsBillRow {
   readonly clientName: string | null;
   readonly periodEnd: string;
   readonly totalCents: string;
+  /** Exported to accounting from WMS: invoiced there, so it has no action here (F-125). */
+  readonly exported: boolean;
 }
 
 export interface PulseCustomerRow {
@@ -71,7 +73,7 @@ export function WmsBillPicker({ bills }: { readonly bills: readonly WmsBillRow[]
           <TableHeaderCell>Period ends</TableHeaderCell>
           <TableHeaderCell numeric>Total</TableHeaderCell>
           <TableHeaderCell>
-            <span className="sr-only">Draft</span>
+            <span className="sr-only">Draft or where it is invoiced</span>
           </TableHeaderCell>
         </TableRow>
       </TableHead>
@@ -83,13 +85,19 @@ export function WmsBillPicker({ bills }: { readonly bills: readonly WmsBillRow[]
             <TableCell>{formatIsoDate(bill.periodEnd)}</TableCell>
             <TableCell numeric>{formatCents(BigInt(bill.totalCents))}</TableCell>
             <TableCell className="text-right">
-              <Button
-                size="sm"
-                disabled={pending || !bill.clientName}
-                onClick={() => run(bill.id, () => draftFromWmsBillAction({ billId: bill.id }))}
-              >
-                {busy === bill.id ? 'Drafting' : 'Draft invoice'}
-              </Button>
+              {bill.exported ? (
+                <span className="text-sm text-fg-muted" data-testid="wms-bill-exported">
+                  Exported to accounting
+                </span>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={pending || !bill.clientName}
+                  onClick={() => run(bill.id, () => draftFromWmsBillAction({ billId: bill.id }))}
+                >
+                  {busy === bill.id ? 'Drafting' : 'Draft invoice'}
+                </Button>
+              )}
             </TableCell>
           </TableRow>
         ))}

@@ -134,7 +134,8 @@ screencast (`E2E_TRACE=full` records it too; it makes the run about a third slow
   `NEXT_DIST_DIR` the way the Ledger's does. Production mode keeps mail queued (no Resend key: provider `none`).
   Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page (`E2E_WMS_URL` for another port); the
   localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
-  Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
+  Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill not exported to accounting (a bill is invoiced in one
+  place only, F-125; the WMS seed exports none of Apex's and Harbor's), sends 4 invoices from Pulse Ready to bill and 2 program invoices.
   The seed keeps Pulse in step (`seed/pulse-sync.ts`): right after the wipe and again at the end it runs Pulse's own Ledger sync
   (`pnpm -F kitstak-pulse ledger:sync <slug>`, `runLedgerSync`), which takes Pulse's billed and cost rows for the wiped books out of open
   months through Pulse's delete path (job stats redone) and brings the fresh ones in. Ledger never writes Pulse rows; `billed_source` is
