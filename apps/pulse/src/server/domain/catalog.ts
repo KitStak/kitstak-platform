@@ -10,9 +10,22 @@ import { scoped } from '@/server/db/scope';
 import { clients, items, jobTypes, sites, vasServices } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { clientLookAlikeMessage, matchClientName, nameList } from '@/lib/client-names';
-import { sharedCodeHolder, suggestSharedCode } from '@/server/integrations/customers';
+import {
+  getSharedCustomer,
+  listSharedCustomers,
+  sharedCodeHolder,
+  sharedCustomerNamed,
+  suggestSharedCode,
+} from '@/server/integrations/customers';
 import type { PartsOwnerValue, PricingModelValue, StreamSource, VasBilling } from '@/lib/constants';
-import type { ClientDTO, ItemDTO, JobTypeDTO, SiteDTO, VasServiceDTO } from '@/lib/types';
+import type {
+  ClientDTO,
+  ItemDTO,
+  LinkableCustomerDTO,
+  JobTypeDTO,
+  SiteDTO,
+  VasServiceDTO,
+} from '@/lib/types';
 import {
   assertVersion,
   cleanText,
@@ -442,6 +455,83 @@ export const suggestClientCode = scoped(async function suggestClientCode(
 });
 
 /**
+ * The workspace's live shared customers for the New client form (fix list F-29, ADR-025), each with
+ * the Pulse client that already links to it. At most 200, by name; `q` narrows by name or code.
+ */
+export const listLinkableCustomers = scoped(async function listLinkableCustomers(
+  ctx: DomainContext,
+  q: string | null = null,
+): Promise<LinkableCustomerDTO[]> {
+  await requirePulse(ctx, 'job:manage');
+  const shared = await listSharedCustomers(ctx, q);
+  if (shared.length === 0) return [];
+  const linked = await rows<{ core_customer_id: string; id: string; name: string }>(
+    db,
+    sql`SELECT core_customer_id::text AS core_customer_id, id::text AS id, name FROM pulse.clients
+         WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+  );
+  const byCustomer = new Map(linked.map((row) => [row.core_customer_id, row]));
+  return shared.map((customer) => {
+    const client = byCustomer.get(customer.id);
+    return { ...customer, clientId: client?.id ?? null, clientName: client?.name ?? null };
+  });
+});
+
+/** The live client that already stands for this shared customer, if any. */
+async function clientLinkedTo(tx: Executor, orgId: string, coreCustomerId: string) {
+  const [row] = await tx
+    .select({ id: clients.id, name: clients.name })
+    .from(clients)
+    .where(
+      and(eq(clients.orgId, orgId), eq(clients.coreCustomerId, coreCustomerId), isNull(clients.deletedAt)),
+    );
+  return row ?? null;
+}
+
+/**
+ * ADR-025: Core owns the customer, so a client a person makes stands for a shared customer when it
+ * is one. It links to the customer the person picked, or to the live shared customer with exactly
+ * its name; Pulse never makes a second, unlinked copy of it. Without a typed code the client takes
+ * the customer's code when no other Pulse client has it. Blank contact fields come from the customer.
+ */
+async function linkSharedCustomer(
+  tx: Executor,
+  ctx: DomainContext,
+  input: ClientInput,
+): Promise<ClientInput> {
+  const picked = input.coreCustomerId ?? null;
+  const shared = picked ? await getSharedCustomer(ctx, picked) : await sharedCustomerNamed(ctx, input.name);
+  if (picked && !shared) {
+    const text = 'That KitStak customer was deleted or is not in this workspace. Pick another one.';
+    throw invalid(text, { coreCustomerId: text });
+  }
+  if (!shared) return input;
+  const mine = await clientLinkedTo(tx, ctx.orgId, shared.id);
+  if (mine) {
+    const text = `${shared.name} is already your client ${mine.name}. Use that client.`;
+    throw invalid(text, picked ? { coreCustomerId: text } : { name: text });
+  }
+  let code = cleanText(input.code);
+  if (!code) {
+    const [taken] = await rows<{ id: string }>(
+      tx,
+      sql`SELECT id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND lower(code) = ${shared.code.toLowerCase()} LIMIT 1`,
+    );
+    code = taken ? null : shared.code;
+  }
+  return {
+    ...input,
+    // Found by its name: the client takes the name as the customer spells it.
+    name: picked ? input.name : shared.name,
+    coreCustomerId: shared.id,
+    code,
+    contactName: cleanText(input.contactName) ?? shared.contactName,
+    contactEmail: cleanText(input.contactEmail) ?? shared.contactEmail,
+    phone: cleanText(input.phone) ?? shared.phone,
+  };
+}
+
+/**
  * A code a person typed for a new client: not the code of another live client, and not the code of
  * a shared customer of the workspace other than the one the client links to. A deleted customer's
  * code stays reserved (ADR-009), since other apps still point at it.
@@ -539,10 +629,12 @@ export const createClient = scoped(async function createClient(
           { name: `You already have a client called ${name}.` },
         );
     }
+    // A client a person makes links to the shared customer it is (fix list F-29, ADR-025).
+    const linked = options.guardLookAlike ? await linkSharedCustomer(tx, ctx, input) : input;
     // A code a person typed is checked here, so the form names the problem (fix list F-29).
     const typedCode = cleanText(input.code);
     if (options.guardLookAlike && typedCode)
-      await assertTypedClientCodeFree(tx, ctx, typedCode, input.coreCustomerId ?? null);
+      await assertTypedClientCodeFree(tx, ctx, typedCode, linked.coreCustomerId ?? null);
     // A name close to a client you have needs a clear yes, the same as on quick add.
     if (options.guardLookAlike && !input.confirmNew)
       await assertClientNameNotLookAlike(
@@ -553,7 +645,7 @@ export const createClient = scoped(async function createClient(
         (typed, names) =>
           `${typed} looks like ${nameList(names)}, a client you already have. Use that client, or choose Add as a new client.`,
       );
-    return toClientDTO(await insertClient(tx, ctx, input), access);
+    return toClientDTO(await insertClient(tx, ctx, linked), access);
   });
 });
 

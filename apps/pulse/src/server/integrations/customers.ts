@@ -3,9 +3,11 @@
  * keeps its own client row with Pulse fields and points at the shared customer by
  * `core_customer_id`, it never writes `core.*`.
  *
- * Here: the codes the registry holds, so a new Pulse client gets a code no other KitStak customer
- * of the workspace has, archived ones included (ADR-009, fix list F-29). Fail soft like every
- * sibling read: when the registry cannot be read, Pulse only checks its own clients.
+ * Here (fix list F-29): the live customers a new Pulse client can link to, so Pulse never makes a
+ * second, unlinked copy of a customer the workspace already has; and the codes the registry holds,
+ * so a new client gets a code no other KitStak customer of the workspace has, archived ones
+ * included (ADR-009). Reads for a form fail soft: when the registry cannot be read, Pulse only
+ * checks its own clients. `getSharedCustomer` throws instead, since a link must be checked.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -16,7 +18,7 @@ import {
   type SuggestOptions,
 } from '@kitstak/db/customer-codes';
 import { scoped } from '@/server/db/scope';
-import type { DomainContext } from '@/server/domain/_shared';
+import { rows, type DomainContext } from '@/server/domain/_shared';
 import { siblingDb } from './detect';
 import { logSoftFail } from './log';
 
@@ -82,4 +84,94 @@ export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
     logSoftFail(ctx.orgId, 'customers.sharedCustomerCodes', error);
   }
   return byCode;
+});
+
+/** A live shared customer of the workspace, as the New client form shows it. */
+export interface SharedCustomer {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly contactName: string | null;
+  readonly contactEmail: string | null;
+  readonly phone: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHARED_LIMIT = 200;
+
+interface SharedRow {
+  id: string;
+  code: string;
+  name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  phone: string | null;
+}
+const toShared = (row: SharedRow): SharedCustomer => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  contactName: row.contact_name,
+  contactEmail: row.contact_email,
+  phone: row.phone,
+});
+const SHARED_COLUMNS = sql`id::text AS id, code, name, contact_name, contact_email, phone`;
+
+/**
+ * Live shared customers of the workspace, by name, at most 200. `q` matches the name or the start of
+ * the code. Empty when the registry cannot be read.
+ */
+export const listSharedCustomers = scoped(async function listSharedCustomers(
+  ctx: DomainContext,
+  q: string | null = null,
+): Promise<SharedCustomer[]> {
+  const text = q?.trim().toLowerCase() ?? '';
+  try {
+    const found = await rows<SharedRow>(
+      siblingDb,
+      sql`SELECT ${SHARED_COLUMNS} FROM core.customers
+           WHERE org_id = ${ctx.orgId}::uuid AND deleted_at IS NULL
+             AND ${text ? sql`(lower(name) LIKE ${`%${text}%`} OR lower(code) LIKE ${`${text}%`})` : sql`true`}
+           ORDER BY lower(name), id LIMIT ${SHARED_LIMIT}`,
+    );
+    return found.map(toShared);
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.listSharedCustomers', error);
+    return [];
+  }
+});
+
+/** One live shared customer of this workspace, or null (another workspace's id finds nothing). */
+export const getSharedCustomer = scoped(async function getSharedCustomer(
+  ctx: DomainContext,
+  id: string,
+): Promise<SharedCustomer | null> {
+  if (!UUID.test(id)) return null;
+  const [row] = await rows<SharedRow>(
+    siblingDb,
+    sql`SELECT ${SHARED_COLUMNS} FROM core.customers
+         WHERE org_id = ${ctx.orgId}::uuid AND id = ${id}::uuid AND deleted_at IS NULL`,
+  );
+  return row ? toShared(row) : null;
+});
+
+/** The live shared customer with exactly this name (case aside), or null. Fail soft. */
+export const sharedCustomerNamed = scoped(async function sharedCustomerNamed(
+  ctx: DomainContext,
+  name: string,
+): Promise<SharedCustomer | null> {
+  const clean = name.trim().toLowerCase();
+  if (!clean) return null;
+  try {
+    const [row] = await rows<SharedRow>(
+      siblingDb,
+      sql`SELECT ${SHARED_COLUMNS} FROM core.customers
+           WHERE org_id = ${ctx.orgId}::uuid AND deleted_at IS NULL AND lower(trim(name)) = ${clean}
+           ORDER BY id LIMIT 1`,
+    );
+    return row ? toShared(row) : null;
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.sharedCustomerNamed', error);
+    return null;
+  }
 });
