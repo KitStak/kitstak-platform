@@ -97,13 +97,16 @@ const checks: MatrixCheck[] = [
   {
     surface: 'cap:crm.projects.programs',
     expected: (s) => expectedCapability('crm.projects.programs', s, { use: 'read', answers: 'boolean' }),
-    actual: async (org) => ((await programsAvailability(service(org))) === null ? 'on' : 'off'),
+    // The Programs tab reads with the read use (getItemPrograms, F-127).
+    actual: async (org) =>
+      (await programsAvailability(service(org), 'read')).reason === null ? 'on' : 'off',
   },
   {
     surface: 'cap:crm.ledger.balances',
     expected: (s) => expectedCapability('crm.ledger.balances', s, { use: 'read', answers: 'boolean' }),
     actual: async (org) => {
-      const ledger = await ledgerOpen({ db, orgId: org.orgId });
+      // The Balance column values read with the read use (ledgerBalanceValues, F-127).
+      const ledger = await ledgerOpen({ db, orgId: org.orgId }, 'read');
       return ledger.open ? 'on' : ledger.reason === 'locked' ? 'off' : `off (${ledger.reason})`;
     },
   },
