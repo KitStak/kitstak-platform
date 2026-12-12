@@ -4,9 +4,13 @@
  * Plus the deep links that create a Pulse job from the deal, prefilled.
  *
  * Everything is read through @kitstak/pulse-bridge over the CRM's own executor (one shared
- * Postgres, no browser call to Pulse). Degrades to `available: false` when the org is not
- * licensed for Pulse, the pulse schema is not installed, or this person has no Pulse role.
- * Money is hidden on the server for people who may not see it in Pulse.
+ * Postgres, no browser call to Pulse). Degrades to `available: false` when Pulse is locked for
+ * the org, the pulse schema is not installed, or this person has no Pulse role. Money is hidden
+ * on the server for people who may not see it in Pulse.
+ *
+ * Sibling rule (CR-4, F-127): a view only Pulse still shows its jobs and profit here, read only
+ * (`readOnly`: no new job, link or log actions). Linking a job and the stage event write into
+ * Pulse, so they need full access.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -28,7 +32,7 @@ import { dealFacts as sharedDealFacts, type Executor as DealFactsExecutor } from
 import { linkRecords, RecordLinkError, type Executor as LinksExecutor } from '@kitstak/db/record-links';
 import { fromScaled } from '@kitstak/programs-engine/money';
 import { env } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { linkableDealJobs } from '@/lib/pulse-links';
 import { logger } from '@/server/logger';
@@ -74,6 +78,8 @@ export interface ItemPulseDto {
   readonly kind: 'deal' | 'account' | null;
   readonly pulseUrl: string;
   readonly moneyHidden: boolean;
+  /** Pulse is view only: jobs and profit show, with no new job, link or log actions (CR-4). */
+  readonly readOnly: boolean;
   /** This person may create and change jobs in Pulse. */
   readonly canManageJobs: boolean;
   /** This person may type work into the Pulse daily log. */
@@ -105,6 +111,7 @@ function unavailable(reason: ItemPulseReason): ItemPulseDto {
     kind: null,
     pulseUrl: pulseBase(),
     moneyHidden: true,
+    readOnly: false,
     canManageJobs: false,
     canLog: false,
     deal: null,
@@ -167,8 +174,10 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if (board.kind !== 'deals' && board.kind !== 'accounts') return unavailable('not_applicable');
   if (item.parentItemId !== null) return unavailable('not_applicable');
-  const flags = await orgModuleFlags(ctx.orgId);
-  if (!flags.pulse) return unavailable('not_licensed');
+  // Jobs and profit are a read: a view only Pulse still shows them, read only (CR-4, F-127).
+  const level = await orgSiblingLevel(ctx.orgId, 'pulse', 'read');
+  if (level === 'off') return unavailable('not_licensed');
+  const readOnly = level === 'read_only';
   if (!ctx.userId) return unavailable('no_access');
   if (!(await pulseAvailability(bridgeDb(ctx))).installed) return unavailable('not_installed');
   const who = { orgId: ctx.orgId, userId: ctx.userId };
@@ -185,7 +194,8 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       dealFacts(ctx, item.id),
     ]);
     if (!result.available) return unavailable(result.reason);
-    const linkable = result.access.canManageJobs
+    const canManageJobs = !readOnly && result.access.canManageJobs;
+    const linkable = canManageJobs
       ? linkableDealJobs(await clientJobsOfDeal(ctx, who, facts), result.jobs)
       : [];
     return {
@@ -194,8 +204,9 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       kind: 'deal',
       pulseUrl: pulseBase(),
       moneyHidden: result.moneyHidden,
-      canManageJobs: result.access.canManageJobs,
-      canLog: result.access.canLog,
+      readOnly,
+      canManageJobs,
+      canLog: !readOnly && result.access.canLog,
       deal: {
         valueCents: facts.valueCents,
         currency: facts.currency,
@@ -205,7 +216,7 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       client: null,
       jobs: result.jobs.map(withUrls),
       totals: result.totals,
-      createJobUrl: result.access.canManageJobs
+      createJobUrl: canManageJobs
         ? urls.newJobFromDeal({
             dealId: item.id,
             name: item.name,
@@ -227,14 +238,16 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
     { from: recent.from, to: recent.to, longDays: 365, trendMonths: 12, jobLimit: 8 },
   );
   if (!result.available) return unavailable(result.reason);
+  const canManageJobs = !readOnly && result.access.canManageJobs;
   return {
     available: true,
     reason: null,
     kind: 'account',
     pulseUrl: pulseBase(),
     moneyHidden: result.moneyHidden,
-    canManageJobs: result.access.canManageJobs,
-    canLog: result.access.canLog,
+    readOnly,
+    canManageJobs,
+    canLog: !readOnly && result.access.canLog,
     deal: null,
     client: result.client
       ? {
@@ -252,7 +265,7 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       : null,
     jobs: result.jobs.map(withUrls),
     totals: null,
-    createJobUrl: result.access.canManageJobs
+    createJobUrl: canManageJobs
       ? `${pulseBase()}/jobs/new?${new URLSearchParams({ crmAccountItemId: item.id, ...(coreCustomerId ? { coreCustomerId } : {}) }).toString()}`
       : null,
     linkableJobs: [],
@@ -295,8 +308,16 @@ export async function linkDealPulseJob(
   const { item, board } = await requireItem(ctx, itemId, 'write');
   if (board.kind !== 'deals' || item.parentItemId !== null)
     throw new NotFoundError('Deal', 'Only a deal can be linked to a Pulse job.');
-  const flags = await orgModuleFlags(ctx.orgId);
-  if (!flags.pulse || !ctx.userId) throw new ForbiddenError('Pulse is not part of this workspace.');
+  // A link writes into Pulse's records: full access only (CR-4, F-127).
+  const level = await orgSiblingLevel(ctx.orgId, 'pulse', 'write');
+  if (level !== 'full' || !ctx.userId) {
+    const viewOnly = (await orgSiblingLevel(ctx.orgId, 'pulse', 'read')) === 'read_only';
+    throw new ForbiddenError(
+      viewOnly
+        ? 'KitStak Pulse is view only for this workspace, so jobs can’t be linked from here.'
+        : 'Pulse is not part of this workspace.',
+    );
+  }
   const who = { orgId: ctx.orgId, userId: ctx.userId };
   const [result, facts] = await Promise.all([
     getJobsForRecord(bridgeDb(ctx), who, { type: 'crm_deal', id: item.id }),
@@ -330,7 +351,8 @@ export async function linkDealPulseJob(
 
 /**
  * Tells Pulse a deal's stage changed, so "won deals with no job yet" and linked jobs refresh on
- * its next page load. Fire and forget: never throws, and does nothing when Pulse is absent.
+ * its next page load. Fire and forget: never throws, and does nothing when Pulse is absent. The
+ * event is a write into Pulse, so it is sent only while Pulse has full access (CR-4, F-127).
  */
 export async function notifyPulseOfStageChange(
   ctx: ServiceContext,
@@ -338,6 +360,7 @@ export async function notifyPulseOfStageChange(
   stageLabelId: string | null,
 ): Promise<void> {
   try {
+    if ((await orgSiblingLevel(ctx.orgId, 'pulse', 'write')) !== 'full') return;
     await emitBridgeEvent(
       bridgeDb(ctx),
       { orgId: ctx.orgId },

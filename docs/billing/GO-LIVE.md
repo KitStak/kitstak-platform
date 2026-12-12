@@ -471,7 +471,10 @@ Only after steps 8 and 9 passed (`DECISIONS.md` section 4).
 
 ## Step 11. Turn enforcement on
 
-From here access follows `core.entitlements`. Step 5 made sure every organization has rows.
+From here access follows `core.entitlements`. Step 5 made sure every organization has rows. If enforcement was
+turned on before billing (`docs/architecture/ENTITLEMENT_ACTIVATION.md` section 6, ADR-026), the line below is already
+in `deploy/secrets.env` and the switch is already off in production: only the checks of this step remain. To change
+only the switch, use `node deploy/entitlement-switch.mjs --target production --apply` instead of the full push.
 
 - [ ] Run `backfill check` one more time. New organizations made since step 5 show up here.
 - [ ] Add this line to `deploy/secrets.env`:

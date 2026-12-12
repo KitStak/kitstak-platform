@@ -8,7 +8,8 @@ import {
 } from '@/server/auth/session';
 import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgModuleAccess } from '@/server/entitlements';
+import { siblingShows } from '@kitstak/entitlements/sibling';
 import { env } from '@/server/env';
 import { ledgerBase } from '@/server/services/ledger-bridge';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
@@ -54,8 +55,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
   // An administrator-set password has to be replaced first; the portal hosts that screen.
   const changePasswordUrl = await passwordChangeRedirect(session.user.id, membership.organization.slug);
   if (changePasswordUrl) redirect(changePasswordUrl);
-  const [entitled, plan] = await Promise.all([
-    orgModuleFlags(membership.organization.id),
+  const [access, plan] = await Promise.all([
+    orgModuleAccess(membership.organization.id),
     getPlanView({ orgId: membership.organization.id, userId: session.user.id, role: membership.roleString }),
   ]);
   const context: OrgContextValue = {
@@ -87,7 +88,25 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         crew: resolveAppOrigin('crew', env.NEXT_PUBLIC_CREW_URL, buildAppOriginOptions()),
         ledger: resolveAppOrigin('ledger', ledgerBase(), buildAppOriginOptions()),
       },
-      entitled,
+      // Full access: the app switcher, and every action that writes into a sibling.
+      entitled: {
+        crm: access.crm === 'full',
+        wms: access.wms === 'full',
+        projects: access.projects === 'full',
+        pulse: access.pulse === 'full',
+        crew: access.crew === 'full',
+        ledger: access.ledger === 'full',
+      },
+      // Not locked: the sibling's data still shows in the CRM's panels, read only when it is view
+      // only (CR-4, F-127). The server decides what each panel may do.
+      readable: {
+        crm: siblingShows(access.crm),
+        wms: siblingShows(access.wms),
+        projects: siblingShows(access.projects),
+        pulse: siblingShows(access.pulse),
+        crew: siblingShows(access.crew),
+        ledger: siblingShows(access.ledger),
+      },
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).
       // A row that is not in the plan opens the plan picker with that app turned on.
       planBadges: plan.badges,
