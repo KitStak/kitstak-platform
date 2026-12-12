@@ -53,10 +53,12 @@
  * links through Resend whenever a company has no SMTP server of its own. EMAIL_CUSTOMER_SENDS and
  * EMAIL_CUSTOMER_ALLOWLIST go with them: customer mail is held until EMAIL_CUSTOMER_SENDS=on.
  *
- * ENTITLEMENTS_DEV_ALLOW_ALL stays `1` in all five product projects until billing is enforced.
- * To enforce it (GO-LIVE.md step 11) add `ENFORCE_ENTITLEMENTS=1` to deploy/secrets.env and run
- * this script again: the variable is then removed everywhere. Remove that line to open
- * everything again (the roll back).
+ * ENTITLEMENTS_DEV_ALLOW_ALL stays `1` in every product project until entitlements are enforced
+ * (docs/architecture/ENTITLEMENT_ACTIVATION.md, T-27). `PREVIEW_ENFORCE_ENTITLEMENTS=1` in
+ * deploy/secrets.env removes it from the preview and development targets only and keeps `1` in
+ * production. `ENFORCE_ENTITLEMENTS=1` removes it everywhere, production included. The run prints
+ * which targets enforce. To change only that one variable, without pushing anything else, use
+ * `node deploy/entitlement-switch.mjs` (a dry run unless --apply is given).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -64,6 +66,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PREVIEW_TARGETS,
+  allowAllEntry,
+  enforcementSummary,
+  productProjects,
   PRODUCTION,
   PUBLIC,
   SECRET,
@@ -170,9 +175,11 @@ const trusted = (...own) => [...own, ...LEGACY].join(',');
 const COOKIE_DOMAIN = '.kitstak.app';
 const scope = s.VERCEL_TEAM ? ['--scope', s.VERCEL_TEAM] : [];
 
-/** `[key, null, kind]` means: make sure the variable is not set in any target. */
-const enforce = s.ENFORCE_ENTITLEMENTS === '1';
-const allowAllVar = [['ENTITLEMENTS_DEV_ALLOW_ALL', enforce ? null : '1', PUBLIC]];
+/**
+ * The allow-all switch (T-27): `1` on every target, `1` in production only
+ * (PREVIEW_ENFORCE_ENTITLEMENTS=1), or removed everywhere (ENFORCE_ENTITLEMENTS=1).
+ */
+const allowAllVar = [allowAllEntry(s)];
 
 /** A variable that is pushed only when deploy/secrets.env has it. With no kind it is a secret. */
 const optional = (key, kind = SECRET) => (s[key] ? [[key, s[key], kind]] : []);
@@ -387,13 +394,18 @@ const PLANS = {
   [PROJECT_CREW]: crewLedgerPlan('crew', 'CREW_DB_GUARD'),
   [PROJECT_LEDGER]: crewLedgerPlan('ledger', 'LEDGER_DB_GUARD'),
 };
+// deploy/entitlement-switch.mjs changes the switch on the same projects; the two lists must agree.
+let switchProjects;
+try {
+  switchProjects = productProjects(s);
+} catch (error) {
+  fail(error.message);
+}
+if (Object.keys(PLANS).join(',') !== switchProjects.join(','))
+  fail('The project list in push-env.mjs and productProjects in deploy/env-targets.mjs differ.');
 if (!withPulse)
   console.log('\n(KitStak Pulse skipped: URL_PULSE and PROJECT_PULSE are not in deploy/secrets.env.)');
-console.log(
-  enforce
-    ? '\nENFORCE_ENTITLEMENTS=1: removing ENTITLEMENTS_DEV_ALLOW_ALL everywhere. Access now follows core.entitlements.'
-    : '\nENTITLEMENTS_DEV_ALLOW_ALL=1 stays in every product project (every organization can open every app, Crew and Ledger included).',
-);
+console.log(`\n${enforcementSummary(s)}`);
 console.log(
   `Crew: ${PROJECT_CREW} at ${urls.crew}. Ledger: ${PROJECT_LEDGER} at ${urls.ledger}. KITSTAK_PREVIEW_ORGS is removed from both.`,
 );
