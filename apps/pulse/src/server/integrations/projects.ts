@@ -9,6 +9,7 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
 import { integrationAvailability, tableExists, siblingDb } from './detect';
@@ -39,9 +40,16 @@ export interface PmTimeDay {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const projectsReady = scoped(async function projectsReady(ctx: DomainContext): Promise<boolean> {
+/**
+ * Projects allows the use and its tables are here (CR-4). The default is `write`: syncs, programs,
+ * the link dialog and the task pickers need full access. Only a pure display read passes `read`.
+ */
+export const projectsReady = scoped(async function projectsReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
   try {
-    if (!(await integrationAvailability(ctx)).projects) return false;
+    if (!(await integrationAvailability(ctx, use)).projects) return false;
     return (
       (await tableExists('pm.projects')) &&
       (await tableExists('pm.tasks')) &&
@@ -122,12 +130,14 @@ async function projectRows(ctx: DomainContext, where: SQL, limit: number): Promi
   }));
 }
 
+/** Projects by id. `use` is `write` unless the caller only shows them (`projectsReady`). */
 export const getProjects = scoped(async function getProjects(
   ctx: DomainContext,
   ids: readonly string[],
+  use: SiblingUse = 'write',
 ): Promise<PmProject[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
-  if (clean.length === 0 || !(await projectsReady(ctx))) return [];
+  if (clean.length === 0 || !(await projectsReady(ctx, use))) return [];
   try {
     return await projectRows(
       ctx,
@@ -246,16 +256,17 @@ export function pickableTasks(tasks: readonly PmTask[], keepIds: ReadonlySet<str
  * same for everyone who can log the job. Deleted tasks are left out unless their id is in
  * `keepIds` (an entry already points at it, so its name must still show). `include: 'tasks'`
  * (the Log work picker) leaves builds out, since build lines come from Projects; `'all'` (checks)
- * keeps them. Fail soft: an empty list.
+ * keeps them. `use` is `write` (pickers, checks and imports) unless the caller only shows task
+ * names (`projectsReady`). Fail soft: an empty list.
  */
 export const tasksOfProjects = scoped(async function tasksOfProjects(
   ctx: DomainContext,
   projectIds: readonly string[],
   keepIds: readonly string[] = [],
-  options: { include?: 'tasks' | 'all' } = {},
+  options: { include?: 'tasks' | 'all'; use?: SiblingUse } = {},
 ): Promise<PmTask[]> {
   const clean = [...new Set(projectIds.filter((id) => UUID.test(id)))];
-  if (clean.length === 0 || !(await projectsReady(ctx))) return [];
+  if (clean.length === 0 || !(await projectsReady(ctx, options.use))) return [];
   const keep = [...new Set(keepIds.filter((id) => UUID.test(id)))];
   const kept =
     keep.length > 0

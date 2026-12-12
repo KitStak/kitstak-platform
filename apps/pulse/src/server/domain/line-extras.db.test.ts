@@ -13,7 +13,16 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { lineExtrasRefusal } from '@/lib/line-extras';
 import type { DomainContext } from './_shared';
 import { TYPED_UNITS_FROM_WAREHOUSE, TYPED_UNITS_REFUSED } from './program-feed';
-import { createClient, createJob, getLogGrid, listProduction, saveProductionEntry } from './test-exports';
+import { planDayLines } from '@/features/jobs/work-days';
+import { createLaborClass } from './labor';
+import {
+  createClient,
+  createJob,
+  getLogGrid,
+  listProduction,
+  saveProductionDay,
+  saveProductionEntry,
+} from './test-exports';
 
 const ready = await databaseReady();
 const day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
@@ -156,5 +165,63 @@ describe.skipIf(!ready)('Scrap, Rework and Overtime on fed jobs', () => {
       TYPED_UNITS_FROM_WAREHOUSE,
     );
     expect(grid.rows.find((row) => row.jobNumber === plain.number)?.unitsFrom).toBeNull();
+  });
+
+  it('a day save that only moves saved Scrap and Rework to the first line still saves; a real raise is refused', async () => {
+    // The day form sends Scrap and Rework as day totals on the first line (planDayLines). A fed day
+    // whose saved Scrap sits on the second line must still take an hours or note change.
+    const packer = (await createLaborClass(owner, { code: 'XPACK', name: 'Packer extras' })).id;
+    const lead = (await createLaborClass(owner, { code: 'XLEAD', name: 'Lead extras' })).id;
+    const job = await createJob(owner, {
+      name: 'Returns program day',
+      clientId: (await createClient(owner, { name: 'Day Extras Co' })).id,
+      status: 'active',
+      kind: 'ongoing',
+      unitPrice: '1.0000',
+      startDate: day,
+    });
+    // Logged before the program fed the job: Scrap 3 and Rework 1 on the second line only.
+    const first = await saveProductionDay(owner, {
+      jobId: job.id,
+      workDate: day,
+      mode: 'create',
+      lines: [
+        { laborClassId: packer, headcount: '2', hours: '8' },
+        { laborClassId: lead, unitsScrap: '3', unitsRework: '1', headcount: '1', hours: '4' },
+      ],
+    });
+    await mirrorBuild(job.id);
+    const rows = [packer, lead].map((id) => first.entries.find((row) => row.laborClassId === id)!);
+    const save = (unitsScrap: string, note: string) =>
+      saveProductionDay(owner, {
+        jobId: job.id,
+        workDate: day,
+        mode: 'edit',
+        read: first.entries.map((row) => ({ id: row.id, version: row.version })),
+        lines: planDayLines({
+          unitsGood: '0',
+          unitsScrap,
+          unitsRework: '1',
+          note,
+          lines: rows.map((row) => ({
+            id: row.id,
+            laborClassId: row.laborClassId,
+            shift: row.shift,
+            headcount: row.headcount,
+            hours: row.id === rows[1]!.id ? '5' : row.hours,
+            setupHours: '0',
+            overtimeHours: '0',
+          })),
+        }),
+      });
+    // A raise of the day total (3 to 4) is refused, with nothing written.
+    await expect(save('4', 'More scrap')).rejects.toThrow(lineExtrasRefusal(['unitsScrap']));
+    // Same totals, moved to the first line, plus an hours and a note change: saved.
+    const saved = await save('3', 'Lead stayed an hour');
+    const byClass = (id: string) => saved.entries.find((row) => row.laborClassId === id)!;
+    expect(Number(byClass(packer).unitsScrap)).toBe(3);
+    expect(Number(byClass(packer).unitsRework)).toBe(1);
+    expect(Number(byClass(lead).unitsScrap)).toBe(0);
+    expect(Number(byClass(lead).hours)).toBe(5);
   });
 });

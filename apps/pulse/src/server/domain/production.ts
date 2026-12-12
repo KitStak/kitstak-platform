@@ -70,7 +70,13 @@ import {
   feedOf,
   unitsSourceRefusal,
 } from './program-feed';
-import { lineExtrasRefusal, raisedLineExtras } from '@/lib/line-extras';
+import {
+  DAY_TOTAL_EXTRAS,
+  lineExtrasRefusal,
+  raisedDayTotals,
+  raisedLineExtras,
+  type LineExtraField,
+} from '@/lib/line-extras';
 
 type EntryRow = typeof productionEntries.$inferSelect;
 type Access = Pick<PulseAccess, 'seesMoney'>;
@@ -216,6 +222,11 @@ export interface SaveOptions {
    * still saves line by line, and a second labor class it adds to a day it shows is fine.
    */
   readonly knownDayIds?: readonly string[];
+  /**
+   * The day save already checked these extras as day totals (F-27): the day form moves Scrap and
+   * Rework onto the first line, so a line may hold more than it did while the day holds no more.
+   */
+  readonly dayTotalsChecked?: readonly LineExtraField[];
 }
 
 const STALE_ROW = 'Someone else changed this row. Here is the new one.';
@@ -500,7 +511,9 @@ async function writeEntry(
         num(values.unitsGood) > 0 &&
         (!existing || num(existing.unitsGood) !== num(values.unitsGood) || existing.jobId !== job.id);
       // Scrap, Rework and Overtime: a new or higher value on a fed job is refused, a saved one stays (F-27).
-      const raised = raisedLineExtras(values, existing && existing.jobId === job.id ? existing : null);
+      const raised = raisedLineExtras(values, existing && existing.jobId === job.id ? existing : null).filter(
+        (field) => !options.dayTotalsChecked?.includes(field),
+      );
       if (typesUnits || raised.length > 0) {
         const { fed } = await jobFeed(tx, ctx, job.id);
         const refused = typesUnits ? unitsSourceRefusal(fed, job.revenueSource) : null;
@@ -905,6 +918,17 @@ export const saveProductionDay = scoped(async function saveProductionDay(
       const ids: string[] = [];
       const seen = new Map<string, number>();
       const byId = new Map(current.map((row) => [row.id, row]));
+      // Scrap and Rework on a fed job (F-27): the form sends them as day totals on the first line,
+      // so they are checked against the day the lines replace, not line by line.
+      const replaced = input.lines.flatMap((line) => {
+        const row = line.id ? byId.get(line.id) : undefined;
+        return row ? [row] : [];
+      });
+      const dayRaised = raisedDayTotals(input.lines, replaced);
+      if (dayRaised.length > 0 && (await jobFeed(tx, ctx, job.id)).fed) {
+        const message = lineExtrasRefusal(dayRaised);
+        throw invalid(message, Object.fromEntries(dayRaised.map((field) => [`entries.0.${field}`, message])));
+      }
       let created = 0;
       // Rows taken off the day go first, so a line may take over the labor type of a removed row.
       const kept = new Set(input.lines.map((line) => line.id).filter((id): id is string => Boolean(id)));
@@ -986,7 +1010,7 @@ export const saveProductionDay = scoped(async function saveProductionDay(
             touched,
             fixedJobs,
             ids,
-            { requireVersion: true },
+            { requireVersion: true, dayTotalsChecked: DAY_TOTAL_EXTRAS },
             seen,
             index,
           );

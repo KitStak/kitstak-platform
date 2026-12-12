@@ -14,6 +14,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleSlash,
+  Eye,
   Link2,
   RefreshCw,
   Unlink,
@@ -190,6 +191,7 @@ function Ago({ iso }: { readonly iso: string }) {
 
 const STATE = {
   connected: { label: 'Connected', icon: CircleCheck, className: 'text-success-text' },
+  view_only: { label: 'View only', icon: Eye, className: 'text-fg-muted' },
   not_set_up: { label: 'Not set up yet', icon: CircleDashed, className: 'text-fg-muted' },
   not_on_plan: { label: 'Not on your plan', icon: CircleSlash, className: 'text-fg-muted' },
 } as const;
@@ -222,7 +224,13 @@ function AppCard({
     <li
       data-testid={`app-${app.app}`}
       data-state={
-        app.state === 'connected' ? 'connected' : app.state === 'not_set_up' ? 'not-set-up' : 'not-licensed'
+        app.state === 'connected'
+          ? 'connected'
+          : app.state === 'view_only'
+            ? 'view-only'
+            : app.state === 'not_set_up'
+              ? 'not-set-up'
+              : 'not-licensed'
       }
       className="flex flex-col gap-4 px-4 py-4 sm:px-5"
     >
@@ -305,7 +313,12 @@ function AppCard({
         </p>
       ) : null}
 
-      {app.state === 'not_set_up' ? (
+      {app.state === 'view_only' ? (
+        <p className="text-sm text-fg-secondary" data-testid={`view-only-${app.app}`}>
+          {name} is view only on your plan right now. What it already sent stays in Pulse, and its records
+          still show on your jobs. Nothing new syncs and nothing new can be linked until it is active again.
+        </p>
+      ) : app.state === 'not_set_up' ? (
         <p className="text-sm text-fg-secondary">
           {app.app === 'wms'
             ? 'Your plan includes the warehouse app, but this workspace has no warehouse yet. Once one is set up, work orders can feed your jobs. Until then, type units by hand or import a spreadsheet.'
@@ -514,6 +527,8 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
   const connected = { crm: false, wms: false, projects: false } as Record<SiblingApp, boolean>;
   for (const app of data.apps) connected[app.app] = app.state === 'connected';
   const anyConnected = data.apps.some((app) => app.state === 'connected');
+  // A view only app still shows its links and the Portal link, where it is made active again.
+  const anyShown = data.apps.some((app) => app.state === 'connected' || app.state === 'view_only');
   const urlOf = (app: SiblingApp): string | null => data.apps.find((item) => item.app === app)?.url ?? null;
 
   const refreshAll = async () => {
@@ -672,23 +687,23 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
       </Panel>
 
       <p className="text-sm text-fg-muted">
-        {anyConnected
+        {anyShown
           ? 'Pulse reads connected apps for this workspace only, never another workspace, and keeps working if one of them is switched off. A sync also runs by itself every few minutes while Pulse is in use. It only adds what is new, so running it again never counts anything twice.'
           : 'Nothing is connected, and nothing has to be. Every kind of data can come in from a spreadsheet instead.'}{' '}
         <Link
-          href={anyConnected ? billingLink(portalUrl, { to: 'home' }, 'pulse') : routes.importCenter()}
+          href={anyShown ? billingLink(portalUrl, { to: 'home' }, 'pulse') : routes.importCenter()}
           className="font-medium text-fg-link hover:underline"
         >
-          {anyConnected ? 'Manage apps in the Portal' : 'Go to Import and export'}
+          {anyShown ? 'Manage apps in the Portal' : 'Go to Import and export'}
         </Link>
       </p>
 
-      {anyConnected ? (
+      {anyShown ? (
         <Panel
           title="Linked records"
           bodyClassName="p-0"
           action={
-            data.canManage ? (
+            anyConnected && data.canManage ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -722,7 +737,17 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
                 record&apos;s status next to its own numbers, pulls in what the other app already knows, and
                 shows its profit back on that record.
               </p>
-              {data.canManage ? (
+              {!anyConnected ? (
+                <p className="text-sm text-fg-secondary" data-testid="links-empty-view-only">
+                  A job links to an app that is active on your plan.{' '}
+                  <Link
+                    href={billingLink(portalUrl, { to: 'home' }, 'pulse')}
+                    className="font-medium text-fg-link hover:underline"
+                  >
+                    Make an app active in the Portal
+                  </Link>
+                </p>
+              ) : data.canManage ? (
                 <Button size="sm" onClick={() => setLinking(true)} leadingIcon={<Link2 aria-hidden />}>
                   Link a job
                 </Button>

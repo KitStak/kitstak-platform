@@ -33,3 +33,20 @@ export function raisedLineExtras(
   const num = (value: string | null | undefined): number => Number(value ?? 0) || 0;
   return LINE_EXTRA_FIELDS.filter((field) => num(values[field]) > (existing ? num(existing[field]) : 0));
 }
+
+/** Scrap and Rework are day totals in the day form: it puts them on the first line of the day. */
+export const DAY_TOTAL_EXTRAS = ['unitsScrap', 'unitsRework'] as const satisfies readonly LineExtraField[];
+
+/**
+ * The day totals a day save raises: the sum over the lines sent against the sum over the saved rows
+ * they replace. Moving a saved value from one line to another is not a raise.
+ */
+export function raisedDayTotals(
+  lines: readonly Partial<Record<LineExtraField, string | null | undefined>>[],
+  saved: readonly Partial<Record<LineExtraField, string | null | undefined>>[],
+): LineExtraField[] {
+  const num = (value: string | null | undefined): number => Number(value ?? 0) || 0;
+  const sum = (rows: typeof lines, field: LineExtraField) =>
+    Math.round(rows.reduce((total, row) => total + num(row[field]), 0) * 1000);
+  return DAY_TOTAL_EXTRAS.filter((field) => sum(lines, field) > sum(saved, field));
+}

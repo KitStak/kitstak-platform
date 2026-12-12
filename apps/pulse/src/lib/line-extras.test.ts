@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineExtrasRefusal, raisedLineExtras } from './line-extras';
+import { lineExtrasRefusal, raisedDayTotals, raisedLineExtras } from './line-extras';
 
 describe('line extras on a job a program feeds (F-27)', () => {
   it('names the refused fields in plain words', () => {
@@ -25,5 +25,18 @@ describe('line extras on a job a program feeds (F-27)', () => {
     expect(raisedLineExtras(saved, saved)).toEqual([]);
     expect(raisedLineExtras({ unitsScrap: '1', unitsRework: '0', overtimeHours: '' }, saved)).toEqual([]);
     expect(raisedLineExtras({ ...saved, unitsRework: '5' }, saved)).toEqual(['unitsRework']);
+  });
+
+  it('checks Scrap and Rework as day totals, so moving them between lines is not a raise', () => {
+    const saved = [
+      { unitsScrap: '0', unitsRework: '0' },
+      { unitsScrap: '3.000', unitsRework: '1' },
+    ];
+    expect(raisedDayTotals([{ unitsScrap: '3', unitsRework: '1' }, { unitsScrap: '0' }], saved)).toEqual([]);
+    expect(raisedDayTotals([{ unitsScrap: '4', unitsRework: '1' }, {}], saved)).toEqual(['unitsScrap']);
+    expect(raisedDayTotals([{ unitsScrap: '0.1', unitsRework: '0.2' }], [])).toEqual([
+      'unitsScrap',
+      'unitsRework',
+    ]);
   });
 });
