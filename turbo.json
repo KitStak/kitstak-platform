@@ -25,6 +25,21 @@
         "PERF_BUDGET_SCALE"
       ]
     },
+    "test:matrix": {
+      "dependsOn": [],
+      "cache": false,
+      "env": ["CI", "REQUIRE_DB"],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DIRECT_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "TZ",
+        "CONFIG_MATRIX_RESULTS_DIR",
+        "CONFIG_MATRIX_ENVIRONMENT",
+        "GITHUB_SHA"
+      ]
+    },
     "e2e": {
       "cache": false
     },
