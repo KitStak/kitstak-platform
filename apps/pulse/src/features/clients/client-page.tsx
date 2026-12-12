@@ -17,6 +17,7 @@ import {
 } from '@/server/domain';
 import { isDomainError } from '@/server/errors';
 import { appUrls } from '@/server/env';
+import { integrationAvailability } from '@/server/integrations';
 import { pulsePage } from '@/server/page';
 import { ClientView } from './client-view';
 import { clientSiblingLinks } from './server/sibling-links';
@@ -56,7 +57,8 @@ export async function ClientPage({ params }: { readonly params: Promise<{ id: st
   const [settings, sites, available, hasLedger] = await Promise.all([
     getSettings(page.ctx).catch(() => undefined),
     listSites(page.ctx).catch(() => undefined),
-    page.integrations(),
+    // The links only open the record, so a view only app still gets one (CR-4 `read`).
+    integrationAvailability(page.ctx, 'read'),
     client.coreCustomerId ? ledgerReady(page.ctx).catch(() => false) : Promise.resolve(false),
   ]);
   const links = await clientSiblingLinks(page.ctx, client, available);

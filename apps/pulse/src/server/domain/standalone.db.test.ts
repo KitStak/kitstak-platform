@@ -99,7 +99,12 @@ describe.skipIf(!ready)('a workspace that licenses only Pulse', () => {
       crew: false,
       ledger: false,
     });
-    expect(await integrationAvailability(owner)).toEqual({ crm: false, wms: false, projects: false });
+    expect(await integrationAvailability(owner)).toEqual({
+      crm: false,
+      wms: false,
+      projects: false,
+      readOnly: { crm: false, wms: false, projects: false },
+    });
     const connected = await getConnectedApps(owner);
     expect(connected.apps.map((app) => [app.app, app.state])).toEqual([
       ['crm', 'not_on_plan'],

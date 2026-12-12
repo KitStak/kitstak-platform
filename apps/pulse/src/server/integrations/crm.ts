@@ -8,6 +8,7 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
 import { integrationAvailability, tableExists, siblingDb } from './detect';
@@ -43,10 +44,16 @@ export interface CrmAccount {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOST = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
 
-/** CRM is licensed and its tables are here. */
-export const crmReady = scoped(async function crmReady(ctx: DomainContext): Promise<boolean> {
+/**
+ * CRM allows the use and its tables are here (CR-4). The default is `write`: syncs, the link
+ * dialog and a job made from a deal need full access. Only a pure display read passes `read`.
+ */
+export const crmReady = scoped(async function crmReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
   try {
-    if (!(await integrationAvailability(ctx)).crm) return false;
+    if (!(await integrationAvailability(ctx, use)).crm) return false;
     return (
       (await tableExists('crm.items')) &&
       (await tableExists('crm.boards')) &&
@@ -138,13 +145,17 @@ const idList = (ids: readonly string[]): SQL =>
     sql`, `,
   )})`;
 
-/** Deals by id. Ids that are not uuids are ignored, so one odd id cannot break a read. */
+/**
+ * Deals by id. Ids that are not uuids are ignored, so one odd id cannot break a read. `use` is
+ * `write` unless the caller only shows the deals (`crmReady`).
+ */
 export const getDeals = scoped(async function getDeals(
   ctx: DomainContext,
   ids: readonly string[],
+  use: SiblingUse = 'write',
 ): Promise<CrmDeal[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
-  if (clean.length === 0 || !(await crmReady(ctx))) return [];
+  if (clean.length === 0 || !(await crmReady(ctx, use))) return [];
   try {
     return await dealRows(ctx, sql`i.id in ${idList(clean)}`, sql`d.name`, clean.length);
   } catch (error) {
@@ -192,13 +203,17 @@ export const searchDeals = scoped(async function searchDeals(
   }
 });
 
-/** Accounts by id, with the health label and the shared customer id when the account has one. */
+/**
+ * Accounts by id, with the health label and the shared customer id when the account has one.
+ * `use` is `write` unless the caller only shows the accounts (`crmReady`).
+ */
 export const getAccounts = scoped(async function getAccounts(
   ctx: DomainContext,
   ids: readonly string[],
+  use: SiblingUse = 'write',
 ): Promise<CrmAccount[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
-  if (clean.length === 0 || !(await crmReady(ctx))) return [];
+  if (clean.length === 0 || !(await crmReady(ctx, use))) return [];
   try {
     const customer = (await tableExists('crm.customer_links'))
       ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = i.id limit 1)`
