@@ -3,6 +3,10 @@
  * every reader answers `{ available: false, reason }` when the app is not connected for this workspace
  * or anything goes wrong, so Crew keeps working on its own. Writes into Crew happen in `sync.ts`.
  *
+ * Every reader takes the sibling use (CR-4, F-127). The default is `write`, full access only: the
+ * syncs, the link pickers and the kiosk job list. Display code passes `read`, which also reads a view
+ * only app (its data shows, nothing changes through it). `sibling-read-sites.test.ts` lists those.
+ *
  *  - Pulse: sites and labor classes (to map and mirror), target paces, the jobs on the floor, the
  *    loaded rate of an hour (money, for a person who may see wages in Pulse) and the share of paid time
  *    not on a job. Through `@kitstak/pulse-bridge`.
@@ -13,6 +17,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { listPlannedBuilds, type PlannedBuild } from '@kitstak/pm-bridge';
 import {
   getIndirectShare,
@@ -46,14 +51,18 @@ const FAILED: Unavailable = { available: false, reason: 'failed' };
 const pulseDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
 const pmDb = (): PmExecutor => siblingDb as unknown as PmExecutor;
 
-async function connected(orgId: string, app: SiblingApp): Promise<boolean> {
-  return (await siblingStates(orgId))[app].state === 'connected';
+async function connected(orgId: string, app: SiblingApp, use: SiblingUse): Promise<boolean> {
+  return (await siblingStates(orgId, use))[app].state === 'connected';
 }
 
 /** Is a sibling app connected for this workspace? Never throws: any failure reads as not connected. */
-export async function isAppConnected(orgId: string, app: SiblingApp): Promise<boolean> {
+export async function isAppConnected(
+  orgId: string,
+  app: SiblingApp,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
   try {
-    return await connected(orgId, app);
+    return await connected(orgId, app, use);
   } catch (error) {
     logSoftFail(orgId, `${app}.state`, error);
     return false;
@@ -71,10 +80,11 @@ export interface PulseSiteRef {
 
 export async function readPulseSetup(
   orgId: string,
+  use: SiblingUse = 'write',
 ): Promise<
   Read<{ readonly sites: readonly PulseSiteRef[]; readonly classes: readonly PulseLaborClassRef[] }>
 > {
-  if (!(await connected(orgId, 'pulse'))) return NOT_CONNECTED;
+  if (!(await connected(orgId, 'pulse', use))) return NOT_CONNECTED;
   try {
     const classes = await listLaborClasses(pulseDb(), { orgId });
     if (!classes.available) return NOT_CONNECTED;
@@ -105,8 +115,9 @@ export async function readPulseSetup(
 export async function readPulsePaces(
   orgId: string,
   pulseJobIds: readonly string[],
+  use: SiblingUse = 'write',
 ): Promise<ReadonlyMap<string, PulseTargetPace>> {
-  if (pulseJobIds.length === 0 || !(await connected(orgId, 'pulse'))) return new Map();
+  if (pulseJobIds.length === 0 || !(await connected(orgId, 'pulse', use))) return new Map();
   try {
     const answer = await getTargetPace(pulseDb(), { orgId, pulseJobIds });
     return answer.available ? new Map(answer.rows.map((row) => [row.jobId, row])) : new Map();
@@ -116,11 +127,12 @@ export async function readPulsePaces(
   }
 }
 
+/** The kiosk's job list. Picking one links a punch to the Pulse job, so it is a `write` use: full access only. */
 export async function readFloorJobs(
   orgId: string,
   pulseSiteId: string | null,
 ): Promise<readonly PulseFloorJob[]> {
-  if (!pulseSiteId || !(await connected(orgId, 'pulse'))) return [];
+  if (!pulseSiteId || !(await connected(orgId, 'pulse', 'write'))) return [];
   try {
     const answer = await listFloorJobs(pulseDb(), { orgId, pulseSiteId });
     return answer.available ? answer.rows : [];
@@ -133,8 +145,9 @@ export async function readFloorJobs(
 export async function readLoadedRate(
   who: { orgId: string; userId: string },
   input: { laborClassId: string | null; pulseSiteId: string | null; date: string },
+  use: SiblingUse = 'write',
 ): Promise<Read<PulseLoadedRate>> {
-  if (!(await connected(who.orgId, 'pulse'))) return NOT_CONNECTED;
+  if (!(await connected(who.orgId, 'pulse', use))) return NOT_CONNECTED;
   try {
     const answer = await getLoadedRate(pulseDb(), who, input);
     return answer.available ? answer : FAILED;
@@ -148,7 +161,7 @@ export async function readIndirectShare(
   orgId: string,
   input: { from: string; to: string; pulseSiteId: string | null },
 ): Promise<Read<PulseIndirectShare>> {
-  if (!(await connected(orgId, 'pulse'))) return NOT_CONNECTED;
+  if (!(await connected(orgId, 'pulse', 'write'))) return NOT_CONNECTED;
   try {
     const answer = await getIndirectShare(pulseDb(), { orgId, ...input });
     return answer.available ? answer : FAILED;
@@ -164,7 +177,7 @@ export async function readPlannedBuilds(
   orgId: string,
   range: { from: string; to: string },
 ): Promise<Read<{ readonly rows: readonly PlannedBuild[] }>> {
-  if (!(await connected(orgId, 'projects'))) return NOT_CONNECTED;
+  if (!(await connected(orgId, 'projects', 'write'))) return NOT_CONNECTED;
   try {
     const answer = await listPlannedBuilds(pmDb(), { orgId, ...range });
     if (answer.available) return answer;
@@ -200,15 +213,16 @@ export interface WmsWork {
   readonly code: string;
 }
 
-async function wmsSchema(orgId: string): Promise<string | null> {
-  const states = await siblingStates(orgId);
+async function wmsSchema(orgId: string, use: SiblingUse): Promise<string | null> {
+  const states = await siblingStates(orgId, use);
   return states.wms.state === 'connected' ? states.wms.wmsSchema : null;
 }
 
 export async function readWmsSetup(
   orgId: string,
+  use: SiblingUse = 'write',
 ): Promise<Read<{ readonly warehouses: readonly WmsWarehouseRef[]; readonly users: readonly WmsUserRef[] }>> {
-  const schema = await wmsSchema(orgId);
+  const schema = await wmsSchema(orgId, use);
   if (!schema) return NOT_CONNECTED;
   try {
     const warehouses = await siblingRows<{ id: string; code: string; name: string; timezone: string | null }>(
@@ -236,7 +250,7 @@ export async function readWmsWork(
   orgId: string,
   range: { from: string; to: string },
 ): Promise<Read<{ readonly rows: readonly WmsWork[] }>> {
-  const schema = await wmsSchema(orgId);
+  const schema = await wmsSchema(orgId, 'write');
   if (!schema) return NOT_CONNECTED;
   try {
     const out: WmsWork[] = [];
@@ -344,7 +358,7 @@ export async function readWonDeals(
   range: { from: string; to: string },
 ): Promise<Read<{ readonly rows: readonly CrmWonDeal[] }>> {
   if (
-    !(await connected(orgId, 'crm')) ||
+    !(await connected(orgId, 'crm', 'write')) ||
     !(await siblingTableExists('crm.columns')) ||
     !(await siblingTableExists('crm.boards'))
   )

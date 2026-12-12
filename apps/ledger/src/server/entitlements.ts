@@ -8,7 +8,8 @@
  * Every (app) layout, route handler, server action, public link and cron fan out goes through
  * `orgLedgerAccess` (directly or through `assertPlanAllows` in `src/server/plan-gate.ts`).
  *
- * Also exposes sibling module flags for the app switcher.
+ * Also exposes sibling module flags for the app switcher, and `orgSiblingLevel` for what Ledger may do
+ * with a sibling app's data (CR-4).
  */
 import 'server-only';
 import {
@@ -16,9 +17,12 @@ import {
   getModuleAccess,
   isDevAllowAll,
   isEntitled,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -45,23 +49,6 @@ export async function orgLedgerAccess(
   const orgId = org.id;
   return asSystem('entitlement check (core.entitlements)', () =>
     getModuleAccess(entitlementsDb(), orgId, 'ledger'),
-  );
-}
-
-/**
- * The org's access level to KitStak WMS. Ledger takes warehouse bills in only with `full`: a WMS in
- * view only or not in the plan waits (F-119). Allow all answers `full`. Throws when the read fails,
- * so a caller can tell "not now" from "no".
- */
-export async function orgWmsAccess(
-  org: { readonly id: string | null | undefined },
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<ModuleAccess> {
-  if (entitlementsAllowAll(env)) return 'full';
-  if (!org.id) return 'locked';
-  const orgId = org.id;
-  return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, 'wms'),
   );
 }
 
@@ -95,5 +82,27 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
   } catch (error) {
     console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error);
     return ALL_LOCKED;
+  }
+}
+
+/**
+ * What Ledger may do with a sibling app's data (docs/architecture/CAPABILITY_REGISTRY.md CR-4, F-127):
+ * `read` shows it at full access and read only at view only (trial over, payment late, paused);
+ * `write` (invoices drafted from it, tasks and links made in it, the Pulse month lock, notes sent to
+ * it) needs full access. A locked app is `off` for both. Allow all answers `full`. A failed read is
+ * `off`, so a hiccup only hides an integration and Ledger keeps working on its own. Same rule as
+ * `orgSiblingLevel` in Projects, Pulse and CRM.
+ */
+export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  try {
+    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+    const access = await asSystem('entitlement check (core.entitlements)', () =>
+      getModuleAccess(entitlementsDb(), orgId, module),
+    );
+    return siblingLevel(access, use);
+  } catch (error) {
+    console.error('[ledger] sibling access read failed', error instanceof Error ? error.message : error);
+    return 'off';
   }
 }

@@ -486,3 +486,130 @@ describe.skipIf(!ready)('expenses with one approver', () => {
     expect((await getExpenseDetail(w.owner, own.id))?.status).toBe('approved');
   });
 });
+
+/** CR-4 (F-127): a view only Pulse keeps the job tags an expense has; a new or changed tag needs full access. */
+describe.skipIf(!ready)('expense job tags with Pulse view only (CR-4, F-127)', () => {
+  let w: World;
+  let pulseHere = false;
+  const jobs: string[] = [];
+
+  /** Pulse's entitlement row: none is locked, a trial that ended yesterday is view only, an active plan is full. */
+  const setPulse = async (level: 'locked' | 'view_only' | 'full') => {
+    await w.org.query(`delete from core.entitlements where org_id = $1 and module = 'pulse'`, [w.org.orgId]);
+    if (level !== 'locked')
+      await w.org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
+         values ($1, 'pulse', $2, $3, case when $2 = 'trialing' then now() - interval '1 day' end)`,
+        [
+          w.org.orgId,
+          level === 'view_only' ? 'trialing' : 'active',
+          level === 'view_only' ? 'trial' : 'manual',
+        ],
+      );
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    clearEntitlementsCache();
+  };
+  const tagged = (jobId: string) =>
+    reimbursement(w, 900, {
+      merchant: 'Lumber yard',
+      lines: [{ accountId: w.account['5200']!, amountCents: B(900), pulseJobId: jobId }],
+    });
+  const versionOf = async (id: string) =>
+    Number(
+      (await w.org.query<{ version: number }>('select version from ledger.expenses where id = $1', [id]))[0]!
+        .version,
+    );
+  const tagsOf = async (id: string) =>
+    (
+      await w.org.query<{ id: string }>(
+        'select pulse_job_id::text as id from ledger.expense_lines where expense_id = $1 order by position',
+        [id],
+      )
+    ).map((row) => row.id);
+
+  beforeAll(async () => {
+    w = await makeWorld('expenses-pulse-view-only');
+    const [row] = await w.org.query<{ ok: boolean }>("select to_regclass('pulse.jobs') is not null as ok");
+    pulseHere = row?.ok === true;
+    if (!pulseHere) return;
+    const [client] = await w.org.query<{ id: string }>(
+      `insert into pulse.clients (org_id, code, name) values ($1, 'ACME', 'Acme') returning id`,
+      [w.org.orgId],
+    );
+    const [type] = await w.org.query<{ id: string }>(
+      `insert into pulse.job_types (org_id, code, name) values ($1, 'KIT', 'Kitting') returning id`,
+      [w.org.orgId],
+    );
+    const [site] = await w.org.query<{ id: string }>(
+      `insert into pulse.sites (org_id, code, name, timezone) values ($1, 'MAIN', 'Main', 'UTC') returning id`,
+      [w.org.orgId],
+    );
+    for (const n of ['J-1', 'J-2', 'J-3']) {
+      const [job] = await w.org.query<{ id: string }>(
+        `insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status)
+         values ($1, $2, $3, $4, $5, $6, 'active') returning id`,
+        [w.org.orgId, n, `Job ${n}`, client!.id, type!.id, site!.id],
+      );
+      jobs.push(job!.id);
+    }
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+  }, 120_000);
+  afterAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    clearEntitlementsCache();
+    await w?.org.destroy();
+  });
+
+  it('keeps the job an expense already has, and refuses a new or changed job', async (test) => {
+    if (!pulseHere) test.skip();
+    await setPulse('full');
+    const saved = await createExpense(w.roles.submitter, tagged(jobs[0]!));
+    await setPulse('view_only');
+    const fresh = await failure(createExpense(w.roles.submitter, tagged(jobs[1]!)));
+    expect(fresh).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/view only/) });
+    const changed = await failure(
+      updateExpense(w.roles.submitter, saved.id, tagged(jobs[1]!), await versionOf(saved.id)),
+    );
+    expect(changed).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/view only/) });
+    expect(await tagsOf(saved.id)).toEqual([jobs[0]]);
+    await updateExpense(
+      w.roles.submitter,
+      saved.id,
+      { ...tagged(jobs[0]!), merchant: 'Lumber yard north' },
+      await versionOf(saved.id),
+    );
+    expect(await tagsOf(saved.id)).toEqual([jobs[0]]);
+    // The same job sent in upper case is still the job it had.
+    await updateExpense(
+      w.roles.submitter,
+      saved.id,
+      tagged(jobs[0]!.toUpperCase()),
+      await versionOf(saved.id),
+    );
+    expect(await tagsOf(saved.id)).toEqual([jobs[0]]);
+    const untagged = await createExpense(w.roles.submitter, reimbursement(w, 400));
+    expect(await tagsOf(untagged.id)).toEqual([null]);
+  });
+
+  it('refuses any job tag while Pulse is locked', async (test) => {
+    if (!pulseHere) test.skip();
+    await setPulse('full');
+    const saved = await createExpense(w.roles.submitter, tagged(jobs[0]!));
+    await setPulse('locked');
+    expect((await failure(createExpense(w.roles.submitter, tagged(jobs[1]!))))?.code).toBe('VALIDATION');
+    expect(
+      (await failure(updateExpense(w.roles.submitter, saved.id, tagged(jobs[0]!), await versionOf(saved.id))))
+        ?.code,
+    ).toBe('VALIDATION');
+  });
+
+  it('saves a new or changed job with Pulse at full access', async (test) => {
+    if (!pulseHere) test.skip();
+    await setPulse('full');
+    const saved = await createExpense(w.roles.submitter, tagged(jobs[1]!));
+    expect(await tagsOf(saved.id)).toEqual([jobs[1]]);
+    await updateExpense(w.roles.submitter, saved.id, tagged(jobs[2]!), await versionOf(saved.id));
+    expect(await tagsOf(saved.id)).toEqual([jobs[2]]);
+  });
+});

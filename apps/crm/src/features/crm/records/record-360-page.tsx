@@ -6,7 +6,7 @@ import { ApiClientError } from '@/lib/api';
 import { Breadcrumbs, Button, EmptyState, Illustration, Skeleton, buttonVariants } from '@/components/ui';
 import type { ActivityOutcome } from '@/server/services/crm-contracts';
 import { formatMoney } from '../lib/format';
-import { useOrg } from '@/features/shell/org-context';
+import { siblingReadable, useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import type { Account360Dto, Contact360Dto, Record360Dto } from '@/server/services/crm-contracts';
 import { useRecord360, useWmsActivity } from '../api';
@@ -62,7 +62,8 @@ export function Record360Page({
   const { org, apps } = useOrg();
   const query = useRecord360(kind, itemId);
   // Warehouse orders of the linked WMS client, woven into an account's activity (fix list F-65).
-  const wms = useWmsActivity(itemId, kind === 'accounts' && (apps?.entitled.wms ?? false));
+  // A view only WMS still shows its orders here (CR-4, F-127).
+  const wms = useWmsActivity(itemId, kind === 'accounts' && siblingReadable(apps, 'wms'));
   const warehouse = wms.data?.available ? wms.data.orders : undefined;
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerOutcome, setComposerOutcome] = useState<ActivityOutcome>('completed');

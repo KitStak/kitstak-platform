@@ -115,7 +115,14 @@ function ProjectsMark({ size = 14 }: { readonly size?: number }) {
   );
 }
 
-function TaskItem({ task, onUnlink }: { readonly task: BridgeTask; readonly onUnlink: () => void }) {
+function TaskItem({
+  task,
+  onUnlink,
+}: {
+  readonly task: BridgeTask;
+  /** Null when Projects is view only: the task shows with no unlink. */
+  readonly onUnlink: (() => void) | null;
+}) {
   return (
     <li className="group flex items-start gap-2.5 py-2" data-testid="wms-project-task">
       {/* Same glyph as KitStak Projects, tinted with the task's status color. */}
@@ -181,11 +188,15 @@ function TaskItem({ task, onUnlink }: { readonly task: BridgeTask; readonly onUn
             <ArrowUpRight className="h-4 w-4" aria-hidden />
             Open {task.key} in Projects
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onUnlink} className="text-danger">
-            <Unlink className="h-4 w-4" aria-hidden />
-            Unlink from this record
-          </DropdownMenuItem>
+          {onUnlink ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onUnlink} className="text-danger">
+                <Unlink className="h-4 w-4" aria-hidden />
+                Unlink from this record
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -493,6 +504,10 @@ export function ProjectTasksCard({
   const [showDone, setShowDone] = React.useState(false);
   const data = query.data?.data;
   if (!data?.available) return null;
+  // A view only Projects shows the linked work read only (CR-4, F-127): no create, no unlink.
+  // With nothing linked there is nothing to show, so the card stays out of the way.
+  const readOnly = data.readOnly === true;
+  if (readOnly && data.work.tasks.length === 0 && data.work.projects.length === 0) return null;
 
   const tasks = data.work.tasks;
   const open = tasks.filter((t) => !t.done);
@@ -531,12 +546,14 @@ export function ProjectTasksCard({
         </span>
       }
       action={
-        <Tooltip content="Create a task in KitStak Projects">
-          <Button size="xs" variant="ghost" onClick={() => setCreating(true)} data-testid="wms-create-task">
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create task
-          </Button>
-        </Tooltip>
+        readOnly ? undefined : (
+          <Tooltip content="Create a task in KitStak Projects">
+            <Button size="xs" variant="ghost" onClick={() => setCreating(true)} data-testid="wms-create-task">
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Create task
+            </Button>
+          </Tooltip>
+        )
       }
     >
       {data.work.projects.length > 0 ? (
@@ -579,17 +596,23 @@ export function ProjectTasksCard({
       {tasks.length === 0 ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-secondary">No tasks linked yet.</p>
-          <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Create task
-          </Button>
+          {readOnly ? null : (
+            <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Create task
+            </Button>
+          )}
         </div>
       ) : (
         <>
           {visible.length ? (
             <ul className="-my-1 divide-y divide-border">
               {visible.map((task) => (
-                <TaskItem key={task.id} task={task} onUnlink={() => void unlink(task.linkId, task.key)} />
+                <TaskItem
+                  key={task.id}
+                  task={task}
+                  onUnlink={readOnly ? null : () => void unlink(task.linkId, task.key)}
+                />
               ))}
             </ul>
           ) : (

@@ -509,7 +509,7 @@ export function BillEditor({
                             <X aria-hidden className="size-3.5" />
                           </button>
                         </span>
-                      ) : (
+                      ) : data.wmsCanMatch ? (
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 text-fg-link underline"
@@ -517,7 +517,7 @@ export function BillEditor({
                         >
                           <PackageSearch aria-hidden className="size-3.5" /> Match to a purchase order
                         </button>
-                      )
+                      ) : null
                     ) : null}
                     <span className="ml-auto font-medium text-fg tabular-nums">
                       {cents === null ? 'Needs an amount' : formatCents(cents)}
