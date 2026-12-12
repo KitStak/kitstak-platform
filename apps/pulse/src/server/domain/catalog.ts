@@ -18,6 +18,7 @@ import {
   type SharedCustomer,
   suggestSharedCode,
 } from '@/server/integrations/customers';
+import { isWarehouseClient, warehouseClientIds } from '@/server/integrations/wms';
 import type { PartsOwnerValue, PricingModelValue, StreamSource, VasBilling } from '@/lib/constants';
 import type {
   ClientDTO,
@@ -298,12 +299,15 @@ export const listClients = scoped(async function listClients(
           FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL GROUP BY client_id`,
   );
   const byClient = new Map(counts.map((row) => [row.client_id, row]));
-  return found.map((row) =>
-    toClientDTO(row, access, {
+  const customers = found.flatMap((row) => (row.coreCustomerId ? [row.coreCustomerId] : []));
+  const inWarehouse = customers.length > 0 ? await warehouseClientIds(ctx, customers) : null;
+  return found.map((row) => ({
+    ...toClientDTO(row, access, {
       jobCount: byClient.get(row.id)?.n ?? 0,
       openJobCount: byClient.get(row.id)?.open ?? 0,
     }),
-  );
+    warehouseClient: isWarehouseClient(row.coreCustomerId, inWarehouse),
+  }));
 });
 
 export const getClientRow = scoped(async function getClientRow(
@@ -500,11 +504,14 @@ async function clientsLinkedTo(
 /**
  * The shared customer a person's new client stands for: the one picked, or the one with exactly the
  * typed name that no Pulse client has yet. More than one free customer with that name needs a pick.
+ * `nameField` is the box the name was typed in: `name` in Settings, `clientName` on a job form,
+ * which has no customer picker, so there the person is sent to Settings to pick one.
  */
 async function sharedCustomerFor(
   tx: Executor,
   ctx: DomainContext,
   input: ClientInput,
+  nameField: 'name' | 'clientName' = 'name',
 ): Promise<SharedCustomer | null> {
   const picked = input.coreCustomerId ?? null;
   const found = picked ? await getSharedCustomer(ctx, picked) : null;
@@ -523,9 +530,13 @@ async function sharedCustomerFor(
   if (free.length === 0) {
     const customer = candidates[0]!;
     const text = `${customer.name} is already your client ${linked.get(customer.id)!.name}. Use that client.`;
-    throw invalid(text, picked ? { coreCustomerId: text } : { name: text });
+    throw invalid(text, picked ? { coreCustomerId: text } : { [nameField]: text });
   }
   if (free.length > 1) {
+    if (nameField === 'clientName') {
+      const text = `More than one KitStak customer is called ${free[0]!.name}. Add the client under Settings, Catalogs first, where you can pick the one it stands for.`;
+      throw invalid(text, { clientName: text });
+    }
     const text = `More than one KitStak customer is called ${free[0]!.name}. Pick the one this client stands for.`;
     throw invalid(text, { coreCustomerId: text });
   }
@@ -534,16 +545,21 @@ async function sharedCustomerFor(
 
 /**
  * ADR-025: Core owns the customer, so a client a person makes stands for a shared customer when it
- * is one (see `sharedCustomerFor`); Pulse never makes a second, unlinked copy of it. Without a typed
- * code the client takes the customer's code when no other Pulse client has it. Blank contact fields
- * come from the customer. Two saves at once are stopped by the unique index (clients_core_customer_key).
+ * is one (see `sharedCustomerFor`), instead of being a second, unlinked copy of it. That holds for a
+ * client made in Settings (`createClient` with `guardLookAlike`) and for one made by saving a job
+ * with a typed new client name (the new job form and quick add, `ensureClientByName`). A client an
+ * import makes, from a clients file or with Create missing, is not linked yet (fix list F-29).
+ * Without a typed code the client takes the customer's code when no other Pulse client has it.
+ * Blank contact fields come from the customer. Two saves at once are stopped by the unique index
+ * (clients_core_customer_key).
  */
 async function linkSharedCustomer(
   tx: Executor,
   ctx: DomainContext,
   input: ClientInput,
+  nameField: 'name' | 'clientName' = 'name',
 ): Promise<ClientInput> {
-  const shared = await sharedCustomerFor(tx, ctx, input);
+  const shared = await sharedCustomerFor(tx, ctx, input, nameField);
   if (!shared) return input;
   const picked = Boolean(input.coreCustomerId);
   let code = cleanText(input.code);
@@ -684,7 +700,11 @@ export const createClient = scoped(async function createClient(
   });
 });
 
-/** Finds a live client by exact name (no case), or makes one. Used by quick add and imports. */
+/**
+ * Finds a live client by exact name or code (no case), or makes one, linked to the shared customer
+ * of that name when there is one (`linkSharedCustomer`). Used when a job is saved with a typed client
+ * name: the new job form, quick add and a job made from a scenario.
+ */
 export const ensureClientByName = scoped(async function ensureClientByName(
   tx: Executor,
   ctx: DomainContext,
@@ -706,7 +726,8 @@ export const ensureClientByName = scoped(async function ensureClientByName(
       ),
     )
     .limit(1);
-  return found ?? insertClient(tx, ctx, { name: clean });
+  if (found) return found;
+  return insertClient(tx, ctx, await linkSharedCustomer(tx, ctx, { name: clean }, 'clientName'));
 }, 1);
 
 /**

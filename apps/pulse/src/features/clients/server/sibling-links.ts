@@ -6,7 +6,12 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain';
-import { siblingDb, tableExists, type IntegrationAvailability } from '@/server/integrations';
+import {
+  siblingDb,
+  tableExists,
+  warehouseClientIds,
+  type IntegrationAvailability,
+} from '@/server/integrations';
 import type { ClientDTO } from '@/lib/types';
 
 export interface SiblingLink {
@@ -40,7 +45,11 @@ export const clientSiblingLinks = scoped(async function clientSiblingLinks(
       // CRM is away: no link.
     }
   }
-  if (available.wms && client.coreCustomerId)
-    links.push({ app: 'wms', label: 'Open the WMS client', path: `/clients/${client.coreCustomerId}` });
+  // Only a customer the warehouse has as a client: one only Ledger or CRM made has no WMS page.
+  if (available.wms && client.coreCustomerId) {
+    const found = await warehouseClientIds(ctx, [client.coreCustomerId]);
+    if (found?.has(client.coreCustomerId))
+      links.push({ app: 'wms', label: 'Open the WMS client', path: `/clients/${client.coreCustomerId}` });
+  }
   return links;
 });

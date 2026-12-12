@@ -8,6 +8,8 @@
  *    clients for one customer, and never links a deleted customer or another workspace's.
  *  - A typed name that is exactly a shared customer's links to it too, so no unlinked copy is made.
  *    Two free customers with that name need a pick. A registry that cannot be read stops the save.
+ *  - A client made by saving a job with a typed new client name (new job form, quick add) links the
+ *    same way, and is refused under the client box when it cannot link to one customer.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +28,7 @@ import { siblingDb } from '@/server/integrations/detect';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { createClient, listLinkableCustomers } from './catalog';
+import { createJob, quickAddJob } from './jobs';
 
 const ready = await databaseReady();
 const GUARD = { guardLookAlike: true } as const;
@@ -230,5 +233,72 @@ describe.skipIf(!ready)('a client linked to a shared customer', () => {
         message: 'That KitStak customer is already one of your clients. Use that client.',
       },
     );
+  });
+
+  it('links a client made by saving a job with a typed new client name', async () => {
+    const reef = await addCustomer(org, 'REEFCO', 'Reef Outfitters', { contact: 'Ree Reef' });
+    const job = await quickAddJob(owner, {
+      clientName: 'reef outfitters',
+      createClient: true,
+      name: 'Reef kits',
+    });
+    const [client] = await org.query<{
+      name: string;
+      code: string;
+      core_customer_id: string;
+      contact_name: string;
+    }>(
+      `select name, code, core_customer_id::text as core_customer_id, contact_name from pulse.clients where id = $1`,
+      [job.clientId],
+    );
+    expect(client).toEqual({
+      name: 'Reef Outfitters',
+      code: 'REEFCO',
+      core_customer_id: reef,
+      contact_name: 'Ree Reef',
+    });
+    // The same name again finds that client: still one client for the customer.
+    const again = await createJob(owner, { name: 'Reef refills', clientName: 'Reef Outfitters' });
+    expect(again.clientId).toBe(job.clientId);
+  });
+
+  it('refuses a typed job client name it cannot link to one customer, under the client box', async () => {
+    const shoal = await addCustomer(org, 'SHOAL', 'Shoal Supply');
+    await createClient(owner, { name: 'Shoal Co', coreCustomerId: shoal });
+    await expect(
+      quickAddJob(owner, { clientName: 'Shoal Supply', createClient: true, name: 'Shoal kits' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'Shoal Supply is already your client Shoal Co. Use that client.',
+      fields: { clientName: expect.stringContaining('Use that client.') },
+    });
+    await addCustomer(org, 'COVE1', 'Cove Trading');
+    await addCustomer(org, 'COVE2', 'Cove Trading');
+    await expect(
+      createJob(owner, { name: 'Cove kits', clientName: 'Cove Trading', createClient: true }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message:
+        'More than one KitStak customer is called Cove Trading. Add the client under Settings, Catalogs first, where you can pick the one it stands for.',
+      fields: { clientName: expect.any(String) },
+    });
+    const made = await org.query(
+      `select 1 from pulse.clients where org_id = $1 and lower(name) in ('shoal supply', 'cove trading')`,
+      [org.orgId],
+    );
+    expect(made).toHaveLength(0);
+  });
+
+  it('makes a typed job client with no shared customer of that name as before, unlinked', async () => {
+    const job = await quickAddJob(owner, {
+      clientName: 'Inlet Novelty',
+      createClient: true,
+      name: 'Inlet kits',
+    });
+    const [client] = await org.query<{ core_customer_id: string | null }>(
+      `select core_customer_id::text as core_customer_id from pulse.clients where id = $1`,
+      [job.clientId],
+    );
+    expect(client?.core_customer_id).toBeNull();
   });
 });

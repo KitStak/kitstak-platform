@@ -211,6 +211,8 @@ export interface ClientDTO {
   readonly color: string | null;
   readonly coreCustomerId: string | null;
   readonly crmAccountItemId: string | null;
+  /** In the client list: the client is a client of the org's warehouse, so a job can earn from its bill. */
+  readonly warehouseClient?: boolean;
   readonly source: StreamSource;
   readonly isSample: boolean;
   readonly version: number;
