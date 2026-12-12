@@ -1,6 +1,7 @@
 'use client';
 /** Add or edit a customer: the shared code and name, and Ledger's invoice settings (SPEC 5.2). */
 import { Plus } from 'lucide-react';
+import { apiGet } from '@/lib/api-client';
 import { createCustomerAction, updateCustomerAction } from '@/server/actions/parties';
 import {
   FormDialog,
@@ -36,8 +37,21 @@ export interface CustomerFormValues {
   readonly notes: string | null;
 }
 
+/** A free code made from the name (fix list F-29). Empty when the server cannot say: the person types one. */
+export async function suggestCustomerCode(name: string): Promise<string> {
+  try {
+    const answer = await apiGet<{ code: string }>(
+      `/api/v1/customers/code-suggestion?name=${encodeURIComponent(name)}`,
+    );
+    return answer.code;
+  } catch {
+    return '';
+  }
+}
+
 function fields(terms: readonly FormOption[], rates: readonly FormOption[], editing: boolean): FormField[] {
   return [
+    { kind: 'text', name: 'name', label: 'Name', required: true },
     {
       kind: 'text',
       name: 'code',
@@ -46,9 +60,9 @@ function fields(terms: readonly FormOption[], rates: readonly FormOption[], edit
       disabled: editing,
       hint: editing
         ? 'Other KitStak apps use this code, so it stays.'
-        : 'A short code, like HRB. Other KitStak apps use it too.',
+        : 'Made from the name, and free in every KitStak app. You can change it.',
+      suggestFrom: editing ? undefined : { field: 'name', suggest: suggestCustomerCode },
     },
-    { kind: 'text', name: 'name', label: 'Name', required: true },
     {
       kind: 'text',
       name: 'billingEmails',

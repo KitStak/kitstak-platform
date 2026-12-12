@@ -43,7 +43,15 @@ import { Teach } from '@/components/pulse/teach';
 import { PRICING_MODEL_LABELS, PRICING_MODEL_VALUES } from '@/lib/constants';
 import { matchClientName } from '@/lib/client-names';
 import { formatUnitPrice } from '@/lib/format';
-import { useClients, useItems, useJobTypes, useLaborClasses, useSites } from '@/lib/hooks/use-data';
+import {
+  useClientCodeSuggestion,
+  useClients,
+  useItems,
+  useJobTypes,
+  useLaborClasses,
+  useSites,
+} from '@/lib/hooks/use-data';
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
 import type { ClientDTO, ItemDTO, JobTypeDTO, SiteDTO } from '@/lib/types';
@@ -754,6 +762,15 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
   /** Every client, to name the look alike on its button (the list on screen may be filtered). */
   const everyClient = useClients({});
   const nameInput = useRef<HTMLInputElement>(null);
+  /** A new client's code follows the name (a free code, F-29) until the person types a code of their own. */
+  const [codeTyped, setCodeTyped] = useState(false);
+  const settledName = useDebouncedValue(form.name, 300);
+  const suggestion = useClientCodeSuggestion(settledName, { enabled: editing === 'new' && !codeTyped });
+  const suggestedCode =
+    editing === 'new' && !codeTyped && settledName.trim() !== '' && settledName === form.name
+      ? (suggestion.data?.code ?? '')
+      : '';
+  const codeValue = editing === 'new' && !codeTyped ? suggestedCode : form.code;
   const lookAlikeStands = editing !== null && lookAlike !== null && lookAlike === form.name.trim();
   const closest = lookAlikeStands
     ? (matchClientName(
@@ -764,6 +781,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
 
   const open = (client: ClientDTO | 'new'): void => {
     setLookAlike(null);
+    setCodeTyped(false);
     setForm(
       client === 'new'
         ? {
@@ -806,7 +824,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
     if (Object.keys(problems).length > 0) return;
     const input = {
       name: form.name.trim(),
-      code: form.code.trim() || null,
+      code: codeValue.trim() || null,
       status: form.status as 'active' | 'inactive',
       contactName: form.contactName.trim() || null,
       contactEmail: form.contactEmail.trim() || null,
@@ -1012,7 +1030,11 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
               </Field>
               <Field
                 label="Short code"
-                hint="Leave it empty and Pulse makes one."
+                hint={
+                  editing === 'new' && !codeTyped
+                    ? 'Made from the name, and free in every KitStak app. You can change it.'
+                    : 'Leave it empty and Pulse makes one.'
+                }
                 error={errors.code ?? null}
               >
                 {({ inputId, invalid, describedBy }) => (
@@ -1020,9 +1042,12 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                     id={inputId}
                     invalid={invalid}
                     aria-describedby={describedBy}
-                    value={form.code}
+                    value={codeValue}
                     maxLength={40}
-                    onChange={(event) => setForm({ ...form, code: event.target.value })}
+                    onChange={(event) => {
+                      if (editing === 'new') setCodeTyped(true);
+                      setForm({ ...form, code: event.target.value });
+                    }}
                     placeholder="ACME"
                     data-testid="client-code"
                   />

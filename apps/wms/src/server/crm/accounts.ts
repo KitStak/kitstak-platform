@@ -11,15 +11,19 @@
  * Fails soft: no CRM schema (PGlite tests, standalone installs), no `crm` entitlement, or a person
  * who is not a member of the organization all read as `available: false`, and the UI hides the CRM
  * parts. A link write in those cases is refused.
+ *
+ * The sibling rule (CR-4, F-127): the linked accounts are a read, so a view only CRM still shows
+ * them, read only (`readOnly`, no "Link to CRM"). The pickers, the "start from" prefill and the link
+ * itself are writes and need CRM at full access.
  */
 import { eq, sql } from 'drizzle-orm';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import { rowsOf } from '@/server/db/sql';
 import * as schema from '@/server/db/schema';
@@ -36,6 +40,8 @@ export interface CrmAccountRef {
 export interface ClientCrmDto {
   /** CRM is installed, licensed and this person is in the organization. */
   readonly available: boolean;
+  /** True when CRM is view only: the linked accounts show, and nothing can be linked from here. */
+  readonly readOnly: boolean;
   readonly crmUrl: string;
   /** CRM accounts linked to this client (usually one). */
   readonly accounts: readonly CrmAccountRef[];
@@ -58,13 +64,22 @@ export function crmAccountUrl(base: string, orgSlug: string, boardId: string, it
   return `${base}/${encodeURIComponent(orgSlug)}/boards/${boardId}?item=${itemId}`;
 }
 
+/** The sentence for a link refused because CRM is view only. */
+export const CRM_VIEW_ONLY_MESSAGE =
+  'KitStak CRM is view only right now, so accounts cannot be linked. Pick a plan in the Portal to link them.';
+
 interface CrmAccess {
   readonly orgId: string;
   readonly orgSlug: string;
+  /** CRM is view only: reads only. Never true for the `write` use. */
+  readonly readOnly: boolean;
 }
 
-/** The org and its slug when the CRM can be used from here, else null. Never throws. */
-async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null> {
+/**
+ * The org and its slug when the CRM may be used from here for `use` (CR-4), else null. The
+ * default is `write`, full access only; only a display read passes `read`. Never throws.
+ */
+async function crmAccess(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'): Promise<CrmAccess | null> {
   try {
     const [installed] = rowsOf<{ ok: boolean }>(
       await db.execute(
@@ -75,11 +90,8 @@ async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null
     if (installed?.ok !== true) return null;
     const orgId = await warehouseOrgId(db);
     if (!orgId) return null;
-    if (
-      !entitlementsAllowAll() &&
-      !(await hasModule(db as unknown as EntitlementsDb, orgId, 'crm').catch(() => false))
-    )
-      return null;
+    const level = await wmsSiblingLevel(db, orgId, 'crm', use);
+    if (level === 'off') return null;
     const [org] = rowsOf<{ slug: string | null; member: boolean }>(
       await db.execute(
         sql`select o.slug,
@@ -89,7 +101,7 @@ async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null
       ),
     );
     if (!org?.slug || org.member !== true) return null;
-    return { orgId, orgSlug: org.slug };
+    return { orgId, orgSlug: org.slug, readOnly: level === 'read_only' };
   } catch (error) {
     console.warn('[crm] accounts unavailable', error);
     return null;
@@ -128,12 +140,12 @@ const ACCOUNT_SELECT = sql`
 const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
   and b.deleted_at is null and i.parent_item_id is null`;
 
-/** The CRM accounts linked to this WMS client. */
+/** The CRM accounts linked to this WMS client. A view only CRM still shows them, read only. */
 export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: string): Promise<ClientCrmDto> {
   await requireClient(db, auth, clientId);
   const base = crmUrl();
-  const access = await crmAccess(db, auth);
-  if (!access) return { available: false, crmUrl: base, accounts: [] };
+  const access = await crmAccess(db, auth, 'read');
+  if (!access) return { available: false, readOnly: false, crmUrl: base, accounts: [] };
   try {
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT}
@@ -141,10 +153,15 @@ export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: strin
         where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT}
         order by i.name limit 10`),
     );
-    return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };
+    return {
+      available: true,
+      readOnly: access.readOnly,
+      crmUrl: base,
+      accounts: rows.map((row) => toRef(base, access, row)),
+    };
   } catch (error) {
     console.warn('[crm] client accounts skipped', error);
-    return { available: false, crmUrl: base, accounts: [] };
+    return { available: false, readOnly: false, crmUrl: base, accounts: [] };
   }
 }
 
@@ -152,7 +169,10 @@ function likeTerm(query: string): string {
   return `%${query.trim().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
-/** CRM accounts by name, most recently changed first, for the link and "start from" pickers. */
+/**
+ * CRM accounts by name, most recently changed first, for the link and "start from" pickers. Both
+ * pickers lead to a write, so this needs CRM at full access (the default `write` use).
+ */
 export async function searchCrmAccounts(
   db: AppDb,
   auth: AuthContext,
@@ -189,7 +209,13 @@ export async function linkCrmAccount(
 ): Promise<ClientCrmDto> {
   await requireClient(db, auth, clientId);
   const access = await crmAccess(db, auth);
-  if (!access) throw new AppError('INVALID_STATE', 'KitStak CRM is not available for this organization.');
+  if (!access)
+    throw new AppError(
+      'INVALID_STATE',
+      (await crmAccess(db, auth, 'read'))
+        ? CRM_VIEW_ONLY_MESSAGE
+        : 'KitStak CRM is not available for this organization.',
+    );
   const [item] = rowsOf<{ id: string; board_id: string }>(
     await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from crm.items i join crm.boards b on b.id = i.board_id
       where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT}`),

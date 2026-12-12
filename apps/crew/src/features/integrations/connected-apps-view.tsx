@@ -6,10 +6,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CircleCheck, CircleDashed, CircleOff, RefreshCw } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleOff, Eye, RefreshCw } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Select, toast } from '@/components/ui';
 import { formatWhen } from '@/lib/dates';
+import { linkChoices, NOT_LINKED } from '@/lib/link-choices';
 import { routes } from '@/lib/routes';
 import { useRun } from '@/features/people/bits';
 import { linkPersonToWmsAction, linkSiteAction, syncNowAction } from '@/server/actions/integrations';
@@ -20,7 +21,7 @@ import type {
   SiteLinkDTO,
 } from '@/server/integrations/connected-apps';
 
-const NONE = '__none';
+const NONE = NOT_LINKED;
 
 const APP_WORDS: Readonly<Record<ConnectedAppDTO['app'], { readonly name: string; readonly gives: string }>> =
   {
@@ -54,6 +55,12 @@ function StateBadge({ app }: { readonly app: Pick<ConnectedAppDTO, 'state'> }) {
     return (
       <Badge tone="success" icon={<CircleCheck aria-hidden className="size-3.5" />}>
         Connected
+      </Badge>
+    );
+  if (app.state === 'view_only')
+    return (
+      <Badge tone="neutral" icon={<Eye aria-hidden className="size-3.5" />}>
+        View only
       </Badge>
     );
   if (app.state === 'not_set_up')
@@ -140,6 +147,13 @@ export function AppsPanel({
                       : 'Not synced yet.'}
                 </p>
               ) : null}
+              {app.state === 'view_only' ? (
+                <p className="text-fg-muted" data-testid={`view-only-${app.app}`}>
+                  {APP_WORDS[app.app].name} is view only on your plan right now. What it already sent stays in
+                  Crew, and its links still show. Nothing new syncs and no new link can be made until it is
+                  active again.
+                </p>
+              ) : null}
               {app.state === 'connected' && app.lastStatus === 'failed' && app.lastError ? (
                 <p className="text-danger-text">{app.lastError}</p>
               ) : null}
@@ -181,18 +195,19 @@ export function AppsPanel({
   );
 }
 
-function withNone(options: readonly LinkOptionDTO[]): LinkOptionDTO[] {
-  return [{ value: NONE, label: 'Not linked' }, ...options];
-}
-
 export function SiteLinksPanel({
   sites,
   pulseSites,
   wmsWarehouses,
+  pulseReadOnly = false,
+  wmsReadOnly = false,
 }: {
   readonly sites: readonly SiteLinkDTO[];
   readonly pulseSites: readonly LinkOptionDTO[] | null;
   readonly wmsWarehouses: readonly LinkOptionDTO[] | null;
+  /** The app is view only: its links show and can be cleared, not changed. */
+  readonly pulseReadOnly?: boolean;
+  readonly wmsReadOnly?: boolean;
 }) {
   const { run, pending } = useRun();
   const [links, setLinks] = useState(sites);
@@ -248,7 +263,7 @@ export function SiteLinksPanel({
                         size="sm"
                         aria-label={`Pulse site for ${site.name}`}
                         value={site.pulseSiteId ?? NONE}
-                        options={withNone(pulseSites)}
+                        options={linkChoices(pulseSites, pulseReadOnly)}
                         disabled={pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { pulseSiteId: value === NONE ? null : value })
@@ -262,7 +277,7 @@ export function SiteLinksPanel({
                         size="sm"
                         aria-label={`WMS warehouse for ${site.name}`}
                         value={site.wmsWarehouseId ?? NONE}
-                        options={withNone(wmsWarehouses)}
+                        options={linkChoices(wmsWarehouses, wmsReadOnly)}
                         disabled={pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { wmsWarehouseId: value === NONE ? null : value })
@@ -283,9 +298,12 @@ export function SiteLinksPanel({
 export function PeopleLinksPanel({
   people,
   wmsUsers,
+  readOnly = false,
 }: {
   readonly people: readonly PersonLinkDTO[];
   readonly wmsUsers: readonly LinkOptionDTO[];
+  /** WMS is view only: the links show and can be cleared, not changed. */
+  readonly readOnly?: boolean;
 }) {
   const { run, pending } = useRun();
   const [links, setLinks] = useState(people);
@@ -338,7 +356,7 @@ export function PeopleLinksPanel({
                   size="sm"
                   aria-label={`WMS user for ${person.name}`}
                   value={person.wmsUserId ?? NONE}
-                  options={withNone(wmsUsers)}
+                  options={linkChoices(wmsUsers, readOnly)}
                   disabled={pending === `person-${person.personId}`}
                   onValueChange={(value) => void save(person, value === NONE ? null : value)}
                 />

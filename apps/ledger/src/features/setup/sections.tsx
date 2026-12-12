@@ -421,6 +421,11 @@ const STATUS_WORDS: Readonly<
   >
 > = {
   on: { label: 'Connected', tone: 'success', note: '' },
+  view_only: {
+    label: 'View only',
+    tone: 'neutral',
+    note: 'It is view only on your plan right now. What it already sent stays in Ledger and still shows here, but nothing new comes across until it has full access again.',
+  },
   not_set_up: {
     label: 'Not set up yet',
     tone: 'warning',
@@ -463,7 +468,9 @@ function AppCard({ app }: { readonly app: ConnectedApp }) {
             ? `${app.lastWhat}: ${formatIsoDate(app.lastOn)}.`
             : app.status === 'on'
               ? (app.idle ?? 'Ready.')
-              : 'Nothing comes across until it is connected.'}
+              : app.status === 'view_only'
+                ? 'Nothing new comes across while it is view only.'
+                : 'Nothing comes across until it is connected.'}
       </p>
     </li>
   );

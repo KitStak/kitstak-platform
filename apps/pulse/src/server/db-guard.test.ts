@@ -84,6 +84,7 @@ const SIBLING_ALLOWED = new Set([
   'server/integrations/detect.ts',
   'server/integrations/index.ts',
   'server/integrations/crm.ts',
+  'server/integrations/customers.ts',
   'server/integrations/crew.ts',
   'server/integrations/projects.ts',
   'server/integrations/programs.ts',

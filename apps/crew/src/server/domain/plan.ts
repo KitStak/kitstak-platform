@@ -167,6 +167,7 @@ export const readPlanPage = scoped(async function readPlanPage(
   const run = await planDays(db, ctx.orgId, planSite, datesFrom(today, PLAN_DAYS_AHEAD), {
     canSeePay: pay,
     userId: ctx.userId,
+    pulseUse: 'read',
   });
   const past = await readPlanActual(
     db,
@@ -301,7 +302,7 @@ async function readPlanActual(
         lte(planSnapshots.workDate, dates.at(-1)!),
       ),
     );
-  const live = await planDays(executor, orgId, site, dates, { canSeePay: false });
+  const live = await planDays(executor, orgId, site, dates, { canSeePay: false, pulseUse: 'read' });
   const worked = await executor.execute(
     sql`SELECT work_date::text AS date, COALESCE(sum(worked_minutes), 0)::int AS minutes FROM crew.time_days WHERE org_id = ${orgId} AND site_id = ${site.id} AND work_date BETWEEN ${dates[0]!} AND ${dates.at(-1)!} GROUP BY work_date`,
   );
@@ -350,7 +351,7 @@ export const readPlanGaps = scoped(async function readPlanGaps(
   if (!access || !siteInScope(access, siteId)) return null;
   const site = await loadSite(db, ctx.orgId, siteId);
   const canSeePay = canCrew(access.role, 'pay:read');
-  const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay });
+  const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay, pulseUse: 'read' });
   return run.days.map((day) => ({
     date: day.date,
     hasWork: day.hasWork,
@@ -382,6 +383,7 @@ export const readHomePlan = scoped(async function readHomePlan(
   for (const site of visible) {
     const run = await planDays(db, ctx.orgId, toPlanSite(site), datesFrom(todayInZone(site.timezone), 3), {
       canSeePay: false,
+      pulseUse: 'read',
     });
     for (const day of run.days) {
       if (!day.hasWork || day.calc.gap === null || day.calc.gap === 0 || day.calc.peopleNeeded === null)
