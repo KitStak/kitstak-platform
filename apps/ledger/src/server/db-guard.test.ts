@@ -98,6 +98,8 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
     "sibling read of this workspace's own CRM accounts and the crm.customer_links write when one becomes a customer (SPEC 9.6): the crm schema has no Ledger policy",
   'server/domain/wms-purchase-orders.ts':
     "sibling read of this workspace's own warehouse schema (purchase orders and receipts) for the bill match: WMS schemas have no Ledger policy",
+  'server/domain/wms-warehouse-state.ts':
+    "sibling read of whether this workspace's own warehouse has purchase orders, so a failed read on a bill save says try again (F-128): WMS schemas have no Ledger policy",
 };
 
 const SIBLING_ALLOWED = new Set<string>();

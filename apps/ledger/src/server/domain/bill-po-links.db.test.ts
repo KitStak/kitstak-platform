@@ -9,6 +9,7 @@
  *   - an own line id is saved with the warehouse's code;
  *   - on an edit, a link the bill already had is kept as stored, code included;
  *   - an org without a warehouse cannot add a new link;
+ *   - when its own warehouse cannot be read, the save is refused with "try again", not "no warehouse";
  *   - a Pulse job that is not the org's own is refused on a bill line.
  */
 import { randomUUID } from 'node:crypto';
@@ -249,6 +250,27 @@ describe.skipIf(!ready)('a bill line only links the org own purchase order line 
     expect(await storedLines(none, saved.id)).toEqual([
       { wms_po_line_id: theirLine, wms_po_code: 'PO-OLD-2' },
     ]);
+  });
+
+  it('says try again, not no warehouse, when the warehouse read fails', async () => {
+    const broken = await books('po-links-broken');
+    try {
+      const line = await warehouse(broken, 'PO-BROKEN-1');
+      // The reader's query names this column: renaming it makes the read throw (and fail soft).
+      await broken.org.query(
+        `alter table "${broken.schema}".purchase_order_lines rename column unit_cost to unit_cost_gone`,
+      );
+      const refused = await failure(
+        createBill(broken.owner, bill(broken, 'F128-BROKEN', [poLine(broken, line, 'PO-BROKEN-1')])),
+      );
+      expect(refused?.code).toBe('VALIDATION');
+      expect(refused?.message).toBe(
+        'Ledger could not check the purchase order line in the warehouse just now. Try again.',
+      );
+      expect(refused?.fields?.['lines.0.wmsPoLineId']).toBe('Could not check it. Try again.');
+    } finally {
+      await drop(broken);
+    }
   });
 
   it('refuses a Pulse job that is not the org own on a bill line', async () => {

@@ -2018,7 +2018,7 @@ Every open item, F-01 through F-128, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Save a Ledger bill line with a purchase order line id from another org's warehouse, or with a made up code like `PO-I-MADE-UP`: the save succeeds with only a UUID shape check. The code is taken from the screen, and an org with no WMS shows that code on the bill with no receipt check. The action takes `wmsPoLineId` and `wmsPoCode` from the client (`apps/ledger/src/server/actions/bills.ts`) and the domain stored both in `ledger.bill_lines` (`domain/bills.ts`). Reads were already safe: `poLineFacts` reads only the org's own tenant schema.
 - **Why it matters:** A bill can point at another org's purchase order line, or show one that does not exist, so the bill page and its receipt match say something untrue. Reads stay in the org's own warehouse: an integrity bug, not a leak.
 - **Suggested fix:** On save, a new or changed purchase order line id is looked up in the org's own WMS tenant schema and refused when it is not there or the org has no WMS; the code saved is the warehouse's. A link the bill already had is kept as stored. A Pulse job on a bill line must be the org's own, as on an expense.
-- **Source / status notes:** Independent review of #273, Dec 12, 2026. Fix in [#280](https://github.com/KitStak/kitstak-platform/pull/280), open and not merged yet.
+- **Source / status notes:** Independent review of #273, Dec 12, 2026. Fix in [#280](https://github.com/KitStak/kitstak-platform/pull/280), open and not merged yet. From the review of #280: when the org's own warehouse cannot be read, the save says to try again instead of "no warehouse" (`wms-warehouse-state.ts`).
 
 ## Fixed in PR #87, and excluded
 

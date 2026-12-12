@@ -36,6 +36,7 @@ import { nextNumber } from './numbering';
 import { asDomainError } from './posting';
 import { pulseJobLabels } from './pulse-jobs';
 import { poLineFacts, type PoLineFacts } from './wms-purchase-orders';
+import { wmsWarehouseState } from './wms-warehouse-state';
 import { actorUserId, assertSingleLines, isUuid, pgError, textOrNull, type DomainContext } from './_shared';
 
 export const MAX_BILL_LINES = 300;
@@ -296,7 +297,8 @@ async function prepare(
  * the code saved with it is the warehouse's, never the one the screen sent. A link the bill already
  * had is kept as stored, code included, so editing an old bill never breaks its lines; a new or
  * changed one is looked up in the org's own WMS schema (`poLineFacts`) and refused when it is not
- * there or the workspace has no warehouse.
+ * there or the workspace has no warehouse, or, when the warehouse could not be read, with "try
+ * again" (`wmsWarehouseState`).
  */
 async function ownPoLinks(
   tx: Transaction,
@@ -322,11 +324,17 @@ async function ownPoLinks(
     ),
   ];
   const facts = fresh.length ? await poLineFacts(ctx, fresh) : new Map<string, PoLineFacts>();
+  // The reader reads null for "no warehouse" and for a failed read alike: ask which it was.
+  const state = facts === null ? await wmsWarehouseState(ctx) : null;
   return lines.map((line, index) => {
     const id = line.wmsPoLineId;
     if (!id) return line;
     if (kept.has(id)) return { ...line, wmsPoCode: kept.get(id) ?? null };
     const field = `lines.${index}.wmsPoLineId`;
+    if (state === 'unreadable')
+      throw invalid('Ledger could not check the purchase order line in the warehouse just now. Try again.', {
+        [field]: 'Could not check it. Try again.',
+      });
     if (facts === null)
       throw invalid(
         'This workspace has no warehouse purchase orders to match, so this line cannot point at one. Take the purchase order off the line.',
