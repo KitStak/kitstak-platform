@@ -102,14 +102,17 @@ const checks: MatrixCheck[] = [
       return switcherList(apps, 'ledger');
     },
   },
-  cap('ledger.crm.accounts', WRITE, async (org) => on(await crmIsReady(ctx(org)))),
-  cap('ledger.wms.bills', WRITE, async (org) => on(await wmsBillSchema(ctx(org)))),
-  cap('ledger.wms.purchase_orders', READ, async (org) => on(await wmsPurchaseSchema(ctx(org)))),
-  cap('ledger.pulse.billing', WRITE, async (org) => on(await pulseJobsAvailable(ctx(org)))),
+  // Each reader takes the probe's use since F-127 (#273); write is their default.
+  cap('ledger.crm.accounts', WRITE, async (org) => on(await crmIsReady(ctx(org), 'write'))),
+  cap('ledger.wms.bills', WRITE, async (org) => on(await wmsBillSchema(ctx(org), 'write'))),
+  cap('ledger.wms.purchase_orders', READ, async (org) => on(await wmsPurchaseSchema(ctx(org), 'read'))),
+  cap('ledger.pulse.billing', WRITE, async (org) => on(await pulseJobsAvailable(ctx(org), 'write'))),
   cap('ledger.pulse.close', WRITE, async (org) => on(await pulseMonthState(ctx(org), '2026-11'))),
-  cap('ledger.projects.tasks', WRITE, async (org) => on(await projectsAvailable(ctx(org)))),
+  cap('ledger.projects.tasks', WRITE, async (org) => on(await projectsAvailable(ctx(org), 'write'))),
   cap('ledger.projects.programs', WRITE, async (org) => on((await programsToBill(ctx(org))).available)),
-  cap('ledger.crew.agency_hours', READ, async (org) => on((await crewAvailability(ctx(org))).available)),
+  cap('ledger.crew.agency_hours', READ, async (org) =>
+    on((await crewAvailability(ctx(org), 'read')).available),
+  ),
 ];
 
 await describeMatrix(vitest, {

@@ -47,7 +47,8 @@ function shown(state: 'connected' | 'not_set_up' | 'not_on_plan'): string {
 const sibling = (id: string, app: 'pulse' | 'projects' | 'wms' | 'crm'): MatrixCheck => ({
   surface: `cap:${id}`,
   expected: (s) => expectedCapability(id, s, { use: 'read', answers: 'boolean' }),
-  actual: async (org) => shown((await siblingStates(org.orgId))[app].state),
+  // The display reads (the plan, Connected apps) ask the read use since F-127 (#276).
+  actual: async (org) => shown((await siblingStates(org.orgId, 'read'))[app].state),
 });
 
 const checks: MatrixCheck[] = [
@@ -97,7 +98,7 @@ const checks: MatrixCheck[] = [
   {
     surface: 'cap:crew.ledger.agency_check',
     expected: (s) => expectedCapability('crew.ledger.agency_check', s, { use: 'read', answers: 'boolean' }),
-    actual: async (org) => shown(await ledgerState(org.orgId)),
+    actual: async (org) => shown((await ledgerState(org.orgId, 'read')).state),
   },
 ];
 
