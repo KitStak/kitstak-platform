@@ -8,7 +8,7 @@
  * Quantities in inputs are in the row's PACK TYPE (what the drawer shows as Pack Qty);
  * the ledger works in UOM units.
  */
-import { and, eq, gt, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import * as schema from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
@@ -686,6 +686,9 @@ export interface BulkTransferResult extends BulkResult {
  * warehouse, count locks, the only-1-SKU rule and the ledger's own rules. A failing row is
  * reported with its reason and the others still move.
  */
+export const BULK_TRANSFER_ONTO_ROW =
+  'Another selected row of this product is at this destination, so the two would merge. Move that row first, or pick another destination.';
+
 export async function bulkTransferProduct(
   db: AppDb,
   ctx: DomainCtx,
@@ -696,12 +699,40 @@ export async function bulkTransferProduct(
     if (items.has(item.inventoryId)) throw new DomainError('VALIDATION', 'Each row can be listed only once.');
     items.set(item.inventoryId, item);
   }
+  // Where each selected row sits, by product. A row sent onto another selected row of the same
+  // product would merge into it, and that row would then fail its version check or carry both.
+  // Such a row is refused before anything moves; the row it would land on still moves.
+  const placeKey = (productId: string, kind: 'location' | 'lp', placeId: string) =>
+    `${productId}|${kind}|${placeId}`;
+  const places = new Map<string, string>();
+  const selected = await db
+    .select({
+      id: schema.inventory.id,
+      warehouseId: schema.inventory.warehouseId,
+      clientId: schema.inventory.clientId,
+      productId: schema.inventory.productId,
+      locationId: schema.inventory.locationId,
+      lpId: schema.inventory.lpId,
+    })
+    .from(schema.inventory)
+    .where(inArray(schema.inventory.id, [...items.keys()]));
+  for (const row of selected) {
+    // A row out of scope is answered as not found by its own move; it marks no place here.
+    try {
+      checkScope(ctx, row, 'Inventory');
+    } catch {
+      continue;
+    }
+    places.set(placeKey(row.productId, row.lpId ? 'lp' : 'location', row.lpId ?? row.locationId), row.id);
+  }
   const moved: (MovedLine & { id: string })[] = [];
   const emptied: string[] = [];
   const result = await runBulk(db, [...items.keys()], async (tx, rowId) => {
     const item = items.get(rowId)!;
     const bucket = await getBucket(tx, rowId);
     checkScope(ctx, bucket, 'Inventory');
+    const landsOn = places.get(placeKey(bucket.productId, item.target.kind, item.target.id));
+    if (landsOn && landsOn !== rowId) throw ruleViolation(BULK_TRANSFER_ONTO_ROW);
     const free = freeQty(bucket);
     if (free <= 0) throw invalidState('Nothing free to move. Every unit on this row is allocated.');
     const r = await transferProduct(

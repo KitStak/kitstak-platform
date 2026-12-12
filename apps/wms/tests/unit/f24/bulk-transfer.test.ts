@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '@/server/db/schema';
 import { ledger } from '@/server/domain/ledger';
-import { bulkTransferProduct } from '@/server/repositories/inventory-commands';
+import { BULK_TRANSFER_ONTO_ROW, bulkTransferProduct } from '@/server/repositories/inventory-commands';
 import { POST } from '@/app/api/inventory/transfer-product/bulk/route';
 import {
   bulkBlockedReason,
@@ -148,6 +148,58 @@ describe('F-24 bulkTransferProduct', () => {
     });
     expect(res.failed).toEqual([expect.objectContaining({ id: a, code: 'NOT_FOUND' })]);
     expect(await onHandAt(p01)).toBe(0);
+  });
+
+  it('refuses a row sent onto another selected row of the same product; that row still moves', async () => {
+    const w = current();
+    const versionOf = async (id: string) =>
+      (await w.db.select().from(schema.inventory).where(eq(schema.inventory.id, id)))[0]!.version;
+    // A (10) goes to where B (4) sits, B goes on to P02. Merged, B would fail its version check.
+    const a = await bucket(w.loc.storageA, 10);
+    const b = await bucket(w.loc.storageB, 4);
+    const p02 = await location('P02');
+    const withVersions = await bulkTransferProduct(w.db, w.ctx, {
+      items: [
+        { inventoryId: a, target: { kind: 'location', id: w.loc.storageB }, version: await versionOf(a) },
+        { inventoryId: b, target: { kind: 'location', id: p02 }, version: await versionOf(b) },
+      ],
+    });
+    expect(withVersions.failed).toEqual([
+      expect.objectContaining({ id: a, code: 'RULE_VIOLATION', message: BULK_TRANSFER_ONTO_ROW }),
+    ]);
+    expect(withVersions.succeeded).toEqual([b]);
+    expect(await onHandAt(p02)).toBe(4);
+    expect(await onHandAt(w.loc.storageA)).toBe(10);
+
+    // Without versions, E would have carried A along to P04: A is refused, E moves only its own 5.
+    const p03 = await location('P03');
+    const p04 = await location('P04');
+    const e = await bucket(p03, 5);
+    const without = await bulkTransferProduct(w.db, w.ctx, {
+      items: [
+        { inventoryId: a, target: { kind: 'location', id: p03 } },
+        { inventoryId: e, target: { kind: 'location', id: p04 } },
+      ],
+    });
+    expect(without.failed.map((f) => [f.id, f.message])).toEqual([[a, BULK_TRANSFER_ONTO_ROW]]);
+    expect(without.succeeded).toEqual([e]);
+    expect(await onHandAt(p04)).toBe(5);
+    expect(await onHandAt(w.loc.storageA)).toBe(10);
+
+    // Another product at that place does not merge, so it is not refused.
+    const p05 = await location('P05');
+    const p06 = await location('P06');
+    const g = await bucket(p05, 1);
+    const h = await bucket(w.loc.pick, 3, w.product2Id);
+    const other = await bulkTransferProduct(w.db, w.ctx, {
+      items: [
+        { inventoryId: h, target: { kind: 'location', id: p05 } },
+        { inventoryId: g, target: { kind: 'location', id: p06 } },
+      ],
+    });
+    expect(other.failed).toEqual([]);
+    expect(await onHandAt(p05)).toBe(3);
+    expect(await onHandAt(p06)).toBe(1);
   });
 
   it('refuses the same row twice', async () => {
