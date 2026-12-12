@@ -919,12 +919,16 @@ export const saveProductionDay = scoped(async function saveProductionDay(
       const seen = new Map<string, number>();
       const byId = new Map(current.map((row) => [row.id, row]));
       // Scrap and Rework on a fed job (F-27): the form sends them as day totals on the first line,
-      // so they are checked against the day the lines replace, not line by line.
-      const replaced = input.lines.flatMap((line) => {
+      // so the day total is checked, not each line. A line that leaves a field out keeps its saved
+      // value, and the day as read counts every row the save replaces, removed rows included.
+      const saving = input.lines.map((line) => {
         const row = line.id ? byId.get(line.id) : undefined;
-        return row ? [row] : [];
+        return {
+          unitsScrap: line.unitsScrap ?? row?.unitsScrap,
+          unitsRework: line.unitsRework ?? row?.unitsRework,
+        };
       });
-      const dayRaised = raisedDayTotals(input.lines, replaced);
+      const dayRaised = raisedDayTotals(saving, current);
       if (dayRaised.length > 0 && (await jobFeed(tx, ctx, job.id)).fed) {
         const message = lineExtrasRefusal(dayRaised);
         throw invalid(message, Object.fromEntries(dayRaised.map((field) => [`entries.0.${field}`, message])));

@@ -38,8 +38,10 @@ export function raisedLineExtras(
 export const DAY_TOTAL_EXTRAS = ['unitsScrap', 'unitsRework'] as const satisfies readonly LineExtraField[];
 
 /**
- * The day totals a day save raises: the sum over the lines sent against the sum over the saved rows
- * they replace. Moving a saved value from one line to another is not a raise.
+ * The day totals a day save raises: the sum over the lines as they will be saved against the sum
+ * over the day as it was read (every row the save replaces, kept or removed). The caller gives
+ * each line its saved value for a field it leaves out, the way the save keeps it. Moving a saved
+ * value from one line to another, or onto the line that stays when one is removed, is not a raise.
  */
 export function raisedDayTotals(
   lines: readonly Partial<Record<LineExtraField, string | null | undefined>>[],
