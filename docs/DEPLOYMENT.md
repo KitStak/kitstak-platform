@@ -194,6 +194,43 @@ After the first run with this change:
    Whether `vercel env ls` pages or cuts short a long list is not verified. If it does, a variable left off the
    listing is neither removed nor checked, and adding a planned variable that is still there fails the run.
 
+#### Signing in on a preview
+
+A preview signs in on its own address, with that app's own sign in form and the demo users of the preview database.
+`deploy/push-env.mjs` still gives previews the production addresses and the `.kitstak.app` cookie domain (a Vercel
+variable has one value for every branch), so the apps ignore those on a preview. When Vercel says the deployment is a
+preview (`VERCEL=1` and `VERCEL_ENV=preview`), `withVercelPreviewOrigins` (`packages/auth/src/vercel-preview.ts`,
+applied in every app's `src/server/env.ts` and in the WMS `server/auth/auth.ts` and `server/http/front-door.ts`) sets:
+
+- `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to the branch address (`VERCEL_BRANCH_URL`, the
+  `<project>-git-<branch>-kitstakllc.vercel.app` address that stays the same across pushes);
+- `TRUSTED_ORIGINS` to what was pushed plus the branch address and this deployment's own address (`VERCEL_URL`);
+- no `AUTH_COOKIE_DOMAIN`, so the sign in cookie belongs to the preview host only.
+
+`vercel.app` is on the public suffix list, so a cookie set on one preview host never reaches another: the Portal
+preview and the CRM preview of the same branch are signed in one at a time. So on a `*.vercel.app` host the front
+door does not send anyone to the Portal (`portalSignInUrl` in `packages/auth/src/front-door.ts`): `/login` shows the
+app's own form, as `?local=1` does. Links to other apps (app switcher, launcher tiles, deep links) still go to the
+production addresses. Production is unchanged: `VERCEL_ENV` is `production` there, and only `*.vercel.app` hosts of the
+deployment itself are ever added.
+
+To walk a pull request on its preview:
+
+1. The preview database must be set up (the table above, then a new deploy of the branch) and loaded with the branch
+   ("Loading the preview database"). Until then a preview has no database and sign in fails.
+2. Open the app's branch address from the pull request (Vercel's comment, "Visit Preview"). Vercel Authentication
+   asks for a Vercel sign in first. An agent, or a person without a Vercel account, uses a share link instead: the
+   deployment's Share button in Vercel, or the Vercel MCP `get_access_to_vercel_url` tool. The link sets a cookie for
+   that one host, so get one for each app's preview.
+3. Go to `/login` on that host and sign in as a demo user: `maya@northwind-robotics.example` (owner of Northwind
+   Robotics; every CRM demo user and the password are in `apps/crm/src/server/db/seed/README.md`), or for the WMS
+   `admin@kitstak.io` with `DEFAULT_SEED_PASSWORD` from `apps/wms/src/server/db/seed/access.ts`.
+4. For the Portal and an app on the same branch, sign in on each preview. A preview exists only for the apps the
+   branch changed (`deploy/vercel-ignore.sh`).
+
+Mail, payments and Google or Microsoft sign in are off on previews (no secret reaches them), so a step that needs one
+of those is walked locally (`deploy/dev`).
+
 ### Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY
 
 `WEBHOOK_KDF_SECRET` (CRM) encrypts the webhook signing secrets in `crm.webhooks`. `INTEGRATION_KEY` (WMS) encrypts

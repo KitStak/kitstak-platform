@@ -23,6 +23,7 @@ import {
   portalSignInUrl,
   safeAppPath,
 } from '@kitstak/auth/front-door';
+import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
 
 export const LOGIN_PATH = '/login';
 export const FORGOT_PASSWORD_PATH = '/forgot-password';
@@ -76,8 +77,10 @@ export async function frontDoorRedirectFor(
 ): Promise<string | null> {
   if (!isFrontDoorPath(pathname)) return null;
   const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || null;
+  // On a Vercel preview this is the preview's own address, so the Portal is skipped there.
+  const source = withVercelPreviewOrigins(process.env);
   const appUrl =
-    process.env.BETTER_AUTH_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
+    source.BETTER_AUTH_URL?.trim() || source.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
   let ssoEnabled = false;
   let hasValidSession = false;
   // The Portal sent a signed in person here on their way to a WMS page. When the WMS opens for
