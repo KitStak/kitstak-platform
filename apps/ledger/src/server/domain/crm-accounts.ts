@@ -17,7 +17,8 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { DomainError, notFound } from '@/server/errors';
 import { requireRight } from './access';
 import { insertCustomer } from './customers';
@@ -52,10 +53,13 @@ export function parseTermsText(
   return days > 0 && days <= 365 ? { kind: 'net_days', days } : null;
 }
 
-/** Is the CRM here for this workspace (module and tables)? Never throws. */
-async function crmReady(ctx: DomainContext): Promise<boolean> {
+/**
+ * Is the CRM here for this workspace (module and tables)? Never throws. "Add from CRM" writes the
+ * account link into CRM, so it needs full access (`write`, CR-4); `read` also finds a view only CRM.
+ */
+async function crmReady(ctx: DomainContext, use: SiblingUse = 'write'): Promise<boolean> {
   try {
-    if (!(await orgModuleFlags(ctx.orgId)).crm) return false;
+    if ((await orgSiblingLevel(ctx.orgId, 'crm', use)) === 'off') return false;
     const found = await asSystem(
       'sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)',
       () =>
@@ -151,9 +155,12 @@ function toAccount(row: AccountRow, matchTerms: (text: string | null) => string 
 }
 
 /** CRM accounts that are not customers yet, for "Add from CRM". `available: false` without the CRM. */
-/** Whether this workspace has KitStak CRM turned on and its tables are there. */
-export const crmIsReady = scoped(async function crmIsReady(ctx: DomainContext): Promise<boolean> {
-  return crmReady(ctx);
+/** Whether this workspace may use KitStak CRM this way and its tables are there. */
+export const crmIsReady = scoped(async function crmIsReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
+  return crmReady(ctx, use);
 });
 
 export const crmAccountsToAdd = scoped(async function crmAccountsToAdd(
