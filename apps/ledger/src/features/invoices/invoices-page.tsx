@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Plus, Repeat } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { takeInWmsBills, wmsBillSchema } from '@/server/domain/wms-bills';
+import { orgLedgerAccess } from '@/server/entitlements';
 import { pulseJobsAvailable } from '@/server/domain/pulse-jobs';
 import { projectsAvailable } from '@/server/domain/projects-tasks';
 import { ButtonLink } from '@/components/ledger/button-link';
@@ -78,14 +79,18 @@ export async function InvoicesPage({
     : 'open';
   const q = rawQ?.trim().slice(0, 80) ?? '';
   const canWrite = page.can('invoice:write');
-  // Bills WMS sent are drafted before the list is read, so a sent bill shows here at once.
-  if (canWrite)
+  // Bills WMS sent are drafted before the list is read, so a sent bill shows here at once. View
+  // only changes nothing (takeInWmsBills checks the plan too).
+  if (canWrite && (await orgLedgerAccess(page.context.org)) === 'full')
     await takeInWmsBills(page.ctx).catch((error: unknown) =>
       console.error('[ledger] WMS bills take in failed', error instanceof Error ? error.message : error),
     );
   const [hasWms, hasPulse, hasPrograms] = canWrite
     ? await Promise.all([
-        wmsBillSchema(page.ctx).then((schema) => schema !== null),
+        wmsBillSchema(page.ctx).then(
+          (schema) => schema !== null,
+          () => false,
+        ),
         pulseJobsAvailable(page.ctx),
         projectsAvailable(page.ctx),
       ])

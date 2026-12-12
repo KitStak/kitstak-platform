@@ -65,6 +65,11 @@ export interface InvoiceDocument {
   readonly creditForNumber: string | null;
   readonly recurringInvoiceId: string | null;
   readonly source: string;
+  /**
+   * What a sibling app changed under this document and nobody marked handled yet (a WMS bill that
+   * changed after sending, or the bill a draft waits for), else null.
+   */
+  readonly sourceFlag?: string | null;
   readonly version: number;
   readonly lastEntryId: string | null;
   /**
@@ -141,6 +146,7 @@ type HeadRow = {
   credit_for_number: string | null;
   recurring_invoice_id: string | null;
   source: string;
+  source_flag: string | null;
   version: number;
   last_entry_id: string | null;
   customer_id: string;
@@ -194,7 +200,7 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
     sql`select i.id, i.org_id, i.kind, i.number, i.status, i.issue_date::text, i.due_date::text, i.terms_id, t.name as terms_name, i.po_number, i.memo, i.internal_note,
                i.currency, i.subtotal_cents::text, i.tax_cents::text, i.total_cents::text, i.applied_cents::text, i.credited_cents::text, i.written_off_cents::text,
                i.balance_cents::text, i.sent_at::text, i.send_count, i.void_reason, i.credit_for_invoice_id, f.number as credit_for_number, i.recurring_invoice_id,
-               i.source, i.version, i.last_entry_id,
+               i.source, case when i.source_flag_cleared_at is null then i.source_flag end as source_flag, i.version, i.last_entry_id,
                c.id as customer_id, coalesce(i.bill_to_code, c.code) as customer_code, coalesce(i.bill_to_name, c.name) as customer_name,
                case when i.bill_to_name is null then p.billing_contact_name else i.bill_to_contact end as billing_contact_name,
                p.billing_emails,
@@ -295,6 +301,7 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
     creditForNumber: row.credit_for_number,
     recurringInvoiceId: row.recurring_invoice_id,
     source: row.source,
+    sourceFlag: row.source_flag,
     version: row.version,
     lastEntryId: row.last_entry_id,
     customer: {

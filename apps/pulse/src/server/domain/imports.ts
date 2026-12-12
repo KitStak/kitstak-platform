@@ -126,6 +126,7 @@ import {
   touchJob,
 } from './recalc';
 import { TYPED_UNITS_REFUSED } from './program-feed';
+import { lineExtrasRefusal } from '@/lib/line-extras';
 import { loadSettings, type SettingsRow } from './settings';
 
 type BatchRow = typeof importBatches.$inferSelect;
@@ -923,6 +924,13 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           if (rec[field] !== null && rec[field] !== undefined && Number(rec[field]) !== 0)
             issues.push({ level: 'error', column, message: TYPED_UNITS_REFUSED });
         }
+        // Overtime is not logged on a fed job either (F-27), the same rule as Log work.
+        if (rec.overtimeHours !== null && rec.overtimeHours !== undefined && Number(rec.overtimeHours) !== 0)
+          issues.push({
+            level: 'error',
+            column: 'overtime_hours',
+            message: lineExtrasRefusal(['overtimeHours']),
+          });
       }
       taskRef(env, job, rec, issues);
       return {
