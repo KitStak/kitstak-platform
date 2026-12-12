@@ -17,6 +17,12 @@ import {
 } from '../../../../../packages/db/src/programs/test-support';
 import type { DomainContext } from './_shared';
 
+// This file tests the bill itself, not which client is a warehouse client (warehouse-client.db.test.ts
+// does): the warehouse has every shared customer as a client.
+vi.mock('@/server/integrations/wms', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/integrations/wms')>()),
+  warehouseClientIds: async (_ctx: unknown, ids: readonly string[]) => new Set(ids),
+}));
 vi.mock('@/server/integrations/detect', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/integrations/detect')>();
   return { ...real, integrationAvailability: async () => ({ crm: false, wms: false, projects: true }) };

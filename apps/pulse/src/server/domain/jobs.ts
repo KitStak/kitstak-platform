@@ -890,7 +890,8 @@ export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT =
 /**
  * Ties a job that earns from the warehouse bill to its warehouse client (SPEC 4.8): the job's
  * client must be a warehouse client (its `core_customer_id` is the id of a client in the org's
- * warehouse, `isWarehouseClient`; a customer only Ledger or CRM made is not one), the job gets a
+ * warehouse, `warehouseClientIds`; a customer only Ledger or CRM made is not one, and while the
+ * warehouse cannot be read only a job that already has its link keeps the claim), the job gets a
  * `wms_client` link to it when it has none, and no other live job may earn from the same client's
  * bill. The check holds an advisory lock per client for the rest of the transaction, because the
  * client sits on the link, so no index can say "one per client".
@@ -903,7 +904,17 @@ async function claimWarehouseBill(
 ): Promise<void> {
   const client = await getClientRow(ctx, clientId, tx, true);
   const customer = client.coreCustomerId;
-  if (!customer || !isWarehouseClient(customer, await warehouseClientIds(ctx, [customer])))
+  const linked = await rows<{ target_id: string }>(
+    tx,
+    sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
+  );
+  // A new claim needs the warehouse to say the customer is its client. Only a job that already has
+  // its warehouse link keeps the claim while the warehouse cannot be read (not installed or away).
+  const found = customer ? await warehouseClientIds(ctx, [customer]) : null;
+  const known = found
+    ? isWarehouseClient(customer, found)
+    : linked.some((link) => link.target_id === customer);
+  if (!customer || !known)
     throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pulse:wms_bill:${ctx.orgId}:${customer}`}, 0))`,
@@ -919,10 +930,6 @@ async function claimWarehouseBill(
     throw conflict(
       `${other.number} already takes its revenue from ${client.name}'s warehouse bill. A warehouse client has one such job, so the bill is never counted twice.`,
     );
-  const linked = await rows<{ target_id: string }>(
-    tx,
-    sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
-  );
   if (linked.some((link) => link.target_id !== customer))
     throw conflict(
       'This job is linked to another warehouse client. Remove that link first, so the job earns from one bill.',

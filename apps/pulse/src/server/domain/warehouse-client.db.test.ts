@@ -5,6 +5,8 @@
  * A client linked to a shared customer is a warehouse client only when the org's warehouse has that
  * customer as a client (a WMS client's id is its shared customer id). A customer only Ledger or CRM
  * made is not one: its client cannot earn from a warehouse bill and gets no link to a WMS page.
+ * When the warehouse cannot be read (WMS on but no warehouse yet, or a failed read), a new claim on
+ * a warehouse bill is refused; a bill job that already has its warehouse link keeps its claim.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,7 +15,7 @@ import type { IntegrationAvailability } from '@/server/integrations';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { WMS_BILL_NEEDS_WAREHOUSE_CLIENT } from './jobs';
-import { createClient, createJob, getJob, listClients } from './test-exports';
+import { createClient, createJob, deleteJob, getJob, listClients, restoreJob } from './test-exports';
 
 const ready = await databaseReady();
 
@@ -91,6 +93,58 @@ describe.skipIf(!ready)('a warehouse client', () => {
     });
     expect(billed.revenueSource).toBe('wms_bill');
     expect(billed.warehouseClient).toBe(true);
+  });
+
+  it('refuses a new bill claim when the org has WMS but no warehouse yet', async () => {
+    const bare = await createTestOrg('pulse-wh-client-bare');
+    try {
+      const boss = await bare.member('owner', 'Bea Bare');
+      const customer = randomUUID();
+      await bare.query(
+        `insert into core.customers (id, org_id, code, name) values ($1, $2, 'BARE', 'Bare Goods')`,
+        [customer, bare.orgId],
+      );
+      const clientId = (await createClient(boss, { name: 'Bare Goods', coreCustomerId: customer })).id;
+      await expect(
+        createJob(boss, { name: 'Bare bill', clientId, kind: 'ongoing', revenueSource: 'wms_bill' }),
+      ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+    } finally {
+      await bare.destroy();
+    }
+  });
+
+  it('refuses a new bill claim when the warehouse clients cannot be read, and keeps a linked one', async () => {
+    const customer = randomUUID();
+    await org.query(
+      `insert into core.customers (id, org_id, code, name) values ($1, $2, 'PIER', 'Pier Supply')`,
+      [customer, org.orgId],
+    );
+    await q(`insert into $S.clients values ($1, 'Pier Supply')`, [customer]);
+    const clientId = (await createClient(owner, { name: 'Pier Supply', coreCustomerId: customer })).id;
+    const kept = await createJob(owner, {
+      name: 'Pier bill',
+      clientId,
+      kind: 'ongoing',
+      revenueSource: 'wms_bill',
+    });
+    await deleteJob(owner, kept.id);
+    await q(`alter table $S.clients rename to clients_away`);
+    try {
+      // A new claim (another client the warehouse has) needs the warehouse's answer.
+      await expect(
+        createJob(owner, {
+          name: 'Dock bill two',
+          clientId: warehouseClient,
+          kind: 'ongoing',
+          revenueSource: 'wms_bill',
+        }),
+      ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+      // A bill job that already has its warehouse link keeps its claim while the warehouse is away.
+      const back = await restoreJob(owner, kept.id);
+      expect(back).toMatchObject({ revenueSource: 'wms_bill', deletedAt: null });
+    } finally {
+      await q(`alter table $S.clients_away rename to clients`);
+    }
   });
 
   it('links to the WMS client page only for a client the warehouse has', async () => {
