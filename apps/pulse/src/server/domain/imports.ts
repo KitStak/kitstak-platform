@@ -793,6 +793,8 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
       const replaced = links.filter(([column, , value]) => has(column) && typeof value === 'string');
       // A new link is a write into the sibling app (CR-4, F-127), the same as on a new job: every
       // app is checked before any old link is removed, so a refusal keeps the link the job has.
+      // `has` holds only the columns that differ from the job (a blank cell reads as no value),
+      // so a file that sends back the link the job already has writes and checks nothing here.
       await requireLinkWrite(
         env.ctx,
         replaced.map(([, targetType]) => targetType),

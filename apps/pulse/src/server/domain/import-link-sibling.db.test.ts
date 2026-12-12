@@ -94,6 +94,30 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
     ]);
   });
 
+  it('saves a price change when the file sends back the work order the job already has', async () => {
+    await importJobs({ wms_work_order: 'WO-OLD', unit_price: '3.2500' });
+    const [job] = await org.query<{ unit_price: string }>(
+      `select unit_price::text from pulse.jobs where org_id = $1 and id = $2`,
+      [org.orgId, jobId],
+    );
+    expect(Number(job!.unit_price)).toBe(3.25);
+    expect((await links()).filter((link) => link.target_type === 'wms_work_order')).toEqual([
+      { target_type: 'wms_work_order', target_id: 'WO-OLD' },
+    ]);
+  });
+
+  it('saves a price change when the work order cell is blank, and keeps the work order', async () => {
+    await importJobs({ wms_work_order: '', unit_price: '3.5000' });
+    const [job] = await org.query<{ unit_price: string }>(
+      `select unit_price::text from pulse.jobs where org_id = $1 and id = $2`,
+      [org.orgId, jobId],
+    );
+    expect(Number(job!.unit_price)).toBe(3.5);
+    expect((await links()).filter((link) => link.target_type === 'wms_work_order')).toEqual([
+      { target_type: 'wms_work_order', target_id: 'WO-OLD' },
+    ]);
+  });
+
   it('refuses a project from Projects when the plan does not have it', async () => {
     await expect(importJobs({ project_key: 'PRJ-1' })).rejects.toThrow(
       /KitStak Projects is not active on your plan right now/,
