@@ -6,16 +6,51 @@
  *    among Pulse clients and the shared customers of the workspace, archived ones included.
  *  - A code a person types is refused when another client or another KitStak customer holds it,
  *    unless it is the code of the shared customer the client links to.
- *  - Imports and sample data are not refused: without a typed code they still get a free one.
+ *  - Sample data and quick add are not refused: without a typed code they still get a free one.
+ *  - An import may use a shared customer's code for that same customer, but not a deleted
+ *    customer's code, nor a code another customer holds.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseCsv } from '@/lib/csv/parse';
+import type { ImportBatchDTO, ImportOptions } from '@/features/imports/types';
+import type { StreamId } from '@/lib/streams';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { createClient, listClients, suggestClientCode } from './catalog';
+import {
+  appendImportRows,
+  checkImportBatch,
+  createImportBatch,
+  discardImportBatch,
+  listImportRows,
+} from './imports';
 import { quickAddJob } from './jobs';
 
 const ready = await databaseReady();
 const GUARD = { guardLookAlike: true } as const;
+
+async function upload(
+  ctx: DomainContext,
+  stream: StreamId,
+  csv: string,
+  options: Partial<ImportOptions> = {},
+): Promise<ImportBatchDTO> {
+  const parsed = parseCsv(csv);
+  const start = await createImportBatch(ctx, {
+    stream,
+    fileName: `${stream}.csv`,
+    fileSize: csv.length,
+    headers: parsed.headers,
+    delimiter: parsed.delimiter,
+  });
+  await appendImportRows(
+    ctx,
+    start.batch.id,
+    parsed.rows.map((cells, index) => ({ n: parsed.rowNumbers[index] as number, cells })),
+    { done: true },
+  );
+  return checkImportBatch(ctx, start.batch.id, { options });
+}
 
 describe.skipIf(!ready)('client codes and shared customers', () => {
   let org: TestOrg;
@@ -98,5 +133,41 @@ describe.skipIf(!ready)('client codes and shared customers', () => {
     await quickAddJob(owner, { clientName: 'Harbor?', createClient: true, name: 'Dock job' });
     const made = (await listClients(owner, {})).find((c) => c.name === 'Harbor?');
     expect(made?.code).toBe('HARBOR-5');
+  });
+
+  it('lets a clients file use a shared code for the same customer only', async () => {
+    await addCustomer('DOCK', 'Dockside Goods');
+    await addCustomer('PIERS', 'Pier Partners');
+    const csv = [
+      'client_code,name',
+      'DOCK,Dockside Goods',
+      'harbor-2,Harbor Lights Again',
+      'piers,Pier Supply',
+      'NEWCO,New Co',
+    ].join('\n');
+    const checked = await upload(owner, 'clients', csv);
+    expect(checked.counts).toMatchObject({ create: 2, error: 2 });
+    const problems = await listImportRows(owner, checked.id, { action: 'error' });
+    expect(problems.rows.map((row) => row.messages[0]?.text)).toEqual([
+      'The code harbor-2 belonged to Harbor Lights, which was deleted. Use another code.',
+      'The code PIERS is already used by Pier Partners in another KitStak app. Use another code.',
+    ]);
+    expect(problems.rows[0]?.messages[0]).toMatchObject({ level: 'error', column: 'client_code' });
+    await discardImportBatch(owner, checked.id);
+  });
+
+  it('does not add a missing client with a deleted customer code', async () => {
+    await addCustomer('QUAY', 'Quay Foods');
+    const csv = ['job_number,name,client_code', 'J-3001,Dock build,HARBOR-2', 'J-3002,Pier build,QUAY'].join(
+      '\n',
+    );
+    const checked = await upload(owner, 'jobs', csv, { createMissing: true });
+    expect(checked.counts).toMatchObject({ create: 1, error: 1 });
+    const problems = await listImportRows(owner, checked.id, { action: 'error' });
+    expect(problems.rows[0]?.messages[0]?.text).toBe(
+      'The code harbor-2 belonged to Harbor Lights, which was deleted. Use another code.',
+    );
+    expect(checked.willCreate).toEqual([{ kind: 'client', code: 'QUAY' }]);
+    await discardImportBatch(owner, checked.id);
   });
 });

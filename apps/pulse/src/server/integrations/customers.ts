@@ -8,6 +8,7 @@
  * sibling read: when the registry cannot be read, Pulse only checks its own clients.
  */
 import 'server-only';
+import { sql } from 'drizzle-orm';
 import {
   customerCodeHolder,
   suggestCustomerCode,
@@ -58,4 +59,27 @@ export const sharedCodeHolder = scoped(async function sharedCodeHolder(
     logSoftFail(ctx.orgId, 'customers.sharedCodeHolder', error);
     return null;
   }
+});
+
+/**
+ * Every code the registry holds for the workspace, by lower case code, live customers before
+ * archived ones. For an import, which checks many codes at once. Empty when the registry cannot be read.
+ */
+export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
+  ctx: DomainContext,
+): Promise<ReadonlyMap<string, SharedCodeHolder>> {
+  const byCode = new Map<string, SharedCodeHolder>();
+  try {
+    const found = await siblingDb.execute(
+      sql`SELECT id::text AS id, code, name, deleted_at IS NOT NULL AS archived FROM core.customers
+           WHERE org_id = ${ctx.orgId}::uuid ORDER BY (deleted_at IS NOT NULL), id`,
+    );
+    for (const row of found.rows as unknown as SharedCodeHolder[]) {
+      const key = row.code.trim().toLowerCase();
+      if (!byCode.has(key)) byCode.set(key, { ...row, archived: Boolean(row.archived) });
+    }
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.sharedCustomerCodes', error);
+  }
+  return byCode;
 });
