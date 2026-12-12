@@ -281,8 +281,8 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   production migrations and data fixes, production environment changes, entitlement activation (OA-21), live billing
   and real financial transactions. `VERIFICATION.md` records the reviewing agent per task; the human approver column
   applies to those production actions. The `main` ruleset, a repository setting only the owner changes, still asks a
-  person to approve AI-attributed pull requests; until it changes, the owner presses merge on PRs that meet this rule,
-  and sessions never use the administrator bypass.
+  person to approve AI-attributed pull requests; a session merges a PR that meets this rule with the administrator
+  bypass (see Merging below).
 - **Merging, 2026-12-12 (owner):** the owner authorized sessions to merge with the administrator bypass, so work
   keeps moving. Only a PR that meets the rule above is merged that way: CI green, every Claude and Codex finding
   answered or fixed, and an independent reviewing agent with no open finding. A PR stacked on an unmerged branch, a
