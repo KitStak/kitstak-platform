@@ -2,6 +2,9 @@
  * Billing Report repository (M11): bill grid, detail (header strip + consolidated lines),
  * detailed-line grid, Edit Info (bill number / status), bulk Approve / Cancel, Draft-only
  * delete, and the Calculate command that runs the billing engine for chosen contracts.
+ *
+ * Every change to a bill that KitStak Ledger may hold (approve, back to Draft, recalculate,
+ * renumber, cancel, delete) tells Ledger in the same transaction (`noteBillChanges`, F-119).
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
@@ -44,6 +47,7 @@ import {
 import { calculateContract, type CalcResult } from './billing-engine';
 import { loadContract } from './billing';
 import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
+import { noteBillChanges, type BillChange } from '@/server/ledger/bill-changes';
 
 const r = s.billingReports;
 const l = s.billingReportLines;
@@ -340,7 +344,24 @@ export async function updateReportInfo(
     { billNumber: before.billNumber, billStatus: before.billStatus },
     { billNumber: after.billNumber, billStatus: after.billStatus },
   );
+  // A new bill number is a change too: a Ledger invoice shows the number it was drawn with.
+  const changes: BillChange[] = [];
+  if (before.billNumber !== after.billNumber) changes.push('renumbered');
+  const change = statusChange(after.billStatus);
+  if (before.billStatus !== after.billStatus && change) changes.push(change);
+  await noteBillChanges(
+    tx,
+    changes.map((one) => ({ id, billNumber: after.billNumber, change: one })),
+  );
   return { id, billNumber: after.billNumber, billStatus: after.billStatus, version: after.version };
+}
+
+/** What Ledger is told when a bill moves to this status. */
+function statusChange(to: ReportRow['billStatus']): BillChange | null {
+  if (to === 'Approved') return 'approved';
+  if (to === 'Canceled') return 'canceled';
+  if (to === 'Draft') return 'moved_to_draft';
+  return null;
 }
 
 async function setStatus(
@@ -377,6 +398,9 @@ async function setStatus(
       { billStatus: row.billStatus },
       { billStatus: to },
     );
+    await noteBillChanges(inner, [
+      { id, billNumber: row.billNumber, change: to === 'Approved' ? 'approved' : 'canceled' },
+    ]);
   });
 }
 
@@ -410,6 +434,7 @@ export async function deleteReports(
       );
     await inner.delete(r).where(eq(r.id, id));
     await logDelete(inner, ctx, REPORT_ENTITY, id, row.billNumber);
+    await noteBillChanges(inner, [{ id, billNumber: row.billNumber, change: 'deleted' }]);
   });
 }
 
@@ -660,7 +685,8 @@ export async function calculateContracts(
         .orderBy(sql`${r.calculatedAt} DESC`)
         .limit(1)
     )[0];
-    await inner
+    const notes: { id: string; billNumber: string; change: BillChange }[] = [];
+    const failedGone = await inner
       .delete(r)
       .where(
         and(
@@ -670,7 +696,9 @@ export async function calculateContracts(
           sql`substr(${r.periodStart}, 1, 10) <= ${p.periodEnd}`,
           sql`substr(${r.periodEnd}, 1, 10) >= ${p.periodStart}`,
         ),
-      );
+      )
+      .returning({ id: r.id, billNumber: r.billNumber });
+    for (const gone of failedGone) notes.push({ ...gone, change: 'deleted' });
     const drafts = p.conflicts.filter((c) => c.billStatus === 'Draft');
     if (drafts.length && !input.replaceDrafts) {
       throw new AppError(
@@ -688,7 +716,13 @@ export async function calculateContracts(
       drafts.at(-1);
     const keep = keepDraft?.reportId ?? failedPrior?.id;
     // The kept Draft now carries this period, so an earlier Failed run for it is superseded too.
-    if (keepDraft && failedPrior) await inner.delete(r).where(eq(r.id, failedPrior.id));
+    if (keepDraft && failedPrior) {
+      const gone = await inner
+        .delete(r)
+        .where(eq(r.id, failedPrior.id))
+        .returning({ id: r.id, billNumber: r.billNumber });
+      for (const row of gone) notes.push({ ...row, change: 'deleted' });
+    }
     for (const d of drafts.filter((x) => x.reportId !== keep)) {
       await inner
         .update(r)
@@ -703,8 +737,12 @@ export async function calculateContracts(
         { billStatus: 'Draft' },
         { billStatus: 'Canceled (replaced by a new calculation)' },
       );
+      notes.push({ id: d.reportId, billNumber: d.billNumber, change: 'canceled' });
     }
     const out = await calculateContract(inner, ctx, id, p.period, now, { replaceReportId: keep });
+    // The kept bill was recalculated in place: Ledger may hold it (a bill moved back to Draft).
+    if (keep) notes.push({ id: keep, billNumber: out.billNumber, change: 'recalculated' });
+    await noteBillChanges(inner, notes, now);
     reports.push({
       ...out,
       contractId: id,
@@ -743,7 +781,6 @@ export async function normalizeBillingReports(
       frequency: frequencySql,
     })
     .from(r);
-  void now;
   // Issued bill numbers are never renumbered (auditors expect sequence order = issue order), so `renumbered` stays 0.
   for (const row of rows) {
     const endDay = row.periodEnd.slice(0, 10);
@@ -786,19 +823,22 @@ export async function normalizeBillingReports(
           x.periodStart.slice(0, 10) <= k.periodEnd.slice(0, 10),
       );
       if (clash && x.billStatus === 'Draft') {
-        await db
-          .update(r)
-          .set({ billStatus: 'Canceled', version: sql`${r.version} + 1` })
-          .where(eq(r.id, x.id));
-        await logUpdate(
-          db,
-          { userId: null, source: 'Scheduler' },
-          REPORT_ENTITY,
-          x.id,
-          x.billNumber,
-          { billStatus: 'Draft' },
-          { billStatus: 'Canceled (overlapping bill for the same period)' },
-        );
+        await db.transaction(async (tx) => {
+          await tx
+            .update(r)
+            .set({ billStatus: 'Canceled', version: sql`${r.version} + 1` })
+            .where(eq(r.id, x.id));
+          await logUpdate(
+            tx,
+            { userId: null, source: 'Scheduler' },
+            REPORT_ENTITY,
+            x.id,
+            x.billNumber,
+            { billStatus: 'Draft' },
+            { billStatus: 'Canceled (overlapping bill for the same period)' },
+          );
+          await noteBillChanges(tx, [{ id: x.id, billNumber: x.billNumber, change: 'canceled' }], now);
+        });
         canceledIds.add(x.id);
         out.canceled += 1;
       } else kept.push(x);
@@ -811,7 +851,10 @@ export async function normalizeBillingReports(
       .sort((a, b) => b.calculatedAt.localeCompare(a.calculatedAt));
     for (const [i, x] of failed.entries()) {
       if (keep || i > 0 || /no fees/i.test(x.errorMessage ?? '')) {
-        await db.delete(r).where(eq(r.id, x.id));
+        await db.transaction(async (tx) => {
+          await tx.delete(r).where(eq(r.id, x.id));
+          await noteBillChanges(tx, [{ id: x.id, billNumber: x.billNumber, change: 'deleted' }], now);
+        });
         out.deleted += 1;
       }
     }

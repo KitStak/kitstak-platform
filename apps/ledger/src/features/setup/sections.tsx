@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import { listChart } from '@/server/domain/chart';
 import { connectedApps, type ConnectedApp, type ConnectedAppStatus } from '@/server/domain/connected-apps';
+import { wmsChangesAfterSending } from '@/server/domain/wms-bills';
 import { formatIsoDate } from '@/lib/dates';
 import { listItems } from '@/server/domain/items';
 import { KNOWN_MAPPING_KEYS, listMappings, type MappingSource } from '@/server/domain/mappings';
@@ -32,6 +33,7 @@ import {
   TermsForm,
 } from './list-forms';
 import { CsvLinks } from './parts';
+import { WmsChanges, type WmsChangeRow } from './wms-changes';
 
 const TYPE_WORDS: Readonly<Record<string, string>> = {
   asset: 'Asset',
@@ -444,7 +446,7 @@ function keyWords(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function AppCard({ app }: { readonly app: ConnectedApp }) {
+function AppCard({ app, children }: { readonly app: ConnectedApp; readonly children?: ReactNode }) {
   const status = STATUS_WORDS[app.status];
   return (
     <li
@@ -472,16 +474,19 @@ function AppCard({ app }: { readonly app: ConnectedApp }) {
                 ? 'Nothing new comes across while it is view only.'
                 : 'Nothing comes across until it is connected.'}
       </p>
+      {children}
     </li>
   );
 }
 
 export async function AppsSection({ page }: { readonly page: LedgerPage }) {
-  const [mappings, items, apps] = await Promise.all([
+  const [mappings, items, apps, changes] = await Promise.all([
     listMappings(page.ctx),
     listItems(page.ctx),
     connectedApps(page.ctx),
+    wmsChangesAfterSending(page.ctx),
   ]);
+  const wmsRows: WmsChangeRow[] = changes.map((row) => ({ ...row }));
   const manage = page.can('settings:manage');
   const options = items.map((item) => ({ value: item.id, label: `${item.code} ${item.name}` }));
   const sources = (Object.keys(SOURCE_WORDS) as MappingSource[]).filter(
@@ -501,7 +506,9 @@ export async function AppsSection({ page }: { readonly page: LedgerPage }) {
         </div>
         <ul className="grid gap-3 md:grid-cols-2" data-testid="connected-apps">
           {apps.map((app) => (
-            <AppCard key={app.key} app={app} />
+            <AppCard key={app.key} app={app}>
+              {app.key === 'wms' ? <WmsChanges rows={wmsRows} canHandle={page.can('invoice:write')} /> : null}
+            </AppCard>
           ))}
         </ul>
       </section>

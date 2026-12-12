@@ -8,15 +8,23 @@ import { z } from 'zod';
 import { draftFromPulse } from '@/server/domain/pulse-invoices';
 import { draftFromProgram, saveProgramBilling } from '@/server/domain/program-invoices';
 import { makeCloseTaskInProjects, makeFollowUpTask, type MadeTask } from '@/server/domain/projects-tasks';
-import { draftWmsBillNow } from '@/server/domain/wms-bills';
+import { draftWmsBillNow, markWmsChangeHandled } from '@/server/domain/wms-bills';
 import { invalid } from '@/server/errors';
 import { runAction, type ActionResult } from './_action';
 
 export async function draftFromWmsBillAction(input: { billId: string }): Promise<ActionResult<string>> {
   return runAction(z.object({ billId: z.string().min(1).max(64) }), input, async (data, ctx) => {
     const result = await draftWmsBillNow(ctx, data.billId);
-    if (result.kind === 'skipped') throw invalid(result.reason);
+    if (result.kind === 'skipped' || result.kind === 'deferred') throw invalid(result.reason);
     return result.invoiceId;
+  });
+}
+
+/** "Mark handled" on a sent invoice whose WMS bill changed after sending. */
+export async function markWmsChangeHandledAction(input: { invoiceId: string }): Promise<ActionResult<null>> {
+  return runAction(z.object({ invoiceId: z.uuid() }), input, async (data, ctx) => {
+    await markWmsChangeHandled(ctx, data.invoiceId);
+    return null;
   });
 }
 

@@ -41,6 +41,7 @@ import { issuePublicLink, renewPublicLinks } from './public-links';
 import { lockInvoices, refreshInvoice, settlePromises } from './receivable-core';
 import { orgToday } from './invoices';
 import { enqueueSync } from './sync-outbox';
+import { holdWmsBillForSend, wmsSendBlock, type HeldWmsBill } from './wms-bills';
 import type { DomainContext } from './_shared';
 
 export interface SendResult {
@@ -93,7 +94,9 @@ export const sendInvoice = scoped(async function sendInvoice(
 ): Promise<SendResult> {
   await requireRight(ctx, 'invoice:write');
   try {
-    return await db.transaction((tx) => sendInTx(tx, ctx, id, options));
+    // A draft from a WMS bill is sent with the bill held, so WMS cannot change it mid send, on one
+    // transaction that also read the bill (F-119).
+    return await holdWmsBillForSend(ctx, id, (tx, wmsBill) => sendInTx(tx, ctx, id, { ...options, wmsBill }));
   } catch (error) {
     throw asDomainError(error);
   }
@@ -107,7 +110,13 @@ export const sendInTx = scoped(async function sendInTx(
   tx: Transaction,
   ctx: DomainContext,
   id: string,
-  options: { readonly email: boolean; readonly version?: number | null; readonly words?: EmailWords | null },
+  options: {
+    readonly email: boolean;
+    readonly version?: number | null;
+    readonly words?: EmailWords | null;
+    /** The WMS bill `holdWmsBillForSend` read and holds; a draft from a WMS bill is not sent without it. */
+    readonly wmsBill?: HeldWmsBill | null;
+  },
 ): Promise<SendResult> {
   const head = await lockInvoice(tx, ctx, id);
   if (head.status !== 'draft')
@@ -116,6 +125,9 @@ export const sendInTx = scoped(async function sendInTx(
     );
   if (options.version != null && options.version !== head.version)
     throw conflict('Someone else changed this invoice. Here is the new one.');
+  // A draft from a WMS bill goes out only while the bill is approved with the amounts it shows (F-119).
+  const blocked = await wmsSendBlock(tx, ctx, id, options.wmsBill ?? null);
+  if (blocked) throw conflict(blocked);
   const lines = await postingLines(tx, ctx, id);
   if (lines.length === 0) throw invalid(`Add a line before you send this ${kindWord(head.kind)}.`);
   if (head.totalCents <= ZERO) {

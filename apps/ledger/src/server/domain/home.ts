@@ -43,6 +43,8 @@ export interface NeedsYou {
   readonly paymentsToDeposit: number;
   /** Recurring invoices set to send on their own whose last send did not go. */
   readonly autoSendFailed: number;
+  /** Sent invoices whose WMS bill changed after sending, not marked handled yet. */
+  readonly wmsChangedAfterSending: number;
 }
 
 /** The "Needs you" counts of Money home (SPEC 6) that Phases 2 and 3 can answer. */
@@ -56,6 +58,7 @@ export const needsYou = scoped(async function needsYou(ctx: DomainContext): Prom
     credits: number;
     deposit: number;
     autosend: number;
+    wms_changed: number;
   }>(
     sql`select
           (select count(*)::int from ledger.invoices where org_id = ${ctx.orgId}::uuid and status = 'draft' and deleted_at is null) as drafts,
@@ -66,7 +69,9 @@ export const needsYou = scoped(async function needsYou(ctx: DomainContext): Prom
           (select count(*)::int from ledger.payments where org_id = ${ctx.orgId}::uuid and kind = 'received' and unapplied_cents > 0) as credits,
           (select count(*)::int from ledger.payments p join ledger.accounts a on a.org_id = p.org_id and a.id = p.deposit_to_account_id
             where p.org_id = ${ctx.orgId}::uuid and p.kind = 'received' and p.voided_at is null and p.deposit_id is null and a.system_key = 'undeposited') as deposit,
-          (select count(*)::int from ledger.recurring_invoices where org_id = ${ctx.orgId}::uuid and active and send_mode = 'send' and last_send_error is not null) as autosend`,
+          (select count(*)::int from ledger.recurring_invoices where org_id = ${ctx.orgId}::uuid and active and send_mode = 'send' and last_send_error is not null) as autosend,
+          (select count(*)::int from ledger.invoices where org_id = ${ctx.orgId}::uuid and source = 'wms' and status <> 'draft' and deleted_at is null
+              and source_flag is not null and source_flag_cleared_at is null) as wms_changed`,
   );
   const row = result.rows[0]!;
   return {
@@ -78,5 +83,6 @@ export const needsYou = scoped(async function needsYou(ctx: DomainContext): Prom
     creditsToApply: row.credits,
     paymentsToDeposit: row.deposit,
     autoSendFailed: row.autosend,
+    wmsChangedAfterSending: row.wms_changed,
   };
 });

@@ -148,6 +148,8 @@ describe('Send to Ledger on a WMS bill', () => {
   it('sends an approved bill, then reads the invoice it is on', async () => {
     bridge.installed = true;
     const bill = await makeBill(true);
+    // Approving left its own `wms_bill_changed` note (F-119); only the send is looked at here.
+    bridge.emitLedgerEvent.mockClear();
     const cookie = await cookieFor(current().userId);
     const sent = await call(route.POST, req('POST', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(sent.status).toBe(200);
@@ -184,6 +186,7 @@ describe('Send to Ledger on a WMS bill', () => {
   it('lets only people who approve bills send one', async () => {
     bridge.installed = true;
     const bill = await makeBill(true);
+    bridge.emitLedgerEvent.mockClear();
     await expectGuarded(route.POST, 'POST', URL_OF(bill.id), undefined, { id: bill.id });
     expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
   });

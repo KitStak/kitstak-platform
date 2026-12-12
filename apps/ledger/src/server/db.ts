@@ -34,6 +34,7 @@
  * the same pool, as before.
  */
 import pg from 'pg';
+import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
@@ -46,6 +47,7 @@ import {
   dbGuardRequired,
   guardSetup,
   notePermissionDenied,
+  withOrg,
 } from '@/server/db/scope';
 import { currentUnitOfWork, nestedTransaction, type AppUnitOfWork } from '@/server/db/unit-of-work';
 import { env } from '@/server/env';
@@ -420,6 +422,29 @@ export function getOwnerPool(): pg.Pool {
     applicationName: 'kitstak-ledger-owner',
   });
   return globalSlot.__kitstakLedgerOwnerPool;
+}
+
+/**
+ * Narrows an owner transaction (`asSystem`) to one workspace for the rest of that transaction: the
+ * same opening `GuardedPool` runs after `begin` (the plain role and the workspace setting). For work
+ * that must read a sibling schema as the owner first and then change workspace rows in the same
+ * transaction, so it never holds one connection while it waits for another (a WMS bill held while
+ * its invoice is sent, F-119). It never widens again: `SET LOCAL ROLE` lasts until the transaction
+ * ends. With the guard off (never in production), or outside production while the plain role
+ * cannot be used, the transaction stays as it is, the same as `GuardedPool`.
+ */
+export async function narrowToWorkspace(tx: Transaction, orgId: string): Promise<void> {
+  const setup = withOrg(orgId, () => guardSetup());
+  if (setup === null) return;
+  if (!(await guardRoleUsable(getPool()))) {
+    if (dbGuardRequired())
+      throw new DbGuardError(
+        'The database guard is not in force, so Ledger refuses to read or write workspace data. GET /api/health with the health token shows the reason.',
+      );
+    return;
+  }
+  await tx.execute(sql.raw(`SET LOCAL ROLE "${DB_GUARD_ROLE}"`));
+  await tx.execute(sql`select set_config('ledger.org_id', ${orgId.toLowerCase()}, true)`);
 }
 
 /** A guarded Drizzle handle over two pools (`getDb` uses the app's; tests pass probe logins). */
