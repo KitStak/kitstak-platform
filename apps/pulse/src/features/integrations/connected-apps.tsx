@@ -737,7 +737,17 @@ export function ConnectedAppsView({ initial, initialLinks, portalUrl }: Connecte
                 record&apos;s status next to its own numbers, pulls in what the other app already knows, and
                 shows its profit back on that record.
               </p>
-              {data.canManage ? (
+              {!anyConnected ? (
+                <p className="text-sm text-fg-secondary" data-testid="links-empty-view-only">
+                  A job links to an app that is active on your plan.{' '}
+                  <Link
+                    href={billingLink(portalUrl, { to: 'home' }, 'pulse')}
+                    className="font-medium text-fg-link hover:underline"
+                  >
+                    Make an app active in the Portal
+                  </Link>
+                </p>
+              ) : data.canManage ? (
                 <Button size="sm" onClick={() => setLinking(true)} leadingIcon={<Link2 aria-hidden />}>
                   Link a job
                 </Button>
