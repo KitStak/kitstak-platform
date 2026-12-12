@@ -19,7 +19,7 @@ import {
   type CrewRows,
   type CrewSuggestedJobHours,
 } from '@kitstak/crew-bridge';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { scoped } from '@/server/db/scope';
 import type { DomainContext } from '@/server/domain/_shared';
 import { siblingDb } from './detect';
@@ -27,10 +27,14 @@ import { logSoftFail } from './log';
 
 const crewDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
 
-/** Crew is in this workspace's plan and its approval tables are in this database. Never throws. */
+/**
+ * Crew is in this workspace's plan at full access and its approval tables are in this database.
+ * Crew hours close Pulse's manual punches (CR-4 `closes_fallback`), so a view only Crew reads as
+ * absent: the punches open again and nothing syncs. Never throws.
+ */
 export const crewReady = scoped(async function crewReady(ctx: DomainContext): Promise<boolean> {
   try {
-    if (!(await orgModuleFlags(ctx.orgId)).crew) return false;
+    if ((await orgSiblingLevel(ctx.orgId, 'crew', 'closes_fallback')) !== 'full') return false;
     if (!(await crewAvailability(crewDb())).installed) return false;
     return await crewTableExists(crewDb(), 'crew.week_approvals');
   } catch (error) {

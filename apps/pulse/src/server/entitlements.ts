@@ -10,12 +10,17 @@ import 'server-only';
 import {
   entitlementsAllowAll,
   getEntitlements,
+  getEntitlementsFresh,
   getModuleAccess,
   hasModule,
   isEntitled,
+  moduleAccess,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -69,4 +74,46 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
     crew: isEntitled(snapshot.crew),
     ledger: isEntitled(snapshot.ledger),
   };
+}
+
+/**
+ * What Pulse may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
+ * read only at view only; `write` (links, job sources, syncs and anything that writes from it) and
+ * `closes_fallback` (Crew hours closing manual punches, Ledger closing repeating costs) need full
+ * access. Allow-all answers `full`. Same rule as `orgSiblingLevel` in Projects.
+ */
+export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  // orgModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+  return siblingLevel(await orgModuleAccess(orgId, module), use);
+}
+
+export type SiblingLevels<M extends Module> = Readonly<Record<M, SiblingLevel>>;
+
+/**
+ * `orgSiblingLevel` for several apps from one read of the org's entitlement rows, for the shell,
+ * `/me` and every reader that asks which apps it may use. It reads the cached snapshot, as
+ * `orgModuleFlags` always did, so asking costs no more than before. `recheck` reads the rows again
+ * when an app is below full access, for a write that must not act on a stale answer.
+ */
+export async function orgSiblingLevels<M extends Module>(
+  orgId: string,
+  modules: readonly M[],
+  use: SiblingUse,
+  options: { readonly recheck?: boolean } = {},
+): Promise<SiblingLevels<M>> {
+  const levels = {} as Record<M, SiblingLevel>;
+  if (entitlementsAllowAll()) {
+    for (const app of modules) levels[app] = 'full';
+    return levels;
+  }
+  let snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+    getEntitlements(entitlementsDb(), orgId),
+  );
+  if (options.recheck && modules.some((app) => moduleAccess(snapshot[app]) !== 'full'))
+    snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+      getEntitlementsFresh(entitlementsDb(), orgId),
+    );
+  for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
+  return levels;
 }
