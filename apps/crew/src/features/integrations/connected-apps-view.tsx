@@ -10,6 +10,7 @@ import { CircleCheck, CircleDashed, CircleOff, Eye, RefreshCw } from 'lucide-rea
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Select, toast } from '@/components/ui';
 import { formatWhen } from '@/lib/dates';
+import { linkChoices, NOT_LINKED } from '@/lib/link-choices';
 import { routes } from '@/lib/routes';
 import { useRun } from '@/features/people/bits';
 import { linkPersonToWmsAction, linkSiteAction, syncNowAction } from '@/server/actions/integrations';
@@ -20,7 +21,7 @@ import type {
   SiteLinkDTO,
 } from '@/server/integrations/connected-apps';
 
-const NONE = '__none';
+const NONE = NOT_LINKED;
 
 const APP_WORDS: Readonly<Record<ConnectedAppDTO['app'], { readonly name: string; readonly gives: string }>> =
   {
@@ -149,8 +150,8 @@ export function AppsPanel({
               {app.state === 'view_only' ? (
                 <p className="text-fg-muted" data-testid={`view-only-${app.app}`}>
                   {APP_WORDS[app.app].name} is view only on your plan right now. What it already sent stays in
-                  Crew, and its links still show. Nothing new syncs and no link can change until it is active
-                  again.
+                  Crew, and its links still show. Nothing new syncs and no new link can be made until it is
+                  active again.
                 </p>
               ) : null}
               {app.state === 'connected' && app.lastStatus === 'failed' && app.lastError ? (
@@ -194,10 +195,6 @@ export function AppsPanel({
   );
 }
 
-function withNone(options: readonly LinkOptionDTO[]): LinkOptionDTO[] {
-  return [{ value: NONE, label: 'Not linked' }, ...options];
-}
-
 export function SiteLinksPanel({
   sites,
   pulseSites,
@@ -208,7 +205,7 @@ export function SiteLinksPanel({
   readonly sites: readonly SiteLinkDTO[];
   readonly pulseSites: readonly LinkOptionDTO[] | null;
   readonly wmsWarehouses: readonly LinkOptionDTO[] | null;
-  /** The app is view only: its links show and cannot change. */
+  /** The app is view only: its links show and can be cleared, not changed. */
   readonly pulseReadOnly?: boolean;
   readonly wmsReadOnly?: boolean;
 }) {
@@ -266,8 +263,8 @@ export function SiteLinksPanel({
                         size="sm"
                         aria-label={`Pulse site for ${site.name}`}
                         value={site.pulseSiteId ?? NONE}
-                        options={withNone(pulseSites)}
-                        disabled={pulseReadOnly || pending === `site-${site.siteId}`}
+                        options={linkChoices(pulseSites, pulseReadOnly)}
+                        disabled={pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { pulseSiteId: value === NONE ? null : value })
                         }
@@ -280,8 +277,8 @@ export function SiteLinksPanel({
                         size="sm"
                         aria-label={`WMS warehouse for ${site.name}`}
                         value={site.wmsWarehouseId ?? NONE}
-                        options={withNone(wmsWarehouses)}
-                        disabled={wmsReadOnly || pending === `site-${site.siteId}`}
+                        options={linkChoices(wmsWarehouses, wmsReadOnly)}
+                        disabled={pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { wmsWarehouseId: value === NONE ? null : value })
                         }
@@ -305,7 +302,7 @@ export function PeopleLinksPanel({
 }: {
   readonly people: readonly PersonLinkDTO[];
   readonly wmsUsers: readonly LinkOptionDTO[];
-  /** WMS is view only: the links show and cannot change. */
+  /** WMS is view only: the links show and can be cleared, not changed. */
   readonly readOnly?: boolean;
 }) {
   const { run, pending } = useRun();
@@ -359,8 +356,8 @@ export function PeopleLinksPanel({
                   size="sm"
                   aria-label={`WMS user for ${person.name}`}
                   value={person.wmsUserId ?? NONE}
-                  options={withNone(wmsUsers)}
-                  disabled={readOnly || pending === `person-${person.personId}`}
+                  options={linkChoices(wmsUsers, readOnly)}
+                  disabled={pending === `person-${person.personId}`}
                   onValueChange={(value) => void save(person, value === NONE ? null : value)}
                 />
               </div>

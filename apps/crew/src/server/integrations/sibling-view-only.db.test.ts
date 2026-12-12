@@ -5,7 +5,8 @@
  *   - full: Pulse is connected, syncs and links the site.
  *   - view only: Connected apps shows Pulse as View only with the current site link and the Pulse
  *     sites, read only. Sync skips, a new Pulse site link is refused with the view only sentence,
- *     the WMS side of the same site can still change, and "Use my last 90 days" stays hidden.
+ *     the WMS side of the same site can still change, the Pulse link can still be cleared, and
+ *     "Use my last 90 days" stays hidden.
  *   - locked: Pulse shows as not on the plan, with no Pulse sites and nothing read.
  *
  * Crew's own access stays full throughout: jobs that write still ask `jobMayRun` (F-122).
@@ -127,7 +128,7 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
     );
     expect(isDomainError(refused)).toBe(true);
     expect((refused as Error).message).toBe(
-      'KitStak Pulse is view only right now, so this link cannot change. Pick a plan in the Portal to change it.',
+      'KitStak Pulse is view only right now, so this link can be cleared but not changed. Pick a plan in the Portal to change it.',
     );
     // The unchanged Pulse link is not checked, so the other side of the site can still be saved.
     await linkSite(owner, { siteId: crewSite, pulseSiteId: mainSite, wmsWarehouseId: null });
@@ -136,6 +137,13 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
       [org.orgId, crewSite],
     );
     expect(site?.pulse_site_id).toBe(mainSite);
+    // Clearing the Pulse link only changes Crew's own row, so it works while Pulse is view only.
+    await linkSite(owner, { siteId: crewSite, pulseSiteId: null, wmsWarehouseId: null });
+    const [cleared] = await org.query<{ pulse_site_id: string | null }>(
+      'select pulse_site_id from crew.sites where org_id = $1 and id = $2',
+      [org.orgId, crewSite],
+    );
+    expect(cleared?.pulse_site_id).toBeNull();
 
     // "Use my last 90 days" fills a Crew setting from Pulse, so it stays at full access.
     expect((await readPlanPage(owner)).pulseConnected).toBe(false);

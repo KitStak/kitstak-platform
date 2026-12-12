@@ -5,7 +5,8 @@
  * there shows as not connected and the page still works.
  *
  * The sibling rule (CR-4, F-127): the page is a display read, so a view only app shows as `view_only`
- * with its current links, read only. Sync and every link change need the app at full access.
+ * with its current links, read only. Sync and every new link need the app at full access; clearing a
+ * link only changes Crew's own row, so it is always allowed.
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -166,7 +167,7 @@ export const readConnectedApps = scoped(async function readConnectedApps(
 /** The refusal when a link would change while its app is view only (CR-4: links need full access). */
 function viewOnly(app: 'Pulse' | 'WMS', field: string): Error {
   return invalid(
-    `KitStak ${app} is view only right now, so this link cannot change. Pick a plan in the Portal to change it.`,
+    `KitStak ${app} is view only right now, so this link can be cleared but not changed. Pick a plan in the Portal to change it.`,
     { [field]: `${app} is view only` },
   );
 }
