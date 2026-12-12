@@ -104,7 +104,7 @@ import { pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
-import { insertJob, requireLinkWrite, type JobInput } from './jobs';
+import { insertJob, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
 import { recomputeJobs } from './job-stats';
 import { insertLaborClass } from './labor';
 import { getPeople } from './people';
@@ -1875,6 +1875,11 @@ async function planBatch(
     }
   }
 
+  // A new link is a write into its app (CR-4, F-127), and the save refuses it unless the app has
+  // full access. The check marks such a row bad here, so the preview names it and "Skip bad rows"
+  // leaves it out instead of the whole file being refused.
+  if (stream === 'jobs') await planLinkWrites(ctx, plans);
+
   // 5. Say which missing records would be added, on the rows that use them.
   const used = new Set<Ent>();
   for (const plan of plans) {
@@ -1907,6 +1912,43 @@ async function planBatch(
     layout,
     env,
   };
+}
+
+/** Job file columns that write a link: the column, its record field and the link it writes. */
+const JOB_LINK_COLUMNS: readonly (readonly [string, string, LinkTargetType])[] = [
+  ['wms_work_order', 'wmsWorkOrder', 'wms_work_order'],
+  ['crm_deal_id', 'crmDealId', 'crm_deal'],
+  ['project_key', 'projectKey', 'pm_project'],
+];
+
+/**
+ * Marks bad each job row that would write a link its app does not take now (`linkWriteRefusal`),
+ * the same rule the save applies: a new job writes every link it names, an updated job only the
+ * link columns that differ from the job.
+ */
+async function planLinkWrites(ctx: DomainContext, plans: RowPlan[]): Promise<void> {
+  const wanted = new Map<RowPlan, (typeof JOB_LINK_COLUMNS)[number][]>();
+  for (const plan of plans) {
+    if ((plan.action !== 'create' && plan.action !== 'update') || plan.planned === null) continue;
+    const rec = plan.planned.rec;
+    const changed = new Set(plan.changes.map((change) => change.column));
+    const writes = JOB_LINK_COLUMNS.filter(
+      ([column, field]) =>
+        typeof rec[field] === 'string' && (plan.action === 'create' || changed.has(column)),
+    );
+    if (writes.length > 0) wanted.set(plan, writes);
+  }
+  if (wanted.size === 0) return;
+  const used = new Set([...wanted.values()].flatMap((writes) => writes.map(([, , type]) => type)));
+  const refusals = new Map<LinkTargetType, string | null>();
+  for (const type of used) refusals.set(type, await linkWriteRefusal(ctx, [type]));
+  for (const [plan, writes] of wanted) {
+    const refused = writes.filter(([, , type]) => refusals.get(type));
+    if (refused.length === 0) continue;
+    plan.action = 'error';
+    for (const [column, , type] of refused)
+      plan.messages.push({ level: 'error', column, text: refusals.get(type) as string });
+  }
 }
 
 /** Line by line plans: all lines of a job and plan in the file replace the lines of that plan. */
