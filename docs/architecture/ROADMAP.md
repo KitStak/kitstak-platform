@@ -133,7 +133,8 @@ ADR-011) and separated entitlement enforcement from billing (ADR-026). What it c
   package boundaries (T-22), before broad consolidation (T-13, T-14, T-25). T-05 runs now next to T-07, because the
   harness checks the sibling rule it builds. The retests (OA-18) continue on the preview database.
 - Unchanged: one fix or feature per PR, verification with screenshot evidence, an independent review per task, and a
-  person's approval for security and financial changes (ADR-019).
+  person's approval for security and financial changes (ADR-019; amended 2026-12-12: an independent reviewing agent
+  is enough to merge, and a person approves production actions).
 
 **2026-12-11, owner decisions on OR-90 to OR-95.** The owner approved the recommended readings: Pulse owns job
 performance and costing records and WMS owns production execution jobs, linked when both are on (OR-90); WMS owns

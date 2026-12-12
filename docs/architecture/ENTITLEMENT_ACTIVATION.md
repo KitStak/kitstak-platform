@@ -71,7 +71,11 @@ app. Billing is not needed: a `manual` row is "Included" and never billed.
    written, so it is never run from a session.
 3. **Trials.** A trial that ends while billing is off leaves its app view only with no way to pay. For each trial, the
    owner chooses (OA-20): let it end, extend it, or turn it into a manual grant. Today both trials are test
-   organizations.
+   organizations, and the owner let both end. `packages/entitlements/src/trial-expiry.db.test.ts` proves the rule on
+   real Postgres: past its end a trial reads view only in the gate and in the job check, expiry writes nothing, and a
+   later manual grant or purchase restores full access with the same data.
+   `deploy/data-fixes/2026-12-19-oa20-trial-expiry-check.sql` (read only, run command in its header) shows the same on
+   production: run it before 2026-12-17 as the baseline and again after 2026-12-18, and compare.
 4. **Re-check** right before section 6. Organizations created in between show up there.
 
 ## 5. Dependencies

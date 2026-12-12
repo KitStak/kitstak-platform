@@ -10,7 +10,7 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { costEntries, items, materialUsage, revenueEntries, vasEntries } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { conflict, invalid, notFound } from '@/server/errors';
 import type {
   CostCategory,
@@ -856,10 +856,13 @@ export const restoreRevenue = scoped((ctx: DomainContext, id: string): Promise<R
 
 /* ---------------------------------------------------------------- extra service entries */
 
-/** The WMS app's address when the workspace still has the warehouse on its plan, else null (so a link is never dead). */
+/**
+ * The WMS app's address when the workspace may still open the warehouse, at full or view only
+ * (CR-4 `read`: the link only shows the record), else null (so a link is never dead).
+ */
 async function warehouseBase(ctx: DomainContext): Promise<string | null> {
   try {
-    return (await orgModuleFlags(ctx.orgId)).wms ? appUrls().wms : null;
+    return (await orgSiblingLevel(ctx.orgId, 'wms', 'read')) !== 'off' ? appUrls().wms : null;
   } catch {
     return null;
   }
