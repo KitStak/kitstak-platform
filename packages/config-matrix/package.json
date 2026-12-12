@@ -1,0 +1,29 @@
+{
+  "name": "@kitstak/config-matrix",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The 64-configuration entitlement harness (T-07, docs/architecture/CONFIGURATION_MATRIX.md): the configurations generated from MODULES, the oracle from the capability registry under CR-4, the known failures, the data setup and the Vitest runner every app's *.matrix.test.ts uses, plus the preview runner. Test code only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:matrix": "vitest run --config vitest.matrix.config.mts",
+    "preview": "tsx scripts/preview.ts"
+  },
+  "dependencies": {
+    "@kitstak/db": "workspace:*",
+    "@kitstak/entitlements": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

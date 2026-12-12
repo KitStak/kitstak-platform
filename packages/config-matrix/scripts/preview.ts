@@ -1,0 +1,214 @@
+/**
+ * The configuration matrix over HTTP, against a deployed environment (T-27 runs it on the Vercel
+ * preview with enforcement on). For every configuration it writes one test organization's
+ * entitlement rows in that environment's database, then calls each app's API with a signed in
+ * owner's cookie and compares the answer with the oracle: a read gets 200 or a 402 for a locked
+ * app; a write passes the plan gate at full access (any answer but a 402), gets `402 read_only`
+ * while view only and `402 locked` when not in the plan.
+ *
+ *   DATABASE_URL=<that environment's database> CONFIG_MATRIX_COOKIE='<Cookie header of the owner>' \
+ *   pnpm --filter @kitstak/config-matrix preview -- --org <org id> \
+ *     --url projects=https://<projects preview> --url crm=https://<crm preview> \
+ *     [--routes <file>] [--set release|ci] [--only C-00,P-02] [--settle-ms 1500]
+ *
+ * Safety: it only touches an organization whose slug starts with `matrix-` (a test org made for
+ * this), it puts that org's entitlement rows back as they were when it ends, and it refuses to run
+ * with `CONFIG_MATRIX_ENVIRONMENT=production`. Never point it at the production database.
+ * Optional: CONFIG_MATRIX_BYPASS, a Vercel protection bypass token sent as a header.
+ * Results go to CONFIG_MATRIX_RESULTS_DIR (default ./config-matrix-results) as preview.json.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { MODULES, type Module } from '@kitstak/entitlements';
+import { CI_SET, RELEASE_SET, type Configuration } from '../src/configurations';
+import { applyStates, matrixPool } from '../src/fixtures';
+import { expectedApi } from '../src/oracle';
+
+interface Route {
+  readonly read?: string;
+  readonly write?: string;
+}
+
+/** Paths that exist today (GET for reads, POST for writes). Override with --routes. */
+const DEFAULT_ROUTES: Partial<Record<Module, Route>> = {
+  crm: { read: '/api/v1/boards', write: '/api/v1/boards' },
+  projects: { read: '/api/v1/projects', write: '/api/v1/tasks' },
+  pulse: { read: '/api/v1/jobs', write: '/api/v1/import' },
+  crew: { read: '/api/v1/me' },
+  ledger: { read: '/api/v1/invoices', write: '/api/v1/import' },
+};
+
+/** The refusal codes of each app's plan gate. */
+const CODES: Record<Module, { locked: string; readOnly: string }> = {
+  crm: { locked: 'entitlement.missing', readOnly: 'plan.read_only' },
+  wms: { locked: 'ENTITLEMENT_MISSING', readOnly: 'PLAN_READ_ONLY' },
+  projects: { locked: 'NOT_ENTITLED', readOnly: 'plan.read_only' },
+  pulse: { locked: 'NOT_ENTITLED', readOnly: 'plan.read_only' },
+  crew: { locked: 'NOT_ENTITLED', readOnly: 'plan.read_only' },
+  ledger: { locked: 'NOT_ENTITLED', readOnly: 'plan.read_only' },
+};
+
+function fail(message: string): never {
+  console.error(`[config-matrix preview] ${message}`);
+  process.exit(2);
+}
+
+async function call(base: string, app: Module, route: string, method: 'GET' | 'POST'): Promise<string> {
+  const headers: Record<string, string> = {
+    cookie: process.env.CONFIG_MATRIX_COOKIE ?? '',
+    origin: base,
+    'content-type': 'application/json',
+  };
+  if (process.env.CONFIG_MATRIX_BYPASS)
+    headers['x-vercel-protection-bypass'] = process.env.CONFIG_MATRIX_BYPASS;
+  const response = await fetch(new URL(route, base), {
+    method,
+    headers,
+    redirect: 'manual',
+    ...(method === 'POST' ? { body: '{}' } : {}),
+  });
+  const text = await response.text();
+  let code: string | undefined;
+  try {
+    const body = JSON.parse(text) as { error?: { code?: string } | string; code?: string };
+    code = typeof body.error === 'string' ? body.code : (body.error?.code ?? body.code);
+  } catch {
+    code = undefined;
+  }
+  if (response.status === 402 && code === CODES[app].locked) return '402 locked';
+  if (response.status === 402 && code === CODES[app].readOnly) return '402 read_only';
+  if (response.status === 401 || response.status === 403) return `${response.status} (sign in or role)`;
+  if (method === 'GET') return response.status >= 200 && response.status < 300 ? '200' : `${response.status}`;
+  // A write past the gate: validation or success both mean the plan let it through.
+  return response.status === 402 || response.status >= 500
+    ? `${response.status} ${code ?? ''}`.trim()
+    : '200';
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: {
+      org: { type: 'string' },
+      url: { type: 'string', multiple: true },
+      routes: { type: 'string' },
+      set: { type: 'string', default: 'release' },
+      only: { type: 'string' },
+      'settle-ms': { type: 'string', default: '1500' },
+    },
+  });
+  if (process.env.CONFIG_MATRIX_ENVIRONMENT === 'production') fail('refusing to run against production.');
+  if (!process.env.DATABASE_URL) fail('set DATABASE_URL to the database of the environment under test.');
+  if (!process.env.CONFIG_MATRIX_COOKIE)
+    fail("set CONFIG_MATRIX_COOKIE to the signed in owner's Cookie header.");
+  if (!values.org) fail('pass --org <id> of the test organization.');
+  const bases = new Map<Module, string>();
+  for (const entry of values.url ?? []) {
+    const [app, base] = entry.split('=', 2) as [Module, string | undefined];
+    if (!MODULES.includes(app) || !base) fail(`--url wants app=https://..., got ${entry}`);
+    bases.set(app, base.replace(/\/+$/, ''));
+  }
+  if (bases.size === 0) fail('pass at least one --url app=https://...');
+  const routes: Partial<Record<Module, Route>> = values.routes
+    ? (JSON.parse(await readFile(values.routes, 'utf8')) as Partial<Record<Module, Route>>)
+    : DEFAULT_ROUTES;
+  let set: readonly Configuration[] = values.set === 'ci' ? CI_SET : RELEASE_SET;
+  if (values.only) {
+    const wanted = new Set(values.only.split(','));
+    set = set.filter((configuration) => wanted.has(configuration.id));
+  }
+  const settle = Number(values['settle-ms']);
+
+  const pool = matrixPool();
+  const org = await pool.query<{ slug: string }>('select slug from core.organization where id = $1', [
+    values.org,
+  ]);
+  const slug = org.rows[0]?.slug;
+  if (!slug) fail(`no organization ${values.org} in that database.`);
+  if (!slug.startsWith('matrix-'))
+    fail(`organization ${slug} is not a matrix test org (slug must start with matrix-).`);
+
+  const saved = await pool.query('select * from core.entitlements where org_id = $1', [values.org]);
+  const results: { configuration: string; app: Module; surface: string; expected: string; actual: string }[] =
+    [];
+  const started = Date.now();
+  try {
+    for (const configuration of set) {
+      await applyStates(pool, values.org, configuration.states);
+      await new Promise((resolve) => setTimeout(resolve, settle));
+      for (const [app, base] of bases) {
+        const route = routes[app];
+        if (route?.read)
+          results.push({
+            configuration: configuration.id,
+            app,
+            surface: 'api.read',
+            expected: expectedApi(configuration.states, app, 'read'),
+            actual: await call(base, app, route.read, 'GET'),
+          });
+        if (route?.write)
+          results.push({
+            configuration: configuration.id,
+            app,
+            surface: 'api.write',
+            expected: expectedApi(configuration.states, app, 'write'),
+            actual: await call(base, app, route.write, 'POST'),
+          });
+      }
+    }
+  } finally {
+    // Put the org's rows back as they were.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('delete from core.entitlements where org_id = $1', [values.org]);
+      if (saved.rows.length > 0)
+        await client.query(
+          'insert into core.entitlements select * from json_populate_recordset(null::core.entitlements, $1::json)',
+          [JSON.stringify(saved.rows)],
+        );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      console.error('[config-matrix preview] could not restore the entitlement rows', error);
+    } finally {
+      client.release();
+    }
+    await pool.end();
+  }
+
+  const wrong = results.filter((result) => result.expected !== result.actual);
+  const dir = process.env.CONFIG_MATRIX_RESULTS_DIR ?? 'config-matrix-results';
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, 'preview.json'),
+    JSON.stringify(
+      {
+        task: 'T-07',
+        layer: 'api over http',
+        environment: process.env.CONFIG_MATRIX_ENVIRONMENT ?? 'preview',
+        bases: Object.fromEntries(bases),
+        configurations: set.length,
+        calls: results.length,
+        fail: wrong.length,
+        ms: Date.now() - started,
+        results,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    `[config-matrix preview] ${set.length} configurations, ${results.length} calls, ${wrong.length} wrong, ${Date.now() - started} ms`,
+  );
+  for (const result of wrong)
+    console.log(
+      `  ${result.configuration} ${result.app} ${result.surface}: expected ${result.expected}, got ${result.actual}`,
+    );
+  process.exit(wrong.length === 0 ? 0 : 1);
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(2);
+});

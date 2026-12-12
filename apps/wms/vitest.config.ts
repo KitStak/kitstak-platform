@@ -25,7 +25,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.{test,spec}.{ts,tsx}', 'src/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['node_modules/**', '.next/**', 'tests/e2e/**'],
+    // The configuration matrix runs on its own: `pnpm test:matrix` (vitest.matrix.config.ts).
+    exclude: ['node_modules/**', '.next/**', 'tests/e2e/**', 'tests/matrix/**'],
     setupFiles: ['tests/setup/vitest.setup.ts'],
     // Every module is open in tests, as in local dev. Only the flag opens the plan gate (never
     // NODE_ENV), so it is set here; gate tests stub it to '0'.

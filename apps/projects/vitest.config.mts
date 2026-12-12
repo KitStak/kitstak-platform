@@ -40,7 +40,7 @@ export default defineConfig({
           ...shared,
           name: 'unit',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-          exclude: [...shared.exclude, 'src/**/*.db.test.ts'],
+          exclude: [...shared.exclude, 'src/**/*.db.test.ts', 'src/**/*.matrix.test.ts'],
         },
       },
       {
@@ -49,6 +49,8 @@ export default defineConfig({
           ...shared,
           name: 'db',
           include: ['src/**/*.db.test.ts'],
+          // The configuration matrix runs on its own: `pnpm test:matrix` (vitest.matrix.config.mts).
+          exclude: [...shared.exclude, 'src/**/*.matrix.test.ts'],
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 60_000,
