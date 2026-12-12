@@ -4,8 +4,10 @@
  * accounts). Fields are described as data; the submit calls a server action and shows its field
  * messages in place. When the server asks for a second yes (a kind another app added, a temp
  * agency Crew uses), the dialog shows the reason with a checkbox and the next save sends it.
+ * A text box with `suggestFrom` fills itself from another box (a customer code from the name)
+ * until the person types in it.
  */
-import { useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
@@ -42,6 +44,11 @@ export type FormField =
       readonly placeholder?: string;
       readonly inputMode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel';
       readonly disabled?: boolean;
+      /** Fills this box from `field` while the person has not typed in it. `suggest` must not throw. */
+      readonly suggestFrom?: {
+        readonly field: string;
+        readonly suggest: (source: string) => Promise<string>;
+      };
     }
   | { readonly kind: 'textarea'; readonly name: string; readonly label: string; readonly hint?: string }
   | {
@@ -70,6 +77,20 @@ export type FormOutcome =
   | { readonly ok: false; readonly confirm: string };
 
 const EMPTY = '__none__';
+const SUGGEST_DELAY_MS = 300;
+
+type SuggestingField = Extract<FormField, { kind: 'text' }> & {
+  readonly suggestFrom: NonNullable<Extract<FormField, { kind: 'text' }>['suggestFrom']>;
+};
+const suggesting = (fields: readonly FormField[]): SuggestingField[] =>
+  fields.filter(
+    (field): field is SuggestingField =>
+      field.kind === 'text' && Boolean(field.suggestFrom) && !field.disabled,
+  );
+const textOf = (values: FormValues, name: string): string => {
+  const value = values[name];
+  return typeof value === 'string' ? value.trim() : '';
+};
 
 export interface FormDialogProps {
   readonly title: string;
@@ -106,10 +127,40 @@ export function FormDialog({
   const [confirm, setConfirm] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [pending, startTransition] = useTransition();
+  /** Boxes the person typed in: a suggestion never overwrites them. */
+  const typed = useRef<Set<string>>(new Set());
+  const suggesters = suggesting(fields);
+  const sources = suggesters.map((field) => textOf(values, field.suggestFrom.field)).join('\u0000');
+
+  // A settled source value (the name) asks for a suggestion; a stale answer is dropped.
+  useEffect(() => {
+    if (!open || suggesters.length === 0) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      for (const field of suggesters) {
+        if (typed.current.has(field.name)) continue;
+        const source = textOf(values, field.suggestFrom.field);
+        if (!source) continue;
+        void field.suggestFrom.suggest(source).then((suggested) => {
+          if (!live || typed.current.has(field.name)) return;
+          setValues((current) =>
+            textOf(current, field.suggestFrom.field) === source
+              ? { ...current, [field.name]: suggested }
+              : current,
+          );
+        });
+      }
+    }, SUGGEST_DELAY_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, sources]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = (next: boolean) => {
     setOpen(next);
     if (next) {
+      typed.current = new Set();
       setValues(initial);
       setErrors({});
       setProblem(null);
@@ -121,7 +172,15 @@ export function FormDialog({
 
   const submit = () => {
     startTransition(async () => {
-      const outcome = await onSubmit(values, { confirmed });
+      // Saved before the suggestion came back: ask for it now, so an empty box gets the suggested value.
+      let sent = values;
+      for (const field of suggesters) {
+        const source = textOf(sent, field.suggestFrom.field);
+        if (typed.current.has(field.name) || textOf(sent, field.name) || !source) continue;
+        sent = { ...sent, [field.name]: await field.suggestFrom.suggest(source) };
+      }
+      if (sent !== values) setValues(sent);
+      const outcome = await onSubmit(sent, { confirmed });
       if (outcome.ok) {
         toast.success(successMessage);
         setOpen(false);
@@ -165,7 +224,10 @@ export function FormDialog({
                 field={field}
                 value={values[field.name]}
                 error={errors[field.name] ?? null}
-                onChange={(value) => set(field.name, value)}
+                onChange={(value) => {
+                  typed.current.add(field.name);
+                  set(field.name, value);
+                }}
               />
             ))}
             {problem ? (
