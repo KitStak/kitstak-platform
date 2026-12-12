@@ -248,7 +248,8 @@ export function LedgerTab({ itemId, boardId }: LedgerTabProps) {
   const data = query.data;
   if (!data) return null;
   if (!data.available) {
-    if (data.reason !== 'not_linked') return null;
+    // A view only Ledger cannot add the customer, so there is nothing to offer (CR-4, F-127).
+    if (data.reason !== 'not_linked' || data.readOnly) return null;
     return (
       <div className="flex flex-col gap-3 p-4" data-testid="crm-ledger-tab">
         <EmptyState

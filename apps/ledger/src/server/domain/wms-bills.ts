@@ -22,7 +22,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
 import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { insertDraft, prepareDocument, writeHeader, writeLines, type InvoiceLineInput } from './invoice-core';
@@ -64,11 +65,17 @@ function siblingRead<T extends Record<string, unknown>>(query: SQL) {
   );
 }
 
-/** The workspace's warehouse schema when it has the WMS module and bills, else null. Never throws. */
-export const wmsBillSchema = scoped(async function wmsBillSchema(ctx: DomainContext): Promise<string | null> {
+/**
+ * The workspace's warehouse schema when it has the WMS module and bills, else null. Never throws.
+ * Drafting from warehouse bills writes through WMS, so it needs full access (`write`, CR-4); `read`
+ * also finds a view only WMS, for Connected apps.
+ */
+export const wmsBillSchema = scoped(async function wmsBillSchema(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<string | null> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.wms) return null;
+    if ((await orgSiblingLevel(ctx.orgId, 'wms', use)) === 'off') return null;
     const exists = await siblingRead<{ ok: boolean }>(
       sql`select to_regclass('core.wms_tenants') is not null as ok`,
     );

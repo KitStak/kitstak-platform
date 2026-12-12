@@ -4,8 +4,12 @@
  * the CRM, and tell Projects when a record's stage changes so its automations can react.
  *
  * Everything goes through @kitstak/pm-bridge over the CRM's own executor (one shared Postgres,
- * no network hop). Degrades to `available: false` when the org isn't licensed for Projects or
- * the pm schema isn't installed; stage events are fire-and-forget and never break a CRM write.
+ * no network hop). Degrades to `available: false` when Projects is locked for the org or the pm
+ * schema isn't installed; stage events are fire-and-forget and never break a CRM write.
+ *
+ * Sibling rule (CR-4, F-127): a view only Projects still shows its linked work here, read only
+ * (`readOnly`, no task, link or project actions). Creating tasks, linking, unlinking, the picker
+ * options and stage events write into Projects, so they need full access.
  */
 import 'server-only';
 import { after } from 'next/server';
@@ -36,7 +40,8 @@ import {
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { organization } from '@/server/db/schema';
 import { env } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
@@ -49,6 +54,8 @@ export interface ItemProjectsDto {
   readonly available: boolean;
   /** Why it's unavailable, in plain words (null when available). */
   readonly reason: 'not_licensed' | 'not_installed' | null;
+  /** Projects is view only: its linked work shows, with no task, link or project actions (CR-4). */
+  readonly readOnly: boolean;
   readonly projectsUrl: string;
   readonly target: BridgeLinkSnapshot | null;
   readonly work: LinkedWork;
@@ -139,10 +146,20 @@ function rethrow(error: unknown): never {
   throw error;
 }
 
-async function availability(ctx: ServiceContext): Promise<ItemProjectsDto['reason']> {
-  const flags = await orgModuleFlags(ctx.orgId);
-  if (!flags.projects) return 'not_licensed';
-  return (await pmAvailability(bridgeDb(ctx))).installed ? null : 'not_installed';
+interface ProjectsGate {
+  readonly reason: ItemProjectsDto['reason'];
+  readonly readOnly: boolean;
+}
+
+/**
+ * Whether Projects can be used from the CRM for `use` (CR-4). The default is `write`, full access
+ * only; the Projects tab's read passes `read`, which also shows a view only Projects, read only.
+ */
+async function availability(ctx: ServiceContext, use: SiblingUse = 'write'): Promise<ProjectsGate> {
+  const level = await orgSiblingLevel(ctx.orgId, 'projects', use);
+  if (level === 'off') return { reason: 'not_licensed', readOnly: false };
+  if (!(await pmAvailability(bridgeDb(ctx))).installed) return { reason: 'not_installed', readOnly: false };
+  return { reason: null, readOnly: level === 'read_only' };
 }
 
 async function orgSlug(ctx: ServiceContext): Promise<string> {
@@ -207,11 +224,20 @@ async function targetsFor(ctx: ServiceContext, itemId: string) {
 }
 
 export async function getItemProjects(ctx: ServiceContext, itemId: string): Promise<ItemProjectsDto> {
-  const reason = await availability(ctx);
+  // Linked work is a read: a view only Projects still shows it, read only (CR-4, F-127).
+  const { reason, readOnly } = await availability(ctx, 'read');
   const base = { projectsUrl: projectsUrl() };
   if (reason) {
     await requireItem(ctx, itemId, 'read');
-    return { ...base, available: false, reason, target: null, work: EMPTY_WORK, createProjectUrl: null };
+    return {
+      ...base,
+      available: false,
+      reason,
+      readOnly: false,
+      target: null,
+      work: EMPTY_WORK,
+      createProjectUrl: null,
+    };
   }
   const { snapshot, targets, customerId } = await targetsFor(ctx, itemId);
   const work = ctx.userId
@@ -227,14 +253,15 @@ export async function getItemProjects(ctx: ServiceContext, itemId: string): Prom
     ...base,
     available: true,
     reason: null,
+    readOnly,
     target: snapshot,
     work,
-    createProjectUrl: `${base.projectsUrl}/projects/new?${params.toString()}`,
+    createProjectUrl: readOnly ? null : `${base.projectsUrl}/projects/new?${params.toString()}`,
   };
 }
 
 export async function getProjectOptions(ctx: ServiceContext, query?: string): Promise<ProjectOptionsDto> {
-  if (await availability(ctx)) return { projects: [], people: [] };
+  if ((await availability(ctx)).reason) return { projects: [], people: [] };
   const [projects, people] = await Promise.all([
     listWritableProjects(bridgeDb(ctx), actor(ctx), { query, limit: 100 }),
     listOrgPeople(bridgeDb(ctx), ctx.orgId),
@@ -253,7 +280,12 @@ export interface CreateItemTaskInput {
 }
 
 async function requireAvailable(ctx: ServiceContext): Promise<void> {
-  const reason = await availability(ctx);
+  const { reason } = await availability(ctx);
+  if (reason === 'not_licensed' && (await orgSiblingLevel(ctx.orgId, 'projects', 'read')) === 'read_only')
+    throw new ForbiddenError(
+      'KitStak Projects is view only for this workspace, so tasks and links can’t be changed from here.',
+      { reason: 'projects_read_only' },
+    );
   if (reason === 'not_licensed')
     throw new ForbiddenError(
       'KitStak Projects isn’t part of this workspace’s plan yet. Add it in Portal billing.',
@@ -331,6 +363,8 @@ export async function notifyProjectsOfStageChange(
 ): Promise<void> {
   if (change.columnType !== 'status' || !(STAGE_KEYS as readonly string[]).includes(change.columnKey)) return;
   try {
+    // Refreshing link caches and queueing automations writes into Projects: full access only (CR-4).
+    if ((await orgSiblingLevel(ctx.orgId, 'projects', 'write')) !== 'full') return;
     const db = bridgeDb(ctx);
     if (!(await pmAvailability(db)).installed) return;
     const rows = rowsOf<{ name: string; board_id: string; kind: string; slug: string }>(

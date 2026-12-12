@@ -12,7 +12,13 @@ import pg from 'pg';
 import { customersForCrmItems, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
-import { addCustomerFromCrm, crmAccountsToAdd, parseTermsText } from '@/server/domain/crm-accounts';
+import {
+  addCustomerFromCrm,
+  crmAccountsToAdd,
+  crmIsReady,
+  parseTermsText,
+} from '@/server/domain/crm-accounts';
+import { connectedApps } from '@/server/domain/connected-apps';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
@@ -172,23 +178,53 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
     await expect(addCustomerFromCrm(owner, beacon)).rejects.toThrow(/already a customer/);
   }, 60_000);
 
-  it('offers nothing without the CRM module', async () => {
-    const entitlements = await import('@/server/entitlements');
-    const spy = vi.spyOn(entitlements, 'orgModuleFlags').mockResolvedValue({
-      crm: false,
-      wms: false,
-      projects: false,
-      pulse: false,
-      crew: false,
-      ledger: false,
-    });
+  /** The CRM entitlement row for the run, with the allow-all switch off: none is locked. */
+  async function withCrm<T>(status: 'locked' | 'trialing' | 'active', run: () => Promise<T>): Promise<T> {
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    await org.query(`delete from core.entitlements where org_id = $1 and module = 'crm'`, [org.orgId]);
+    // A trial that ended yesterday is view only (CR-4); an active plan is full access.
+    if (status !== 'locked')
+      await org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
+         values ($1, 'crm', $2, $3, case when $2 = 'trialing' then now() - interval '1 day' end)`,
+        [org.orgId, status, status === 'trialing' ? 'trial' : 'manual'],
+      );
+    clearEntitlementsCache();
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     try {
+      return await run();
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      await org.query(`delete from core.entitlements where org_id = $1 and module = 'crm'`, [org.orgId]);
+      clearEntitlementsCache();
+    }
+  }
+
+  it('offers nothing without the CRM module', async () => {
+    await withCrm('locked', async () => {
+      expect(await crmIsReady(owner, 'read')).toBe(false);
       expect(await crmAccountsToAdd(owner)).toEqual({ available: false });
       await expect(
         addCustomerFromCrm(owner, meridian ?? '00000000-0000-4000-8000-000000000000'),
       ).rejects.toThrow(/not set up/);
-    } finally {
-      spy.mockRestore();
-    }
+      expect((await connectedApps(owner)).find((app) => app.key === 'crm')?.status).toBe('not_in_plan');
+    });
+  }, 60_000);
+
+  it('a view only CRM shows as View only, and adding from it waits for full access (CR-4)', async () => {
+    if (!has) return;
+    await withCrm('trialing', async () => {
+      expect(await crmIsReady(owner, 'read')).toBe(true);
+      expect(await crmIsReady(owner)).toBe(false);
+      expect(await crmAccountsToAdd(owner)).toEqual({ available: false });
+      await expect(
+        addCustomerFromCrm(owner, meridian ?? '00000000-0000-4000-8000-000000000000'),
+      ).rejects.toThrow(/not set up/);
+      expect((await connectedApps(owner)).find((app) => app.key === 'crm')?.status).toBe('view_only');
+    });
+    await withCrm('active', async () => {
+      expect(await crmIsReady(owner)).toBe(true);
+      expect((await connectedApps(owner)).find((app) => app.key === 'crm')?.status).toBe('on');
+    });
   }, 60_000);
 });

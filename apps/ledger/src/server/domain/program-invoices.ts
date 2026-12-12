@@ -25,7 +25,7 @@ import {
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { invalid, notFound } from '@/server/errors';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { addDays, addMonthsClamped, daysInMonth, formatIsoDate, weekdayOf } from '@/lib/dates';
 import { formatCents, mulQuantityPrice, pow10, toScaled } from '@/lib/money';
 import { requireRight } from './access';
@@ -146,9 +146,10 @@ async function settingsFor(
   );
 }
 
+/** Billing programs reads Projects to write invoices from it, so it needs Projects at full access (CR-4). */
 async function programsAvailable(ctx: DomainContext): Promise<boolean> {
   try {
-    return (await orgModuleFlags(ctx.orgId)).projects;
+    return (await orgSiblingLevel(ctx.orgId, 'projects', 'write')) === 'full';
   } catch (error) {
     console.error(
       '[ledger] program billing availability failed',
