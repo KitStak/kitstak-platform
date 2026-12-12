@@ -522,6 +522,35 @@ configuration, so no two shards share entitlement rows.
 - The release run's artifact is the "automated verification evidence for all 64" the directive asks for
   ([`DIRECTIVE.md`](DIRECTIVE.md) line 802).
 
+### 5.5 Implemented: server layer (T-07, PR 1)
+
+Where the first PR differs from 5.1 to 5.4. The package is `packages/config-matrix` (generator, oracle, data setup,
+runner, known failures); each app has one `*.matrix.test.ts` (the WMS in `tests/matrix/`), run by `pnpm test:matrix`
+and the `config-matrix` CI job.
+
+- **Set and time.** CI runs the whole release set (98: 64 app sets, 22 pairwise rows, 6 V rows, 6 L rows), not only the
+  64, because the server layer takes about 11 seconds for all apps on a dev machine. No shards.
+- **Orgs.** One throwaway org per app test file, set to each configuration in turn, not one org per configuration. A is
+  no row only; no records are seeded, so the "no data" half of A and the cross-org cases (N-1) are not covered yet. The
+  WMS tenant is a schema cloned from `wms` with `LIKE`, registered in `core.wms_tenants`, with an admin profile for the
+  owner. V is the canceled Stripe row only; the ended trial path is not covered.
+- **Users.** The org owner only. The role rows of 4.1 are a later PR.
+- **Where it runs.** In process, against each app's own gate, plan view, API wrapper (`apiRoute`, `withApi`,
+  `requireWmsEntitlement`), switcher model and sibling gates, with the session mocked. Over HTTP, against a deployed
+  environment, `pnpm --filter @kitstak/config-matrix preview` (header of `packages/config-matrix/scripts/preview.ts`)
+  sets a `matrix-` test org's rows per configuration and checks one read and one write per app; T-27 runs it on the
+  preview with enforcement on.
+- **Surfaces.** Gate, lock decision, API read and write, switcher, Programs menu (Pulse) and every org level sibling
+  gate in Projects, Pulse, Crew and Ledger; gate, lock decision, API, switcher and two sibling gates in the CRM; gate,
+  lock decision and route guard in the WMS; launcher tiles and search sources in the Portal. Not yet: the CRM cards that
+  read one record, the WMS switcher and sibling cards, cron, kiosk and public links, and the N cases.
+- **Results.** One JSON file per app (configuration, surface, expected, actual, status, fix) in the CI artifact
+  `config-matrix-results`; no JUnit files. The evidence index is
+  [`evidence/subscription-configurations/T-07.md`](evidence/subscription-configurations/T-07.md).
+- **Known mismatches** are listed in `packages/config-matrix/src/known-failures.ts`, matched by app, surface, expected,
+  actual and a condition on the configuration. An entry that no longer happens fails the run.
+- **CI seeds.** `deploy/ci/db-setup.sh` is unchanged: the server layer needs no Crew or Ledger seed.
+
 ## 6. Decisions
 
 Each is Decided 2026-12-10 under autonomous execution, pending owner review (CM-1 to CM-11 are OR-49 to OR-59).
@@ -651,6 +680,6 @@ OR-51. The text below is proposed for `DECISIONS.md`; the number is given when i
 - What a warehouse-only, billing-only or deactivated user sees when opening each app by URL (N-10 to N-12).
 - Token scope and role refusals per app (N-5) and the WMS answer to a platform token (N-6).
 - Which seeded Projects users to use for project roles.
-- The runtime figures in 5.3 are targets; nothing has been timed.
+- The runtime figures in 5.3 are targets. Only the server layer is timed (5.5); the API over HTTP and browser layers are not.
 - T-16 citations reused here were spot-checked (`detect.ts`, `sibling.ts`, `wms-link.ts`, `wms-activity.ts:417`,
   `crm-accounts.ts:58`), not each re-read.
