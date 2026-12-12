@@ -17,8 +17,8 @@ EVT-07 and DATA-07 where a mechanism touches them. The brief asks for this in se
   G-4). A row says where one of them changes what is written here.
 - **Citations** are `path:line` from the repository root. A claim marked **(unverified)** was not confirmed in the code.
 - **Ownership** follows [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) (T-15). Its decisions RC-01 to RC-06 (OR-08 to
-  OR-13, decided by the owner in ADR-025) are binding here: WMS owns kitting work orders, Pulse owns jobs for now (open
-  in OR-90: ADR-025 gives production execution jobs to WMS), Crew is the single writer of worked time,
+  OR-13, decided by the owner in ADR-025) are binding here: WMS owns kitting work orders, Pulse owns job performance and
+  costing records while WMS owns production execution jobs (OR-90), Crew is the single writer of worked time,
   master data moves to Core one entity at a time, new platform tables go in `core`, new shared code uses the brief's
   package names, and CRM gets a thin quote record.
 - **Mechanisms** (used in the matrix):

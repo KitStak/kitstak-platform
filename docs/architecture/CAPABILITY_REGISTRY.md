@@ -25,8 +25,8 @@ lines 634 to 684) and describes the registry in sections 4 and 5.
 - **Findings:** AF-n are in [`CURRENT_STATE.md`](CURRENT_STATE.md). G-n are gaps found here; they are recorded there as
   AF-46 to AF-53 (PR #235), and section 6.2 gives each G-n its AF id.
 - **Entities** and their owners come from [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md) (T-15). Its choices for RC-01 to
-  RC-06 (OR-08 to OR-13) were decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011), except Pulse jobs (OR-90,
-  B-07). This file builds on them and is revised where OR-90 changes a Pulse job capability.
+  RC-06 (OR-08 to OR-13) were decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011), with the readings OR-90
+  to OR-95. This file builds on them.
 - **Decisions** CR-1 to CR-9 in section 6.1 were made under autonomous execution and wait for owner review in
   [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
 

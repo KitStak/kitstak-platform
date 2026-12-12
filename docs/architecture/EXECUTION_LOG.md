@@ -10,16 +10,36 @@ exact state and the next step here before it ends, so the next session can resum
   2026-12-11 at the owner's request (CRM 0010 and WMS 0014 through their deploys; core 0020, Projects 0011, Pulse 0022,
   Ledger 0017 and 0018 by hand), each checked after. No task is VERIFIED COMPLETE: every fix waits for its live
   retest (OA-18) and an independent review (ADR-019).
-- **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing, need a person's approval; #246 (F-118
-  re-encrypt script); #192 (dependency bump, CRM and packages checks fail).
-- **Owner decisions of 2026-12-11, second round:** domain and entity ownership (B-07, ADR-025, replaces ADR-011) and
-  entitlement enforcement apart from billing (B-02, ADR-026). B-07 stays open only for Pulse jobs (OR-90); B-02 until
-  the owner approves activation (OA-21).
-- **Next task:** T-05 (sibling access rule) and T-07 (64-configuration harness), then T-27 on top of T-07. In
+- **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing, need a person's approval; #192 (dependency
+  bump, CRM and packages checks fail). Merged since: #246 (F-118 re-encrypt script; the owner runs the rotation) and
+  #255 (F-127, T-05 for Projects).
+- **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
+  to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
+  approves activation (OA-21, `ENTITLEMENT_ACTIVATION.md` section 9). Remaining owner actions are listed in
+  `OWNER_REVIEW.md`, "Remaining owner actions".
+- **Next task:** T-05 for CRM, WMS, Pulse, Crew and Ledger (Projects merged in #255) and T-07 (64-configuration
+  harness), then T-27 on top of T-07. In
   parallel, the retests (OA-18) on the preview database: its load from `main` was running on 2026-12-11 (run 48889354020) after two fixes to the loader (#250, #251).
-- **Open blockers:** B-02 (narrowed) and B-07 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md).
+- **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-11: owner decisions on OR-90 to OR-95; B-07 closed
+
+- The owner approved the recommended readings OR-90 to OR-95. ADR-025 is accepted in full: Pulse owns job performance
+  and costing records and WMS production execution jobs, linked when both are on; WMS owns executable BOMs and kit
+  recipes; Crew is the authoritative writer of worked time when on, Pulse's timekeeping the fallback; Core owns the
+  shared employee identity, Crew the workforce records; other master entities stay put until each move is approved;
+  CRM owns quotes and Ledger estimates with a governed relationship. Checked for conflicts against ADR-011, OR-08 to
+  OR-13, `TARGET.md` DOM-01 to DOM-06 and the entity registry: none left. One reading is logged for review: Pulse's
+  job costing is management costing and posted accounting stays in Ledger (OR-96). B-07 is closed.
+- B-02: production entitlements read again (read only): unchanged, 9 organizations, 26 manual rows and 2 trials, one
+  gap (`team-2` Ledger), no revokes, no change since 2026-12-08. The usage check is now a dated read-only file,
+  `deploy/data-fixes/2026-12-11-b02-entitlement-usage-check.sql`, tried on a scratch database.
+  `ENTITLEMENT_ACTIVATION.md` section 9 puts the activation and rollback plan to the owner with go criteria and
+  rollback triggers.
+- `OWNER_REVIEW.md` gains "Remaining owner actions": decisions, operational tasks and deferred expenditures.
+- No compliance status changes: these are decisions, and nothing new is verified.
 
 ## 2026-12-11: owner decisions on B-07 and B-02
 

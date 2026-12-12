@@ -58,34 +58,34 @@ Fix confirmed defects in place. Each is small, isolated and reversible. Each aut
 These change contracts many apps share. Each starts from its Phase A deliverable and a decision record in
 [`DECISIONS.md`](DECISIONS.md).
 
-| Task | What                                                                                                                                                                                                                                                                                                                           | Findings                          | Depends on       |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ---------------- |
-| T-05 | One sibling-access rule in `@kitstak/entitlements`: integrations show read only when a sibling is view only, hide only when locked; bridges and apps use it                                                                                                                                                                    | AF-18                             | T-01             |
-| T-06 | Tenant isolation at the database layer: Pulse guard on and fail closed in production; plan RLS for CRM and Projects; a cross-app isolation test suite                                                                                                                                                                          | AF-08                             | T-00             |
-| T-07 | 64-configuration harness, a permanent CI gate: for every app set, each app's gate, nav, direct URLs, APIs, bridges, search and launcher behave; one owner for the module list CHECK                                                                                                                                            | AF-01, AF-14                      | T-00, T-05, T-19 |
-| T-08 | Central authorization in Core: one permission and role model (templates, custom, multi-role, app roles, scopes, field rules), Portal search calling it                                                                                                                                                                         | AF-10, AF-11                      | T-20             |
-| T-09 | Capability registry and `canAccess` in Core (CAP-01 to CAP-04): one server check resolving all six layers; org configuration beyond module on or off; move hardcoded rules (1099 threshold, time zone, currency) into configuration                                                                                            | AF-31                             | T-08, T-16       |
-| T-10 | Canonical entities: one owner per master entity (customers, products, vendors, contacts, employees, facilities, addresses); one link mechanism with integrity; uuid ids across apps; bridges instead of reading CRM internals; restore an archived customer under its own code (ADR-009)                                       | AF-02, AF-12, AF-13, AF-15, AF-17 | T-03, T-15, B-07 |
-| T-23 | Versioned event contracts and a transactional outbox with idempotent, retried consumers and failed-event recovery (EVT-01 to EVT-05)                                                                                                                                                                                           | AF-04, AF-05                      | T-04, T-17       |
-| T-27 | Entitlement enforcement apart from billing (ADR-026, [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md)): a preview-only enforcement switch, T-07's harness in preview with enforcement on, manual entitlements for existing organizations, the activation runbook; production activation only with the owner's approval | AF-01 (B-02)                      | T-07, T-05       |
+| Task | What                                                                                                                                                                                                                                                                                                                           | Findings                          | Depends on                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------- |
+| T-05 | One sibling-access rule in `@kitstak/entitlements`: integrations show read only when a sibling is view only, hide only when locked; bridges and apps use it                                                                                                                                                                    | AF-18                             | T-01                      |
+| T-06 | Tenant isolation at the database layer: Pulse guard on and fail closed in production; plan RLS for CRM and Projects; a cross-app isolation test suite                                                                                                                                                                          | AF-08                             | T-00                      |
+| T-07 | 64-configuration harness, a permanent CI gate: for every app set, each app's gate, nav, direct URLs, APIs, bridges, search and launcher behave; one owner for the module list CHECK                                                                                                                                            | AF-01, AF-14                      | T-00, T-05, T-19          |
+| T-08 | Central authorization in Core: one permission and role model (templates, custom, multi-role, app roles, scopes, field rules), Portal search calling it                                                                                                                                                                         | AF-10, AF-11                      | T-20                      |
+| T-09 | Capability registry and `canAccess` in Core (CAP-01 to CAP-04): one server check resolving all six layers; org configuration beyond module on or off; move hardcoded rules (1099 threshold, time zone, currency) into configuration                                                                                            | AF-31                             | T-08, T-16                |
+| T-10 | Canonical entities: one owner per master entity (customers, products, vendors, contacts, employees, facilities, addresses); one link mechanism with integrity; uuid ids across apps; bridges instead of reading CRM internals; restore an archived customer under its own code (ADR-009)                                       | AF-02, AF-12, AF-13, AF-15, AF-17 | T-03, T-15, B-07 (closed) |
+| T-23 | Versioned event contracts and a transactional outbox with idempotent, retried consumers and failed-event recovery (EVT-01 to EVT-05)                                                                                                                                                                                           | AF-04, AF-05                      | T-04, T-17                |
+| T-27 | Entitlement enforcement apart from billing (ADR-026, [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md)): a preview-only enforcement switch, T-07's harness in preview with enforcement on, manual entitlements for existing organizations, the activation runbook; production activation only with the owner's approval | AF-01 (B-02)                      | T-07, T-05                |
 
 ## Phase 3: platform consolidation
 
-| Task | What                                                                                                                                            | Findings     | Depends on             |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------- |
-| T-11 | End-to-end flow: close the four gaps (quote, deal to order, project to work order, labor to job); integer money across apps; correct the README | AF-16, AF-22 | T-10, T-23, B-05, B-07 |
-| T-12 | Central audit service in Core; sign-in and token events audited per org                                                                         | AF-09, AF-25 | T-08                   |
-| T-13 | Move the copied server modules into packages; one API error contract                                                                            | AF-19        | T-08                   |
-| T-14 | UI consolidation: primitives into `@kitstak/ui`, shared 403 and view-only states, declarative Projects nav                                      | AF-20        | T-13                   |
-| T-25 | Universal entity panel for customers, products, employees, facilities, vendors and projects, sections resolved by entitlement and permission    |              | T-08, T-10, T-14       |
-| T-26 | Subscription removal: data export and the contractual retention policy                                                                          |              | T-18, owner policy     |
+| Task | What                                                                                                                                            | Findings     | Depends on                      |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------- |
+| T-11 | End-to-end flow: close the four gaps (quote, deal to order, project to work order, labor to job); integer money across apps; correct the README | AF-16, AF-22 | T-10, T-23, B-05, B-07 (closed) |
+| T-12 | Central audit service in Core; sign-in and token events audited per org                                                                         | AF-09, AF-25 | T-08                            |
+| T-13 | Move the copied server modules into packages; one API error contract                                                                            | AF-19        | T-08                            |
+| T-14 | UI consolidation: primitives into `@kitstak/ui`, shared 403 and view-only states, declarative Projects nav                                      | AF-20        | T-13                            |
+| T-25 | Universal entity panel for customers, products, employees, facilities, vendors and projects, sections resolved by entitlement and permission    |              | T-08, T-10, T-14                |
+| T-26 | Subscription removal: data export and the contractual retention policy                                                                          |              | T-18, owner policy              |
 
 ## Next
 
 T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
 registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
-decisions are OR-08 to OR-13, decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011); B-07 is narrowed to
-Pulse jobs (OR-90).
+decisions are OR-08 to OR-13, decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011) with the readings
+OR-90 to OR-95; B-07 is closed.
 
 The rest of Phase A is written, fact-checked and in review: T-16 ([#228](https://github.com/KitStak/kitstak-platform/pull/228),
 [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), OR-14 to OR-22), T-17
@@ -117,8 +117,8 @@ T-20, T-09 from T-16 and T-23 from T-17.
 - New repository work from ADR-024: a shared structured logger, health routes in all seven apps and alerting (GL-6,
   TD-39), once the owner picks the service.
 
-Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 is narrowed to Pulse jobs
-(OR-90, see below), so T-10 starts with customers and T-11 still waits.
+Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 is closed (see below), so T-10
+starts with customers and T-11 follows T-10.
 
 **2026-12-11, owner decisions on B-07 and B-02.** The owner decided domain and entity ownership (ADR-025, replacing
 ADR-011) and separated entitlement enforcement from billing (ADR-026). What it changes:
@@ -133,3 +133,19 @@ ADR-011) and separated entitlement enforcement from billing (ADR-026). What it c
   harness checks the sibling rule it builds. The retests (OA-18) continue on the preview database.
 - Unchanged: one fix or feature per PR, verification with screenshot evidence, an independent review per task, and a
   person's approval for security and financial changes (ADR-019).
+
+**2026-12-11, owner decisions on OR-90 to OR-95.** The owner approved the recommended readings: Pulse owns job
+performance and costing records and WMS owns production execution jobs, linked when both are on (OR-90); WMS owns
+executable BOMs and kit recipes, Projects material planning (OR-91); Crew is the authoritative writer of worked time
+when on, Pulse's timekeeping the standalone fallback (OR-92); Core owns the shared employee identity, Crew the workforce
+records (OR-93); other master entities stay put until each move is approved (OR-94); CRM owns quotes and Ledger
+estimates, with a governed relationship when both are on (OR-95). What it changes:
+
+- B-07 is closed. ADR-025 is accepted in full. One reading is recorded for review: Pulse's job costing is management
+  costing, posted accounting stays in Ledger (OR-96).
+- T-10's jobs part is unblocked: the Pulse job to WMS work order link, with existing ids and history kept. T-11 builds
+  the quote to estimate relationship after T-10's customers step.
+- B-02 continues: enforcement is prepared and verified in preview (T-27, T-07), the production check is a dated
+  read-only file (`deploy/data-fixes/2026-12-11-b02-entitlement-usage-check.sql`), and the activation and rollback
+  plan waits for the owner's approval ([`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9).
+- Priorities are unchanged: T-05's remaining apps and T-07 first, then T-06, T-08, T-09, T-10 and T-22.

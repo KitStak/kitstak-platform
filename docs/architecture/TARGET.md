@@ -346,9 +346,10 @@ Where the brief's recommended ownership differs from what is built. Each needs a
 [`BLOCKERS.md`](BLOCKERS.md)) before the related design task starts. The audit evidence is in
 [`CURRENT_STATE.md`](CURRENT_STATE.md).
 
-Owner decision of 2026-12-11 (ADR-025): RC-01 and RC-03 to RC-06 are decided as ADR-011 proposed them, with the
-owner's split of quotes (CRM) and estimates (Ledger) in RC-06. RC-02 is decided for time (Crew is the only writer of
-worked time) and open for Pulse jobs (OR-90).
+Owner decision of 2026-12-11 (ADR-025): RC-01 to RC-06 are decided. RC-01 and RC-03 to RC-06 as ADR-011 proposed
+them, with the owner's split of quotes (CRM) and estimates (Ledger) in RC-06. RC-02: Crew is the authoritative writer
+of worked time when on, Pulse keeps its timekeeping as the standalone fallback, and Pulse owns job performance and
+costing records while WMS owns production execution jobs, linked when both are on (OR-90 to OR-95). B-07 is closed.
 
 | Id    | Brief says                                                                               | Built today                                                                                                                                       |
 | ----- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
