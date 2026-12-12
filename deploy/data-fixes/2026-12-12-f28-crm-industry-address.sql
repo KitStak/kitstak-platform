@@ -4,12 +4,14 @@
 -- label, so the account card shows "E 6th Street, Suite 200, Austin, TX 78702" as its industry. The
 -- code that made it was not found (fix list F-28); this fixes the data by hand.
 --
--- For every Industry label in any org whose name looks like a street address (a digit and a street
--- word or a two letter state code), on every account that carries it:
+-- For every Industry label in any org whose name looks like a street address (it ends in a state
+-- and ZIP code such as ", TX 78702", or starts with a street number and a street word), on every
+-- account that carries it:
 --   1. the label is taken off the account's Industry (its other industries stay);
 --   2. the address goes into the account's HQ (location) column, unless HQ already holds an address
 --      that is not a part of it: "Austin, TX" is replaced by the full address, any other address is
---      kept and the label's text is only reported.
+--      kept and the label's text is only reported. A replaced HQ drops its old coordinates, which
+--      belonged to the shorter address.
 -- Then the label is removed from the Industry column's options.
 --
 -- Read on production on Dec 12, 2026 (read only): one label (`l_338fog`, org bad3cc44) on one
@@ -36,8 +38,10 @@ begin
      where c.key = 'industry'
        and c.type = 'dropdown'
        and c.deleted_at is null
-       and (l->>'name') ~ '[0-9]'
-       and (l->>'name') ~* '(street|suite|\mave\M|avenue|road|\mrd\M|boulevard|\mblvd\M|, [A-Z]{2} [0-9]{5})'
+       and (
+             (l->>'name') ~ ', [A-Z]{2} [0-9]{5}(-[0-9]{4})?$'
+          or (l->>'name') ~* '^[0-9]+[a-z]? +[a-z0-9 .]+(street|\mst\M|avenue|\mave\M|road|\mrd\M|boulevard|\mblvd\M)'
+           )
   loop
     select c.key into hq_col
       from crm.columns c
@@ -75,7 +79,8 @@ begin
            set values = jsonb_set(
                  values,
                  array[hq_col],
-                 coalesce(values->hq_col, '{}'::jsonb) || jsonb_build_object('address', lbl.label_name)),
+                 (coalesce(values->hq_col, '{}'::jsonb) - 'lat' - 'lng')
+                   || jsonb_build_object('address', lbl.label_name)),
                updated_at = now()
          where id = it.id;
         raise notice 'org % | account % | % "%" -> "%"', lbl.org_id, it.name, hq_col, coalesce(current_hq, ''), lbl.label_name;
