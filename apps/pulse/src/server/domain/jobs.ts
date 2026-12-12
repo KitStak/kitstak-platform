@@ -82,6 +82,7 @@ import {
   resolveSite,
 } from './catalog';
 import { getDeals } from '@/server/integrations/crm';
+import { isLiveSharedCustomer } from '@/server/integrations/customers';
 import { recomputeJobs } from './job-stats';
 import { filterOrgMembers, getPeople } from './people';
 import { loadPlans, upsertPlan, type PlanInput } from './plans';
@@ -1114,7 +1115,9 @@ async function adoptCrmAccount(
       .from(clients)
       .where(and(eq(clients.orgId, ctx.orgId), eq(clients.coreCustomerId, account.coreCustomerId)))
       .limit(1);
-    if (!held) await tx.update(clients).set({ coreCustomerId: account.coreCustomerId }).where(mine);
+    // The deal's customer is checked like a picked one (fix list F-129). Unreadable: no link, the job still saves.
+    const own = held ? false : await isLiveSharedCustomer(ctx, account.coreCustomerId).catch(() => false);
+    if (own) await tx.update(clients).set({ coreCustomerId: account.coreCustomerId }).where(mine);
   }
 }
 
