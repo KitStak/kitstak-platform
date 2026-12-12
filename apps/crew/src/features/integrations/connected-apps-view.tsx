@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CircleCheck, CircleDashed, CircleOff, RefreshCw } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleOff, Eye, RefreshCw } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Select, toast } from '@/components/ui';
 import { formatWhen } from '@/lib/dates';
@@ -54,6 +54,12 @@ function StateBadge({ app }: { readonly app: Pick<ConnectedAppDTO, 'state'> }) {
     return (
       <Badge tone="success" icon={<CircleCheck aria-hidden className="size-3.5" />}>
         Connected
+      </Badge>
+    );
+  if (app.state === 'view_only')
+    return (
+      <Badge tone="neutral" icon={<Eye aria-hidden className="size-3.5" />}>
+        View only
       </Badge>
     );
   if (app.state === 'not_set_up')
@@ -140,6 +146,13 @@ export function AppsPanel({
                       : 'Not synced yet.'}
                 </p>
               ) : null}
+              {app.state === 'view_only' ? (
+                <p className="text-fg-muted" data-testid={`view-only-${app.app}`}>
+                  {APP_WORDS[app.app].name} is view only on your plan right now. What it already sent stays in
+                  Crew, and its links still show. Nothing new syncs and no link can change until it is active
+                  again.
+                </p>
+              ) : null}
               {app.state === 'connected' && app.lastStatus === 'failed' && app.lastError ? (
                 <p className="text-danger-text">{app.lastError}</p>
               ) : null}
@@ -189,10 +202,15 @@ export function SiteLinksPanel({
   sites,
   pulseSites,
   wmsWarehouses,
+  pulseReadOnly = false,
+  wmsReadOnly = false,
 }: {
   readonly sites: readonly SiteLinkDTO[];
   readonly pulseSites: readonly LinkOptionDTO[] | null;
   readonly wmsWarehouses: readonly LinkOptionDTO[] | null;
+  /** The app is view only: its links show and cannot change. */
+  readonly pulseReadOnly?: boolean;
+  readonly wmsReadOnly?: boolean;
 }) {
   const { run, pending } = useRun();
   const [links, setLinks] = useState(sites);
@@ -249,7 +267,7 @@ export function SiteLinksPanel({
                         aria-label={`Pulse site for ${site.name}`}
                         value={site.pulseSiteId ?? NONE}
                         options={withNone(pulseSites)}
-                        disabled={pending === `site-${site.siteId}`}
+                        disabled={pulseReadOnly || pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { pulseSiteId: value === NONE ? null : value })
                         }
@@ -263,7 +281,7 @@ export function SiteLinksPanel({
                         aria-label={`WMS warehouse for ${site.name}`}
                         value={site.wmsWarehouseId ?? NONE}
                         options={withNone(wmsWarehouses)}
-                        disabled={pending === `site-${site.siteId}`}
+                        disabled={wmsReadOnly || pending === `site-${site.siteId}`}
                         onValueChange={(value) =>
                           void save(site, { wmsWarehouseId: value === NONE ? null : value })
                         }
@@ -283,9 +301,12 @@ export function SiteLinksPanel({
 export function PeopleLinksPanel({
   people,
   wmsUsers,
+  readOnly = false,
 }: {
   readonly people: readonly PersonLinkDTO[];
   readonly wmsUsers: readonly LinkOptionDTO[];
+  /** WMS is view only: the links show and cannot change. */
+  readonly readOnly?: boolean;
 }) {
   const { run, pending } = useRun();
   const [links, setLinks] = useState(people);
@@ -339,7 +360,7 @@ export function PeopleLinksPanel({
                   aria-label={`WMS user for ${person.name}`}
                   value={person.wmsUserId ?? NONE}
                   options={withNone(wmsUsers)}
-                  disabled={pending === `person-${person.personId}`}
+                  disabled={readOnly || pending === `person-${person.personId}`}
                   onValueChange={(value) => void save(person, value === NONE ? null : value)}
                 />
               </div>

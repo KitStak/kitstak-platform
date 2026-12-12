@@ -3,6 +3,9 @@
  * sync, the site maps (Crew site to Pulse site and WMS warehouse) and the by-hand person to WMS user
  * link for people the email match could not pair. Every read here fails soft: an app that is not
  * there shows as not connected and the page still works.
+ *
+ * The sibling rule (CR-4, F-127): the page is a display read, so a view only app shows as `view_only`
+ * with its current links, read only. Sync and every link change need the app at full access.
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -17,9 +20,12 @@ import { linkLabel } from '@/lib/labels';
 import { readPulseSetup, readWmsSetup } from './readers';
 import { ledgerState, siblingStates, SIBLING_APPS, type SiblingApp, type SiblingState } from './sibling';
 
+/** `view_only`: on the plan in view only (trial over, payment late, paused). Shown, never synced or linked. */
+export type ConnectedAppState = SiblingState['state'] | 'view_only';
+
 export interface ConnectedAppDTO {
   readonly app: SiblingApp;
-  readonly state: SiblingState['state'];
+  readonly state: ConnectedAppState;
   readonly lastRunAt: string | null;
   readonly lastOkAt: string | null;
   readonly lastStatus: string | null;
@@ -51,11 +57,14 @@ export interface PersonLinkDTO {
 export interface ConnectedAppsDTO {
   readonly apps: readonly ConnectedAppDTO[];
   /** Ledger reads approved agency hours from Crew to check agency bills (SPEC 8.6). Crew reads nothing from Ledger. */
-  readonly ledger: SiblingState['state'];
+  readonly ledger: ConnectedAppState;
   readonly sites: readonly SiteLinkDTO[];
   readonly pulseSites: readonly LinkOptionDTO[] | null;
   readonly wmsWarehouses: readonly LinkOptionDTO[] | null;
   readonly wmsUsers: readonly LinkOptionDTO[] | null;
+  /** The Pulse or WMS links show, but cannot change: that app is view only. */
+  readonly pulseReadOnly: boolean;
+  readonly wmsReadOnly: boolean;
   readonly people: readonly PersonLinkDTO[];
 }
 
@@ -72,54 +81,60 @@ export const readConnectedApps = scoped(async function readConnectedApps(
   ctx: DomainContext,
 ): Promise<ConnectedAppsDTO> {
   await requireCrew(ctx, 'settings:manage');
-  const [states, stateRows, siteRows, personRows, pulse, wms, ledger] = await Promise.all([
-    siblingStates(ctx.orgId),
-    rows<StateRow>(
-      db,
-      sql`select source, last_run_at::text, last_ok_at::text, last_status, last_error, coalesce(locked_until > now(), false) as syncing
+  const [states, shown, stateRows, siteRows, personRows, pulse, wms, ledger, ledgerShown] = await Promise.all(
+    [
+      siblingStates(ctx.orgId),
+      siblingStates(ctx.orgId, 'read'),
+      rows<StateRow>(
+        db,
+        sql`select source, last_run_at::text, last_ok_at::text, last_status, last_error, coalesce(locked_until > now(), false) as syncing
             from crew.sync_state where org_id = ${ctx.orgId}`,
-    ),
-    db
-      .select({
-        siteId: sites.id,
-        name: sites.name,
-        code: sites.code,
-        pulseSiteId: sites.pulseSiteId,
-        wmsWarehouseId: sites.wmsWarehouseId,
-      })
-      .from(sites)
-      .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
-      .orderBy(sites.code),
-    db
-      .select({
-        personId: people.id,
-        firstName: people.firstName,
-        lastName: people.lastName,
-        number: people.number,
-        email: people.email,
-        wmsUserId: people.wmsUserId,
-      })
-      .from(people)
-      .where(
-        and(
-          eq(people.orgId, ctx.orgId),
-          isNull(people.deletedAt),
-          eq(people.status, 'active'),
-          eq(people.kind, 'employee'),
-        ),
-      )
-      .orderBy(people.lastName, people.firstName),
-    readPulseSetup(ctx.orgId),
-    readWmsSetup(ctx.orgId),
-    ledgerState(ctx.orgId),
-  ]);
+      ),
+      db
+        .select({
+          siteId: sites.id,
+          name: sites.name,
+          code: sites.code,
+          pulseSiteId: sites.pulseSiteId,
+          wmsWarehouseId: sites.wmsWarehouseId,
+        })
+        .from(sites)
+        .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
+        .orderBy(sites.code),
+      db
+        .select({
+          personId: people.id,
+          firstName: people.firstName,
+          lastName: people.lastName,
+          number: people.number,
+          email: people.email,
+          wmsUserId: people.wmsUserId,
+        })
+        .from(people)
+        .where(
+          and(
+            eq(people.orgId, ctx.orgId),
+            isNull(people.deletedAt),
+            eq(people.status, 'active'),
+            eq(people.kind, 'employee'),
+          ),
+        )
+        .orderBy(people.lastName, people.firstName),
+      readPulseSetup(ctx.orgId, 'read'),
+      readWmsSetup(ctx.orgId, 'read'),
+      ledgerState(ctx.orgId),
+      ledgerState(ctx.orgId, 'read'),
+    ],
+  );
+  const stateOf = (write: SiblingState, read: SiblingState): ConnectedAppState =>
+    write.state === 'connected' ? 'connected' : read.readOnly ? 'view_only' : write.state;
   const byApp = new Map(stateRows.map((row) => [row.source, row]));
   return {
     apps: SIBLING_APPS.map((app) => {
       const row = byApp.get(app);
       return {
         app,
-        state: states[app].state,
+        state: stateOf(states[app], shown[app]),
         lastRunAt: row?.last_run_at ?? null,
         lastOkAt: row?.last_ok_at ?? null,
         lastStatus: row?.last_status ?? null,
@@ -127,7 +142,7 @@ export const readConnectedApps = scoped(async function readConnectedApps(
         syncing: row?.syncing ?? false,
       };
     }),
-    ledger,
+    ledger: stateOf(ledger, ledgerShown),
     sites: siteRows,
     pulseSites: pulse.available
       ? pulse.sites.map((site) => ({ value: site.id, label: linkLabel(site.name, site.code) }))
@@ -136,6 +151,8 @@ export const readConnectedApps = scoped(async function readConnectedApps(
       ? wms.warehouses.map((house) => ({ value: house.id, label: linkLabel(house.name, house.code) }))
       : null,
     wmsUsers: wms.available ? wms.users.map((user) => ({ value: user.id, label: user.email })) : null,
+    pulseReadOnly: states.pulse.state !== 'connected' && shown.pulse.readOnly,
+    wmsReadOnly: states.wms.state !== 'connected' && shown.wms.readOnly,
     people: personRows.map((row) => ({
       personId: row.personId,
       name: `${row.firstName} ${row.lastName}`,
@@ -146,25 +163,47 @@ export const readConnectedApps = scoped(async function readConnectedApps(
   };
 });
 
-/** The site map: which Pulse site and WMS warehouse a Crew site is. Null clears a link. */
+/** The refusal when a link would change while its app is view only (CR-4: links need full access). */
+function viewOnly(app: 'Pulse' | 'WMS', field: string): Error {
+  return invalid(
+    `KitStak ${app} is view only right now, so this link cannot change. Pick a plan in the Portal to change it.`,
+    { [field]: `${app} is view only` },
+  );
+}
+
+/** True when `app` is view only for this workspace: shown read only, never linked through. */
+async function isViewOnly(orgId: string, app: 'pulse' | 'wms'): Promise<boolean> {
+  return (await siblingStates(orgId, 'read'))[app].readOnly;
+}
+
+/**
+ * The site map: which Pulse site and WMS warehouse a Crew site is. Null clears a link. Only the side
+ * that changes is checked against its app, at full access (CR-4 `write`): a view only Pulse keeps
+ * its link while the WMS one changes, and clearing a link never needs the app.
+ */
 export const linkSite = scoped(async function linkSite(
   ctx: DomainContext,
   input: { siteId: string; pulseSiteId: string | null; wmsWarehouseId: string | null },
 ): Promise<void> {
   await requireCrew(ctx, 'settings:manage');
+  const [current] = await db
+    .select({ pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
+    .from(sites)
+    .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId), isNull(sites.deletedAt)));
+  const newPulse = input.pulseSiteId !== null && input.pulseSiteId !== (current?.pulseSiteId ?? null);
+  const newWms = input.wmsWarehouseId !== null && input.wmsWarehouseId !== (current?.wmsWarehouseId ?? null);
   const [pulse, wms] = await Promise.all([
-    input.pulseSiteId ? readPulseSetup(ctx.orgId) : null,
-    input.wmsWarehouseId ? readWmsSetup(ctx.orgId) : null,
+    newPulse ? readPulseSetup(ctx.orgId) : null,
+    newWms ? readWmsSetup(ctx.orgId) : null,
   ]);
-  if (input.pulseSiteId && !(pulse?.available && pulse.sites.some((site) => site.id === input.pulseSiteId))) {
+  if (newPulse && !(pulse?.available && pulse.sites.some((site) => site.id === input.pulseSiteId))) {
+    if (await isViewOnly(ctx.orgId, 'pulse')) throw viewOnly('Pulse', 'pulseSiteId');
     throw invalid('That Pulse site was not found. Sync Pulse and try again.', {
       pulseSiteId: 'Pick a Pulse site from the list',
     });
   }
-  if (
-    input.wmsWarehouseId &&
-    !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))
-  ) {
+  if (newWms && !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))) {
+    if (await isViewOnly(ctx.orgId, 'wms')) throw viewOnly('WMS', 'wmsWarehouseId');
     throw invalid('That WMS warehouse was not found. Try again in a minute.', {
       wmsWarehouseId: 'Pick a warehouse from the list',
     });
@@ -199,6 +238,7 @@ export const linkPersonToWms = scoped(async function linkPersonToWms(
   if (input.wmsUserId) {
     const wms = await readWmsSetup(ctx.orgId);
     if (!(wms.available && wms.users.some((user) => user.id === input.wmsUserId))) {
+      if (await isViewOnly(ctx.orgId, 'wms')) throw viewOnly('WMS', 'wmsUserId');
       throw invalid('That WMS user was not found. Try again in a minute.', {
         wmsUserId: 'Pick a WMS user from the list',
       });
