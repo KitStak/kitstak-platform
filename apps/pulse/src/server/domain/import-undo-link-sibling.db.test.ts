@@ -2,7 +2,9 @@
  * Undoing a saved job file puts back the links it replaced. Putting back a job's old Projects link
  * changes a link the same way an unlink does, so it needs Projects at full access (CR-4, F-127,
  * L1 of the #290 review): at view only or locked the whole undo is refused and nothing changes. An
- * undo that leaves the Projects link as it is checks nothing. Skipped when no database answers.
+ * undo that leaves the Projects link as it is checks nothing. A link counts as changed when its
+ * project or its "Count its time" differs (L1a of the follow-up review). Skipped when no database
+ * answers.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '@/lib/csv/parse';
@@ -15,6 +17,7 @@ import {
   createImportBatch,
   undoImportBatch,
 } from './imports';
+import { addJobLink, removeJobLink } from './jobs';
 import { createClient, createJob } from './test-exports';
 
 const ready = await databaseReady();
@@ -32,6 +35,8 @@ describe.skipIf(!ready)(
     let pricedJob: { id: string; number: string };
     let linkBatch: string;
     let priceBatch: string;
+    let timedJob: { id: string; number: string };
+    let timedBatch: string;
 
     /** Uploads, checks and saves a job file with one row for this job. */
     async function save(number: string, columns: Record<string, string>): Promise<string> {
@@ -66,6 +71,14 @@ describe.skipIf(!ready)(
         [org.orgId, jobId],
       );
       return found.map((link) => link.target_id);
+    }
+
+    /** The job's Projects links with their "Count its time". */
+    async function timedLinks(jobId: string): Promise<{ target_id: string; imports_time: boolean }[]> {
+      return org.query<{ target_id: string; imports_time: boolean }>(
+        `select target_id, imports_time from pulse.job_links where org_id = $1 and job_id = $2 and target_type = 'pm_project'`,
+        [org.orgId, jobId],
+      );
     }
 
     async function batchStatus(batchId: string): Promise<string> {
@@ -114,6 +127,28 @@ describe.skipIf(!ready)(
       priceBatch = await save(pricedJob.number, { unit_price: '5.0000' });
       expect(await projectLinks(linkedJob.id)).toEqual(['PRJ-NEW']);
       expect(await unitPrice(pricedJob.id)).toBe(5);
+      // L1a: the file moves the job from PRJ-T1 (Count its time on) to PRJ-T2, then someone puts
+      // PRJ-T1 back by hand with Count its time off. The undo would turn it on again.
+      timedJob = await createJob(owner, { name: 'Undo sibling job', clientId: client.id, status: 'active' });
+      await addJobLink(owner, timedJob.id, {
+        targetType: 'pm_project',
+        targetId: 'PRJ-T1',
+        importsTime: true,
+        title: 'Timed project',
+      });
+      timedBatch = await save(timedJob.number, { project_key: 'PRJ-T2' });
+      const [moved] = await org.query<{ id: string }>(
+        `select id from pulse.job_links where org_id = $1 and job_id = $2 and target_type = 'pm_project'`,
+        [org.orgId, timedJob.id],
+      );
+      await removeJobLink(owner, moved!.id);
+      await addJobLink(owner, timedJob.id, {
+        targetType: 'pm_project',
+        targetId: 'PRJ-T1',
+        importsTime: false,
+        title: 'Timed project',
+      });
+      expect(await timedLinks(timedJob.id)).toEqual([{ target_id: 'PRJ-T1', imports_time: false }]);
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     }, 60_000);
 
@@ -126,6 +161,12 @@ describe.skipIf(!ready)(
       await expect(undoImportBatch(owner, linkBatch)).rejects.toThrow(REFUSED);
       expect(await projectLinks(linkedJob.id)).toEqual(['PRJ-NEW']);
       expect(await batchStatus(linkBatch)).toBe('committed');
+    });
+
+    it('refuses an undo that would only turn Count its time back on', async () => {
+      await expect(undoImportBatch(owner, timedBatch)).rejects.toThrow(REFUSED);
+      expect(await timedLinks(timedJob.id)).toEqual([{ target_id: 'PRJ-T1', imports_time: false }]);
+      expect(await batchStatus(timedBatch)).toBe('committed');
     });
 
     it('still undoes a file that left the Projects link as it was', async () => {
@@ -151,6 +192,9 @@ describe.skipIf(!ready)(
       const undone = await undoImportBatch(owner, linkBatch);
       expect(undone.status).toBe('undone');
       expect(await projectLinks(linkedJob.id)).toEqual(['PRJ-OLD']);
+      const timed = await undoImportBatch(owner, timedBatch);
+      expect(timed.status).toBe('undone');
+      expect(await timedLinks(timedJob.id)).toEqual([{ target_id: 'PRJ-T1', imports_time: true }]);
     });
   },
 );
