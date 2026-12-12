@@ -39,6 +39,19 @@ export interface ShellApps {
     readonly crew?: boolean;
     readonly ledger?: boolean;
   };
+  /**
+   * Apps whose data may show in the CRM's panels: full access or view only, not locked (CR-4,
+   * F-127). A view only app shows read only; the server leaves out its actions. Omitted in dev
+   * harnesses, where `entitled` is used instead.
+   */
+  readonly readable?: {
+    readonly crm?: boolean;
+    readonly wms?: boolean;
+    readonly projects?: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   /** Apps this org cannot use on any plan. Kept for dev harnesses; the shell passes plan badges. */
   readonly notInPlan?: readonly ShellProductId[];
   /** Plan state per app for the app switcher (`AppPlanView.badges`). */
@@ -48,6 +61,14 @@ export interface ShellApps {
 }
 
 export type ShellProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
+
+/**
+ * Whether a sibling app's panel may load in the CRM (CR-4, F-127): the app is not locked. Falls
+ * back to `entitled` where the shell has no `readable` (dev harnesses).
+ */
+export function siblingReadable(apps: ShellApps | undefined, app: ShellProductId): boolean {
+  return apps?.readable?.[app] ?? apps?.entitled[app] ?? false;
+}
 
 /** The organization's plan as the CRM shell needs it (docs/billing/CONTRACTS.md section 18). */
 export interface ShellPlan {

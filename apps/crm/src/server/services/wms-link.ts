@@ -7,6 +7,7 @@
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { NotFoundError, ValidationError } from '@/server/http/errors';
 import { requireItem } from './access';
 import { inTransaction, type ServiceContext } from './context';
@@ -50,10 +51,12 @@ const CLOSED_SO_STATUSES = ['Shipped', 'Delivered', 'Cancelled'];
  * Open shipment orders + on-hand units for a linked client, read from the caller org's OWN
  * warehouse schema (core.wms_tenants). `core.customers.id` equals the WMS `clients.id`
  * (write-through sync), so the core customer id is the WMS client id. Fails soft to null so
- * the link card degrades to identity-only when the org has no warehouse.
+ * the link card degrades to identity-only when the org has no warehouse. The peek is a read of the
+ * WMS (CR-4, F-127): a view only WMS still shows it, a locked one does not.
  */
 async function loadOpsPeek(ctx: ServiceContext, coreCustomerId: string): Promise<WmsOpsPeekDto | null> {
   try {
+    if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return null;
     const schema = await findWmsTenantSchema(ctx.db, ctx.orgId);
     if (!schema) return null;
     const closed = sql.join(

@@ -9,7 +9,7 @@ import type { BridgeTask } from '@kitstak/pm-bridge/types';
 import { apiRequest } from '@/lib/api';
 import { toastError } from '@/lib/hooks/cache';
 import { useOrgId } from '@/lib/hooks/org-context';
-import { useOptionalOrg } from '@/features/shell/org-context';
+import { siblingReadable, useOptionalOrg } from '@/features/shell/org-context';
 import type {
   CreateItemTaskInput,
   ItemProjectsDto,
@@ -41,7 +41,7 @@ export function useItemProjects(itemId: string | null, enabled = true) {
 export function usePrefetchItemProjects(itemId: string | null) {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
-  const entitled = useOptionalOrg()?.apps?.entitled.projects ?? false;
+  const entitled = siblingReadable(useOptionalOrg()?.apps, 'projects');
   useEffect(() => {
     if (!itemId || !entitled) return;
     void queryClient.prefetchQuery({
