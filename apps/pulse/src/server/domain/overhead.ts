@@ -72,6 +72,18 @@ const MAX_MONTHS = 36;
 export const LEDGER_MAKES_REPEATS =
   'KitStak Ledger is connected, so its recurring bills make your repeating costs. Add or change the recurring bill in Ledger.';
 
+/**
+ * The switch for Pulse's own repeating costs: true while Ledger's recurring bills make them, so
+ * Pulse makes none and refuses a new one. It asks Ledger for the `write` use (full access only,
+ * CR-4), never `read`: a view only Ledger makes no bills, so Pulse makes its repeating costs again.
+ * The Overhead page reads the same switch, so it never says Ledger makes them when it does not.
+ */
+export const ledgerMakesRepeats = scoped(async function ledgerMakesRepeats(
+  ctx: DomainContext,
+): Promise<boolean> {
+  return ledgerReady(ctx, 'write');
+});
+
 const zeroCounts = (): Record<OverheadSourceKind, number> => ({
   typed: 0,
   imported: 0,
@@ -293,7 +305,7 @@ export const getOverhead = scoped(async function getOverhead(
     readCostCells(db, ctx.orgId, from, to),
     readDayMonths(db, ctx.orgId, from, to),
     closedMonths(db, ctx.orgId),
-    ledgerReady(ctx),
+    ledgerMakesRepeats(ctx),
     listRecurringCosts(ctx, { today }),
     overheadNow(ctx.orgId, today),
   ]);
@@ -539,7 +551,7 @@ export const saveRecurringCost = scoped(async function saveRecurringCost(
 ): Promise<RecurringCostDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   const values = checkRecurringInput(input);
-  if (await ledgerReady(ctx)) throw conflict(LEDGER_MAKES_REPEATS);
+  if (await ledgerMakesRepeats(ctx)) throw conflict(LEDGER_MAKES_REPEATS);
   const earliest = addMonths(startOfMonth(await orgToday(ctx.orgId)), -MAX_REPEAT_BACKDATE_MONTHS);
   return inTx(async (tx) => {
     const siteId = input.siteId ? (await getSiteRow(ctx, input.siteId, tx)).id : null;
@@ -653,7 +665,7 @@ export const runDueRecurringCosts = scoped(async function runDueRecurringCosts(
     .from(recurringCosts)
     .where(and(eq(recurringCosts.orgId, ctx.orgId), eq(recurringCosts.active, true)));
   if (templates.length === 0) return tally;
-  if (await ledgerReady(ctx)) return { ...tally, ledgerConnected: true };
+  if (await ledgerMakesRepeats(ctx)) return { ...tally, ledgerConnected: true };
   const day = today && isIsoDate(today) ? today : await orgToday(ctx.orgId);
   const made = await madeMonths(db, ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);

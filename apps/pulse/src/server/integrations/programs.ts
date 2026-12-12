@@ -15,6 +15,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import {
   loadBuildHoursByDay,
   loadPrepTimeByDay,
@@ -57,16 +58,25 @@ const READY_TTL_MS = 60_000;
 const readyCache = new Map<string, { ready: boolean; at: number }>();
 
 /**
- * Programs can feed Pulse here: Projects is on and installed, `pm.projects.kind` exists (Projects
- * 0006), the program tables exist, and `core.record_links` exists. Without them the program sync
- * step is skipped and program UI is hidden. Fails soft.
+ * Programs can feed Pulse here: Projects allows the use and is installed, `pm.projects.kind` exists
+ * (Projects 0006), the program tables exist, and `core.record_links` exists. Without them the
+ * program sync step is skipped and program UI is hidden. Fails soft.
+ *
+ * The use follows CR-4. The default is `write`, full access only: the program sync, the program
+ * link picker, a new job from a program and "Track in Pulse". Only a pure display read (the
+ * Programs page and menu, a job's program block, lists that leave program jobs out) passes `read`,
+ * which also answers true while Projects is view only, so the tracker shows read only.
  */
-export const programsReady = scoped(async function programsReady(ctx: DomainContext): Promise<boolean> {
-  const hit = readyCache.get(ctx.orgId);
+export const programsReady = scoped(async function programsReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
+  const cacheKey = `${ctx.orgId}:${use}`;
+  const hit = readyCache.get(cacheKey);
   if (hit && Date.now() - hit.at < READY_TTL_MS) return hit.ready;
   let ready = false;
   try {
-    if (await projectsReady(ctx)) {
+    if (await projectsReady(ctx, use)) {
       const available = await programsAvailable(shared);
       ready = available.kinds && available.tables && (await tableExists('core.record_links'));
     }
@@ -75,7 +85,7 @@ export const programsReady = scoped(async function programsReady(ctx: DomainCont
     ready = false;
   }
   if (readyCache.size > 5000) readyCache.clear();
-  readyCache.set(ctx.orgId, { ready, at: Date.now() });
+  readyCache.set(cacheKey, { ready, at: Date.now() });
   return ready;
 });
 
@@ -681,9 +691,15 @@ export interface ProgramDirectoryRow {
  */
 export const programDirectory = scoped(async function programDirectory(
   ctx: DomainContext,
-  options: { key?: string | null; ids?: readonly string[]; throwOnError?: boolean } = {},
+  options: {
+    key?: string | null;
+    ids?: readonly string[];
+    throwOnError?: boolean;
+    /** CR-4: `write` (the default) for the sync and tracking, `read` only for the tracker's pages. */
+    use?: SiblingUse;
+  } = {},
 ): Promise<ProgramDirectoryRow[]> {
-  if (!(await programsReady(ctx))) return [];
+  if (!(await programsReady(ctx, options.use ?? 'write'))) return [];
   const key = options.key?.trim().slice(0, 12) ?? null;
   const ids = options.ids ? options.ids.filter((id) => UUID.test(id)) : null;
   if (ids && ids.length === 0) return [];

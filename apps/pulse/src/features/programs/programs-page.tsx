@@ -1,3 +1,4 @@
+import { Eye } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { Page } from '@/components/layout/page';
 import { PageBlocked } from '@/features/access/page-blocked';
@@ -64,12 +65,31 @@ export async function ProgramsPage({
         )
       }
     >
-      <ProgramsView
-        initialList={list}
-        initialMonth={month}
-        currentMonth={currentMonth}
-        clients={clients ?? []}
-      />
+      <div className="flex flex-col gap-4">
+        {availability?.readOnly ? <ProgramsViewOnlyNote /> : null}
+        <ProgramsView
+          initialList={list}
+          initialMonth={month}
+          currentMonth={currentMonth}
+          clients={clients ?? []}
+        />
+      </div>
     </Page>
+  );
+}
+
+/** Projects is view only (CR-4): the tracker still shows, with no Track in Pulse or Sync now. */
+function ProgramsViewOnlyNote() {
+  return (
+    <p
+      className="flex items-start gap-2 rounded-xl border border-border-subtle bg-panel px-4 py-3 text-sm text-fg-secondary"
+      data-testid="programs-view-only"
+    >
+      <Eye aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+      <span>
+        Projects is view only on your plan right now. Your programs and what already came in from Projects
+        still show here. Nothing new syncs and no program can be tracked until Projects is active again.
+      </span>
+    </p>
   );
 }

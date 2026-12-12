@@ -39,7 +39,7 @@ export async function ConnectedAppsBody({ ctx }: { readonly ctx: DomainContext }
           canChangeSettings={canPulse(access.role, 'settings:manage')}
         />
       ) : null}
-      {ledger?.state === 'connected' ? (
+      {ledger?.state === 'connected' || ledger?.state === 'view_only' ? (
         <LedgerCard initial={ledger} canManage={canPulse(access.role, 'job:manage')} />
       ) : null}
     </div>

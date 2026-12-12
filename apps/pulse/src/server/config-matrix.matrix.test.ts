@@ -36,8 +36,10 @@ const { orgModuleFlags, orgPulseAccess } = await import('@/server/entitlements')
 const { getPlanView } = await import('@/server/plan');
 const { integrationAvailability } = await import('@/server/integrations/detect');
 const { crewReady } = await import('@/server/integrations/crew');
-const { ledgerReady } = await import('@/server/domain/sync-ledger');
-const { getProgramsAvailability } = await import('@/server/domain/programs');
+const { getLedgerConnection } = await import('@/server/domain/sync-ledger');
+const { ledgerMakesRepeats } = await import('@/server/domain/overhead');
+const { getProgramsAvailability, trackProgram } = await import('@/server/domain/programs');
+const { syncPrograms } = await import('@/server/domain/sync-programs');
 const { navFor } = await import('@/lib/nav');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
@@ -53,6 +55,40 @@ const plan = (org: MatrixOrg) => getPlanView({ orgId: org.orgId, userId: org.use
  */
 let clockOffset = 0;
 const realNow = Date.now.bind(Date);
+
+/**
+ * `trackProgram` with a program id no workspace has: its gate refuses with "not ready" before any
+ * read or write when Projects is below full access; past the gate the unknown program is refused.
+ */
+const NOT_READY = 'Programs are not ready in this workspace yet. Ask an admin to update Projects.';
+async function trackGate(org: MatrixOrg): Promise<string> {
+  try {
+    await trackProgram(ctx(org), '00000000-0000-4000-8000-0000000000a7');
+    return 'threw nothing';
+  } catch (error) {
+    return error instanceof Error && error.message === NOT_READY ? 'off' : 'on';
+  }
+}
+
+/**
+ * The program sync step: past its gate it reads the edges first, so a stand in edge read that
+ * throws stops it before anything is written. Gated off, it never reads them.
+ */
+const PAST_THE_GATE = 'matrix probe: past the program sync gate';
+async function syncGate(org: MatrixOrg): Promise<string> {
+  const tally = { created: 0, updated: 0, skipped: 0, skippedClosed: 0, counts: {} };
+  try {
+    await syncPrograms(ctx(org), tally, {
+      readEdges: async () => {
+        throw new Error(PAST_THE_GATE);
+      },
+    });
+    return 'off';
+  } catch (error) {
+    if (error instanceof Error && error.message === PAST_THE_GATE) return 'on';
+    throw error;
+  }
+}
 
 const sibling = (id: string, app: 'crm' | 'wms' | 'projects', use: 'read' | 'write'): MatrixCheck => ({
   surface: use === 'read' ? `cap:${id}` : `cap:${id}#write`,
@@ -116,15 +152,38 @@ const checks: MatrixCheck[] = [
     },
   },
   {
+    // The tracker's writes at full access only, three ways: the page offers Track in Pulse and
+    // Sync now, `trackProgram` passes its server gate, and the program sync step passes its gate.
+    // A gate moved to `read` (or dropped) answers `on` while Projects is view only and fails here.
+    surface: 'cap:pulse.programs#write',
+    expected: (s) => expectedCapability('pulse.programs', s, { use: 'write', answers: 'boolean' }),
+    actual: async (org) => {
+      const programs = await getProgramsAvailability(ctx(org));
+      const offered = programs.available && !programs.readOnly ? 'on' : 'off';
+      const [track, sync] = await Promise.all([trackGate(org), syncGate(org)]);
+      return offered === track && track === sync
+        ? offered
+        : `offered ${offered}, trackProgram ${track}, syncPrograms ${sync}`;
+    },
+  },
+  {
     surface: 'cap:pulse.labor.from_crew',
     expected: (s) =>
       expectedCapability('pulse.labor.from_crew', s, { use: 'closes_fallback', answers: 'boolean' }),
     actual: async (org) => ((await crewReady(ctx(org))) ? 'on' : 'off'),
   },
   {
+    // The Ledger card on Connected apps: shown while Ledger is full or view only.
     surface: 'cap:pulse.ledger.feed',
     expected: (s) => expectedCapability('pulse.ledger.feed', s, { use: 'read', answers: 'boolean' }),
-    actual: async (org) => ((await ledgerReady(ctx(org))) ? 'on' : 'off'),
+    actual: async (org) => ((await getLedgerConnection(ctx(org))).state === 'not_set_up' ? 'off' : 'on'),
+  },
+  {
+    // The switch for Pulse's own repeating costs stays at the write use: a view only Ledger makes
+    // no recurring bills, so Pulse makes them again. A move to `read` fails here.
+    surface: 'cap:pulse.ledger.feed#write',
+    expected: (s) => expectedCapability('pulse.ledger.feed', s, { use: 'write', answers: 'boolean' }),
+    actual: async (org) => ((await ledgerMakesRepeats(ctx(org))) ? 'on' : 'off'),
   },
 ];
 
