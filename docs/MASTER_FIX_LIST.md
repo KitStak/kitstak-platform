@@ -1986,6 +1986,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **Why it matters:** View only is meant to keep history readable (LIFE-03, MOD-06); hiding it reads as data loss and differs from Portal, which already shows view only apps.
 - **Suggested fix:** One sibling rule in `@kitstak/entitlements` (`siblingLevel`, CR-4): a read shows a view only app read only, a write (link pickers, prefill, jobs) needs full access, a locked app is off; a link that closes a host fallback needs full access.
 - **Source / status notes:** Architecture T-05, CAPABILITY_REGISTRY CR-4, finding AF-18. Projects first; CRM, WMS, Pulse, Crew and Ledger follow, one PR per app. The Projects slice is in its own PR; the item closes when every app uses the rule.
+- **Still to do (WMS, after #270):** once #236 and #241 merge, the bill's Ledger line (`billLedgerStatus` in `apps/wms/src/server/ledger/bridge.ts`) moves to the `read` use, with "Send to Ledger" hidden while Ledger is view only. The WMS status notes into Projects and Pulse (`notifyProjectsOfStatusChange`, `notifyPulseOfWorkOrderChange`) still have no access check; they push into the sibling, so the open choice is a `write` gate there or relying on the sibling's own drain (Projects already drains at full access only).
 
 ## Fixed in PR #87, and excluded
 
