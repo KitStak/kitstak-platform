@@ -10,6 +10,7 @@ import { scoped } from '@/server/db/scope';
 import { clients, items, jobTypes, sites, vasServices } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { clientLookAlikeMessage, matchClientName, nameList } from '@/lib/client-names';
+import { sharedCodeHolder, suggestSharedCode } from '@/server/integrations/customers';
 import type { PartsOwnerValue, PricingModelValue, StreamSource, VasBilling } from '@/lib/constants';
 import type { ClientDTO, ItemDTO, JobTypeDTO, SiteDTO, VasServiceDTO } from '@/lib/types';
 import {
@@ -410,6 +411,64 @@ export const assertClientNameNotLookAlike = scoped(async function assertClientNa
   });
 }, 1);
 
+/** Codes of live clients that start like `base`, upper case. */
+async function clientCodesLike(tx: Executor, orgId: string, base: string): Promise<string[]> {
+  const found = await rows<{ code: string }>(
+    tx,
+    sql`SELECT upper(code) AS code FROM pulse.clients WHERE org_id = ${orgId} AND deleted_at IS NULL AND upper(code) LIKE ${`${base.toUpperCase().slice(0, 16)}%`}`,
+  );
+  return found.map((row) => row.code);
+}
+
+/**
+ * The code a new client called `name` gets when none is typed: Pulse's code from the name
+ * (HARBOR-ROAST-COLLE, then HARBOR-ROAST-COLLE-2), free among this workspace's clients and its
+ * shared customers, archived ones included (fix list F-29, ADR-009).
+ */
+async function freeClientCode(tx: Executor, ctx: DomainContext, name: string): Promise<string> {
+  const base = codeFromName(name);
+  const own = await clientCodesLike(tx, ctx.orgId, base);
+  const suggestion = await suggestSharedCode(ctx, name, { base, separator: '-', alsoTaken: own });
+  return suggestion.code ?? (await freeCode(tx, ctx.orgId, 'clients', base));
+}
+
+/** The code suggested for a new client called `name` (the New client form). The person can change it. */
+export const suggestClientCode = scoped(async function suggestClientCode(
+  ctx: DomainContext,
+  name: string,
+): Promise<{ code: string }> {
+  await requirePulse(ctx, 'job:manage');
+  return { code: name.trim() ? await freeClientCode(db, ctx, name) : '' };
+});
+
+/**
+ * A code a person typed for a new client: not the code of another live client, and not the code of
+ * a shared customer of the workspace other than the one the client links to. A deleted customer's
+ * code stays reserved (ADR-009), since other apps still point at it.
+ */
+async function assertTypedClientCodeFree(
+  tx: Executor,
+  ctx: DomainContext,
+  code: string,
+  coreCustomerId: string | null,
+): Promise<void> {
+  const [mine] = await rows<{ name: string }>(
+    tx,
+    sql`SELECT name FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND lower(code) = ${code.toLowerCase()} LIMIT 1`,
+  );
+  // The whole sentence goes under the box: the form shows field messages in place of a toast.
+  if (mine) {
+    const text = `The code ${code} is already used by your client ${mine.name}. Use another code.`;
+    throw invalid(text, { code: text });
+  }
+  const shared = await sharedCodeHolder(ctx, code, coreCustomerId);
+  if (!shared) return;
+  const text = shared.archived
+    ? `The code ${shared.code} belonged to ${shared.name}, which was deleted. Use another code.`
+    : `The code ${shared.code} is already used by ${shared.name} in another KitStak app. Use another code.`;
+  throw invalid(text, { code: text });
+}
+
 export const insertClient = scoped(async function insertClient(
   tx: Executor,
   ctx: DomainContext,
@@ -419,7 +478,7 @@ export const insertClient = scoped(async function insertClient(
   if (!name) throw invalid('Give the client a name.', { name: 'Give the client a name.' });
   await loadSettings(ctx.orgId, tx);
   const wanted = cleanText(input.code);
-  const code = wanted ?? (await freeCode(tx, ctx.orgId, 'clients', codeFromName(name)));
+  const code = wanted ?? (await freeClientCode(tx, ctx, name));
   const [row] = await tx
     .insert(clients)
     .values({
@@ -480,6 +539,10 @@ export const createClient = scoped(async function createClient(
           { name: `You already have a client called ${name}.` },
         );
     }
+    // A code a person typed is checked here, so the form names the problem (fix list F-29).
+    const typedCode = cleanText(input.code);
+    if (options.guardLookAlike && typedCode)
+      await assertTypedClientCodeFree(tx, ctx, typedCode, input.coreCustomerId ?? null);
     // A name close to a client you have needs a clear yes, the same as on quick add.
     if (options.guardLookAlike && !input.confirmNew)
       await assertClientNameNotLookAlike(

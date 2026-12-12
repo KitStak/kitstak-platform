@@ -1,0 +1,61 @@
+/**
+ * The shared customer registry (`core.customers`), read only. Core owns customers (ADR-025): Pulse
+ * keeps its own client row with Pulse fields and points at the shared customer by
+ * `core_customer_id`, it never writes `core.*`.
+ *
+ * Here: the codes the registry holds, so a new Pulse client gets a code no other KitStak customer
+ * of the workspace has, archived ones included (ADR-009, fix list F-29). Fail soft like every
+ * sibling read: when the registry cannot be read, Pulse only checks its own clients.
+ */
+import 'server-only';
+import {
+  customerCodeHolder,
+  suggestCustomerCode,
+  type CustomerCodeSuggestion,
+  type SuggestOptions,
+} from '@kitstak/db/customer-codes';
+import { scoped } from '@/server/db/scope';
+import type { DomainContext } from '@/server/domain/_shared';
+import { siblingDb } from './detect';
+import { logSoftFail } from './log';
+
+export interface SharedCodeHolder {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly archived: boolean;
+}
+
+/**
+ * A code for a new client called `name`, free among the shared customers of the workspace and in
+ * `options.alsoTaken` (the codes of live Pulse clients). Null code only when nothing free was found.
+ */
+export const suggestSharedCode = scoped(async function suggestSharedCode(
+  ctx: DomainContext,
+  name: string,
+  options: SuggestOptions,
+): Promise<CustomerCodeSuggestion> {
+  try {
+    return await suggestCustomerCode(siblingDb, ctx.orgId, name, options);
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.suggestSharedCode', error);
+    return suggestCustomerCode({ execute: async () => ({ rows: [] }) }, ctx.orgId, name, options);
+  }
+});
+
+/**
+ * The shared customer that holds `code` (any case), live first, other than `exceptId` (the customer
+ * the client links to). Null when none does, or when the registry cannot be read.
+ */
+export const sharedCodeHolder = scoped(async function sharedCodeHolder(
+  ctx: DomainContext,
+  code: string,
+  exceptId: string | null = null,
+): Promise<SharedCodeHolder | null> {
+  try {
+    return await customerCodeHolder(siblingDb, ctx.orgId, code, exceptId);
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.sharedCodeHolder', error);
+    return null;
+  }
+});
