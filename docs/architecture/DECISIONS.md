@@ -134,7 +134,7 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 ## ADR-011: Data ownership: incremental move to Core master data
 
 - **Date:** 2026-12-10 · **Status:** replaced by ADR-025 (owner decision of 2026-12-11). ADR-025 confirms RC-01 and
-  RC-03 to RC-06 as written here and leaves the Pulse jobs part of RC-02 open (OR-90). Chosen under autonomous
+  RC-03 to RC-06 as written here, and RC-02 with the readings OR-90 and OR-92 approved the same day. Chosen under autonomous
   execution; RC-01 and RC-02 deviated from the brief (DOM-03, DOM-04, DOM-05)
 - **Context:** T-15 mapped every shared entity to its owner today and its target owner
   ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)). The brief puts master data in Core with one id and app extensions (ME,
@@ -335,8 +335,8 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 
 ## ADR-025: Domain and entity ownership (owner, B-07)
 
-- **Date:** 2026-12-11 · **Status:** accepted (owner), except the Pulse jobs question (OR-90), which stays open under
-  B-07. Replaces ADR-011
+- **Date:** 2026-12-11 · **Status:** accepted (owner), in full since the owner approved OR-90 to OR-95 the same day.
+  Replaces ADR-011
 - **Context:** ADR-011 proposed one owner per entity for the six places where the brief and the code differ (RC-01 to
   RC-06, OR-08 to OR-13). The owner decided the ownership on 2026-12-11 ([`OWNER_REVIEW.md`](OWNER_REVIEW.md), Owner
   answers, B-07).
@@ -347,7 +347,8 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   - WMS owns executable operational work orders, production execution jobs, inventory, receiving, fulfillment and
     shipping.
   - Crew owns workforce scheduling, attendance and timekeeping.
-  - Pulse owns performance analytics, operational reporting and derived analytical metrics.
+  - Pulse owns performance analytics, operational reporting and derived analytical metrics, and job performance and
+    costing records (OR-90).
   - Ledger owns financial estimates, accounting transactions, invoices, payments and financial records.
   - Every entity has one authoritative owner. Other apps reference canonical ids and never keep their own
     authoritative copy. App-specific extensions of an entity stay in that app's domain.
@@ -361,21 +362,25 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Reconciliation with ADR-011:**
   - RC-01 (OR-08) confirmed: WMS owns work orders and executes; Projects plans and asks WMS through a bridge. Kit
     recipes stay with WMS as the executable bill of materials (OR-91).
-  - RC-02 (OR-09): Crew as the single writer of worked time is confirmed. Pulse keeping jobs conflicts with "WMS owns
-    production execution jobs" and is open (OR-90). Pulse's own punch entry while Crew is off is kept as the
-    standalone fallback (OR-92).
+  - RC-02 (OR-09) confirmed: Crew is the authoritative writer of worked time when Crew is on; Pulse keeps its own
+    timekeeping as the standalone fallback while Crew is off (OR-92). Pulse jobs (OR-90): Pulse owns job performance
+    and costing records and WMS owns production execution jobs; with both apps on, a Pulse job links to the WMS
+    execution records, keeping every id, historical link and Pulse's standalone use.
   - RC-03 (OR-10) confirmed for the entities the owner named, in the ADR-011 order: customers, vendors, products,
-    facilities, people (shared employee identity in Core, Crew's workforce record as its extension, OR-93). Contacts,
-    addresses, units, services, departments and documents stay where they are until decided one by one (OR-94).
+    facilities, people (shared employee identity in Core, Crew's workforce records and extensions, OR-93). Every other
+    master entity keeps its current owner until its own migration proposal is approved (OR-94).
   - RC-04 (OR-11) confirmed: no `platform` schema; domain schemas in one database.
   - RC-05 (OR-12) consistent: package boundaries are a priority (T-22); no other repository restructuring.
-  - RC-06 (OR-13) confirmed with the owner's split: the CRM commercial quote and the Ledger financial estimate, the
-    estimate as the quote's priced extension when both apps are on and a record of its own without CRM; Pulse quote
-    scenarios are models, not quotes (OR-95).
+  - RC-06 (OR-13) confirmed with the owner's split: CRM owns commercial quotes and Ledger owns financial estimates,
+    with a governed relationship when both apps are on and each standalone otherwise (OR-95). Pulse quote scenarios
+    are models, not quotes.
+  - Kit recipes and executable bills of materials stay with WMS; Projects owns material planning requirements (OR-91).
 - **Consequences:** `TARGET.md` DOM-01 to DOM-06 are reworded to the owner's wording; RC-01 and RC-03 to RC-06 are
-  marked decided. T-10 starts with customers. Any T-10 step that would change a WMS tenant schema goes to the owner as
-  its own proposal first. The jobs part of T-10 and the Pulse to WMS job link wait for OR-90. These are decisions,
-  not implementation: no compliance status changes until the work is verified.
+  marked decided. RC-02 is decided too, so B-07 is closed. T-10 starts with customers. Any T-10 step that would change
+  a WMS tenant schema goes to the owner as its own proposal first. The Pulse job to WMS execution link and the quote to
+  estimate relationship are built in T-10 and T-11 with the existing ids. One reading under these decisions is recorded
+  for review: Pulse's job costing is management costing, and posted accounting stays in Ledger (OR-96). These are
+  decisions, not implementation: no compliance status changes until the work is verified.
 
 ## ADR-026: Entitlement enforcement separate from billing go-live (owner, B-02)
 

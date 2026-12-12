@@ -29,6 +29,8 @@ finds it already on.
 ## 2. Production today (read only, 2026-12-11)
 
 Read on production with plain `SELECT` statements through the Supabase connector (OA-02 authorizes read-only checks).
+Read twice on 2026-12-11, the second time after the owner's OR-90 to OR-95 answers, with the same result: no
+organization was created and no entitlement row changed since 2026-12-08, and no row is revoked.
 
 | Check                                   | Result                                                                                 |
 | --------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -61,8 +63,9 @@ Before production enforcement every organization must hold a row for every app i
 app. Billing is not needed: a `manual` row is "Included" and never billed.
 
 1. **Check.** `node deploy/with-prod-db.mjs pnpm -F @kitstak/billing backfill check` lists organizations with no rows
-   at all (today none). It does not find a missing row for one app, so run the usage check of section 2 as well; its
-   query goes in a dated read-only file in `deploy/data-fixes/`.
+   at all (today none). It does not find a missing row for one app, so run the usage check of section 2 as well:
+   `deploy/data-fixes/2026-12-11-b02-entitlement-usage-check.sql`, read only, one notice per gap (run command in its
+   header). Checked on a scratch database, where it listed the gaps of the demo seed.
 2. **Grant.** For each gap, a person runs the grant tool with the owner's approval, for example
    `node deploy/with-prod-db.mjs pnpm --filter @kitstak/entitlements grant grant team-2 ledger` (OA-19). A grant is
    written, so it is never run from a session.
@@ -73,15 +76,15 @@ app. Billing is not needed: a `manual` row is "Included" and never billed.
 
 ## 5. Dependencies
 
-| Dependency                                                   | State on 2026-12-11                                   |
-| ------------------------------------------------------------ | ----------------------------------------------------- |
-| One allow-all rule, background jobs follow it (F-108, F-122) | Merged; awaiting live retest (OA-18)                  |
-| Staff revokes hold against billing (F-124, core 0020)        | Merged and migrated; audit found no rows to re-revoke |
-| Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)         |
-| Preview-only switch (section 3.1)                            | Not started                                           |
-| 64-configuration harness (T-07)                              | Not started                                           |
-| Sibling access rule (T-05): integrations follow access       | Not started; without it some screens differ by app    |
-| Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                             |
+| Dependency                                                   | State on 2026-12-11                                                  |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| One allow-all rule, background jobs follow it (F-108, F-122) | Merged; awaiting live retest (OA-18)                                 |
+| Staff revokes hold against billing (F-124, core 0020)        | Merged and migrated; audit found no rows to re-revoke                |
+| Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)                        |
+| Preview-only switch (section 3.1)                            | Not started                                                          |
+| 64-configuration harness (T-07)                              | Not started                                                          |
+| Sibling access rule (T-05): integrations follow access       | Projects merged (#255, F-127); CRM, WMS, Pulse, Crew and Ledger next |
+| Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                                            |
 
 No database migration is needed to turn enforcement on. The switch is an environment variable and a redeploy.
 
@@ -117,3 +120,34 @@ Remove `ENFORCE_ENTITLEMENTS=1` from `deploy/secrets.env`, run `node deploy/push
 `ENTITLEMENTS_DEV_ALLOW_ALL=1` again in every product project) and redeploy. Every app opens for every organization
 again. For one organization with wrong access, a manual grant fixes it without a rollback. Nothing in a rollback
 deletes data: entitlement rows are never deleted, and a locked app keeps its data.
+
+## 9. For the owner's approval (OA-21)
+
+This is the plan put to the owner for approval. Nothing in it runs before the owner approves in writing, and approving
+it does not turn on live billing, buy a service or run a migration.
+
+**Go criteria**, all true on the day:
+
+1. Section 3 is done: T-27's preview-only switch is merged, T-07's harness passes every configuration in preview with
+   enforcement on, with screenshot evidence and an independent review.
+2. T-05 is merged for every app (F-127), so a view only sibling reads the same in every app.
+3. Section 4 is done: the usage check prints `0 app(s) used without an entitlement row`, `team-2` holds its Ledger
+   grant (OA-19), and each trial has the owner's answer (OA-20).
+4. No open P0 or P1 item in `docs/MASTER_FIX_LIST.md` touches entitlements, sessions or the launcher.
+
+**Activation** is section 6, run by a person on a weekday morning (America/Chicago), with someone watching for the
+rest of the day.
+
+**Rollback triggers**, any one of them, within the first week:
+
+- A member of an existing organization cannot open an app the organization holds, and a manual grant does not fix it
+  within the hour.
+- A background job skips an organization that holds the app (its `jobs.ts` skip line), or a cron stops for every
+  organization.
+- Vercel runtime errors rise on any app after the redeploy and trace to the entitlement gate.
+
+**Rollback** is section 8: remove one line from `deploy/secrets.env`, run `push-env.mjs`, redeploy. About as long as a
+deploy of the seven projects. It deletes no data and changes no entitlement row.
+
+**Owner decision requested:** approve, or approve with changes, sections 6 and 8 as the activation and rollback plan,
+to run once the go criteria hold. The go criteria themselves are checked and reported before the switch.

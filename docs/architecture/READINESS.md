@@ -21,7 +21,7 @@ touched where a migration step needs them. Update a row when a task changes what
   [`CURRENT_STATE.md`](CURRENT_STATE.md), F-n in `docs/MASTER_FIX_LIST.md`, OR-n and OA-n in
   [`OWNER_REVIEW.md`](OWNER_REVIEW.md), RC-n and P-n in [`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md).
 - **Ownership inputs:** T-15's decisions (OR-08 to OR-13) were decided by the owner on 2026-12-11 (ADR-025, replacing
-  ADR-011), except Pulse jobs (OR-90, B-07). This file plans against them; if OR-90 changes a part, it is revised. In particular
+  ADR-011), with the readings OR-90 to OR-95. This file plans against them. In particular
   RC-03 (OR-10): master data moves to Core one entity at a time, each behind one Core write service, ids kept, in the
   order customers, vendors, products, facilities, people, then the rest.
 - **Effort:** S is one small PR; M is a few PRs in about a week; L is several weeks or a design task first.
