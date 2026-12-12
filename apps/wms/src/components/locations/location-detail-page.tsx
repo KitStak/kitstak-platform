@@ -18,6 +18,7 @@ import {
   Printer,
   ScrollText,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query-client';
@@ -58,6 +59,7 @@ import {
   type BulkResponse,
 } from '@/components/facility/facility-shared';
 import { LocationWizardDrawer } from './location-wizard';
+import { useReplenishNow } from './use-replenish-now';
 import { LocationLedgerTab } from './location-ledger-tab';
 import { CustomFieldValuesList } from '@/components/facility/custom-field-columns';
 
@@ -171,6 +173,14 @@ function Stat({
   );
 }
 
+/** What a Replenish now on this page refreshes: its contents and the grids. */
+const REPLENISH_DETAIL_KEYS = (id: string) =>
+  [
+    ['location-contents', id],
+    ['location-ledger', id],
+    ['grid', 'locations'],
+  ] as const;
+
 export function LocationDetailPage({ id }: { readonly id: string }) {
   const router = useRouter();
   const fmt = useFormat();
@@ -216,6 +226,7 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
     ['location-ledger', id],
     ['grid', 'locations'],
   ]);
+  const replenish = useReplenishNow(REPLENISH_DETAIL_KEYS(id));
   // Delete invalidates nothing tied to this id (it no longer exists); the handler does the cleanup.
   const deleteAction = useAction([]);
   // Warm the change log once the record has loaded (and again on hover/focus) so the drawer opens on rows.
@@ -301,6 +312,12 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
               <Button disabled={!perms.label} onClick={() => setPrint(true)}>
                 <Printer className="h-4 w-4" />
                 Print label
+              </Button>
+            </DisabledReason>
+            <DisabledReason reason={replenish.disabledReason}>
+              <Button disabled={Boolean(replenish.disabledReason)} onClick={() => void replenish.run([id])}>
+                <RefreshCw className="h-4 w-4" />
+                {replenish.pending ? 'Replenishing…' : 'Replenish now'}
               </Button>
             </DisabledReason>
             <DisabledReason reason={perms.edit ? null : NO_PERMISSION}>
