@@ -2,8 +2,9 @@
 
 /**
  * Locations (`/locations`) on the shared grid: zone strip (drives the zone filter), New location,
- * More ▾ (generate, imports, setup); bulk Label · Assign Capacity ▾ · Lock · Unlock ·
- * Delete; row ⋯ Show Details · Edit · Change Log · Delete.
+ * More ▾ (generate, imports, setup); bulk Label · Replenish now · Lock · Unlock · Delete;
+ * row ⋯ Show Details · Edit · Replenish now · Change Log · Delete. Replenish now (F-24) runs
+ * replenishment for the selected pick faces at once.
  */
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,6 +18,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  RefreshCw,
   Settings2,
   Trash2,
   Upload,
@@ -66,6 +68,7 @@ import { LocationCardList } from './location-card-list';
 import { LocationGeneratorDrawer } from './location-generator-drawer';
 import { LocationWizardDrawer } from './location-wizard';
 import { ZoneSummaryStrip, type ZoneCardData } from './zone-summary-strip';
+import { useReplenishNow } from './use-replenish-now';
 
 const PERMS = ['view', 'create', 'edit', 'delete', 'import_file', 'assign_capacity', 'label'] as const;
 
@@ -110,6 +113,8 @@ export function emptyStateCarriesNewLocation(g: {
 }): boolean {
   return g.bare && g.rows.length === 0 && !g.isLoading;
 }
+
+const REPLENISH_INVALIDATE = [['grid', LOCATIONS_GRID_KEY]] as const;
 
 export function LocationsPage() {
   const router = useRouter();
@@ -161,6 +166,7 @@ export function LocationsPage() {
   const [toDelete, setToDelete] = React.useState<readonly LocationRow[] | null>(null);
   const [labels, setLabels] = React.useState<readonly unknown[] | null>(null);
   const action = useAction([['grid', LOCATIONS_GRID_KEY], ['location-zones']]);
+  const replenish = useReplenishNow(REPLENISH_INVALIDATE);
 
   const refresh = () => {
     g.refetch();
@@ -208,6 +214,12 @@ export function LocationsPage() {
       return locked ? 'The selected locations are already locked' : 'The selected locations are not locked';
     return null;
   };
+  const replenishReason = (ids: readonly string[]) => {
+    const rows = selectedRows(ids);
+    if (new Set(rows.map((r) => r.warehouseId)).size > 1)
+      return 'The selected locations are in different warehouses. Replenish one warehouse at a time.';
+    return null;
+  };
   const deleteReason = (ids: readonly string[]) => {
     const rows = selectedRows(ids);
     const busy = rows.filter((r) => r.storedUnits > 0 || r.openTaskCount > 0);
@@ -226,6 +238,17 @@ export function LocationsPage() {
       icon: busy === 'label' ? SpinningIcon : Printer,
       onSelect: (ids) => void printLabels(ids),
       disabledReason: perms.label ? busyReason : NO_PERMISSION,
+    },
+    {
+      key: 'replenish',
+      label: replenish.pending ? 'Replenishing…' : 'Replenish now',
+      icon: replenish.pending ? SpinningIcon : RefreshCw,
+      onSelect: (ids) =>
+        void replenish.run(ids).then((r) => {
+          if (r) g.clearSelection();
+        }),
+      eligibility: replenishReason,
+      disabledReason: replenish.disabledReason,
     },
     {
       key: 'lock',
@@ -275,6 +298,13 @@ export function LocationsPage() {
       icon: Printer,
       onSelect: () => void printLabels([row.id]),
       disabledReason: perms.label ? null : NO_PERMISSION,
+    },
+    {
+      key: 'replenish',
+      label: 'Replenish now',
+      icon: RefreshCw,
+      onSelect: () => void replenish.run([row.id]),
+      disabledReason: replenish.disabledReason ?? replenishReason([row.id]),
     },
     row.isLocked
       ? {
