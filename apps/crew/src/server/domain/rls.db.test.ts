@@ -110,9 +110,11 @@ describe.skipIf(!ready)('crew row level security', () => {
     expect(rows.map((row) => row.tag)).toContain('0000_crew_init');
   });
 
-  it('puts crew and ledger in the core.entitlements module CHECK (launch, 0004)', async () => {
+  it('puts crew and ledger in the core.entitlements module CHECK (launch 0004, owned by core 0021)', async () => {
+    // Whatever its name: core migration 0021 owns it now as entitlements_module_known (AF-14).
     const { rows } = await client.query<{ def: string }>(
-      "select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'entitlements_module_check'",
+      `select pg_get_constraintdef(oid) as def from pg_constraint
+        where conrelid = 'core.entitlements'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%module%'`,
     );
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows)

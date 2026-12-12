@@ -162,6 +162,13 @@
       "when": 1796342400000,
       "tag": "0020_core_entitlement_revokes",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796428800000,
+      "tag": "0021_core_entitlement_module_owner",
+      "breakpoints": true
     }
   ]
 }

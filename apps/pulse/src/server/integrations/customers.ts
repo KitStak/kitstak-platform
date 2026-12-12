@@ -5,7 +5,8 @@
  *
  * Here: the codes the registry holds, so a new Pulse client gets a code no other KitStak customer
  * of the workspace has, archived ones included (ADR-009, fix list F-29). Fail soft like every
- * sibling read: when the registry cannot be read, Pulse only checks its own clients.
+ * sibling read: when the registry cannot be read, Pulse only checks its own clients. The one
+ * exception is `isLiveSharedCustomer`, which decides whether a client may point at a customer.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -16,7 +17,8 @@ import {
   type SuggestOptions,
 } from '@kitstak/db/customer-codes';
 import { scoped } from '@/server/db/scope';
-import type { DomainContext } from '@/server/domain/_shared';
+import { isUuid, type DomainContext } from '@/server/domain/_shared';
+import { conflict } from '@/server/errors';
 import { siblingDb } from './detect';
 import { logSoftFail } from './log';
 
@@ -82,4 +84,25 @@ export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
     logSoftFail(ctx.orgId, 'customers.sharedCustomerCodes', error);
   }
   return byCode;
+});
+
+/**
+ * Whether `id` is a live shared customer of this workspace, for a client that is to point at it
+ * (fix list F-129: never another workspace's customer, never a deleted one). This read decides a
+ * write, so it does not fail soft: when the registry cannot be read it throws, and nothing is saved.
+ */
+export const isLiveSharedCustomer = scoped(async function isLiveSharedCustomer(
+  ctx: DomainContext,
+  id: string,
+): Promise<boolean> {
+  if (!isUuid(id)) return false;
+  try {
+    const found = await siblingDb.execute(
+      sql`SELECT 1 FROM core.customers WHERE org_id = ${ctx.orgId}::uuid AND id = ${id}::uuid AND deleted_at IS NULL`,
+    );
+    return found.rows.length > 0;
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'customers.isLiveSharedCustomer', error);
+    throw conflict('KitStak customers could not be read. Try again.');
+  }
 });

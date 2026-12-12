@@ -134,6 +134,13 @@
       "when": 1797292800000,
       "tag": "0018_ledger_invoice_bill_to",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797379200000,
+      "tag": "0019_ledger_module_check_owner",
+      "breakpoints": true
     }
   ]
 }

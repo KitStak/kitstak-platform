@@ -4,6 +4,7 @@
  * graph does not crash; real use fails fast listing every invalid variable.
  */
 import { z } from 'zod';
+import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
 import { defaultAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
@@ -126,9 +127,12 @@ export type ServerEnv = z.infer<typeof envSchema>;
 
 let cached: ServerEnv | undefined;
 
-/** Parse and validate `process.env`. Throws a single readable error on failure. */
+/**
+ * Parse and validate `process.env`. Throws a single readable error on failure. On a Vercel preview the
+ * sign in addresses are this preview's own (`withVercelPreviewOrigins`, docs/DEPLOYMENT.md).
+ */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse(withVercelPreviewOrigins(source));
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
