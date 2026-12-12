@@ -284,6 +284,9 @@ Today, against that table:
   program sync, the Ledger sync and the switch for Pulse's own repeating costs (`ledgerMakesRepeats`) keep `write`; the
   matrix probes the last two as `cap:pulse.programs#write` and `cap:pulse.ledger.feed#write`. The matrix has no known
   failures since.
+- **The WMS bill's Ledger line follows CR-4 too** (F-127 follow-up): the line uses the `read` use, so a view only
+  Ledger shows it read only with no "Send to Ledger"; the send keeps `write` and the server refuses it below full
+  access (OR-103). The matrix probes both as `cap:wms.billing.to_ledger` and `cap:wms.billing.to_ledger#write`.
 - **Gates checked by the matrix** (from T-16): Projects detects WMS and CRM (`apps/projects/src/server/integrations/detect.ts:77`,
   `:92`); Crew reads sibling states (`apps/crew/src/server/integrations/sibling.ts:125-147`, Ledger at `:156`); Pulse
   checks entitlement and installed tables (`apps/pulse/src/server/integrations/detect.ts:1-50`); CRM WMS activity checks

@@ -9,12 +9,14 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..');
-const LOOKUPS = /\b(wmsSiblingLevel|siblingAccessForOrg|crmAccess|unavailable|crewOpen)\(/;
+const LOOKUPS = /\b(wmsSiblingLevel|siblingAccessForOrg|crmAccess|unavailable|crewOpen|ledgerLevel)\(/;
 
 /** Reviewed as display only (the WMS slice of F-127). */
 const DISPLAY_ONLY = [
   'server/crew/crew-people.ts',
   'server/crm/accounts.ts',
+  // The bill's Ledger line (`ledgerLineReach`); Send to Ledger stays at `write` (`ledgerSendReach`).
+  'server/ledger/bridge.ts',
   'server/projects/bridge.ts',
   'server/pulse/bridge.ts',
 ];

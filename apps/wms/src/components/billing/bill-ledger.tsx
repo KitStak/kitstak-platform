@@ -3,7 +3,8 @@
 /**
  * KitStak Ledger on a bill: "Send to Ledger" on an approved bill, and the line that says which
  * invoice the bill is on ("On invoice INV-1042 · Sent"). Renders nothing when Ledger is not set up
- * for this organization or the person has no Ledger role.
+ * for this organization, Ledger is locked, or the person has no Ledger role. A view only Ledger
+ * shows the line read only, with no "Send to Ledger" (CR-4, F-127).
  */
 import * as React from 'react';
 import { Send } from 'lucide-react';
@@ -67,7 +68,8 @@ export function SendToLedgerButton({
   const client = useQueryClient();
   const [busy, setBusy] = React.useState(false);
   const data = q.data?.data;
-  if (!approved || !data?.available) return null;
+  // A view only Ledger takes nothing from here (CR-4, OR-103): the line shows, the button does not.
+  if (!approved || !data?.available || data.readOnly) return null;
   const onInvoice = data.invoice !== null;
   const send = async () => {
     setBusy(true);
