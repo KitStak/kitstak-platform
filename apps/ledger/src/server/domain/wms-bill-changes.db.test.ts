@@ -39,7 +39,7 @@ import { createCustomer } from '@/server/domain/customers';
 import { sendInvoice } from '@/server/domain/invoice-posting';
 import { needsYou } from '@/server/domain/home';
 import { isDomainError } from '@/server/errors';
-import { updateInvoiceDraft } from '@/server/domain/invoices';
+import { deleteInvoiceDraft, updateInvoiceDraft } from '@/server/domain/invoices';
 import {
   approvedBillsNotDrafted,
   draftWmsBillNow,
@@ -1151,6 +1151,72 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     const draft = (await invoiceFor(shop, bill.id))!;
     await sendInvoice(shop.owner, draft.id, { email: false });
     expect(await reconcile(bill)).toMatchObject({ total: '12016', balance: '12016' });
+  });
+
+  it('a bill changed in WMS with no note waiting: the send says to draft it again, and that works', async () => {
+    // An old bill stored with an exclusive period end, drafted as it was.
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['42.00']);
+    await shop.org.query(
+      `update "${shop.schema}".billing_reports set period_end = '2026-12-01T00:00:00.000Z' where id = $1`,
+      [bill.id],
+    );
+    await note(shop.org.orgId, bill, 'sent');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, failed: 0 });
+    const draft = (await invoiceFor(shop, bill.id))!;
+    // The WMS clean up (normalizeBillingReports) moves the end back a day and leaves no note.
+    await shop.org.query(
+      `update "${shop.schema}".billing_reports set period_end = '2026-11-30T23:59:59.999Z' where id = $1`,
+      [bill.id],
+    );
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 0, failed: 0 });
+    expect(await refusal(sendInvoice(shop.owner, draft.id, { email: false }))).toBe(
+      `WMS bill ${bill.number} changed in WMS since this draft was made, so it is not sent. Delete this draft, then draft the bill again with From WMS on the Invoices page, so the invoice says what the bill says now.`,
+    );
+    // The way out the message gives: delete the draft, draft the bill again, send.
+    await deleteInvoiceDraft(shop.owner, draft.id);
+    expect(await draftWmsBillNow(shop.owner, bill.id)).toMatchObject({ kind: 'drafted' });
+    const again = (await invoiceFor(shop, bill.id))!;
+    expect(again.id).not.toBe(draft.id);
+    const sent = await sendInvoice(shop.owner, again.id, { email: false });
+    expect(sent.number).toMatch(/\S/);
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent', total_cents: '4200' });
+
+    // With a note waiting, the send still says Ledger redraws it, and the next tick does.
+    const noted = await drafted(['43.00']);
+    const notedDraft = (await invoiceFor(shop, noted.id))!;
+    await writeBill(shop, noted, 'Approved', ['44.00']);
+    await note(shop.org.orgId, noted, 'recalculated');
+    expect(await refusal(sendInvoice(shop.owner, notedDraft.id, { email: false }))).toContain(
+      'Ledger redraws this draft from the approved bill when it takes the change in.',
+    );
+    await takeInWmsBills(shop.automation);
+    await sendInvoice(shop.owner, notedDraft.id, { email: false });
+    expect(await invoiceFor(shop, noted.id)).toMatchObject({ status: 'sent', total_cents: '4400' });
+  });
+
+  it('Mark handled clears only a flag on an invoice from WMS', async () => {
+    const bill = await drafted(['31.00']);
+    const draft = (await invoiceFor(shop, bill.id))!;
+    await sendInvoice(shop.owner, draft.id, { email: false });
+    // The same flag columns on an invoice that did not come from WMS.
+    await shop.org.query(
+      `update ledger.invoices set source = 'manual', source_flag = 'Not from WMS', source_flagged_at = now() where org_id = $1 and id = $2`,
+      [shop.org.orgId, draft.id],
+    );
+    try {
+      expect(await refusal(markWmsChangeHandled(shop.owner, draft.id))).toMatch(/\S/);
+      const [row] = await shop.org.query<{ cleared: boolean }>(
+        `select source_flag_cleared_at is not null as cleared from ledger.invoices where org_id = $1 and id = $2`,
+        [shop.org.orgId, draft.id],
+      );
+      expect(row!.cleared).toBe(false);
+    } finally {
+      await shop.org.query(
+        `update ledger.invoices set source = 'wms', source_flag = null, source_flagged_at = null where org_id = $1 and id = $2`,
+        [shop.org.orgId, draft.id],
+      );
+    }
   });
 
   it("one org's notes never touch another org's invoices", async () => {

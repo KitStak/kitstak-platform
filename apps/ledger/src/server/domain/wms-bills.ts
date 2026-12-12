@@ -1083,12 +1083,34 @@ export const wmsSendBlock = scoped(async function wmsSendBlock(
   if (!state.bill.approved)
     return `This draft is not sent. ${waitingText(state.bill, draft.drawn.billNumber, 'draft')}`;
   if (await differsFromInvoice(tx, ctx, invoiceId, state.bill, draft.drawn))
-    return `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`;
+    return (await noteWaitingFor(tx, ctx, draft.billId))
+      ? `${label} changed in WMS since this draft was made, so it is not sent. Ledger redraws this draft from the approved bill when it takes the change in. Open it again then, and send it.`
+      : `${label} changed in WMS since this draft was made, so it is not sent. ${draftAgain}`;
   const from = renumberedFrom(draft.drawn, state.bill);
   if (from)
-    return `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`;
+    return (await noteWaitingFor(tx, ctx, draft.billId))
+      ? `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. Ledger puts the new number on this draft when it takes the change in. Open it again then, and send it.`
+      : `WMS bill ${from} was renumbered ${state.bill.billNumber} in WMS since this draft was made, so it is not sent. ${draftAgain}`;
   return null;
 }, 1);
+
+/** The way out when no note from WMS will bring the change to this draft. */
+const draftAgain =
+  'Delete this draft, then draft the bill again with From WMS on the Invoices page, so the invoice says what the bill says now.';
+
+/**
+ * Whether a note from WMS for this bill is waiting to be taken in (not processed, not parked): only
+ * then does a later tick redraw the draft. A bill changed in WMS without a note (an old row whose
+ * period end the WMS clean up moved) gets no redraw, so the send says how to draft it again.
+ */
+async function noteWaitingFor(tx: Transaction, ctx: DomainContext, billId: string): Promise<boolean> {
+  const found = await tx.execute<{ ok: boolean }>(
+    sql`select exists (select 1 from ledger.bridge_events
+                        where org_id = ${ctx.orgId}::uuid and kind in ('wms_bill_sent', 'wms_bill_changed')
+                          and target_id = ${billId} and processed_at is null and parked_at is null) as ok`,
+  );
+  return Boolean(found.rows[0]?.ok);
+}
 
 export interface WmsEventRun {
   readonly drafted: number;
@@ -1260,7 +1282,7 @@ export const markWmsChangeHandled = scoped(async function markWmsChangeHandled(
   await db.transaction(async (tx) => {
     const result = await tx.execute<{ id: string }>(
       sql`update ledger.invoices set source_flag_cleared_at = now(), source_flag_cleared_by = ${ctx.actorKind === 'user' ? ctx.userId : null}::uuid, updated_at = now()
-           where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid and status <> 'draft' and deleted_at is null
+           where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid and source = 'wms' and status <> 'draft' and deleted_at is null
              and source_flag is not null and source_flag_cleared_at is null
          returning id`,
     );
