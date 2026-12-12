@@ -38,4 +38,14 @@ describe('WMS sign in settings on a Vercel preview', () => {
       'https://crm.kitstak.app',
     ]);
   });
+
+  it('keeps the settings in local development (no Vercel variables)', () => {
+    const local: NodeJS.ProcessEnv = {
+      NODE_ENV: 'development',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      TRUSTED_ORIGINS: 'http://localhost:3300',
+    };
+    expect(authEnv(local)).toBe(local);
+    expect(trustedOrigins(local)).toEqual(['http://localhost:3000', 'http://localhost:3300']);
+  });
 });

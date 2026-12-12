@@ -87,4 +87,11 @@ describe('loadEnv', () => {
     expect(env.AUTH_COOKIE_DOMAIN).toBe('.kitstak.app');
     expect(env.TRUSTED_ORIGINS).toEqual(['https://a.example.com', 'https://b.example.com']);
   });
+
+  it('keeps the settings in local development (no Vercel variables)', () => {
+    const env = loadEnv({ ...valid, AUTH_COOKIE_DOMAIN: '.kitstak.app' });
+    expect(env.BETTER_AUTH_URL).toBe('http://localhost:3100');
+    expect(env.AUTH_COOKIE_DOMAIN).toBe('.kitstak.app');
+    expect(env.TRUSTED_ORIGINS).toEqual(['https://a.example.com', 'https://b.example.com']);
+  });
 });

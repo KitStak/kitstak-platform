@@ -213,6 +213,8 @@ door does not send anyone to the Portal (`portalSignInUrl` in `packages/auth/src
 app's own form, as `?local=1` does. Links to other apps (app switcher, launcher tiles, deep links) still go to the
 production addresses. Production is unchanged: `VERCEL_ENV` is `production` there, and only `*.vercel.app` hosts of the
 deployment itself are ever added.
+A Vercel custom environment or a branch with its own domain also reports `VERCEL_ENV=preview`, so it would sign in
+on its `*.vercel.app` address only and sign in on its own domain would fail (closed); none exists today.
 
 To walk a pull request on its preview:
 
