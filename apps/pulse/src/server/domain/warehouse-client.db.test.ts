@@ -5,17 +5,28 @@
  * A client linked to a shared customer is a warehouse client only when the org's warehouse has that
  * customer as a client (a WMS client's id is its shared customer id). A customer only Ledger or CRM
  * made is not one: its client cannot earn from a warehouse bill and gets no link to a WMS page.
- * When the warehouse cannot be read (WMS on but no warehouse yet, or a failed read), a new claim on
- * a warehouse bill is refused; a bill job that already has its warehouse link keeps its claim.
+ * When the warehouse cannot be read (WMS on but no warehouse yet, or a failed read), a claim on a
+ * warehouse bill is refused, even when the request brings its own warehouse link. Only restoring a
+ * bill job that has its link keeps the claim.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientSiblingLinks } from '@/features/clients/server/sibling-links';
 import type { IntegrationAvailability } from '@/server/integrations';
+import { createJobOperation } from '@/server/operations/jobs';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { WMS_BILL_NEEDS_WAREHOUSE_CLIENT } from './jobs';
-import { createClient, createJob, deleteJob, getJob, listClients, restoreJob } from './test-exports';
+import {
+  addJobLink,
+  createClient,
+  createJob,
+  deleteJob,
+  getJob,
+  listClients,
+  restoreJob,
+  updateJob,
+} from './test-exports';
 
 const ready = await databaseReady();
 
@@ -108,12 +119,39 @@ describe.skipIf(!ready)('a warehouse client', () => {
       await expect(
         createJob(boss, { name: 'Bare bill', clientId, kind: 'ongoing', revenueSource: 'wms_bill' }),
       ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+      // The request cannot bring the warehouse link the claim would trust, directly or as an operation.
+      const link = { targetType: 'wms_client' as const, targetId: customer, title: 'Bare Goods', url: null };
+      await expect(
+        createJob(boss, {
+          name: 'Bare bill linked',
+          clientId,
+          kind: 'ongoing',
+          revenueSource: 'wms_bill',
+          links: [link],
+        }),
+      ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+      await expect(
+        createJobOperation.run(
+          createJobOperation.schema.parse({
+            name: 'Bare bill operation',
+            clientId,
+            kind: 'ongoing',
+            revenueSource: 'wms_bill',
+            links: [link],
+          }),
+          boss,
+        ),
+      ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+      const made = await bare.query(`select 1 from pulse.jobs where org_id = $1 and name like 'Bare bill%'`, [
+        bare.orgId,
+      ]);
+      expect(made).toHaveLength(0);
     } finally {
       await bare.destroy();
     }
   });
 
-  it('refuses a new bill claim when the warehouse clients cannot be read, and keeps a linked one', async () => {
+  it('refuses a bill claim when the warehouse clients cannot be read, and restores a linked bill job', async () => {
     const customer = randomUUID();
     await org.query(
       `insert into core.customers (id, org_id, code, name) values ($1, $2, 'PIER', 'Pier Supply')`,
@@ -139,7 +177,23 @@ describe.skipIf(!ready)('a warehouse client', () => {
           revenueSource: 'wms_bill',
         }),
       ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
-      // A bill job that already has its warehouse link keeps its claim while the warehouse is away.
+      // Nor can a job earn from the bill by adding the link first and then switching.
+      const plain = await createJob(owner, {
+        name: 'Ledger switch',
+        clientId: ledgerClient,
+        kind: 'ongoing',
+      });
+      await addJobLink(owner, plain.id, {
+        targetType: 'wms_client',
+        targetId: ledgerCustomer,
+        title: 'Ledger Only Co',
+        url: null,
+      });
+      await expect(updateJob(owner, plain.id, { revenueSource: 'wms_bill' })).rejects.toMatchObject({
+        message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT,
+      });
+      expect((await getJob(owner, plain.id)).revenueSource).not.toBe('wms_bill');
+      // Restoring a bill job that has its own warehouse link keeps its claim while the warehouse is away.
       const back = await restoreJob(owner, kept.id);
       expect(back).toMatchObject({ revenueSource: 'wms_bill', deletedAt: null });
     } finally {

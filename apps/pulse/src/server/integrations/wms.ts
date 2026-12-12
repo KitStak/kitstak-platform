@@ -254,8 +254,8 @@ export const warehouseClientIds = scoped(async function warehouseClientIds(
  * Whether a Pulse client linked to `customerId` is a warehouse client, given what
  * `warehouseClientIds` found. When the warehouse cannot be read (not installed, not allowed or
  * away) the shared customer link is all Pulse knows, so it counts, as before, for what the app
- * shows: the app offers the warehouse bill only with WMS. A new warehouse bill claim does not use
- * this fallback (`claimWarehouseBill` in jobs.ts).
+ * shows: the app offers the warehouse bill only with WMS. A warehouse bill claim does not use this
+ * fallback; only restoring a bill job that has its own link does (`claimWarehouseBill` in jobs.ts).
  */
 export function isWarehouseClient(customerId: string | null, found: ReadonlySet<string> | null): boolean {
   if (!customerId) return false;

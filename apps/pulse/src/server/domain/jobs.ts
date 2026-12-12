@@ -923,17 +923,22 @@ export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT =
 /**
  * Ties a job that earns from the warehouse bill to its warehouse client (SPEC 4.8): the job's
  * client must be a warehouse client (its `core_customer_id` is the id of a client in the org's
- * warehouse, `warehouseClientIds`; a customer only Ledger or CRM made is not one, and while the
- * warehouse cannot be read only a job that already has its link keeps the claim), the job gets a
+ * warehouse, `warehouseClientIds`; a customer only Ledger or CRM made is not one), the job gets a
  * `wms_client` link to it when it has none, and no other live job may earn from the same client's
  * bill. The check holds an advisory lock per client for the rest of the transaction, because the
  * client sits on the link, so no index can say "one per client".
+ *
+ * Every claim needs the warehouse to say the customer is its client. The one exception is
+ * `restoring`: a deleted bill job that comes back with its own warehouse link keeps its claim while
+ * the warehouse cannot be read (not installed or away). A create or a switch to the warehouse bill
+ * never gets it, since the same request can write the link it would trust.
  */
 async function claimWarehouseBill(
   tx: Executor,
   ctx: DomainContext,
   jobId: string,
   clientId: string,
+  options: { restoring?: boolean } = {},
 ): Promise<void> {
   const client = await getClientRow(ctx, clientId, tx, true);
   const customer = client.coreCustomerId;
@@ -941,12 +946,10 @@ async function claimWarehouseBill(
     tx,
     sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`,
   );
-  // A new claim needs the warehouse to say the customer is its client. Only a job that already has
-  // its warehouse link keeps the claim while the warehouse cannot be read (not installed or away).
   const found = customer ? await warehouseClientIds(ctx, [customer]) : null;
   const known = found
     ? isWarehouseClient(customer, found)
-    : linked.some((link) => link.target_id === customer);
+    : options.restoring === true && linked.some((link) => link.target_id === customer);
   if (!customer || !known)
     throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
   await tx.execute(
@@ -1661,7 +1664,8 @@ export const restoreJob = scoped(async function restoreJob(
       throw conflict(`Another job now uses the number ${before.number}. Change that number first.`);
     await restoreRow(tx, ctx.orgId, 'jobs', before.id, 'That job');
     // A warehouse client earns through one job: a restored bill job must not be a second one.
-    if (before.revenueSource === 'wms_bill') await claimWarehouseBill(tx, ctx, before.id, before.clientId);
+    if (before.revenueSource === 'wms_bill')
+      await claimWarehouseBill(tx, ctx, before.id, before.clientId, { restoring: true });
     await logActivity(tx, ctx, {
       verb: 'job.restored',
       entityType: 'job',
