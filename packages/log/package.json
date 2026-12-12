@@ -1,0 +1,20 @@
+{
+  "name": "@kitstak/log",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KitStak structured logging (ADR-024): one JSON object per line on standard output and error, sensitive keys redacted, plus a reportError hook a log service or error tracker can attach to later. No dependencies, safe in the Node and Edge runtimes. TypeScript source-shipped (consumers transpile via Next transpilePackages).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@types/node": "^22.10.0",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}
