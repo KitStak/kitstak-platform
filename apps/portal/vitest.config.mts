@@ -19,6 +19,7 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     // Playwright specs live in e2e/ and run with `pnpm e2e`, never with vitest.
-    exclude: ['node_modules/**', '.next/**', 'e2e/**'],
+    // The configuration matrix runs on its own: `pnpm test:matrix` (vitest.matrix.config.mts).
+    exclude: ['node_modules/**', '.next/**', 'e2e/**', 'src/**/*.matrix.test.ts'],
   },
 });
