@@ -184,6 +184,18 @@ export interface SiteDTO {
   readonly today: string;
 }
 
+/** A live shared customer of the workspace a new client can link to (fix list F-29), with the Pulse client that already does. */
+export interface LinkableCustomerDTO {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly contactName: string | null;
+  readonly contactEmail: string | null;
+  readonly phone: string | null;
+  readonly clientId: string | null;
+  readonly clientName: string | null;
+}
+
 export interface ClientDTO {
   readonly id: string;
   readonly code: string;
@@ -199,6 +211,8 @@ export interface ClientDTO {
   readonly color: string | null;
   readonly coreCustomerId: string | null;
   readonly crmAccountItemId: string | null;
+  /** In the client list: the client is a client of the org's warehouse, so a job can earn from its bill. */
+  readonly warehouseClient?: boolean;
   readonly source: StreamSource;
   readonly isSample: boolean;
   readonly version: number;

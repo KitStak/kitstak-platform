@@ -211,6 +211,9 @@ async function billNumber16(tx: Tx, at: Date): Promise<string> {
   return `${ymd}${String(await nextValue(tx, `bill16:${ymd}`)).padStart(10, '0')}`;
 }
 
+/** Clients whose approved bills KitStak Ledger invoices (its seed step 10 drafts them), so WMS never exports them. */
+const INVOICED_IN_LEDGER: ReadonlySet<string> = new Set(['APX', 'HRB']);
+
 async function seedContract(
   w: World,
   tx: Tx,
@@ -262,9 +265,12 @@ async function seedContract(
     return { id, def: f };
   });
   await forEachSeq(PERIODS, async (p, i) => {
-    // Earlier periods are approved and exported; the latest is approved or left as a draft.
+    // Earlier periods are approved; the latest is approved or left as a draft. A bill is invoiced in
+    // one place only (F-125): approved bills of the clients KitStak Ledger invoices stay unexported,
+    // the others are exported to accounting.
     const approved = i < PERIODS.length - 1 || latestApproved;
-    const integrationStatus = approved ? ('Sent' as const) : ('Not Sent' as const);
+    const exported = approved && !INVOICED_IN_LEDGER.has(code);
+    const integrationStatus = exported ? ('Sent' as const) : ('Not Sent' as const);
     const totals = await activity(tx, client.id, warehouseId, p);
     const lines = fees.map(({ id, def }) => {
       const qty = totals[def.operationType];
@@ -300,7 +306,7 @@ async function seedContract(
           periodEnd: p.billEnd,
           billStatus: approved ? 'Approved' : 'Draft',
           totalPrice: round2(lines.reduce((s, l) => s + l.adjustedPrice, 0)),
-          exportedToIntegration: approved,
+          exportedToIntegration: exported,
           createdBy: null, // the period-end scheduler
         })
         .returning({ id: schema.billingReports.id })

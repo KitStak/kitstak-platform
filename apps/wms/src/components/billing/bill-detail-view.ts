@@ -38,3 +38,40 @@ export function exportedToIntegrationLabel(exported: boolean, billStatus: string
   if (exported) return 'Yes · lines Sent';
   return billStatus === 'Approved' ? 'No · ready to export' : null;
 }
+
+/** The export to accounting answer (F-125): bills Ledger already holds are skipped, not failed. */
+export interface ExportOutcome {
+  readonly succeeded: readonly string[];
+  readonly failed: readonly { readonly message: string }[];
+  readonly skipped?: readonly { readonly message: string }[];
+}
+
+/**
+ * The toast for an export to accounting: "2 of 4 bills exported to accounting · 1 skipped, already
+ * in Ledger · 1 failed", then the first reasons (a single bill gets its reason alone).
+ */
+export function exportToast(result: ExportOutcome): {
+  readonly tone: 'success' | 'warning' | 'error';
+  readonly title: string;
+  readonly message: string;
+} {
+  const ok = result.succeeded.length;
+  const skipped = result.skipped ?? [];
+  const all = ok + skipped.length + result.failed.length;
+  const reasons = [...skipped, ...result.failed].map((x) => x.message);
+  if (reasons.length === 0)
+    return {
+      tone: 'success',
+      title: 'Success',
+      message: `${ok} of ${all} ${all === 1 ? 'bill' : 'bills'} exported to accounting`,
+    };
+  const parts = [`${ok} of ${all} ${all === 1 ? 'bill' : 'bills'} exported to accounting`];
+  if (skipped.length) parts.push(`${skipped.length} skipped, already in Ledger`);
+  if (result.failed.length) parts.push(`${result.failed.length} failed`);
+  const shown = reasons.slice(0, 3).join(' · ');
+  const more = reasons.length > 3 ? ` (+${reasons.length - 3} more)` : '';
+  const message = all === 1 ? reasons[0]! : `${parts.join(' · ')}. ${shown}${more}`;
+  return ok === 0
+    ? { tone: result.failed.length ? 'error' : 'warning', title: 'Nothing exported', message }
+    : { tone: 'warning', title: 'Partly done', message };
+}

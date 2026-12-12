@@ -3,8 +3,8 @@
 /**
  * Transfer Product (spec 04 §2.7).
  *  - One Stock row: partial quantity + Move to LP/Location.
- *  - Several eligible rows (bulk): every free unit of each row moves to one destination; results
- *    are reported per row.
+ *  - Several eligible rows (bulk): every free unit of each row moves, to one shared destination
+ *    or, for a row given its own, to that one (F-24). One request; results are reported per row.
  * Rows a mixed selection cannot move (not Stock, count-locked, fully allocated) are listed as
  * skipped instead of blocking the action. The destination is pre-checked as soon as it is picked
  * (count lock, "only 1 SKU"); the check times out with a Retry instead of spinning, and Transfer
@@ -326,7 +326,93 @@ interface RowOutcome {
   readonly message: string;
 }
 
-/** Bulk: all free units of each row → one destination, row by row (each move is its own ledger transaction). */
+/** `POST /api/inventory/transfer-product/bulk` response (F-24). */
+export interface BulkTransferResponse {
+  readonly succeeded: readonly string[];
+  readonly failed: readonly { readonly id: string; readonly code: string; readonly message: string }[];
+  readonly moved: readonly { readonly id: string; readonly to: string }[];
+  readonly emptiedLps: readonly string[];
+}
+
+/**
+ * F-24: where each row goes. A row with its own destination uses it; every other row uses the
+ * shared one. Null for a row that has neither yet. PURE.
+ */
+export function rowTarget(
+  rowId: string,
+  shared: Target,
+  overrides: Readonly<Record<string, Target>>,
+): Target {
+  return overrides[rowId] ?? shared;
+}
+
+/** The request body for the rows still to move. PURE. */
+export function bulkTransferItems(
+  rows: readonly Pick<BucketRow, 'id' | 'version'>[],
+  shared: Target,
+  overrides: Readonly<Record<string, Target>>,
+): { inventoryId: string; target: NonNullable<Target>; version: number }[] {
+  return rows.flatMap((r) => {
+    const target = rowTarget(r.id, shared, overrides);
+    return target ? [{ inventoryId: r.id, target, version: r.version }] : [];
+  });
+}
+
+/** Per-row outcomes from the bulk response, in row order. PURE. */
+export function bulkOutcomes(
+  rows: readonly Pick<BucketRow, 'id' | 'freePackQty' | 'packType'>[],
+  res: Pick<BulkTransferResponse, 'succeeded' | 'failed' | 'moved'>,
+): RowOutcome[] {
+  const ok = new Set(res.succeeded);
+  const failed = new Map(res.failed.map((f) => [f.id, f.message]));
+  return rows.flatMap((r): RowOutcome[] => {
+    if (ok.has(r.id)) {
+      const to = res.moved.find((m) => m.id === r.id)?.to;
+      return [
+        {
+          id: r.id,
+          ok: true,
+          message: `${formatPackQty(r.freePackQty, r.packType)} moved${to ? ` to ${to}` : ''}`,
+        },
+      ];
+    }
+    const message = failed.get(r.id);
+    return message === undefined ? [] : [{ id: r.id, ok: false, message }];
+  });
+}
+
+/** Why the bulk Transfer is disabled, or null when every remaining row has a valid destination. PURE. */
+export function bulkBlockedReason(input: {
+  readonly mixedWarehouses: boolean;
+  readonly remaining: readonly Pick<BucketRow, 'id' | 'sku' | 'location'>[];
+  readonly shared: Target;
+  readonly overrides: Readonly<Record<string, Target>>;
+  /** The shared destination's check, when a remaining row uses it. */
+  readonly sharedCheck: { readonly blocking: string | null; readonly checking: boolean } | null;
+  readonly rowBlocks: Readonly<Record<string, string | null>>;
+}): string | null {
+  if (input.mixedWarehouses)
+    return 'The selected rows are in different warehouses. Transfer one warehouse at a time.';
+  const missing = input.remaining.filter((r) => !rowTarget(r.id, input.shared, input.overrides));
+  if (missing.length === input.remaining.length && missing.length > 0) return 'Pick where to move it';
+  if (missing.length > 0)
+    return `Pick where to move ${missing.length === 1 ? '1 row' : `${missing.length} rows`}`;
+  if (input.shared && input.sharedCheck) {
+    if (input.sharedCheck.blocking) return input.sharedCheck.blocking;
+    if (input.sharedCheck.checking) return 'Checking the destination…';
+  }
+  for (const r of input.remaining) {
+    const reason = input.overrides[r.id] ? input.rowBlocks[r.id] : null;
+    if (reason) return `${r.sku} @ ${r.location}: ${reason}`;
+  }
+  return null;
+}
+
+/**
+ * Bulk (F-24): every free unit of each row moves, each row to its own destination. One shared
+ * destination is the default for speed; Change gives a row its own. One request; the server
+ * checks and moves each row on its own and answers row by row.
+ */
 function BulkTransferForm({
   rows,
   skipped,
@@ -340,9 +426,20 @@ function BulkTransferForm({
 }) {
   const form = useZodForm(z.object({ target: targetSchema }), { target: null });
   const target = form.watch('target');
-  const productIds = React.useMemo(() => [...new Set(rows.map((r) => r.productId))], [rows]);
+  const [overrides, setOverrides] = React.useState<Readonly<Record<string, Target>>>({});
+  const [editing, setEditing] = React.useState<string | null>(null);
+  const [rowBlocks, setRowBlocks] = React.useState<Readonly<Record<string, string | null>>>({});
+  const reportBlock = React.useCallback((rowId: string, reason: string | null) => {
+    setRowBlocks((prev) => (prev[rowId] === reason ? prev : { ...prev, [rowId]: reason }));
+  }, []);
+  const sharedRows = rows.filter((r) => !overrides[r.id]);
+  // The SKUs the shared destination must take: only the rows that still use it.
+  const productIds = React.useMemo(
+    () => [...new Set(rows.filter((r) => !overrides[r.id]).map((r) => r.productId))],
+    [rows, overrides],
+  );
   const rowIds = React.useMemo(() => rows.map((r) => r.id), [rows]);
-  const placement = usePlacementCheck(target, productIds, rowIds);
+  const placement = usePlacementCheck(sharedRows.length > 0 ? target : null, productIds, rowIds);
   const refresh = useInventoryRefresh();
   const [pending, setPending] = React.useState(false);
   const [outcomes, setOutcomes] = React.useState<readonly RowOutcome[]>([]);
@@ -355,21 +452,21 @@ function BulkTransferForm({
   const remaining = rows.filter((r) => !done.has(r.id));
 
   const submit = async () => {
-    if (!target) return;
+    const items = bulkTransferItems(remaining, target, overrides);
+    if (items.length === 0) return;
     setPending(true);
-    const next: RowOutcome[] = outcomes.filter((o) => o.ok);
-    const emptied: string[] = [];
-    for (const r of remaining) {
-      try {
-        const res = await apiRequest<TransferResult>('/api/inventory/transfer-product', {
-          method: 'POST',
-          body: { inventoryId: r.id, qty: r.freePackQty, target, version: r.version },
-        });
-        emptied.push(...(res.data.emptiedLps ?? []));
-        next.push({ id: r.id, ok: true, message: `${formatPackQty(r.freePackQty, r.packType)} moved` });
-      } catch (e) {
-        next.push({ id: r.id, ok: false, message: isApiError(e) ? e.message : 'Transfer failed' });
-      }
+    let next: RowOutcome[] = outcomes.filter((o) => o.ok);
+    let emptied: readonly string[] = [];
+    try {
+      const res = await apiRequest<BulkTransferResponse>('/api/inventory/transfer-product/bulk', {
+        method: 'POST',
+        body: { items },
+      });
+      emptied = res.data.emptiedLps ?? [];
+      next = [...next, ...bulkOutcomes(remaining, res.data)];
+    } catch (e) {
+      const message = isApiError(e) ? e.message : 'Transfer failed';
+      next = [...next, ...remaining.map((r) => ({ id: r.id, ok: false, message }))];
     }
     setOutcomes(next);
     setPending(false);
@@ -392,59 +489,29 @@ function BulkTransferForm({
     }
   };
 
-  const blocked =
-    warehouses.size > 1
-      ? 'The selected rows are in different warehouses. Transfer one warehouse at a time.'
-      : !target
-        ? 'Pick where to move it'
-        : (placement.check?.blocking ?? (placement.checking ? 'Checking the destination…' : null));
+  const blocked = bulkBlockedReason({
+    mixedWarehouses: warehouses.size > 1,
+    remaining,
+    shared: target,
+    overrides,
+    sharedCheck: sharedRows.some((r) => !done.has(r.id))
+      ? { blocking: placement.check?.blocking ?? null, checking: placement.checking }
+      : null,
+    rowBlocks,
+  });
   const outcomeFor = (id: string) => outcomes.find((o) => o.id === id);
+  const sharedCode = target ? placement.check?.code : undefined;
 
   return (
     <Form form={form} onSubmit={() => submit()} className="flex h-full flex-col" guardUnsaved>
       <div className="flex flex-col gap-4">
         <SkippedRowsCallout eligible={rows} skipped={skipped} />
-        <div className="rounded-lg border border-border bg-surface-sunken/60 p-3 text-sm">
-          <div className="font-semibold text-foreground">
-            {rows.length} rows · {totalFree} free to move
-          </div>
-          <p className="text-xs text-secondary">
-            Each row moves everything that is free. Allocated stock stays where it is. To move part of a row,
-            transfer it on its own.
-            {rows.some((r) => r.lpNumber)
-              ? ' An LP left with nothing on it stays where it is, empty, and no longer shows here.'
-              : null}
-          </p>
-          <ul className="mt-2 max-h-48 overflow-auto">
-            {rows.map((r) => {
-              const o = outcomeFor(r.id);
-              return (
-                <li key={r.id} className="flex items-center gap-2 py-0.5">
-                  <span className="min-w-0 flex-1 truncate text-body">
-                    {r.sku} · {r.location}
-                    {r.lpNumber ? ` / ${r.lpNumber}` : ''}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-secondary">
-                    {formatQty(r.freePackQty)} {r.packType}
-                  </span>
-                  {o ? (
-                    <span
-                      className={
-                        o.ok
-                          ? 'shrink-0 text-xs text-success'
-                          : 'shrink-0 max-w-[45%] truncate text-xs text-danger'
-                      }
-                      title={o.message}
-                    >
-                      {o.ok ? 'Moved' : o.message}
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <FormField name="target" label="Move to LP/Location" required>
+        <FormField
+          name="target"
+          label="Move to LP/Location"
+          required={sharedRows.length > 0}
+          description="Every row goes here unless you change it for that row below."
+        >
           {(c) => (
             <div className="flex flex-col gap-1.5">
               <DestinationPicker
@@ -457,10 +524,47 @@ function BulkTransferForm({
                   form.setError('target', { message: reason ?? `No destination matches "${code}"` })
                 }
               />
-              <PlacementNotice state={placement} />
+              {sharedRows.length > 0 ? <PlacementNotice state={placement} /> : null}
             </div>
           )}
         </FormField>
+        <div className="rounded-lg border border-border bg-surface-sunken/60 p-3 text-sm">
+          <div className="font-semibold text-foreground">
+            {rows.length} rows · {totalFree} free to move
+          </div>
+          <p className="text-xs text-secondary">
+            Each row moves everything that is free. Allocated stock stays where it is. To move part of a row,
+            transfer it on its own.
+            {rows.some((r) => r.lpNumber)
+              ? ' An LP left with nothing on it stays where it is, empty, and no longer shows here.'
+              : null}
+          </p>
+          <ul className="mt-2 max-h-72 overflow-auto">
+            {rows.map((r) => (
+              <BulkRowLine
+                key={r.id}
+                row={r}
+                override={overrides[r.id] ?? null}
+                sharedCode={sharedCode}
+                hasShared={Boolean(target)}
+                editing={editing === r.id}
+                outcome={outcomeFor(r.id)}
+                disabled={pending || done.has(r.id)}
+                onEdit={() => setEditing(editing === r.id ? null : r.id)}
+                onChange={(t) => {
+                  setOverrides((prev) => {
+                    const nextOverrides = { ...prev };
+                    if (t) nextOverrides[r.id] = t;
+                    else delete nextOverrides[r.id];
+                    return nextOverrides;
+                  });
+                  if (!t) reportBlock(r.id, null);
+                }}
+                onBlock={reportBlock}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
       <DrawerFooter
         submitLabel={
@@ -471,5 +575,93 @@ function BulkTransferForm({
         blockedReason={blocked}
       />
     </Form>
+  );
+}
+
+/** One row of the bulk list: where it goes, Change to give it its own destination, its outcome. */
+function BulkRowLine({
+  row,
+  override,
+  sharedCode,
+  hasShared,
+  editing,
+  outcome,
+  disabled,
+  onEdit,
+  onChange,
+  onBlock,
+}: {
+  readonly row: BucketRow;
+  readonly override: Target;
+  readonly sharedCode: string | undefined;
+  readonly hasShared: boolean;
+  readonly editing: boolean;
+  readonly outcome: RowOutcome | undefined;
+  readonly disabled: boolean;
+  readonly onEdit: () => void;
+  readonly onChange: (target: Target) => void;
+  readonly onBlock: (rowId: string, reason: string | null) => void;
+}) {
+  const placement = usePlacementCheck(override, [row.productId], [row.id]);
+  const blocking = override ? (placement.check?.blocking ?? null) : null;
+  React.useEffect(() => {
+    onBlock(row.id, blocking);
+  }, [row.id, blocking, onBlock]);
+  const destination = override
+    ? `to ${placement.check?.code ?? 'Checking…'}`
+    : hasShared
+      ? `to ${sharedCode ?? 'the destination above'}`
+      : 'No destination yet';
+  return (
+    <li className="border-b border-border/60 py-1 last:border-b-0">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-body">
+          {row.sku} · {row.location}
+          {row.lpNumber ? ` / ${row.lpNumber}` : ''}
+        </span>
+        <span className="shrink-0 tabular-nums text-secondary">
+          {formatQty(row.freePackQty)} {row.packType}
+        </span>
+        <span
+          className={`shrink-0 max-w-[30%] truncate text-xs ${override ? 'font-medium text-foreground' : 'text-secondary'}`}
+          title={override ? 'This row has its own destination' : 'Uses the destination above'}
+        >
+          {destination}
+        </span>
+        {outcome?.ok ? null : (
+          <Button variant="ghost" size="sm" onClick={onEdit} disabled={disabled} aria-expanded={editing}>
+            {editing ? 'Done' : 'Change'}
+          </Button>
+        )}
+      </div>
+      {outcome ? (
+        <p
+          className={outcome.ok ? 'text-xs text-success' : 'text-xs text-danger'}
+          role={outcome.ok ? undefined : 'alert'}
+        >
+          {outcome.message}
+        </p>
+      ) : null}
+      {blocking ? <p className="text-xs text-danger">{blocking}</p> : null}
+      {editing ? (
+        <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border border-border bg-surface p-2">
+          <DestinationPicker
+            value={override}
+            onChange={onChange}
+            warehouseId={row.warehouseId}
+            productIds={[row.productId]}
+            exclude={[row.id]}
+          />
+          {override ? (
+            <div className="flex items-center justify-between gap-2">
+              <PlacementNotice state={placement} />
+              <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
+                Use the destination above
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
   );
 }

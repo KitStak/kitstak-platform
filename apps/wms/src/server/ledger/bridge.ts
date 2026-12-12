@@ -70,6 +70,10 @@ export async function sendBillToLedger(
   const bill = await loadReport(db, auth, billId);
   if (bill.billStatus !== 'Approved')
     throw validationError('Approve the bill first. Only an approved bill goes to Ledger.');
+  if (bill.exportedToIntegration)
+    throw validationError(
+      `Bill ${bill.billNumber} was exported to accounting, so it does not go to Ledger. A bill is invoiced in one place only.`,
+    );
   const orgId = await ledgerOrg(db);
   if (!orgId) return { sent: false, message: 'KitStak Ledger is not set up for this organization yet.' };
   const sent = await emitLedgerEvent(bridgeDb(db), {

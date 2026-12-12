@@ -14,6 +14,7 @@
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
+import { listApprovedWmsBills } from '@kitstak/db/wms-bills';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { orgSiblingLevel } from '@/server/entitlements';
@@ -176,8 +177,10 @@ export interface WmsBillNotInvoiced {
 }
 
 /**
- * Approved warehouse bills with a period end in `month` that are on no live invoice (SPEC 4.11
- * `wms_billed`). Null when the workspace has no warehouse billing. Read only, fail soft.
+ * Approved warehouse bills with a period end in `month` that are on no live invoice and were not
+ * exported to accounting from WMS, which invoices them there (SPEC 4.11 `wms_billed`, F-125). Null when
+ * the workspace has no warehouse billing. The bills are read through @kitstak/db/wms-bills. Read only,
+ * fail soft.
  */
 export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(
   ctx: DomainContext,
@@ -196,35 +199,33 @@ export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(
       () => findWmsTenantSchema(db, ctx.orgId),
     );
     if (!schema || !isWmsSchemaName(schema)) return null;
-    const table = await siblingRead<{ ok: boolean }>(
-      sql`select to_regclass(${`"${schema}"."billing_reports"`}) is not null as ok`,
+    // The bills themselves through @kitstak/db/wms-bills (null while the warehouse has no bill table);
+    // "on no live invoice" is Ledger's own condition on its own tables.
+    const bills = await asSystem(
+      'sibling read: this workspace own approved warehouse bills for the close checklist (@kitstak/db/wms-bills)',
+      () =>
+        listApprovedWmsBills(db, {
+          schemaName: schema,
+          orgId: ctx.orgId,
+          withoutExported: true,
+          periodMonth: month,
+          where: (billId) =>
+            sql`not exists (select 1 from ledger.invoice_sources s join ledger.invoices i on i.org_id = s.org_id and i.id = s.invoice_id
+                             where s.org_id = ${ctx.orgId}::uuid and s.active and s.source_type = 'wms_bill' and s.source_ref = 'wms:bill:' || ${billId}
+                               and i.deleted_at is null and i.status <> 'void')`,
+          order: 'period_end',
+          limit: 200,
+        }),
     );
-    if (!table.rows[0]?.ok) return null;
-    const result = await siblingRead<{
-      id: string;
-      bill_number: string | null;
-      client: string | null;
-      period_end: string;
-      total: string;
-    }>(
-      sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
-                 round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
-            from ${wmsTable(schema, 'billing_reports')} r
-            left join core.customers c on c.org_id = ${ctx.orgId}::uuid and c.id::text = r.client_id::text
-           where r.bill_status = 'Approved' and r.calc_status = 'Successful'
-             and left(r.period_end::text, 7) = ${month}
-             and not exists (select 1 from ledger.invoice_sources s join ledger.invoices i on i.org_id = s.org_id and i.id = s.invoice_id
-                              where s.org_id = ${ctx.orgId}::uuid and s.active and s.source_type = 'wms_bill' and s.source_ref = 'wms:bill:' || r.id::text
-                                and i.deleted_at is null and i.status <> 'void')
-           order by r.period_end, r.bill_number limit 200`,
+    return (
+      bills?.map((bill) => ({
+        id: bill.id,
+        billNumber: bill.billNumber,
+        clientName: bill.clientName,
+        periodEnd: bill.periodEnd,
+        totalCents: bill.totalCents,
+      })) ?? null
     );
-    return result.rows.map((row) => ({
-      id: row.id,
-      billNumber: row.bill_number,
-      clientName: row.client,
-      periodEnd: row.period_end,
-      totalCents: row.total,
-    }));
   } catch (error) {
     softFail('bills', error);
     return null;

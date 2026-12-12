@@ -205,12 +205,46 @@ export interface CreateReplenishmentJobInput {
   readonly priority?: Priority;
   readonly assigneeUserId?: string | null;
   readonly now?: Date;
+  /**
+   * F-24 manual run: only these pick face locations. A face (location and product) that already
+   * has an open (Pending or Started) replenishment task is skipped, so a second run never adds a
+   * task beside the open one.
+   */
+  readonly onlyLocationIds?: readonly string[];
+}
+
+export interface ReplenishmentSkip {
+  readonly sku: string;
+  readonly reason: string;
+  /** The pick face, when there is one. */
+  readonly locationId?: string | null;
 }
 
 export interface CreateReplenishmentJobResult {
   readonly jobId: string | null;
   readonly taskCount: number;
-  readonly skipped: readonly { readonly sku: string; readonly reason: string }[];
+  readonly skipped: readonly ReplenishmentSkip[];
+}
+
+export const OPEN_TASK_REASON = 'A replenishment task is already open for this pick face';
+
+/** `location:product` of every pick face in `locationIds` with an open replenishment task. */
+export async function openReplenishmentFaces(
+  tx: Tx,
+  locationIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (locationIds.length === 0) return new Set();
+  const rows = await tx
+    .selectDistinct({ locationId: schema.tasks.targetLocationId, productId: schema.tasks.productId })
+    .from(schema.tasks)
+    .where(
+      and(
+        eq(schema.tasks.taskType, 'Replenishment'),
+        inArray(schema.tasks.status, ['Pending', 'Started']),
+        inArray(schema.tasks.targetLocationId, [...locationIds]),
+      ),
+    );
+  return new Set(rows.map((r) => `${r.locationId}:${r.productId}`));
 }
 
 export async function createReplenishmentJob(
@@ -238,7 +272,9 @@ export async function createReplenishmentJob(
     });
   }
   const plans: ReplenPlan[] = [];
-  const skipped: { sku: string; reason: string }[] = [];
+  const skipped: ReplenishmentSkip[] = [];
+  const only = input.onlyLocationIds ? new Set(input.onlyLocationIds) : null;
+  const open = only ? await openReplenishmentFaces(tx, [...only]) : new Set<string>();
   // Units of each source bucket already planned in this run, so two faces never share them.
   const used = new Map<string, number>();
   const plan = (p: ReplenPlan, units: number) => {
@@ -247,8 +283,13 @@ export async function createReplenishmentJob(
   };
   for (const target of targets) {
     const face = target.locationId;
+    if (only && (!face || !only.has(face))) continue;
     if (!face) {
       skipped.push({ sku: target.sku, reason: 'No pick face location' });
+      continue;
+    }
+    if (open.has(`${face}:${target.productId}`)) {
+      skipped.push({ sku: target.sku, reason: OPEN_TASK_REASON, locationId: face });
       continue;
     }
     const higher = settings.allowHigherPackTypeConversion ? await higherPackOf(tx, target.productId) : null;
@@ -318,7 +359,7 @@ export async function createReplenishmentJob(
       need -= take;
     }
     if (need === target.toReplenish)
-      skipped.push({ sku: target.sku, reason: 'No reserve stock to replenish from' });
+      skipped.push({ sku: target.sku, reason: 'No reserve stock to replenish from', locationId: face });
   }
   if (plans.length === 0) return { jobId: null, taskCount: 0, skipped };
   const start = (input.now ?? new Date()).getTime() + HOUR_MS;

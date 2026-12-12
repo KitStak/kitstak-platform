@@ -224,6 +224,45 @@ const cleanIds = (ids: readonly string[]): string[] => [
 ];
 
 /**
+ * Which of these shared customers are clients of the org's own warehouse. A WMS client's id is its
+ * shared customer id (apps/wms `core-sync.ts`), so a Pulse client linked to a customer only Ledger
+ * or CRM made is not one (F-29). Null when the warehouse cannot be read: WMS is not installed for
+ * the org, not allowed for `use`, or the read failed. Fails soft.
+ */
+export const warehouseClientIds = scoped(async function warehouseClientIds(
+  ctx: DomainContext,
+  customerIds: readonly string[],
+  use: SiblingUse = 'read',
+): Promise<Set<string> | null> {
+  try {
+    const schema = await wmsSchemaFor(ctx, use);
+    if (!schema) return null;
+    const ids = cleanIds(customerIds);
+    if (ids.length === 0) return new Set();
+    const found = await rows<{ id: string }>(
+      siblingDb,
+      sql`select id from ${wmsTable(schema, 'clients')} where id in ${textList(ids)}`,
+    );
+    return new Set(found.map((row) => row.id));
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'wms.warehouseClientIds', error);
+    return null;
+  }
+});
+
+/**
+ * Whether a Pulse client linked to `customerId` is a warehouse client, given what
+ * `warehouseClientIds` found. When the warehouse cannot be read (not installed, not allowed or
+ * away) the shared customer link is all Pulse knows, so it counts, as before, for what the app
+ * shows: the app offers the warehouse bill only with WMS. A warehouse bill claim does not use this
+ * fallback; only restoring a bill job that has its own link does (`claimWarehouseBill` in jobs.ts).
+ */
+export function isWarehouseClient(customerId: string | null, found: ReadonlySet<string> | null): boolean {
+  if (!customerId) return false;
+  return found ? found.has(customerId) : true;
+}
+
+/**
  * Work orders with finished quantity and component consumption cost. The cost of one part is
  * the unit cost of the newest received purchase order line for it, else the product's purchase
  * price (the warehouse has no cost at the time of use, so Pulse keeps its own copy on its rows).
