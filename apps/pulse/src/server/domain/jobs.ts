@@ -819,6 +819,27 @@ function safePath(url: string | null | undefined): string | null {
   return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
 }
 
+/**
+ * A new link is a write into the sibling app (CR-4, F-127): it needs full access, whatever the
+ * picker or the file offered. A view only or locked app keeps the links it has and takes no new
+ * ones. Refuses with the same words on every path that writes a link (the link dialog, a new job,
+ * a job file that updates a job).
+ */
+export const requireLinkWrite = scoped(async function requireLinkWrite(
+  ctx: DomainContext,
+  targetTypes: readonly LinkTargetType[],
+): Promise<void> {
+  if (targetTypes.length === 0) return;
+  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
+  for (const type of targetTypes) {
+    const app = appOfTarget(type);
+    if (levels[app] !== 'full')
+      throw invalid(
+        `${SIBLING_APP_NAMES[app]} is not active on your plan right now, so nothing new can be linked to it.`,
+      );
+  }
+});
+
 async function insertLinks(
   tx: Executor,
   ctx: DomainContext,
@@ -826,17 +847,14 @@ async function insertLinks(
   links: readonly JobLinkInput[],
 ): Promise<void> {
   if (links.length === 0) return;
-  // A new link is a write into the sibling app (CR-4, F-127): it needs full access, whatever the
-  // picker offered. A view only or locked app keeps the links it has and takes no new ones.
-  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
+  // Every link is checked before the first one is written, so a refusal leaves nothing behind.
+  await requireLinkWrite(
+    ctx,
+    links.filter((link) => cleanText(link.targetId)).map((link) => link.targetType),
+  );
   for (const link of links) {
     const targetId = cleanText(link.targetId);
     if (!targetId) continue;
-    const app = appOfTarget(link.targetType);
-    if (levels[app] !== 'full')
-      throw invalid(
-        `${SIBLING_APP_NAMES[app]} is not active on your plan right now, so nothing new can be linked to it.`,
-      );
     // A deleted job must not keep a work order (or a project's time) to itself: the record is
     // freed first, so it can be tied to a live job. Otherwise the link fails with "another job
     // is already linked" and the other job is one nobody can open.

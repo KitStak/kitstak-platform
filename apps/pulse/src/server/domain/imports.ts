@@ -66,6 +66,7 @@ import {
   type ImportStreamSummaryDTO,
   type ImportWillCreate,
 } from '@/features/imports/types';
+import type { LinkTargetType } from '@/lib/constants';
 import { cleanCell } from '@/lib/csv/coerce';
 import { headerSignature, mapHeaders, mappingToPreset } from '@/lib/csv/headers';
 import { readStreamRows } from '@/lib/csv/read';
@@ -103,7 +104,7 @@ import { pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
-import { insertJob, type JobInput } from './jobs';
+import { insertJob, requireLinkWrite, type JobInput } from './jobs';
 import { recomputeJobs } from './job-stats';
 import { insertLaborClass } from './labor';
 import { getPeople } from './people';
@@ -784,13 +785,19 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           otherCents: has('quote_other_cost') ? (cents(rec.quoteOtherCost) ?? undefined) : undefined,
         });
       }
-      const links: [string, string, unknown][] = [
+      const links: [string, LinkTargetType, unknown][] = [
         ['wms_work_order', 'wms_work_order', rec.wmsWorkOrder],
         ['crm_deal_id', 'crm_deal', rec.crmDealId],
         ['project_key', 'pm_project', rec.projectKey],
       ];
-      for (const [column, targetType, value] of links) {
-        if (!has(column) || typeof value !== 'string') continue;
+      const replaced = links.filter(([column, , value]) => has(column) && typeof value === 'string');
+      // A new link is a write into the sibling app (CR-4, F-127), the same as on a new job: every
+      // app is checked before any old link is removed, so a refusal keeps the link the job has.
+      await requireLinkWrite(
+        env.ctx,
+        replaced.map(([, targetType]) => targetType),
+      );
+      for (const [, targetType, value] of replaced) {
         await tx
           .delete(jobLinks)
           .where(
@@ -804,7 +811,7 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
           orgId: env.ctx.orgId,
           jobId: existing.id,
           targetType,
-          targetId: value,
+          targetId: String(value),
           cachedAt: new Date(),
           createdBy: env.ctx.userId,
         });
