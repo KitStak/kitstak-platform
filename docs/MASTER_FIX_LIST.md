@@ -8,7 +8,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**9 items are still open (3 open, 1 in progress, 5 partly fixed), and 114 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed. Open P1: F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241)), both in review with the business behavior approved by the owner on Dec 11, 2026.
+**9 items are still open (3 open, 1 in progress, 5 partly fixed), and 114 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed. Open P1: F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241)), both in review with the business behavior approved by the owner on Dec 12, 2026.
 
 The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-102 to F-126 from the architecture audit merged on Dec 11, 2026 and need a retest live (see [Fixed Dec 11, 2026](#fixed-dec-11-2026)), except F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241), stacked on #236), still open; F-127 is in progress. All 24 items from the Dec 10 bug walk of the WMS (F-78 to F-101) merged on Dec 10, 2026 and need a retest live. F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. F-77 is closed: checked live after the deploy, the WMS refuses an org metadata update with 403. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
@@ -436,31 +436,31 @@ Found by the architecture audit of the platform on Dec 10, 2026 (`docs/architect
 
 Trackable list:
 
-- [ ] **F-102** · P2 · Dev · Bug · open · Local dev > `pnpm --filter kitstak-crm db:start`: On Windows the local database never started.
-- [ ] **F-103** · P2 · WMS · Bug · open · Tests > 3PL billing rate card audit: The rate card audit test failed some runs.
-- [ ] **F-104** · P2 · Ledger · Bug · open · Seed > `pnpm -F kitstak-ledger db:seed`: The Ledger seed failed on some dates.
-- [ ] **F-105** · P2 · Dev · Missing · open · Dev setup > `deploy/dev/db-setup.sh`: The dev database setup never migrated or seeded Crew or Ledger.
-- [ ] **F-106** · P1 · WMS · Bug · open · Clients > save and delete: Saving a WMS client deleted any other shared customer with the same code.
-- [ ] **F-107** · P1 · Projects · Bug · open · Project settings > Client, and customer links: A project could be linked to an archived customer or to another workspace's customer.
-- [ ] **F-108** · P1 · Suite · Bug · open · Plan gate > allow-all (`ENTITLEMENTS_DEV_ALLOW_ALL`): Every app except Portal opened every module when the allow-all flag was unset outside production.
-- [ ] **F-109** · P2 · CRM · Bug · open · CRM scheduled jobs > past due automation, notification emails: The CRM scheduled jobs ran without checking the CRM plan.
-- [ ] **F-110** · P1 · WMS · Bug · open · Settings > Roles, and Users > roles: A WMS user who can edit roles could grant permissions they do not have.
-- [ ] **F-111** · P2 · CRM · Bug · open · Images > org logos and profile photos (`/api/v1/assets`): A CRM image could be read from any org.
-- [ ] **F-112** · P2 · Suite · Bug · open · Portal > Settings > API tokens: A person with several roles was not always treated as a token manager.
-- [ ] **F-113** · P2 · Ledger · Bug · open · Collections > Promise to pay: The Ledger passed promise invoice ids through raw SQL.
-- [ ] **F-114** · P2 · WMS · Bug · open · Every WMS screen (warehouse scope) and Portal search: A WMS user with no warehouse links saw every warehouse.
-- [ ] **F-115** · P1 · Projects · Bug · open · Tasks linked to CRM, WMS and Pulse records (integration events): Projects lost a cross-app event when its handler failed.
-- [ ] **F-116** · P2 · Pulse · Bug · open · Pulse > Settings > Connected apps > Crew, and Log work: Pulse dropped the job from approved Crew hours.
-- [ ] **F-117** · P2 · Ledger · Bug · open · Ledger > Invoice detail, PDF and view link: Editing a customer rewrote the header of invoices already sent.
+- [ ] **F-102** · P2 · Dev · Bug · needs retest · Local dev > `pnpm --filter kitstak-crm db:start`: On Windows the local database never started.
+- [ ] **F-103** · P2 · WMS · Bug · needs retest · Tests > 3PL billing rate card audit: The rate card audit test failed some runs.
+- [ ] **F-104** · P2 · Ledger · Bug · needs retest · Seed > `pnpm -F kitstak-ledger db:seed`: The Ledger seed failed on some dates.
+- [ ] **F-105** · P2 · Dev · Missing · needs retest · Dev setup > `deploy/dev/db-setup.sh`: The dev database setup never migrated or seeded Crew or Ledger.
+- [ ] **F-106** · P1 · WMS · Bug · needs retest · Clients > save and delete: Saving a WMS client deleted any other shared customer with the same code.
+- [ ] **F-107** · P1 · Projects · Bug · needs retest · Project settings > Client, and customer links: A project could be linked to an archived customer or to another workspace's customer.
+- [ ] **F-108** · P1 · Suite · Bug · needs retest · Plan gate > allow-all (`ENTITLEMENTS_DEV_ALLOW_ALL`): Every app except Portal opened every module when the allow-all flag was unset outside production.
+- [ ] **F-109** · P2 · CRM · Bug · needs retest · CRM scheduled jobs > past due automation, notification emails: The CRM scheduled jobs ran without checking the CRM plan.
+- [ ] **F-110** · P1 · WMS · Bug · needs retest · Settings > Roles, and Users > roles: A WMS user who can edit roles could grant permissions they do not have.
+- [ ] **F-111** · P2 · CRM · Bug · needs retest · Images > org logos and profile photos (`/api/v1/assets`): A CRM image could be read from any org.
+- [ ] **F-112** · P2 · Suite · Bug · needs retest · Portal > Settings > API tokens: A person with several roles was not always treated as a token manager.
+- [ ] **F-113** · P2 · Ledger · Bug · needs retest · Collections > Promise to pay: The Ledger passed promise invoice ids through raw SQL.
+- [ ] **F-114** · P2 · WMS · Bug · needs retest · Every WMS screen (warehouse scope) and Portal search: A WMS user with no warehouse links saw every warehouse.
+- [ ] **F-115** · P1 · Projects · Bug · needs retest · Tasks linked to CRM, WMS and Pulse records (integration events): Projects lost a cross-app event when its handler failed.
+- [ ] **F-116** · P2 · Pulse · Bug · needs retest · Pulse > Settings > Connected apps > Crew, and Log work: Pulse dropped the job from approved Crew hours.
+- [ ] **F-117** · P2 · Ledger · Bug · needs retest · Ledger > Invoice detail, PDF and view link: Editing a customer rewrote the header of invoices already sent.
 - [ ] **F-118** · P1 · Suite · Bug · needs retest · Deploy > Vercel environment variables (`deploy/push-env.mjs`): Vercel previews held readable production secrets and ran on production data.
 - [ ] **F-119** · P1 · Ledger · Bug · open · Ledger > Invoices (WMS bills) and WMS > 3PL Billing: Ledger kept a WMS bill's old amounts after the bill was recalculated.
 - [ ] **F-120** · P1 · Suite · Bug · needs retest · Any app > Organization settings (Better Auth `/organization/delete`): Deleting an organization hard deleted its data in every app.
 - [ ] **F-121** · P1 · Pulse · Bug · needs retest · WMS > Settings > Users, and Pulse access: A WMS Supervisor could set their own type to Owner and become a Pulse admin.
-- [ ] **F-122** · P2 · Suite · Bug · open · Projects, Crew and CRM background jobs; Crew kiosk and agency link: Background jobs, the Crew kiosk and CRM webhooks still ran for a view only or locked app.
-- [ ] **F-123** · P2 · Suite · Bug · open · CRM and Projects public forms: A public form refused submissions while CRM or Projects was view only.
-- [ ] **F-124** · P2 · Suite · Bug · open · Staff tools (entitlement grant CLI) and every app's plan access: A staff revoke came back on the next billing sync, and past due without a start date read locked.
+- [ ] **F-122** · P2 · Suite · Bug · needs retest · Projects, Crew and CRM background jobs; Crew kiosk and agency link: Background jobs, the Crew kiosk and CRM webhooks still ran for a view only or locked app.
+- [ ] **F-123** · P2 · Suite · Bug · needs retest · CRM and Projects public forms: A public form refused submissions while CRM or Projects was view only.
+- [ ] **F-124** · P2 · Suite · Bug · needs retest · Staff tools (entitlement grant CLI) and every app's plan access: A staff revoke came back on the next billing sync, and past due without a start date read locked.
 - [ ] **F-125** · P1 · Ledger · Bug · open · WMS > 3PL Billing (Export to integration) and Ledger > Invoices (From WMS): A WMS bill could be exported to accounting and invoiced in Ledger, billing the customer twice.
-- [ ] **F-126** · P2 · Suite · Bug · open · Portal > Home (app launcher): Portal showed a Pulse tile to people with no Pulse role, and org-wide counts for Crew and Projects.
+- [ ] **F-126** · P2 · Suite · Bug · needs retest · Portal > Home (app launcher): Portal showed a Pulse tile to people with no Pulse role, and org-wide counts for Crew and Projects.
 - [ ] **F-127** · P2 · Suite · Bug · in progress · Projects (integration cards): a view only sibling app hid its cards as if it were locked.
 
 Full detail for F-102 through F-127 is in [Full list](#full-list).
@@ -1747,7 +1747,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-102: On Windows the local database never started
 
-- [ ] **F-102** · **P2** · Dev · Bug · status: open
+- [ ] **F-102** · **P2** · Dev · Bug · status: needs retest
 
 - **Screen:** Local dev > `pnpm --filter kitstak-crm db:start`
 - **What's wrong / repro:** On Windows the local database never started: "Cannot find package '@embedded-postgres/windows-x64'". pnpm links the platform binary package only next to embedded-postgres, not next to the CRM app.
@@ -1757,7 +1757,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-103: The rate card audit test failed some runs
 
-- [ ] **F-103** · **P2** · WMS · Bug · status: open
+- [ ] **F-103** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Tests > 3PL billing rate card audit
 - **What's wrong / repro:** The rate card audit test failed some runs: fees made in the same millisecond tied on createdAt and their random ids decided the order. Always failed on one Windows laptop; passed on CI.
@@ -1767,7 +1767,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-104: The Ledger seed failed on some dates
 
-- [ ] **F-104** · **P2** · Ledger · Bug · status: open
+- [ ] **F-104** · **P2** · Ledger · Bug · status: needs retest
 
 - **Screen:** Seed > `pnpm -F kitstak-ledger db:seed`
 - **What's wrong / repro:** The Ledger seed failed on some dates. Billing runs dated before the opening date (today minus 120 days) were skipped, so that month missed the seed's profit check (on Dec 10, 2026 August came out at -40%). It also broke the Ledger e2e setup, which reseeds dated today.
@@ -1777,7 +1777,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-105: The dev database setup never migrated or seeded Crew or Ledger
 
-- [ ] **F-105** · **P2** · Dev · Missing · status: open
+- [ ] **F-105** · **P2** · Dev · Missing · status: needs retest
 
 - **Screen:** Dev setup > `deploy/dev/db-setup.sh`
 - **What's wrong / repro:** The dev database setup never migrated or seeded Crew or Ledger, so both apps were empty locally, and the app scripts did not know their ports.
@@ -1787,7 +1787,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-106: Saving a WMS client deleted any other shared customer with the same code
 
-- [ ] **F-106** · **P1** · WMS · Bug · status: open
+- [ ] **F-106** · **P1** · WMS · Bug · status: needs retest
 
 - **Screen:** Clients > save and delete
 - **What's wrong / repro:** Saving a WMS client deleted any other shared customer with the same code, for example a Ledger customer with invoices. Deleting a client hard-deleted its shared customer, which removed its items and CRM links and cleared Projects and Pulse pointers.
@@ -1797,7 +1797,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-107: A project could be linked to an archived customer or to another workspace's customer
 
-- [ ] **F-107** · **P1** · Projects · Bug · status: open
+- [ ] **F-107** · **P1** · Projects · Bug · status: needs retest
 
 - **Screen:** Project settings > Client, and customer links
 - **What's wrong / repro:** A project could be linked to an archived customer or to another workspace's customer on update or through a customer link; only create checked it.
@@ -1807,7 +1807,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-108: Every app except Portal skipped the plan gate when the allow-all flag was unset outside production
 
-- [ ] **F-108** · **P1** · Suite · Bug · status: open
+- [ ] **F-108** · **P1** · Suite · Bug · status: needs retest
 
 - **Screen:** Plan gate > allow-all (`ENTITLEMENTS_DEV_ALLOW_ALL`)
 - **What's wrong / repro:** Every app except Portal opened every module when the allow-all flag was unset and NODE_ENV was not production, so scripts and crons run outside Next, or any process without NODE_ENV=production, skipped the plan gate.
@@ -1817,7 +1817,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-109: The CRM scheduled jobs ran without checking the CRM plan
 
-- [ ] **F-109** · **P2** · CRM · Bug · status: open
+- [ ] **F-109** · **P2** · CRM · Bug · status: needs retest
 
 - **Screen:** CRM scheduled jobs > past due automation, notification emails
 - **What's wrong / repro:** The CRM past due automation ran with only a Ledger check, and notification emails went out with no plan check, so a view only or locked CRM still ran automations and sent emails.
@@ -1827,7 +1827,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-110: A WMS user who can edit roles could grant permissions they do not have
 
-- [ ] **F-110** · **P1** · WMS · Bug · status: open
+- [ ] **F-110** · **P1** · WMS · Bug · status: needs retest
 
 - **Screen:** Settings > Roles, and Users > roles
 - **What's wrong / repro:** A person who can create or edit roles could save a role, or give someone a role, with permissions they do not hold themselves, including their own role, so a Supervisor could raise their own access.
@@ -1837,7 +1837,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-111: A CRM image could be read from any org
 
-- [ ] **F-111** · **P2** · CRM · Bug · status: open
+- [ ] **F-111** · **P2** · CRM · Bug · status: needs retest
 
 - **Screen:** Images > org logos and profile photos (`/api/v1/assets`)
 - **What's wrong / repro:** Any signed in person who had the link to a CRM image (an org logo or a profile photo) could read it, from any org.
@@ -1847,7 +1847,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-112: A person with several roles was not always treated as a token manager
 
-- [ ] **F-112** · **P2** · Suite · Bug · status: open
+- [ ] **F-112** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** Portal > Settings > API tokens
 - **What's wrong / repro:** The API tokens page and Revoke read only the first of a person's roles, so someone stored as "member,admin" could not see or revoke other people's tokens.
@@ -1857,7 +1857,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-113: The Ledger passed promise invoice ids through raw SQL
 
-- [ ] **F-113** · **P2** · Ledger · Bug · status: open
+- [ ] **F-113** · **P2** · Ledger · Bug · status: needs retest
 
 - **Screen:** Collections > Promise to pay
 - **What's wrong / repro:** Promise to pay and the collections seed built the list of invoice ids with `sql.raw`. The ids were checked as uuids first, so it was not exploitable, but values must go through the `sql` template.
@@ -1867,7 +1867,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-114: A WMS user with no warehouse links saw every warehouse
 
-- [ ] **F-114** · **P2** · WMS · Bug · status: open
+- [ ] **F-114** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Every WMS screen (warehouse scope) and Portal search
 - **What's wrong / repro:** A WMS user who was not an admin and had no warehouse links saw every warehouse, in the WMS and in Portal search, and could still be given jobs, tasks and counts in any warehouse. It was a stopgap from before the seeds linked users and the user screens required a warehouse.
@@ -1877,7 +1877,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-115: Projects lost a cross-app event when its handler failed
 
-- [ ] **F-115** · **P1** · Projects · Bug · status: open
+- [ ] **F-115** · **P1** · Projects · Bug · status: needs retest
 
 - **Screen:** Tasks linked to CRM, WMS and Pulse records (integration events)
 - **What's wrong / repro:** Projects marked a cross-app event processed when it claimed it. If the handler failed or the process died mid batch, the event was never tried again, so link automations, created task automations and deal won recipes silently did not run. A retried batch could also send assignee notes twice.
@@ -1887,7 +1887,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-116: Pulse can put approved Crew hours on the job they were worked on
 
-- [ ] **F-116** · **P2** · Pulse · Bug · status: open
+- [ ] **F-116** · **P2** · Pulse · Bug · status: needs retest
 
 - **Screen:** Pulse > Settings > Connected apps > Crew, and Log work
 - **What's wrong / repro:** Crew records the job for each punch, but Pulse summed approved Crew hours per person and day and dropped the job, so Pulse job costing never saw that labor.
@@ -1897,7 +1897,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-117: An issued Ledger invoice keeps the customer header it was sent with
 
-- [ ] **F-117** · **P2** · Ledger · Bug · status: open
+- [ ] **F-117** · **P2** · Ledger · Bug · status: needs retest
 
 - **Screen:** Ledger > Invoice detail, PDF and view link
 - **What's wrong / repro:** Issued invoices read the customer name, contact, emails and billing address live, so editing a customer rewrote invoices already sent, on screen, in PDFs, in email and on the public view link.
@@ -1950,7 +1950,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-122: Background jobs kept writing in a view only or locked app
 
-- [ ] **F-122** · **P2** · Suite · Bug · status: open
+- [ ] **F-122** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** Projects, Crew and CRM background jobs; Crew kiosk and agency link
 - **What's wrong / repro:** Put an org's Projects or Crew in view only (or locked): Projects program sweeps, event drain automations and notification emails, the Crew tick and page sync, the Crew kiosk and agency link, and CRM board webhooks still wrote, sent mail or called out.
@@ -1960,7 +1960,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-123: A public form refused submissions while the app was view only
 
-- [ ] **F-123** · **P2** · Suite · Bug · status: open
+- [ ] **F-123** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** CRM and Projects public forms
 - **What's wrong / repro:** Put an org's CRM or Projects in view only and submit its public form: the submission is refused, so the outside person's input is lost. Rule LC-7 (OR-46) says a submission is recorded in view only and refused only when locked.
@@ -1970,7 +1970,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-124: A staff revoke came back on the next billing sync
 
-- [ ] **F-124** · **P2** · Suite · Bug · status: open
+- [ ] **F-124** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** Staff tools (entitlement grant CLI) and every app's plan access
 - **What's wrong / repro:** Staff revoke an app for an org whose Stripe subscription still bills it (`grant revoke <org> <app>`); the next billing sync sets it back to active and the org has the app again. Also, a past due subscription row with no start date reads locked while the plan phase says unpaid (view only).
@@ -1990,7 +1990,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 
 ### F-126: Portal showed app tiles and counts a person could not open
 
-- [ ] **F-126** · **P2** · Suite · Bug · status: open
+- [ ] **F-126** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** Portal > Home (app launcher)
 - **What's wrong / repro:** Sign in to the Portal as a member whose Pulse role is none (the workspace default): the Pulse tile shows and opens Pulse's no-access screen. The Crew and Projects tiles show org-wide live counts to people those apps scope down.

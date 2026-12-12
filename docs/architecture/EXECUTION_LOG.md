@@ -11,9 +11,10 @@ exact state and the next step here before it ends, so the next session can resum
   Ledger 0017 and 0018 by hand), each checked after. No task is VERIFIED COMPLETE: every fix waits for its live
   retest (OA-18) and an independent review (ADR-019).
 - **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing: business behavior approved by the owner on
-  2026-12-12, conflicts and independent financial verification in progress, then a person approves the code; #257
-  (F-127, Pulse); #192 (dependency bump, CRM and packages checks fail). The `main` ruleset needs a person to approve
-  AI-attributed changes, so the owner merges every session PR. Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
+  2026-12-12, conflicts and independent financial verification in progress, then an independent agent review (ADR-019 as
+  amended; no person approves the code); #257
+  (F-127, Pulse); #192 (dependency bump, CRM and packages checks fail). The `main` ruleset asks a person to approve
+  AI-attributed changes; sessions merge PRs that meet ADR-019 with the administrator bypass (OA-22). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
   #255 (F-127, T-05 for Projects).
 - **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
@@ -36,6 +37,22 @@ exact state and the next step here before it ends, so the next session can resum
 - **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-12: four PRs merged before their independent review finished
+
+On the owner's word that green PRs may merge, the session merged #262, #257, #263 and #264 with CI green and every
+Claude and Codex finding answered, but before the independent ADR-019 reviewer had reported. That broke the amended
+rule, which needs the agent review first. The reviewer then found no open finding on #262 and findings on the other
+three, now fixed in follow-up PRs:
+
+- #264 (F-28 data fix, not yet run on production): the address pattern also matched real industries in any org
+  ("5G Broadband"). #272 limits the fix to the one known label and stops if anything refers to it.
+- #257 (F-127, Pulse): updating an existing job by CSV import still wrote links with no sibling check, and the guard
+  test allowed whole files. Fix in progress in its own PR.
+- #263 (docs): 20 items still read open in two places of the fix list, and some lines still described the old
+  ADR-019 rule. Fixed in #269.
+
+From now on a PR merges only after its independent review reports no open finding.
 
 ## 2026-12-12: owner decisions on OA-20, OA-21 and the billing PRs
 

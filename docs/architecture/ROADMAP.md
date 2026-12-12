@@ -112,8 +112,8 @@ T-20, T-09 from T-16 and T-23 from T-17.
 - T-11's deal to order gap is decided (ADR-020): a configurable "on deal won" workflow, off by default. T-11 still
   waits on T-10, T-23 and the B-07 rows.
 - T-09 takes the tax threshold table (ADR-021) and T-26 the retention policy table with purge off (ADR-022).
-- Every task reaching VERIFIED COMPLETE gets an independent reviewing agent, and security or financial changes a
-  person's approval (ADR-019).
+- Every task reaching VERIFIED COMPLETE gets an independent reviewing agent (ADR-019). As amended on 2026-12-12, that
+  review, green CI and answered review findings are enough to merge any PR; a person approves production actions only.
 - New repository work from ADR-024: a shared structured logger and health routes in all seven apps (GL-6, TD-39).
   The owner approved it on 2026-12-12 on existing infrastructure; alerting waits for a paid log service, deferred
   until after the first paying customer.
