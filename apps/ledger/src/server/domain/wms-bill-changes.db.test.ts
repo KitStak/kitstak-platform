@@ -30,7 +30,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { clearEntitlementsCache } from '@kitstak/entitlements';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { emitLedgerEvent, type BridgeExecutor } from '@kitstak/ledger-bridge';
+import { emitLedgerEvent, wmsBillsInLedger, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { dbGuardStatus } from '@/server/db/system';
 import { createGuardedDb, db, narrowToWorkspace } from '@/server/db';
 import { asSystem, DB_GUARD_ROLE } from '@/server/db/scope';
@@ -913,6 +913,71 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     }
     expect(await run).toMatchObject({ drafted: 0, skipped: 1, failed: 0 });
     expect(await invoiceFor(shop, bill.id)).toBeUndefined();
+  });
+
+  it('a draft that holds the bill makes the export wait, and then the export finds the draft (F-125)', async () => {
+    const template = (await invoiceFor(shop, (await drafted(['9.00'])).id))!;
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['77.00']);
+    /** Sessions waiting on a lock whose query matches `pattern`. */
+    const waitingOn = async (pattern: string, what: string) => {
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        const [row] = (
+          await wmsPool!.query<{ n: number }>(
+            `select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike $1`,
+            [pattern],
+          )
+        ).rows;
+        if (row!.n > 0) return;
+        if (Date.now() > deadline) throw new Error(`${what} never waited`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+    // Pause Ledger's draft after it read the bill FOR SHARE: an uncommitted invoice row with the
+    // bill's source key makes its insert wait.
+    const blocker = await wmsPool!.connect();
+    let drafting: Promise<{ kind: string }> | null = null;
+    let exporting: Promise<unknown> | null = null;
+    try {
+      await blocker.query('begin');
+      await blocker.query(
+        `insert into ledger.invoices
+         select (jsonb_populate_record(null::ledger.invoices, to_jsonb(i) || jsonb_build_object('id', gen_random_uuid(), 'source_ref', $3::text))).*
+           from ledger.invoices i where i.org_id = $1 and i.id = $2`,
+        [shop.org.orgId, template.id, `wms:bill:${bill.id}`],
+      );
+      drafting = draftWmsBillNow(shop.owner, bill.id);
+      await waitingOn('%into "ledger"."invoices"%', 'The draft');
+      // WMS's export, the way it runs: lock the bill, ask Ledger (the real bridge read), then stamp it.
+      exporting = wmsDb!.transaction(async (tx) => {
+        await tx.execute(
+          sql`select id from ${sql.identifier(shop.schema)}.billing_reports where id = ${bill.id} for update`,
+        );
+        const asked = await wmsBillsInLedger(tx as unknown as BridgeExecutor, shop.org.orgId, [bill.id]);
+        if (asked.available && !asked.held[bill.id])
+          await tx.execute(
+            sql`update ${sql.identifier(shop.schema)}.billing_reports set exported_to_integration = true where id = ${bill.id}`,
+          );
+        return asked;
+      });
+      await waitingOn('%billing_reports%for update%', 'The export');
+    } finally {
+      await blocker.query('rollback').catch(() => null);
+      blocker.release();
+    }
+    expect(await drafting).toMatchObject({ kind: 'drafted' });
+    expect(await exporting).toEqual({ available: true, held: { [bill.id]: { draft: true } } });
+    const [stamp] = await shop.org.query<{ exported: boolean }>(
+      `select exported_to_integration as exported from "${shop.schema}".billing_reports where id = $1`,
+      [bill.id],
+    );
+    expect(stamp!.exported).toBe(false);
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({
+      status: 'draft',
+      deleted: false,
+      total_cents: '7700',
+    });
   });
 
   it('a later export takes an unsent draft away, stops its send, and flags a sent invoice (F-125)', async () => {
