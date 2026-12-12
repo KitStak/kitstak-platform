@@ -442,7 +442,7 @@ export const suggestClientCode = scoped(async function suggestClientCode(
 });
 
 /**
- * A code a person typed for a new client: not the code of another live client, and not the code of
+ * A code a person typed for a new client, or a new code typed for one: not the code of another live client, and not the code of
  * a shared customer of the workspace other than the one the client links to. A deleted customer's
  * code stays reserved (ADR-009), since other apps still point at it.
  */
@@ -640,6 +640,16 @@ export const updateClient = scoped(async function updateClient(
         }
       }
     }
+    // A new code a person types gets the same check as on a new client (fix list F-29). An unchanged
+    // code, or the code of the shared customer this client links to, stays allowed.
+    const newCode = patch.code === undefined ? null : cleanText(patch.code);
+    if (options.guardLookAlike && newCode && newCode.toLowerCase() !== before.code.toLowerCase())
+      await assertTypedClientCodeFree(
+        tx,
+        ctx,
+        newCode,
+        patch.coreCustomerId === undefined ? before.coreCustomerId : patch.coreCustomerId,
+      );
     const values = defined({
       code: patch.code === undefined ? undefined : (cleanText(patch.code) ?? before.code),
       name: patch.name === undefined ? undefined : (cleanText(patch.name) ?? before.name),

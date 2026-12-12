@@ -16,7 +16,7 @@ import type { ImportBatchDTO, ImportOptions } from '@/features/imports/types';
 import type { StreamId } from '@/lib/streams';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
-import { createClient, listClients, suggestClientCode } from './catalog';
+import { createClient, listClients, suggestClientCode, updateClient } from './catalog';
 import {
   appendImportRows,
   checkImportBatch,
@@ -169,5 +169,28 @@ describe.skipIf(!ready)('client codes and shared customers', () => {
     );
     expect(checked.willCreate).toEqual([{ kind: 'client', code: 'QUAY' }]);
     await discardImportBatch(owner, checked.id);
+  });
+
+  it('checks a new code typed for an existing client the same way', async () => {
+    const cove = await createClient(owner, { name: 'Cove Traders', code: 'COVE' });
+    await expect(updateClient(owner, cove.id, { code: 'HARBOR-2' }, null, GUARD)).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'The code harbor-2 belonged to Harbor Lights, which was deleted. Use another code.',
+      fields: { code: expect.stringContaining('Use another code.') },
+    });
+    await addCustomer('REEF', 'Reef Supply');
+    await expect(updateClient(owner, cove.id, { code: 'reef' }, null, GUARD)).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'The code REEF is already used by Reef Supply in another KitStak app. Use another code.',
+    });
+    // Its own linked customer's code is fine.
+    const lagoon = await addCustomer('LAGOON', 'Lagoon Co');
+    const linked = await createClient(owner, { name: 'Lagoon Co', code: 'LAG-P', coreCustomerId: lagoon });
+    expect((await updateClient(owner, linked.id, { code: 'lagoon' }, null, GUARD)).code).toBe('lagoon');
+    // An unchanged code stays, even one a shared customer holds (made before the check).
+    await addCustomer('MOORING', 'Mooring Supply');
+    const old = await createClient(owner, { name: 'Mooring Old', code: 'MOORING' });
+    const kept = await updateClient(owner, old.id, { code: 'MOORING', notes: 'Still here' }, null, GUARD);
+    expect(kept).toMatchObject({ code: 'MOORING', notes: 'Still here' });
   });
 });
