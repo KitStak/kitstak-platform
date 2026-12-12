@@ -14,7 +14,7 @@ import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import type { DomainContext } from './_shared';
 
 export type WmsWarehouseState = 'none' | 'unreadable';
@@ -23,8 +23,8 @@ export const wmsWarehouseState = scoped(async function wmsWarehouseState(
   ctx: DomainContext,
 ): Promise<WmsWarehouseState> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.wms) return 'none';
+    // The same access as the reader: `read` (full or view only), as in `poLineFacts`.
+    if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return 'none';
     return await asSystem(
       'sibling read: whether this workspace own warehouse has purchase orders, for a bill line that points at one (WMS schemas have no Ledger policy)',
       async (): Promise<WmsWarehouseState> => {

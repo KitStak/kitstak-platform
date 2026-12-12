@@ -2,12 +2,13 @@
  * The CRM side of KitStak Programs (docs/programs/SPEC.md 6.2, 6.5): with the entitlement gate
  * on (ENTITLEMENTS_DEV_ALLOW_ALL=0) and no Projects grant the Programs tab reads
  * `not_licensed` (an add link only for owners and admins, so the tab stays hidden for everyone
- * else); with Projects licensed it lists programs and starts new ones from the deal.
+ * else); with Projects licensed it lists programs and starts new ones from the deal. A view only
+ * Projects still lists them, read only, with no link to start one (CR-4, F-127).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  hasModule: vi.fn(),
+  getModuleAccess: vi.fn(),
   requireItem: vi.fn(),
   listLinkedPrograms: vi.fn(),
   dealFacts: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/env', () => ({ env: { NEXT_PUBLIC_PROJECTS_URL: 'http://localhost:3400' } }));
 vi.mock('@kitstak/entitlements', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kitstak/entitlements')>()),
-  hasModule: mocks.hasModule,
+  getModuleAccess: mocks.getModuleAccess,
 }));
 vi.mock('./access', () => ({ requireItem: mocks.requireItem }));
 vi.mock('@kitstak/db/crm-deal-facts', () => ({ dealFacts: mocks.dealFacts }));
@@ -93,8 +94,8 @@ describe('getItemPrograms', () => {
   });
 
   it('hides the tab when Projects is not licensed, and offers the add link only to admins', async () => {
-    mocks.hasModule.mockImplementation(
-      async (_db: unknown, _org: string, module: string) => module !== 'projects',
+    mocks.getModuleAccess.mockImplementation(async (_db: unknown, _org: string, module: string) =>
+      module === 'projects' ? 'locked' : 'full',
     );
     const { getItemPrograms } = await import('./programs-bridge');
     const member = await getItemPrograms(ctx(['member']), DEAL);
@@ -111,7 +112,7 @@ describe('getItemPrograms', () => {
   });
 
   it('lists programs and the deal when Projects is licensed', async () => {
-    mocks.hasModule.mockResolvedValue(true);
+    mocks.getModuleAccess.mockResolvedValue('full');
     mocks.listLinkedPrograms.mockResolvedValue({ available: true, moneyHidden: false, programs: [PROGRAM] });
     const { getItemPrograms } = await import('./programs-bridge');
     const result = await getItemPrograms(ctx(), DEAL);
@@ -134,7 +135,7 @@ describe('getItemPrograms', () => {
   });
 
   it('never offers to start a program from an archived deal, and has no tab on other boards or subitems', async () => {
-    mocks.hasModule.mockResolvedValue(true);
+    mocks.getModuleAccess.mockResolvedValue('full');
     mocks.listLinkedPrograms.mockResolvedValue({ available: true, moneyHidden: false, programs: [] });
     const { getItemPrograms } = await import('./programs-bridge');
     mocks.requireItem.mockResolvedValue(dealItem({ archivedAt: new Date() }));
@@ -149,9 +150,29 @@ describe('getItemPrograms', () => {
   });
 
   it('reads not installed when the program tables are missing', async () => {
-    mocks.hasModule.mockResolvedValue(true);
+    mocks.getModuleAccess.mockResolvedValue('full');
     mocks.listLinkedPrograms.mockResolvedValue({ available: false, reason: 'not_installed' });
     const { getItemPrograms } = await import('./programs-bridge');
     expect(await getItemPrograms(ctx(), DEAL)).toMatchObject({ available: false, reason: 'not_installed' });
+  });
+  it('lists programs read only when Projects is view only, with no link to start one (CR-4, F-127)', async () => {
+    mocks.getModuleAccess.mockResolvedValue('read_only');
+    mocks.listLinkedPrograms.mockResolvedValue({ available: true, moneyHidden: false, programs: [PROGRAM] });
+    const { getItemPrograms } = await import('./programs-bridge');
+    const result = await getItemPrograms(ctx(['admin']), DEAL);
+    expect(result).toMatchObject({
+      available: true,
+      readOnly: true,
+      createProgramUrl: null,
+      addProjectsUrl: null,
+    });
+    expect(result.programs).toHaveLength(1);
+  });
+
+  it('a full Projects is not read only', async () => {
+    mocks.getModuleAccess.mockResolvedValue('full');
+    mocks.listLinkedPrograms.mockResolvedValue({ available: true, moneyHidden: false, programs: [] });
+    const { getItemPrograms } = await import('./programs-bridge');
+    expect(await getItemPrograms(ctx(), DEAL)).toMatchObject({ available: true, readOnly: false });
   });
 });

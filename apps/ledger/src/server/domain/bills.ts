@@ -34,6 +34,7 @@ import { billSettings, lockBill } from './bill-core';
 import { approveInTx, requestApprovalInTx } from './bill-approval';
 import { nextNumber } from './numbering';
 import { asDomainError } from './posting';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { pulseJobLabels } from './pulse-jobs';
 import { poLineFacts, type PoLineFacts } from './wms-purchase-orders';
 import { wmsWarehouseState } from './wms-warehouse-state';
@@ -519,6 +520,41 @@ async function afterSave(
   return { status: 'draft', autoApproved: false };
 }
 
+/**
+ * A line matched to a new or changed purchase order needs WMS at full access (CR-4): a view only WMS
+ * keeps the matches a bill already has, and nothing new is matched to it. `billId` is null for a new bill.
+ */
+async function assertNewPoMatchesAllowed(
+  tx: Transaction,
+  ctx: DomainContext,
+  billId: string | null,
+  lines: readonly { readonly wmsPoLineId: string | null }[],
+): Promise<void> {
+  // Postgres returns ids in lower case; a uuid sent in upper case is the same line.
+  const wanted = [
+    ...new Set(
+      lines.map((line) => line.wmsPoLineId?.toLowerCase()).filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  if (wanted.length === 0) return;
+  const kept = billId
+    ? new Set(
+        (
+          await tx.execute<{ id: string }>(
+            sql`select distinct wms_po_line_id::text as id from ledger.bill_lines
+                 where org_id = ${ctx.orgId}::uuid and bill_id = ${billId}::uuid and wms_po_line_id is not null`,
+          )
+        ).rows.map((row) => row.id),
+      )
+    : new Set<string>();
+  if (wanted.every((id) => kept.has(id))) return;
+  if ((await orgSiblingLevel(ctx.orgId, 'wms', 'write')) === 'full') return;
+  throw invalid(
+    'KitStak WMS is view only for this workspace, so a line cannot be matched to a new purchase order. Keep the match it had, or remove it.',
+    { lines: 'Remove the new purchase order match.' },
+  );
+}
+
 /** Enters a bill or a vendor credit (a draft, or approved on entry by the auto approve rule). */
 export const createBill = scoped(async function createBill(
   ctx: DomainContext,
@@ -542,6 +578,7 @@ export const createBillInTx = scoped(async function createBillInTx(
 ): Promise<SavedBill> {
   const kind: BillKind = input.kind === 'vendor_credit' ? 'vendor_credit' : 'bill';
   const doc = await prepare(tx, ctx, input);
+  await assertNewPoMatchesAllowed(tx, ctx, null, doc.lines);
   await checkDuplicates(tx, ctx, kind, doc, null, options.allowDuplicate ?? false);
   const number = await nextNumber(tx, ctx, kind === 'bill' ? 'bill' : 'vendor_credit');
   const by = actorUserId(ctx);
@@ -587,6 +624,7 @@ export const updateBill = scoped(async function updateBill(
         );
       if (head.version !== version) throw conflict('Someone else changed this. Here is the new one.');
       const doc = await prepare(tx, ctx, { ...input, kind: head.kind }, id);
+      await assertNewPoMatchesAllowed(tx, ctx, id, doc.lines);
       await checkDuplicates(tx, ctx, head.kind, doc, id, options.allowDuplicate ?? false);
       await tx.execute(
         sql`update ledger.bills set vendor_id = ${doc.vendorId}::uuid, vendor_ref = ${doc.vendorRef}, bill_date = ${doc.billDate}::date, due_date = ${doc.dueDate}::date,
