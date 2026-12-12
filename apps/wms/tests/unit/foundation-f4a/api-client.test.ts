@@ -62,7 +62,7 @@ describe('apiFetch', () => {
     expect(init.credentials).toBe('same-origin');
   });
 
-  it('redirects to login on 401 unless suppressed', async () => {
+  it('requires fresh confirmation even for /api/me, and respects suppression', async () => {
     window.history.pushState({}, '', '/orders?tab=open');
     let assigned = '';
     const original = window.location;
@@ -81,9 +81,27 @@ describe('apiFetch', () => {
       },
     });
     try {
-      fetchMock.mockResolvedValueOnce(
-        json(401, { success: false, error: 'Authentication required', code: 'UNAUTHENTICATED' }),
-      );
+      const denied = () =>
+        json(401, { success: false, error: 'Authentication required', code: 'UNAUTHENTICATED' });
+      fetchMock
+        .mockResolvedValueOnce(denied())
+        .mockResolvedValueOnce(denied())
+        .mockResolvedValueOnce(json(200, { success: true, data: {} }));
+      await expect(apiFetch('/api/custom-fields')).rejects.toMatchObject({ status: 401 });
+      expect(assigned).toBe('');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/custom-fields', '/api/me', '/api/me']);
+      expect(fetchMock.mock.calls[1]?.[1]?.cache).toBe('no-store');
+
+      fetchMock
+        .mockResolvedValueOnce(denied())
+        .mockResolvedValueOnce(new Response('upstream', { status: 401 }));
+      await expect(apiFetch('/api/me')).rejects.toMatchObject({ status: 401 });
+      expect(assigned).toBe('');
+
+      fetchMock
+        .mockResolvedValueOnce(denied())
+        .mockResolvedValueOnce(denied())
+        .mockResolvedValueOnce(denied());
       await expect(apiFetch('/api/me')).rejects.toMatchObject({ code: 'UNAUTHENTICATED', status: 401 });
       expect(assigned).toBe('/login?next=%2Forders%3Ftab%3Dopen');
       assigned = '';
