@@ -11,16 +11,18 @@ exact state and the next step here before it ends, so the next session can resum
   0011, Pulse 0022, Ledger 0017 and 0018 by hand), each checked after. No task is VERIFIED COMPLETE: every fix waits
   for its live retest (OA-18) and an independent review (ADR-019).
 - **Open PRs:** none of the billing or sibling rule PRs. #236 (F-119) and #241 (F-125) merged on 2026-12-12 under
-  ADR-019 as amended; both need a retest live, and F-125's audit waits for the owner. Other session PRs are listed with
-  their state on GitHub. #192 (dependency bump) is closed. The `main` ruleset asks a person to approve
-  AI-attributed changes; sessions merge PRs that meet ADR-019 with the administrator bypass (OA-22). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12),
-  #255 (F-127, T-05 for Projects), #257 (F-127, Pulse), #262, #263, #264 and #267 on 2026-12-12, and #272 (F-28,
-  the data fix pinned to one label, for the owner to run). Also on 2026-12-12: #268, #270, #273, #276 (F-127 for CRM,
-  WMS, Ledger and Crew) and #274 (F-127, the Pulse import follow-up), so every app follows the sibling rule; #236
-  (F-119), #241 (F-125), #280 (F-128) and #284 (F-129); #271 and #275 (F-29, still partly fixed); #279 (F-27); #281
-  (F-24); #277 (T-07, the configuration matrix harness, server layer); #278 (AF-14, one owner for the module check;
-  adds core 0021, Crew 0013 and Ledger 0019); #282 (sign in on a Vercel preview); and #283 (OR-97 to OR-102). Each
-  fix needs a retest live (OA-18); the fix list (#285) has the follow-ups.
+  ADR-019 as amended; both need a retest live, and F-125's audit waits for the owner. Other session PRs are listed
+  with their state on GitHub. #192 (dependency bump) is closed. The `main` ruleset asks a person to approve
+  AI-attributed changes; sessions merge PRs that meet ADR-019 with the administrator bypass (OA-22). Merged since:
+  #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12), #255 (F-127, T-05 for Projects), #257
+  (F-127, Pulse), #262, #263, #264 and #267 on 2026-12-12, and #272 (F-28, the data fix pinned to one label, for the
+  owner to run). Also on 2026-12-12: #268, #270, #273, #276 (F-127 for CRM, WMS, Ledger and Crew) and #274 (F-127, the
+  Pulse import follow-up), so every app follows the sibling rule; #236 (F-119), #241 (F-125), #280 (F-128) and #284
+  (F-129); #271 and #275 (F-29, still partly fixed); #279 (F-27); #281 (F-24); #277 (T-07, the configuration matrix
+  harness, server layer); #278 (AF-14, one owner for the module check; adds core 0021, Crew 0013 and Ledger 0019);
+  #266 (T-27, the preview-only switch and targeted script); #269 (docs: administrator bypass merges, OA-22, and fixes
+  from the #263 review); #282 (sign in on a Vercel preview); and #283 (OR-97 to OR-102). Each fix needs a retest live
+  (OA-18); the fix list (#285) has the follow-ups.
 - **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
   approves activation (OA-21, `ENTITLEMENT_ACTIVATION.md` section 9). Remaining owner actions are listed in
@@ -36,8 +38,10 @@ exact state and the next step here before it ends, so the next session can resum
 - **Owner decision of 2026-12-12:** ADR-024 accepted for the repository work (shared logger, health routes) on
   existing Vercel and Supabase logging; every paid logging service waits until after the first paying customer and
   blocks neither activation nor launch.
-- **Next task:** T-27 on top of T-07 (T-05 merged for every app and the T-07 server layer in #277, both on
-  2026-12-12), and the F-127 follow-ups (OR-100, OR-101). In
+- **Next task:** what is left of T-27: its preview-only switch and targeted script merged in #266, and only the
+  preview rollback rehearsal (`ENTITLEMENT_ACTIVATION.md` section 10) remains, waiting on preview sign-in (the owner's
+  `PREVIEW_*` keys, OR-102, #282). T-05 is merged for every app and the T-07 server layer in #277, both on 2026-12-12;
+  the F-127 follow-ups (OR-100, OR-101) are next. In
   parallel, the retests (OA-18) on the preview database: its load from `main` was running on 2026-12-11 (run 48889354020) after two fixes to the loader (#250, #251).
 - **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by

@@ -104,15 +104,15 @@ app. Billing is not needed: a `manual` row is "Included" and never billed.
 
 ## 5. Dependencies
 
-| Dependency                                                   | State on 2026-12-12                                                                                                                                             |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One allow-all rule, background jobs follow it (F-108, F-122) | Merged; awaiting live retest (OA-18)                                                                                                                            |
-| Staff revokes hold against billing (F-124, core 0020)        | Merged and migrated; audit found no rows to re-revoke                                                                                                           |
-| Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)                                                                                                                   |
-| Preview-only switch and targeted script (section 3.1)        | Built (T-27); preview rollback rehearsal (section 10) not run yet                                                                                               |
-| 64-configuration harness (T-07)                              | Server layer merged in #277 (2026-12-12) and run in CI; Pulse's 8 known failures stay until OR-100; the preview run over HTTP waits on the owner's preview keys |
-| Sibling access rule (T-05): integrations follow access       | On main in every app (F-127); needs a retest, follow-ups in fix list                                                                                            |
-| Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                                                                                                                                       |
+| Dependency                                                   | State on 2026-12-12                                                                                                                                                                           |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One allow-all rule, background jobs follow it (F-108, F-122) | Merged; awaiting live retest (OA-18)                                                                                                                                                          |
+| Staff revokes hold against billing (F-124, core 0020)        | Merged and migrated; audit found no rows to re-revoke                                                                                                                                         |
+| Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)                                                                                                                                                 |
+| Preview-only switch and targeted script (section 3.1)        | Built (T-27, #266); preview rollback rehearsal (section 10) not run yet, waits on preview sign-in (the owner's `PREVIEW_*` keys, OR-102)                                                      |
+| 64-configuration harness (T-07)                              | Server layer merged in #277 (2026-12-12) and run in CI; Pulse's 8 known failures stay until OR-100; the preview run over HTTP waits on preview sign-in (the owner's `PREVIEW_*` keys, OR-102) |
+| Sibling access rule (T-05): integrations follow access       | On main in every app (F-127); needs a retest, follow-ups in fix list                                                                                                                          |
+| Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                                                                                                                                                                     |
 
 No database migration is needed to turn enforcement on. The switch is an environment variable and a redeploy.
 
@@ -219,9 +219,11 @@ enforce, so every other pull request preview stays open (step 4 checks both). No
 - The preview database is loaded with `main`'s demo data (Actions, "Preview database", ref `main`, confirm `wipe`;
   OR-89, `deploy/ci/preview-db.sh`). There `northwind-robotics` holds CRM, Projects and Pulse as manual grants and
   nothing else (checked on a local load of the same seed). Demo sign ins are in `docs/billing/DEV.md`.
-- A session sticks on a `*.vercel.app` preview. Previews get `AUTH_COOKIE_DOMAIN=.kitstak.app`, which a browser does
-  not store for a `vercel.app` host; if sign in on the branch preview does not hold, stop and report it: the rehearsal
-  cannot verify enforcement until that is solved, and it is not solved by changing more variables here.
+- A session sticks on a `*.vercel.app` preview. Since #282 a preview ignores the pushed `AUTH_COOKIE_DOMAIN`: each app
+  signs in on its own `*.vercel.app` host with its own form and a host only cookie, so the Portal and an app are
+  signed in one at a time (`docs/DEPLOYMENT.md`, "Signing in on a preview"). If sign in on the branch preview does not
+  hold, stop and report it: the rehearsal cannot verify enforcement until that is solved, and it is not solved by
+  changing more variables here.
 - Vercel CLI 64.6.0 or later, signed in (`vercel login`). Vercel Authentication stays on for previews.
 - The script adds the value with `--no-sensitive`. If the team requires sensitive variables on Production and Preview
   (Vercel team setting), `env add` fails and the run stops at the first project with nothing changed for that step;
